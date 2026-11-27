@@ -46,6 +46,7 @@ IDEA：`File > Open` 选 `F:\mod\Chemical`，自动 Gradle 同步；运行配置
 | Blockbench 5.2.2 | `F:\mod\tools\blockbench\Blockbench_5.2.2_portable.exe` | MC 模型 + 像素贴图编辑；已建桌面/开始菜单快捷方式；签名有效、已验证可启动 |
 | SDXL 文生图（generate_image） | ComfyUI 本机服务 | 文字描述 → 1024/768 PNG，单张 6–30 秒；输出目录 `art/generated/` |
 | Pillow 12（脚本） | DSH 自带 Python | 像素贴图、GUI 图、.mcmeta 动画条、等距预览 |
+| `art/mcgen.py` | 项目内 | **通用资源生成器**：`art/specs/chemical.json` 规格书 → 贴图 + 模型 + blockstate + 语言 + 预览；`ai` 子命令直连本机 ComfyUI 的 SDXL |
 | `art/png_to_texture.py` | 项目内 | SDXL 出图 → 抠背景 → 最大连通块 → 缩放 → 调色板量化 → 16/32 像素贴图 + 8 倍预览 |
 | `art/gen_iso_preview.py` | 项目内 | 把方块贴图渲染成等距 3D 预览 PNG（开 Blockbench 前先看效果） |
 

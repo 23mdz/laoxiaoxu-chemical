@@ -1,0 +1,9 @@
+{
+  "item.chemical.chemical_flask": "化学烧瓶",
+  "item.chemical.toxic_ingot": "剧毒锭",
+  "item.chemical.sulfur_dust": "硫磺粉",
+  "item.chemical.crystal_catalyst": "晶体催化剂",
+  "item.chemical.test_tube": "试管",
+  "block.chemical.chemical_reactor": "化学反应釜",
+  "block.chemical.chemical_pipe": "化学管道"
+}

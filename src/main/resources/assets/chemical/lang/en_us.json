@@ -1,0 +1,9 @@
+{
+  "item.chemical.chemical_flask": "Chemical Flask",
+  "item.chemical.toxic_ingot": "Toxic Ingot",
+  "item.chemical.sulfur_dust": "Sulfur Dust",
+  "item.chemical.crystal_catalyst": "Crystal Catalyst",
+  "item.chemical.test_tube": "Test Tube",
+  "block.chemical.chemical_reactor": "Chemical Reactor",
+  "block.chemical.chemical_pipe": "Chemical Pipe"
+}
