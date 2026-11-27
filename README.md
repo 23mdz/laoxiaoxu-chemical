@@ -3,7 +3,12 @@
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
 - ~97 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...); every container is placeable
-- Substances are chemistry-aware: solid / liquid / gas states, molar mass, density, boiling point
+- 146 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 75 realistic reactions/operations gated by assay (purity) and temperature: esterification, soap making, oxidation, fermentation, halogenation, nitration, sulfonation, Friedel-Crafts, reductions, Kolbe-Schmitt, iodometry, gas generation, combustion, displacement, precipitations, aqua regia, distillation, filtration, extraction
+- Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
+- Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
+- Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)
+- Dilution safety: heat release, and "never pour water into concentrated acid" splatter
 - Placed vessels scale with capacity (100 mL – 10 L), contents render as tinted fill / gas fog
 - Contents live in item/block NBT and transfer between any container (pour in / scoop out)
 - Reactions run only inside suitable vessels (organic chemistry first, all data-driven)

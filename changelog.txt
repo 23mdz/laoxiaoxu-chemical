@@ -1,5 +1,18 @@
 # Chemical Changelog
 
+## 1.1.0 (chemistry realism)
+
+- 146 substances, 75 reactions
+- Assay (purity) gating: concentrated vs dilute acids select different reactions (Cu/Zn/C with nitric or sulfuric acid)
+- Concentration follows composition: adding water really dilutes, which also ends metal passivation
+- Passivation: aluminium/iron in cold concentrated nitric or sulfuric acid do not react
+- Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)
+- Dilution safety: heat release; pouring water into concentrated acid splatters
+- Water-displacement gas collection, burette titration with endpoint feedback
+- New reactions: fuming nitric acid, soap making, Kolbe-Schmitt salicylic acid, iodometric titration, nitrobenzene reduction, aldehyde reductions, acetylation
+- Deterministic reaction priority (specific reactions before generic operations)
+- Fixed 14 crafting recipes that previously failed to load
+
 ## 1.0.0 (initial release)
 
 ### Content
