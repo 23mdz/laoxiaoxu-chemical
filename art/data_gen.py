@@ -254,9 +254,9 @@ APPARATUS = [
     # ---- gas handling ----
     ("gas_wash_bottle", "Gas Washing Bottle", "洗气瓶", "gas_bottle", 500, [100, 500, 1000, 5000, 10000], ["GAS_CONTAINER"], "#cfe9f5",
      "gas washing bottle"),
-    ("gas_generator", "Gas Generator", "气体发生器", "gasholder", 0, [], ["GAS_CONTAINER", "REACTOR"], "#cfe9f5",
+    ("gas_generator", "Gas Generator", "气体发生器", "gasholder", 500, [250, 500, 1000], ["GAS_CONTAINER", "REACTOR", "PLACEABLE"], "#cfe9f5",
      "gas generator apparatus"),
-    ("kipp_generator", "Kipp Generator", "启普发生器", "gasholder", 0, [], ["GAS_CONTAINER", "REACTOR"], "#cfe9f5",
+    ("kipp_generator", "Kipp Generator", "启普发生器", "gasholder", 500, [250, 500, 1000], ["GAS_CONTAINER", "REACTOR", "PLACEABLE"], "#cfe9f5",
      "kipp gas generator"),
     ("gas_drying_bottle", "Gas Drying Bottle", "气体干燥瓶", "gas_bottle", 500, [100, 500, 1000, 5000, 10000], ["GAS_CONTAINER", "DRIES"], "#cfe9f5",
      "gas drying bottle"),

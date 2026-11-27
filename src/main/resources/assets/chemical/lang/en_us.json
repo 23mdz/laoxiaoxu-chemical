@@ -186,5 +186,19 @@
   "chemical.ph.acid": "acidic (red)",
   "chemical.ph.base": "basic (blue)",
   "chemical.ph.neutral": "neutral",
-  "chemical.ph.buffer": "neutralized mixture"
+  "chemical.ph.buffer": "neutralized mixture",
+  "chemical.msg.lamp_on": "Alcohol lamp lit under the vessel",
+  "chemical.msg.lamp_off": "Alcohol lamp put out",
+  "chemical.tooltip.mass": "Total mass: %s g",
+  "chemical.msg.titrate": "Added %s mL. Vessel is now %s",
+  "advancements.chemical.root.title": "Chemical",
+  "advancements.chemical.root.description": "Laboratory glassware, chemistry and a lot of glass",
+  "advancements.chemical.bottle.title": "First Bottle",
+  "advancements.chemical.bottle.description": "Obtain a reagent bottle",
+  "advancements.chemical.reaction.title": "It's Alive!",
+  "advancements.chemical.reaction.description": "Run your first reaction in a vessel",
+  "advancements.chemical.distill.title": "Pure Chemistry",
+  "advancements.chemical.distill.description": "Set up a distillation",
+  "advancements.chemical.gas.title": "Catch It!",
+  "advancements.chemical.gas.description": "Collect a gas in a sealed bottle"
 }

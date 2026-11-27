@@ -86,8 +86,14 @@ public class ChemicalMod
 
     private void clientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event)
     {
-        event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(
-                ChemicalRegistries.FORMULA_MENU.get(), com.chemical.client.FormulaScreen::new));
+        event.enqueueWork(() ->
+        {
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.FORMULA_MENU.get(), com.chemical.client.FormulaScreen::new);
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+                    ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
+                    com.chemical.client.VesselBlockEntityRenderer::new);
+        });
     }
 
     private void registerCreativeTab()

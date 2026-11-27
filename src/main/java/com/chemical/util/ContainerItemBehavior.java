@@ -107,5 +107,8 @@ public final class ContainerItemBehavior
         }
         tooltip.add(Component.translatable("chemical.tooltip.total",
                 String.format("%.1f", cont.getTotalVolume())).withStyle(ChatFormatting.GRAY));
+        double totalMass = cont.getContents().values().stream().mapToDouble(Double::doubleValue).sum();
+        tooltip.add(Component.translatable("chemical.tooltip.mass",
+                String.format("%.2f", totalMass)).withStyle(ChatFormatting.DARK_GRAY));
     }
 }

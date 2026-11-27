@@ -93,6 +93,8 @@ public class ReactionEngine
         IChemicalContainer container = host.getContainer();
         if ("filter".equals(reaction.op()))
             return runFiltration();
+        if ("extract".equals(reaction.op()))
+            return runExtraction();
 
         boolean ok = true;
         for (Reaction.Amount input : reaction.inputs())
@@ -125,6 +127,44 @@ public class ReactionEngine
 
         double moved = com.chemical.container.ContainerTransfer.move(container, neighbor, true);
         return moved > 0;
+    }
+
+    /** Moves every non-water liquid into an adjacent vessel (extraction). */
+    private boolean runExtraction()
+    {
+        IChemicalContainer container = host.getContainer();
+        IChemicalContainer neighbor = findNeighborVessel();
+        if (neighbor == null || neighbor.getFreeVolume() <= 1e-6) return false;
+
+        boolean hasExtractable = container.getContents().keySet().stream()
+                .filter(id -> !"water".equals(id))
+                .map(SubstanceManager::getOrThrow)
+                .anyMatch(s -> s.state() == SubstanceState.LIQUID);
+        boolean hasWater = container.getContents().containsKey("water");
+        if (!hasExtractable || !hasWater) return false;
+
+        double moved = 0;
+        for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
+        {
+            if ("water".equals(id)) continue;
+            var s = SubstanceManager.getOrThrow(id);
+            if (s.state() != SubstanceState.LIQUID) continue;
+            moved += moveOne(container, neighbor, id);
+        }
+        return moved > 0;
+    }
+
+    private double moveOne(IChemicalContainer from, IChemicalContainer to, String id)
+    {
+        double free = to.getFreeVolume();
+        if (free <= 1e-6) return 0;
+        double perGram = SubstanceManager.getOrThrow(id).volumeOf(1.0);
+        double take = Math.min(from.getMass(id), free / perGram);
+        if (take <= 0) return 0;
+        double got = from.extract(id, take);
+        double leftover = to.insert(id, got);
+        if (leftover > 0) from.insert(id, leftover);
+        return got - leftover;
     }
 
     private void applyOutput(IChemicalContainer container, Reaction.Amount output)
@@ -223,6 +263,16 @@ public class ReactionEngine
                         .map(SubstanceManager::getOrThrow)
                         .anyMatch(s -> s.state() == SubstanceState.LIQUID);
                 if (hasSolid && hasLiquid) return r;
+                continue;
+            }
+            if ("extract".equals(r.op()))
+            {
+                boolean hasWater = container.getContents().containsKey("water");
+                boolean hasOther = container.getContents().keySet().stream()
+                        .filter(id -> !"water".equals(id))
+                        .map(SubstanceManager::getOrThrow)
+                        .anyMatch(s -> s.state() == SubstanceState.LIQUID);
+                if (hasWater && hasOther) return r;
                 continue;
             }
 

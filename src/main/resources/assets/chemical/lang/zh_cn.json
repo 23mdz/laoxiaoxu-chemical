@@ -186,5 +186,19 @@
   "chemical.ph.acid": "酸性（红色）",
   "chemical.ph.base": "碱性（蓝色）",
   "chemical.ph.neutral": "中性",
-  "chemical.ph.buffer": "酸碱混合液"
+  "chemical.ph.buffer": "酸碱混合液",
+  "chemical.msg.lamp_on": "酒精灯已点燃",
+  "chemical.msg.lamp_off": "酒精灯已熄灭",
+  "chemical.tooltip.mass": "总质量: %s g",
+  "chemical.msg.titrate": "滴加 %s mL，容器现在是%s",
+  "advancements.chemical.root.title": "化学",
+  "advancements.chemical.root.description": "实验器材、化学反应，和数不清的玻璃",
+  "advancements.chemical.bottle.title": "第一瓶试剂",
+  "advancements.chemical.bottle.description": "获得一个试剂瓶",
+  "advancements.chemical.reaction.title": "它活了！",
+  "advancements.chemical.reaction.description": "在反应容器里完成第一次反应",
+  "advancements.chemical.distill.title": "纯净化学",
+  "advancements.chemical.distill.description": "搭起一套蒸馏装置",
+  "advancements.chemical.gas.title": "抓住它！",
+  "advancements.chemical.gas.description": "用密封瓶收集一种气体"
 }

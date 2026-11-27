@@ -1361,11 +1361,16 @@
     "name_en": "Gas Generator",
     "name_zh": "气体发生器",
     "shape": "gasholder",
-    "capacity": 0,
-    "capacities": [],
+    "capacity": 500,
+    "capacities": [
+      250,
+      500,
+      1000
+    ],
     "flags": [
       "GAS_CONTAINER",
-      "REACTOR"
+      "REACTOR",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "gas generator apparatus"
@@ -1375,11 +1380,16 @@
     "name_en": "Kipp Generator",
     "name_zh": "启普发生器",
     "shape": "gasholder",
-    "capacity": 0,
-    "capacities": [],
+    "capacity": 500,
+    "capacities": [
+      250,
+      500,
+      1000
+    ],
     "flags": [
       "GAS_CONTAINER",
-      "REACTOR"
+      "REACTOR",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "kipp gas generator"

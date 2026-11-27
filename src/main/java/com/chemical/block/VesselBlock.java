@@ -185,6 +185,25 @@ public class VesselBlock extends BaseEntityBlock
 
         if (heldContainer != null && heldContainer.getCapacity() > 0)
         {
+            // burette: precise 1 mL additions with pH feedback (titration)
+            if (held.getItem() instanceof GlasswareItem g && isBurette(g.getApparatusId())
+                    && !heldContainer.isEmpty())
+            {
+                String first = heldContainer.getContents().keySet().iterator().next();
+                double perGram = SubstanceManager.getOrThrow(first).volumeOf(1.0);
+                double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
+                double got = heldContainer.extract(first, take);
+                vessel.insert(first, got);
+                be.setChanged();
+                pHResult ph = estimatePh(vessel);
+                player.displayClientMessage(Component.translatable("chemical.msg.titrate",
+                                String.format("%.3f", got * perGram),
+                                Component.translatable(ph.key())),
+                        true);
+                level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.6f, 1.6f);
+                return InteractionResult.SUCCESS;
+            }
+
             if (!heldContainer.isEmpty())
             {
                 double moved = transferInto(heldContainer, vessel, true);
@@ -266,6 +285,11 @@ public class VesselBlock extends BaseEntityBlock
             case "litmus_paper", "phenolphthalein", "methyl_orange" -> true;
             default -> false;
         };
+    }
+
+    private static boolean isBurette(String apparatusId)
+    {
+        return apparatusId.equals("burette") || apparatusId.endsWith("_burette");
     }
 
     private record pHResult(String key)

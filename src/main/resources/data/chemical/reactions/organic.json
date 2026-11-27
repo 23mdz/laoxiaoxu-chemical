@@ -250,6 +250,15 @@
       "duration_ticks": 100
     },
     {
+      "id": "extract_layers",
+      "name_en": "Solvent Extraction",
+      "name_zh": "萃取",
+      "op": "extract",
+      "vessel_flags": ["SEPARATES"],
+      "min_temperature": 20,
+      "duration_ticks": 200
+    },
+    {
       "id": "gas_generation_co2",
       "name_en": "CO2 Generation",
       "name_zh": "制取二氧化碳",
