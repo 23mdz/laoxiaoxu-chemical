@@ -104,7 +104,7 @@
   "item.chemical.evaporating_dish": "Evaporating Dish",
   "item.chemical.gas_bottle": "Gas Collecting Bottle",
   "chemical.formula.title": "Formula Dispenser",
-  "chemical.formula.hint": "Type a formula, e.g. H2O or C2H5OH",
+  "chemical.formula.hint": "Formula or name, e.g. H2O or ethanol",
   "chemical.msg.creative_only": "Creative mode only",
   "chemical.msg.bad_formula": "Could not understand that formula",
   "chemical.msg.gave_substance": "Gave you a bottle of %s (%s)",
@@ -356,5 +356,6 @@
   "chemical.formula.formula_label": "Formula",
   "chemical.formula.purity_label": "Purity % (0-100)",
   "chemical.formula.purity_hint": "100",
-  "chemical.msg.gave_purity": "Purity %s%%"
+  "chemical.msg.gave_purity": "Purity %s%%",
+  "chemical.msg.guessed_substance": "Unknown name/formula - guessed the substance"
 }

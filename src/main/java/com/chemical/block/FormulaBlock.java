@@ -67,9 +67,20 @@ public class FormulaBlock extends Block
         }
 
         Substance substance;
+        boolean guessed = false;
         try
         {
-            substance = SubstanceManager.getOrGuess(cleaned);
+            var resolved = com.chemical.chemistry.SubstanceResolver.resolve(cleaned);
+            if (resolved.isPresent())
+            {
+                substance = resolved.get();
+            }
+            else
+            {
+                // no id / name / formula match: fall back to formula parsing
+                substance = SubstanceManager.getOrGuess(cleaned);
+                guessed = true;
+            }
         }
         catch (Exception e)
         {
@@ -112,6 +123,8 @@ public class FormulaBlock extends Block
                         Component.translatable("chemical.substance." + substance.id()),
                         Component.translatable("chemical.state." + substance.state().name().toLowerCase())),
                 false);
+        if (guessed)
+            player.displayClientMessage(Component.translatable("chemical.msg.guessed_substance"), false);
         if (purity < 0.999)
             player.displayClientMessage(Component.translatable("chemical.msg.gave_purity",
                     String.format("%.0f", purity * 100)), false);

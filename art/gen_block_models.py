@@ -29,8 +29,13 @@ def cube_element(x0, y0, z0, x1, y1, z1, tex, uv_all=None):
     return {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": faces}
 
 
+BRASS = "chemical:block/brass"
+COPPER = "chemical:block/copper"
+CASING = "chemical:block/andesite_casing"
+
+
 def vessel_models(aid: str, texture_ref: str) -> None:
-    # 5 sizes: glass cuboid grows with capacity index
+    """Create-style vessel: andesite casing foot, brass rings, framed glass."""
     sizes = [(6, 5), (8, 7), (10, 9), (12, 11), (14, 13)]
     blockstates = {"variants": {}}
     for i, (w, h) in enumerate(sizes, start=1):
@@ -39,13 +44,16 @@ def vessel_models(aid: str, texture_ref: str) -> None:
         model = {
             "parent": "block/block",
             "textures": {
-                "particle": "chemical:block/plinth",
-                "plinth": "chemical:block/plinth",
+                "particle": CASING,
+                "casing": CASING,
+                "brass": BRASS,
                 "glass": texture_ref,
             },
             "elements": [
-                cube_element(1, 0, 1, 15, 3, 15, "plinth"),
-                cube_element(x0, 3, z0, x1, 3 + h, z1, "glass"),
+                cube_element(0, 0, 0, 16, 2, 16, "casing"),        # cast foot plate
+                cube_element(2, 2, 2, 14, 4, 14, "brass"),         # lower brass ring
+                cube_element(x0, 4, z0, x1, 4 + h, z1, "glass"),   # glass body
+                cube_element(x0, 4 + h, z0, x1, 5 + h, z1, "brass"),  # upper brass rim
             ],
         }
         write_json(RES / "models" / "block" / f"{aid}_s{i}.json", model)
@@ -61,8 +69,8 @@ def machine_block(bid: str, top_texture: str) -> None:
         "parent": "block/cube_bottom_top",
         "textures": {
             "top": top_texture,
-            "side": "chemical:block/plinth",
-            "bottom": "chemical:block/plinth",
+            "side": CASING,
+            "bottom": CASING,
         },
     }
     write_json(RES / "models" / "block" / f"{bid}.json", model)
@@ -72,34 +80,114 @@ def machine_block(bid: str, top_texture: str) -> None:
                {"parent": f"chemical:block/{bid}"})
 
 
+def pipe_model(aid: str) -> None:
+    """Copper pipe with brass collars at every connection - Create's pipe look."""
+    tex = {"particle": COPPER, "copper": COPPER, "brass": BRASS}
+    elements = [
+        cube_element(6, 6, 6, 10, 10, 10, "copper"),
+        cube_element(6, 6, 0, 10, 10, 6, "copper"),
+        cube_element(6, 6, 10, 10, 10, 16, "copper"),
+        cube_element(0, 6, 6, 6, 10, 10, "copper"),
+        cube_element(10, 6, 6, 16, 10, 10, "copper"),
+        cube_element(6, 0, 6, 10, 6, 10, "copper"),
+        cube_element(6, 10, 6, 10, 16, 10, "copper"),
+        cube_element(4, 4, 0, 12, 12, 2, "brass"),
+        cube_element(4, 4, 14, 12, 12, 16, "brass"),
+        cube_element(0, 4, 4, 2, 12, 12, "brass"),
+        cube_element(14, 4, 4, 16, 12, 12, "brass"),
+        cube_element(4, 0, 4, 12, 2, 12, "brass"),
+        cube_element(4, 14, 4, 12, 16, 12, "brass"),
+    ]
+    model = {"parent": "block/block", "textures": tex, "elements": elements}
+    write_json(RES / "models" / "block" / f"{aid}.json", model)
+    write_json(RES / "blockstates" / f"{aid}.json", {"variants": {"": {"model": f"chemical:block/{aid}"}}})
+    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}"})
+
+
+def pump_models(aid: str) -> None:
+    """Andesite casing body, brass front plate, copper nozzle, brass gauge."""
+    for mode in ("extract", "insert"):
+        model = {
+            "parent": "block/block",
+            "textures": {
+                "particle": CASING,
+                "casing": CASING,
+                "brass": BRASS,
+                "nozzle": f"chemical:block/pump_nozzle_{mode}",
+            },
+            "elements": [
+                cube_element(2, 2, 2, 14, 14, 14, "casing"),
+                cube_element(3, 3, 0, 13, 13, 2, "brass"),
+                cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
+                cube_element(6, 14, 6, 10, 16, 10, "brass"),
+            ],
+        }
+        write_json(RES / "models" / "block" / f"{aid}_{mode}.json", model)
+
+    variants = {}
+    for mode in ("extract", "insert"):
+        for facing, rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+            variants[f"facing={facing},extract={'true' if mode == 'extract' else 'false'}"] = {
+                "model": f"chemical:block/{aid}_{mode}", "y": rot
+            }
+    write_json(RES / "blockstates" / f"{aid}.json", {"variants": variants})
+    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}_extract"})
+
+
 def make_textures() -> None:
+    """Create-style palette: andesite casing, brass, copper."""
     d = RES / "textures" / "block"
     d.mkdir(parents=True, exist_ok=True)
 
     def save(img: Image.Image, name: str) -> None:
         img.save(d / name)
 
-    # plinth: grey metal base
-    p = Image.new("RGBA", (16, 16), (96, 104, 112, 255))
-    dr = ImageDraw.Draw(p)
-    dr.rectangle((0, 0, 15, 15), outline=(40, 44, 48, 255))
-    dr.line((1, 1, 14, 1), fill=(150, 158, 166, 255))
-    dr.line((1, 14, 14, 14), fill=(60, 66, 72, 255))
-    for x in range(2, 15, 4):
-        dr.point((x, 8), fill=(120, 128, 136, 255))
-    save(p, "plinth.png")
+    # andesite casing: grey stone plate with a dark frame and corner rivets
+    a = Image.new("RGBA", (16, 16), (138, 138, 138, 255))
+    da = ImageDraw.Draw(a)
+    da.rectangle((0, 0, 15, 15), outline=(58, 58, 58, 255))
+    da.rectangle((1, 1, 14, 14), outline=(104, 104, 104, 255))
+    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        da.point((x, y), fill=(196, 196, 196, 255))
+        da.point((x, y + 1), fill=(74, 74, 74, 255))
+    for y in range(4, 13, 3):
+        da.line((4, y, 11, y), fill=(120, 120, 120, 255))
+    save(a, "andesite_casing.png")
 
-    # mantle top: dark ring
-    m = Image.new("RGBA", (16, 16), (52, 56, 62, 255))
+    # brass: golden plate, darker frame, highlight on the upper edge
+    b = Image.new("RGBA", (16, 16), (198, 158, 78, 255))
+    db = ImageDraw.Draw(b)
+    db.rectangle((0, 0, 15, 15), outline=(112, 84, 34, 255))
+    db.line((1, 1, 14, 1), fill=(232, 200, 128, 255))
+    db.line((1, 14, 14, 14), fill=(150, 112, 44, 255))
+    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        db.point((x, y), fill=(246, 222, 160, 255))
+    save(b, "brass.png")
+
+    # copper: orange-brown plate with a dull sheen
+    c = Image.new("RGBA", (16, 16), (184, 115, 51, 255))
+    dc = ImageDraw.Draw(c)
+    dc.rectangle((0, 0, 15, 15), outline=(104, 60, 24, 255))
+    dc.line((1, 1, 14, 1), fill=(216, 146, 78, 255))
+    dc.line((1, 14, 14, 14), fill=(140, 82, 34, 255))
+    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        dc.point((x, y), fill=(228, 168, 104, 255))
+    save(c, "copper.png")
+
+    # heating mantle top: brass ring with a glowing coil
+    m = Image.new("RGBA", (16, 16), (138, 138, 138, 255))
     dm = ImageDraw.Draw(m)
-    dm.rectangle((2, 2, 13, 13), fill=(24, 26, 30, 255), outline=(90, 96, 104, 255))
-    dm.rectangle((5, 5, 10, 10), fill=(200, 120, 60, 255))
+    dm.rectangle((0, 0, 15, 15), outline=(58, 58, 58, 255))
+    dm.ellipse((2, 2, 13, 13), fill=(198, 158, 78, 255), outline=(112, 84, 34, 255))
+    dm.ellipse((5, 5, 10, 10), fill=(226, 122, 52, 255))
+    dm.point((7, 7), fill=(255, 196, 120, 255))
     save(m, "heating_mantle_top.png")
 
-    # stirrer top: plate
-    s = Image.new("RGBA", (16, 16), (220, 224, 228, 255))
+    # stirrer top: andesite casing with a steel plate and a dark boss
+    s = Image.new("RGBA", (16, 16), (138, 138, 138, 255))
     ds = ImageDraw.Draw(s)
-    ds.rectangle((1, 1, 14, 14), fill=(170, 176, 182, 255), outline=(110, 116, 122, 255))
+    ds.rectangle((0, 0, 15, 15), outline=(58, 58, 58, 255))
+    ds.rectangle((2, 2, 13, 13), fill=(176, 180, 186, 255), outline=(96, 100, 106, 255))
     ds.ellipse((6, 6, 9, 9), fill=(40, 44, 48, 255))
     save(s, "magnetic_stirrer_top.png")
 
@@ -113,12 +201,16 @@ def fill_texture() -> None:
 
 
 def formula_block() -> None:
+    """Brass bezel with a dark purple screen - Create-ish control panel."""
     tex = RES / "textures" / "block" / "formula_block.png"
-    img = Image.new("RGBA", (16, 16), (40, 34, 58, 255))
+    img = Image.new("RGBA", (16, 16), (198, 158, 78, 255))
     d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 15, 15), outline=(18, 14, 28, 255))
-    d.rectangle((2, 2, 13, 13), outline=(120, 96, 200, 255))
-    d.text((4, 5), "H2O", fill=(200, 190, 255, 255))
+    d.rectangle((0, 0, 15, 15), outline=(112, 84, 34, 255))
+    d.rectangle((2, 2, 13, 13), fill=(40, 34, 58, 255), outline=(84, 62, 26, 255))
+    d.rectangle((3, 3, 12, 12), outline=(120, 96, 200, 255))
+    d.text((4, 5), "H2O", fill=(206, 196, 255, 255))
+    for (x, y) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        d.point((x, y), fill=(246, 222, 160, 255))
     img.save(tex)
 
     model = {
@@ -149,7 +241,8 @@ def gui_texture() -> None:
 LANG_EXTRA = {
     "en_us": {
         "chemical.formula.title": "Formula Dispenser",
-        "chemical.formula.hint": "Type a formula, e.g. H2O or C2H5OH",
+        "chemical.formula.hint": "Formula or name, e.g. H2O or ethanol",
+        "chemical.msg.guessed_substance": "Unknown name/formula - guessed the substance",
         "chemical.formula.formula_label": "Formula",
         "chemical.formula.purity_label": "Purity % (0-100)",
         "chemical.formula.purity_hint": "100",
@@ -199,7 +292,8 @@ LANG_EXTRA = {
     },
     "zh_cn": {
         "chemical.formula.title": "分子式生成器",
-        "chemical.formula.hint": "输入分子式，如 H2O 或 C2H5OH",
+        "chemical.formula.hint": "分子式或名称，如 H2O、乙醇",
+        "chemical.msg.guessed_substance": "未匹配到名称/分子式，已按分子式猜测",
         "chemical.formula.formula_label": "分子式",
         "chemical.formula.purity_label": "纯度 %（0-100）",
         "chemical.formula.purity_hint": "100",
@@ -262,78 +356,17 @@ def merge_lang() -> None:
     print("lang merged with formula/msg keys")
 
 
-def pipe_model(aid: str) -> None:
-    """Cross pipe with 6 stubs, one texture."""
-    tex = f"chemical:item/{aid}"
-    elements = [
-        cube_element(5, 5, 5, 11, 11, 11, "pipe"),
-        cube_element(6, 0, 6, 10, 5, 10, "pipe"),
-        cube_element(6, 11, 6, 10, 16, 10, "pipe"),
-        cube_element(6, 6, 0, 10, 10, 5, "pipe"),
-        cube_element(6, 6, 11, 10, 10, 16, "pipe"),
-        cube_element(0, 6, 6, 5, 10, 10, "pipe"),
-        cube_element(11, 6, 6, 16, 10, 10, "pipe"),
-    ]
-    model = {"parent": "block/block", "textures": {"pipe": tex, "particle": tex}, "elements": elements}
-    write_json(RES / "models" / "block" / f"{aid}.json", model)
-    write_json(RES / "blockstates" / f"{aid}.json", {"variants": {"": {"model": f"chemical:block/{aid}"}}})
-    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}"})
-
-
-def pump_models(aid: str) -> None:
-    """Directional pump with extract/insert front textures."""
-    extract = {
-        "parent": "block/block",
-        "textures": {
-            "particle": "chemical:block/pump_body",
-            "body": "chemical:block/pump_body",
-            "nozzle": "chemical:block/pump_nozzle_extract",
-        },
-        "elements": [
-            cube_element(3, 2, 3, 13, 14, 13, "body"),
-            cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
-        ],
-    }
-    insert = {
-        "parent": "block/block",
-        "textures": {
-            "particle": "chemical:block/pump_body",
-            "body": "chemical:block/pump_body",
-            "nozzle": "chemical:block/pump_nozzle_insert",
-        },
-        "elements": [
-            cube_element(3, 2, 3, 13, 14, 13, "body"),
-            cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
-        ],
-    }
-    write_json(RES / "models" / "block" / f"{aid}_extract.json", extract)
-    write_json(RES / "models" / "block" / f"{aid}_insert.json", insert)
-
-    variants = {}
-    for mode in ("extract", "insert"):
-        for facing, rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
-            variants[f"facing={facing},extract={'true' if mode == 'extract' else 'false'}"] = {
-                "model": f"chemical:block/{aid}_{mode}", "y": rot
-            }
-    write_json(RES / "blockstates" / f"{aid}.json", {"variants": variants})
-    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}_extract"})
-
-
 def pump_textures() -> None:
+    """Green/blue direction nozzles for the pump front plate."""
     d = RES / "textures" / "block"
-    body = Image.new("RGBA", (16, 16), (140, 146, 154, 255))
-    dr = ImageDraw.Draw(body)
-    dr.rectangle((0, 0, 15, 15), outline=(56, 60, 66, 255))
-    dr.line((1, 1, 14, 1), fill=(190, 196, 204, 255))
-    body.save(d / "pump_body.png")
-
-    for name, color in (("extract", (60, 190, 120, 255)), ("insert", (80, 140, 220, 255))):
-        nozzle = Image.new("RGBA", (16, 16), (86, 90, 98, 255))
+    d.mkdir(parents=True, exist_ok=True)
+    for name, color in (("extract", (72, 196, 128, 255)), ("insert", (88, 148, 224, 255))):
+        nozzle = Image.new("RGBA", (16, 16), (198, 158, 78, 255))
         dn = ImageDraw.Draw(nozzle)
-        dn.rectangle((4, 4, 11, 11), fill=(36, 40, 46, 255))
+        dn.rectangle((0, 0, 15, 15), outline=(112, 84, 34, 255))
+        dn.rectangle((4, 4, 11, 11), fill=(44, 36, 24, 255))
         dn.polygon([(7, 2), (9, 2), (11, 8), (7, 14), (5, 8)], fill=color)
         nozzle.save(d / f"pump_nozzle_{name}.png")
-
 
 def main() -> None:
     apparatus = json.loads((ROOT / "src" / "main" / "resources" / "assets" / "chemical" / "apparatus" / "builtin.json").read_text(encoding="utf-8"))

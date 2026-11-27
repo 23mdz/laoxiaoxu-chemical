@@ -28,6 +28,8 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     // glass cuboid per SIZE (matches art/gen_block_models.py sizes)
     private static final int[] GLASS_W = {6, 8, 10, 12, 14};
     private static final int[] GLASS_H = {5, 7, 9, 11, 13};
+    /** Vertical offset of the glass body (above the casing foot + brass ring). */
+    private static final float GLASS_Y = 4f;
     /** Plain white texture used for the tinted translucent fill. */
     private static final net.minecraft.resources.ResourceLocation FILL_TEXTURE =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", "textures/block/fill.png");
@@ -74,17 +76,17 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
 
         pose.pushPose();
         // coordinates are already block-local (renderer pose is translated to the block)
-        float top = 3f + (float) (fill * h);
+        float top = GLASS_Y + (float) (fill * h);
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(FILL_TEXTURE));
         if (s.state() == SubstanceState.GAS)
         {
             // gas fills the whole glass with a faint fog
-            drawCube(pose, vc, x0 + 1, 3.5f, x0 + 1, x1 - 1, 3.5f + h, x1 - 1,
+            drawCube(pose, vc, x0 + 1, GLASS_Y + 0.5f, x0 + 1, x1 - 1, GLASS_Y + h, x1 - 1,
                     r, g, b, 28, light, overlay);
         }
         else
         {
-            drawCube(pose, vc, x0 + 1, 3.2f, x0 + 1, x1 - 1, top, x1 - 1,
+            drawCube(pose, vc, x0 + 1, GLASS_Y + 0.2f, x0 + 1, x1 - 1, top, x1 - 1,
                     r, g, b, s.state() == SubstanceState.SOLID ? 210 : 170, light, overlay);
         }
         pose.popPose();
@@ -94,7 +96,7 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     {
         var renderer = Minecraft.getInstance().getItemRenderer();
         int size = be.getBlockState().getValue(VesselBlock.SIZE);
-        float y = 3f + GLASS_H[size - 1] + 0.6f;
+        float y = GLASS_Y + 1f + GLASS_H[size - 1] + 0.6f;
         int count = be.getAttachments().size();
         int i = 0;
         for (String attachment : be.getAttachments())
