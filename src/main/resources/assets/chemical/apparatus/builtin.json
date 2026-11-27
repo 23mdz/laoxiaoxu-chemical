@@ -1,0 +1,629 @@
+[
+  {
+    "id": "test_tube",
+    "name_en": "Test Tube",
+    "name_zh": "试管",
+    "shape": "tube",
+    "capacity": 25,
+    "capacities": [
+      10,
+      25
+    ],
+    "flags": [
+      "MEASURES",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "glass test tube"
+  },
+  {
+    "id": "graduated_tube",
+    "name_en": "Graduated Test Tube",
+    "name_zh": "刻度试管",
+    "shape": "tube",
+    "capacity": 25,
+    "capacities": [
+      10,
+      25
+    ],
+    "flags": [
+      "MEASURES",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "glass test tube with measurement marks"
+  },
+  {
+    "id": "stoppered_tube",
+    "name_en": "Stoppered Test Tube",
+    "name_zh": "具塞试管",
+    "shape": "tube",
+    "capacity": 25,
+    "capacities": [
+      10,
+      25
+    ],
+    "flags": [
+      "MEASURES",
+      "SEALED"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "glass test tube with a cork stopper"
+  },
+  {
+    "id": "centrifuge_tube",
+    "name_en": "Centrifuge Tube",
+    "name_zh": "离心管",
+    "shape": "tube",
+    "capacity": 15,
+    "capacities": [
+      5,
+      15
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8eef8",
+    "prompt": "small plastic centrifuge tube"
+  },
+  {
+    "id": "beaker",
+    "name_en": "Beaker",
+    "name_zh": "烧杯",
+    "shape": "beaker",
+    "capacity": 500,
+    "capacities": [
+      100,
+      500,
+      1000,
+      5000,
+      10000
+    ],
+    "flags": [
+      "MEASURES",
+      "CAN_HEAT",
+      "REACTOR",
+      "MIXES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass beaker"
+  },
+  {
+    "id": "tall_beaker",
+    "name_en": "Tall Beaker",
+    "name_zh": "高型烧杯",
+    "shape": "beaker",
+    "capacity": 500,
+    "capacities": [
+      100,
+      500,
+      1000,
+      5000
+    ],
+    "flags": [
+      "MEASURES",
+      "CAN_HEAT",
+      "REACTOR",
+      "MIXES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "tall narrow glass beaker"
+  },
+  {
+    "id": "erlenmeyer",
+    "name_en": "Erlenmeyer Flask",
+    "name_zh": "锥形瓶",
+    "shape": "erlenmeyer",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500,
+      1000
+    ],
+    "flags": [
+      "MEASURES",
+      "CAN_HEAT",
+      "REACTOR"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "erlenmeyer conical flask"
+  },
+  {
+    "id": "round_flask",
+    "name_en": "Round-Bottom Flask",
+    "name_zh": "圆底烧瓶",
+    "shape": "round_flask",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500,
+      1000
+    ],
+    "flags": [
+      "REACTOR",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "round bottom boiling flask"
+  },
+  {
+    "id": "flat_flask",
+    "name_en": "Flat-Bottom Flask",
+    "name_zh": "平底烧瓶",
+    "shape": "flat_flask",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500,
+      1000
+    ],
+    "flags": [
+      "REACTOR",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "flat bottom flask"
+  },
+  {
+    "id": "multi_neck_flask",
+    "name_en": "Multi-Neck Flask",
+    "name_zh": "多口烧瓶",
+    "shape": "multi_flask",
+    "capacity": 500,
+    "capacities": [
+      250,
+      500,
+      1000
+    ],
+    "flags": [
+      "REACTOR",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "three neck round flask"
+  },
+  {
+    "id": "kjeldahl_flask",
+    "name_en": "Kjeldahl Flask",
+    "name_zh": "凯氏烧瓶",
+    "shape": "kjeldahl",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500
+    ],
+    "flags": [
+      "REACTOR",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "long neck pear shaped kjeldahl flask"
+  },
+  {
+    "id": "distillation_flask",
+    "name_en": "Distillation Flask",
+    "name_zh": "蒸馏烧瓶",
+    "shape": "distill_flask",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500,
+      1000
+    ],
+    "flags": [
+      "REACTOR",
+      "CAN_HEAT",
+      "DISTILLS"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "distillation flask with side arm"
+  },
+  {
+    "id": "pear_flask",
+    "name_en": "Pear-Shaped Flask",
+    "name_zh": "梨形烧瓶",
+    "shape": "pear_flask",
+    "capacity": 100,
+    "capacities": [
+      50,
+      100,
+      250
+    ],
+    "flags": [
+      "REACTOR",
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "pear shaped flask"
+  },
+  {
+    "id": "volumetric_flask",
+    "name_en": "Volumetric Flask",
+    "name_zh": "容量瓶",
+    "shape": "volumetric",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500,
+      1000
+    ],
+    "flags": [
+      "MEASURES",
+      "SEALED"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "volumetric flask with long thin neck"
+  },
+  {
+    "id": "measuring_cylinder",
+    "name_en": "Measuring Cylinder",
+    "name_zh": "量筒",
+    "shape": "cylinder",
+    "capacity": 100,
+    "capacities": [
+      25,
+      50,
+      100,
+      250,
+      500
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass measuring cylinder with scale"
+  },
+  {
+    "id": "measuring_cup",
+    "name_en": "Measuring Cup",
+    "name_zh": "量杯",
+    "shape": "cup",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass measuring cup"
+  },
+  {
+    "id": "burette",
+    "name_en": "Burette",
+    "name_zh": "滴定管",
+    "shape": "burette",
+    "capacity": 50,
+    "capacities": [
+      25,
+      50
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass burette with stopcock"
+  },
+  {
+    "id": "acid_burette",
+    "name_en": "Acid Burette",
+    "name_zh": "酸式滴定管",
+    "shape": "burette",
+    "capacity": 50,
+    "capacities": [
+      25,
+      50
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass burette with glass stopcock"
+  },
+  {
+    "id": "alkali_burette",
+    "name_en": "Alkali Burette",
+    "name_zh": "碱式滴定管",
+    "shape": "burette",
+    "capacity": 50,
+    "capacities": [
+      25,
+      50
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass burette with rubber tube pinch valve"
+  },
+  {
+    "id": "pipette",
+    "name_en": "Pipette",
+    "name_zh": "移液管",
+    "shape": "pipette",
+    "capacity": 25,
+    "capacities": [
+      5,
+      10,
+      25,
+      50
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "volumetric glass pipette"
+  },
+  {
+    "id": "graduated_pipette",
+    "name_en": "Graduated Pipette",
+    "name_zh": "刻度吸管",
+    "shape": "pipette",
+    "capacity": 10,
+    "capacities": [
+      5,
+      10,
+      25
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "graduated glass pipette"
+  },
+  {
+    "id": "dropper",
+    "name_en": "Dropper",
+    "name_zh": "滴管",
+    "shape": "dropper",
+    "capacity": 5,
+    "capacities": [
+      2,
+      5
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass dropper with rubber bulb"
+  },
+  {
+    "id": "reagent_bottle",
+    "name_en": "Reagent Bottle",
+    "name_zh": "试剂瓶",
+    "shape": "bottle",
+    "capacity": 500,
+    "capacities": [
+      100,
+      500,
+      1000,
+      5000,
+      10000
+    ],
+    "flags": [
+      "STORAGE",
+      "SEALED"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "glass reagent bottle"
+  },
+  {
+    "id": "fine_mouth_bottle",
+    "name_en": "Fine-Mouth Bottle",
+    "name_zh": "细口瓶",
+    "shape": "fine_bottle",
+    "capacity": 500,
+    "capacities": [
+      100,
+      500,
+      1000,
+      5000,
+      10000
+    ],
+    "flags": [
+      "STORAGE",
+      "SEALED"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "narrow neck reagent bottle"
+  },
+  {
+    "id": "wide_mouth_bottle",
+    "name_en": "Wide-Mouth Bottle",
+    "name_zh": "广口瓶",
+    "shape": "wide_bottle",
+    "capacity": 500,
+    "capacities": [
+      100,
+      500,
+      1000,
+      5000,
+      10000
+    ],
+    "flags": [
+      "STORAGE",
+      "SEALED"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "wide mouth glass jar"
+  },
+  {
+    "id": "brown_bottle",
+    "name_en": "Brown Bottle",
+    "name_zh": "棕色瓶",
+    "shape": "brown_bottle",
+    "capacity": 500,
+    "capacities": [
+      100,
+      500,
+      1000,
+      5000,
+      10000
+    ],
+    "flags": [
+      "STORAGE",
+      "SEALED"
+    ],
+    "color": "#b98a5a",
+    "prompt": "brown amber glass bottle"
+  },
+  {
+    "id": "funnel",
+    "name_en": "Funnel",
+    "name_zh": "普通玻璃漏斗",
+    "shape": "funnel",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [],
+    "color": "#d8ecf8",
+    "prompt": "glass funnel"
+  },
+  {
+    "id": "separating_funnel",
+    "name_en": "Separating Funnel",
+    "name_zh": "分液漏斗",
+    "shape": "sep_funnel",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500
+    ],
+    "flags": [
+      "SEPARATES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "separating funnel with stopcock"
+  },
+  {
+    "id": "alcohol_lamp",
+    "name_en": "Alcohol Lamp",
+    "name_zh": "酒精灯",
+    "shape": "lamp",
+    "capacity": 100,
+    "capacities": [],
+    "flags": [
+      "CAN_HEAT"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "alcohol lamp with wick"
+  },
+  {
+    "id": "condenser",
+    "name_en": "Condenser",
+    "name_zh": "冷凝管",
+    "shape": "condenser",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [
+      "CONDENSES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "liebig condenser tube"
+  },
+  {
+    "id": "thermometer",
+    "name_en": "Thermometer",
+    "name_zh": "温度计",
+    "shape": "thermometer",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#d8ecf8",
+    "prompt": "glass thermometer"
+  },
+  {
+    "id": "balance",
+    "name_en": "Balance",
+    "name_zh": "托盘天平",
+    "shape": "balance",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#c0c8d0",
+    "prompt": "laboratory balance scale"
+  },
+  {
+    "id": "mortar",
+    "name_en": "Mortar",
+    "name_zh": "研钵",
+    "shape": "mortar",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [
+      "GRINDS"
+    ],
+    "color": "#e8e0d0",
+    "prompt": "porcelain mortar and pestle"
+  },
+  {
+    "id": "petri_dish",
+    "name_en": "Petri Dish",
+    "name_zh": "培养皿",
+    "shape": "dish",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [],
+    "color": "#d8ecf8",
+    "prompt": "glass petri dish"
+  },
+  {
+    "id": "watch_glass",
+    "name_en": "Watch Glass",
+    "name_zh": "表面皿",
+    "shape": "watch_glass",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [],
+    "color": "#d8ecf8",
+    "prompt": "round watch glass"
+  },
+  {
+    "id": "evaporating_dish",
+    "name_en": "Evaporating Dish",
+    "name_zh": "蒸发器",
+    "shape": "evap_dish",
+    "capacity": 250,
+    "capacities": [
+      100,
+      250,
+      500
+    ],
+    "flags": [
+      "CAN_HEAT",
+      "EVAPORATES"
+    ],
+    "color": "#e8e0d0",
+    "prompt": "porcelain evaporating dish"
+  },
+  {
+    "id": "gas_bottle",
+    "name_en": "Gas Collecting Bottle",
+    "name_zh": "集气瓶",
+    "shape": "gas_bottle",
+    "capacity": 500,
+    "capacities": [
+      100,
+      250,
+      500
+    ],
+    "flags": [
+      "GAS_CONTAINER",
+      "SEALED"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "wide gas collecting bottle"
+  }
+]

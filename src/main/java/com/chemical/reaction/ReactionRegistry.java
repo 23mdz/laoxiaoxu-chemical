@@ -1,0 +1,147 @@
+package com.chemical.reaction;
+
+import com.chemical.ChemicalMod;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.loading.FMLPaths;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * Data-driven reaction registry. Built-ins: data/chemical/reactions/*.json
+ * (replaceable via data packs), user additions: config/chemical/reactions/.
+ */
+public final class ReactionRegistry
+{
+    private static final Map<String, Reaction> REACTIONS = new HashMap<>();
+    private static volatile boolean builtinLoaded = false;
+
+    private ReactionRegistry()
+    {
+    }
+
+    public static synchronized void register(Reaction r)
+    {
+        REACTIONS.put(r.id(), r);
+    }
+
+    public static Optional<Reaction> get(String id)
+    {
+        return Optional.ofNullable(REACTIONS.get(id));
+    }
+
+    public static Collection<Reaction> all()
+    {
+        return List.copyOf(REACTIONS.values());
+    }
+
+    public static synchronized void loadBuiltin()
+    {
+        if (builtinLoaded) return;
+        builtinLoaded = true;
+        loadDirFromMod();
+        loadDirFromConfig();
+    }
+
+    private static void loadDirFromMod()
+    {
+        try
+        {
+            Path dir = ModList.get().getModFileById(ChemicalMod.MODID).getFile()
+                    .findResource("data", "chemical", "reactions");
+            if (dir != null && Files.isDirectory(dir))
+            {
+                try (Stream<Path> files = Files.walk(dir))
+                {
+                    files.filter(Files::isRegularFile)
+                            .filter(p -> p.toString().endsWith(".json"))
+                            .sorted()
+                            .forEach(ReactionRegistry::loadFile);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.error("Failed to load built-in reactions", e);
+        }
+    }
+
+    private static void loadDirFromConfig()
+    {
+        Path dir = FMLPaths.CONFIGDIR.get().resolve("chemical").resolve("reactions");
+        if (!Files.isDirectory(dir)) return;
+        try (Stream<Path> files = Files.walk(dir))
+        {
+            files.filter(Files::isRegularFile)
+                    .filter(p -> p.toString().endsWith(".json"))
+                    .sorted()
+                    .forEach(ReactionRegistry::loadFile);
+        }
+        catch (IOException e)
+        {
+            ChemicalMod.LOGGER.error("Failed to load config reactions", e);
+        }
+    }
+
+    private static void loadFile(Path path)
+    {
+        try
+        {
+            JsonElement root = JsonParser.parseString(Files.readString(path));
+            JsonArray arr = root.isJsonArray() ? root.getAsJsonArray()
+                    : root.getAsJsonObject().getAsJsonArray("reactions");
+            int n = 0;
+            for (JsonElement el : arr)
+            {
+                register(parse(el.getAsJsonObject()));
+                n++;
+            }
+            ChemicalMod.LOGGER.info("Loaded {} reactions from {}", n, path);
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.error("Bad reaction file {}", path, e);
+        }
+    }
+
+    public static Reaction parse(JsonObject o)
+    {
+        String id = o.get("id").getAsString();
+        String nameEn = o.has("name_en") ? o.get("name_en").getAsString() : id;
+        String nameZh = o.has("name_zh") ? o.get("name_zh").getAsString() : nameEn;
+        List<Reaction.Amount> inputs = parseAmounts(o.getAsJsonArray("inputs"));
+        List<Reaction.Amount> catalysts = o.has("catalysts") ? parseAmounts(o.getAsJsonArray("catalysts")) : List.of();
+        List<String> flags = new ArrayList<>();
+        if (o.has("vessel_flags")) o.getAsJsonArray("vessel_flags").forEach(f -> flags.add(f.getAsString()));
+        double minTemp = o.has("min_temperature") ? o.get("min_temperature").getAsDouble() : 20.0;
+        boolean heat = o.has("requires_heat") && o.get("requires_heat").getAsBoolean();
+        boolean stir = o.has("requires_stir") && o.get("requires_stir").getAsBoolean();
+        boolean sealed = o.has("requires_sealed") && o.get("requires_sealed").getAsBoolean();
+        int duration = o.get("duration_ticks").getAsInt();
+        List<Reaction.Amount> outputs = parseAmounts(o.getAsJsonArray("outputs"));
+        return new Reaction(id, nameEn, nameZh, inputs, catalysts, flags, minTemp, heat, stir, sealed, duration, outputs);
+    }
+
+    private static List<Reaction.Amount> parseAmounts(JsonArray arr)
+    {
+        List<Reaction.Amount> out = new ArrayList<>();
+        for (JsonElement el : arr)
+        {
+            JsonObject o = el.getAsJsonObject();
+            out.add(new Reaction.Amount(o.get("id").getAsString(), o.get("grams").getAsDouble()));
+        }
+        return out;
+    }
+}

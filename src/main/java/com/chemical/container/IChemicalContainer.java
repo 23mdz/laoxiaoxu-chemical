@@ -1,0 +1,61 @@
+package com.chemical.container;
+
+import java.util.Map;
+
+/**
+ * A chemical container: a vessel or bottle that can hold substances.
+ * Amounts are stored as mass (grams); volume is derived from density
+ * (liquids/solids) or the ideal-gas molar volume (gases, 25 C / 1 atm).
+ */
+public interface IChemicalContainer
+{
+    /** Maximum total volume in millilitres. */
+    int getCapacity();
+
+    void setCapacity(int capacity);
+
+    /** Map of substance id -> mass in grams. */
+    Map<String, Double> getContents();
+
+    /**
+     * Adds grams of a substance. Returns the amount (grams) that did not fit.
+     */
+    double insert(String substanceId, double grams);
+
+    /**
+     * Removes up to grams of a substance. Returns the amount actually removed.
+     */
+    double extract(String substanceId, double grams);
+
+    double getMass(String substanceId);
+
+    /** Volume occupied by one substance in millilitres. */
+    double getVolume(String substanceId);
+
+    /** Total occupied volume in millilitres. */
+    double getTotalVolume();
+
+    /** Free capacity in millilitres. */
+    default double getFreeVolume()
+    {
+        return getCapacity() - getTotalVolume();
+    }
+
+    /** True when no substance is present. */
+    default boolean isEmpty()
+    {
+        return getContents().isEmpty();
+    }
+
+    void clear();
+
+    /** Temperature in celsius. */
+    double getTemperature();
+
+    void setTemperature(double celsius);
+
+    /** Whether the container seals gases inside (corked, stoppered, ...). */
+    boolean isSealed();
+
+    void setSealed(boolean sealed);
+}

@@ -1,0 +1,825 @@
+[
+  {
+    "id": "water",
+    "formula": "H2O",
+    "name_en": "Water",
+    "name_zh": "水",
+    "state": "liquid",
+    "color": "#3F76E4",
+    "density": 1.0,
+    "molar_mass": 18.02,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "solvent"
+    ]
+  },
+  {
+    "id": "hydrogen",
+    "formula": "H2",
+    "name_en": "Hydrogen",
+    "name_zh": "氢气",
+    "state": "gas",
+    "color": "#B8D8F0",
+    "density": 9e-05,
+    "molar_mass": 2.016,
+    "melting_c": -259,
+    "boiling_c": -253,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "oxygen",
+    "formula": "O2",
+    "name_en": "Oxygen",
+    "name_zh": "氧气",
+    "state": "gas",
+    "color": "#C8E8FF",
+    "density": 0.00143,
+    "molar_mass": 32.0,
+    "melting_c": -219,
+    "boiling_c": -183,
+    "flags": []
+  },
+  {
+    "id": "nitrogen",
+    "formula": "N2",
+    "name_en": "Nitrogen",
+    "name_zh": "氮气",
+    "state": "gas",
+    "color": "#D8E0F0",
+    "density": 0.00125,
+    "molar_mass": 28.0,
+    "melting_c": -210,
+    "boiling_c": -196,
+    "flags": []
+  },
+  {
+    "id": "carbon_dioxide",
+    "formula": "CO2",
+    "name_en": "Carbon Dioxide",
+    "name_zh": "二氧化碳",
+    "state": "gas",
+    "color": "#E0E4E8",
+    "density": 0.00198,
+    "molar_mass": 44.0,
+    "melting_c": -78,
+    "boiling_c": -57,
+    "flags": []
+  },
+  {
+    "id": "ammonia",
+    "formula": "NH3",
+    "name_en": "Ammonia",
+    "name_zh": "氨气",
+    "state": "gas",
+    "color": "#E8F0E8",
+    "density": 0.00073,
+    "molar_mass": 17.03,
+    "melting_c": -78,
+    "boiling_c": -33,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "chlorine",
+    "formula": "Cl2",
+    "name_en": "Chlorine",
+    "name_zh": "氯气",
+    "state": "gas",
+    "color": "#C8E858",
+    "density": 0.00321,
+    "molar_mass": 70.9,
+    "melting_c": -101,
+    "boiling_c": -34,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "hydrogen_chloride",
+    "formula": "HCl",
+    "name_en": "Hydrogen Chloride",
+    "name_zh": "氯化氢",
+    "state": "gas",
+    "color": "#E0F0E0",
+    "density": 0.00149,
+    "molar_mass": 36.46,
+    "melting_c": -114,
+    "boiling_c": -85,
+    "flags": [
+      "toxic",
+      "corrosive"
+    ]
+  },
+  {
+    "id": "hydrochloric_acid",
+    "formula": "HCl(aq)",
+    "name_en": "Hydrochloric Acid",
+    "name_zh": "盐酸",
+    "state": "liquid",
+    "color": "#D8E8D8",
+    "density": 1.18,
+    "molar_mass": 36.46,
+    "melting_c": -26,
+    "boiling_c": 110,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "sulfuric_acid",
+    "formula": "H2SO4",
+    "name_en": "Sulfuric Acid",
+    "name_zh": "硫酸",
+    "state": "liquid",
+    "color": "#E8E0C8",
+    "density": 1.84,
+    "molar_mass": 98.08,
+    "melting_c": 10,
+    "boiling_c": 337,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "nitric_acid",
+    "formula": "HNO3",
+    "name_en": "Nitric Acid",
+    "name_zh": "硝酸",
+    "state": "liquid",
+    "color": "#F0E8D0",
+    "density": 1.51,
+    "molar_mass": 63.01,
+    "melting_c": -42,
+    "boiling_c": 83,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "phosphoric_acid",
+    "formula": "H3PO4",
+    "name_en": "Phosphoric Acid",
+    "name_zh": "磷酸",
+    "state": "liquid",
+    "color": "#F0EFE0",
+    "density": 1.88,
+    "molar_mass": 98.0,
+    "melting_c": 42,
+    "boiling_c": 158,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "acetic_acid",
+    "formula": "CH3COOH",
+    "name_en": "Acetic Acid",
+    "name_zh": "乙酸",
+    "state": "liquid",
+    "color": "#E8E8E0",
+    "density": 1.05,
+    "molar_mass": 60.05,
+    "melting_c": 17,
+    "boiling_c": 118,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "sodium_hydroxide",
+    "formula": "NaOH",
+    "name_en": "Sodium Hydroxide",
+    "name_zh": "氢氧化钠",
+    "state": "solid",
+    "color": "#F0F0F0",
+    "density": 2.13,
+    "molar_mass": 40.0,
+    "melting_c": 318,
+    "boiling_c": 1388,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "sodium_bicarbonate",
+    "formula": "NaHCO3",
+    "name_en": "Sodium Bicarbonate",
+    "name_zh": "碳酸氢钠",
+    "state": "solid",
+    "color": "#F8F8F8",
+    "density": 2.2,
+    "molar_mass": 84.0,
+    "melting_c": 50,
+    "boiling_c": 851,
+    "flags": []
+  },
+  {
+    "id": "sodium_carbonate",
+    "formula": "Na2CO3",
+    "name_en": "Sodium Carbonate",
+    "name_zh": "碳酸钠",
+    "state": "solid",
+    "color": "#F4F4F4",
+    "density": 2.54,
+    "molar_mass": 106.0,
+    "melting_c": 851,
+    "boiling_c": 1600,
+    "flags": []
+  },
+  {
+    "id": "sodium_chloride",
+    "formula": "NaCl",
+    "name_en": "Sodium Chloride",
+    "name_zh": "氯化钠",
+    "state": "solid",
+    "color": "#FFFFFF",
+    "density": 2.16,
+    "molar_mass": 58.44,
+    "melting_c": 801,
+    "boiling_c": 1465,
+    "flags": []
+  },
+  {
+    "id": "calcium_carbonate",
+    "formula": "CaCO3",
+    "name_en": "Calcium Carbonate",
+    "name_zh": "碳酸钙",
+    "state": "solid",
+    "color": "#EFEFEF",
+    "density": 2.71,
+    "molar_mass": 100.09,
+    "melting_c": 825,
+    "boiling_c": 1339,
+    "flags": []
+  },
+  {
+    "id": "calcium_hydroxide",
+    "formula": "Ca(OH)2",
+    "name_en": "Calcium Hydroxide",
+    "name_zh": "氢氧化钙",
+    "state": "solid",
+    "color": "#FAFAFA",
+    "density": 2.21,
+    "molar_mass": 74.09,
+    "melting_c": 580,
+    "boiling_c": 2850,
+    "flags": []
+  },
+  {
+    "id": "calcium_oxide",
+    "formula": "CaO",
+    "name_en": "Calcium Oxide",
+    "name_zh": "氧化钙",
+    "state": "solid",
+    "color": "#F0F0F0",
+    "density": 3.34,
+    "molar_mass": 56.08,
+    "melting_c": 2572,
+    "boiling_c": 2850,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "copper_sulfate",
+    "formula": "CuSO4",
+    "name_en": "Copper Sulfate",
+    "name_zh": "硫酸铜",
+    "state": "solid",
+    "color": "#3F8FE8",
+    "density": 3.6,
+    "molar_mass": 159.6,
+    "melting_c": 110,
+    "boiling_c": 650,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "copper_sulfate_hydrate",
+    "formula": "CuSO4·5H2O",
+    "name_en": "Copper Sulfate Pentahydrate",
+    "name_zh": "五水合硫酸铜",
+    "state": "solid",
+    "color": "#4FA0F0",
+    "density": 2.286,
+    "molar_mass": 249.68,
+    "melting_c": 110,
+    "boiling_c": 150,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "iodine",
+    "formula": "I2",
+    "name_en": "Iodine",
+    "name_zh": "碘",
+    "state": "solid",
+    "color": "#6B4FA0",
+    "density": 4.93,
+    "molar_mass": 253.8,
+    "melting_c": 114,
+    "boiling_c": 184,
+    "flags": [
+      "sublimes",
+      "toxic"
+    ]
+  },
+  {
+    "id": "sulfur",
+    "formula": "S",
+    "name_en": "Sulfur",
+    "name_zh": "硫",
+    "state": "solid",
+    "color": "#E8D858",
+    "density": 2.07,
+    "molar_mass": 32.06,
+    "melting_c": 115,
+    "boiling_c": 445,
+    "flags": []
+  },
+  {
+    "id": "carbon",
+    "formula": "C",
+    "name_en": "Carbon",
+    "name_zh": "碳",
+    "state": "solid",
+    "color": "#3A3A3A",
+    "density": 2.26,
+    "molar_mass": 12.01,
+    "melting_c": 3550,
+    "boiling_c": 4027,
+    "flags": []
+  },
+  {
+    "id": "iron",
+    "formula": "Fe",
+    "name_en": "Iron",
+    "name_zh": "铁",
+    "state": "solid",
+    "color": "#C8C8C8",
+    "density": 7.87,
+    "molar_mass": 55.85,
+    "melting_c": 1538,
+    "boiling_c": 2861,
+    "flags": []
+  },
+  {
+    "id": "zinc",
+    "formula": "Zn",
+    "name_en": "Zinc",
+    "name_zh": "锌",
+    "state": "solid",
+    "color": "#A8B8C8",
+    "density": 7.14,
+    "molar_mass": 65.38,
+    "melting_c": 420,
+    "boiling_c": 907,
+    "flags": []
+  },
+  {
+    "id": "copper",
+    "formula": "Cu",
+    "name_en": "Copper",
+    "name_zh": "铜",
+    "state": "solid",
+    "color": "#C87848",
+    "density": 8.96,
+    "molar_mass": 63.55,
+    "melting_c": 1085,
+    "boiling_c": 2562,
+    "flags": []
+  },
+  {
+    "id": "ethanol",
+    "formula": "C2H5OH",
+    "name_en": "Ethanol",
+    "name_zh": "乙醇",
+    "state": "liquid",
+    "color": "#E8E8F0",
+    "density": 0.789,
+    "molar_mass": 46.07,
+    "melting_c": -114,
+    "boiling_c": 78,
+    "flags": [
+      "flammable",
+      "solvent"
+    ]
+  },
+  {
+    "id": "methanol",
+    "formula": "CH3OH",
+    "name_en": "Methanol",
+    "name_zh": "甲醇",
+    "state": "liquid",
+    "color": "#F0F0F8",
+    "density": 0.792,
+    "molar_mass": 32.04,
+    "melting_c": -98,
+    "boiling_c": 65,
+    "flags": [
+      "toxic",
+      "flammable",
+      "solvent"
+    ]
+  },
+  {
+    "id": "benzene",
+    "formula": "C6H6",
+    "name_en": "Benzene",
+    "name_zh": "苯",
+    "state": "liquid",
+    "color": "#F0E8D8",
+    "density": 0.879,
+    "molar_mass": 78.11,
+    "melting_c": 6,
+    "boiling_c": 80,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
+  },
+  {
+    "id": "toluene",
+    "formula": "C7H8",
+    "name_en": "Toluene",
+    "name_zh": "甲苯",
+    "state": "liquid",
+    "color": "#F0E8D0",
+    "density": 0.867,
+    "molar_mass": 92.14,
+    "melting_c": -95,
+    "boiling_c": 111,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "acetone",
+    "formula": "C3H6O",
+    "name_en": "Acetone",
+    "name_zh": "丙酮",
+    "state": "liquid",
+    "color": "#F0F0F0",
+    "density": 0.791,
+    "molar_mass": 58.08,
+    "melting_c": -95,
+    "boiling_c": 56,
+    "flags": [
+      "flammable",
+      "solvent"
+    ]
+  },
+  {
+    "id": "diethyl_ether",
+    "formula": "C4H10O",
+    "name_en": "Diethyl Ether",
+    "name_zh": "乙醚",
+    "state": "liquid",
+    "color": "#E8F0F0",
+    "density": 0.713,
+    "molar_mass": 74.12,
+    "melting_c": -116,
+    "boiling_c": 35,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "glycerin",
+    "formula": "C3H8O3",
+    "name_en": "Glycerin",
+    "name_zh": "甘油",
+    "state": "liquid",
+    "color": "#F8F8F0",
+    "density": 1.261,
+    "molar_mass": 92.09,
+    "melting_c": 18,
+    "boiling_c": 290,
+    "flags": []
+  },
+  {
+    "id": "glucose",
+    "formula": "C6H12O6",
+    "name_en": "Glucose",
+    "name_zh": "葡萄糖",
+    "state": "solid",
+    "color": "#F8F8F8",
+    "density": 1.54,
+    "molar_mass": 180.16,
+    "melting_c": 146,
+    "boiling_c": 290,
+    "flags": []
+  },
+  {
+    "id": "sucrose",
+    "formula": "C12H22O11",
+    "name_en": "Sucrose",
+    "name_zh": "蔗糖",
+    "state": "solid",
+    "color": "#FFFFFF",
+    "density": 1.59,
+    "molar_mass": 342.3,
+    "melting_c": 186,
+    "boiling_c": 400,
+    "flags": []
+  },
+  {
+    "id": "urea",
+    "formula": "CH4N2O",
+    "name_en": "Urea",
+    "name_zh": "尿素",
+    "state": "solid",
+    "color": "#F4F4F4",
+    "density": 1.32,
+    "molar_mass": 60.06,
+    "melting_c": 133,
+    "boiling_c": 335,
+    "flags": []
+  },
+  {
+    "id": "methane",
+    "formula": "CH4",
+    "name_en": "Methane",
+    "name_zh": "甲烷",
+    "state": "gas",
+    "color": "#E0E4E8",
+    "density": 0.00066,
+    "molar_mass": 16.04,
+    "melting_c": -182,
+    "boiling_c": -161,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "ethene",
+    "formula": "C2H4",
+    "name_en": "Ethene",
+    "name_zh": "乙烯",
+    "state": "gas",
+    "color": "#E4E8E4",
+    "density": 0.00118,
+    "molar_mass": 28.05,
+    "melting_c": -169,
+    "boiling_c": -104,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "ethyne",
+    "formula": "C2H2",
+    "name_en": "Ethyne",
+    "name_zh": "乙炔",
+    "state": "gas",
+    "color": "#E8E4E0",
+    "density": 0.0011,
+    "molar_mass": 26.04,
+    "melting_c": -81,
+    "boiling_c": -84,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "formaldehyde",
+    "formula": "CH2O",
+    "name_en": "Formaldehyde",
+    "name_zh": "甲醛",
+    "state": "gas",
+    "color": "#F0E8E8",
+    "density": 0.815,
+    "molar_mass": 30.03,
+    "melting_c": -92,
+    "boiling_c": -19,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
+  },
+  {
+    "id": "acetaldehyde",
+    "formula": "C2H4O",
+    "name_en": "Acetaldehyde",
+    "name_zh": "乙醛",
+    "state": "liquid",
+    "color": "#F8F0E8",
+    "density": 0.784,
+    "molar_mass": 44.05,
+    "melting_c": -123,
+    "boiling_c": 20,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
+  },
+  {
+    "id": "ethyl_acetate",
+    "formula": "C4H8O2",
+    "name_en": "Ethyl Acetate",
+    "name_zh": "乙酸乙酯",
+    "state": "liquid",
+    "color": "#F4F4EC",
+    "density": 0.902,
+    "molar_mass": 88.11,
+    "melting_c": -84,
+    "boiling_c": 77,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "hexane",
+    "formula": "C6H14",
+    "name_en": "Hexane",
+    "name_zh": "己烷",
+    "state": "liquid",
+    "color": "#F0F0F0",
+    "density": 0.655,
+    "molar_mass": 86.18,
+    "melting_c": -95,
+    "boiling_c": 69,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "hydrogen_peroxide",
+    "formula": "H2O2",
+    "name_en": "Hydrogen Peroxide",
+    "name_zh": "过氧化氢",
+    "state": "liquid",
+    "color": "#E8F4F4",
+    "density": 1.45,
+    "molar_mass": 34.01,
+    "melting_c": -0.4,
+    "boiling_c": 150,
+    "flags": [
+      "oxidizer"
+    ]
+  },
+  {
+    "id": "silver_nitrate",
+    "formula": "AgNO3",
+    "name_en": "Silver Nitrate",
+    "name_zh": "硝酸银",
+    "state": "solid",
+    "color": "#F4F4F4",
+    "density": 4.35,
+    "molar_mass": 169.87,
+    "melting_c": 212,
+    "boiling_c": 444,
+    "flags": [
+      "oxidizer",
+      "toxic"
+    ]
+  },
+  {
+    "id": "potassium_permanganate",
+    "formula": "KMnO4",
+    "name_en": "Potassium Permanganate",
+    "name_zh": "高锰酸钾",
+    "state": "solid",
+    "color": "#8A3FA0",
+    "density": 2.7,
+    "molar_mass": 158.03,
+    "melting_c": 240,
+    "boiling_c": 240,
+    "flags": [
+      "oxidizer",
+      "toxic"
+    ]
+  },
+  {
+    "id": "phenol",
+    "formula": "C6H6O",
+    "name_en": "Phenol",
+    "name_zh": "苯酚",
+    "state": "solid",
+    "color": "#F8E8E8",
+    "density": 1.07,
+    "molar_mass": 94.11,
+    "melting_c": 41,
+    "boiling_c": 182,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "mercury",
+    "formula": "Hg",
+    "name_en": "Mercury",
+    "name_zh": "汞",
+    "state": "liquid",
+    "color": "#C8C8C8",
+    "density": 13.53,
+    "molar_mass": 200.59,
+    "melting_c": -39,
+    "boiling_c": 357,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "bromine",
+    "formula": "Br2",
+    "name_en": "Bromine",
+    "name_zh": "溴",
+    "state": "liquid",
+    "color": "#8A3F2A",
+    "density": 3.12,
+    "molar_mass": 159.81,
+    "melting_c": -7,
+    "boiling_c": 59,
+    "flags": [
+      "toxic",
+      "corrosive"
+    ]
+  },
+  {
+    "id": "carbonic_acid",
+    "formula": "H2CO3",
+    "name_en": "Carbonic Acid",
+    "name_zh": "碳酸",
+    "state": "liquid",
+    "color": "#E0F0F0",
+    "density": 1.67,
+    "molar_mass": 62.02,
+    "melting_c": 20,
+    "boiling_c": 20,
+    "flags": []
+  },
+  {
+    "id": "sodium_sulfate",
+    "formula": "Na2SO4",
+    "name_en": "Sodium Sulfate",
+    "name_zh": "硫酸钠",
+    "state": "solid",
+    "color": "#F8F8F8",
+    "density": 2.66,
+    "molar_mass": 142.04,
+    "melting_c": 884,
+    "boiling_c": 1429,
+    "flags": []
+  },
+  {
+    "id": "calcium_chloride",
+    "formula": "CaCl2",
+    "name_en": "Calcium Chloride",
+    "name_zh": "氯化钙",
+    "state": "solid",
+    "color": "#F4F4F4",
+    "density": 2.15,
+    "molar_mass": 110.98,
+    "melting_c": 772,
+    "boiling_c": 1935,
+    "flags": []
+  },
+  {
+    "id": "sodium_acetate",
+    "formula": "CH3COONa",
+    "name_en": "Sodium Acetate",
+    "name_zh": "乙酸钠",
+    "state": "solid",
+    "color": "#F8F8F8",
+    "density": 1.53,
+    "molar_mass": 82.03,
+    "melting_c": 324,
+    "boiling_c": 881,
+    "flags": []
+  },
+  {
+    "id": "ammonium_chloride",
+    "formula": "NH4Cl",
+    "name_en": "Ammonium Chloride",
+    "name_zh": "氯化铵",
+    "state": "solid",
+    "color": "#F8F8F8",
+    "density": 1.53,
+    "molar_mass": 53.49,
+    "melting_c": 338,
+    "boiling_c": 520,
+    "flags": []
+  },
+  {
+    "id": "nitrobenzene",
+    "formula": "C6H5NO2",
+    "name_en": "Nitrobenzene",
+    "name_zh": "硝基苯",
+    "state": "liquid",
+    "color": "#F0E8B8",
+    "density": 1.2,
+    "molar_mass": 123.11,
+    "melting_c": 6,
+    "boiling_c": 211,
+    "flags": [
+      "toxic"
+    ]
+  }
+]

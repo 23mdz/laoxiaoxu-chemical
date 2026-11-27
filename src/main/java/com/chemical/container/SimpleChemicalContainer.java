@@ -1,0 +1,175 @@
+package com.chemical.container;
+
+import com.chemical.chemistry.SubstanceManager;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraftforge.common.util.INBTSerializable;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Default {@link IChemicalContainer} implementation with NBT persistence.
+ *
+ * NBT layout: { capacity:int, temperature:double, sealed:bool,
+ *               contents:[ {id:string, mass:double}, ... ] }
+ */
+public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializable<CompoundTag>
+{
+    private int capacity;
+    private double temperature = 20.0;
+    private boolean sealed;
+    private final Map<String, Double> contents = new LinkedHashMap<>();
+
+    public SimpleChemicalContainer(int capacity)
+    {
+        this.capacity = capacity;
+    }
+
+    public static SimpleChemicalContainer fromNbt(CompoundTag tag, int defaultCapacity)
+    {
+        int cap = tag.contains("capacity") ? tag.getInt("capacity") : defaultCapacity;
+        SimpleChemicalContainer c = new SimpleChemicalContainer(cap);
+        if (tag.contains("temperature")) c.temperature = tag.getDouble("temperature");
+        if (tag.contains("sealed")) c.sealed = tag.getBoolean("sealed");
+        ListTag list = tag.getList("contents", CompoundTag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++)
+        {
+            CompoundTag e = list.getCompound(i);
+            c.contents.put(e.getString("id"), e.getDouble("mass"));
+        }
+        return c;
+    }
+
+    @Override
+    public CompoundTag serializeNBT()
+    {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("capacity", capacity);
+        tag.putDouble("temperature", temperature);
+        tag.putBoolean("sealed", sealed);
+        ListTag list = new ListTag();
+        contents.forEach((id, mass) ->
+        {
+            CompoundTag e = new CompoundTag();
+            e.putString("id", id);
+            e.putDouble("mass", mass);
+            list.add(e);
+        });
+        tag.put("contents", list);
+        return tag;
+    }
+
+    @Override
+    public void deserializeNBT(CompoundTag nbt)
+    {
+        SimpleChemicalContainer other = fromNbt(nbt, capacity);
+        this.capacity = other.capacity;
+        this.temperature = other.temperature;
+        this.sealed = other.sealed;
+        this.contents.clear();
+        this.contents.putAll(other.contents);
+    }
+
+    @Override
+    public int getCapacity()
+    {
+        return capacity;
+    }
+
+    @Override
+    public void setCapacity(int capacity)
+    {
+        this.capacity = capacity;
+    }
+
+    @Override
+    public Map<String, Double> getContents()
+    {
+        return contents;
+    }
+
+    @Override
+    public double insert(String substanceId, double grams)
+    {
+        if (grams <= 0) return 0;
+        double freeVolume = getFreeVolume();
+        double perGram = SubstanceManager.getOrThrow(substanceId).volumeOf(1.0);
+        double fits = freeVolume / perGram;
+        if (fits >= grams)
+        {
+            contents.merge(substanceId, grams, Double::sum);
+            return 0;
+        }
+        if (fits <= 0) return grams;
+        contents.merge(substanceId, fits, Double::sum);
+        return grams - fits;
+    }
+
+    @Override
+    public double extract(String substanceId, double grams)
+    {
+        double have = contents.getOrDefault(substanceId, 0.0);
+        double take = Math.min(have, grams);
+        if (take <= 0) return 0;
+        double left = have - take;
+        if (left <= 1e-9)
+            contents.remove(substanceId);
+        else
+            contents.put(substanceId, left);
+        return take;
+    }
+
+    @Override
+    public double getMass(String substanceId)
+    {
+        return contents.getOrDefault(substanceId, 0.0);
+    }
+
+    @Override
+    public double getVolume(String substanceId)
+    {
+        double mass = contents.getOrDefault(substanceId, 0.0);
+        if (mass <= 0) return 0;
+        return SubstanceManager.getOrThrow(substanceId).volumeOf(mass);
+    }
+
+    @Override
+    public double getTotalVolume()
+    {
+        double total = 0;
+        for (var e : contents.entrySet())
+            total += SubstanceManager.getOrThrow(e.getKey()).volumeOf(e.getValue());
+        return total;
+    }
+
+    @Override
+    public void clear()
+    {
+        contents.clear();
+    }
+
+    @Override
+    public double getTemperature()
+    {
+        return temperature;
+    }
+
+    @Override
+    public void setTemperature(double celsius)
+    {
+        this.temperature = celsius;
+    }
+
+    @Override
+    public boolean isSealed()
+    {
+        return sealed;
+    }
+
+    @Override
+    public void setSealed(boolean sealed)
+    {
+        this.sealed = sealed;
+    }
+}

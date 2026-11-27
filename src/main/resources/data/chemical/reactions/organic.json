@@ -1,0 +1,201 @@
+{
+  "reactions": [
+    {
+      "id": "neutralization_hcl_naoh",
+      "name_en": "Acid-Base Neutralization",
+      "name_zh": "酸碱中和",
+      "inputs": [{"id": "hydrochloric_acid", "grams": 36.5}, {"id": "sodium_hydroxide", "grams": 40.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 100,
+      "outputs": [{"id": "sodium_chloride", "grams": 58.5}, {"id": "water", "grams": 18.0}]
+    },
+    {
+      "id": "neutralization_h2so4_naoh",
+      "name_en": "Sulfuric Acid Neutralization",
+      "name_zh": "硫酸中和",
+      "inputs": [{"id": "sulfuric_acid", "grams": 98.0}, {"id": "sodium_hydroxide", "grams": 80.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 120,
+      "outputs": [{"id": "sodium_sulfate", "grams": 142.0}, {"id": "water", "grams": 36.0}]
+    },
+    {
+      "id": "caco3_hcl",
+      "name_en": "Carbonate + Acid",
+      "name_zh": "碳酸钙与盐酸",
+      "inputs": [{"id": "calcium_carbonate", "grams": 100.0}, {"id": "hydrochloric_acid", "grams": 73.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 160,
+      "outputs": [{"id": "calcium_chloride", "grams": 111.0}, {"id": "water", "grams": 18.0}, {"id": "carbon_dioxide", "grams": 44.0}]
+    },
+    {
+      "id": "bicarbonate_acid",
+      "name_en": "Bicarbonate + Acid",
+      "name_zh": "碳酸氢钠与酸",
+      "inputs": [{"id": "sodium_bicarbonate", "grams": 84.0}, {"id": "hydrochloric_acid", "grams": 36.5}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 80,
+      "outputs": [{"id": "sodium_chloride", "grams": 58.5}, {"id": "water", "grams": 18.0}, {"id": "carbon_dioxide", "grams": 44.0}]
+    },
+    {
+      "id": "esterification",
+      "name_en": "Esterification",
+      "name_zh": "酯化反应",
+      "inputs": [{"id": "ethanol", "grams": 46.0}, {"id": "acetic_acid", "grams": 60.0}],
+      "catalysts": [{"id": "sulfuric_acid", "grams": 5.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 70,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [{"id": "ethyl_acetate", "grams": 88.0}, {"id": "water", "grams": 18.0}]
+    },
+    {
+      "id": "ester_hydrolysis_acid",
+      "name_en": "Ester Hydrolysis",
+      "name_zh": "酯水解（酸催化）",
+      "inputs": [{"id": "ethyl_acetate", "grams": 88.0}, {"id": "water", "grams": 36.0}],
+      "catalysts": [{"id": "sulfuric_acid", "grams": 5.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 60,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [{"id": "ethanol", "grams": 46.0}, {"id": "acetic_acid", "grams": 60.0}]
+    },
+    {
+      "id": "saponification",
+      "name_en": "Saponification",
+      "name_zh": "皂化反应",
+      "inputs": [{"id": "ethyl_acetate", "grams": 88.0}, {"id": "sodium_hydroxide", "grams": 40.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 60,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [{"id": "ethanol", "grams": 46.0}, {"id": "sodium_acetate", "grams": 82.0}]
+    },
+    {
+      "id": "ethanol_oxidation_to_aldehyde",
+      "name_en": "Oxidation of Ethanol",
+      "name_zh": "乙醇氧化成乙醛",
+      "inputs": [{"id": "ethanol", "grams": 46.0}, {"id": "oxygen", "grams": 16.0}],
+      "catalysts": [{"id": "potassium_permanganate", "grams": 5.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 400,
+      "outputs": [{"id": "acetaldehyde", "grams": 44.0}, {"id": "water", "grams": 18.0}]
+    },
+    {
+      "id": "aldehyde_oxidation",
+      "name_en": "Oxidation of Acetaldehyde",
+      "name_zh": "乙醛氧化成乙酸",
+      "inputs": [{"id": "acetaldehyde", "grams": 44.0}, {"id": "oxygen", "grams": 16.0}],
+      "catalysts": [{"id": "potassium_permanganate", "grams": 5.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 400,
+      "outputs": [{"id": "acetic_acid", "grams": 60.0}]
+    },
+    {
+      "id": "fermentation",
+      "name_en": "Fermentation",
+      "name_zh": "发酵（酿酒）",
+      "inputs": [{"id": "glucose", "grams": 180.0}, {"id": "water", "grams": 100.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 25,
+      "requires_stir": true,
+      "duration_ticks": 2400,
+      "outputs": [{"id": "ethanol", "grams": 92.0}, {"id": "carbon_dioxide", "grams": 88.0}]
+    },
+    {
+      "id": "ethanol_dehydration",
+      "name_en": "Dehydration of Ethanol",
+      "name_zh": "乙醇脱水制乙烯",
+      "inputs": [{"id": "ethanol", "grams": 46.0}],
+      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 160,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [{"id": "ethene", "grams": 28.0}, {"id": "water", "grams": 18.0}]
+    },
+    {
+      "id": "ethene_hydration",
+      "name_en": "Hydration of Ethene",
+      "name_zh": "乙烯水合制乙醇",
+      "inputs": [{"id": "ethene", "grams": 28.0}, {"id": "water", "grams": 18.0}],
+      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 20,
+      "duration_ticks": 600,
+      "outputs": [{"id": "ethanol", "grams": 46.0}]
+    },
+    {
+      "id": "ether_synthesis",
+      "name_en": "Ether Synthesis",
+      "name_zh": "乙醇制乙醚",
+      "inputs": [{"id": "ethanol", "grams": 92.0}],
+      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 130,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [{"id": "diethyl_ether", "grams": 74.0}, {"id": "water", "grams": 18.0}]
+    },
+    {
+      "id": "methane_combustion",
+      "name_en": "Combustion of Methane",
+      "name_zh": "甲烷燃烧",
+      "inputs": [{"id": "methane", "grams": 16.0}, {"id": "oxygen", "grams": 64.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 300,
+      "requires_heat": true,
+      "duration_ticks": 60,
+      "outputs": [{"id": "carbon_dioxide", "grams": 44.0}, {"id": "water", "grams": 36.0}]
+    },
+    {
+      "id": "benzene_nitration",
+      "name_en": "Nitration of Benzene",
+      "name_zh": "苯的硝化",
+      "inputs": [{"id": "benzene", "grams": 78.0}, {"id": "nitric_acid", "grams": 63.0}],
+      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 50,
+      "requires_heat": true,
+      "duration_ticks": 800,
+      "outputs": [{"id": "nitrobenzene", "grams": 123.0}, {"id": "water", "grams": 18.0}]
+    },
+    {
+      "id": "ammonia_hcl",
+      "name_en": "Ammonium Chloride Synthesis",
+      "name_zh": "氨气与氯化氢",
+      "inputs": [{"id": "ammonia", "grams": 17.0}, {"id": "hydrogen_chloride", "grams": 36.5}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 20,
+      "duration_ticks": 60,
+      "outputs": [{"id": "ammonium_chloride", "grams": 53.5}]
+    },
+    {
+      "id": "h2so4_nacl",
+      "name_en": "Sulfuric Acid + Salt",
+      "name_zh": "浓硫酸与食盐",
+      "inputs": [{"id": "sulfuric_acid", "grams": 98.0}, {"id": "sodium_chloride", "grams": 117.0}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 100,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [{"id": "hydrogen_chloride", "grams": 73.0}, {"id": "sodium_sulfate", "grams": 142.0}]
+    },
+    {
+      "id": "hydrogen_peroxide_decomposition",
+      "name_en": "Hydrogen Peroxide Decomposition",
+      "name_zh": "过氧化氢分解",
+      "inputs": [{"id": "hydrogen_peroxide", "grams": 68.0}],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [{"id": "water", "grams": 36.0}, {"id": "oxygen", "grams": 32.0}]
+    }
+  ]
+}
