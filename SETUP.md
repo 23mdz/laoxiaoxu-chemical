@@ -39,6 +39,22 @@ IDEA：`File > Open` 选 `F:\mod\Chemical`，自动 Gradle 同步；运行配置
 （`.idea\runConfigurations\` 里的 runClient / runServer / runData / runGameTestServer）。
 首次打开若弹许可证对话框，选免费/试用均可，核心 Java 功能不需要订阅。
 
+## 建模 / 图片工具
+
+| 工具 | 位置 | 说明 |
+| --- | --- | --- |
+| Blockbench 5.2.2 | `F:\mod\tools\blockbench\Blockbench_5.2.2_portable.exe` | MC 模型 + 像素贴图编辑；已建桌面/开始菜单快捷方式；签名有效、已验证可启动 |
+| Pillow 12（脚本） | DSH 自带 Python | 代码直接生成 16/32/64 像素贴图、GUI 图、.mcmeta 动画条 |
+| `art/gen_demo_textures.py` | 项目内 | 生成占位贴图到 `assets/chemical/textures/...`，预览到 `art/previews/` |
+| `art/gen_iso_preview.py` | 项目内 | 把方块贴图渲染成等距 3D 预览 PNG（开 Blockbench 前先看效果） |
+
+资源目录已建好：`assets/chemical/{textures,models,blockstates,lang,sounds}`、
+`data/chemical/{recipes,loot_tables,tags,advancements}`。
+
+能力边界：没有文生图模型，不能"文字描述→AI 插画"；但可以代码生成像素画贴图、
+批量变体、等距渲染预览，以及编写/生成 Blockbench 可编辑的 `*.bbmodel` 与
+vanilla `models/*.json`。
+
 ## 已验证
 
 - `compileJava` / `build` 成功，产出 `chemical-0.1.0.jar`
