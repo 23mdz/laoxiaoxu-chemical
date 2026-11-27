@@ -2,22 +2,33 @@ package com.chemical;
 
 import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.apparatus.ApparatusType;
+import com.chemical.block.HeatingMantleBlock;
+import com.chemical.block.MagneticStirrerBlock;
+import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.item.GlasswareItem;
+import com.chemical.item.VesselItem;
+import com.chemical.reaction.ReactionRegistry;
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.Logger;
 
 /**
  * Chemical — Create-style laboratory glassware and chemistry mod for
- * Minecraft 1.20.1 / Forge. Substances and apparatus are data-driven so
- * other mods and data packs can extend, replace or remove anything.
+ * Minecraft 1.20.1 / Forge. Substances, apparatus and reactions are
+ * data-driven so other mods and data packs can extend, replace or remove
+ * anything.
  */
 @Mod(ChemicalMod.MODID)
 public class ChemicalMod
@@ -31,19 +42,43 @@ public class ChemicalMod
 
         SubstanceManager.loadBuiltin();
         ApparatusRegistry.loadBuiltin();
-        com.chemical.reaction.ReactionRegistry.loadBuiltin();
+        ReactionRegistry.loadBuiltin();
 
         for (ApparatusType t : ApparatusRegistry.sorted())
-            ChemicalRegistries.registerGlassware(t);
+            ChemicalRegistries.registerApparatus(t);
+
+        // creative-only formula dispenser
+        ChemicalRegistries.registerBlockWithItem("formula_block",
+                () -> new com.chemical.block.FormulaBlock());
+
+        ChemicalRegistries.FORMULA_MENU = ChemicalRegistries.MENUS.register("formula",
+                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(com.chemical.menu.FormulaMenu::fromBuffer));
+
+        com.chemical.network.ChemicalNetwork.init();
+
+        Block[] vesselBlocks = ChemicalRegistries.VESSEL_BLOCKS.values().stream()
+                .map(RegistryObject::get).toArray(Block[]::new);
+        ChemicalRegistries.VESSEL_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("vessel",
+                () -> BlockEntityType.Builder.of(VesselBlockEntity::new, vesselBlocks).build(null));
 
         registerCreativeTab();
 
+        bus.addListener(this::clientSetup);
+
         ChemicalRegistries.ITEMS.register(bus);
         ChemicalRegistries.BLOCKS.register(bus);
+        ChemicalRegistries.BLOCK_ENTITIES.register(bus);
+        ChemicalRegistries.MENUS.register(bus);
         ChemicalRegistries.TABS.register(bus);
 
-        LOGGER.info("Chemical ready: {} substances, {} apparatus pieces",
-                SubstanceManager.all().size(), ApparatusRegistry.all().size());
+        LOGGER.info("Chemical ready: {} substances, {} apparatus pieces, {} reactions",
+                SubstanceManager.all().size(), ApparatusRegistry.all().size(), ReactionRegistry.all().size());
+    }
+
+    private void clientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event)
+    {
+        event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(
+                ChemicalRegistries.FORMULA_MENU.get(), com.chemical.client.FormulaScreen::new));
     }
 
     private void registerCreativeTab()
@@ -52,18 +87,29 @@ public class ChemicalMod
                 .title(Component.translatable("itemGroup.chemical"))
                 .icon(() ->
                 {
-                    if (ChemicalRegistries.GLASSWARE.containsKey("reagent_bottle"))
-                        return GlasswareItem.createStack("reagent_bottle", 500);
+                    Item icon = ChemicalRegistries.apparatusItem("reagent_bottle");
+                    if (icon != null) return GlasswareItem.createStack("reagent_bottle", 500);
                     return new ItemStack(Items.GLASS_BOTTLE);
                 })
                 .displayItems((params, output) ->
                 {
                     for (ApparatusType t : ApparatusRegistry.sorted())
                     {
-                        if (!ChemicalRegistries.GLASSWARE.containsKey(t.id())) continue;
+                        Item item = ChemicalRegistries.apparatusItem(t.id());
+                        if (item == null) continue;
                         for (int cap : t.allCapacities())
-                            output.accept(GlasswareItem.createStack(t.id(), cap));
+                        {
+                            if (ChemicalRegistries.VESSEL_ITEMS.containsKey(t.id()))
+                                output.accept(VesselItem.createStack(t.id(), cap));
+                            else
+                                output.accept(GlasswareItem.createStack(t.id(), cap));
+                        }
                     }
+                    ChemicalRegistries.ITEMS.getEntries().forEach(entry ->
+                    {
+                        if (entry.getId().getPath().equals("formula_block"))
+                            output.accept(new ItemStack(entry.get()));
+                    });
                 })
                 .build());
     }
