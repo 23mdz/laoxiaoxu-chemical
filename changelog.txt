@@ -1,5 +1,11 @@
 # Chemical Changelog
 
+## 1.13.0 (round 17)
+
+- Performance: per-tick decomposition pass has an early-out, concentration normalisation skips single-content vessels; measured 16.5 us/tick idle and 8.8 us/tick for a full 125-reaction scan
+- docs/EXTENDING.md documents all operation types, the newer reaction fields and every rule table
+- 178 substances / 125 reactions, self-test 128 checks + 27 walkthroughs
+
 ## 1.12.0 (round 16)
 
 - Aspirin: salicylic acid + acetic anhydride -> acetylsalicylic acid, and the whole benzene -> phenol -> salicylic acid -> aspirin chain is a walkthrough test

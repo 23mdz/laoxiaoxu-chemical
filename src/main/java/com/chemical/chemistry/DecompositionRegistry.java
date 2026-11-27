@@ -60,6 +60,12 @@ public final class DecompositionRegistry
         return List.copyOf(TABLE.values());
     }
 
+    /** Cheap guard for the per-tick engine pass. */
+    public static boolean isEmpty()
+    {
+        return TABLE.isEmpty();
+    }
+
     public static synchronized void loadBuiltin()
     {
         if (loaded) return;

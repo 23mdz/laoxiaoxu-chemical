@@ -53,8 +53,43 @@ public final class ChemistrySelfTest
         roundFourteenReactions();
         roundFifteenReactions();
         roundSixteenReactions();
+        engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 反应引擎性能冒烟测试：空闲容器 20k tick 应远低于一秒量级。 */
+    private static void engineBenchmark()
+    {
+        var c = new SimpleChemicalContainer(1000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        c.insert("water", 500.0);
+        long start = System.nanoTime();
+        for (int i = 0; i < 20000; i++) engine.tick();
+        double ms = (System.nanoTime() - start) / 1_000_000.0;
+        ChemicalMod.LOGGER.info("[PERF] idle vessel: 20000 ticks in {} ms ({} us/tick)",
+                String.format("%.1f", ms), String.format("%.1f", ms * 1000.0 / 20000));
+        check("idle engine stays under 20 ms per 1000 ticks (" + String.format("%.1f", ms) + " ms)",
+                ms < 400);
+
+        // busy vessel: contents that keep re-matching
+        var c2 = new SimpleChemicalContainer(4000);
+        var host2 = new StubHost(c2, Set.of("REACTOR"));
+        var engine2 = engine(host2);
+        c2.setTemperature(60);
+        c2.insert("benzene", 78.0);
+        c2.insert("nitric_acid", 63.0);
+        c2.setPurity("nitric_acid", 0.3);
+        c2.insert("sulfuric_acid", 10.0);
+        c2.setPurity("sulfuric_acid", 0.95);
+        long start2 = System.nanoTime();
+        for (int i = 0; i < 20000; i++) engine2.tick();
+        double ms2 = (System.nanoTime() - start2) / 1_000_000.0;
+        ChemicalMod.LOGGER.info("[PERF] 125-reaction vessel: 20000 ticks in {} ms",
+                String.format("%.1f", ms2));
+        check("reaction scan stays under 20 ms per 1000 ticks (" + String.format("%.1f", ms2) + " ms)",
+                ms2 < 400);
     }
 
     /** 阿司匹林、苯酚酯化、氯苯水解、酰胺脱水 */

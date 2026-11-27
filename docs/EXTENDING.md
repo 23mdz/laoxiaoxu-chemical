@@ -106,11 +106,58 @@ Output `"route"` controls where products go:
 | `neighbor` | into the vessel next to this one (distillation receivers) |
 | `leak` | escapes into the world (sublimation, fumes) |
 
-`"op": "filter"` marks a dynamic operation: while it runs, all liquids are
-pumped into the neighbouring vessel and the solids stay behind (filtration).
-Reactions run inside VesselBlockEntity via ReactionEngine.
+`"op"` marks a dynamic operation (no stoichiometry needed):
 
-## 4. Java API
+| op | behaviour |
+| --- | --- |
+| `filter` | liquids are pumped into the neighbouring vessel, solids stay (FILTERS) |
+| `extract` | non-water liquid layer moves to the neighbour (SEPARATES) |
+| `distill` | lowest-boiling liquid moves to the neighbour, respecting azeotropes; a REFLUX condenser stops collection; close-boiling pairs co-distil unless the vessel is FRACTIONATES |
+| `recrystallize` | supersaturated crystal below 25 C becomes purer (solubility table) |
+| `dissolve` | soluble solid below the hot saturation point is flagged dissolved at >= 60 C |
+| `cool_crystallize` | a cooling dissolved solid above the cold saturation point precipitates purer |
+| `refine` | electrolytic refining of copper in a salt solution (ELECTROLYSES) |
+
+Newer reaction fields:
+
+| field | meaning |
+| --- | --- |
+| `min_purity` (input/catalyst) | required assay, e.g. 0.68 = azeotropic nitric acid |
+| `max_purity` (input) | upper assay bound ("dilute acid only") |
+| `purity` (output) | assay the product is made with |
+| `exotherm` | degrees the vessel gains when the reaction runs (slaking lime, combustion, ...) |
+| `max_temperature` | above this the reaction does not run (decomposition takes over) |
+
+Example: concentrated vs dilute acid selection
+
+```json
+{"id": "zinc_concentrated_sulfuric", "inputs": [
+   {"id": "zinc", "grams": 65.4},
+   {"id": "sulfuric_acid", "grams": 196.2, "min_purity": 0.9}],
+ "vessel_flags": ["REACTOR"], "min_temperature": 150, "requires_heat": true,
+ "outputs": [{"id": "zinc_sulfate", "grams": 161.5}, {"id": "sulfur_dioxide", "grams": 64.1},
+             {"id": "water", "grams": 36.0}]}
+```
+
+Every stoichiometric reaction is checked for element conservation by
+`tools/audit_data.py` - run it after editing the data.
+
+## 4. Rule tables (JSON)
+
+All rule tables live in `data/chemical/<folder>/*.json` and can be replaced by
+data packs or extended from `config/chemical/<folder>/*.json`:
+
+| folder | content | used for |
+| --- | --- | --- |
+| `azeotropes` | `{"substance": "ethanol", "fraction": 0.956}` | distillation caps |
+| `passivation` | metal + acid + minimum assay/temperature | aluminium/iron passivation |
+| `solubility` | grams per 100 g water at 20 / 100 C | dissolution + crystallisation |
+| `indicators` | acid/base/neutral colour + transition pH | indicator feedback |
+| `activity` | metal activity order | documented displacement series |
+| `rules/solubility_rules.json` | soluble / insoluble (+ Ksp) | precipitate consistency audit |
+| `rules/decomposition.json` | `above_celsius`, `amount`, `outputs` | thermal decomposition |
+
+## 5. Java API
 
 Other mods can register content in code:
 
@@ -118,6 +165,12 @@ Other mods can register content in code:
 SubstanceManager.register(new Substance(...));
 ApparatusRegistry.register(new ApparatusType(...));
 ReactionRegistry.register(new Reaction(...));
+AzeotropeRegistry.register(...);
+PassivationRegistry.register(...);
+SolubilityRegistry.register(...);
+SolubilityRules.register(...);
+Indicators.register(...);
+DecompositionRegistry.register(...);
 
 // and use the capability to read/feed any container
 stack.getCapability(ChemicalContainerCapability.CAPABILITY).ifPresent(c -> c.insert("water", 100));

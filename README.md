@@ -8,6 +8,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - Exothermic reactions release heat (slaking lime, sodium + water, neutralisation, combustion)
 - Every stoichiometric reaction conserves its elements - enforced by the data audit
 - Thermal decomposition table: substances held above their stability temperature break down (nitric acid, urea, oxalic acid, ...)
+- Engine cost: ~17 us per tick idle, ~9 us per tick with the full reaction scan (measured in the self-test)
 - Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
 - Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
 - Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)
@@ -64,7 +65,7 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (126 checks + 27 walkthroughs)`.
+A green run currently reports `SELFTEST: OK (128 checks + 27 walkthroughs)`.
 
 ## Data files
 

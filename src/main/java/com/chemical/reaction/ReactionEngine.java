@@ -167,6 +167,7 @@ public class ReactionEngine
      */
     private boolean applyDecompositions(IChemicalContainer container)
     {
+        if (com.chemical.chemistry.DecompositionRegistry.isEmpty()) return false;
         if (container.getContents().isEmpty()) return false;
         boolean changed = false;
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
@@ -209,6 +210,7 @@ public class ReactionEngine
     private static boolean normalizeConcentrations(IChemicalContainer container)
     {
         if (container.getMass("water") <= 1e-6) return false;
+        if (container.getContents().size() <= 1) return false;
         double total = 0;
         for (double mass : container.getContents().values()) total += mass;
         if (total <= 1e-6) return false;
