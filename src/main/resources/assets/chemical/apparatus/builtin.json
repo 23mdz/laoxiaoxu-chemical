@@ -893,7 +893,8 @@
     "capacities": [],
     "flags": [
       "CONDENSES",
-      "ATTACH"
+      "ATTACH",
+      "REFLUX"
     ],
     "color": "#d8ecf8",
     "prompt": "allihn bulb condenser"
@@ -907,7 +908,8 @@
     "capacities": [],
     "flags": [
       "CONDENSES",
-      "ATTACH"
+      "ATTACH",
+      "REFLUX"
     ],
     "color": "#d8ecf8",
     "prompt": "coil condenser"

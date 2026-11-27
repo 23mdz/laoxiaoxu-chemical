@@ -1,0 +1,61 @@
+{
+  "note": "Standard electrode activity order (most reactive first). A metal can displace any metal that appears after it.",
+  "series": [
+    {
+      "metal": "caesium",
+      "activity": 1
+    },
+    {
+      "metal": "potassium",
+      "activity": 2
+    },
+    {
+      "metal": "sodium",
+      "activity": 3
+    },
+    {
+      "metal": "calcium",
+      "activity": 4
+    },
+    {
+      "metal": "magnesium",
+      "activity": 5
+    },
+    {
+      "metal": "aluminium",
+      "activity": 6
+    },
+    {
+      "metal": "zinc",
+      "activity": 7
+    },
+    {
+      "metal": "iron",
+      "activity": 8
+    },
+    {
+      "metal": "nickel",
+      "activity": 9
+    },
+    {
+      "metal": "lead",
+      "activity": 10
+    },
+    {
+      "metal": "hydrogen",
+      "activity": 11
+    },
+    {
+      "metal": "copper",
+      "activity": 12
+    },
+    {
+      "metal": "silver",
+      "activity": 13
+    },
+    {
+      "metal": "gold",
+      "activity": 14
+    }
+  ]
+}

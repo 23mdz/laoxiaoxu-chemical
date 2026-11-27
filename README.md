@@ -3,8 +3,8 @@
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
 - ~97 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...); every container is placeable
-- 154 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 94 realistic reactions/operations gated by assay (purity) and temperature: esterification, transesterification, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts, reductions, Kolbe-Schmitt, iodometry, polymerisation, gas generation, combustion, displacement, precipitations, aqua regia, contact-process sulfuric acid, lime slaking/calcination, distillation, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 160 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 101 realistic reactions/operations gated by assay (purity) and temperature: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, metal displacement, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
 - Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
 - Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)

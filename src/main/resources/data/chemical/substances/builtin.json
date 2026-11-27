@@ -2279,5 +2279,90 @@
     "flags": [
       "acid"
     ]
+  },
+  {
+    "id": "ethyl_acetoacetate",
+    "formula": "C6H10O3",
+    "name_en": "Ethyl Acetoacetate",
+    "name_zh": "乙酰乙酸乙酯",
+    "state": "liquid",
+    "color": "#f0ece0",
+    "density": 1.02,
+    "molar_mass": 130.14,
+    "melting_c": -45,
+    "boiling_c": 181,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "glycylglycine",
+    "formula": "C4H8N2O3",
+    "name_en": "Glycylglycine",
+    "name_zh": "甘氨酰甘氨酸（二肽）",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.34,
+    "molar_mass": 132.12,
+    "melting_c": 260,
+    "boiling_c": 260,
+    "flags": []
+  },
+  {
+    "id": "acetyl_chloride",
+    "formula": "C2H3ClO",
+    "name_en": "Acetyl Chloride",
+    "name_zh": "乙酰氯",
+    "state": "liquid",
+    "color": "#e8f0e8",
+    "density": 1.1,
+    "molar_mass": 78.5,
+    "melting_c": -112,
+    "boiling_c": 52,
+    "flags": [
+      "corrosive",
+      "flammable"
+    ]
+  },
+  {
+    "id": "acetophenone",
+    "formula": "C8H8O",
+    "name_en": "Acetophenone",
+    "name_zh": "苯乙酮",
+    "state": "liquid",
+    "color": "#f0ece0",
+    "density": 1.03,
+    "molar_mass": 120.15,
+    "melting_c": 20,
+    "boiling_c": 202,
+    "flags": []
+  },
+  {
+    "id": "aluminium_sulfate",
+    "formula": "Al2(SO4)3",
+    "name_en": "Aluminium Sulfate",
+    "name_zh": "硫酸铝",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 2.67,
+    "molar_mass": 342.15,
+    "melting_c": 770,
+    "boiling_c": 770,
+    "flags": []
+  },
+  {
+    "id": "iron_nitrate",
+    "formula": "Fe(NO3)3",
+    "name_en": "Iron(III) Nitrate",
+    "name_zh": "硝酸铁",
+    "state": "solid",
+    "color": "#e8d8c8",
+    "density": 1.68,
+    "molar_mass": 241.86,
+    "melting_c": 47,
+    "boiling_c": 47,
+    "flags": [
+      "corrosive"
+    ]
   }
 ]

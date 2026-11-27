@@ -1,0 +1,156 @@
+{
+  "reactions": [
+    {
+      "id": "claisen_condensation",
+      "name_en": "Claisen Condensation",
+      "name_zh": "克莱森缩合",
+      "inputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88.1,
+          "min_purity": 0.9
+        },
+        {
+          "id": "sodium_ethoxide",
+          "grams": 68.1,
+          "min_purity": 0.85
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 60,
+      "max_temperature": 150,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "ethyl_acetoacetate",
+          "grams": 130.1,
+          "purity": 0.8
+        },
+        {
+          "id": "ethanol",
+          "grams": 46.1,
+          "purity": 0.8
+        }
+      ]
+    },
+    {
+      "id": "peptide_bond",
+      "name_en": "Peptide Bond Formation",
+      "name_zh": "成肽键",
+      "inputs": [
+        {
+          "id": "glycine",
+          "grams": 75.1
+        },
+        {
+          "id": "glycine",
+          "grams": 75.1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 150,
+      "max_temperature": 250,
+      "requires_heat": true,
+      "duration_ticks": 900,
+      "outputs": [
+        {
+          "id": "glycylglycine",
+          "grams": 132.1,
+          "purity": 0.8
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "friedel_crafts_acylation",
+      "name_en": "Friedel-Crafts Acylation",
+      "name_zh": "傅-克酰基化",
+      "inputs": [
+        {
+          "id": "benzene",
+          "grams": 78.1,
+          "min_purity": 0.9
+        },
+        {
+          "id": "acetyl_chloride",
+          "grams": 78.5,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "acetophenone",
+          "grams": 120.1,
+          "purity": 0.85
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "ester_hydrolysis_acid",
+      "name_en": "Acid Hydrolysis of an Ester",
+      "name_zh": "酯的酸水解",
+      "inputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88.1
+        },
+        {
+          "id": "water",
+          "grams": 18.0
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5.0,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 80,
+      "max_temperature": 150,
+      "requires_heat": true,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "ethanol",
+          "grams": 46.1,
+          "purity": 0.85
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60.1,
+          "purity": 0.85
+        }
+      ]
+    }
+  ]
+}

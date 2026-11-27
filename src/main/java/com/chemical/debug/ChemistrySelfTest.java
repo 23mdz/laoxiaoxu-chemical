@@ -46,8 +46,124 @@ public final class ChemistrySelfTest
         roundFiveReactions();
         dissolutionCrystallisation();
         roundSevenReactions();
+        roundTenReactions();
+        metalActivity();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 金属活动性：活泼金属置换不活泼金属，反过来不反应 */
+    private static void metalActivity()
+    {
+        var c = new SimpleChemicalContainer(4000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        c.insert("copper", 63.5);
+        c.insert("silver_nitrate", 339.8);
+        engine.tick();
+        check("copper displaces silver from silver nitrate",
+                "copper_silver_nitrate".equals(engine.getActiveReaction()));
+
+        var c2 = new SimpleChemicalContainer(4000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        c2.insert("silver", 215.8);
+        c2.insert("copper_sulfate", 159.6);
+        engine2.tick();
+        check("silver cannot displace copper (inactive pair does nothing)",
+                engine2.getActiveReaction() == null);
+
+        var c3 = new SimpleChemicalContainer(4000);
+        var host3 = new StubHost(c3, Set.of("REACTOR", "MIXES"));
+        var engine3 = engine(host3);
+        c3.insert("aluminium", 27.0);
+        c3.insert("copper_sulfate", 159.6);
+        engine3.tick();
+        check("aluminium displaces copper", "aluminium_copper_sulfate".equals(engine3.getActiveReaction()));
+    }
+
+    /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
+    private static void roundTenReactions()
+    {
+        // staged distillation: ether (35 C) -> ethanol (78 C) -> water (100 C)
+        var still = new SimpleChemicalContainer(5000);
+        var receiver = new SimpleChemicalContainer(5000);
+        var host = new StubHost(still, Set.of("REACTOR", "DISTILLS", "CONDENSES")).withNeighbor(receiver);
+        var engine = engine(host);
+        still.insert("diethyl_ether", 50.0);
+        still.insert("ethanol", 50.0);
+        still.insert("water", 50.0);
+        still.setTemperature(45);
+        for (int i = 0; i < 400; i++) engine.tick();
+        check("first fraction is the low boiler (ether "
+                        + String.format("%.0f", receiver.getMass("diethyl_ether")) + " g)",
+                receiver.getMass("diethyl_ether") > 20 && receiver.getMass("ethanol") < 1e-6);
+
+        // reflux condenser: nothing is collected
+        var refluxStill = new SimpleChemicalContainer(5000);
+        var refluxReceiver = new SimpleChemicalContainer(5000);
+        var refluxHost = new StubHost(refluxStill, Set.of("REACTOR", "DISTILLS", "CONDENSES", "REFLUX"))
+                .withNeighbor(refluxReceiver);
+        var refluxEngine = engine(refluxHost);
+        refluxStill.insert("ethanol", 50.0);
+        refluxStill.setTemperature(100);
+        for (int i = 0; i < 300; i++) refluxEngine.tick();
+        check("reflux condenser keeps the condensate in the flask",
+                refluxReceiver.getMass("ethanol") < 1e-6);
+
+        // Claisen condensation
+        var c = new SimpleChemicalContainer(4000);
+        var clHost = new StubHost(c, Set.of("REACTOR"));
+        var clEngine = engine(clHost);
+        c.setTemperature(80);
+        c.insert("ethyl_acetate", 88.1);
+        c.setPurity("ethyl_acetate", 0.95);
+        c.insert("sodium_ethoxide", 68.1);
+        c.setPurity("sodium_ethoxide", 0.9);
+        clEngine.tick();
+        check("Claisen condensation matches", "claisen_condensation".equals(clEngine.getActiveReaction()));
+        for (int i = 0; i < 650; i++) clEngine.tick();
+        check("ethyl acetoacetate formed", c.getMass("ethyl_acetoacetate") > 100);
+
+        // peptide bond
+        var c2 = new SimpleChemicalContainer(4000);
+        var pepHost = new StubHost(c2, Set.of("REACTOR"));
+        var pepEngine = engine(pepHost);
+        c2.setTemperature(180);
+        c2.insert("glycine", 75.1);
+        c2.insert("glycine", 75.1);
+        for (int i = 0; i < 950; i++) pepEngine.tick();
+        check("dipeptide formed", c2.getMass("glycylglycine") > 100);
+
+        // Friedel-Crafts acylation
+        var c3 = new SimpleChemicalContainer(4000);
+        var acHost = new StubHost(c3, Set.of("REACTOR"));
+        var acEngine = engine(acHost);
+        c3.setTemperature(40);
+        c3.insert("benzene", 78.1);
+        c3.setPurity("benzene", 0.95);
+        c3.insert("acetyl_chloride", 78.5);
+        c3.setPurity("acetyl_chloride", 0.95);
+        c3.insert("iron_trichloride", 1.0);
+        acEngine.tick();
+        check("Friedel-Crafts acylation matches", "friedel_crafts_acylation".equals(acEngine.getActiveReaction()));
+        for (int i = 0; i < 650; i++) acEngine.tick();
+        check("acetophenone formed", c3.getMass("acetophenone") > 100);
+
+        // acid hydrolysis of an ester
+        var c4 = new SimpleChemicalContainer(4000);
+        var hyHost = new StubHost(c4, Set.of("REACTOR"));
+        var hyEngine = engine(hyHost);
+        c4.setTemperature(90);
+        c4.insert("ethyl_acetate", 88.1);
+        c4.insert("water", 18.0);
+        c4.insert("sulfuric_acid", 5.0);
+        c4.setPurity("sulfuric_acid", 0.95);
+        hyEngine.tick();
+        check("ester acid hydrolysis matches", "ester_hydrolysis_acid".equals(hyEngine.getActiveReaction()));
+        for (int i = 0; i < 750; i++) hyEngine.tick();
+        check("hydrolysis gave ethanol and acetic acid",
+                c4.getMass("ethanol") > 30 && c4.getMass("acetic_acid") > 40);
     }
 
     /** 生石灰/石灰石、接触法制硫酸、NO2 与水、CO 燃烧、水解、钠与水 */

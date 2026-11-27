@@ -271,9 +271,9 @@ APPARATUS = [
      "liebig condenser tube"),
     ("liebig_condenser", "Liebig Condenser", "直形冷凝管", "condenser", 0, [], ["CONDENSES", "ATTACH"], "#d8ecf8",
      "straight liebig condenser"),
-    ("allihn_condenser", "Allihn Condenser", "球形冷凝管", "condenser", 0, [], ["CONDENSES", "ATTACH"], "#d8ecf8",
+    ("allihn_condenser", "Allihn Condenser", "球形冷凝管", "condenser", 0, [], ["CONDENSES", "ATTACH", "REFLUX"], "#d8ecf8",
      "allihn bulb condenser"),
-    ("coil_condenser", "Coil Condenser", "蛇形冷凝管", "condenser", 0, [], ["CONDENSES", "ATTACH"], "#d8ecf8",
+    ("coil_condenser", "Coil Condenser", "蛇形冷凝管", "condenser", 0, [], ["CONDENSES", "ATTACH", "REFLUX"], "#d8ecf8",
      "coil condenser"),
     ("air_condenser", "Air Condenser", "空气冷凝管", "condenser", 0, [], ["CONDENSES", "ATTACH"], "#d8ecf8",
      "air cooled condenser tube"),
@@ -479,6 +479,20 @@ for _i, _row in enumerate(SUBSTANCES):
     if _row[0] in BASE_SUBSTANCES and "base" not in _flags:
         _flags.append("base")
     SUBSTANCES[_i] = _row[:10] + (_flags,)
+
+
+SUBSTANCES += [
+    ("ethyl_acetoacetate", "C6H10O3", "Ethyl Acetoacetate", "乙酰乙酸乙酯", "liquid", "#f0ece0", 1.02, 130.14, -45, 181, ["flammable"]),
+    ("glycylglycine", "C4H8N2O3", "Glycylglycine", "甘氨酰甘氨酸（二肽）", "solid", "#f8f8f8", 1.34, 132.12, 260, 260, []),
+    ("acetyl_chloride", "C2H3ClO", "Acetyl Chloride", "乙酰氯", "liquid", "#e8f0e8", 1.10, 78.50, -112, 52, ["corrosive", "flammable"]),
+    ("acetophenone", "C8H8O", "Acetophenone", "苯乙酮", "liquid", "#f0ece0", 1.03, 120.15, 20, 202, []),
+]
+
+
+SUBSTANCES += [
+    ("aluminium_sulfate", "Al2(SO4)3", "Aluminium Sulfate", "硫酸铝", "solid", "#f8f8f8", 2.67, 342.15, 770, 770, []),
+    ("iron_nitrate", "Fe(NO3)3", "Iron(III) Nitrate", "硝酸铁", "solid", "#e8d8c8", 1.68, 241.86, 47, 47, ["corrosive"]),
+]
 
 
 if __name__ == "__main__":

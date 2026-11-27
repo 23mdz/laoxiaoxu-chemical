@@ -597,6 +597,8 @@ public class ReactionEngine
             }
             if ("distill".equals(r.op()))
             {
+                // a reflux condenser returns the condensate: nothing is collected
+                if (host.supports("REFLUX")) continue;
                 boolean hasLiquid = container.getContents().keySet().stream()
                         .map(SubstanceManager::getOrThrow)
                         .anyMatch(s -> s.state() == SubstanceState.LIQUID);

@@ -417,5 +417,11 @@
   "chemical.substance.chloroethane": "Chloroethane",
   "chemical.substance.propanol": "Propan-1-ol",
   "chemical.substance.sulfur_trioxide": "Sulfur Trioxide",
-  "chemical.substance.sulfurous_acid": "Sulfurous Acid"
+  "chemical.substance.sulfurous_acid": "Sulfurous Acid",
+  "chemical.substance.ethyl_acetoacetate": "Ethyl Acetoacetate",
+  "chemical.substance.glycylglycine": "Glycylglycine",
+  "chemical.substance.acetyl_chloride": "Acetyl Chloride",
+  "chemical.substance.acetophenone": "Acetophenone",
+  "chemical.substance.aluminium_sulfate": "Aluminium Sulfate",
+  "chemical.substance.iron_nitrate": "Iron(III) Nitrate"
 }

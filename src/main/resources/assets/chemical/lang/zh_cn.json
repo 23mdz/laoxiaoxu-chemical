@@ -417,5 +417,11 @@
   "chemical.substance.chloroethane": "氯乙烷",
   "chemical.substance.propanol": "正丙醇",
   "chemical.substance.sulfur_trioxide": "三氧化硫",
-  "chemical.substance.sulfurous_acid": "亚硫酸"
+  "chemical.substance.sulfurous_acid": "亚硫酸",
+  "chemical.substance.ethyl_acetoacetate": "乙酰乙酸乙酯",
+  "chemical.substance.glycylglycine": "甘氨酰甘氨酸（二肽）",
+  "chemical.substance.acetyl_chloride": "乙酰氯",
+  "chemical.substance.acetophenone": "苯乙酮",
+  "chemical.substance.aluminium_sulfate": "硫酸铝",
+  "chemical.substance.iron_nitrate": "硝酸铁"
 }

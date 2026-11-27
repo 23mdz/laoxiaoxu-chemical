@@ -1,5 +1,14 @@
 # Chemical Changelog
 
+## 1.6.0 (round 10)
+
+- Staged distillation: fractions follow boiling points (ether 35 C -> ethanol 78 C -> water 100 C)
+- Reflux: bulb/coil condensers (REFLUX flag) keep the condensate in the flask instead of collecting it
+- New reactions: Claisen condensation, peptide bond, Friedel-Crafts acylation, acid hydrolysis of esters
+- Metal activity series (activity/series.json) + displacement reactions, with a negative test (silver cannot displace copper)
+- Distillation threshold lowered to 30 C so low boilers can be collected
+- 160 substances / 101 reactions, self-test 89 checks + 19 walkthroughs
+
 ## 1.5.0 (round 9)
 
 - End-to-end experiment walkthrough suite: every experiment in docs/EXPERIMENTS.md is executed headlessly through the real reaction engine (19 assertions)
