@@ -1,5 +1,27 @@
 # Chemical Changelog
 
+## 1.2.0 (modular equipment, Create-inspired)
+
+- Equipment is now modular and dependent on its parent vessel (Create-style):
+  - mounted apparatus are rendered as real 3D models and the vessel only exists together with them
+  - dismantling the vessel drops the mounted equipment as items and the vessel item no longer carries it; a detached piece never keeps floating
+- Pipes connect per face: a junction keeps every other branch when one neighbour is removed; a headless test checks the connection predicate for pipe / pump / vessel / air
+- Animation: stir rods rotate around the vessel axis, pumps spin their two cog wheels and drive shaft (direction follows extract/insert)
+- Client render self-test runs in the verify client step and emits every attachment model (12 families), so missing/crashy geometry shows up automatically
+- Code structure: common `apparatus/AttachmentShape` (data) vs `client/GlassGeometry` + `client/AttachmentModels` (rendering); vessel renderer is now thin
+- 147 self-test checks + 27 experiment walkthroughs
+
+## 1.1.4 (equipment models + crash hardening)
+
+- Mounted equipment is now real 3D geometry (Create-style), not a flat item sprite:
+  - new `client/GlassGeometry` primitive toolkit (tubes, frustums, spheres, rings, boxes) in block-pixel space
+  - new `client/AttachmentModels`: one modelled family per apparatus shape - condenser (Liebig / Allihn bulbs / coil / air), column (packing rings or drying granules), Y-head, T-tube, siphon, funnel (Buchner plate variant), separatory funnel with stopcock, thermometer, stir rod with paddle, stopper, valve, adapter
+  - all 28 mountable apparatus are covered; a self-test fails if a new attachable shape has no model
+- Vessel renderer split into a thin renderer + geometry toolkit (contents fill also uses the shared primitives), attachments no longer allocate item renderers per frame
+- Fixed intermittent server crash `NullPointerException: interactionresult is null`: vessel right-click dispatch now always returns PASS instead of null (ServerPlayerGameMode dereferences it)
+- Client hardening: renderer and item tooltips catch and log a single fault instead of crashing the game
+- Fake null tolerance for previous 1.1.x fixes kept
+
 ## 1.1.3 (equipment display)
 
 - Mounted equipment is now actually visible: attaching/detaching a condenser, funnel, column, ... syncs the block entity to the client and the renderer draws the equipment above the vessel neck

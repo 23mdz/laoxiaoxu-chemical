@@ -86,3 +86,38 @@ com.chemical
 - New reaction → `data/chemical/reactions/*.json`.
 - New interaction → add a method to `VesselInteractions` and call it from
   `handle()` in the dispatch chain.
+
+
+## Rendering pipeline (client/)
+
+- `VesselBlockEntityRenderer` is deliberately thin: it resolves the fill
+  colour, then delegates geometry to `GlassGeometry` (immediate-mode primitives
+  in block-pixel space) and equipment to `AttachmentModels`.
+- `AttachmentModels` maps each apparatus `shape` (data) to a model family and
+  draws it stacked on the neck; `kindFor` falls back to an adapter tube so a
+  data pack can never crash the renderer. The self-test asserts every
+  `ATTACH` apparatus has a modelled shape.
+- Renderer faults are caught, logged once and skipped for the frame, so a
+  malformed legacy block entity cannot kill the client.
+
+## Interaction invariants
+
+- `VesselBlock.use` and `VesselInteractions.handle` must return a non-null
+  `InteractionResult` (`PASS` when nothing applied). Vanilla
+  `ServerPlayerGameMode` dereferences the result and would throw otherwise.
+- Tooltip builders are wrapped in a fault guard and never throw on unknown
+  substance / apparatus ids (they render a placeholder instead).
+
+
+## Modular equipment (Create-inspired)
+
+- Apparatus are blocks (vessels, pipes, pumps); equipment such as condensers,
+  columns, funnels and thermometers mounts on a vessel neck and is owned by it.
+  `VesselBlock.onRemove` drops the mounted pieces and the vessel item does not
+  carry them, so a piece can never outlive its parent.
+- Pipes hold one boolean per face. `PipeBlock.updateShape` only rewrites the
+  face that changed, so a four-way junction keeps the other three branches
+  when one neighbour disappears.
+- Animation lives in the renderers: the stir rod turns around the vessel axis,
+  the pump cogs and shaft turn with the game time and reverse with the pump
+  mode. Geometry comes from `GlassGeometry` (no per-frame model allocation).

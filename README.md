@@ -17,6 +17,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - Contents live in item/block NBT and transfer between any container (pour in / scoop out)
 - Reactions run only inside suitable vessels (organic chemistry first, all data-driven)
 - Gases must be sealed in — otherwise they **leak with particle effects and hazards**
+- Create-style modular equipment: mounted apparatus are 3D models that depend on their vessel and drop when it is dismantled
 - Create-style plumbing: pipes carry **pressure**, not fluid — one pump pushes up to 16 blocks, longer lines need booster pumps, dead ends leak
 - Creative-only **Formula Dispenser**: type a molecular formula, get a bottle of that substance
 - Everything is data-driven and replaceable — see [docs/EXTENDING.md](docs/EXTENDING.md)

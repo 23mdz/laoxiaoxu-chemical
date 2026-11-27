@@ -60,6 +60,33 @@ public class VesselBlock extends BaseEntityBlock
         return new VesselBlockEntity(pos, state);
     }
 
+    /**
+     * Mounted equipment belongs to its vessel (Create-style dependency): when
+     * the vessel is dismantled the equipment comes loose and is dropped as an
+     * item; it is no longer carried inside the vessel item.
+     */
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving)
+    {
+        if (!level.isClientSide && !state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof VesselBlockEntity vessel)
+        {
+            for (String attachment : vessel.getAttachments())
+            {
+                net.minecraft.world.item.Item item =
+                        com.chemical.ChemicalRegistries.apparatusItem(attachment);
+                if (item == null) continue;
+                var drop = new net.minecraft.world.entity.item.ItemEntity(level,
+                        pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, new ItemStack(item));
+                drop.setDeltaMovement((level.random.nextDouble() - 0.5) * 0.1, 0.15,
+                        (level.random.nextDouble() - 0.5) * 0.1);
+                level.addFreshEntity(drop);
+            }
+            vessel.getAttachments().clear();
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(

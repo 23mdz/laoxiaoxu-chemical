@@ -74,11 +74,15 @@ public class PipeBlock extends Block
     /** A pipe connects to pipes, pumps and placed vessels. */
     public static boolean canConnectTo(BlockGetter level, BlockPos pos, Direction dir)
     {
-        BlockPos neighbour = pos.relative(dir);
-        BlockState state = level.getBlockState(neighbour);
-        return state.getBlock() instanceof PipeBlock
-                || state.getBlock() instanceof PumpBlock
-                || state.getBlock() instanceof VesselBlock;
+        return canConnectTo(level.getBlockState(pos.relative(dir)));
+    }
+
+    /** Pure connection predicate: useful for tests and for other blocks. */
+    public static boolean canConnectTo(BlockState neighbour)
+    {
+        return neighbour.getBlock() instanceof PipeBlock
+                || neighbour.getBlock() instanceof PumpBlock
+                || neighbour.getBlock() instanceof VesselBlock;
     }
 
     public static boolean isPipe(Level level, BlockPos pos)

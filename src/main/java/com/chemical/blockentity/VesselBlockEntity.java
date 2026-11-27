@@ -268,9 +268,8 @@ public class VesselBlockEntity extends BlockEntity
     public void saveToItem(ItemStack stack)
     {
         stack.getOrCreateTag().put("container", container.serializeNBT());
-        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
-        stack.getTag().put("attachments", list);
+        // equipment is not stored in the item: it is dropped when the vessel is
+        // dismantled (VesselBlock.onRemove), so attachments depend on the block
     }
 
     // -------------------------------------------------------------- persist ----

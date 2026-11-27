@@ -103,6 +103,7 @@ else {
 if (-not $SkipClient) {
     Log "[5/5] client boot smoke test (watchdog ${ClientSeconds}s)"
     $clientLog = Join-Path $logDir "client.log"
+    $env:CHEMICAL_SELFTEST = "1"
     $cproc = Start-Process -FilePath ".\\gradlew.bat" -ArgumentList "runClient --console=plain" `
         -RedirectStandardOutput $clientLog -RedirectStandardError "$clientLog.err" -PassThru -WindowStyle Hidden
     $ok = $false
@@ -117,7 +118,12 @@ if (-not $SkipClient) {
     }
     Stop-GameProcesses
     if (-not $cproc.HasExited) { Stop-Process -Id $cproc.Id -Force -ErrorAction SilentlyContinue }
-    if ($ok) { $summary += "CLIENT: OK (reached main menu, killed by watchdog)" } else { $summary += "CLIENT: FAIL (no main menu within ${ClientSeconds}s)" }
+    $env:CHEMICAL_SELFTEST = $null
+    $clientPass = (Select-String -Path $clientLog -Pattern '\[CLIENT-PASS\]' -ErrorAction SilentlyContinue | Measure-Object).Count
+    $clientFail = (Select-String -Path $clientLog -Pattern '\[CLIENT-FAIL\]' -ErrorAction SilentlyContinue | Measure-Object).Count
+    if ($ok -and $clientFail -eq 0) { $summary += "CLIENT: OK (main menu, $clientPass render checks, watchdog kill)" }
+    elseif ($ok) { $summary += "CLIENT: FAIL (main menu reached but $clientFail render check(s) failed)" }
+    else { $summary += "CLIENT: FAIL (no main menu within ${ClientSeconds}s)" }
     if ($ok) {
         $err = Select-String -Path $clientLog -Pattern "Missing model|Unable to load model|Parsing error loading recipe" -ErrorAction SilentlyContinue |
             Select-Object -First 5 | ForEach-Object { $_.Line }

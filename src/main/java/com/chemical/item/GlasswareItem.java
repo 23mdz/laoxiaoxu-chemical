@@ -70,6 +70,15 @@ public class GlasswareItem extends Item
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag)
     {
-        ContainerItemBehavior.appendHoverText(stack, getType(), tooltip);
+        try
+        {
+            ContainerItemBehavior.appendHoverText(stack, getType(), tooltip);
+        }
+        catch (RuntimeException e)
+        {
+            // a malformed / legacy item must not crash the tooltip renderer
+            com.chemical.ChemicalMod.LOGGER.warn("Tooltip fault for {} - showing the plain line", stack, e);
+            tooltip.add(Component.translatable("chemical.tooltip.empty"));
+        }
     }
 }

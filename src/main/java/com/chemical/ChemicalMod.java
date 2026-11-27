@@ -101,6 +101,11 @@ public class ChemicalMod
 
     private void clientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event)
     {
+        if (System.getenv("CHEMICAL_SELFTEST") != null)
+        {
+            event.enqueueWork(com.chemical.client.ClientRenderSelfTest::run);
+        }
+
         event.enqueueWork(() ->
         {
             net.minecraft.client.gui.screens.MenuScreens.register(
@@ -108,6 +113,9 @@ public class ChemicalMod
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+                    ChemicalRegistries.PUMP_BLOCK_ENTITY.get(),
+                    com.chemical.client.PumpBlockEntityRenderer::new);
             // transparent thin-glass silhouettes
             for (var block : ChemicalRegistries.VESSEL_BLOCKS.values())
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(

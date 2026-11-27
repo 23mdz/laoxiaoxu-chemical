@@ -47,6 +47,7 @@ public final class ChemistrySelfTest
         dissolutionCrystallisation();
         roundSevenReactions();
         roundTenReactions();
+        pipeBranching();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -56,9 +57,33 @@ public final class ChemistrySelfTest
         legacyNbtTolerance();
         tooltipTolerance();
         equipmentDisplay();
+        attachmentModelCoverage();
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /**
+     * Every apparatus that can be mounted must have a 3D model family, so new
+     * attachable equipment can never silently fall back to nothing. The client
+     * render-side check additionally emits the geometry (see
+     * ClientRenderSelfTest, run from the client verify step).
+     */
+    private static void attachmentModelCoverage()
+    {
+        int attachable = 0;
+        var missing = new java.util.ArrayList<String>();
+        for (var type : com.chemical.apparatus.ApparatusRegistry.all())
+        {
+            if (!type.hasFlag("ATTACH")) continue;
+            attachable++;
+            if (!com.chemical.apparatus.AttachmentShape.hasModel(type.shape()))
+                missing.add(type.id() + ":" + type.shape());
+        }
+        check("all mountable apparatus have a 3D model family (" + attachable + " items, "
+                + com.chemical.apparatus.AttachmentShape.modelCount() + " families)", missing.isEmpty());
+        if (!missing.isEmpty())
+            ChemicalMod.LOGGER.error("[FAIL] attachments without a model: {}", missing);
     }
 
     /** 安装的器材必须显示出来：物品提示列出器材，方块更新包带上器材列表。 */
@@ -540,6 +565,37 @@ public final class ChemistrySelfTest
         c3.insert("copper_sulfate", 479.0);
         engine3.tick();
         check("aluminium displaces copper", "aluminium_copper_sulfate".equals(engine3.getActiveReaction()));
+    }
+
+    /**
+     * Create-style plumbing: a pipe connects per face, so a junction with four
+     * branches keeps the other three when one neighbour is removed.
+     */
+    private static void pipeBranching()
+    {
+        var pipeItem = com.chemical.ChemicalRegistries.BLOCK_APPARATUS_ITEMS.get("connecting_tube");
+        check("connecting tube block item is registered", pipeItem != null && pipeItem.isPresent());
+        if (pipeItem == null || !pipeItem.isPresent()) return;
+        if (!(pipeItem.get() instanceof net.minecraft.world.item.BlockItem blockItem))
+        {
+            check("connecting tube is a block item", false);
+            return;
+        }
+        var pipeState = blockItem.getBlock().defaultBlockState();
+        var vessel = com.chemical.ChemicalRegistries.VESSEL_BLOCKS.get("beaker");
+        var pump = com.chemical.ChemicalRegistries.PUMP_BLOCKS.isEmpty()
+                ? null : com.chemical.ChemicalRegistries.PUMP_BLOCKS.get(0);
+        check("pipe connects to another pipe",
+                com.chemical.block.PipeBlock.canConnectTo(pipeState));
+        check("pipe connects to a vessel",
+                vessel != null && vessel.isPresent()
+                        && com.chemical.block.PipeBlock.canConnectTo(vessel.get().defaultBlockState()));
+        check("pipe connects to a pump",
+                pump != null && pump.isPresent()
+                        && com.chemical.block.PipeBlock.canConnectTo(pump.get().defaultBlockState()));
+        check("pipe does not connect to air",
+                !com.chemical.block.PipeBlock.canConnectTo(
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
