@@ -1,0 +1,24 @@
+pluginManagement {
+    repositories {
+        // China mirrors first (the official repos are slow here), official repos as fallback.
+        maven {
+            name = 'Aliyun Mirror'
+            url = 'https://maven.aliyun.com/repository/public'
+        }
+        maven {
+            name = 'BMCLAPI Forge Mirror'
+            url = 'https://bmclapi2.bangbang93.com/maven/'
+        }
+        gradlePluginPortal()
+        maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
+}
+
+rootProject.name = 'Chemical'
