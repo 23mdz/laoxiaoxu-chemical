@@ -121,7 +121,8 @@ public final class ReactionRegistry
         String id = o.get("id").getAsString();
         String nameEn = o.has("name_en") ? o.get("name_en").getAsString() : id;
         String nameZh = o.has("name_zh") ? o.get("name_zh").getAsString() : nameEn;
-        List<Reaction.Amount> inputs = parseAmounts(o.getAsJsonArray("inputs"));
+        String op = o.has("op") ? o.get("op").getAsString() : "none";
+        List<Reaction.Amount> inputs = o.has("inputs") ? parseAmounts(o.getAsJsonArray("inputs")) : List.of();
         List<Reaction.Amount> catalysts = o.has("catalysts") ? parseAmounts(o.getAsJsonArray("catalysts")) : List.of();
         List<String> flags = new ArrayList<>();
         if (o.has("vessel_flags")) o.getAsJsonArray("vessel_flags").forEach(f -> flags.add(f.getAsString()));
@@ -129,9 +130,9 @@ public final class ReactionRegistry
         boolean heat = o.has("requires_heat") && o.get("requires_heat").getAsBoolean();
         boolean stir = o.has("requires_stir") && o.get("requires_stir").getAsBoolean();
         boolean sealed = o.has("requires_sealed") && o.get("requires_sealed").getAsBoolean();
-        int duration = o.get("duration_ticks").getAsInt();
-        List<Reaction.Amount> outputs = parseAmounts(o.getAsJsonArray("outputs"));
-        return new Reaction(id, nameEn, nameZh, inputs, catalysts, flags, minTemp, heat, stir, sealed, duration, outputs);
+        int duration = o.has("duration_ticks") ? o.get("duration_ticks").getAsInt() : 100;
+        List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs")) : List.of();
+        return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, heat, stir, sealed, duration, outputs);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr)
@@ -140,7 +141,8 @@ public final class ReactionRegistry
         for (JsonElement el : arr)
         {
             JsonObject o = el.getAsJsonObject();
-            out.add(new Reaction.Amount(o.get("id").getAsString(), o.get("grams").getAsDouble()));
+            out.add(new Reaction.Amount(o.get("id").getAsString(), o.get("grams").getAsDouble(),
+                    o.has("route") ? o.get("route").getAsString() : "container"));
         }
         return out;
     }

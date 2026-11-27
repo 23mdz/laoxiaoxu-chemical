@@ -14,7 +14,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import net.minecraftforge.common.util.INBTSerializable;
+
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -26,6 +30,7 @@ public class VesselBlockEntity extends BlockEntity
 {
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
     private final ReactionEngine engine = new ReactionEngine(new Host());
+    private final List<String> attachments = new ArrayList<>();
     private String apparatusId = "";
     private int tickCounter;
 
@@ -43,6 +48,40 @@ public class VesselBlockEntity extends BlockEntity
     public ReactionEngine getEngine()
     {
         return engine;
+    }
+
+    /** Number of necks this vessel can fit with attachments (multi-neck flask = 3). */
+    public int ports()
+    {
+        var type = getVesselType();
+        if (type == null) return 1;
+        return "multi_flask".equals(type.shape()) ? 3 : 1;
+    }
+
+    public List<String> getAttachments()
+    {
+        return attachments;
+    }
+
+    public void addAttachment(String apparatusId)
+    {
+        attachments.add(apparatusId);
+        if (com.chemical.apparatus.ApparatusRegistry.get(apparatusId)
+                .map(t -> t.hasFlag("SEALED")).orElse(false))
+            container.setSealed(true);
+        setChanged();
+    }
+
+    /** Removes and returns the last attachment, or null. */
+    public String detachLast()
+    {
+        if (attachments.isEmpty()) return null;
+        String id = attachments.remove(attachments.size() - 1);
+        if (com.chemical.apparatus.ApparatusRegistry.get(id)
+                .map(t -> t.hasFlag("SEALED")).orElse(false))
+            container.setSealed(false);
+        setChanged();
+        return id;
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, VesselBlockEntity be)
@@ -108,7 +147,13 @@ public class VesselBlockEntity extends BlockEntity
                 return true;
             if (flag.equals("STIRRER") && below != null && below.getBlock() instanceof com.chemical.block.MagneticStirrerBlock)
                 return true;
-            return getVesselType() != null && getVesselType().hasFlag(flag);
+            var type = getVesselType();
+            if (type != null && type.hasFlag(flag)) return true;
+            // attachments provide their flags, e.g. condenser -> CONDENSES
+            for (String att : attachments)
+                if (com.chemical.apparatus.ApparatusRegistry.get(att).map(a -> a.hasFlag(flag)).orElse(false))
+                    return true;
+            return false;
         }
 
         @Override
@@ -125,7 +170,7 @@ public class VesselBlockEntity extends BlockEntity
         }
     }
 
-    private com.chemical.apparatus.ApparatusType getVesselType()
+    public com.chemical.apparatus.ApparatusType getVesselType()
     {
         String id = apparatusId;
         if (id.isEmpty())
@@ -156,11 +201,21 @@ public class VesselBlockEntity extends BlockEntity
                 level.setBlock(worldPosition, getBlockState().setValue(VesselBlock.SIZE, size), 3);
             }
         }
+        CompoundTag whole = stack.getTag();
+        attachments.clear();
+        if (whole != null && whole.contains("attachments"))
+        {
+            net.minecraft.nbt.ListTag list = whole.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
+            for (int i = 0; i < list.size(); i++) attachments.add(list.getString(i));
+        }
     }
 
     public void saveToItem(ItemStack stack)
     {
         stack.getOrCreateTag().put("container", container.serializeNBT());
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
+        stack.getTag().put("attachments", list);
     }
 
     public void spillToWorld()
@@ -174,6 +229,12 @@ public class VesselBlockEntity extends BlockEntity
         super.load(tag);
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
+        attachments.clear();
+        if (tag.contains("attachments"))
+        {
+            net.minecraft.nbt.ListTag list = tag.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
+            for (int i = 0; i < list.size(); i++) attachments.add(list.getString(i));
+        }
     }
 
     @Override
@@ -182,6 +243,9 @@ public class VesselBlockEntity extends BlockEntity
         super.saveAdditional(tag);
         tag.put("container", container.serializeNBT());
         tag.putString("apparatus", apparatusId);
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
+        tag.put("attachments", list);
     }
 
     @Override

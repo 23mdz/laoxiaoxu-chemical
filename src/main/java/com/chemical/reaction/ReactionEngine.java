@@ -5,15 +5,16 @@ import com.chemical.api.SubstanceState;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.chemistry.SubstanceManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
- * Runs data-driven reactions inside a vessel. One reaction at a time.
- * The host supplies the container, environment facts (heat, stir, flags)
- * and a place where gases escape to when the vessel is not sealed.
+ * Runs data-driven reactions/operations inside a vessel. One reaction at a
+ * time. The host supplies the container, environment facts (heat, stir,
+ * flags) and a place where gases escape when the vessel is not sealed.
  */
 public class ReactionEngine
 {
@@ -26,7 +27,7 @@ public class ReactionEngine
 
         BlockPos getBlockPos();
 
-        /** True when the host supports this flag (apparatus flag / heating mantle...). */
+        /** True when the host supports this flag (apparatus flag / attachment / machine below). */
         boolean supports(String flag);
 
         /** True when the host is actively heated. */
@@ -82,37 +83,95 @@ public class ReactionEngine
         if (progress < totalDuration)
             return Optional.empty();
 
-        // consume inputs, produce outputs
-        boolean ok = true;
-        for (Reaction.Amount input : reaction.inputs())
-        {
-            if (container.getMass(input.id()) < input.grams() - 1e-6) ok = false;
-        }
-        for (Reaction.Amount catalyst : reaction.catalysts())
-        {
-            if (container.getMass(catalyst.id()) < catalyst.grams() - 1e-6) ok = false;
-        }
-        if (ok)
-        {
-            for (Reaction.Amount input : reaction.inputs())
-                container.extract(input.id(), input.grams());
-            for (Reaction.Amount output : reaction.outputs())
-                applyOutput(container, output);
-        }
+        boolean ok = execute(reaction);
         reset();
         return ok ? Optional.of(reaction) : Optional.empty();
+    }
+
+    private boolean execute(Reaction reaction)
+    {
+        IChemicalContainer container = host.getContainer();
+        if ("filter".equals(reaction.op()))
+            return runFiltration();
+
+        boolean ok = true;
+        for (Reaction.Amount input : reaction.inputs())
+            if (container.getMass(input.id()) < input.grams() - 1e-6) ok = false;
+        for (Reaction.Amount catalyst : reaction.catalysts())
+            if (container.getMass(catalyst.id()) < catalyst.grams() - 1e-6) ok = false;
+        if (!ok) return false;
+
+        for (Reaction.Amount input : reaction.inputs())
+            container.extract(input.id(), input.grams());
+        for (Reaction.Amount output : reaction.outputs())
+            applyOutput(container, output);
+        return true;
+    }
+
+    /** Moves every liquid into an adjacent vessel; solids stay behind. */
+    private boolean runFiltration()
+    {
+        IChemicalContainer container = host.getContainer();
+        IChemicalContainer neighbor = findNeighborVessel();
+        if (neighbor == null || neighbor.getFreeVolume() <= 1e-6) return false;
+
+        boolean hasSolid = container.getContents().keySet().stream()
+                .map(SubstanceManager::getOrThrow)
+                .anyMatch(s -> s.state() == SubstanceState.SOLID);
+        boolean hasLiquid = container.getContents().keySet().stream()
+                .map(SubstanceManager::getOrThrow)
+                .anyMatch(s -> s.state() == SubstanceState.LIQUID);
+        if (!hasSolid || !hasLiquid) return false;
+
+        double moved = com.chemical.container.ContainerTransfer.move(container, neighbor, true);
+        return moved > 0;
     }
 
     private void applyOutput(IChemicalContainer container, Reaction.Amount output)
     {
         Substance s = SubstanceManager.getOrThrow(output.id());
-        if (s.state() == SubstanceState.GAS && !container.isSealed())
+        switch (output.route())
         {
-            // gas escapes: leak into the world with effects
-            leak(s, output.grams());
-            return;
+            case "leak" ->
+            {
+                if (s.state() == SubstanceState.GAS && container.isSealed())
+                    container.insert(output.id(), output.grams());
+                else
+                    leak(s, output.grams());
+            }
+            case "neighbor" ->
+            {
+                IChemicalContainer neighbor = findNeighborVessel();
+                if (neighbor != null && neighbor.getFreeVolume() >= s.volumeOf(output.grams()))
+                    neighbor.insert(output.id(), output.grams());
+                else if (s.state() == SubstanceState.GAS && !container.isSealed())
+                    leak(s, output.grams());
+                else
+                    container.insert(output.id(), output.grams());
+            }
+            default ->
+            {
+                if (s.state() == SubstanceState.GAS && !container.isSealed())
+                    leak(s, output.grams());
+                else
+                    container.insert(output.id(), output.grams());
+            }
         }
-        container.insert(output.id(), output.grams());
+    }
+
+    /** Finds a vessel next to this one. */
+    private IChemicalContainer findNeighborVessel()
+    {
+        Level level = host.getLevel();
+        BlockPos pos = host.getBlockPos();
+        if (level == null) return null;
+        for (Direction dir : Direction.values())
+        {
+            BlockEntity be = level.getBlockEntity(pos.relative(dir));
+            if (be instanceof com.chemical.blockentity.VesselBlockEntity vessel)
+                return vessel.getContainer();
+        }
+        return null;
     }
 
     private void leak(Substance gas, double grams)
@@ -120,7 +179,27 @@ public class ReactionEngine
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
         if (level == null || level.isClientSide) return;
-        GasEffects.leak(level, pos, gas, grams);
+
+        // gas collection: adjacent sealed gas containers catch what they can
+        double remaining = grams;
+        for (Direction dir : Direction.values())
+        {
+            if (remaining <= 1e-6) break;
+            BlockEntity be = level.getBlockEntity(pos.relative(dir));
+            if (!(be instanceof com.chemical.blockentity.VesselBlockEntity vessel)) continue;
+            var type = vessel.getVesselType();
+            boolean gasContainer = type != null && (type.hasFlag("GAS_CONTAINER")
+                    || vessel.getContainer().isSealed());
+            if (!gasContainer) continue;
+            IChemicalContainer c = vessel.getContainer();
+            if (c.getFreeVolume() <= 1e-6) continue;
+            double fits = Math.min(remaining, c.getFreeVolume() / gas.volumeOf(1.0));
+            double leftover = c.insert(gas.id(), fits);
+            remaining -= (fits - leftover);
+            vessel.setChanged();
+        }
+        if (remaining > 1e-6)
+            GasEffects.leak(level, pos, gas, remaining);
     }
 
     private Reaction findMatching()
@@ -130,10 +209,22 @@ public class ReactionEngine
         {
             boolean vesselOk = r.vesselFlags().isEmpty() || r.vesselFlags().stream().anyMatch(host::supports);
             if (!vesselOk) continue;
-            if (host.getContainer().getTemperature() < r.minTemperature()) continue;
+            if (container.getTemperature() < r.minTemperature()) continue;
             if (r.requiresHeat() && !host.isHeated()) continue;
             if (r.requiresStir() && !host.isStirring()) continue;
             if (r.requiresSealed() && !container.isSealed()) continue;
+
+            if ("filter".equals(r.op()))
+            {
+                boolean hasSolid = container.getContents().keySet().stream()
+                        .map(SubstanceManager::getOrThrow)
+                        .anyMatch(s -> s.state() == SubstanceState.SOLID);
+                boolean hasLiquid = container.getContents().keySet().stream()
+                        .map(SubstanceManager::getOrThrow)
+                        .anyMatch(s -> s.state() == SubstanceState.LIQUID);
+                if (hasSolid && hasLiquid) return r;
+                continue;
+            }
 
             boolean inputsOk = true;
             for (Reaction.Amount input : r.inputs())
@@ -152,7 +243,7 @@ public class ReactionEngine
         totalDuration = 0;
     }
 
-    /** Gas leak visuals + hazards. Called server-side; effects must be world-facing. */
+    /** Gas leak visuals + hazards. Called server-side. */
     public static final class GasEffects
     {
         private GasEffects()
@@ -170,7 +261,6 @@ public class ReactionEngine
                         pos.getX() + 0.5 + dx, pos.getY() + 1.0, pos.getZ() + 0.5 + dz,
                         dx * 0.2, 0.02 + level.random.nextDouble() * 0.03, dz * 0.2);
             }
-            // hazard effects for nearby players
             if (gas.hasFlag("toxic") || gas.hasFlag("corrosive"))
             {
                 double radius = 4.0;

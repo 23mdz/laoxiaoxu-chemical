@@ -667,6 +667,19 @@ def shape_gasholder(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
     d.rectangle(box(11, 7, 14, 9), fill=rgba(color), outline=rgba(OUTLINE))
 
 
+def shape_strip(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    """Litmus paper strip: red end + blue end."""
+    k = size / 16.0
+
+    def box(x0, y0, x1, y1):
+        return [int(round(v * k)) for v in (x0, y0, x1, y1)]
+
+    d.rectangle(box(4, 2, 11, 13), fill=rgba("#f0e8e0"), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 2, 11, 6), fill=rgba("#d06060"), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 9, 11, 13), fill=rgba("#6080c8"), outline=rgba(OUTLINE))
+    d.line(box(4, 7, 10, 7), fill=rgba(OUTLINE))
+
+
 SHAPES = {
     "bottle": shape_bottle,
     "tube": shape_tube,
@@ -675,6 +688,7 @@ SHAPES = {
     "crystal": shape_crystal,
     "machine": shape_machine,
     "pipe": shape_pipe,
+    "strip": shape_strip,
     "beaker": shape_beaker,
     "beaker_tall": shape_beaker_tall,
     "erlenmeyer": shape_erlenmeyer,

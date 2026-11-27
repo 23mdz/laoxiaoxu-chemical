@@ -524,7 +524,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "glass thermometer"
@@ -826,7 +827,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONDENSES"
+      "CONDENSES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "liebig condenser tube"
@@ -839,7 +841,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONDENSES"
+      "CONDENSES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "straight liebig condenser"
@@ -852,7 +855,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONDENSES"
+      "CONDENSES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "allihn bulb condenser"
@@ -865,7 +869,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONDENSES"
+      "CONDENSES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "coil condenser"
@@ -878,7 +883,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONDENSES"
+      "CONDENSES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "air cooled condenser tube"
@@ -931,7 +937,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "MIXES"
+      "MIXES",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass stirring rod"
@@ -970,7 +977,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "SEALED"
+      "SEALED",
+      "ATTACH"
     ],
     "color": "#8a5a2b",
     "prompt": "rubber stopper"
@@ -983,7 +991,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "VALVE"
+      "VALVE",
+      "ATTACH"
     ],
     "color": "#9aa3ad",
     "prompt": "glass stopcock valve"
@@ -996,7 +1005,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass y shaped tube"
@@ -1009,7 +1019,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass t shaped tube"
@@ -1022,7 +1033,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass siphon u tube"
@@ -1035,7 +1047,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "SEALED"
+      "SEALED",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "ground glass stopper"
@@ -1049,7 +1062,8 @@
     "capacities": [],
     "flags": [
       "DISTILLS",
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass distilling head"
@@ -1063,7 +1077,8 @@
     "capacities": [],
     "flags": [
       "DISTILLS",
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass fractionating head"
@@ -1076,7 +1091,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "thermometer adapter tube"
@@ -1090,7 +1106,8 @@
     "capacities": [],
     "flags": [
       "CONNECTOR",
-      "DISTILLS"
+      "DISTILLS",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "glass receiver adapter"
@@ -1103,7 +1120,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "FILTERS"
+      "FILTERS",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "glass funnel"
@@ -1116,7 +1134,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "FILTERS"
+      "FILTERS",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "plain glass funnel"
@@ -1202,7 +1221,8 @@
       250
     ],
     "flags": [
-      "SEPARATES"
+      "SEPARATES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "dropping funnel"
@@ -1219,7 +1239,8 @@
       250
     ],
     "flags": [
-      "SEPARATES"
+      "SEPARATES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "pressure equalizing dropping funnel"
@@ -1232,7 +1253,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "FILTERS"
+      "FILTERS",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "funnel with fritted glass disc"
@@ -1245,7 +1267,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "FILTERS"
+      "FILTERS",
+      "ATTACH"
     ],
     "color": "#e8e0d0",
     "prompt": "porcelain buchner funnel"
@@ -1390,7 +1413,8 @@
     "capacities": [],
     "flags": [
       "DRIES",
-      "CONNECTOR"
+      "CONNECTOR",
+      "ATTACH"
     ],
     "color": "#cfe9f5",
     "prompt": "u shaped drying tube"
@@ -1435,6 +1459,51 @@
     ],
     "color": "#e8e0d0",
     "prompt": "vacuum desiccator"
+  },
+  {
+    "id": "litmus_paper",
+    "name_en": "Litmus Paper",
+    "name_zh": "石蕊试纸",
+    "shape": "strip",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#e08080",
+    "prompt": "red and blue litmus test paper"
+  },
+  {
+    "id": "phenolphthalein",
+    "name_en": "Phenolphthalein",
+    "name_zh": "酚酞试剂",
+    "shape": "dropper",
+    "capacity": 20,
+    "capacities": [
+      10,
+      20
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#f4e8f0",
+    "prompt": "phenolphthalein indicator dropper bottle"
+  },
+  {
+    "id": "methyl_orange",
+    "name_en": "Methyl Orange",
+    "name_zh": "甲基橙试剂",
+    "shape": "dropper",
+    "capacity": 20,
+    "capacities": [
+      10,
+      20
+    ],
+    "flags": [
+      "MEASURES"
+    ],
+    "color": "#f0c860",
+    "prompt": "methyl orange indicator dropper bottle"
   },
   {
     "id": "alcohol_lamp",

@@ -3,7 +3,8 @@ package com.chemical.reaction;
 import java.util.List;
 
 /**
- * A data-driven chemical reaction. JSON schema (data/chemical/reactions):
+ * A data-driven chemical reaction or operation. JSON schema
+ * (data/chemical/reactions):
  * <pre>
  * {
  *   "id": "esterification",
@@ -14,16 +15,19 @@ import java.util.List;
  *   "min_temperature": 60, "requires_heat": true,
  *   "requires_stir": false, "requires_sealed": false,
  *   "duration_ticks": 1200,
- *   "outputs": [{"id": "ethyl_acetate", "grams": 88.0}]
+ *   "outputs": [{"id": "ethyl_acetate", "grams": 88.0, "route": "container"}]
  * }
  * </pre>
- * Catalysts must be present but are not consumed. Gas outputs only stay inside
- * the vessel when it is sealed; otherwise they leak into the world.
+ * Output route: "container" (default, back into the vessel), "neighbor"
+ * (into the vessel next to this one), "leak" (escape into the world).
+ * {@code op} turns the entry into a dynamic operation: "filter" moves all
+ * liquids to the neighbor and keeps the solids.
  */
 public record Reaction(
         String id,
         String nameEn,
         String nameZh,
+        String op,
         List<Amount> inputs,
         List<Amount> catalysts,
         List<String> vesselFlags,
@@ -35,7 +39,7 @@ public record Reaction(
         List<Amount> outputs
 )
 {
-    public record Amount(String id, double grams)
+    public record Amount(String id, double grams, String route)
     {
     }
 

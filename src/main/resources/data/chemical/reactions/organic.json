@@ -196,6 +196,100 @@
       "min_temperature": 20,
       "duration_ticks": 200,
       "outputs": [{"id": "water", "grams": 36.0}, {"id": "oxygen", "grams": 32.0}]
+    },
+    {
+      "id": "evaporate_water",
+      "name_en": "Evaporation",
+      "name_zh": "蒸发浓缩",
+      "inputs": [{"id": "water", "grams": 18.0}],
+      "vessel_flags": ["EVAPORATES"],
+      "min_temperature": 80,
+      "requires_heat": true,
+      "duration_ticks": 300,
+      "outputs": []
+    },
+    {
+      "id": "dry_contents",
+      "name_en": "Drying",
+      "name_zh": "干燥",
+      "inputs": [{"id": "water", "grams": 18.0}],
+      "vessel_flags": ["DRIES"],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": []
+    },
+    {
+      "id": "distill_ethanol",
+      "name_en": "Distillation",
+      "name_zh": "蒸馏乙醇",
+      "inputs": [{"id": "ethanol", "grams": 46.0}],
+      "vessel_flags": ["DISTILLS", "CONDENSES"],
+      "min_temperature": 80,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [{"id": "ethanol", "grams": 46.0, "route": "neighbor"}]
+    },
+    {
+      "id": "distill_water",
+      "name_en": "Distillation of Water",
+      "name_zh": "蒸馏水",
+      "inputs": [{"id": "water", "grams": 90.0}],
+      "vessel_flags": ["DISTILLS", "CONDENSES"],
+      "min_temperature": 100,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [{"id": "water", "grams": 90.0, "route": "neighbor"}]
+    },
+    {
+      "id": "filter_mixture",
+      "name_en": "Filtration",
+      "name_zh": "过滤",
+      "op": "filter",
+      "vessel_flags": ["FILTERS"],
+      "min_temperature": 20,
+      "duration_ticks": 100
+    },
+    {
+      "id": "gas_generation_co2",
+      "name_en": "CO2 Generation",
+      "name_zh": "制取二氧化碳",
+      "inputs": [{"id": "calcium_carbonate", "grams": 100.0}, {"id": "hydrochloric_acid", "grams": 146.0}],
+      "vessel_flags": ["GAS_CONTAINER", "REACTOR"],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [{"id": "carbon_dioxide", "grams": 88.0}]
+    },
+    {
+      "id": "gas_generation_h2",
+      "name_en": "Hydrogen Generation",
+      "name_zh": "制取氢气",
+      "inputs": [{"id": "zinc", "grams": 65.0}, {"id": "sulfuric_acid", "grams": 98.0}],
+      "vessel_flags": ["GAS_CONTAINER", "REACTOR"],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [{"id": "hydrogen", "grams": 2.0}, {"id": "zinc_sulfate", "grams": 161.0}]
+    },
+    {
+      "id": "gas_generation_oxygen",
+      "name_en": "Oxygen Generation",
+      "name_zh": "制取氧气",
+      "inputs": [{"id": "hydrogen_peroxide", "grams": 68.0}],
+      "catalysts": [{"id": "iron", "grams": 1.0}],
+      "vessel_flags": ["GAS_CONTAINER", "REACTOR"],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [{"id": "oxygen", "grams": 32.0}, {"id": "water", "grams": 36.0}]
+    },
+    {
+      "id": "sublime_iodine",
+      "name_en": "Sublimation of Iodine",
+      "name_zh": "碘的升华",
+      "inputs": [{"id": "iodine", "grams": 12.7}],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 190,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [{"id": "iodine", "grams": 12.7, "route": "leak"}]
     }
   ]
 }

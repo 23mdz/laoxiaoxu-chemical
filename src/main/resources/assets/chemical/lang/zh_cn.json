@@ -173,5 +173,18 @@
   "item.chemical.magnetic_stirrer": "磁搅拌电加热套",
   "item.chemical.pump": "充入抽出泵",
   "chemical.msg.pump_extract": "泵模式：抽取",
-  "chemical.msg.pump_insert": "泵模式：充入"
+  "chemical.msg.pump_insert": "泵模式：充入",
+  "item.chemical.litmus_paper": "石蕊试纸",
+  "item.chemical.phenolphthalein": "酚酞试剂",
+  "item.chemical.methyl_orange": "甲基橙试剂",
+  "chemical.substance.zinc_sulfate": "硫酸锌",
+  "chemical.msg.attached": "已安装：%s",
+  "chemical.msg.detached": "已取下：%s",
+  "chemical.msg.no_port": "这个容器没有空闲的瓶口了",
+  "chemical.msg.ports": "附件：%s / %s 个瓶口",
+  "chemical.msg.indicator": "%s：%s",
+  "chemical.ph.acid": "酸性（红色）",
+  "chemical.ph.base": "碱性（蓝色）",
+  "chemical.ph.neutral": "中性",
+  "chemical.ph.buffer": "酸碱混合液"
 }

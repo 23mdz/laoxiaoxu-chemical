@@ -267,7 +267,9 @@
     "molar_mass": 74.09,
     "melting_c": 580,
     "boiling_c": 2850,
-    "flags": []
+    "flags": [
+      "base"
+    ]
   },
   {
     "id": "calcium_oxide",
@@ -753,7 +755,9 @@
     "molar_mass": 62.02,
     "melting_c": 20,
     "boiling_c": 20,
-    "flags": []
+    "flags": [
+      "acid"
+    ]
   },
   {
     "id": "sodium_sulfate",
@@ -821,5 +825,18 @@
     "flags": [
       "toxic"
     ]
+  },
+  {
+    "id": "zinc_sulfate",
+    "formula": "ZnSO4",
+    "name_en": "Zinc Sulfate",
+    "name_zh": "硫酸锌",
+    "state": "solid",
+    "color": "#F0F0F0",
+    "density": 3.54,
+    "molar_mass": 161.47,
+    "melting_c": 680,
+    "boiling_c": 740,
+    "flags": []
   }
 ]

@@ -173,5 +173,18 @@
   "item.chemical.magnetic_stirrer": "Magnetic Stirring Hotplate",
   "item.chemical.pump": "Pump",
   "chemical.msg.pump_extract": "Pump mode: EXTRACT",
-  "chemical.msg.pump_insert": "Pump mode: INSERT"
+  "chemical.msg.pump_insert": "Pump mode: INSERT",
+  "item.chemical.litmus_paper": "Litmus Paper",
+  "item.chemical.phenolphthalein": "Phenolphthalein",
+  "item.chemical.methyl_orange": "Methyl Orange",
+  "chemical.substance.zinc_sulfate": "Zinc Sulfate",
+  "chemical.msg.attached": "Attached: %s",
+  "chemical.msg.detached": "Removed: %s",
+  "chemical.msg.no_port": "No free neck on this vessel",
+  "chemical.msg.ports": "Attachments: %s / %s necks",
+  "chemical.msg.indicator": "%s: %s",
+  "chemical.ph.acid": "acidic (red)",
+  "chemical.ph.base": "basic (blue)",
+  "chemical.ph.neutral": "neutral",
+  "chemical.ph.buffer": "neutralized mixture"
 }
