@@ -200,5 +200,8 @@
   "advancements.chemical.distill.title": "Pure Chemistry",
   "advancements.chemical.distill.description": "Set up a distillation",
   "advancements.chemical.gas.title": "Catch It!",
-  "advancements.chemical.gas.description": "Collect a gas in a sealed bottle"
+  "advancements.chemical.gas.description": "Collect a gas in a sealed bottle",
+  "chemical.msg.density": "Density of %s: %s g/mL",
+  "chemical.msg.sugar": "Sugar concentration: %s g/L",
+  "chemical.msg.no_liquid": "No liquid to measure"
 }

@@ -200,5 +200,8 @@
   "advancements.chemical.distill.title": "纯净化学",
   "advancements.chemical.distill.description": "搭起一套蒸馏装置",
   "advancements.chemical.gas.title": "抓住它！",
-  "advancements.chemical.gas.description": "用密封瓶收集一种气体"
+  "advancements.chemical.gas.description": "用密封瓶收集一种气体",
+  "chemical.msg.density": "%s 的密度: %s g/mL",
+  "chemical.msg.sugar": "糖浓度: %s g/L",
+  "chemical.msg.no_liquid": "没有可测量的液体"
 }

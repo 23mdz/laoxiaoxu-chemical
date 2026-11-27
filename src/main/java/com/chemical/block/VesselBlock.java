@@ -252,6 +252,34 @@ public class VesselBlock extends BaseEntityBlock
             return InteractionResult.SUCCESS;
         }
 
+        // hydrometer / saccharimeter measurements
+        if (held.getItem() instanceof GlasswareItem g
+                && (g.getApparatusId().equals("hydrometer") || g.getApparatusId().equals("saccharimeter")))
+        {
+            String densest = densestLiquid(vessel);
+            if (densest != null)
+            {
+                var s = SubstanceManager.getOrThrow(densest);
+                if (g.getApparatusId().equals("saccharimeter") && vessel.getMass("sucrose") > 0)
+                {
+                    double conc = vessel.getMass("sucrose") / Math.max(1, vessel.getTotalVolume()) * 1000;
+                    player.displayClientMessage(Component.translatable("chemical.msg.sugar",
+                            String.format("%.1f", conc)), false);
+                }
+                else
+                {
+                    player.displayClientMessage(Component.translatable("chemical.msg.density",
+                            Component.translatable("chemical.substance." + densest),
+                            String.format("%.3f", s.density())), false);
+                }
+            }
+            else
+            {
+                player.displayClientMessage(Component.translatable("chemical.msg.no_liquid"), true);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
         if (held.isEmpty())
         {
             // measure
