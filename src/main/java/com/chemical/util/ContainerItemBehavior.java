@@ -32,24 +32,20 @@ public final class ContainerItemBehavior
     {
     }
 
-    /** NBT-backed capability provider for an item stack. */
+    /**
+     * NBT-authoritative capability provider for an item stack.
+     *
+     * <p>Every read loads the container from the stack's NBT and every
+     * mutation writes it back immediately, so the item NBT, the tooltip, the
+     * share tag and the capability can never disagree (this used to lose
+     * contents whenever the stack was copied or re-synced).</p>
+     */
     public static ICapabilityProvider provider(ItemStack stack, int defaultCapacity, boolean defaultSealed)
     {
         return new ICapabilityProvider()
         {
-            private final LazyOptional<SimpleChemicalContainer> holder = LazyOptional.of(() ->
-            {
-                CompoundTag tag = stack.getOrCreateTag();
-                CompoundTag c = tag.getCompound("container");
-                if (c.isEmpty())
-                {
-                    SimpleChemicalContainer fresh = new SimpleChemicalContainer(defaultCapacity);
-                    fresh.setSealed(defaultSealed);
-                    tag.put("container", fresh.serializeNBT());
-                    return fresh;
-                }
-                return SimpleChemicalContainer.fromNbt(c, defaultCapacity);
-            });
+            private final LazyOptional<IChemicalContainer> holder = LazyOptional.of(
+                    () -> new StackBackedContainer(stack, defaultCapacity, defaultSealed));
 
             @Override
             public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side)
@@ -57,6 +53,135 @@ public final class ContainerItemBehavior
                 return cap == ChemicalContainerCapability.CAPABILITY ? holder.cast() : LazyOptional.empty();
             }
         };
+    }
+
+    /**
+     * Container view that always reflects (and persists into) the item NBT.
+     */
+    static final class StackBackedContainer implements IChemicalContainer
+    {
+        private final ItemStack stack;
+        private final int defaultCapacity;
+        private final boolean defaultSealed;
+
+        StackBackedContainer(ItemStack stack, int defaultCapacity, boolean defaultSealed)
+        {
+            this.stack = stack;
+            this.defaultCapacity = defaultCapacity;
+            this.defaultSealed = defaultSealed;
+            // materialise default NBT on first access
+            load();
+        }
+
+        private SimpleChemicalContainer load()
+        {
+            CompoundTag c = stack.getTagElement("container");
+            if (c == null || c.isEmpty())
+            {
+                SimpleChemicalContainer fresh = new SimpleChemicalContainer(defaultCapacity);
+                fresh.setSealed(defaultSealed);
+                stack.getOrCreateTag().put("container", fresh.serializeNBT());
+                return fresh;
+            }
+            return SimpleChemicalContainer.fromNbt(c, defaultCapacity);
+        }
+
+        private void flush(SimpleChemicalContainer container)
+        {
+            stack.getOrCreateTag().put("container", container.serializeNBT());
+        }
+
+        @Override
+        public int getCapacity()
+        {
+            return load().getCapacity();
+        }
+
+        @Override
+        public void setCapacity(int capacity)
+        {
+            var c = load();
+            c.setCapacity(capacity);
+            flush(c);
+        }
+
+        @Override
+        public Map<String, Double> getContents()
+        {
+            return load().getContents();
+        }
+
+        @Override
+        public double insert(String substanceId, double grams)
+        {
+            var c = load();
+            double leftover = c.insert(substanceId, grams);
+            flush(c);
+            return leftover;
+        }
+
+        @Override
+        public double extract(String substanceId, double grams)
+        {
+            var c = load();
+            double taken = c.extract(substanceId, grams);
+            flush(c);
+            return taken;
+        }
+
+        @Override
+        public double getMass(String substanceId)
+        {
+            return load().getMass(substanceId);
+        }
+
+        @Override
+        public double getVolume(String substanceId)
+        {
+            return load().getVolume(substanceId);
+        }
+
+        @Override
+        public double getTotalVolume()
+        {
+            return load().getTotalVolume();
+        }
+
+        @Override
+        public void clear()
+        {
+            var c = load();
+            c.clear();
+            flush(c);
+        }
+
+        @Override
+        public double getTemperature()
+        {
+            return load().getTemperature();
+        }
+
+        @Override
+        public void setTemperature(double celsius)
+        {
+            var c = load();
+            c.setTemperature(celsius);
+            flush(c);
+        }
+
+        @Override
+        public boolean isSealed()
+        {
+            return load().isSealed();
+        }
+
+        @Override
+        public void setSealed(boolean sealed)
+        {
+            var c = load();
+            c.setSealed(sealed);
+            flush(c);
+        }
     }
 
     /**

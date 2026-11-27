@@ -198,6 +198,7 @@ public class VesselBlockEntity extends BlockEntity
             level.addParticle(ParticleTypes.HAPPY_VILLAGER,
                     worldPosition.getX() + 0.5, worldPosition.getY() + 1.2, worldPosition.getZ() + 0.5, 0, 0.2, 0);
             setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
         if (container.getTemperature() > 60 && !container.isEmpty() && tickCounter % 30 == 0)
         {

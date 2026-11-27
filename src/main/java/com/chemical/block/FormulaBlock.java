@@ -99,11 +99,11 @@ public class FormulaBlock extends Block
         {
             grams = 150.0 * substance.density();
         }
-        cap.insert(substance.id(), grams);
-        bottle.getOrCreateTag().put("container", ((com.chemical.container.SimpleChemicalContainer) cap).serializeNBT());
+        cap.insert(substance.id(), grams); // write-through: already persisted to NBT
 
         if (!player.getInventory().add(bottle))
             player.drop(bottle, false);
+        player.containerMenu.broadcastChanges();
 
         player.displayClientMessage(Component.translatable("chemical.msg.gave_substance",
                         Component.translatable("chemical.substance." + substance.id()),

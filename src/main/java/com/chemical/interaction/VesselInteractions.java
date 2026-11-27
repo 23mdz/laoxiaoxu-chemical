@@ -83,7 +83,7 @@ public final class VesselInteractions
         {
             boolean nowSealed = !vessel.getContainer().isSealed();
             vessel.getContainer().setSealed(nowSealed);
-            vessel.setChanged();
+            syncVessel(level, pos, vessel);
             player.displayClientMessage(Component.translatable(nowSealed
                     ? "chemical.msg.sealed" : "chemical.msg.unsealed"), true);
         }
@@ -181,7 +181,8 @@ public final class VesselInteractions
             double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
             double got = heldContainer.extract(first, take);
             vesselContainer.insert(first, got);
-            vessel.setChanged();
+            syncVessel(level, pos, vessel);
+            syncInventory(player);
             pHResult ph = estimatePh(vesselContainer);
             player.displayClientMessage(Component.translatable("chemical.msg.titrate",
                             String.format("%.3f", got * perGram),
@@ -197,7 +198,8 @@ public final class VesselInteractions
             if (moved > 0)
             {
                 level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1f, 1f);
-                vessel.setChanged();
+                syncVessel(level, pos, vessel);
+                syncInventory(player);
                 player.displayClientMessage(Component.translatable("chemical.msg.poured_in",
                         String.format("%.1f", moved)), true);
                 return InteractionResult.SUCCESS;
@@ -218,7 +220,8 @@ public final class VesselInteractions
                     if (got > 0)
                     {
                         level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1f, 1f);
-                        vessel.setChanged();
+                        syncVessel(level, pos, vessel);
+                        syncInventory(player);
                         player.displayClientMessage(Component.translatable("chemical.msg.scooped",
                                 String.format("%.1f", got)), true);
                     }
@@ -229,7 +232,8 @@ public final class VesselInteractions
             if (moved > 0)
             {
                 level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1f, 1f);
-                vessel.setChanged();
+                syncVessel(level, pos, vessel);
+                syncInventory(player);
                 player.displayClientMessage(Component.translatable("chemical.msg.scooped",
                         String.format("%.1f", moved)), true);
                 return InteractionResult.SUCCESS;
@@ -262,7 +266,18 @@ public final class VesselInteractions
         return InteractionResult.SUCCESS;
     }
 
-    // ------------------------------------------------------------ helpers ----
+    /** Notifies clients about a changed vessel (contents render + tooltips). */
+    private static void syncVessel(Level level, BlockPos pos, VesselBlockEntity vessel)
+    {
+        vessel.setChanged();
+        level.sendBlockUpdated(pos, vessel.getBlockState(), vessel.getBlockState(), 3);
+    }
+
+    /** Pushes changed held-item NBT to the client (tooltips, slots). */
+    private static void syncInventory(Player player)
+    {
+        player.containerMenu.broadcastChanges();
+    }
 
     private static boolean isIndicator(ItemStack held)
     {
@@ -317,3 +332,4 @@ public final class VesselInteractions
         return best;
     }
 }
+
