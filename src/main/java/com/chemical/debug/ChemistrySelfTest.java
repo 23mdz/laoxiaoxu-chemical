@@ -103,8 +103,81 @@ public final class ChemistrySelfTest
         organicRoundThree();
         recrystallisation();
         fractionalDistillation();
+        roundFiveReactions();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 不饱和溶液不会重结晶；酯交换、消去、聚合、蔗糖水解、醇钠 */
+    private static void roundFiveReactions()
+    {
+        // undersaturated potassium nitrate stays dissolved: no purification
+        var c0 = new SimpleChemicalContainer(1000);
+        var host0 = new StubHost(c0, Set.of("REACTOR"));
+        var engine0 = engine(host0);
+        c0.setTemperature(20);
+        c0.insert("water", 100);
+        c0.insert("potassium_nitrate", 20);
+        c0.setPurity("potassium_nitrate", 0.6);
+        for (int i = 0; i < 600; i++) engine0.tick();
+        check("undersaturated solution does not recrystallise",
+                Math.abs(c0.getPurity("potassium_nitrate") - 0.6) < 0.02);
+
+        var c = new SimpleChemicalContainer(1000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setTemperature(75);
+        c.insert("ethyl_acetate", 88.1);
+        c.insert("methanol", 32.0);
+        c.setPurity("methanol", 0.95);
+        c.insert("sulfuric_acid", 3.0);
+        c.setPurity("sulfuric_acid", 0.95);
+        engine.tick();
+        check("transesterification matches", "transesterification".equals(engine.getActiveReaction()));
+
+        var c2 = new SimpleChemicalContainer(400000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        c2.setTemperature(90);
+        c2.insert("chloroethane", 64.5);
+        c2.setPurity("chloroethane", 0.95);
+        c2.insert("sodium_hydroxide", 40.0);
+        c2.setPurity("sodium_hydroxide", 0.95);
+        engine2.tick();
+        check("elimination of chloroethane matches", "haloalkane_elimination".equals(engine2.getActiveReaction()));
+        for (int i = 0; i < 450; i++) engine2.tick();
+        check("ethene released by elimination", c2.getMass("ethene") > 20);
+
+        var c3 = new SimpleChemicalContainer(2000);
+        var host3 = new StubHost(c3, Set.of("REACTOR"));
+        var engine3 = engine(host3);
+        c3.setTemperature(100);
+        c3.insert("styrene", 104.2);
+        c3.setPurity("styrene", 0.9);
+        c3.insert("iron_trichloride", 1.0);
+        engine3.tick();
+        check("styrene polymerisation matches", "styrene_polymerisation".equals(engine3.getActiveReaction()));
+
+        var c4 = new SimpleChemicalContainer(2000);
+        var host4 = new StubHost(c4, Set.of("REACTOR"));
+        var engine4 = engine(host4);
+        c4.setTemperature(80);
+        c4.insert("sucrose", 342.3);
+        c4.insert("water", 18.0);
+        c4.insert("hydrochloric_acid", 3.0);
+        c4.setPurity("hydrochloric_acid", 0.15);
+        for (int i = 0; i < 700; i++) engine4.tick();
+        check("sucrose hydrolysed to glucose and fructose",
+                c4.getMass("glucose") > 150 && c4.getMass("fructose") > 150);
+
+        var c5 = new SimpleChemicalContainer(400000);
+        var host5 = new StubHost(c5, Set.of("REACTOR"));
+        var engine5 = engine(host5);
+        c5.insert("ethanol", 46.1);
+        c5.setPurity("ethanol", 0.98);
+        c5.insert("sodium", 23.0);
+        for (int i = 0; i < 250; i++) engine5.tick();
+        check("sodium ethoxide formed", c5.getMass("sodium_ethoxide") > 50);
     }
 
     /** 重结晶：低温下不纯晶体变纯 */

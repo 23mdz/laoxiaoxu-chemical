@@ -408,5 +408,8 @@
   "advancements.chemical.salicylic.title": "Kolbe-Schmitt",
   "advancements.chemical.salicylic.description": "Make salicylic acid from phenol",
   "advancements.chemical.fraction.title": "Fractional Distillation",
-  "advancements.chemical.fraction.description": "Separate two liquids that boil close together"
+  "advancements.chemical.fraction.description": "Separate two liquids that boil close together",
+  "chemical.substance.sodium_ethoxide": "Sodium Ethoxide",
+  "chemical.substance.polystyrene": "Polystyrene",
+  "chemical.substance.fructose": "Fructose"
 }

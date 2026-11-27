@@ -2142,5 +2142,46 @@
     "melting_c": 100,
     "boiling_c": 100,
     "flags": []
+  },
+  {
+    "id": "sodium_ethoxide",
+    "formula": "C2H5NaO",
+    "name_en": "Sodium Ethoxide",
+    "name_zh": "乙醇钠",
+    "state": "solid",
+    "color": "#f8f8f0",
+    "density": 0.868,
+    "molar_mass": 68.05,
+    "melting_c": 260,
+    "boiling_c": 260,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "polystyrene",
+    "formula": "C8H8",
+    "name_en": "Polystyrene",
+    "name_zh": "聚苯乙烯",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.05,
+    "molar_mass": 104.15,
+    "melting_c": 100,
+    "boiling_c": 100,
+    "flags": []
+  },
+  {
+    "id": "fructose",
+    "formula": "C6H12O6",
+    "name_en": "Fructose",
+    "name_zh": "果糖",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.69,
+    "molar_mass": 180.16,
+    "melting_c": 103,
+    "boiling_c": 103,
+    "flags": []
   }
 ]

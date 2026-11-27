@@ -1,5 +1,13 @@
 # Chemical Changelog
 
+## 1.2.0 (round 5)
+
+- Concentration presets in the formula dispenser (98 % / 68 % / 36 % / 95 %)
+- Recrystallisation gated by real solubility data (supersaturation required)
+- Reaction priorities are deterministic; mass checks tolerate 0.1 %
+- New reactions: transesterification, amide hydrolysis, sodium ethoxide, haloalkane elimination, styrene polymerisation, sucrose hydrolysis, glucose combustion
+- 149 substances / 83 reactions / 12 solubility entries
+
 ## 1.1.0 (chemistry realism)
 
 - 146 substances, 75 reactions

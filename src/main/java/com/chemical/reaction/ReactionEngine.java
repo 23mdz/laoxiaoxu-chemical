@@ -191,8 +191,9 @@ public class ReactionEngine
     }
 
     /**
-     * Recrystallisation: at low temperature an impure crystal in water slowly
-     * becomes purer (impurities stay in the mother liquor).
+     * Recrystallisation: a crystal that is beyond saturation in water slowly
+     * becomes purer at low temperature (impurities stay in the mother liquor).
+     * Gated by the solubility table so only supersaturated systems purify.
      */
     private boolean runRecrystallisation()
     {
@@ -207,7 +208,12 @@ public class ReactionEngine
         {
             var s = SubstanceManager.getOrThrow(id);
             if (s.state() != SubstanceState.SOLID) continue;
-            if (com.chemical.chemistry.SolubilityRegistry.get(id).isEmpty()) continue;
+            var solubility = com.chemical.chemistry.SolubilityRegistry.get(id);
+            if (solubility.isEmpty()) continue;
+            // grams dissolved per 100 g water at this temperature
+            double saturation = solubility.get().at(container.getTemperature()) * water / 100.0;
+            double solidMass = container.getMass(id);
+            if (solidMass <= saturation) continue; // still fully dissolved: nothing to crystallise
             double purity = container.getPurity(id);
             if (purity < 0.98 && purity < bestPurity)
             {
@@ -530,11 +536,14 @@ public class ReactionEngine
             if ("recrystallize".equals(r.op()))
             {
                 boolean hasWater = container.getMass("water") > 0;
-                boolean impureSolid = container.getContents().keySet().stream()
+                boolean supersaturated = container.getContents().keySet().stream()
                         .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
                         .filter(id -> SubstanceManager.getOrThrow(id).state() == SubstanceState.SOLID)
-                        .anyMatch(id -> container.getPurity(id) < 0.98);
-                if (hasWater && impureSolid && container.getTemperature() <= 25) return r;
+                        .anyMatch(id -> container.getMass(id)
+                                > com.chemical.chemistry.SolubilityRegistry.get(id).get()
+                                .at(container.getTemperature()) * container.getMass("water") / 100.0
+                                && container.getPurity(id) < 0.98);
+                if (hasWater && supersaturated && container.getTemperature() <= 25) return r;
                 continue;
             }
 

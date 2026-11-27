@@ -47,6 +47,16 @@ public class FormulaScreen extends AbstractContainerScreen<FormulaMenu>
         purityInput.setHint(Component.translatable("chemical.formula.purity_hint"));
         addRenderableWidget(purityInput);
 
+        // concentration presets: fuming / azeotrope / concentrated acid / 95 % ethanol
+        int bx = leftPos + 72;
+        for (String preset : new String[]{"98", "68", "36", "95"})
+        {
+            addRenderableWidget(net.minecraft.client.gui.components.Button
+                    .builder(Component.literal(preset + "%"), b -> purityInput.setValue(preset))
+                    .bounds(bx, topPos + 60, 22, 16).build());
+            bx += 24;
+        }
+
         setInitialFocus(formulaInput);
     }
 
@@ -92,6 +102,6 @@ public class FormulaScreen extends AbstractContainerScreen<FormulaMenu>
         graphics.drawString(font, Component.translatable("chemical.formula.formula_label"),
                 20, 22, 0x707070, false);
         graphics.drawString(font, Component.translatable("chemical.formula.purity_label"),
-                72, 64, 0x707070, false);
+                20 - 0, 52, 0x707070, false);
     }
 }

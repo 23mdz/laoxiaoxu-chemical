@@ -157,7 +157,9 @@ SUBSTANCES = [
     ("salicylic_acid", "C7H6O3", "Salicylic Acid", "水杨酸", "solid", "#f8f8f0", 1.44, 138.12, 159, 211, []),
     ("sodium_thiosulfate", "Na2S2O3", "Sodium Thiosulfate", "硫代硫酸钠", "solid", "#f8f8f8", 1.67, 158.11, 48, 100, []),
     ("sodium_iodide", "NaI", "Sodium Iodide", "碘化钠", "solid", "#f8f8f8", 3.67, 149.89, 661, 1304, []),
-    ("sodium_tetrathionate", "Na2S4O6", "Sodium Tetrathionate", "连四硫酸钠", "solid", "#f8f8f8", 2.17, 270.24, 100, 100, []),
+    ("sodium_tetrathionate", "Na2S4O6", "Sodium Tetrathionate", "连四硫酸钠", "solid", "#f8f8f8", 2.17, 270.24, 100, 100, []),    ("sodium_ethoxide", "C2H5NaO", "Sodium Ethoxide", "乙醇钠", "solid", "#f8f8f0", 0.868, 68.05, 260, 260, ["corrosive"]),
+    ("polystyrene", "C8H8", "Polystyrene", "聚苯乙烯", "solid", "#f8f8f8", 1.05, 104.15, 100, 100, []),
+    ("fructose", "C6H12O6", "Fructose", "果糖", "solid", "#f8f8f8", 1.69, 180.16, 103, 103, []),
 ]
 
 # id, en, zh, shape, capacity, capacities, flags, color, prompt

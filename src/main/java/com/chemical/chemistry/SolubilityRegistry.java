@@ -23,11 +23,12 @@ public final class SolubilityRegistry
 {
     public record Solubility(String substance, double at20, double at100)
     {
-        /** Interpolated solubility at a temperature (clamped to 0..100 C). */
+        /** Interpolated solubility at a temperature (clamped to 20..100 C). */
         public double at(double celsius)
         {
-            double t = Math.max(0, Math.min(100, celsius));
-            return at20 + (at100 - at20) * (t / 100.0);
+            if (celsius <= 20) return at20;
+            if (celsius >= 100) return at100;
+            return at20 + (at100 - at20) * ((celsius - 20.0) / 80.0);
         }
     }
 
