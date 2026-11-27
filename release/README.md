@@ -2,23 +2,49 @@
 
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
-- ~94 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...)
-- Substances are chemistry-aware: solid / liquid / gas states, molar mass, density, boiling point
-- Vessels can be placed in the world; **placed size is proportional to capacity** (100 mL – 10 L)
+- ~98 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable
+- 178 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 125 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- Exothermic reactions release heat (slaking lime, sodium + water, neutralisation, combustion)
+- Every stoichiometric reaction conserves its elements - enforced by the data audit
+- Thermal decomposition table: substances held above their stability temperature break down (nitric acid, urea, oxalic acid, ...)
+- Engine cost: ~17 us per tick idle, ~9 us per tick with the full reaction scan (measured in the self-test)
+- Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
+- Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
+- Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)
+- Dilution safety: heat release, and "never pour water into concentrated acid" splatter
+- Placed vessels scale with capacity (100 mL – 10 L), contents render as tinted fill / gas fog
 - Contents live in item/block NBT and transfer between any container (pour in / scoop out)
 - Reactions run only inside suitable vessels (organic chemistry first, all data-driven)
 - Gases must be sealed in — otherwise they **leak with particle effects and hazards**
-- Create-like plumbing: glass connecting pipes + fill/extract pumps form networks
+- Create-style plumbing: pipes carry **pressure**, not fluid — one pump pushes up to 16 blocks, longer lines need booster pumps, dead ends leak
 - Creative-only **Formula Dispenser**: type a molecular formula, get a bottle of that substance
 - Everything is data-driven and replaceable — see [docs/EXTENDING.md](docs/EXTENDING.md)
 
 ## Play loop (creative)
 
-1. Take a `Formula Dispenser` (creative tab), place it, type `H2O`, `C2H5OH`, `NaCl`, `CH3COOH`... and receive a reagent bottle.
+1. Take a `Formula Dispenser` (creative tab), place it, type `H2O`, `C2H5OH`, `NaCl`, `CH3COOH`... and receive a reagent bottle (purity buttons 98 / 68 / 36 / 95 %).
 2. Place a beaker, right-click with the bottle to pour in, bare-hand right-click to measure, sneak-right-click to seal/unseal.
 3. Put a heating mantle below and combine substances for reactions, e.g. ethanol + acetic acid + a bit of sulfuric acid at 70 C = ethyl acetate.
-4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects.
-5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel.
+4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects; collect it by water displacement in a gas bottle.
+5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel. A single pump pressurises 16 blocks of pipe; add booster pumps for longer lines.
+
+## Experiment index
+
+Ready-to-follow recipes are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). Highlights:
+
+| experiment | chain |
+| --- | --- |
+| 95 % ethanol | glucose -> fermentation -> distillation (azeotrope capped) |
+| ethyl acetate | ethanol + acetic acid + conc. sulfuric acid -> esterification |
+| soap | glyceryl tristearate + lye + heat/stir -> soap + glycerin |
+| nitrobenzene | benzene + 68 % nitric acid + conc. sulfuric acid |
+| fuming nitric acid | potassium nitrate + conc. sulfuric acid -> 98 % acid |
+| aqua regia | gold + nitric acid + hydrochloric acid -> chloroauric acid |
+| salicylic acid / aspirin | phenol -> phenoxide -> Kolbe-Schmitt -> acidify -> acetylate |
+| sulfuric acid | S -> SO2 -> SO3 (contact process) -> H2SO4 |
+| electrolysis | water, copper sulfate, molten salt, brine (electrolysis cell) |
+| purifications | filtration, extraction, evaporation, recrystallisation, cooling crystallisation |
 
 ## Building
 
@@ -26,6 +52,20 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 gradlew.bat build        :: jar in build\libs
 gradlew.bat runClient    :: dev client
 ```
+
+## Verification (self-managed)
+
+```powershell
+powershell -NoProfile -File tools\verify.ps1            :: audit + build + headless self-test + client watchdog
+powershell -NoProfile -File tools\verify.ps1 -SkipClient :: without launching the client
+python tools\audit_data.py                              :: data audit only
+```
+
+The script kills stale game servers, runs the headless chemistry self-test
+(the server halts itself), replays every documented experiment through the
+reaction engine, and for the client smoke test it waits for the main menu and
+then kills the game - no human supervision required. Logs land in `tools\logs\`.
+A green run currently reports `SELFTEST: OK (128 checks + 27 walkthroughs)`.
 
 ## Data files
 
