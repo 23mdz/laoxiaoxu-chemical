@@ -1,7 +1,57 @@
 {
-  "variants": {
-    "": {
-      "model": "chemical:block/connector"
+  "multipart": [
+    {
+      "apply": {
+        "model": "chemical:block/pipe_core"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "chemical:block/pipe_stub_north"
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "chemical:block/pipe_stub_south"
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "chemical:block/pipe_stub_west"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "chemical:block/pipe_stub_east"
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "chemical:block/pipe_stub_down"
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "chemical:block/pipe_stub_up"
+      }
     }
-  }
+  ]
 }

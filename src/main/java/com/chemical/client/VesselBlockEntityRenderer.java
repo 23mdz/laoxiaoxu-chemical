@@ -52,10 +52,9 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         var container = be.getContainer();
         double fill = Math.min(1.0, container.getTotalVolume() / Math.max(1, container.getCapacity()));
         int size = be.getBlockState().getValue(VesselBlock.SIZE);
-        int w = GLASS_W[size - 1];
-        int h = GLASS_H[size - 1];
-        int x0 = 8 - w / 2;
-        int x1 = 8 + w / 2;
+        float f = 0.62f + 0.095f * (size - 1);
+        float half = 4f * f;
+        float height = 11f * f;
 
         // dominant substance (by volume)
         String dominant = null;
@@ -76,17 +75,18 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
 
         pose.pushPose();
         // coordinates are already block-local (renderer pose is translated to the block)
-        float top = GLASS_Y + (float) (fill * h);
+        float top = GLASS_Y + 0.2f + (float) (fill * height);
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(FILL_TEXTURE));
+        float x0 = 8f - half, x1 = 8f + half;
         if (s.state() == SubstanceState.GAS)
         {
             // gas fills the whole glass with a faint fog
-            drawCube(pose, vc, x0 + 1, GLASS_Y + 0.5f, x0 + 1, x1 - 1, GLASS_Y + h, x1 - 1,
+            drawCube(pose, vc, x0, GLASS_Y + 0.5f, x0, x1, GLASS_Y + height, x1,
                     r, g, b, 28, light, overlay);
         }
         else
         {
-            drawCube(pose, vc, x0 + 1, GLASS_Y + 0.2f, x0 + 1, x1 - 1, top, x1 - 1,
+            drawCube(pose, vc, x0, GLASS_Y + 0.2f, x0, x1, top, x1,
                     r, g, b, s.state() == SubstanceState.SOLID ? 210 : 170, light, overlay);
         }
         pose.popPose();
@@ -96,7 +96,8 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     {
         var renderer = Minecraft.getInstance().getItemRenderer();
         int size = be.getBlockState().getValue(VesselBlock.SIZE);
-        float y = GLASS_Y + 1f + GLASS_H[size - 1] + 0.6f;
+        float f = 0.62f + 0.095f * (size - 1);
+        float y = GLASS_Y + 12f * f;
         int count = be.getAttachments().size();
         int i = 0;
         for (String attachment : be.getAttachments())

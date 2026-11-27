@@ -2,46 +2,127 @@ package com.chemical.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import javax.annotation.Nullable;
+
 /**
- * Glass connecting tube. Pipes form networks: any pipes touching each other
- * (any direction) are one connected component, and pumps in the same
- * component can move liquids/gases between each other.
+ * Copper connecting tube with Create-style brass collars. Each of the six
+ * faces is connected (or not) to whatever is next to it - another pipe, a
+ * pump, or a vessel - and the model only grows a stub towards connected
+ * neighbours, so lines read as actual plumbing.
  */
 public class PipeBlock extends Block
 {
-    // core + 6 short stubs
-    protected static final VoxelShape SHAPE = Shapes.or(
-            Block.box(5, 5, 5, 11, 11, 11),
-            Block.box(6, 0, 6, 10, 5, 10),
-            Block.box(6, 11, 6, 10, 16, 10),
-            Block.box(6, 6, 0, 10, 10, 5),
-            Block.box(6, 6, 11, 10, 10, 16),
-            Block.box(0, 6, 6, 5, 10, 10),
-            Block.box(11, 6, 6, 16, 10, 10)
-    );
+    public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
+    public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
+    public static final BooleanProperty EAST = BlockStateProperties.EAST;
+    public static final BooleanProperty WEST = BlockStateProperties.WEST;
+    public static final BooleanProperty UP = BlockStateProperties.UP;
+    public static final BooleanProperty DOWN = BlockStateProperties.DOWN;
+
+    private static final VoxelShape CORE = Block.box(6, 6, 6, 10, 10, 10);
+    private static final VoxelShape[] ARMS = {
+            Block.box(6, 0, 6, 10, 6, 10),    // down
+            Block.box(6, 10, 6, 10, 16, 10),  // up
+            Block.box(6, 6, 0, 10, 10, 6),    // north
+            Block.box(6, 6, 10, 10, 10, 16),  // south
+            Block.box(0, 6, 6, 6, 10, 10),    // west
+            Block.box(10, 6, 6, 16, 10, 10)   // east
+    };
 
     public PipeBlock()
     {
-        super(Properties.of().strength(0.4f).sound(SoundType.GLASS).noOcclusion());
+        super(Properties.of().strength(0.6f).sound(SoundType.COPPER).noOcclusion());
+        registerDefaultState(stateDefinition.any()
+                .setValue(NORTH, false).setValue(SOUTH, false)
+                .setValue(EAST, false).setValue(WEST, false)
+                .setValue(UP, false).setValue(DOWN, false));
     }
 
     @Override
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context)
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder)
     {
-        return SHAPE;
+        builder.add(NORTH, SOUTH, EAST, WEST, UP, DOWN);
+    }
+
+    public static BooleanProperty propertyFor(Direction dir)
+    {
+        return switch (dir)
+        {
+            case NORTH -> NORTH;
+            case SOUTH -> SOUTH;
+            case EAST -> EAST;
+            case WEST -> WEST;
+            case UP -> UP;
+            case DOWN -> DOWN;
+        };
+    }
+
+    /** A pipe connects to pipes, pumps and placed vessels. */
+    public static boolean canConnectTo(BlockGetter level, BlockPos pos, Direction dir)
+    {
+        BlockPos neighbour = pos.relative(dir);
+        BlockState state = level.getBlockState(neighbour);
+        return state.getBlock() instanceof PipeBlock
+                || state.getBlock() instanceof PumpBlock
+                || state.getBlock() instanceof VesselBlock;
     }
 
     public static boolean isPipe(Level level, BlockPos pos)
     {
         return level.getBlockState(pos).getBlock() instanceof PipeBlock;
+    }
+
+    private static BlockState connectedState(BlockGetter level, BlockPos pos, BlockState state)
+    {
+        for (Direction dir : Direction.values())
+            state = state.setValue(propertyFor(dir), canConnectTo(level, pos, dir));
+        return state;
+    }
+
+    @Nullable
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context)
+    {
+        return connectedState(context.getLevel(), context.getClickedPos(), defaultBlockState());
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, Direction dir, BlockState neighbourState,
+                                  LevelAccessor level, BlockPos pos, BlockPos neighbourPos)
+    {
+        return state.setValue(propertyFor(dir), canConnectTo(level, pos, dir));
+    }
+
+    @Override
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moving)
+    {
+        if (level.isClientSide) return;
+        BlockState updated = connectedState(level, pos, state);
+        if (updated != state) level.setBlock(pos, updated, 3);
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context)
+    {
+        VoxelShape shape = CORE;
+        Direction[] dirs = Direction.values();
+        for (int i = 0; i < dirs.length; i++)
+            if (state.getValue(propertyFor(dirs[i])))
+                shape = Shapes.or(shape, ARMS[i]);
+        return shape;
     }
 }

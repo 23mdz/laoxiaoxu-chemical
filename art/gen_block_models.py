@@ -34,13 +34,156 @@ COPPER = "chemical:block/copper"
 CASING = "chemical:block/andesite_casing"
 
 
-def vessel_models(aid: str, texture_ref: str) -> None:
-    """Create-style vessel: andesite casing foot, brass rings, framed glass."""
-    sizes = [(6, 5), (8, 7), (10, 9), (12, 11), (14, 13)]
+def _shape_boxes(shape: str):
+    """Silhouette of the glass part in a 16 px design space, above y=4.
+
+    Each entry is (x0, y0, z0, x1, y1, z1, texture key). Different apparatus
+    families get recognisably different outlines (tube, beaker, cone flask,
+    round flask, bottle, dish, funnel, ...).
+    """
+    if shape in ("tube", "colorimetric_tube", "centrifuge_tube", "stoppered_tube", "graduated_tube"):
+        return [(6, 4, 6, 10, 13, 10, "glass"), (5, 13, 5, 11, 14, 11, "brass")]
+    if shape in ("cylinder", "burette", "pipette", "dropper"):
+        boxes = [(6, 4, 6, 10, 15, 10, "glass")]
+        boxes.append((5, 4, 5, 11, 5, 11, "brass"))
+        if shape in ("burette", "pipette", "dropper"):
+            boxes.append((5, 8, 5, 11, 10, 11, "brass"))
+        return boxes
+    if shape in ("beaker", "beaker_tall", "cup"):
+        top = 11 if shape == "beaker" else 14
+        inset = 3 if shape == "beaker" else 4
+        a, b = inset, 16 - inset
+        return [
+            (a, 4, a, b, 5, b, "glass"),      # bottom
+            (a, 4, a, b, top, a + 1, "glass"),      # north wall
+            (a, 4, b - 1, b, top, b, "glass"),      # south wall
+            (a, 4, a + 1, a + 1, top, b - 1, "glass"),  # west wall
+            (b - 1, 4, a + 1, b, top, b - 1, "glass"),  # east wall
+            (a, top, a, b, top + 1, b, "brass"),      # brass rim
+        ]
+    if shape in ("erlenmeyer", "iodine_flask"):
+        return [
+            (4, 4, 4, 12, 6, 12, "glass"),
+            (5, 6, 5, 11, 9, 11, "glass"),
+            (6, 9, 6, 10, 12, 10, "glass"),
+            (5, 12, 5, 11, 13, 11, "brass"),
+        ]
+    if shape in ("round_flask", "multi_flask"):
+        boxes = [
+            (4, 4, 4, 12, 7, 12, "glass"),
+            (3, 7, 3, 13, 11, 13, "glass"),
+            (4, 11, 4, 12, 13, 12, "glass"),
+        ]
+        if shape == "multi_flask":
+            boxes += [
+                (3, 13, 6, 6, 16, 10, "glass"),
+                (6, 13, 6, 10, 16, 10, "glass"),
+                (10, 13, 6, 13, 16, 10, "glass"),
+            ]
+        else:
+            boxes += [(6, 13, 6, 10, 15, 10, "glass"), (5, 15, 5, 11, 16, 11, "brass")]
+        return boxes
+    if shape == "volumetric":
+        return [
+            (4, 4, 4, 12, 7, 12, "glass"),
+            (5, 7, 5, 11, 9, 11, "glass"),
+            (7, 9, 7, 9, 15, 9, "glass"),
+            (6, 15, 6, 10, 16, 10, "brass"),
+        ]
+    if shape in ("flat_flask", "distill_flask", "kjeldahl", "pear_flask"):
+        return [
+            (4, 4, 4, 12, 7, 12, "glass"),
+            (5, 7, 5, 11, 10, 11, "glass"),
+            (6, 10, 6, 10, 14, 10, "glass"),
+            (5, 14, 5, 11, 15, 11, "brass"),
+        ]
+    if shape in ("sep_funnel", "funnel"):
+        if shape == "funnel":
+            return [
+                (7, 4, 7, 9, 8, 9, "glass"),
+                (5, 8, 5, 11, 10, 11, "glass"),
+                (3, 10, 3, 13, 12, 13, "glass"),
+                (2, 12, 2, 14, 13, 14, "brass"),
+            ]
+        return [
+            (7, 4, 7, 9, 7, 9, "glass"),
+            (6, 4, 6, 10, 5, 10, "brass"),
+            (5, 7, 5, 11, 8, 11, "glass"),
+            (4, 8, 4, 12, 13, 12, "glass"),
+            (5, 13, 5, 11, 14, 11, "brass"),
+        ]
+    if shape in ("dish", "watch_glass", "evap_dish", "crystallizing_dish"):
+        return [
+            (2, 4, 2, 14, 5, 14, "glass"),
+            (1, 5, 1, 15, 6, 15, "brass"),
+        ]
+    if shape == "mortar":
+        return [
+            (4, 4, 4, 12, 8, 12, "glass"),
+            (3, 8, 3, 13, 9, 13, "brass"),
+        ]
+    if shape in ("gas_bottle", "gas_generator", "gas_wash_bottle", "gas_drying_bottle", "gasholder"):
+        return [
+            (3, 4, 3, 13, 11, 13, "glass"),
+            (5, 11, 5, 11, 13, 11, "glass"),
+            (6, 13, 6, 10, 15, 10, "glass"),
+            (5, 15, 5, 11, 16, 11, "brass"),
+        ]
+    if shape in ("lamp", "alcohol_lamp"):
+        return [
+            (3, 4, 3, 13, 6, 13, "casing"),
+            (6, 6, 6, 10, 12, 10, "glass"),
+            (5, 12, 5, 11, 13, 11, "brass"),
+        ]
+    if shape in ("dewar", "dewar_flask"):
+        return [(4, 4, 4, 12, 14, 12, "glass"), (5, 14, 5, 11, 15, 11, "brass")]
+    if shape in ("desiccator", "vacuum_desiccator"):
+        return [
+            (3, 4, 3, 13, 11, 13, "glass"),
+            (2, 11, 2, 14, 13, 14, "brass"),
+            (7, 13, 7, 9, 15, 9, "brass"),
+        ]
+    if shape == "retort":
+        return [
+            (3, 4, 3, 13, 10, 13, "glass"),
+            (6, 10, 6, 10, 13, 10, "glass"),
+            (9, 11, 9, 15, 13, 11, "glass"),
+            (8, 13, 5, 11, 14, 11, "brass"),
+        ]
+    if shape == "wash_bottle":
+        return [
+            (3, 4, 3, 11, 11, 11, "glass"),
+            (4, 11, 4, 10, 13, 10, "glass"),
+            (10, 10, 5, 13, 12, 11, "brass"),
+        ]
+    # generic bottle / storage bottle family
+    return [
+        (4, 4, 4, 12, 10, 12, "glass"),
+        (5, 10, 5, 11, 12, 11, "glass"),
+        (6, 12, 6, 10, 14, 10, "glass"),
+        (5, 14, 5, 11, 15, 11, "brass"),
+    ]
+
+
+def vessel_models(aid: str, texture_ref: str, shape: str = "bottle") -> None:
+    """Placeable vessel: casing foot, brass ring and a shape-specific glass body."""
+    template = _shape_boxes(shape)
     blockstates = {"variants": {}}
-    for i, (w, h) in enumerate(sizes, start=1):
-        x0, z0 = 8 - w // 2, 8 - w // 2
-        x1, z1 = 8 + w // 2, 8 + w // 2
+    for size in range(1, 6):
+        f = 0.62 + 0.095 * (size - 1)  # 0.62 .. 1.00
+        elements = [
+            cube_element(0, 0, 0, 16, 2, 16, "casing"),   # cast foot plate
+            cube_element(2, 2, 2, 14, 4, 14, "brass"),    # lower brass ring
+        ]
+        for (x0, y0, z0, x1, y1, z1, tex) in template:
+            cx0 = 8 + (x0 - 8) * f
+            cx1 = 8 + (x1 - 8) * f
+            cz0 = 8 + (z0 - 8) * f
+            cz1 = 8 + (z1 - 8) * f
+            cy0 = 4 + (y0 - 4) * f
+            cy1 = 4 + (y1 - 4) * f
+            elements.append(cube_element(round(cx0), round(cy0), round(cz0),
+                                         round(cx1), round(cy1), round(cz1), tex))
         model = {
             "parent": "block/block",
             "textures": {
@@ -49,19 +192,12 @@ def vessel_models(aid: str, texture_ref: str) -> None:
                 "brass": BRASS,
                 "glass": texture_ref,
             },
-            "elements": [
-                cube_element(0, 0, 0, 16, 2, 16, "casing"),        # cast foot plate
-                cube_element(2, 2, 2, 14, 4, 14, "brass"),         # lower brass ring
-                cube_element(x0, 4, z0, x1, 4 + h, z1, "glass"),   # glass body
-                cube_element(x0, 4 + h, z0, x1, 5 + h, z1, "brass"),  # upper brass rim
-            ],
+            "elements": elements,
         }
-        write_json(RES / "models" / "block" / f"{aid}_s{i}.json", model)
-        blockstates["variants"][f"size={i}"] = {"model": f"chemical:block/{aid}_s{i}"}
+        write_json(RES / "models" / "block" / f"{aid}_s{size}.json", model)
+        blockstates["variants"][f"size={size}"] = {"model": f"chemical:block/{aid}_s{size}"}
     write_json(RES / "blockstates" / f"{aid}.json", blockstates)
-    # item form shows the middle size
-    write_json(RES / "models" / "item" / f"{aid}.json",
-               {"parent": f"chemical:block/{aid}_s3"})
+    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}_s3"})
 
 
 def machine_block(bid: str, top_texture: str) -> None:
@@ -81,28 +217,33 @@ def machine_block(bid: str, top_texture: str) -> None:
 
 
 def pipe_model(aid: str) -> None:
-    """Copper pipe with brass collars at every connection - Create's pipe look."""
+    """Multipart copper pipe: core + a stub per connected face (brass collars)."""
     tex = {"particle": COPPER, "copper": COPPER, "brass": BRASS}
-    elements = [
-        cube_element(6, 6, 6, 10, 10, 10, "copper"),
-        cube_element(6, 6, 0, 10, 10, 6, "copper"),
-        cube_element(6, 6, 10, 10, 10, 16, "copper"),
-        cube_element(0, 6, 6, 6, 10, 10, "copper"),
-        cube_element(10, 6, 6, 16, 10, 10, "copper"),
-        cube_element(6, 0, 6, 10, 6, 10, "copper"),
-        cube_element(6, 10, 6, 10, 16, 10, "copper"),
-        cube_element(4, 4, 0, 12, 12, 2, "brass"),
-        cube_element(4, 4, 14, 12, 12, 16, "brass"),
-        cube_element(0, 4, 4, 2, 12, 12, "brass"),
-        cube_element(14, 4, 4, 16, 12, 12, "brass"),
-        cube_element(4, 0, 4, 12, 2, 12, "brass"),
-        cube_element(4, 14, 4, 12, 16, 12, "brass"),
-    ]
-    model = {"parent": "block/block", "textures": tex, "elements": elements}
-    write_json(RES / "models" / "block" / f"{aid}.json", model)
-    write_json(RES / "blockstates" / f"{aid}.json", {"variants": {"": {"model": f"chemical:block/{aid}"}}})
-    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}"})
+    core = {"parent": "block/block", "textures": tex,
+            "elements": [cube_element(6, 6, 6, 10, 10, 10, "copper")]}
+    write_json(RES / "models" / "block" / "pipe_core.json", core)
 
+    stubs = {
+        "north": [cube_element(6, 6, 0, 10, 10, 6, "copper"), cube_element(4, 4, 0, 12, 12, 2, "brass")],
+        "south": [cube_element(6, 6, 10, 10, 10, 16, "copper"), cube_element(4, 4, 14, 12, 12, 16, "brass")],
+        "west": [cube_element(0, 6, 6, 6, 10, 10, "copper"), cube_element(0, 4, 4, 2, 12, 12, "brass")],
+        "east": [cube_element(10, 6, 6, 16, 10, 10, "copper"), cube_element(14, 4, 4, 16, 12, 12, "brass")],
+        "down": [cube_element(6, 0, 6, 10, 6, 10, "copper"), cube_element(4, 0, 4, 12, 2, 12, "brass")],
+        "up": [cube_element(6, 10, 6, 10, 16, 10, "copper"), cube_element(4, 14, 4, 12, 16, 12, "brass")],
+    }
+    for name, elements in stubs.items():
+        write_json(RES / "models" / "block" / f"pipe_stub_{name}.json",
+                   {"parent": "block/block", "textures": tex, "elements": elements})
+
+    multipart = [{"apply": {"model": "chemical:block/pipe_core"}}]
+    for name in stubs:
+        multipart.append({"when": {name: "true"}, "apply": {"model": f"chemical:block/pipe_stub_{name}"}})
+    write_json(RES / "blockstates" / f"{aid}.json", {"multipart": multipart})
+
+    # item form shows a full cross so it reads as a pipe in the inventory
+    full = [cube_element(6, 6, 6, 10, 10, 10, "copper")] + [e for es in stubs.values() for e in es]
+    write_json(RES / "models" / "item" / f"{aid}.json",
+               {"parent": "block/block", "textures": tex, "elements": full})
 
 def pump_models(aid: str) -> None:
     """Andesite casing body, brass front plate, copper nozzle, brass gauge."""
@@ -381,7 +522,7 @@ def main() -> None:
             machine_block(aid, f"chemical:item/{aid}")
             n_device += 1
         elif "PLACEABLE" in flags:
-            vessel_models(aid, f"chemical:item/{aid}")
+            vessel_models(aid, f"chemical:item/{aid}", a.get("shape", "bottle"))
             n_vessel += 1
         elif "MANTLE" in flags:
             machine_block(aid, "chemical:block/heating_mantle_top")
