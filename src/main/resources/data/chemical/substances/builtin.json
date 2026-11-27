@@ -1559,5 +1559,438 @@
     "melting_c": 842,
     "boiling_c": 1484,
     "flags": []
+  },
+  {
+    "id": "hydrogen_bromide",
+    "formula": "HBr",
+    "name_en": "Hydrogen Bromide",
+    "name_zh": "溴化氢",
+    "state": "gas",
+    "color": "#f0e8e0",
+    "density": 0.0035,
+    "molar_mass": 80.91,
+    "melting_c": -87,
+    "boiling_c": -67,
+    "flags": [
+      "toxic",
+      "corrosive"
+    ]
+  },
+  {
+    "id": "hydrogen_cyanide",
+    "formula": "HCN",
+    "name_en": "Hydrogen Cyanide",
+    "name_zh": "氰化氢",
+    "state": "liquid",
+    "color": "#e8e8e8",
+    "density": 0.687,
+    "molar_mass": 27.03,
+    "melting_c": -13,
+    "boiling_c": 26,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "nitric_oxide",
+    "formula": "NO",
+    "name_en": "Nitric Oxide",
+    "name_zh": "一氧化氮",
+    "state": "gas",
+    "color": "#e0e4e8",
+    "density": 0.00134,
+    "molar_mass": 30.01,
+    "melting_c": -164,
+    "boiling_c": -152,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "nitrogen_dioxide",
+    "formula": "NO2",
+    "name_en": "Nitrogen Dioxide",
+    "name_zh": "二氧化氮",
+    "state": "gas",
+    "color": "#c87840",
+    "density": 0.00205,
+    "molar_mass": 46.01,
+    "melting_c": -9,
+    "boiling_c": 21,
+    "flags": [
+      "toxic",
+      "corrosive"
+    ]
+  },
+  {
+    "id": "chloromethane",
+    "formula": "CH3Cl",
+    "name_en": "Chloromethane",
+    "name_zh": "氯甲烷",
+    "state": "gas",
+    "color": "#e0e8e0",
+    "density": 0.0023,
+    "molar_mass": 50.49,
+    "melting_c": -97,
+    "boiling_c": -24,
+    "flags": [
+      "flammable",
+      "toxic"
+    ]
+  },
+  {
+    "id": "bromoethane",
+    "formula": "C2H5Br",
+    "name_en": "Bromoethane",
+    "name_zh": "溴乙烷",
+    "state": "liquid",
+    "color": "#e8e0d8",
+    "density": 1.46,
+    "molar_mass": 108.97,
+    "melting_c": -119,
+    "boiling_c": 38,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
+  },
+  {
+    "id": "dibromoethane",
+    "formula": "C2H4Br2",
+    "name_en": "1,2-Dibromoethane",
+    "name_zh": "1,2-二溴乙烷",
+    "state": "liquid",
+    "color": "#e8d8d0",
+    "density": 2.17,
+    "molar_mass": 187.86,
+    "melting_c": 9,
+    "boiling_c": 132,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "chlorobenzene",
+    "formula": "C6H5Cl",
+    "name_en": "Chlorobenzene",
+    "name_zh": "氯苯",
+    "state": "liquid",
+    "color": "#e8e8e0",
+    "density": 1.106,
+    "molar_mass": 112.56,
+    "melting_c": -45,
+    "boiling_c": 132,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
+  },
+  {
+    "id": "ethylbenzene",
+    "formula": "C8H10",
+    "name_en": "Ethylbenzene",
+    "name_zh": "乙苯",
+    "state": "liquid",
+    "color": "#e8e0d0",
+    "density": 0.867,
+    "molar_mass": 106.17,
+    "melting_c": -95,
+    "boiling_c": 136,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "benzenesulfonic_acid",
+    "formula": "C6H6O3S",
+    "name_en": "Benzenesulfonic Acid",
+    "name_zh": "苯磺酸",
+    "state": "solid",
+    "color": "#f0ece0",
+    "density": 1.32,
+    "molar_mass": 158.17,
+    "melting_c": 44,
+    "boiling_c": 190,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "tribromophenol",
+    "formula": "C6H3Br3O",
+    "name_en": "2,4,6-Tribromophenol",
+    "name_zh": "2,4,6-三溴苯酚",
+    "state": "solid",
+    "color": "#f0f0f0",
+    "density": 2.55,
+    "molar_mass": 330.8,
+    "melting_c": 95,
+    "boiling_c": 244,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "sodium_phenoxide",
+    "formula": "C6H5NaO",
+    "name_en": "Sodium Phenoxide",
+    "name_zh": "苯酚钠",
+    "state": "solid",
+    "color": "#f4f0e8",
+    "density": 1.22,
+    "molar_mass": 116.09,
+    "melting_c": 80,
+    "boiling_c": 80,
+    "flags": []
+  },
+  {
+    "id": "ethylamine",
+    "formula": "C2H7N",
+    "name_en": "Ethylamine",
+    "name_zh": "乙胺",
+    "state": "gas",
+    "color": "#e8f0e8",
+    "density": 0.0016,
+    "molar_mass": 45.08,
+    "melting_c": -81,
+    "boiling_c": 17,
+    "flags": [
+      "toxic",
+      "base",
+      "flammable"
+    ]
+  },
+  {
+    "id": "ethylammonium_chloride",
+    "formula": "C2H8ClN",
+    "name_en": "Ethylammonium Chloride",
+    "name_zh": "氯化乙铵",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.11,
+    "molar_mass": 81.55,
+    "melting_c": 140,
+    "boiling_c": 140,
+    "flags": []
+  },
+  {
+    "id": "ethyl_benzoate",
+    "formula": "C9H10O2",
+    "name_en": "Ethyl Benzoate",
+    "name_zh": "苯甲酸乙酯",
+    "state": "liquid",
+    "color": "#f0ece0",
+    "density": 1.045,
+    "molar_mass": 150.17,
+    "melting_c": -34,
+    "boiling_c": 213,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "aluminium_chloride",
+    "formula": "AlCl3",
+    "name_en": "Aluminium Chloride",
+    "name_zh": "氯化铝",
+    "state": "solid",
+    "color": "#e8e8e8",
+    "density": 2.48,
+    "molar_mass": 133.34,
+    "melting_c": 190,
+    "boiling_c": 180,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "aluminium_nitrate",
+    "formula": "Al(NO3)3",
+    "name_en": "Aluminium Nitrate",
+    "name_zh": "硝酸铝",
+    "state": "solid",
+    "color": "#f0f0f0",
+    "density": 1.72,
+    "molar_mass": 212.99,
+    "melting_c": 73,
+    "boiling_c": 135,
+    "flags": [
+      "oxidizer",
+      "corrosive"
+    ]
+  },
+  {
+    "id": "iron_dichloride",
+    "formula": "FeCl2",
+    "name_en": "Iron(II) Chloride",
+    "name_zh": "氯化亚铁",
+    "state": "solid",
+    "color": "#c8d0c8",
+    "density": 3.16,
+    "molar_mass": 126.75,
+    "melting_c": 677,
+    "boiling_c": 1023,
+    "flags": []
+  },
+  {
+    "id": "iron_trichloride",
+    "formula": "FeCl3",
+    "name_en": "Iron(III) Chloride",
+    "name_zh": "氯化铁",
+    "state": "solid",
+    "color": "#a07840",
+    "density": 2.9,
+    "molar_mass": 162.2,
+    "melting_c": 306,
+    "boiling_c": 315,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "magnesium_chloride",
+    "formula": "MgCl2",
+    "name_en": "Magnesium Chloride",
+    "name_zh": "氯化镁",
+    "state": "solid",
+    "color": "#f0f0f0",
+    "density": 2.32,
+    "molar_mass": 95.21,
+    "melting_c": 714,
+    "boiling_c": 1412,
+    "flags": []
+  },
+  {
+    "id": "copper_nitrate",
+    "formula": "Cu(NO3)2",
+    "name_en": "Copper(II) Nitrate",
+    "name_zh": "硝酸铜",
+    "state": "solid",
+    "color": "#3878c8",
+    "density": 3.05,
+    "molar_mass": 187.56,
+    "melting_c": 114,
+    "boiling_c": 170,
+    "flags": [
+      "oxidizer",
+      "toxic"
+    ]
+  },
+  {
+    "id": "zinc_chloride",
+    "formula": "ZnCl2",
+    "name_en": "Zinc Chloride",
+    "name_zh": "氯化锌",
+    "state": "solid",
+    "color": "#f0f0f0",
+    "density": 2.91,
+    "molar_mass": 136.29,
+    "melting_c": 290,
+    "boiling_c": 732,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "barium_chloride",
+    "formula": "BaCl2",
+    "name_en": "Barium Chloride",
+    "name_zh": "氯化钡",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 3.86,
+    "molar_mass": 208.23,
+    "melting_c": 962,
+    "boiling_c": 1560,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "barium_sulfate",
+    "formula": "BaSO4",
+    "name_en": "Barium Sulfate",
+    "name_zh": "硫酸钡",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 4.49,
+    "molar_mass": 233.39,
+    "melting_c": 1580,
+    "boiling_c": 1600,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "silver_chloride",
+    "formula": "AgCl",
+    "name_en": "Silver Chloride",
+    "name_zh": "氯化银",
+    "state": "solid",
+    "color": "#f0f0ee",
+    "density": 5.56,
+    "molar_mass": 143.32,
+    "melting_c": 455,
+    "boiling_c": 1547,
+    "flags": []
+  },
+  {
+    "id": "sodium_nitrate",
+    "formula": "NaNO3",
+    "name_en": "Sodium Nitrate",
+    "name_zh": "硝酸钠",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 2.26,
+    "molar_mass": 84.99,
+    "melting_c": 308,
+    "boiling_c": 380,
+    "flags": [
+      "oxidizer"
+    ]
+  },
+  {
+    "id": "chloroauric_acid",
+    "formula": "HAuCl4",
+    "name_en": "Chloroauric Acid",
+    "name_zh": "氯金酸",
+    "state": "solid",
+    "color": "#e8c848",
+    "density": 3.9,
+    "molar_mass": 339.79,
+    "melting_c": 30,
+    "boiling_c": 30,
+    "flags": [
+      "corrosive",
+      "toxic"
+    ]
+  },
+  {
+    "id": "manganese_dioxide",
+    "formula": "MnO2",
+    "name_en": "Manganese Dioxide",
+    "name_zh": "二氧化锰",
+    "state": "solid",
+    "color": "#383838",
+    "density": 5.03,
+    "molar_mass": 86.94,
+    "melting_c": 535,
+    "boiling_c": 535,
+    "flags": [
+      "oxidizer"
+    ]
+  },
+  {
+    "id": "gold",
+    "formula": "Au",
+    "name_en": "Gold",
+    "name_zh": "金",
+    "state": "solid",
+    "color": "#e8c848",
+    "density": 19.32,
+    "molar_mass": 196.97,
+    "melting_c": 1064,
+    "boiling_c": 2856,
+    "flags": []
   }
 ]

@@ -43,6 +43,8 @@ public class ChemicalMod
         SubstanceManager.loadBuiltin();
         ApparatusRegistry.loadBuiltin();
         ReactionRegistry.loadBuiltin();
+        com.chemical.chemistry.AzeotropeRegistry.loadBuiltin();
+        com.chemical.chemistry.PassivationRegistry.loadBuiltin();
 
         for (ApparatusType t : ApparatusRegistry.sorted())
             ChemicalRegistries.registerApparatus(t);
@@ -84,6 +86,9 @@ public class ChemicalMod
 
         LOGGER.info("Chemical ready: {} substances, {} apparatus pieces, {} reactions",
                 SubstanceManager.all().size(), ApparatusRegistry.all().size(), ReactionRegistry.all().size());
+        LOGGER.info("Chemistry rules: {} azeotropes, {} passivation rules",
+                com.chemical.chemistry.AzeotropeRegistry.all().size(),
+                com.chemical.chemistry.PassivationRegistry.all().size());
     }
 
     private void clientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event)

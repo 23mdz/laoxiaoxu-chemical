@@ -1,252 +1,1277 @@
 {
   "reactions": [
     {
-      "id": "neutralization_hcl_naoh",
-      "name_en": "Acid-Base Neutralization",
-      "name_zh": "酸碱中和",
-      "inputs": [{"id": "hydrochloric_acid", "grams": 36.5}, {"id": "sodium_hydroxide", "grams": 40.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
-      "min_temperature": 20,
-      "duration_ticks": 100,
-      "outputs": [{"id": "sodium_chloride", "grams": 58.5}, {"id": "water", "grams": 18.0}]
-    },
-    {
-      "id": "neutralization_h2so4_naoh",
-      "name_en": "Sulfuric Acid Neutralization",
-      "name_zh": "硫酸中和",
-      "inputs": [{"id": "sulfuric_acid", "grams": 98.0}, {"id": "sodium_hydroxide", "grams": 80.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
-      "min_temperature": 20,
-      "duration_ticks": 120,
-      "outputs": [{"id": "sodium_sulfate", "grams": 142.0}, {"id": "water", "grams": 36.0}]
-    },
-    {
-      "id": "caco3_hcl",
-      "name_en": "Carbonate + Acid",
-      "name_zh": "碳酸钙与盐酸",
-      "inputs": [{"id": "calcium_carbonate", "grams": 100.0}, {"id": "hydrochloric_acid", "grams": 73.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
-      "min_temperature": 20,
-      "duration_ticks": 160,
-      "outputs": [{"id": "calcium_chloride", "grams": 111.0}, {"id": "water", "grams": 18.0}, {"id": "carbon_dioxide", "grams": 44.0}]
-    },
-    {
-      "id": "bicarbonate_acid",
-      "name_en": "Bicarbonate + Acid",
-      "name_zh": "碳酸氢钠与酸",
-      "inputs": [{"id": "sodium_bicarbonate", "grams": 84.0}, {"id": "hydrochloric_acid", "grams": 36.5}],
-      "vessel_flags": ["REACTOR", "MIXES"],
-      "min_temperature": 20,
-      "duration_ticks": 80,
-      "outputs": [{"id": "sodium_chloride", "grams": 58.5}, {"id": "water", "grams": 18.0}, {"id": "carbon_dioxide", "grams": 44.0}]
-    },
-    {
       "id": "esterification",
       "name_en": "Esterification",
       "name_zh": "酯化反应",
-      "inputs": [{"id": "ethanol", "grams": 46.0}, {"id": "acetic_acid", "grams": 60.0}],
-      "catalysts": [{"id": "sulfuric_acid", "grams": 5.0}],
-      "vessel_flags": ["REACTOR"],
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "min_purity": 0.9
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60,
+          "min_purity": 0.95
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 70,
+      "max_temperature": 200,
       "requires_heat": true,
       "duration_ticks": 600,
-      "outputs": [{"id": "ethyl_acetate", "grams": 88.0}, {"id": "water", "grams": 18.0}]
+      "outputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "methyl_esterification",
+      "name_en": "Methyl Esterification",
+      "name_zh": "甲醇酯化",
+      "inputs": [
+        {
+          "id": "methanol",
+          "grams": 32,
+          "min_purity": 0.9
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60,
+          "min_purity": 0.95
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 70,
+      "max_temperature": 200,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "methyl_acetate",
+          "grams": 74,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "ethyl_benzoate_synthesis",
+      "name_en": "Ethyl Benzoate Synthesis",
+      "name_zh": "苯甲酸乙酯",
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "min_purity": 0.95
+        },
+        {
+          "id": "benzoic_acid",
+          "grams": 122,
+          "min_purity": 0.98
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 80,
+      "max_temperature": 200,
+      "requires_heat": true,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "ethyl_benzoate",
+          "grams": 150,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
       "id": "ester_hydrolysis_acid",
       "name_en": "Ester Hydrolysis",
       "name_zh": "酯水解（酸催化）",
-      "inputs": [{"id": "ethyl_acetate", "grams": 88.0}, {"id": "water", "grams": 36.0}],
-      "catalysts": [{"id": "sulfuric_acid", "grams": 5.0}],
-      "vessel_flags": ["REACTOR"],
+      "inputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88
+        },
+        {
+          "id": "water",
+          "grams": 36
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 60,
+      "max_temperature": 200,
       "requires_heat": true,
       "duration_ticks": 600,
-      "outputs": [{"id": "ethanol", "grams": 46.0}, {"id": "acetic_acid", "grams": 60.0}]
+      "outputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "purity": 0.85
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60,
+          "purity": 0.85
+        }
+      ]
     },
     {
       "id": "saponification",
       "name_en": "Saponification",
       "name_zh": "皂化反应",
-      "inputs": [{"id": "ethyl_acetate", "grams": 88.0}, {"id": "sodium_hydroxide", "grams": 40.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
+      "inputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 40,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
       "min_temperature": 60,
+      "max_temperature": 200,
       "requires_heat": true,
       "duration_ticks": 500,
-      "outputs": [{"id": "ethanol", "grams": 46.0}, {"id": "sodium_acetate", "grams": 82.0}]
+      "outputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "purity": 0.9
+        },
+        {
+          "id": "sodium_acetate",
+          "grams": 82,
+          "purity": 0.9
+        }
+      ]
     },
     {
       "id": "ethanol_oxidation_to_aldehyde",
       "name_en": "Oxidation of Ethanol",
       "name_zh": "乙醇氧化成乙醛",
-      "inputs": [{"id": "ethanol", "grams": 46.0}, {"id": "oxygen", "grams": 16.0}],
-      "catalysts": [{"id": "potassium_permanganate", "grams": 5.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "min_purity": 0.9
+        },
+        {
+          "id": "oxygen",
+          "grams": 16
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "potassium_permanganate",
+          "grams": 5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
       "min_temperature": 20,
+      "max_temperature": 120,
       "duration_ticks": 400,
-      "outputs": [{"id": "acetaldehyde", "grams": 44.0}, {"id": "water", "grams": 18.0}]
+      "outputs": [
+        {
+          "id": "acetaldehyde",
+          "grams": 44,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
       "id": "aldehyde_oxidation",
       "name_en": "Oxidation of Acetaldehyde",
       "name_zh": "乙醛氧化成乙酸",
-      "inputs": [{"id": "acetaldehyde", "grams": 44.0}, {"id": "oxygen", "grams": 16.0}],
-      "catalysts": [{"id": "potassium_permanganate", "grams": 5.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
+      "inputs": [
+        {
+          "id": "acetaldehyde",
+          "grams": 44
+        },
+        {
+          "id": "oxygen",
+          "grams": 16
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "potassium_permanganate",
+          "grams": 5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
       "min_temperature": 20,
+      "max_temperature": 120,
       "duration_ticks": 400,
-      "outputs": [{"id": "acetic_acid", "grams": 60.0}]
+      "outputs": [
+        {
+          "id": "acetic_acid",
+          "grams": 60,
+          "purity": 0.85
+        }
+      ]
     },
     {
-      "id": "fermentation",
-      "name_en": "Fermentation",
-      "name_zh": "发酵（酿酒）",
-      "inputs": [{"id": "glucose", "grams": 180.0}, {"id": "water", "grams": 100.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
-      "min_temperature": 25,
+      "id": "isopropanol_oxidation",
+      "name_en": "Oxidation of Isopropanol",
+      "name_zh": "异丙醇氧化成丙酮",
+      "inputs": [
+        {
+          "id": "isopropanol",
+          "grams": 60,
+          "min_purity": 0.9
+        },
+        {
+          "id": "oxygen",
+          "grams": 16
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "potassium_permanganate",
+          "grams": 5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 120,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "acetone",
+          "grams": 58,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "toluene_oxidation",
+      "name_en": "Oxidation of Toluene",
+      "name_zh": "甲苯氧化成苯甲酸",
+      "inputs": [
+        {
+          "id": "toluene",
+          "grams": 92,
+          "min_purity": 0.9
+        },
+        {
+          "id": "oxygen",
+          "grams": 48
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "potassium_permanganate",
+          "grams": 5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 60,
+      "max_temperature": 200,
+      "requires_heat": true,
       "requires_stir": true,
-      "duration_ticks": 2400,
-      "outputs": [{"id": "ethanol", "grams": 92.0}, {"id": "carbon_dioxide", "grams": 88.0}]
+      "duration_ticks": 800,
+      "outputs": [
+        {
+          "id": "benzoic_acid",
+          "grams": 122,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 36,
+          "purity": 1.0
+        }
+      ]
     },
     {
       "id": "ethanol_dehydration",
       "name_en": "Dehydration of Ethanol",
       "name_zh": "乙醇脱水制乙烯",
-      "inputs": [{"id": "ethanol", "grams": 46.0}],
-      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
-      "vessel_flags": ["REACTOR"],
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 10,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 160,
+      "max_temperature": 300,
       "requires_heat": true,
       "duration_ticks": 500,
-      "outputs": [{"id": "ethene", "grams": 28.0}, {"id": "water", "grams": 18.0}]
+      "outputs": [
+        {
+          "id": "ethene",
+          "grams": 28,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
       "id": "ethene_hydration",
       "name_en": "Hydration of Ethene",
       "name_zh": "乙烯水合制乙醇",
-      "inputs": [{"id": "ethene", "grams": 28.0}, {"id": "water", "grams": 18.0}],
-      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
-      "vessel_flags": ["REACTOR"],
+      "inputs": [
+        {
+          "id": "ethene",
+          "grams": 28
+        },
+        {
+          "id": "water",
+          "grams": 18
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 10,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 20,
+      "max_temperature": 120,
       "duration_ticks": 600,
-      "outputs": [{"id": "ethanol", "grams": 46.0}]
+      "outputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "purity": 0.85
+        }
+      ]
     },
     {
       "id": "ether_synthesis",
       "name_en": "Ether Synthesis",
       "name_zh": "乙醇制乙醚",
-      "inputs": [{"id": "ethanol", "grams": 92.0}],
-      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
-      "vessel_flags": ["REACTOR"],
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 92,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 10,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 130,
+      "max_temperature": 200,
       "requires_heat": true,
       "duration_ticks": 500,
-      "outputs": [{"id": "diethyl_ether", "grams": 74.0}, {"id": "water", "grams": 18.0}]
+      "outputs": [
+        {
+          "id": "diethyl_ether",
+          "grams": 74,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
-      "id": "methane_combustion",
-      "name_en": "Combustion of Methane",
-      "name_zh": "甲烷燃烧",
-      "inputs": [{"id": "methane", "grams": 16.0}, {"id": "oxygen", "grams": 64.0}],
-      "vessel_flags": ["REACTOR"],
-      "min_temperature": 300,
+      "id": "ethene_hydrogenation",
+      "name_en": "Hydrogenation of Ethene",
+      "name_zh": "乙烯加氢",
+      "inputs": [
+        {
+          "id": "ethene",
+          "grams": 28
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 100,
+      "max_temperature": 300,
       "requires_heat": true,
-      "duration_ticks": 60,
-      "outputs": [{"id": "carbon_dioxide", "grams": 44.0}, {"id": "water", "grams": 36.0}]
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "ethane",
+          "grams": 30,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "ethyne_hydrogenation",
+      "name_en": "Hydrogenation of Ethyne",
+      "name_zh": "乙炔加氢",
+      "inputs": [
+        {
+          "id": "ethyne",
+          "grams": 26
+        },
+        {
+          "id": "hydrogen",
+          "grams": 4
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 100,
+      "max_temperature": 300,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "ethene",
+          "grams": 28,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "ethene_hydrobromination",
+      "name_en": "Hydrobromination of Ethene",
+      "name_zh": "乙烯加溴化氢",
+      "inputs": [
+        {
+          "id": "ethene",
+          "grams": 28
+        },
+        {
+          "id": "hydrogen_bromide",
+          "grams": 81
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 80,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "bromoethane",
+          "grams": 109,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "ethene_bromination",
+      "name_en": "Bromination of Ethene",
+      "name_zh": "乙烯加成溴",
+      "inputs": [
+        {
+          "id": "ethene",
+          "grams": 28
+        },
+        {
+          "id": "bromine",
+          "grams": 160,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 80,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "dibromoethane",
+          "grams": 188,
+          "purity": 0.95
+        }
+      ]
+    },
+    {
+      "id": "ethanol_hydrobromination",
+      "name_en": "Ethanol + HBr",
+      "name_zh": "乙醇制溴乙烷",
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 46,
+          "min_purity": 0.9
+        },
+        {
+          "id": "hydrogen_bromide",
+          "grams": 81
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 100,
+      "max_temperature": 200,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "bromoethane",
+          "grams": 109,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
       "id": "benzene_nitration",
       "name_en": "Nitration of Benzene",
       "name_zh": "苯的硝化",
-      "inputs": [{"id": "benzene", "grams": 78.0}, {"id": "nitric_acid", "grams": 63.0}],
-      "catalysts": [{"id": "sulfuric_acid", "grams": 10.0}],
-      "vessel_flags": ["REACTOR"],
+      "inputs": [
+        {
+          "id": "benzene",
+          "grams": 78,
+          "min_purity": 0.9
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 63,
+          "min_purity": 0.68
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 10,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 50,
+      "max_temperature": 80,
       "requires_heat": true,
       "duration_ticks": 800,
-      "outputs": [{"id": "nitrobenzene", "grams": 123.0}, {"id": "water", "grams": 18.0}]
+      "outputs": [
+        {
+          "id": "nitrobenzene",
+          "grams": 123,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
-      "id": "ammonia_hcl",
-      "name_en": "Ammonium Chloride Synthesis",
-      "name_zh": "氨气与氯化氢",
-      "inputs": [{"id": "ammonia", "grams": 17.0}, {"id": "hydrogen_chloride", "grams": 36.5}],
-      "vessel_flags": ["REACTOR"],
-      "min_temperature": 20,
-      "duration_ticks": 60,
-      "outputs": [{"id": "ammonium_chloride", "grams": 53.5}]
-    },
-    {
-      "id": "h2so4_nacl",
-      "name_en": "Sulfuric Acid + Salt",
-      "name_zh": "浓硫酸与食盐",
-      "inputs": [{"id": "sulfuric_acid", "grams": 98.0}, {"id": "sodium_chloride", "grams": 117.0}],
-      "vessel_flags": ["REACTOR"],
-      "min_temperature": 100,
+      "id": "benzene_sulfonation",
+      "name_en": "Sulfonation of Benzene",
+      "name_zh": "苯的磺化",
+      "inputs": [
+        {
+          "id": "benzene",
+          "grams": 78,
+          "min_purity": 0.9
+        },
+        {
+          "id": "sulfuric_acid",
+          "grams": 98,
+          "min_purity": 0.95
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 80,
+      "max_temperature": 150,
       "requires_heat": true,
-      "duration_ticks": 400,
-      "outputs": [{"id": "hydrogen_chloride", "grams": 73.0}, {"id": "sodium_sulfate", "grams": 142.0}]
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "benzenesulfonic_acid",
+          "grams": 158,
+          "purity": 0.8
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
     },
     {
-      "id": "hydrogen_peroxide_decomposition",
-      "name_en": "Hydrogen Peroxide Decomposition",
-      "name_zh": "过氧化氢分解",
-      "inputs": [{"id": "hydrogen_peroxide", "grams": 68.0}],
-      "vessel_flags": ["REACTOR", "MIXES"],
+      "id": "benzene_chlorination",
+      "name_en": "Chlorination of Benzene",
+      "name_zh": "苯的氯化",
+      "inputs": [
+        {
+          "id": "benzene",
+          "grams": 78,
+          "min_purity": 0.9
+        },
+        {
+          "id": "chlorine",
+          "grams": 71
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
       "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "chlorobenzene",
+          "grams": 112,
+          "purity": 0.8
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "friedel_crafts_ethylation",
+      "name_en": "Friedel-Crafts Alkylation",
+      "name_zh": "傅-克乙基化",
+      "inputs": [
+        {
+          "id": "benzene",
+          "grams": 78,
+          "min_purity": 0.95
+        },
+        {
+          "id": "chloroethane",
+          "grams": 64.5,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "aluminium_chloride",
+          "grams": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "ethylbenzene",
+          "grams": 106,
+          "purity": 0.8
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "ethylbenzene_dehydrogenation",
+      "name_en": "Dehydrogenation of Ethylbenzene",
+      "name_zh": "乙苯脱氢制苯乙烯",
+      "inputs": [
+        {
+          "id": "ethylbenzene",
+          "grams": 106,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 500,
+      "max_temperature": 700,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "styrene",
+          "grams": 104,
+          "purity": 0.8
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "phenol_bromination",
+      "name_en": "Bromination of Phenol",
+      "name_zh": "苯酚的溴化",
+      "inputs": [
+        {
+          "id": "phenol",
+          "grams": 94,
+          "min_purity": 0.9
+        },
+        {
+          "id": "bromine",
+          "grams": 480,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "tribromophenol",
+          "grams": 331,
+          "purity": 0.9
+        },
+        {
+          "id": "hydrogen_bromide",
+          "grams": 243,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "phenol_naoh",
+      "name_en": "Sodium Phenoxide",
+      "name_zh": "苯酚成盐",
+      "inputs": [
+        {
+          "id": "phenol",
+          "grams": 94,
+          "min_purity": 0.9
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 40,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
       "duration_ticks": 200,
-      "outputs": [{"id": "water", "grams": 36.0}, {"id": "oxygen", "grams": 32.0}]
+      "outputs": [
+        {
+          "id": "sodium_phenoxide",
+          "grams": 116,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "chloroethane_amination",
+      "name_en": "Amination of Chloroethane",
+      "name_zh": "氯乙烷氨解",
+      "inputs": [
+        {
+          "id": "chloroethane",
+          "grams": 64.5,
+          "min_purity": 0.9
+        },
+        {
+          "id": "ammonia",
+          "grams": 17
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 60,
+      "max_temperature": 120,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "ethylamine",
+          "grams": 45,
+          "purity": 0.75
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "ethylamine_hcl",
+      "name_en": "Ethylammonium Chloride",
+      "name_zh": "乙胺成盐",
+      "inputs": [
+        {
+          "id": "ethylamine",
+          "grams": 45
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 100,
+      "outputs": [
+        {
+          "id": "ethylammonium_chloride",
+          "grams": 81.5,
+          "purity": 0.95
+        }
+      ]
+    },
+    {
+      "id": "acetamide_synthesis",
+      "name_en": "Acetamide Synthesis",
+      "name_zh": "乙酰胺合成",
+      "inputs": [
+        {
+          "id": "acetic_acid",
+          "grams": 60,
+          "min_purity": 0.95
+        },
+        {
+          "id": "ammonia",
+          "grams": 17
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 150,
+      "max_temperature": 250,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "acetamide",
+          "grams": 59,
+          "purity": 0.8
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "fermentation",
+      "name_en": "Fermentation",
+      "name_zh": "发酵（酿酒）",
+      "inputs": [
+        {
+          "id": "glucose",
+          "grams": 180
+        },
+        {
+          "id": "water",
+          "grams": 100
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 25,
+      "max_temperature": 40,
+      "requires_stir": true,
+      "duration_ticks": 2400,
+      "outputs": [
+        {
+          "id": "ethanol",
+          "grams": 92,
+          "purity": 0.8
+        },
+        {
+          "id": "carbon_dioxide",
+          "grams": 88,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "methane_combustion",
+      "name_en": "Combustion of Methane",
+      "name_zh": "甲烷燃烧",
+      "inputs": [
+        {
+          "id": "methane",
+          "grams": 16
+        },
+        {
+          "id": "oxygen",
+          "grams": 64
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 300,
+      "max_temperature": 1200,
+      "requires_heat": true,
+      "duration_ticks": 60,
+      "outputs": [
+        {
+          "id": "carbon_dioxide",
+          "grams": 44,
+          "purity": 1.0
+        },
+        {
+          "id": "water",
+          "grams": 36,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "hydrogen_combustion",
+      "name_en": "Combustion of Hydrogen",
+      "name_zh": "氢气燃烧",
+      "inputs": [
+        {
+          "id": "hydrogen",
+          "grams": 4
+        },
+        {
+          "id": "oxygen",
+          "grams": 32
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 200,
+      "max_temperature": 1000,
+      "requires_heat": true,
+      "duration_ticks": 60,
+      "outputs": [
+        {
+          "id": "water",
+          "grams": 36,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "sulfur_combustion",
+      "name_en": "Combustion of Sulfur",
+      "name_zh": "硫燃烧",
+      "inputs": [
+        {
+          "id": "sulfur",
+          "grams": 32
+        },
+        {
+          "id": "oxygen",
+          "grams": 32
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 250,
+      "max_temperature": 900,
+      "requires_heat": true,
+      "duration_ticks": 60,
+      "outputs": [
+        {
+          "id": "sulfur_dioxide",
+          "grams": 64,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "methane_chlorination",
+      "name_en": "Chlorination of Methane",
+      "name_zh": "甲烷氯代",
+      "inputs": [
+        {
+          "id": "methane",
+          "grams": 16
+        },
+        {
+          "id": "chlorine",
+          "grams": 71
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 100,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "chloromethane",
+          "grams": 50.5,
+          "purity": 0.7
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "ethane_chlorination",
+      "name_en": "Chlorination of Ethane",
+      "name_zh": "乙烷氯代",
+      "inputs": [
+        {
+          "id": "ethane",
+          "grams": 30
+        },
+        {
+          "id": "chlorine",
+          "grams": 71
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 100,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "chloroethane",
+          "grams": 64.5,
+          "purity": 0.7
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "distill_operation",
+      "name_en": "Distillation",
+      "name_zh": "蒸馏",
+      "op": "distill",
+      "inputs": [],
+      "vessel_flags": [
+        "DISTILLS",
+        "CONDENSES"
+      ],
+      "min_temperature": 60,
+      "max_temperature": 400,
+      "requires_heat": true,
+      "duration_ticks": 100
     },
     {
       "id": "evaporate_water",
       "name_en": "Evaporation",
       "name_zh": "蒸发浓缩",
-      "inputs": [{"id": "water", "grams": 18.0}],
-      "vessel_flags": ["EVAPORATES"],
+      "inputs": [
+        {
+          "id": "water",
+          "grams": 18
+        }
+      ],
+      "vessel_flags": [
+        "EVAPORATES"
+      ],
       "min_temperature": 80,
+      "max_temperature": 300,
       "requires_heat": true,
-      "duration_ticks": 300,
-      "outputs": []
+      "duration_ticks": 300
     },
     {
       "id": "dry_contents",
       "name_en": "Drying",
       "name_zh": "干燥",
-      "inputs": [{"id": "water", "grams": 18.0}],
-      "vessel_flags": ["DRIES"],
+      "inputs": [
+        {
+          "id": "water",
+          "grams": 18
+        }
+      ],
+      "vessel_flags": [
+        "DRIES"
+      ],
       "min_temperature": 20,
-      "duration_ticks": 200,
-      "outputs": []
-    },
-    {
-      "id": "distill_ethanol",
-      "name_en": "Distillation",
-      "name_zh": "蒸馏乙醇",
-      "inputs": [{"id": "ethanol", "grams": 46.0}],
-      "vessel_flags": ["DISTILLS", "CONDENSES"],
-      "min_temperature": 80,
-      "requires_heat": true,
-      "duration_ticks": 400,
-      "outputs": [{"id": "ethanol", "grams": 46.0, "route": "neighbor"}]
-    },
-    {
-      "id": "distill_water",
-      "name_en": "Distillation of Water",
-      "name_zh": "蒸馏水",
-      "inputs": [{"id": "water", "grams": 90.0}],
-      "vessel_flags": ["DISTILLS", "CONDENSES"],
-      "min_temperature": 100,
-      "requires_heat": true,
-      "duration_ticks": 400,
-      "outputs": [{"id": "water", "grams": 90.0, "route": "neighbor"}]
+      "max_temperature": 80,
+      "duration_ticks": 200
     },
     {
       "id": "filter_mixture",
       "name_en": "Filtration",
       "name_zh": "过滤",
       "op": "filter",
-      "vessel_flags": ["FILTERS"],
+      "inputs": [],
+      "vessel_flags": [
+        "FILTERS"
+      ],
       "min_temperature": 20,
+      "max_temperature": 100,
       "duration_ticks": 100
     },
     {
@@ -254,51 +1279,13 @@
       "name_en": "Solvent Extraction",
       "name_zh": "萃取",
       "op": "extract",
-      "vessel_flags": ["SEPARATES"],
+      "inputs": [],
+      "vessel_flags": [
+        "SEPARATES"
+      ],
       "min_temperature": 20,
+      "max_temperature": 100,
       "duration_ticks": 200
-    },
-    {
-      "id": "gas_generation_co2",
-      "name_en": "CO2 Generation",
-      "name_zh": "制取二氧化碳",
-      "inputs": [{"id": "calcium_carbonate", "grams": 100.0}, {"id": "hydrochloric_acid", "grams": 146.0}],
-      "vessel_flags": ["GAS_CONTAINER", "REACTOR"],
-      "min_temperature": 20,
-      "duration_ticks": 200,
-      "outputs": [{"id": "carbon_dioxide", "grams": 88.0}]
-    },
-    {
-      "id": "gas_generation_h2",
-      "name_en": "Hydrogen Generation",
-      "name_zh": "制取氢气",
-      "inputs": [{"id": "zinc", "grams": 65.0}, {"id": "sulfuric_acid", "grams": 98.0}],
-      "vessel_flags": ["GAS_CONTAINER", "REACTOR"],
-      "min_temperature": 20,
-      "duration_ticks": 300,
-      "outputs": [{"id": "hydrogen", "grams": 2.0}, {"id": "zinc_sulfate", "grams": 161.0}]
-    },
-    {
-      "id": "gas_generation_oxygen",
-      "name_en": "Oxygen Generation",
-      "name_zh": "制取氧气",
-      "inputs": [{"id": "hydrogen_peroxide", "grams": 68.0}],
-      "catalysts": [{"id": "iron", "grams": 1.0}],
-      "vessel_flags": ["GAS_CONTAINER", "REACTOR"],
-      "min_temperature": 20,
-      "duration_ticks": 300,
-      "outputs": [{"id": "oxygen", "grams": 32.0}, {"id": "water", "grams": 36.0}]
-    },
-    {
-      "id": "sublime_iodine",
-      "name_en": "Sublimation of Iodine",
-      "name_zh": "碘的升华",
-      "inputs": [{"id": "iodine", "grams": 12.7}],
-      "vessel_flags": ["REACTOR"],
-      "min_temperature": 190,
-      "requires_heat": true,
-      "duration_ticks": 400,
-      "outputs": [{"id": "iodine", "grams": 12.7, "route": "leak"}]
     }
   ]
 }

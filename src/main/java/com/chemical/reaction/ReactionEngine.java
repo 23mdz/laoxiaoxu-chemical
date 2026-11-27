@@ -35,6 +35,15 @@ public class ReactionEngine
 
         /** True when the host is actively stirred. */
         boolean isStirring();
+
+        /**
+         * Optional neighbouring vessel supplied by the host (tests, or hosts
+         * that track their own plumbing). Default: none.
+         */
+        default IChemicalContainer neighborContainer()
+        {
+            return null;
+        }
     }
 
     private final Host host;
@@ -121,18 +130,87 @@ public class ReactionEngine
             return runFiltration();
         if ("extract".equals(reaction.op()))
             return runExtraction();
+        if ("distill".equals(reaction.op()))
+            return runDistillation();
 
+        IChemicalContainer container2 = host.getContainer();
         boolean ok = true;
         for (Reaction.Amount input : reaction.inputs())
-            if (container.getMass(input.id()) < input.grams() - 1e-6) ok = false;
+            if (!hasInput(container2, input)) ok = false;
         for (Reaction.Amount catalyst : reaction.catalysts())
-            if (container.getMass(catalyst.id()) < catalyst.grams() - 1e-6) ok = false;
+            if (!hasInput(container2, catalyst)) ok = false;
         if (!ok) return false;
 
         for (Reaction.Amount input : reaction.inputs())
-            container.extract(input.id(), input.grams());
+            container2.extract(input.id(), input.grams());
         for (Reaction.Amount output : reaction.outputs())
-            applyOutput(container, output);
+            applyOutput(container2, output);
+        return true;
+    }
+
+    /** Mass and assay check for one reaction ingredient. */
+    private static boolean hasInput(IChemicalContainer container, Reaction.Amount amount)
+    {
+        if (container.getMass(amount.id()) < amount.grams() - 1e-6) return false;
+        return amount.purity() <= 0 || container.getPurity(amount.id()) + 1e-6 >= amount.purity();
+    }
+
+    /**
+     * Boiling-point separation: the lowest-boiling liquid distils into the
+     * neighbouring vessel. When water is present and the substance has a
+     * minimum-boiling azeotrope, the distillate cannot be richer than the
+     * azeotropic fraction (e.g. 95.6 % ethanol, 68 % nitric acid).
+     */
+    private boolean runDistillation()
+    {
+        IChemicalContainer container = host.getContainer();
+        IChemicalContainer neighbor = findNeighborVessel();
+        if (neighbor == null || neighbor.getFreeVolume() <= 1e-6) return false;
+
+        String candidate = null;
+        double bestBoiling = Double.MAX_VALUE;
+        for (String id : container.getContents().keySet())
+        {
+            var s = SubstanceManager.getOrThrow(id);
+            if (s.state() != SubstanceState.LIQUID) continue;
+            if (s.boilingC() < bestBoiling)
+            {
+                bestBoiling = s.boilingC();
+                candidate = id;
+            }
+        }
+        if (candidate == null) return false;
+        if (container.getTemperature() < bestBoiling) return false;
+
+        double take = Math.min(container.getMass(candidate), 20.0);
+        double sourcePurity = container.getPurity(candidate); // read before extraction
+        var azeotrope = com.chemical.chemistry.AzeotropeRegistry.get(candidate);
+        double waterMass = container.getMass("water");
+        if (azeotrope.isPresent() && waterMass > 0)
+        {
+            double f = azeotrope.get().fraction();
+            double waterTake = take * (1 - f) / f;
+            if (waterTake > waterMass)
+            {
+                waterTake = waterMass;
+                take = waterTake * f / (1 - f);
+            }
+            if (take <= 0) return false;
+            double got = container.extract(candidate, take);
+            if (got > 0)
+            {
+                neighbor.insert(candidate, got);
+                neighbor.setPurity(candidate, f);
+            }
+            double water = container.extract("water", waterTake);
+            if (water > 0) neighbor.insert("water", water);
+            return got > 0;
+        }
+
+        double got = container.extract(candidate, take);
+        if (got <= 0) return false;
+        neighbor.insert(candidate, got);
+        neighbor.setPurity(candidate, sourcePurity);
         return true;
     }
 
@@ -196,38 +274,55 @@ public class ReactionEngine
     private void applyOutput(IChemicalContainer container, Reaction.Amount output)
     {
         Substance s = SubstanceManager.getOrThrow(output.id());
+        IChemicalContainer target = container;
         switch (output.route())
         {
             case "leak" ->
             {
                 if (s.state() == SubstanceState.GAS && container.isSealed())
-                    container.insert(output.id(), output.grams());
+                    target = container;
                 else
+                {
                     leak(s, output.grams());
+                    return;
+                }
             }
             case "neighbor" ->
             {
                 IChemicalContainer neighbor = findNeighborVessel();
                 if (neighbor != null && neighbor.getFreeVolume() >= s.volumeOf(output.grams()))
-                    neighbor.insert(output.id(), output.grams());
+                    target = neighbor;
                 else if (s.state() == SubstanceState.GAS && !container.isSealed())
+                {
                     leak(s, output.grams());
-                else
-                    container.insert(output.id(), output.grams());
+                    return;
+                }
             }
             default ->
             {
                 if (s.state() == SubstanceState.GAS && !container.isSealed())
+                {
                     leak(s, output.grams());
-                else
-                    container.insert(output.id(), output.grams());
+                    return;
+                }
             }
+        }
+        target.insert(output.id(), output.grams());
+        // products are not automatically pure
+        if (output.purity() < 0.999)
+        {
+            double existing = target.getMass(output.id());
+            double purity = (target.getPurity(output.id()) * (existing) + output.purity() * output.grams())
+                    / Math.max(1e-9, existing + output.grams());
+            target.setPurity(output.id(), purity);
         }
     }
 
     /** Finds a vessel next to this one. */
     private IChemicalContainer findNeighborVessel()
     {
+        IChemicalContainer supplied = host.neighborContainer();
+        if (supplied != null) return supplied;
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
         if (level == null) return null;
@@ -271,14 +366,20 @@ public class ReactionEngine
     private Reaction findMatching()
     {
         IChemicalContainer container = host.getContainer();
+        String passivatingAcid = com.chemical.chemistry.PassivationRegistry
+                .passivatingAcid(container, container.getTemperature());
         for (Reaction r : ReactionRegistry.all())
         {
             boolean vesselOk = r.vesselFlags().isEmpty() || r.vesselFlags().stream().anyMatch(host::supports);
             if (!vesselOk) continue;
             if (container.getTemperature() < r.minTemperature()) continue;
+            if (container.getTemperature() > r.maxTemperature()) continue;
             if (r.requiresHeat() && !host.isHeated()) continue;
             if (r.requiresStir() && !host.isStirring()) continue;
             if (r.requiresSealed() && !container.isSealed()) continue;
+
+            // passivated metal: the concentrated acid does not react
+            if (passivatingAcid != null && consumesAcid(r, passivatingAcid)) continue;
 
             if ("filter".equals(r.op()))
             {
@@ -301,15 +402,30 @@ public class ReactionEngine
                 if (hasWater && hasOther) return r;
                 continue;
             }
+            if ("distill".equals(r.op()))
+            {
+                boolean hasLiquid = container.getContents().keySet().stream()
+                        .map(SubstanceManager::getOrThrow)
+                        .anyMatch(s -> s.state() == SubstanceState.LIQUID);
+                if (hasLiquid && host.isHeated()) return r;
+                continue;
+            }
 
             boolean inputsOk = true;
             for (Reaction.Amount input : r.inputs())
-                if (container.getMass(input.id()) < input.grams() - 1e-6) inputsOk = false;
+                if (!hasInput(container, input)) inputsOk = false;
             for (Reaction.Amount catalyst : r.catalysts())
-                if (container.getMass(catalyst.id()) < catalyst.grams() - 1e-6) inputsOk = false;
+                if (!hasInput(container, catalyst)) inputsOk = false;
             if (inputsOk) return r;
         }
         return null;
+    }
+
+    private static boolean consumesAcid(Reaction r, String acidId)
+    {
+        for (Reaction.Amount input : r.inputs())
+            if (input.id().equals(acidId)) return true;
+        return false;
     }
 
     private void reset()

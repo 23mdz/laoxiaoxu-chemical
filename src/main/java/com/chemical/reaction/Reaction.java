@@ -3,25 +3,29 @@ package com.chemical.reaction;
 import java.util.List;
 
 /**
- * A data-driven chemical reaction or operation. JSON schema
- * (data/chemical/reactions):
+ * A data-driven chemical reaction or operation.
+ *
  * <pre>
  * {
  *   "id": "esterification",
- *   "name_en": "Esterification", "name_zh": "酯化反应",
- *   "inputs":  [{"id": "ethanol", "grams": 46.0}],
- *   "catalysts": [{"id": "sulfuric_acid", "grams": 1.0}],
- *   "vessel_flags": ["REACTOR"],
- *   "min_temperature": 60, "requires_heat": true,
- *   "requires_stir": false, "requires_sealed": false,
+ *   "inputs":  [{"id": "ethanol", "grams": 46.0, "min_purity": 0.8}],
+ *   "catalysts": [{"id": "sulfuric_acid", "grams": 1.0, "min_purity": 0.9}],
+ *   "vessel_flags": ["REACTOR"], "min_temperature": 60, "requires_heat": true,
  *   "duration_ticks": 1200,
- *   "outputs": [{"id": "ethyl_acetate", "grams": 88.0, "route": "container"}]
+ *   "outputs": [{"id": "ethyl_acetate", "grams": 88.0, "purity": 0.9}]
  * }
  * </pre>
- * Output route: "container" (default, back into the vessel), "neighbor"
- * (into the vessel next to this one), "leak" (escape into the world).
- * {@code op} turns the entry into a dynamic operation: "filter" moves all
- * liquids to the neighbor and keeps the solids.
+ *
+ * <p>{@code min_purity} gates an input on its assay (0..1), which is how
+ * "concentrated vs dilute acid" and reagent grade are modelled.
+ * {@code purity} sets the assay of an output (products are not automatically
+ * pure).</p>
+ *
+ * <p>Output route: {@code container} (default), {@code neighbor} (vessel next
+ * door), {@code leak} (into the world).</p>
+ *
+ * <p>{@code op}: {@code none} (stoichiometric), {@code filter}, {@code extract},
+ * {@code distill} (boiling-point separation honouring azeotropes).</p>
  */
 public record Reaction(
         String id,
@@ -32,6 +36,7 @@ public record Reaction(
         List<Amount> catalysts,
         List<String> vesselFlags,
         double minTemperature,
+        double maxTemperature,
         boolean requiresHeat,
         boolean requiresStir,
         boolean requiresSealed,
@@ -39,7 +44,8 @@ public record Reaction(
         List<Amount> outputs
 )
 {
-    public record Amount(String id, double grams, String route)
+    /** {@code purity} = required minimum assay for inputs/catalysts, result assay for outputs. */
+    public record Amount(String id, double grams, double purity, String route)
     {
     }
 
