@@ -1,12 +1,11 @@
-﻿"""mcgen.py ???謍船? Minecraft ????賹????Chemical ???????選?????蟡??????
-???鈭???  proc  ?????16x16 ?賹?????璈??????撢蹓魂?蹎?????蹓???恃瓷?謅???  ai    ?謓??ComfyUI ??SDXL ?蝞郎???抒?? 16/32 ?虜謆?
-???JSON ?恬?赯菟??∪?????虜謆?+ item/block ?? + blockstate + ?????刻麾 + ?賂????朝?
-?????  python art/mcgen.py build --spec art/specs/chemical.json
-  python art/mcgen.py ai    --spec art/specs/chemical.json --id chemical_flask
-  python art/mcgen.py sheet --spec art/specs/chemical.json
-  python art/mcgen.py list  --spec art/specs/chemical.json
-"""
+"""mcgen.py - Minecraft asset generator for the Chemical mod (but not mod-specific).
 
+Two sources:
+  proc  deterministic 16x16 vanilla-style pixel art (shape library)
+  ai    local ComfyUI SDXL -> converted to 16/32 texture
+
+Commands: build / ai / sheet / list / logo / apparatus.
+"""
 from __future__ import annotations
 
 import argparse
@@ -80,10 +79,12 @@ def blank(size: int) -> tuple[Image.Image, ImageDraw.ImageDraw]:
 # Each shape receives (draw, size, spec) and paints one 16x16 (or NxN) texture.
 
 def shape_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
-    glass = s.get("glass", "#cfe9f5")
+    glass = s.get("color", s.get("glass", "#cfe9f5"))
     liquid = s.get("base", "#3ea55a")
-    cork = s.get("cork", "#8a5a2b")
-    level = float(s.get("liquid", 0.55))  # 0..1 of bulb height
+    cork = s.get("cork")
+    level = s.get("liquid")
+    if level is not None:
+        level = float(level)
 
     k = size / 16.0
 
@@ -92,20 +93,22 @@ def shape_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
 
     d.rectangle(box(6, 2, 9, 7), fill=rgba(glass), outline=rgba(OUTLINE))
     d.ellipse(box(1, 5, 14, 14), fill=rgba(glass), outline=rgba(OUTLINE))
-    # liquid sits in the lower part of the bulb
-    top = 6 + (1 - level) * 8
-    d.pieslice(box(2, int(top), 13, 13), 0, 180, fill=rgba(liquid))
-    d.pieslice(box(2, int(top) + 1, 13, 13), 0, 180, fill=rgba(liquid))
-    d.line(box(2, int(top), 12, int(top)), fill=rgba(lighten(liquid, 0.35)))
+    # liquid sits in the lower part of the bulb (only when requested)
+    if level is not None:
+        top = 6 + (1 - level) * 8
+        d.pieslice(box(2, int(top), 13, 13), 0, 180, fill=rgba(liquid))
+        d.pieslice(box(2, int(top) + 1, 13, 13), 0, 180, fill=rgba(liquid))
+        d.line(box(2, int(top), 12, int(top)), fill=rgba(lighten(liquid, 0.35)))
     # cork + glass highlight
-    d.rectangle(box(6, 0, 9, 2), fill=rgba(cork), outline=rgba(OUTLINE))
+    if cork:
+        d.rectangle(box(6, 0, 9, 2), fill=rgba(cork), outline=rgba(OUTLINE))
     d.point((int(4 * k), int(6 * k)), fill=(255, 255, 255, 255))
     d.point((int(5 * k), int(5 * k)), fill=(255, 255, 255, 255))
 
 
 def shape_tube(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
-    glass = s.get("glass", "#cfe9f5")
-    liquid = s.get("base", "#3ea55a")
+    glass = s.get("color", s.get("glass", "#cfe9f5"))
+    liquid = s.get("base")
     k = size / 16.0
 
     def box(x0, y0, x1, y1):
@@ -113,7 +116,8 @@ def shape_tube(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
 
     d.rectangle(box(6, 1, 9, 13), fill=rgba(glass), outline=rgba(OUTLINE))
     d.ellipse(box(6, 11, 9, 15), fill=rgba(glass), outline=rgba(OUTLINE))
-    d.rectangle(box(7, 8, 8, 13), fill=rgba(liquid))
+    if liquid:
+        d.rectangle(box(7, 8, 8, 13), fill=rgba(liquid))
     d.rectangle(box(7, 2, 8, 4), fill=rgba(lighten(glass, 0.5)))
 
 
@@ -188,6 +192,481 @@ def shape_pipe(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
     d.line(box(7, 1, 7, 5), fill=rgba(lighten(base, 0.4)))
 
 
+# ------------------------------------------------- apparatus shapes ----------
+# Colour sources: entry "color" key (falls back to glass tint). Highlights and
+# shades are derived automatically. Every shape paints on 16x16 integer coords
+# scaled by k = size/16, so --size 32 works too.
+
+GLASS = "#cfe9f5"
+LIQUID = "#4a7fbe"
+RUBBER = "#b04040"
+CORK = "#8a5a2b"
+STEEL = "#9aa3ad"
+
+
+def cell(k):
+    def box(x0, y0, x1, y1):
+        return [int(round(v * k)) for v in (x0, y0, x1, y1)]
+
+    def pt(x, y):
+        return (int(round(x * k)), int(round(y * k)))
+
+    return box, pt
+
+
+def shape_beaker(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    liquid = s.get("base", LIQUID)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(2, 4), pt(3, 3), pt(12, 3), pt(12, 14), pt(3, 14), pt(3, 5)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 9, 11, 13), fill=rgba(liquid))
+    d.line([pt(4, 6), pt(4, 13)], fill=rgba(lighten(color, 0.6)))
+    for y in (7, 9, 11):
+        d.line([pt(11, y), pt(12, y)], fill=rgba(OUTLINE))
+
+
+def shape_beaker_tall(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    liquid = s.get("base", LIQUID)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(2, 3), pt(3, 2), pt(11, 2), pt(11, 15), pt(3, 15), pt(3, 4)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 8, 10, 14), fill=rgba(liquid))
+    d.line([pt(4, 4), pt(4, 14)], fill=rgba(lighten(color, 0.6)))
+    for y in (5, 8, 11):
+        d.line([pt(10, y), pt(11, y)], fill=rgba(OUTLINE))
+
+
+def shape_erlenmeyer(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    liquid = s.get("base", LIQUID)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(4, 2), pt(11, 2), pt(13, 13), pt(2, 13)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.polygon([pt(4, 9), pt(11, 9), pt(12, 12), pt(3, 12)], fill=rgba(liquid))
+    d.line([pt(5, 4), pt(6, 8)], fill=rgba(lighten(color, 0.6)))
+
+
+def shape_round_flask(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 1, 9, 8), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(1, 6, 14, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(4, 9), fill=(255, 255, 255, 255))
+    d.point(pt(5, 8), fill=(255, 255, 255, 255))
+
+
+def shape_flat_flask(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 2, 9, 7), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(2, 7, 13, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(3, 9), pt(3, 14)], fill=rgba(lighten(color, 0.6)))
+
+
+def shape_multi_flask(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(1, 5, 14, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 0, 8, 6), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(3, 3, 4, 7), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(11, 3, 12, 7), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(4, 9), fill=(255, 255, 255, 255))
+
+
+def shape_kjeldahl(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(7, 0, 8, 8), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(3, 4, 12, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(5, 8), fill=(255, 255, 255, 255))
+
+
+def shape_distill_flask(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(1, 6, 14, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(6, 1, 9, 7), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(9, 4, 15, 6), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(4, 9), fill=(255, 255, 255, 255))
+
+
+def shape_pear_flask(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(7, 0, 8, 5), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(3, 3, 12, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(5, 6), fill=(255, 255, 255, 255))
+
+
+def shape_volumetric(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(3, 4, 12, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 0, 8, 7), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(7, 3), pt(8, 3)], fill=rgba(OUTLINE))
+    d.point(pt(5, 7), fill=(255, 255, 255, 255))
+
+
+def shape_cylinder(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    liquid = s.get("base", LIQUID)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(4, 1, 11, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(5, 8, 10, 14), fill=rgba(liquid))
+    for y in (3, 5, 7):
+        d.line([pt(10, y), pt(11, y)], fill=rgba(OUTLINE))
+    d.line([pt(5, 3), pt(5, 14)], fill=rgba(lighten(color, 0.6)))
+
+
+def shape_cup(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    liquid = s.get("base", LIQUID)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(2, 3), pt(3, 2), pt(12, 2), pt(12, 15), pt(3, 15), pt(3, 4)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 7, 11, 14), fill=rgba(liquid))
+    d.rectangle(box(12, 5, 14, 10), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_burette(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 0, 9, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(5, 10, 10, 12), fill=rgba(accent), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 12, 8, 15), fill=rgba(OUTLINE))
+    for y in (2, 4, 6, 8):
+        d.line([pt(6, y), pt(7, y)], fill=rgba(OUTLINE))
+
+
+def shape_pipette(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(7, 0, 8, 4), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(6, 4, 9, 10), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 10, 8, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(6, 6), pt(9, 6)], fill=rgba(OUTLINE))
+
+
+def shape_dropper(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(5, 0, 10, 3), fill=rgba(RUBBER), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 2, 8, 13), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 13, 8, 15), fill=rgba(OUTLINE))
+
+
+def shape_fine_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 4, 9, 8), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(2, 7, 13, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(5, 9), fill=(255, 255, 255, 255))
+
+
+def shape_wide_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(5, 5, 10, 8), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(2, 8, 13, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(3, 10), pt(3, 14)], fill=rgba(lighten(color, 0.6)))
+
+
+def shape_brown_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", "#b98a5a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 4, 9, 8), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(2, 7, 13, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.point(pt(5, 9), fill=rgba(lighten(color, 0.5)))
+
+
+def shape_funnel(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(3, 2), pt(12, 2), pt(8, 9), pt(7, 9)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 9, 8, 15), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_sep_funnel(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(3, 4, 12, 12), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 1, 8, 5), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 12, 8, 14), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(5, 10, 10, 12), fill=rgba(accent), outline=rgba(OUTLINE))
+    d.point(pt(5, 6), fill=(255, 255, 255, 255))
+
+
+def shape_lamp(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(4, 13, 11, 15), fill=rgba(STEEL), outline=rgba(OUTLINE))
+    d.ellipse(box(3, 7, 12, 13), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(6, 4, 9, 7), fill=rgba(STEEL), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 2, 8, 5), fill=rgba("#c04040"))
+    d.ellipse(box(5, 0, 10, 3), fill=rgba("#f0a030"), outline=rgba(OUTLINE))
+
+
+def shape_condenser(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(2, 5, 13, 10), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(3, 6, 12, 9), fill=rgba(darken(color, 0.15)), outline=rgba(OUTLINE))
+    d.rectangle(box(0, 6, 2, 9), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(13, 6, 15, 9), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_thermometer(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(7, 0, 8, 12), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(5, 11, 10, 15), fill=rgba("#c04040"), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 3, 8, 11), fill=rgba("#c04040"))
+    for y in (2, 4, 6, 8):
+        d.line([pt(8, y), pt(9, y)], fill=rgba(OUTLINE))
+
+
+def shape_balance(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", STEEL)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.line([pt(2, 5), pt(13, 5)], fill=rgba(OUTLINE))
+    d.rectangle(box(7, 5, 8, 12), fill=rgba(darken(color, 0.2)), outline=rgba(OUTLINE))
+    d.rectangle(box(3, 12, 12, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(2, 5), pt(2, 8)], fill=rgba(OUTLINE))
+    d.line([pt(13, 5), pt(13, 8)], fill=rgba(OUTLINE))
+    d.rectangle(box(0, 8, 4, 10), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(11, 8, 15, 10), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_mortar(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", "#e8e0d0")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(2, 8), pt(13, 8), pt(11, 13), pt(4, 13)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(6, 4), pt(10, 9)], fill=rgba(darken(color, 0.35)),
+           width=max(1, int(round(2 * k))))
+
+
+def shape_dish(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(2, 2, 13, 13), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(4, 4, 11, 11), outline=rgba(OUTLINE))
+    d.ellipse(box(6, 6, 9, 9), fill=rgba(accent))
+
+
+def shape_watch_glass(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(3, 4, 12, 9), fill=rgba(color), outline=rgba(OUTLINE))
+    d.arc(box(5, 5, 10, 8), 180, 360, fill=rgba(OUTLINE))
+
+
+def shape_evap_dish(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", "#e8e0d0")
+    liquid = s.get("base", LIQUID)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(2, 6, 13, 14), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(4, 8, 11, 12), outline=rgba(OUTLINE))
+    d.ellipse(box(5, 9, 10, 11), fill=rgba(liquid))
+
+
+def shape_gas_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(3, 5, 12, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 4, 11, 6), fill=rgba(lighten(color, 0.35)), outline=rgba(OUTLINE))
+    d.line([pt(4, 8), pt(4, 14)], fill=rgba(lighten(color, 0.6)))
+
+
+def shape_retort(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(2, 5, 9, 12), fill=rgba(color), outline=rgba(OUTLINE))
+    d.polygon([pt(9, 5), pt(14, 1), pt(15, 2), pt(10, 7)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_wash_bottle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(4, 7, 11, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(4, 5, 11, 7), fill=rgba("#c04848"), outline=rgba(OUTLINE))
+    d.polygon([pt(10, 5), pt(14, 2), pt(15, 3), pt(11, 6)],
+              fill=rgba("#c04848"), outline=rgba(OUTLINE))
+
+
+def shape_desiccator(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", "#e8e0d0")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(3, 4, 12, 9), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 2, 8, 4), fill=rgba(OUTLINE))
+    d.polygon([pt(3, 9), pt(12, 9), pt(11, 15), pt(4, 15)],
+              fill=rgba(darken(color, 0.12)), outline=rgba(OUTLINE))
+
+
+def shape_dewar(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", STEEL)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 2, 9, 5), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(3, 5, 12, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(3, 8), pt(12, 8)], fill=rgba(OUTLINE))
+    d.line([pt(4, 6), pt(4, 14)], fill=rgba(lighten(color, 0.5)))
+
+
+def shape_stir_rod(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(2, 13), pt(5, 2), pt(7, 2), pt(4, 13)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_connector(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(1, 6, 12, 9), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(12, 5, 14, 10), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_stopper(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", CORK)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.polygon([pt(5, 2), pt(10, 2), pt(8, 8), pt(7, 8)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_valve(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", STEEL)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(1, 6, 14, 9), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(5, 3, 10, 12), fill=rgba(accent), outline=rgba(OUTLINE))
+    d.line([pt(5, 7), pt(10, 7)], fill=rgba(OUTLINE))
+    d.line([pt(7, 4), pt(7, 11)], fill=rgba(OUTLINE))
+
+
+def shape_y_tube(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    w = max(1, int(round(2 * k)))
+    d.line([pt(7, 9), pt(3, 2)], fill=rgba(color), width=w)
+    d.line([pt(8, 9), pt(12, 2)], fill=rgba(color), width=w)
+    d.rectangle(box(7, 8, 8, 15), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_t_tube(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(2, 5, 13, 8), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 3, 8, 15), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_siphon(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(5, 0, 8, 10), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(9, 0, 12, 10), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(5, 8, 12, 11), fill=rgba(color), outline=rgba(OUTLINE))
+
+
+def shape_heating_mantle(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", "#7a5a4a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(2, 6, 13, 8), fill=rgba(darken(color, 0.2)), outline=rgba(OUTLINE))
+    d.polygon([pt(2, 8), pt(13, 8), pt(12, 14), pt(3, 14)],
+              fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(5, 9, 10, 13), fill=rgba("#f09040"), outline=rgba(OUTLINE))
+
+
+def shape_stirrer(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", STEEL)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(3, 4, 12, 8), fill=rgba(darken(color, 0.3)), outline=rgba(OUTLINE))
+    d.rectangle(box(2, 8, 13, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(5, 10, 10, 13), fill=rgba(accent), outline=rgba(OUTLINE))
+    d.line([pt(3, 6), pt(12, 6)], fill=rgba(accent))
+
+
+def shape_pump(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", STEEL)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(3, 2, 12, 6), fill=rgba(darken(color, 0.25)), outline=rgba(OUTLINE))
+    d.rectangle(box(3, 4, 12, 14), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(7, 0, 8, 3), fill=rgba(darken(color, 0.25)), outline=rgba(OUTLINE))
+    d.rectangle(box(12, 6, 15, 8), fill=rgba(accent), outline=rgba(OUTLINE))
+
+
+def shape_column(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    accent = s.get("accent", "#3ea55a")
+    k = size / 16.0
+    box, pt = cell(k)
+    d.rectangle(box(6, 0, 9, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(5, 5, 10, 10), fill=rgba(color), outline=rgba(OUTLINE))
+    d.line([pt(6, 7), pt(9, 7)], fill=rgba(accent))
+    d.line([pt(6, 8), pt(9, 8)], fill=rgba(accent))
+
+
+def shape_gasholder(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    color = s.get("color", GLASS)
+    k = size / 16.0
+    box, pt = cell(k)
+    d.ellipse(box(4, 2, 11, 7), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(3, 6, 12, 12), fill=rgba(color), outline=rgba(OUTLINE))
+    d.ellipse(box(4, 10, 11, 15), fill=rgba(color), outline=rgba(OUTLINE))
+    d.rectangle(box(11, 7, 14, 9), fill=rgba(color), outline=rgba(OUTLINE))
+
+
 SHAPES = {
     "bottle": shape_bottle,
     "tube": shape_tube,
@@ -196,7 +675,53 @@ SHAPES = {
     "crystal": shape_crystal,
     "machine": shape_machine,
     "pipe": shape_pipe,
+    "beaker": shape_beaker,
+    "beaker_tall": shape_beaker_tall,
+    "erlenmeyer": shape_erlenmeyer,
+    "round_flask": shape_round_flask,
+    "flat_flask": shape_flat_flask,
+    "multi_flask": shape_multi_flask,
+    "kjeldahl": shape_kjeldahl,
+    "distill_flask": shape_distill_flask,
+    "pear_flask": shape_pear_flask,
+    "volumetric": shape_volumetric,
+    "cylinder": shape_cylinder,
+    "cup": shape_cup,
+    "burette": shape_burette,
+    "pipette": shape_pipette,
+    "dropper": shape_dropper,
+    "fine_bottle": shape_fine_bottle,
+    "wide_bottle": shape_wide_bottle,
+    "brown_bottle": shape_brown_bottle,
+    "funnel": shape_funnel,
+    "sep_funnel": shape_sep_funnel,
+    "lamp": shape_lamp,
+    "condenser": shape_condenser,
+    "thermometer": shape_thermometer,
+    "balance": shape_balance,
+    "mortar": shape_mortar,
+    "dish": shape_dish,
+    "watch_glass": shape_watch_glass,
+    "evap_dish": shape_evap_dish,
+    "gas_bottle": shape_gas_bottle,
+    "retort": shape_retort,
+    "wash_bottle": shape_wash_bottle,
+    "desiccator": shape_desiccator,
+    "dewar": shape_dewar,
+    "stir_rod": shape_stir_rod,
+    "connector": shape_connector,
+    "stopper": shape_stopper,
+    "valve": shape_valve,
+    "y_tube": shape_y_tube,
+    "t_tube": shape_t_tube,
+    "siphon": shape_siphon,
+    "heating_mantle": shape_heating_mantle,
+    "stirrer": shape_stirrer,
+    "pump": shape_pump,
+    "column": shape_column,
+    "gasholder": shape_gasholder,
 }
+
 
 
 def render_proc(spec: dict, size: int = 16) -> Image.Image:
@@ -415,6 +940,52 @@ def cmd_logo(args) -> None:
     print("logo ->", PROJECT / "art" / "logo_128.png")
 
 
+def apparatus_sheet(rows: list, out: Path) -> Path:
+    """Preview grid for the apparatus subcommand."""
+    cell, cols, pad, label_h = 64, 8, 12, 18
+    n = len(rows)
+    w = cols * (cell + pad) + pad
+    h = ((n + cols - 1) // cols) * (cell + label_h) + pad
+    sheet = Image.new("RGBA", (w, h), (36, 36, 42, 255))
+    d = ImageDraw.Draw(sheet)
+    font = ImageFont.truetype(str(CJK_FONT), 10) if CJK_FONT.exists() else ImageFont.load_default()
+
+    for idx, (entry, path) in enumerate(rows):
+        try:
+            tex = Image.open(path).convert("RGBA")
+        except OSError:
+            continue
+        big = tex.resize((cell, cell), Image.NEAREST)
+        x = pad + (idx % cols) * (cell + pad)
+        y = pad + (idx // cols) * (cell + label_h)
+        sheet.alpha_composite(big, (x, y))
+        label = entry.get("name_zh", entry["id"])
+        d.text((x, y + cell + 2), label, fill=(230, 230, 230, 255), font=font)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    return out
+
+
+def cmd_apparatus(args) -> None:
+    """Generate textures + item models for every entry in apparatus/builtin.json."""
+    ns = "chemical"
+    builtin = RES / "assets" / ns / "apparatus" / "builtin.json"
+    data = json.loads(builtin.read_text(encoding="utf-8"))
+    made = []
+    for entry in data:
+        img = render_proc(entry, 16)
+        out = ASSETS / ns / "textures" / "item" / f"{entry['id']}.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        img.save(out)
+        write_json(ASSETS / ns / "models" / "item" / f"{entry['id']}.json",
+                   {"parent": "item/generated",
+                    "textures": {"layer0": f"{ns}:item/{entry['id']}"}})
+        made.append((entry, out))
+    sheet = apparatus_sheet(made, PREVIEWS / "apparatus_sheet.png")
+    print(f"apparatus: {len(made)} textures + item models -> {sheet}")
+
+
+
 def cmd_sheet(args) -> None:
     spec = load(args.spec)
     print("sheet ->", preview_sheet(spec, spec["namespace"]))
@@ -432,9 +1003,9 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     for name, fn in (("build", cmd_build), ("ai", cmd_ai), ("sheet", cmd_sheet),
-                     ("list", cmd_list), ("logo", cmd_logo)):
+                     ("list", cmd_list), ("logo", cmd_logo), ("apparatus", cmd_apparatus)):
         p = sub.add_parser(name)
-        p.add_argument("--spec", required=(name != "logo"))
+        p.add_argument("--spec", required=(name not in ("logo", "apparatus")))
         p.set_defaults(fn=fn)
         if name in ("build", "ai"):
             p.add_argument("--size", type=int, default=16)
