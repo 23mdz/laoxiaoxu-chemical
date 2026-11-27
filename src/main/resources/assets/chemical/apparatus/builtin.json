@@ -793,8 +793,11 @@
     "name_en": "Petri Dish",
     "name_zh": "培养皿",
     "shape": "dish",
-    "capacity": 0,
-    "capacities": [],
+    "capacity": 50,
+    "capacities": [
+      25,
+      50
+    ],
     "flags": [
       "PLACEABLE"
     ],
@@ -806,8 +809,11 @@
     "name_en": "Watch Glass",
     "name_zh": "表面皿",
     "shape": "watch_glass",
-    "capacity": 0,
-    "capacities": [],
+    "capacity": 25,
+    "capacities": [
+      10,
+      25
+    ],
     "flags": [
       "PLACEABLE"
     ],
@@ -1585,8 +1591,11 @@
     "name_en": "Mortar",
     "name_zh": "研钵",
     "shape": "mortar",
-    "capacity": 0,
-    "capacities": [],
+    "capacity": 100,
+    "capacities": [
+      50,
+      100
+    ],
     "flags": [
       "GRINDS",
       "PLACEABLE"

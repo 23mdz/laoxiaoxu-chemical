@@ -169,8 +169,18 @@ public final class VesselInteractions
     private static InteractionResult transfer(Level level, BlockPos pos, Player player,
                                               VesselBlockEntity vessel, ItemStack held, IChemicalContainer heldContainer)
     {
-        if (heldContainer == null || heldContainer.getCapacity() <= 0) return null;
+        if (heldContainer == null) return null;
+        if (heldContainer.getCapacity() <= 0)
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.no_capacity"), true);
+            return InteractionResult.SUCCESS;
+        }
         IChemicalContainer vesselContainer = vessel.getContainer();
+        if (vesselContainer.getCapacity() <= 0)
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.no_capacity"), true);
+            return InteractionResult.SUCCESS;
+        }
 
         // burette: precise 1 mL additions with pH feedback (titration)
         if (held.getItem() instanceof GlasswareItem glass && isBurette(glass.getApparatusId())
@@ -204,6 +214,8 @@ public final class VesselInteractions
                         String.format("%.1f", moved)), true);
                 return InteractionResult.SUCCESS;
             }
+            player.displayClientMessage(Component.translatable("chemical.msg.target_full"), true);
+            return InteractionResult.SUCCESS;
         }
         else if (!vesselContainer.isEmpty())
         {
@@ -239,7 +251,9 @@ public final class VesselInteractions
                 return InteractionResult.SUCCESS;
             }
         }
-        player.displayClientMessage(Component.translatable("chemical.msg.no_transfer"), true);
+        player.displayClientMessage(Component.translatable("chemical.msg.no_transfer",
+                String.format("%.1f", heldContainer.getTotalVolume()),
+                String.format("%.1f", vesselContainer.getFreeVolume())), true);
         return InteractionResult.SUCCESS;
     }
 

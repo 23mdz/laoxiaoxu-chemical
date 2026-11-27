@@ -112,7 +112,7 @@
   "chemical.msg.unsealed": "已打开",
   "chemical.msg.poured_in": "倒入 %.1f mL",
   "chemical.msg.scooped": "取出 %.1f mL",
-  "chemical.msg.no_transfer": "没有可转移的内容",
+  "chemical.msg.no_transfer": "没有可转移的内容（手中 %s mL，容器剩余 %s mL）",
   "chemical.msg.measure": "体积 %.1f / %s mL，温度 %s °C，%s",
   "item.chemical.formula_block": "分子式生成器",
   "item.chemical.iodine_flask": "碘量瓶",
@@ -301,5 +301,7 @@
   "block.chemical.heating_mantle": "电加热套",
   "block.chemical.magnetic_stirrer": "磁搅拌电加热套",
   "block.chemical.pump": "充入抽出泵",
-  "block.chemical.formula_block": "分子式生成器"
+  "block.chemical.formula_block": "分子式生成器",
+  "chemical.msg.no_capacity": "这个器材不能盛装化学品",
+  "chemical.msg.target_full": "目标容器已满"
 }

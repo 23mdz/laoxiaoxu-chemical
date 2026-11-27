@@ -146,7 +146,7 @@ LANG_EXTRA = {
         "chemical.msg.unsealed": "Unsealed",
         "chemical.msg.poured_in": "Poured in %.1f mL",
         "chemical.msg.scooped": "Scooped %.1f mL",
-        "chemical.msg.no_transfer": "Nothing to transfer",
+        "chemical.msg.no_transfer": "Nothing to transfer (held %s mL, target free %s mL)",
         "chemical.msg.measure": "Volume %.1f / %s mL, temperature %s C, %s",
         "chemical.msg.pump_extract": "Pump mode: EXTRACT",
         "chemical.msg.pump_insert": "Pump mode: INSERT",
@@ -166,6 +166,8 @@ LANG_EXTRA = {
         "chemical.msg.density": "Density of %s: %s g/mL",
         "chemical.msg.sugar": "Sugar concentration: %s g/L",
         "chemical.msg.no_liquid": "No liquid to measure",
+        "chemical.msg.no_capacity": "This apparatus cannot hold chemicals",
+        "chemical.msg.target_full": "Target container is full",
         "advancements.chemical.root.title": "Chemical",
         "advancements.chemical.root.description": "Laboratory glassware, chemistry and a lot of glass",
         "advancements.chemical.bottle.title": "First Bottle",
@@ -189,7 +191,7 @@ LANG_EXTRA = {
         "chemical.msg.unsealed": "已打开",
         "chemical.msg.poured_in": "倒入 %.1f mL",
         "chemical.msg.scooped": "取出 %.1f mL",
-        "chemical.msg.no_transfer": "没有可转移的内容",
+        "chemical.msg.no_transfer": "没有可转移的内容（手中 %s mL，容器剩余 %s mL）",
         "chemical.msg.measure": "体积 %.1f / %s mL，温度 %s °C，%s",
         "chemical.msg.pump_extract": "泵模式：抽取",
         "chemical.msg.pump_insert": "泵模式：充入",
@@ -209,6 +211,8 @@ LANG_EXTRA = {
         "chemical.msg.density": "%s 的密度: %s g/mL",
         "chemical.msg.sugar": "糖浓度: %s g/L",
         "chemical.msg.no_liquid": "没有可测量的液体",
+        "chemical.msg.no_capacity": "这个器材不能盛装化学品",
+        "chemical.msg.target_full": "目标容器已满",
         "advancements.chemical.root.title": "化学",
         "advancements.chemical.root.description": "实验器材、化学反应，和数不清的玻璃",
         "advancements.chemical.bottle.title": "第一瓶试剂",
@@ -314,11 +318,15 @@ def main() -> None:
     apparatus = json.loads((ROOT / "src" / "main" / "resources" / "assets" / "chemical" / "apparatus" / "builtin.json").read_text(encoding="utf-8"))
     make_textures()
     pump_textures()
-    n_vessel = n_machine = n_pipe = n_pump = 0
+    n_vessel = n_machine = n_pipe = n_pump = n_device = 0
     for a in apparatus:
         flags = a.get("flags", [])
         aid = a["id"]
-        if "PLACEABLE" in flags:
+        if "PLACEABLE" in flags and a.get("capacity", 0) <= 0:
+            # decorative device block: top face shows the item art
+            machine_block(aid, f"chemical:item/{aid}")
+            n_device += 1
+        elif "PLACEABLE" in flags:
             vessel_models(aid, f"chemical:item/{aid}")
             n_vessel += 1
         elif "MANTLE" in flags:
@@ -336,7 +344,7 @@ def main() -> None:
     formula_block()
     gui_texture()
     merge_lang()
-    print(f"vessel: {n_vessel}, machine: {n_machine}, pipe: {n_pipe}, pump: {n_pump}")
+    print(f"vessel: {n_vessel}, device: {n_device}, machine: {n_machine}, pipe: {n_pipe}, pump: {n_pump}")
 
 
 if __name__ == "__main__":

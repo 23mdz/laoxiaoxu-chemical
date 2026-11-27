@@ -112,7 +112,7 @@
   "chemical.msg.unsealed": "Unsealed",
   "chemical.msg.poured_in": "Poured in %.1f mL",
   "chemical.msg.scooped": "Scooped %.1f mL",
-  "chemical.msg.no_transfer": "Nothing to transfer",
+  "chemical.msg.no_transfer": "Nothing to transfer (held %s mL, target free %s mL)",
   "chemical.msg.measure": "Volume %.1f / %s mL, temperature %s C, %s",
   "item.chemical.formula_block": "Formula Dispenser",
   "item.chemical.iodine_flask": "Iodine Flask",
@@ -301,5 +301,7 @@
   "block.chemical.heating_mantle": "Heating Mantle",
   "block.chemical.magnetic_stirrer": "Magnetic Stirring Hotplate",
   "block.chemical.pump": "Pump",
-  "block.chemical.formula_block": "Formula Dispenser"
+  "block.chemical.formula_block": "Formula Dispenser",
+  "chemical.msg.no_capacity": "This apparatus cannot hold chemicals",
+  "chemical.msg.target_full": "Target container is full"
 }

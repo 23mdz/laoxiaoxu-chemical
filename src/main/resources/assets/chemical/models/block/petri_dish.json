@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_bottom_top",
+  "textures": {
+    "top": "chemical:item/petri_dish",
+    "side": "chemical:block/plinth",
+    "bottom": "chemical:block/plinth"
+  }
+}

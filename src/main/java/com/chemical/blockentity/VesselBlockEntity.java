@@ -75,6 +75,11 @@ public class VesselBlockEntity extends BlockEntity
         return com.chemical.apparatus.ApparatusRegistry.get(id).orElse(null);
     }
 
+    public String getApparatusId()
+    {
+        return apparatusId;
+    }
+
     public boolean isAlcoholLamp()
     {
         return "alcohol_lamp".equals(apparatusId);

@@ -60,12 +60,26 @@ public final class ChemicalRegistries
     }
 
     /**
-     * Registers one apparatus piece. PLACEABLE pieces become {@code VesselBlock}s,
-     * MANTLE/STIRRER become machine blocks, everything else is handheld glassware.
+     * Registers one apparatus piece:
+     * <ul>
+     *   <li>PLACEABLE with capacity &gt; 0 -&gt; {@code VesselBlock} + block item</li>
+     *   <li>PLACEABLE with capacity 0 -&gt; plain decorative block (no container)</li>
+     *   <li>MANTLE/STIRRER/PIPE/PUMP -&gt; machine blocks</li>
+     *   <li>anything else -&gt; handheld glassware item</li>
+     * </ul>
      */
     public static void registerApparatus(ApparatusType t)
     {
-        if (t.hasFlag("PLACEABLE"))
+        if (t.hasFlag("PLACEABLE") && t.defaultCapacity() <= 0)
+        {
+            RegistryObject<Item> item = registerBlockWithItem(t.id(),
+                    () -> new Block(net.minecraft.world.level.block.Block.Properties.of()
+                            .strength(0.6f)
+                            .sound(net.minecraft.world.level.block.SoundType.STONE)
+                            .noOcclusion()));
+            BLOCK_APPARATUS_ITEMS.put(t.id(), item);
+        }
+        else if (t.hasFlag("PLACEABLE"))
         {
             RegistryObject<Block> block = BLOCKS.register(t.id(),
                     () -> new com.chemical.block.VesselBlock(net.minecraft.world.level.block.Block.Properties.of()

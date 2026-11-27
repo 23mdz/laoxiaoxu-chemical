@@ -73,6 +73,8 @@ public class ChemicalMod
         registerCreativeTab();
 
         bus.addListener(this::clientSetup);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
 
         ChemicalRegistries.ITEMS.register(bus);
         ChemicalRegistries.BLOCKS.register(bus);
@@ -94,6 +96,17 @@ public class ChemicalMod
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);
         });
+    }
+
+    private void registerCommands(net.minecraftforge.event.RegisterCommandsEvent event)
+    {
+        com.chemical.command.ChemicalCommands.register(event.getDispatcher());
+    }
+
+    private void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event)
+    {
+        if (System.getenv("CHEMICAL_SELFTEST") != null)
+            com.chemical.debug.ContainerSelfTest.run(event.getServer());
     }
 
     private void registerCreativeTab()
