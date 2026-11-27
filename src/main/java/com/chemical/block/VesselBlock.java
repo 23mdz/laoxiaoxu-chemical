@@ -181,40 +181,12 @@ public class VesselBlock extends BaseEntityBlock
     /** Moves as much as fits from source into target; returns grams moved. */
     public static double transferInto(IChemicalContainer source, IChemicalContainer target, boolean sourceIsGlass)
     {
-        double moved = 0;
-        for (Map.Entry<String, Double> e : new java.util.LinkedHashMap<>(source.getContents()).entrySet())
-        {
-            double free = target.getFreeVolume();
-            if (free <= 1e-6) break;
-            double perGram = com.chemical.chemistry.SubstanceManager.getOrThrow(e.getKey()).volumeOf(1.0);
-            double maxByVolume = free / perGram;
-            double take = Math.min(e.getValue(), maxByVolume);
-            if (take <= 0) continue;
-            double got = source.extract(e.getKey(), take);
-            double leftover = target.insert(e.getKey(), got);
-            if (leftover > 0) source.insert(e.getKey(), leftover);
-            moved += got - leftover;
-        }
-        return moved;
+        return com.chemical.container.ContainerTransfer.move(source, target, false);
     }
 
     /** Scoops up to target's free volume out of source; returns grams moved. */
     public static double transferOut(IChemicalContainer source, IChemicalContainer target)
     {
-        double moved = 0;
-        for (Map.Entry<String, Double> e : new java.util.LinkedHashMap<>(source.getContents()).entrySet())
-        {
-            double free = target.getFreeVolume();
-            if (free <= 1e-6) break;
-            double perGram = com.chemical.chemistry.SubstanceManager.getOrThrow(e.getKey()).volumeOf(1.0);
-            double maxByVolume = free / perGram;
-            double take = Math.min(e.getValue(), maxByVolume);
-            if (take <= 0) continue;
-            double got = source.extract(e.getKey(), take);
-            double leftover = target.insert(e.getKey(), got);
-            if (leftover > 0) source.insert(e.getKey(), leftover);
-            moved += got - leftover;
-        }
-        return moved;
+        return com.chemical.container.ContainerTransfer.move(source, target, false);
     }
 }

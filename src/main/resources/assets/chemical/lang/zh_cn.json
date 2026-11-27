@@ -171,5 +171,7 @@
   "item.chemical.vacuum_desiccator": "真空干燥器",
   "item.chemical.heating_mantle": "电加热套",
   "item.chemical.magnetic_stirrer": "磁搅拌电加热套",
-  "item.chemical.pump": "充入抽出泵"
+  "item.chemical.pump": "充入抽出泵",
+  "chemical.msg.pump_extract": "泵模式：抽取",
+  "chemical.msg.pump_insert": "泵模式：充入"
 }

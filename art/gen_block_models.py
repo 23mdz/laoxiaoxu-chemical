@@ -148,6 +148,8 @@ LANG_EXTRA = {
         "chemical.msg.scooped": "Scooped %.1f mL",
         "chemical.msg.no_transfer": "Nothing to transfer",
         "chemical.msg.measure": "Volume %.1f / %s mL, temperature %s C, %s",
+        "chemical.msg.pump_extract": "Pump mode: EXTRACT",
+        "chemical.msg.pump_insert": "Pump mode: INSERT",
         "item.chemical.formula_block": "Formula Dispenser",
     },
     "zh_cn": {
@@ -162,6 +164,8 @@ LANG_EXTRA = {
         "chemical.msg.scooped": "取出 %.1f mL",
         "chemical.msg.no_transfer": "没有可转移的内容",
         "chemical.msg.measure": "体积 %.1f / %s mL，温度 %s °C，%s",
+        "chemical.msg.pump_extract": "泵模式：抽取",
+        "chemical.msg.pump_insert": "泵模式：充入",
         "item.chemical.formula_block": "分子式生成器",
     },
 }
@@ -179,10 +183,84 @@ def merge_lang() -> None:
     print("lang merged with formula/msg keys")
 
 
+def pipe_model(aid: str) -> None:
+    """Cross pipe with 6 stubs, one texture."""
+    tex = f"chemical:item/{aid}"
+    elements = [
+        cube_element(5, 5, 5, 11, 11, 11, "pipe"),
+        cube_element(6, 0, 6, 10, 5, 10, "pipe"),
+        cube_element(6, 11, 6, 10, 16, 10, "pipe"),
+        cube_element(6, 6, 0, 10, 10, 5, "pipe"),
+        cube_element(6, 6, 11, 10, 10, 16, "pipe"),
+        cube_element(0, 6, 6, 5, 10, 10, "pipe"),
+        cube_element(11, 6, 6, 16, 10, 10, "pipe"),
+    ]
+    model = {"parent": "block/block", "textures": {"pipe": tex, "particle": tex}, "elements": elements}
+    write_json(RES / "models" / "block" / f"{aid}.json", model)
+    write_json(RES / "blockstates" / f"{aid}.json", {"variants": {"": {"model": f"chemical:block/{aid}"}}})
+    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}"})
+
+
+def pump_models(aid: str) -> None:
+    """Directional pump with extract/insert front textures."""
+    extract = {
+        "parent": "block/block",
+        "textures": {
+            "particle": "chemical:block/pump_body",
+            "body": "chemical:block/pump_body",
+            "nozzle": "chemical:block/pump_nozzle_extract",
+        },
+        "elements": [
+            cube_element(3, 2, 3, 13, 14, 13, "body"),
+            cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
+        ],
+    }
+    insert = {
+        "parent": "block/block",
+        "textures": {
+            "particle": "chemical:block/pump_body",
+            "body": "chemical:block/pump_body",
+            "nozzle": "chemical:block/pump_nozzle_insert",
+        },
+        "elements": [
+            cube_element(3, 2, 3, 13, 14, 13, "body"),
+            cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
+        ],
+    }
+    write_json(RES / "models" / "block" / f"{aid}_extract.json", extract)
+    write_json(RES / "models" / "block" / f"{aid}_insert.json", insert)
+
+    variants = {}
+    for mode in ("extract", "insert"):
+        for facing, rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+            variants[f"facing={facing},extract={'true' if mode == 'extract' else 'false'}"] = {
+                "model": f"chemical:block/{aid}_{mode}", "y": rot
+            }
+    write_json(RES / "blockstates" / f"{aid}.json", {"variants": variants})
+    write_json(RES / "models" / "item" / f"{aid}.json", {"parent": f"chemical:block/{aid}_extract"})
+
+
+def pump_textures() -> None:
+    d = RES / "textures" / "block"
+    body = Image.new("RGBA", (16, 16), (140, 146, 154, 255))
+    dr = ImageDraw.Draw(body)
+    dr.rectangle((0, 0, 15, 15), outline=(56, 60, 66, 255))
+    dr.line((1, 1, 14, 1), fill=(190, 196, 204, 255))
+    body.save(d / "pump_body.png")
+
+    for name, color in (("extract", (60, 190, 120, 255)), ("insert", (80, 140, 220, 255))):
+        nozzle = Image.new("RGBA", (16, 16), (86, 90, 98, 255))
+        dn = ImageDraw.Draw(nozzle)
+        dn.rectangle((4, 4, 11, 11), fill=(36, 40, 46, 255))
+        dn.polygon([(7, 2), (9, 2), (11, 8), (7, 14), (5, 8)], fill=color)
+        nozzle.save(d / f"pump_nozzle_{name}.png")
+
+
 def main() -> None:
     apparatus = json.loads((ROOT / "src" / "main" / "resources" / "assets" / "chemical" / "apparatus" / "builtin.json").read_text(encoding="utf-8"))
     make_textures()
-    n_vessel = n_machine = 0
+    pump_textures()
+    n_vessel = n_machine = n_pipe = n_pump = 0
     for a in apparatus:
         flags = a.get("flags", [])
         aid = a["id"]
@@ -195,10 +273,16 @@ def main() -> None:
         elif "STIRRER" in flags:
             machine_block(aid, "chemical:block/magnetic_stirrer_top")
             n_machine += 1
+        elif "PIPE" in flags:
+            pipe_model(aid)
+            n_pipe += 1
+        elif "PUMP" in flags:
+            pump_models(aid)
+            n_pump += 1
     formula_block()
     gui_texture()
     merge_lang()
-    print(f"vessel blocks: {n_vessel}, machine blocks: {n_machine}")
+    print(f"vessel: {n_vessel}, machine: {n_machine}, pipe: {n_pipe}, pump: {n_pump}")
 
 
 if __name__ == "__main__":

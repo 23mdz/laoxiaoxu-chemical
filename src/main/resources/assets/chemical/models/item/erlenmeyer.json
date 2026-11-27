@@ -1,6 +1,3 @@
 {
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "chemical:item/erlenmeyer"
-  }
+  "parent": "chemical:block/erlenmeyer_s3"
 }

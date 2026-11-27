@@ -171,5 +171,7 @@
   "item.chemical.vacuum_desiccator": "Vacuum Desiccator",
   "item.chemical.heating_mantle": "Heating Mantle",
   "item.chemical.magnetic_stirrer": "Magnetic Stirring Hotplate",
-  "item.chemical.pump": "Pump"
+  "item.chemical.pump": "Pump",
+  "chemical.msg.pump_extract": "Pump mode: EXTRACT",
+  "chemical.msg.pump_insert": "Pump mode: INSERT"
 }

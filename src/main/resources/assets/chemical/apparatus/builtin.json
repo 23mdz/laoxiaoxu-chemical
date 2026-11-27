@@ -944,7 +944,7 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONNECTOR"
+      "PIPE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass connecting tube"
@@ -957,7 +957,7 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "CONNECTOR"
+      "PIPE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass tube connector joint"

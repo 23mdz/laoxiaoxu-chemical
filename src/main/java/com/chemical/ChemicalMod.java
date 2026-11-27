@@ -61,6 +61,11 @@ public class ChemicalMod
         ChemicalRegistries.VESSEL_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("vessel",
                 () -> BlockEntityType.Builder.of(VesselBlockEntity::new, vesselBlocks).build(null));
 
+        Block[] pumpBlocks = ChemicalRegistries.PUMP_BLOCKS.stream()
+                .map(RegistryObject::get).toArray(Block[]::new);
+        ChemicalRegistries.PUMP_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pump",
+                () -> BlockEntityType.Builder.of(com.chemical.blockentity.PumpBlockEntity::new, pumpBlocks).build(null));
+
         registerCreativeTab();
 
         bus.addListener(this::clientSetup);
@@ -97,12 +102,19 @@ public class ChemicalMod
                     {
                         Item item = ChemicalRegistries.apparatusItem(t.id());
                         if (item == null) continue;
-                        for (int cap : t.allCapacities())
+                        if (ChemicalRegistries.VESSEL_ITEMS.containsKey(t.id()))
                         {
-                            if (ChemicalRegistries.VESSEL_ITEMS.containsKey(t.id()))
+                            for (int cap : t.allCapacities())
                                 output.accept(VesselItem.createStack(t.id(), cap));
-                            else
+                        }
+                        else if (ChemicalRegistries.GLASSWARE.containsKey(t.id()))
+                        {
+                            for (int cap : t.allCapacities())
                                 output.accept(GlasswareItem.createStack(t.id(), cap));
+                        }
+                        else
+                        {
+                            output.accept(new ItemStack(item));
                         }
                     }
                     ChemicalRegistries.ITEMS.getEntries().forEach(entry ->

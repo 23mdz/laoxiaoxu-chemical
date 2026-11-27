@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,extract=true": {
+      "model": "chemical:block/pump_extract",
+      "y": 0
+    },
+    "facing=east,extract=true": {
+      "model": "chemical:block/pump_extract",
+      "y": 90
+    },
+    "facing=south,extract=true": {
+      "model": "chemical:block/pump_extract",
+      "y": 180
+    },
+    "facing=west,extract=true": {
+      "model": "chemical:block/pump_extract",
+      "y": 270
+    },
+    "facing=north,extract=false": {
+      "model": "chemical:block/pump_insert",
+      "y": 0
+    },
+    "facing=east,extract=false": {
+      "model": "chemical:block/pump_insert",
+      "y": 90
+    },
+    "facing=south,extract=false": {
+      "model": "chemical:block/pump_insert",
+      "y": 180
+    },
+    "facing=west,extract=false": {
+      "model": "chemical:block/pump_insert",
+      "y": 270
+    }
+  }
+}

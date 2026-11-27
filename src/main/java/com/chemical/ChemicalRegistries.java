@@ -45,9 +45,15 @@ public final class ChemicalRegistries
     public static final Map<String, RegistryObject<Item>> VESSEL_ITEMS = new LinkedHashMap<>();
     /** Apparatus id -> vessel block. */
     public static final Map<String, RegistryObject<Block>> VESSEL_BLOCKS = new LinkedHashMap<>();
+    /** Apparatus id -> plain machine/pipe block items (PIPE/PUMP/MANTLE/STIRRER). */
+    public static final Map<String, RegistryObject<Item>> BLOCK_APPARATUS_ITEMS = new LinkedHashMap<>();
+    /** Pump block positions for the block entity type. */
+    public static final java.util.List<RegistryObject<Block>> PUMP_BLOCKS = new java.util.ArrayList<>();
 
     /** Vessel block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<VesselBlockEntity>> VESSEL_BLOCK_ENTITY;
+    /** Pump block entity type; assigned during mod construction. */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.PumpBlockEntity>> PUMP_BLOCK_ENTITY;
 
     private ChemicalRegistries()
     {
@@ -71,15 +77,28 @@ public final class ChemicalRegistries
         }
         else if (t.hasFlag("MANTLE"))
         {
-            registerBlockWithItem(t.id(), () -> new com.chemical.block.HeatingMantleBlock(
+            RegistryObject<Item> item = registerBlockWithItem(t.id(), () -> new com.chemical.block.HeatingMantleBlock(
                     net.minecraft.world.level.block.Block.Properties.of()
                             .strength(2f).sound(net.minecraft.world.level.block.SoundType.STONE).noOcclusion()));
+            BLOCK_APPARATUS_ITEMS.put(t.id(), item);
         }
         else if (t.hasFlag("STIRRER"))
         {
-            registerBlockWithItem(t.id(), () -> new com.chemical.block.MagneticStirrerBlock(
+            RegistryObject<Item> item = registerBlockWithItem(t.id(), () -> new com.chemical.block.MagneticStirrerBlock(
                     net.minecraft.world.level.block.Block.Properties.of()
                             .strength(2f).sound(net.minecraft.world.level.block.SoundType.STONE).noOcclusion()));
+            BLOCK_APPARATUS_ITEMS.put(t.id(), item);
+        }
+        else if (t.hasFlag("PIPE"))
+        {
+            RegistryObject<Item> item = registerBlockWithItem(t.id(), () -> new com.chemical.block.PipeBlock());
+            BLOCK_APPARATUS_ITEMS.put(t.id(), item);
+        }
+        else if (t.hasFlag("PUMP"))
+        {
+            RegistryObject<Block> block = BLOCKS.register(t.id(), com.chemical.block.PumpBlock::new);
+            PUMP_BLOCKS.add(block);
+            BLOCK_APPARATUS_ITEMS.put(t.id(), ITEMS.register(t.id(), () -> new BlockItem(block.get(), new Item.Properties())));
         }
         else
         {
@@ -89,11 +108,10 @@ public final class ChemicalRegistries
     }
 
     /** Simple block + block item helper. */
-    public static RegistryObject<Block> registerBlockWithItem(String id, Supplier<Block> block)
+    public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)
     {
         RegistryObject<Block> ro = BLOCKS.register(id, block);
-        ITEMS.register(id, () -> new BlockItem(ro.get(), new Item.Properties()));
-        return ro;
+        return ITEMS.register(id, () -> new BlockItem(ro.get(), new Item.Properties()));
     }
 
     /** Look up the item for an apparatus id regardless of kind. */
@@ -101,6 +119,7 @@ public final class ChemicalRegistries
     {
         RegistryObject<Item> ro = GLASSWARE.get(apparatusId);
         if (ro == null) ro = VESSEL_ITEMS.get(apparatusId);
+        if (ro == null) ro = BLOCK_APPARATUS_ITEMS.get(apparatusId);
         return ro != null && ro.isPresent() ? ro.get() : null;
     }
 }

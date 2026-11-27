@@ -68,12 +68,17 @@ SUBSTANCES = [
     ("mercury", "Hg", "Mercury", "汞", "liquid", "#C8C8C8", 13.53, 200.59, -39, 357, ["toxic"]),
     ("bromine", "Br2", "Bromine", "溴", "liquid", "#8A3F2A", 3.12, 159.81, -7, 59, ["toxic", "corrosive"]),
     ("carbonic_acid", "H2CO3", "Carbonic Acid", "碳酸", "liquid", "#E0F0F0", 1.67, 62.02, 20, 20, []),
+    ("sodium_sulfate", "Na2SO4", "Sodium Sulfate", "硫酸钠", "solid", "#F8F8F8", 2.66, 142.04, 884, 1429, []),
+    ("calcium_chloride", "CaCl2", "Calcium Chloride", "氯化钙", "solid", "#F4F4F4", 2.15, 110.98, 772, 1935, []),
+    ("sodium_acetate", "CH3COONa", "Sodium Acetate", "乙酸钠", "solid", "#F8F8F8", 1.53, 82.03, 324, 881, []),
+    ("ammonium_chloride", "NH4Cl", "Ammonium Chloride", "氯化铵", "solid", "#F8F8F8", 1.53, 53.49, 338, 520, []),
+    ("nitrobenzene", "C6H5NO2", "Nitrobenzene", "硝基苯", "liquid", "#F0E8B8", 1.20, 123.11, 6, 211, ["toxic"]),
 ]
 
 # id, en, zh, shape, capacity, capacities, flags, color, prompt
 # flags vocabulary: MEASURES, CAN_HEAT, REACTOR, SEALED, GAS_CONTAINER, STORAGE,
 #   FILTERS, DISTILLS, CONDENSES, EVAPORATES, SEPARATES, MIXES, GRINDS, DRIES,
-#   CONNECTOR, VALVE, PUMP, HEATER, STIRRER, MANTLE, PLACEABLE
+#   CONNECTOR, VALVE, PUMP, HEATER, STIRRER, MANTLE, PLACEABLE, PIPE
 APPARATUS = [
     # ---- tubes ----
     ("test_tube", "Test Tube", "试管", "tube", 25, [10, 25], ["MEASURES", "CAN_HEAT"], "#cfe9f5",
@@ -192,9 +197,9 @@ APPARATUS = [
     # ---- fittings ----
     ("stir_rod", "Glass Stirring Rod", "玻璃棒", "stir_rod", 0, [], ["MIXES"], "#cfe9f5",
      "glass stirring rod"),
-    ("connecting_tube", "Connecting Tube", "连接管", "connector", 0, [], ["CONNECTOR"], "#cfe9f5",
+    ("connecting_tube", "Connecting Tube", "连接管", "connector", 0, [], ["PIPE"], "#cfe9f5",
      "glass connecting tube"),
-    ("connector", "Connector", "接头", "connector", 0, [], ["CONNECTOR"], "#cfe9f5",
+    ("connector", "Connector", "接头", "connector", 0, [], ["PIPE"], "#cfe9f5",
      "glass tube connector joint"),
     ("stopper", "Stopper", "塞", "stopper", 0, [], ["SEALED"], "#8a5a2b",
      "rubber stopper"),
