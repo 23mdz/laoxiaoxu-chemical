@@ -147,9 +147,10 @@ public final class ReactionRegistry
         boolean stir = o.has("requires_stir") && o.get("requires_stir").getAsBoolean();
         boolean sealed = o.has("requires_sealed") && o.get("requires_sealed").getAsBoolean();
         int duration = o.has("duration_ticks") ? o.get("duration_ticks").getAsInt() : 100;
+        double exotherm = o.has("exotherm") ? o.get("exotherm").getAsDouble() : 0.0;
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
-                heat, stir, sealed, duration, outputs);
+                heat, stir, sealed, duration, exotherm, outputs);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)

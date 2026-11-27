@@ -76,8 +76,8 @@ public final class ChemistrySelfTest
         var c3 = new SimpleChemicalContainer(4000);
         var host3 = new StubHost(c3, Set.of("REACTOR", "MIXES"));
         var engine3 = engine(host3);
-        c3.insert("aluminium", 27.0);
-        c3.insert("copper_sulfate", 159.6);
+        c3.insert("aluminium", 54.0);
+        c3.insert("copper_sulfate", 479.0);
         engine3.tick();
         check("aluminium displaces copper", "aluminium_copper_sulfate".equals(engine3.getActiveReaction()));
     }
@@ -116,7 +116,7 @@ public final class ChemistrySelfTest
         var clHost = new StubHost(c, Set.of("REACTOR"));
         var clEngine = engine(clHost);
         c.setTemperature(80);
-        c.insert("ethyl_acetate", 88.1);
+        c.insert("ethyl_acetate", 176.2);
         c.setPurity("ethyl_acetate", 0.95);
         c.insert("sodium_ethoxide", 68.1);
         c.setPurity("sodium_ethoxide", 0.9);
@@ -169,14 +169,17 @@ public final class ChemistrySelfTest
     /** 生石灰/石灰石、接触法制硫酸、NO2 与水、CO 燃烧、水解、钠与水 */
     private static void roundSevenReactions()
     {
-        // quicklime slaking
+        // quicklime slaking (exothermic)
         var c = new SimpleChemicalContainer(1000);
         var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
         var engine = engine(host);
         c.insert("calcium_oxide", 56.1);
         c.insert("water", 18.0);
+        c.setTemperature(20);
         for (int i = 0; i < 250; i++) engine.tick();
         check("quicklime slaking gives calcium hydroxide", c.getMass("calcium_hydroxide") > 60);
+        check("slaking releases heat (" + String.format("%.0f", c.getTemperature()) + " C)",
+                c.getTemperature() > 100);
 
         // contact process: SO2 -> SO3 -> H2SO4
         var c2 = new SimpleChemicalContainer(400000);
@@ -232,11 +235,14 @@ public final class ChemistrySelfTest
         var host6 = new StubHost(c6, Set.of("REACTOR"));
         var engine6 = engine(host6);
         c6.setSealed(true);
+        c6.setTemperature(20);
         c6.insert("sodium", 46.0);
         c6.insert("water", 36.0);
         for (int i = 0; i < 150; i++) engine6.tick();
         check("sodium + water gives sodium hydroxide and hydrogen",
                 c6.getMass("sodium_hydroxide") > 60 && c6.getMass("hydrogen") > 1);
+        check("sodium + water is violently exothermic (" + String.format("%.0f", c6.getTemperature()) + " C)",
+                c6.getTemperature() > 100);
     }
 
     /** 高温溶解 → 降温结晶（冷却结晶提纯） */

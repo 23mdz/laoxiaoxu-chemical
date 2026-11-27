@@ -11,7 +11,7 @@
         },
         {
           "id": "silver_nitrate",
-          "grams": 339.8
+          "grams": 339.7
         }
       ],
       "vessel_flags": [
@@ -31,7 +31,8 @@
           "grams": 215.8,
           "purity": 0.95
         }
-      ]
+      ],
+      "exotherm": 15
     },
     {
       "id": "aluminium_copper_sulfate",
@@ -40,11 +41,11 @@
       "inputs": [
         {
           "id": "aluminium",
-          "grams": 27.0
+          "grams": 54.0
         },
         {
           "id": "copper_sulfate",
-          "grams": 159.6
+          "grams": 479.0
         }
       ],
       "vessel_flags": [
@@ -61,10 +62,11 @@
         },
         {
           "id": "copper",
-          "grams": 63.5,
+          "grams": 190.5,
           "purity": 0.95
         }
-      ]
+      ],
+      "exotherm": 25
     },
     {
       "id": "iron_silver_nitrate",
@@ -77,7 +79,7 @@
         },
         {
           "id": "silver_nitrate",
-          "grams": 339.8
+          "grams": 509.6
         }
       ],
       "vessel_flags": [
@@ -94,7 +96,7 @@
         },
         {
           "id": "silver",
-          "grams": 215.8,
+          "grams": 323.7,
           "purity": 0.95
         }
       ]

@@ -2,19 +2,27 @@
 
 Checks that every substance id referenced by reactions, azeotropes,
 passivation rules and solubility data actually exists, that every reaction is
-complete enough to run, and that all JSON files parse.
+complete enough to run, that all JSON files parse, and that stoichiometric
+reactions conserve every element.
 
 Exit code 0 = clean, 1 = problems found.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "src" / "main" / "resources" / "data" / "chemical"
 
+# pseudo reactions whose "unbalanced" shape is intentional
+BALANCE_WHITELIST = {"evaporate_water", "dry_contents"}
+
+ELEMENT_RE = re.compile(r"([A-Z][a-z]?)(\d*)")
+
 problems = []
+warnings = []
 
 
 def load_json(path: Path):
@@ -23,6 +31,55 @@ def load_json(path: Path):
     except Exception as exc:  # noqa: BLE001
         problems.append(f"bad json: {path.name}: {exc}")
         return None
+
+
+def parse_formula(formula: str) -> dict:
+    if not formula:
+        return {}
+    counts = {}
+    # expand the first group of parentheses (enough for this data set)
+    while "(" in formula:
+        m = re.search(r"\(([^()]*)\)(\d*)", formula)
+        if not m:
+            break
+        inner, mult = m.group(1), int(m.group(2) or 1)
+        expanded = "".join(f"{e}{n * mult}" for e, n in
+                           ((a, int(b or 1)) for a, b in ELEMENT_RE.findall(inner)))
+        formula = formula[:m.start()] + expanded + formula[m.end():]
+    for e, n in ELEMENT_RE.findall(formula):
+        counts[e] = counts.get(e, 0) + int(n or 1)
+    return counts
+
+
+def atom_totals(amounts, substances, field):
+    total = {}
+    for a in amounts:
+        sub = substances.get(a.get("id"))
+        if not sub or not sub.get("formula"):
+            continue
+        molar = float(sub.get("molar_mass") or 0)
+        if molar <= 0:
+            continue
+        moles = float(a.get("grams", 0)) / molar
+        for e, n in parse_formula(sub["formula"]).items():
+            total[e] = total.get(e, 0.0) + n * moles
+    return total
+
+
+def check_balance(fname, r, substances):
+    if r.get("op", "none") != "none":
+        return
+    if r.get("id") in BALANCE_WHITELIST:
+        return
+    left = atom_totals(r.get("inputs", []), substances, "input")
+    right = atom_totals(r.get("outputs", []), substances, "output")
+    if not left or not right:
+        return
+    scale = max(sum(left.values()), sum(right.values()), 1e-9)
+    worst = max((abs(left.get(k, 0.0) - right.get(k, 0.0)) for k in set(left) | set(right)), default=0.0)
+    if worst / scale > 0.05:
+        warnings.append(
+            f"{fname}:{r['id']}: atoms not conserved ({worst / scale:.0%}, worst element)")
 
 
 def main() -> int:
@@ -50,6 +107,7 @@ def main() -> int:
                 problems.append(f"{f.name}:{r.get('id')}: unknown op '{r.get('op')}'")
             if r.get("op", "none") == "none" and not r.get("inputs") and not r.get("outputs"):
                 problems.append(f"{f.name}:{r.get('id')}: empty stoichiometric reaction")
+            check_balance(f.name, r, substances)
 
     for f in sorted(DATA.glob("azeotropes/*.json")):
         doc = load_json(f)
@@ -74,13 +132,22 @@ def main() -> int:
         for a in doc.get("solubility", []):
             need([a.get("substance")], f"{f.name}:solubility")
 
+    for f in sorted(DATA.glob("activity/*.json")):
+        doc = load_json(f)
+        if not doc:
+            continue
+        for a in doc.get("series", []):
+            need([a.get("metal")], f"{f.name}:activity")
+
     for f in sorted(DATA.glob("recipes/*.json")):
         load_json(f)
 
-    print(f"substances={len(substances)} reactions={reactions} problems={len(problems)}")
+    print(f"substances={len(substances)} reactions={reactions} problems={len(problems)} warnings={len(warnings)}")
     for p in problems[:40]:
         print("  -", p)
-    return 0 if not problems else 1
+    for w in warnings[:20]:
+        print("  ~", w)
+    return 0 if not problems and not warnings else 1
 
 
 if __name__ == "__main__":

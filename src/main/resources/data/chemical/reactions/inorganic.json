@@ -33,7 +33,8 @@
           "grams": 18,
           "purity": 1.0
         }
-      ]
+      ],
+      "exotherm": 45
     },
     {
       "id": "neutralization_h2so4_naoh",
@@ -271,7 +272,8 @@
           "grams": 64,
           "purity": 0.95
         }
-      ]
+      ],
+      "exotherm": 20
     },
     {
       "id": "iron_copper_sulfate",
@@ -280,11 +282,11 @@
       "inputs": [
         {
           "id": "iron",
-          "grams": 56
+          "grams": 55.8
         },
         {
           "id": "copper_sulfate",
-          "grams": 160
+          "grams": 159.6
         }
       ],
       "vessel_flags": [
@@ -295,13 +297,13 @@
       "duration_ticks": 200,
       "outputs": [
         {
-          "id": "iron_dichloride",
-          "grams": 127,
+          "id": "iron_sulfate",
+          "grams": 151.9,
           "purity": 0.9
         },
         {
           "id": "copper",
-          "grams": 64,
+          "grams": 63.5,
           "purity": 0.95
         }
       ]
@@ -449,12 +451,11 @@
       "inputs": [
         {
           "id": "aluminium",
-          "grams": 27
+          "grams": 27.0
         },
         {
           "id": "nitric_acid",
-          "grams": 252,
-          "min_purity": 0.15
+          "grams": 189.0
         }
       ],
       "vessel_flags": [
@@ -466,17 +467,12 @@
       "outputs": [
         {
           "id": "aluminium_nitrate",
-          "grams": 213,
-          "purity": 0.9
+          "grams": 213.0,
+          "purity": 0.85
         },
         {
-          "id": "nitric_oxide",
-          "grams": 30,
-          "purity": 1.0
-        },
-        {
-          "id": "water",
-          "grams": 36,
+          "id": "hydrogen",
+          "grams": 3.0,
           "purity": 1.0
         }
       ]
@@ -741,13 +737,11 @@
         },
         {
           "id": "nitric_acid",
-          "grams": 63.0,
-          "min_purity": 0.6
+          "grams": 63.0
         },
         {
           "id": "hydrochloric_acid",
-          "grams": 109.5,
-          "min_purity": 0.2
+          "grams": 145.8
         }
       ],
       "vessel_flags": [
@@ -759,7 +753,7 @@
       "outputs": [
         {
           "id": "chloroauric_acid",
-          "grams": 340.0,
+          "grams": 339.8,
           "purity": 0.9
         },
         {

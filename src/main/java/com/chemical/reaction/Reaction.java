@@ -26,6 +26,9 @@ import java.util.List;
  *
  * <p>{@code op}: {@code none} (stoichiometric), {@code filter}, {@code extract},
  * {@code distill} (boiling-point separation honouring azeotropes).</p>
+ *
+ * <p>{@code exotherm}: degrees celsius the vessel gains when the reaction runs
+ * (slaking quicklime, neutralisation, combustion).</p>
  */
 public record Reaction(
         String id,
@@ -41,6 +44,7 @@ public record Reaction(
         boolean requiresStir,
         boolean requiresSealed,
         int durationTicks,
+        double exotherm,
         List<Amount> outputs
 )
 {

@@ -152,6 +152,8 @@ public class ReactionEngine
             container2.extract(input.id(), input.grams());
         for (Reaction.Amount output : reaction.outputs())
             applyOutput(container2, output);
+        if (reaction.exotherm() != 0)
+            container2.setTemperature(Math.min(300.0, container2.getTemperature() + reaction.exotherm()));
         return true;
     }
 

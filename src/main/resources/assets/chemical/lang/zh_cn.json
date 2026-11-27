@@ -423,5 +423,9 @@
   "chemical.substance.acetyl_chloride": "乙酰氯",
   "chemical.substance.acetophenone": "苯乙酮",
   "chemical.substance.aluminium_sulfate": "硫酸铝",
-  "chemical.substance.iron_nitrate": "硝酸铁"
+  "chemical.substance.iron_nitrate": "硝酸铁",
+  "chemical.substance.iron_sulfate": "硫酸亚铁",
+  "chemical.substance.caesium": "铯",
+  "chemical.substance.nickel": "镍",
+  "chemical.substance.lead": "铅"
 }

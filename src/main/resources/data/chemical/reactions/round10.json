@@ -7,13 +7,8 @@
       "inputs": [
         {
           "id": "ethyl_acetate",
-          "grams": 88.1,
+          "grams": 176.2,
           "min_purity": 0.9
-        },
-        {
-          "id": "sodium_ethoxide",
-          "grams": 68.1,
-          "min_purity": 0.85
         }
       ],
       "vessel_flags": [
@@ -33,6 +28,13 @@
           "id": "ethanol",
           "grams": 46.1,
           "purity": 0.8
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sodium_ethoxide",
+          "grams": 68.1,
+          "min_purity": 0.85
         }
       ]
     },

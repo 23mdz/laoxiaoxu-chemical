@@ -1,5 +1,13 @@
 # Chemical Changelog
 
+## 1.7.0 (round 11)
+
+- Data audit now enforces atom conservation: every stoichiometric reaction is checked element by element (0 warnings at release)
+- 14 reactions rebalanced (aqua regia, displacement pairs, Claisen, fermentation, limewater, ...), duplicate ester hydrolysis removed, fermentation no longer consumes its solvent water
+- Exothermic reactions: slaking quicklime, sodium + water, neutralisations, combustion and displacement release heat into the vessel
+- Added iron(II) sulfate, caesium, nickel, lead
+- 164 substances / 100 reactions, self-test 91 checks + 19 walkthroughs
+
 ## 1.6.0 (round 10)
 
 - Staged distillation: fractions follow boiling points (ether 35 C -> ethanol 78 C -> water 100 C)

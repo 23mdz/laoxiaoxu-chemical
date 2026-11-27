@@ -495,6 +495,14 @@ SUBSTANCES += [
 ]
 
 
+SUBSTANCES += [
+    ("iron_sulfate", "FeSO4", "Iron(II) Sulfate", "硫酸亚铁", "solid", "#a8c8b8", 2.84, 151.91, 64, 64, []),
+    ("caesium", "Cs", "Caesium", "铯", "solid", "#f0e8d8", 1.87, 132.91, 28, 671, ["flammable"]),
+    ("nickel", "Ni", "Nickel", "镍", "solid", "#e8e8e8", 8.91, 58.69, 1455, 2913, []),
+    ("lead", "Pb", "Lead", "铅", "solid", "#b8b8c8", 11.34, 207.20, 327, 1749, ["toxic"]),
+]
+
+
 if __name__ == "__main__":
     write_substances()
     write_apparatus()

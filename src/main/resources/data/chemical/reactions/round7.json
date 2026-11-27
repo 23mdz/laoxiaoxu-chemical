@@ -26,7 +26,8 @@
           "grams": 74.1,
           "purity": 0.95
         }
-      ]
+      ],
+      "exotherm": 120
     },
     {
       "id": "limestone_calcination",
@@ -130,7 +131,7 @@
         },
         {
           "id": "water",
-          "grams": 36.0
+          "grams": 18.0
         }
       ],
       "vessel_flags": [
@@ -178,7 +179,8 @@
           "grams": 44.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "exotherm": 250
     },
     {
       "id": "sulfur_dioxide_water",
@@ -274,7 +276,8 @@
           "grams": 2.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "exotherm": 200
     }
   ]
 }

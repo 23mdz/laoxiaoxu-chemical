@@ -423,5 +423,9 @@
   "chemical.substance.acetyl_chloride": "Acetyl Chloride",
   "chemical.substance.acetophenone": "Acetophenone",
   "chemical.substance.aluminium_sulfate": "Aluminium Sulfate",
-  "chemical.substance.iron_nitrate": "Iron(III) Nitrate"
+  "chemical.substance.iron_nitrate": "Iron(III) Nitrate",
+  "chemical.substance.iron_sulfate": "Iron(II) Sulfate",
+  "chemical.substance.caesium": "Caesium",
+  "chemical.substance.nickel": "Nickel",
+  "chemical.substance.lead": "Lead"
 }

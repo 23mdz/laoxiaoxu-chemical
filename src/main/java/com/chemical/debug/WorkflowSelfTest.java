@@ -54,7 +54,7 @@ public final class WorkflowSelfTest
         var mash = new SimpleChemicalContainer(400000);
         var fermenter = new StubHost(mash, Set.of("REACTOR", "MIXES")).withStirring(true);
         mash.setTemperature(30);
-        mash.insert("glucose", 180.0);
+        mash.insert("glucose", 180.2);
         mash.insert("water", 100.0);
         fermenter.run(fermenter.engine(), 2600);
         check("fermentation produced ethanol (" + String.format("%.0f", mash.getMass("ethanol")) + " g)",
@@ -154,7 +154,7 @@ public final class WorkflowSelfTest
         c.insert("gold", 197.0);
         c.insert("nitric_acid", 63.0);
         c.setPurity("nitric_acid", 0.7);
-        c.insert("hydrochloric_acid", 109.5);
+        c.insert("hydrochloric_acid", 145.8);
         c.setPurity("hydrochloric_acid", 0.25);
         host.run(engine, 450);
         check("gold dissolved into chloroauric acid ("

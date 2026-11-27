@@ -75,6 +75,11 @@
           "id": "acetic_acid",
           "grams": 60.1,
           "purity": 0.85
+        },
+        {
+          "id": "ammonia",
+          "grams": 17.0,
+          "purity": 0.9
         }
       ]
     },

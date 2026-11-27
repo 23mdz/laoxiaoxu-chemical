@@ -2364,5 +2364,61 @@
     "flags": [
       "corrosive"
     ]
+  },
+  {
+    "id": "iron_sulfate",
+    "formula": "FeSO4",
+    "name_en": "Iron(II) Sulfate",
+    "name_zh": "硫酸亚铁",
+    "state": "solid",
+    "color": "#a8c8b8",
+    "density": 2.84,
+    "molar_mass": 151.91,
+    "melting_c": 64,
+    "boiling_c": 64,
+    "flags": []
+  },
+  {
+    "id": "caesium",
+    "formula": "Cs",
+    "name_en": "Caesium",
+    "name_zh": "铯",
+    "state": "solid",
+    "color": "#f0e8d8",
+    "density": 1.87,
+    "molar_mass": 132.91,
+    "melting_c": 28,
+    "boiling_c": 671,
+    "flags": [
+      "flammable"
+    ]
+  },
+  {
+    "id": "nickel",
+    "formula": "Ni",
+    "name_en": "Nickel",
+    "name_zh": "镍",
+    "state": "solid",
+    "color": "#e8e8e8",
+    "density": 8.91,
+    "molar_mass": 58.69,
+    "melting_c": 1455,
+    "boiling_c": 2913,
+    "flags": []
+  },
+  {
+    "id": "lead",
+    "formula": "Pb",
+    "name_en": "Lead",
+    "name_zh": "铅",
+    "state": "solid",
+    "color": "#b8b8c8",
+    "density": 11.34,
+    "molar_mass": 207.2,
+    "melting_c": 327,
+    "boiling_c": 1749,
+    "flags": [
+      "toxic"
+    ]
   }
 ]
