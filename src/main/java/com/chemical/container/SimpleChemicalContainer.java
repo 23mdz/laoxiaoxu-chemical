@@ -104,7 +104,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     {
         if (grams <= 0) return 0;
         double freeVolume = getFreeVolume();
-        double perGram = SubstanceManager.getOrThrow(substanceId).volumeOf(1.0);
+        double perGram = SubstanceManager.getOrFallback(substanceId).volumeOf(1.0);
         double fits = freeVolume / perGram;
         double added = Math.min(grams, Math.max(0, fits));
         if (added > 0)
@@ -149,7 +149,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     {
         double mass = contents.getOrDefault(substanceId, 0.0);
         if (mass <= 0) return 0;
-        return SubstanceManager.getOrThrow(substanceId).volumeOf(mass);
+        return SubstanceManager.getOrFallback(substanceId).volumeOf(mass);
     }
 
     @Override
@@ -157,7 +157,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     {
         double total = 0;
         for (var e : contents.entrySet())
-            total += SubstanceManager.getOrThrow(e.getKey()).volumeOf(e.getValue());
+            total += SubstanceManager.getOrFallback(e.getKey()).volumeOf(e.getValue());
         return total;
     }
 

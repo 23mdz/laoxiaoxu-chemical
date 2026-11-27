@@ -68,7 +68,7 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
                 dominant = e.getKey();
             }
         }
-        Substance s = SubstanceManager.getOrThrow(dominant);
+        Substance s = SubstanceManager.getOrFallback(dominant);
         int r = (s.color() >> 16) & 0xFF;
         int g = (s.color() >> 8) & 0xFF;
         int b = s.color() & 0xFF;

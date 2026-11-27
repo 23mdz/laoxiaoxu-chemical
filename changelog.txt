@@ -1,5 +1,13 @@
 # Chemical Changelog
 
+## 1.1.1 (hotfix)
+
+- Crash tolerance: unknown / legacy substance ids in saved NBT no longer throw (placeholder substance, warning once), so worlds created with older jars or data packs keep loading
+- Vessel reaction engine exceptions are caught and logged once instead of killing the server tick
+- New tools/jar_audit.py: static audit of models, blockstates, textures, lang keys, recipes and advancement icons inside the shipped jar (now part of tools/verify.ps1)
+- tools/verify.ps1 refreshes release/<jar> after every build
+- Note: the recipe parse errors seen in the 2026-11-28 crash-info log came from the old chemical-1.0.0 jar (crafting_shaped key strings); the 1.1.x jars load all 14 recipes
+
 ## 1.13.0 (round 17)
 
 - Performance: per-tick decomposition pass has an early-out, concentration normalisation skips single-content vessels; measured 16.5 us/tick idle and 8.8 us/tick for a full 125-reaction scan

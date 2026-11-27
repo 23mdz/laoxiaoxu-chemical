@@ -36,6 +36,8 @@ public class VesselBlockEntity extends BlockEntity
 
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
+    /** Set once if the engine throws, so the log is not spammed every tick. */
+    private boolean engineFaultLogged;
     private final List<String> attachments = new ArrayList<>();
     private String apparatusId = "";
     private int tickCounter;
@@ -197,7 +199,22 @@ public class VesselBlockEntity extends BlockEntity
 
     private void runReactionTick(Level level)
     {
-        Optional<com.chemical.reaction.Reaction> finished = engine.tick();
+        Optional<com.chemical.reaction.Reaction> finished;
+        try
+        {
+            finished = engine.tick();
+        }
+        catch (RuntimeException e)
+        {
+            // a broken datapack / legacy container must never kill the server tick
+            if (!engineFaultLogged)
+            {
+                engineFaultLogged = true;
+                com.chemical.ChemicalMod.LOGGER.error("Reaction engine fault at {} - the vessel keeps its contents",
+                        worldPosition, e);
+            }
+            return;
+        }
         if (finished.isPresent())
         {
             level.addParticle(ParticleTypes.HAPPY_VILLAGER,

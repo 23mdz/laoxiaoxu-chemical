@@ -219,7 +219,7 @@ public class ReactionEngine
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
         {
             if ("water".equals(id)) continue;
-            if (SubstanceManager.getOrThrow(id).state() != SubstanceState.LIQUID) continue;
+            if (SubstanceManager.getOrFallback(id).state() != SubstanceState.LIQUID) continue;
             double fraction = container.getMass(id) / total;
             // only major components behave like solutions; trace catalysts keep their assay
             if (fraction < 0.05) continue;
@@ -245,7 +245,7 @@ public class ReactionEngine
         boolean changed = false;
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
         {
-            var s = SubstanceManager.getOrThrow(id);
+            var s = SubstanceManager.getOrFallback(id);
             if (s.state() != SubstanceState.SOLID) continue;
             var solubility = com.chemical.chemistry.SolubilityRegistry.get(id);
             if (solubility.isEmpty()) continue;
@@ -319,7 +319,7 @@ public class ReactionEngine
         double bestPurity = 1.0;
         for (String id : container.getContents().keySet())
         {
-            var s = SubstanceManager.getOrThrow(id);
+            var s = SubstanceManager.getOrFallback(id);
             if (s.state() != SubstanceState.SOLID) continue;
             var solubility = com.chemical.chemistry.SolubilityRegistry.get(id);
             if (solubility.isEmpty()) continue;
@@ -362,7 +362,7 @@ public class ReactionEngine
         double secondBoiling = Double.MAX_VALUE;
         for (String id : container.getContents().keySet())
         {
-            var s = SubstanceManager.getOrThrow(id);
+            var s = SubstanceManager.getOrFallback(id);
             if (s.state() != SubstanceState.LIQUID) continue;
             if (s.boilingC() < bestBoiling)
             {
@@ -465,7 +465,7 @@ public class ReactionEngine
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
         {
             if ("water".equals(id)) continue;
-            var s = SubstanceManager.getOrThrow(id);
+            var s = SubstanceManager.getOrFallback(id);
             if (s.state() != SubstanceState.LIQUID) continue;
             moved += moveOne(container, neighbor, id);
         }
@@ -476,7 +476,7 @@ public class ReactionEngine
     {
         double free = to.getFreeVolume();
         if (free <= 1e-6) return 0;
-        double perGram = SubstanceManager.getOrThrow(id).volumeOf(1.0);
+        double perGram = SubstanceManager.getOrFallback(id).volumeOf(1.0);
         double take = Math.min(from.getMass(id), free / perGram);
         if (take <= 0) return 0;
         double got = from.extract(id, take);
@@ -487,7 +487,7 @@ public class ReactionEngine
 
     private void applyOutput(IChemicalContainer container, Reaction.Amount output)
     {
-        Substance s = SubstanceManager.getOrThrow(output.id());
+        Substance s = SubstanceManager.getOrFallback(output.id());
         IChemicalContainer target = container;
         switch (output.route())
         {
@@ -600,7 +600,7 @@ public class ReactionEngine
             double water = container.getMass("water");
             if (!open || water <= 1e-6) break;
             double displaced = Math.min(water,
-                    (fits - leftover) * gas.volumeOf(1.0) / SubstanceManager.getOrThrow("water").volumeOf(1.0));
+                    (fits - leftover) * gas.volumeOf(1.0) / SubstanceManager.getOrFallback("water").volumeOf(1.0));
             container.extract("water", displaced);
         }
         return remaining;
@@ -663,7 +663,7 @@ public class ReactionEngine
                 boolean hasWater = container.getMass("water") > 0;
                 boolean supersaturated = container.getContents().keySet().stream()
                         .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
-                        .filter(id -> SubstanceManager.getOrThrow(id).state() == SubstanceState.SOLID)
+                        .filter(id -> SubstanceManager.getOrFallback(id).state() == SubstanceState.SOLID)
                         .anyMatch(id -> container.getMass(id)
                                 > com.chemical.chemistry.SolubilityRegistry.get(id).get()
                                 .at(container.getTemperature()) * container.getMass("water") / 100.0
@@ -685,7 +685,7 @@ public class ReactionEngine
                 boolean dissolves = water > 0 && container.getTemperature() >= 60
                         && container.getContents().keySet().stream()
                         .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
-                        .filter(id -> SubstanceManager.getOrThrow(id).state() == SubstanceState.SOLID)
+                        .filter(id -> SubstanceManager.getOrFallback(id).state() == SubstanceState.SOLID)
                         .anyMatch(id -> !container.isDissolved(id)
                                 && container.getMass(id) <= com.chemical.chemistry.SolubilityRegistry.get(id).get()
                                 .at(container.getTemperature()) * water / 100.0);

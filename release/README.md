@@ -59,13 +59,14 @@ gradlew.bat runClient    :: dev client
 powershell -NoProfile -File tools\verify.ps1            :: audit + build + headless self-test + client watchdog
 powershell -NoProfile -File tools\verify.ps1 -SkipClient :: without launching the client
 python tools\audit_data.py                              :: data audit only
+python tools\jar_audit.py                               :: models / textures / lang / recipes inside the jar
 ```
 
 The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (128 checks + 27 walkthroughs)`.
+A green run currently reports `SELFTEST: OK (132 checks + 27 walkthroughs)`.
 
 ## Data files
 

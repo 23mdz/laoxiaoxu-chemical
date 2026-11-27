@@ -58,6 +58,27 @@ public final class SubstanceManager
         return get(id).orElseThrow(() -> new IllegalArgumentException("unknown substance: " + id));
     }
 
+    /** Warned-about unknown ids (legacy saves, removed data-pack substances). */
+    private static final Set<String> WARNED_UNKNOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Map<String, Substance> FALLBACKS = new HashMap<>();
+
+    /**
+     * Container / rendering paths must never throw on an unknown substance id:
+     * old worlds can hold ids that a data pack later removed. Such ids resolve
+     * to a neutral water-like placeholder (logged once) so the world keeps
+     * loading instead of crashing.
+     */
+    public static Substance getOrFallback(String id)
+    {
+        Substance known = BY_ID.get(id);
+        if (known != null) return known;
+        if (WARNED_UNKNOWN.add(id))
+            ChemicalMod.LOGGER.warn("Unknown substance '{}' in a container - using a placeholder", id);
+        return FALLBACKS.computeIfAbsent(id, key -> new Substance(
+                key, "", key, key, SubstanceState.LIQUID, 0xFF9AA8B8,
+                1.0, 18.0, 0, 100, Set.of("placeholder")));
+    }
+
     public static Optional<Substance> byFormula(String formula)
     {
         return Optional.ofNullable(BY_FORMULA.get(normalizeFormula(formula)));

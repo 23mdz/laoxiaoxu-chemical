@@ -26,12 +26,12 @@ public final class ContainerTransfer
         {
             if (fluidsOnly)
             {
-                var substance = SubstanceManager.getOrThrow(e.getKey());
+                var substance = SubstanceManager.getOrFallback(e.getKey());
                 if (substance.state() == SubstanceState.SOLID) continue;
             }
             double free = target.getFreeVolume();
             if (free <= 1e-6) break;
-            double perGram = SubstanceManager.getOrThrow(e.getKey()).volumeOf(1.0);
+            double perGram = SubstanceManager.getOrFallback(e.getKey()).volumeOf(1.0);
             double take = Math.min(e.getValue(), free / perGram);
             if (take <= 0) continue;
             double got = source.extract(e.getKey(), take);

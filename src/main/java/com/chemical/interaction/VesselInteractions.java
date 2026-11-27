@@ -159,7 +159,7 @@ public final class VesselInteractions
             player.displayClientMessage(Component.translatable("chemical.msg.no_liquid"), true);
             return InteractionResult.SUCCESS;
         }
-        var s = SubstanceManager.getOrThrow(densest);
+        var s = SubstanceManager.getOrFallback(densest);
         if (id.equals("saccharimeter") && vessel.getContainer().getMass("sucrose") > 0)
         {
             double conc = vessel.getContainer().getMass("sucrose")
@@ -200,15 +200,15 @@ public final class VesselInteractions
             String first = heldContainer.getContents().keySet().iterator().next();
             // glass stopcocks cannot hold alkali, rubber tubes cannot hold acid
             boolean incompatible = ("acid_burette".equals(glass.getApparatusId())
-                    && SubstanceManager.getOrThrow(first).hasFlag("base"))
+                    && SubstanceManager.getOrFallback(first).hasFlag("base"))
                     || ("alkali_burette".equals(glass.getApparatusId())
-                    && SubstanceManager.getOrThrow(first).hasFlag("acid"));
+                    && SubstanceManager.getOrFallback(first).hasFlag("acid"));
             if (incompatible)
             {
                 player.displayClientMessage(Component.translatable("chemical.msg.burette_incompatible"), true);
                 return InteractionResult.SUCCESS;
             }
-            double perGram = SubstanceManager.getOrThrow(first).volumeOf(1.0);
+            double perGram = SubstanceManager.getOrFallback(first).volumeOf(1.0);
             double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
             pHResult before = estimatePh(vesselContainer);
             double got = heldContainer.extract(first, take);
@@ -282,7 +282,7 @@ public final class VesselInteractions
                 String densest = densestLiquid(vesselContainer);
                 if (densest != null)
                 {
-                    double perGram = SubstanceManager.getOrThrow(densest).volumeOf(1.0);
+                    double perGram = SubstanceManager.getOrFallback(densest).volumeOf(1.0);
                     double take = Math.min(vesselContainer.getMass(densest), heldContainer.getFreeVolume() / perGram);
                     double got = vesselContainer.extract(densest, take);
                     heldContainer.insert(densest, got);
@@ -377,7 +377,7 @@ public final class VesselInteractions
         boolean base = false;
         for (String id : vessel.getContents().keySet())
         {
-            var s = SubstanceManager.getOrThrow(id);
+            var s = SubstanceManager.getOrFallback(id);
             if (s.hasFlag("acid")) acid = true;
             if (s.hasFlag("base")) base = true;
         }
@@ -408,7 +408,7 @@ public final class VesselInteractions
         double bestDensity = -1;
         for (String id : vessel.getContents().keySet())
         {
-            var s = SubstanceManager.getOrThrow(id);
+            var s = SubstanceManager.getOrFallback(id);
             if (s.state() != SubstanceState.LIQUID) continue;
             if (s.density() > bestDensity)
             {

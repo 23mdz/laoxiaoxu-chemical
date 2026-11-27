@@ -53,9 +53,50 @@ public final class ChemistrySelfTest
         roundFourteenReactions();
         roundFifteenReactions();
         roundSixteenReactions();
+        legacyNbtTolerance();
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /**
+     * Old worlds / removed data-pack substances: an unknown id in NBT must not
+     * throw while measuring, transferring or ticking the vessel.
+     */
+    private static void legacyNbtTolerance()
+    {
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("capacity", 1000);
+        var list = new net.minecraft.nbt.ListTag();
+        var entry = new net.minecraft.nbt.CompoundTag();
+        entry.putString("id", "substance_removed_by_a_datapack");
+        entry.putDouble("mass", 100.0);
+        entry.putDouble("purity", 1.0);
+        list.add(entry);
+        tag.put("contents", list);
+
+        SimpleChemicalContainer container = null;
+        check("legacy NBT loads without throwing", (container = SimpleChemicalContainer.fromNbt(tag, 1000)) != null);
+        if (container == null) return;
+        try
+        {
+            double volume = container.getTotalVolume();
+            double perGram = container.getVolume("substance_removed_by_a_datapack");
+            check("legacy container reports a volume (" + String.format("%.1f", volume) + " mL)",
+                    volume > 0 && perGram > 0);
+            var host = new StubHost(container, Set.of("REACTOR", "MIXES"));
+            var engine = engine(host);
+            for (int i = 0; i < 200; i++) engine.tick();
+            check("legacy container ticks without throwing", true);
+            check("placeholder substance has no chemistry flags",
+                    com.chemical.chemistry.SubstanceManager
+                            .getOrFallback("substance_removed_by_a_datapack").hasFlag("placeholder"));
+        }
+        catch (RuntimeException e)
+        {
+            ChemicalMod.LOGGER.error("[FAIL] legacy container threw", e);
+            FAILURES++;
+        }
     }
 
     /** 反应引擎性能冒烟测试：空闲容器 20k tick 应远低于一秒量级。 */

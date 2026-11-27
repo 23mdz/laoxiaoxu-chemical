@@ -51,11 +51,26 @@ $auditTail = Get-Content $audit -Tail 3 | Out-String
 Log $auditTail.Trim()
 if ($LASTEXITCODE -ne 0) { $summary += "AUDIT: FAIL"; } else { $summary += "AUDIT: OK" }
 
+# jar asset audit: models / blockstates / textures / lang / recipes / advancements
+$jarAudit = Join-Path $logDir "jar-audit.log"
+& $py (Join-Path $PSScriptRoot "jar_audit.py") *> $jarAudit
+$jarTail = Get-Content $jarAudit -Tail 2 | Out-String
+Log $jarTail.Trim()
+if ($LASTEXITCODE -ne 0) { $summary += "JAR: FAIL"; } else { $summary += "JAR: OK" }
+
 # ------------------------------------------------------------------ 3. build
 Log "[3/5] building"
 $buildLog = Join-Path $logDir "build.log"
 & .\\gradlew.bat build --console=plain *> $buildLog
 if ($LASTEXITCODE -eq 0) { $summary += "BUILD: OK" } else { $summary += "BUILD: FAIL"; }
+if ($LASTEXITCODE -eq 0) {
+    $fresh = Get-ChildItem (Join-Path $root "build\\libs") -Filter "chemical-*.jar" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($fresh) {
+        Copy-Item $fresh.FullName (Join-Path $root ("release\\" + $fresh.Name)) -Force
+        Log ("  refreshed release/" + $fresh.Name)
+    }
+}
 
 # ------------------------------------------------------- 4. headless selftest
 Log "[4/5] headless server self-test"

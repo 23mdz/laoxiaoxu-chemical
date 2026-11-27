@@ -55,7 +55,7 @@ public final class Indicators
         boolean base = false;
         for (String id : container.getContents().keySet())
         {
-            var substance = SubstanceManager.getOrThrow(id);
+            var substance = SubstanceManager.getOrFallback(id);
             if (substance.hasFlag("acid")) acid = true;
             if (substance.hasFlag("base")) base = true;
         }
