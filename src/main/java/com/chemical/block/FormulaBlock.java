@@ -53,7 +53,7 @@ public class FormulaBlock extends Block
     }
 
     /** Server-side: parse the formula, resolve the substance, hand out a bottle. */
-    public static void handleFormula(ServerPlayer player, BlockPos pos, String formula)
+    public static void handleFormula(ServerPlayer player, BlockPos pos, String formula, double purityPercent)
     {
         if (player == null) return;
         Level level = player.level();
@@ -100,6 +100,9 @@ public class FormulaBlock extends Block
             grams = 150.0 * substance.density();
         }
         cap.insert(substance.id(), grams); // write-through: already persisted to NBT
+        double purity = Math.max(0.0, Math.min(100.0, purityPercent)) / 100.0;
+        if (purity < 0.999)
+            cap.setPurity(substance.id(), purity);
 
         if (!player.getInventory().add(bottle))
             player.drop(bottle, false);
@@ -109,5 +112,8 @@ public class FormulaBlock extends Block
                         Component.translatable("chemical.substance." + substance.id()),
                         Component.translatable("chemical.state." + substance.state().name().toLowerCase())),
                 false);
+        if (purity < 0.999)
+            player.displayClientMessage(Component.translatable("chemical.msg.gave_purity",
+                    String.format("%.0f", purity * 100)), false);
     }
 }

@@ -135,11 +135,14 @@ def formula_block() -> None:
 def gui_texture() -> None:
     d = RES / "textures" / "gui"
     d.mkdir(parents=True, exist_ok=True)
-    img = Image.new("RGBA", (176, 82), (30, 30, 38, 255))
+    img = Image.new("RGBA", (176, 100), (30, 30, 38, 255))
     dr = ImageDraw.Draw(img)
-    dr.rectangle((0, 0, 175, 81), outline=(90, 90, 110, 255))
-    dr.rectangle((3, 3, 172, 78), outline=(50, 50, 62, 255))
-    dr.rectangle((19, 29, 155, 45), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
+    dr.rectangle((0, 0, 175, 99), outline=(90, 90, 110, 255))
+    dr.rectangle((3, 3, 172, 96), outline=(50, 50, 62, 255))
+    # formula input
+    dr.rectangle((19, 29, 156, 47), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
+    # purity input
+    dr.rectangle((19, 59, 67, 77), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
     img.save(d / "formula.png")
 
 
@@ -147,6 +150,10 @@ LANG_EXTRA = {
     "en_us": {
         "chemical.formula.title": "Formula Dispenser",
         "chemical.formula.hint": "Type a formula, e.g. H2O or C2H5OH",
+        "chemical.formula.formula_label": "Formula",
+        "chemical.formula.purity_label": "Purity % (0-100)",
+        "chemical.formula.purity_hint": "100",
+        "chemical.msg.gave_purity": "Purity %s%%",
         "chemical.msg.creative_only": "Creative mode only",
         "chemical.msg.bad_formula": "Could not understand that formula",
         "chemical.msg.gave_substance": "Gave you a bottle of %s (%s)",
@@ -193,6 +200,10 @@ LANG_EXTRA = {
     "zh_cn": {
         "chemical.formula.title": "分子式生成器",
         "chemical.formula.hint": "输入分子式，如 H2O 或 C2H5OH",
+        "chemical.formula.formula_label": "分子式",
+        "chemical.formula.purity_label": "纯度 %（0-100）",
+        "chemical.formula.purity_hint": "100",
+        "chemical.msg.gave_purity": "纯度 %s%%",
         "chemical.msg.creative_only": "仅创造模式可用",
         "chemical.msg.bad_formula": "无法理解这个分子式",
         "chemical.msg.gave_substance": "给了你一瓶 %s（%s）",

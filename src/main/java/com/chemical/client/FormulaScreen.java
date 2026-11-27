@@ -11,31 +11,43 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * Client screen for the formula dispenser: a text field for a chemical
- * formula (e.g. H2O, C2H5OH, NaCl); Enter sends it to the server.
+ * Client screen for the formula dispenser: a formula field (H2O, C2H5OH,
+ * NaCl...) plus a purity field (0-100 %). Enter sends both to the server.
  */
 public class FormulaScreen extends AbstractContainerScreen<FormulaMenu>
 {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath("chemical", "textures/gui/formula.png");
-    private EditBox input;
+
+    private EditBox formulaInput;
+    private EditBox purityInput;
 
     public FormulaScreen(FormulaMenu menu, Inventory inventory, Component title)
     {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 82;
+        imageHeight = 100;
     }
 
     @Override
     protected void init()
     {
         super.init();
-        input = new EditBox(font, leftPos + 20, topPos + 30, 136, 16, Component.translatable("chemical.formula.hint"));
-        input.setMaxLength(64);
-        input.setHint(Component.translatable("chemical.formula.hint"));
-        addRenderableWidget(input);
-        setInitialFocus(input);
+
+        formulaInput = new EditBox(font, leftPos + 20, topPos + 30, 136, 16,
+                Component.translatable("chemical.formula.hint"));
+        formulaInput.setMaxLength(64);
+        formulaInput.setHint(Component.translatable("chemical.formula.hint"));
+        addRenderableWidget(formulaInput);
+
+        purityInput = new EditBox(font, leftPos + 20, topPos + 60, 46, 16,
+                Component.translatable("chemical.formula.purity_hint"));
+        purityInput.setMaxLength(3);
+        purityInput.setValue("100");
+        purityInput.setHint(Component.translatable("chemical.formula.purity_hint"));
+        addRenderableWidget(purityInput);
+
+        setInitialFocus(formulaInput);
     }
 
     @Override
@@ -51,10 +63,19 @@ public class FormulaScreen extends AbstractContainerScreen<FormulaMenu>
 
     private void send()
     {
-        String text = input.getValue().trim();
-        if (text.isEmpty()) return;
-        ChemicalNetwork.sendFormula(menu.blockPos, text);
-        input.setValue("");
+        String formula = formulaInput.getValue().trim();
+        if (formula.isEmpty()) return;
+        double purity = 100.0;
+        try
+        {
+            purity = Double.parseDouble(purityInput.getValue().trim());
+        }
+        catch (NumberFormatException ignored)
+        {
+        }
+        purity = Math.max(0.0, Math.min(100.0, purity));
+        ChemicalNetwork.sendFormula(menu.blockPos, formula, purity);
+        formulaInput.setValue("");
     }
 
     @Override
@@ -68,5 +89,9 @@ public class FormulaScreen extends AbstractContainerScreen<FormulaMenu>
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY)
     {
         graphics.drawString(font, title, titleLabelX, titleLabelY, 0x404040, false);
+        graphics.drawString(font, Component.translatable("chemical.formula.formula_label"),
+                20, 22, 0x707070, false);
+        graphics.drawString(font, Component.translatable("chemical.formula.purity_label"),
+                72, 64, 0x707070, false);
     }
 }
