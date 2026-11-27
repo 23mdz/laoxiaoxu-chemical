@@ -2,13 +2,13 @@
 
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
-- ~94 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...)
+- ~97 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...); every container is placeable
 - Substances are chemistry-aware: solid / liquid / gas states, molar mass, density, boiling point
-- Vessels can be placed in the world; **placed size is proportional to capacity** (100 mL – 10 L)
+- Placed vessels scale with capacity (100 mL – 10 L), contents render as tinted fill / gas fog
 - Contents live in item/block NBT and transfer between any container (pour in / scoop out)
 - Reactions run only inside suitable vessels (organic chemistry first, all data-driven)
 - Gases must be sealed in — otherwise they **leak with particle effects and hazards**
-- Create-like plumbing: glass connecting pipes + fill/extract pumps form networks
+- Create-style plumbing: pipes carry **pressure**, not fluid — one pump pushes up to 16 blocks, longer lines need booster pumps, dead ends leak
 - Creative-only **Formula Dispenser**: type a molecular formula, get a bottle of that substance
 - Everything is data-driven and replaceable — see [docs/EXTENDING.md](docs/EXTENDING.md)
 
@@ -18,7 +18,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 2. Place a beaker, right-click with the bottle to pour in, bare-hand right-click to measure, sneak-right-click to seal/unseal.
 3. Put a heating mantle below and combine substances for reactions, e.g. ethanol + acetic acid + a bit of sulfuric acid at 70 C = ethyl acetate.
 4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects.
-5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel.
+5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel. A single pump pressurises 16 blocks of pipe; add booster pumps for longer lines.
 
 ## Building
 

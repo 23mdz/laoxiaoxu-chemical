@@ -1,6 +1,3 @@
 {
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "chemical:item/weighing_bottle"
-  }
+  "parent": "chemical:block/weighing_bottle_s3"
 }

@@ -8,13 +8,13 @@
 - 28 reactions/operations: esterification, saponification, oxidation, fermentation, dehydration/hydration, ether synthesis, nitration, combustion, neutralizations, gas generation (CO2/H2/O2), sublimation, evaporation, drying, distillation, filtration, solvent extraction
 
 ### Mechanics
-- Placeable vessels (24 kinds): placed size is proportional to capacity (100 mL – 10 L variants)
+- Placeable vessels (59 kinds): placed size is proportional to capacity (100 mL – 10 L variants), contents rendered in-world
 - Contents in item/block NBT, transferred between any containers by pouring/scooping
 - Reactions run only inside suitable vessels, gated by heat, stirring, sealing and vessel flags
 - Multi-neck flask accepts up to 3 attachments (condenser, funnel, thermometer, rod, stopper...)
 - Gases must be collected: unsealed gas products leak with particles, poison damage and flames
-- Create-style piping: glass connecting tubes + fill/extract pumps move liquids and gases between vessels
-- Heating mantle, magnetic stirrer, alcohol lamp, pump, formula dispenser (creative)
+- Create-style piping: pipes carry pressure — one pump pushes 16 blocks, longer lines need booster pumps, open ends leak
+- Heating mantle, magnetic stirrer, alcohol lamp (burns ethanol), pump, formula dispenser (creative)
 - Measuring: volume/temperature/mass readouts, burette titration with pH endpoint feedback, hydrometer/saccharimeter, indicator papers
 - Survival recipes (14) for the basic glassware and machines
 - 5 advancements; data-driven everything (see docs/EXTENDING.md)

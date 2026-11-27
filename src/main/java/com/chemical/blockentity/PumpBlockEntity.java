@@ -53,15 +53,33 @@ public class PumpBlockEntity extends BlockEntity
 
         if (extract && !pump.tank.isEmpty())
         {
-            for (BlockPos otherPos : PipeNetwork.findPumps(level, pos))
+            boolean pushed = false;
+            var network = PipeNetwork.scan(level, pos);
+            for (var entry : network.entrySet())
             {
+                BlockPos otherPos = entry.getKey();
                 if (otherPos.equals(pos)) continue;
                 if (!(level.getBlockEntity(otherPos) instanceof PumpBlockEntity other)) continue;
                 if (level.getBlockState(otherPos).getValue(PumpBlock.EXTRACT)) continue;
                 if (other.tank.getFreeVolume() <= 1e-6) continue;
                 ContainerTransfer.move(pump.tank, other.tank, true);
                 other.setChanged();
+                pushed = true;
                 if (pump.tank.isEmpty()) break;
+            }
+            if (!pushed)
+            {
+                // pressure dead-end: fluid slowly escapes from any open pipe end
+                if (pump.tickCounter % 30 == 0)
+                {
+                    for (BlockPos end : PipeNetwork.openEnds(level, pos))
+                    {
+                        if (pump.tank.isEmpty()) break;
+                        pump.tank.extract(pump.tank.getContents().keySet().iterator().next(), 1.0);
+                        level.addParticle(net.minecraft.core.particles.ParticleTypes.DRIPPING_WATER,
+                                end.getX() + 0.5, end.getY() - 0.4, end.getZ() + 0.5, 0, -0.05, 0);
+                    }
+                }
             }
         }
     }

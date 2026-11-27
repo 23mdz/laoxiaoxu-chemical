@@ -70,16 +70,6 @@ public class VesselItem extends BlockItem
 
     public static ItemStack createStack(String apparatusId, int capacity)
     {
-        var ro = com.chemical.ChemicalRegistries.VESSEL_ITEMS.get(apparatusId);
-        if (ro == null || !ro.isPresent())
-            throw new IllegalStateException("vessel not registered: " + apparatusId);
-        ItemStack stack = new ItemStack(ro.get());
-        stack.getOrCreateTag();
-        CompoundTag container = new CompoundTag();
-        container.putInt("capacity", capacity);
-        container.putDouble("temperature", 20.0);
-        container.putBoolean("sealed", ApparatusRegistry.getOrThrow(apparatusId).hasFlag("SEALED"));
-        stack.getTag().put("container", container);
-        return stack;
+        return com.chemical.util.ContainerItemBehavior.makeStack(apparatusId, capacity);
     }
 }

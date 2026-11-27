@@ -1,6 +1,3 @@
 {
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "chemical:item/alcohol_lamp"
-  }
+  "parent": "chemical:block/alcohol_lamp_s3"
 }

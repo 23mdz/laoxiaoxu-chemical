@@ -11,7 +11,8 @@
     ],
     "flags": [
       "MEASURES",
-      "CAN_HEAT"
+      "CAN_HEAT",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass test tube"
@@ -28,7 +29,8 @@
     ],
     "flags": [
       "MEASURES",
-      "CAN_HEAT"
+      "CAN_HEAT",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass test tube with measurement marks"
@@ -45,7 +47,8 @@
     ],
     "flags": [
       "MEASURES",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass test tube with cork stopper"
@@ -61,7 +64,8 @@
       15
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8eef8",
     "prompt": "small centrifuge tube"
@@ -303,7 +307,8 @@
     "flags": [
       "REACTOR",
       "CAN_HEAT",
-      "DISTILLS"
+      "DISTILLS",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass retort with curved neck"
@@ -379,7 +384,8 @@
       50
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "volumetric glass pipette"
@@ -396,7 +402,8 @@
       25
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "graduated glass pipette"
@@ -414,7 +421,8 @@
       50
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "single mark volumetric pipette"
@@ -430,7 +438,8 @@
       50
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "glass burette with stopcock"
@@ -446,7 +455,8 @@
       50
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "acid burette with glass stopcock"
@@ -462,7 +472,8 @@
       50
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "alkali burette with rubber pinch valve"
@@ -479,7 +490,8 @@
       10
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "micro burette"
@@ -495,7 +507,8 @@
       25
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "semimicro burette"
@@ -511,7 +524,8 @@
       5
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "glass dropper with rubber bulb"
@@ -564,7 +578,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#c0c8d0",
     "prompt": "laboratory balance scale"
@@ -584,7 +599,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "glass reagent bottle"
@@ -604,7 +620,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "narrow neck reagent bottle"
@@ -624,7 +641,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "wide mouth glass jar"
@@ -644,7 +662,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "bottle with bottom drain outlet"
@@ -664,7 +683,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#b98a5a",
     "prompt": "brown amber glass bottle"
@@ -684,7 +704,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "dropping bottle"
@@ -703,7 +724,8 @@
       10000
     ],
     "flags": [
-      "STORAGE"
+      "STORAGE",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "plastic wash bottle"
@@ -720,7 +742,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "low wide weighing bottle"
@@ -759,7 +782,8 @@
     ],
     "flags": [
       "STORAGE",
-      "SEALED"
+      "SEALED",
+      "PLACEABLE"
     ],
     "color": "#9aa3ad",
     "prompt": "silvered vacuum dewar flask"
@@ -771,7 +795,9 @@
     "shape": "dish",
     "capacity": 0,
     "capacities": [],
-    "flags": [],
+    "flags": [
+      "PLACEABLE"
+    ],
     "color": "#d8ecf8",
     "prompt": "glass petri dish"
   },
@@ -782,7 +808,9 @@
     "shape": "watch_glass",
     "capacity": 0,
     "capacities": [],
-    "flags": [],
+    "flags": [
+      "PLACEABLE"
+    ],
     "color": "#d8ecf8",
     "prompt": "round watch glass"
   },
@@ -816,7 +844,8 @@
       50
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "colorimetric comparison tube"
@@ -1172,7 +1201,8 @@
       500
     ],
     "flags": [
-      "SEPARATES"
+      "SEPARATES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "globe shaped separating funnel"
@@ -1189,7 +1219,8 @@
       500
     ],
     "flags": [
-      "SEPARATES"
+      "SEPARATES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "pear shaped separating funnel"
@@ -1206,7 +1237,8 @@
       500
     ],
     "flags": [
-      "SEPARATES"
+      "SEPARATES",
+      "PLACEABLE"
     ],
     "color": "#d8ecf8",
     "prompt": "cylindrical separating funnel"
@@ -1355,7 +1387,8 @@
       10000
     ],
     "flags": [
-      "GAS_CONTAINER"
+      "GAS_CONTAINER",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "gas washing bottle"
@@ -1510,7 +1543,8 @@
       20
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#f4e8f0",
     "prompt": "phenolphthalein indicator dropper bottle"
@@ -1526,7 +1560,8 @@
       20
     ],
     "flags": [
-      "MEASURES"
+      "MEASURES",
+      "PLACEABLE"
     ],
     "color": "#f0c860",
     "prompt": "methyl orange indicator dropper bottle"
@@ -1539,7 +1574,8 @@
     "capacity": 100,
     "capacities": [],
     "flags": [
-      "CAN_HEAT"
+      "CAN_HEAT",
+      "PLACEABLE"
     ],
     "color": "#cfe9f5",
     "prompt": "alcohol lamp with wick"
@@ -1552,7 +1588,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "GRINDS"
+      "GRINDS",
+      "PLACEABLE"
     ],
     "color": "#e8e0d0",
     "prompt": "porcelain mortar and pestle"

@@ -1,6 +1,3 @@
 {
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "chemical:item/pear_sep_funnel"
-  }
+  "parent": "chemical:block/pear_sep_funnel_s3"
 }

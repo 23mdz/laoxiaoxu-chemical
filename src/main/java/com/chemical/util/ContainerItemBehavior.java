@@ -11,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -56,6 +57,26 @@ public final class ContainerItemBehavior
                 return cap == ChemicalContainerCapability.CAPABILITY ? holder.cast() : LazyOptional.empty();
             }
         };
+    }
+
+    /**
+     * Creates a stack of the apparatus with the given capacity variant,
+     * regardless of whether it is registered as glassware or as a block item.
+     */
+    public static ItemStack makeStack(String apparatusId, int capacity)
+    {
+        Item item = com.chemical.ChemicalRegistries.apparatusItem(apparatusId);
+        if (item == null)
+            throw new IllegalStateException("apparatus not registered: " + apparatusId);
+        var type = com.chemical.apparatus.ApparatusRegistry.getOrThrow(apparatusId);
+        ItemStack stack = new ItemStack(item);
+        stack.getOrCreateTag();
+        CompoundTag container = new CompoundTag();
+        container.putInt("capacity", capacity);
+        container.putDouble("temperature", 20.0);
+        container.putBoolean("sealed", type.hasFlag("SEALED"));
+        stack.getTag().put("container", container);
+        return stack;
     }
 
     public static void writeShareTag(ItemStack stack, CompoundTag tag)

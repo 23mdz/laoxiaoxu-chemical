@@ -4,6 +4,7 @@ import com.chemical.block.VesselBlock;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
+import com.chemical.reaction.VesselReactionHost;
 import com.chemical.ChemicalRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,43 +15,39 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-import net.minecraftforge.common.util.INBTSerializable;
-
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Vessel block entity: holds the chemical container, tracks temperature
- * (heated when a heating mantle is below, stir when a stirrer is below) and
- * runs the {@link ReactionEngine}.
+ * A placed piece of apparatus: stores its {@link SimpleChemicalContainer},
+ * mounted attachments, temperature and runs the {@link ReactionEngine}.
+ *
+ * <p>Temperature converges towards 250 C when a heat source is present
+ * (heating mantle below, a lit alcohol lamp below, or the vessel itself
+ * acting as a lit alcohol lamp) and cools back to 20 C otherwise. An
+ * alcohol-lamp vessel burns ethanol as fuel while lit.</p>
  */
 public class VesselBlockEntity extends BlockEntity
 {
+    public static final double ROOM_TEMPERATURE = 20.0;
+    public static final double HEATING_TEMPERATURE = 250.0;
+
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
-    private final ReactionEngine engine = new ReactionEngine(new Host());
+    private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
     private final List<String> attachments = new ArrayList<>();
     private String apparatusId = "";
     private int tickCounter;
-    private boolean lampHeated;
-
-    public boolean isLampHeated()
-    {
-        return lampHeated;
-    }
-
-    public void setLampHeated(boolean lampHeated)
-    {
-        this.lampHeated = lampHeated;
-        setChanged();
-    }
+    private boolean lampLit;
 
     public VesselBlockEntity(BlockPos pos, BlockState state)
     {
         super(ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(), pos, state);
         container.setSealed(false);
     }
+
+    // ------------------------------------------------------------- access ----
 
     public IChemicalContainer getContainer()
     {
@@ -61,6 +58,38 @@ public class VesselBlockEntity extends BlockEntity
     {
         return engine;
     }
+
+    public com.chemical.apparatus.ApparatusType getVesselType()
+    {
+        String id = apparatusId;
+        if (id.isEmpty())
+            id = getBlockState().getBlock().getDescriptionId().replace("block.chemical.", "");
+        return com.chemical.apparatus.ApparatusRegistry.get(id).orElse(null);
+    }
+
+    public boolean isAlcoholLamp()
+    {
+        return "alcohol_lamp".equals(apparatusId);
+    }
+
+    public boolean isLampHeated()
+    {
+        return lampLit;
+    }
+
+    public void setLampHeated(boolean lampLit)
+    {
+        this.lampLit = lampLit;
+        setChanged();
+    }
+
+    /** The alcohol lamp burns ethanol as fuel. */
+    public boolean hasFuel()
+    {
+        return container.getMass("ethanol") > 0;
+    }
+
+    // --------------------------------------------------------- attachments ----
 
     /** Number of necks this vessel can fit with attachments (multi-neck flask = 3). */
     public int ports()
@@ -75,16 +104,17 @@ public class VesselBlockEntity extends BlockEntity
         return attachments;
     }
 
-    public void addAttachment(String apparatusId)
+    public void addAttachment(String attachmentId)
     {
-        attachments.add(apparatusId);
-        if (com.chemical.apparatus.ApparatusRegistry.get(apparatusId)
+        attachments.add(attachmentId);
+        if (com.chemical.apparatus.ApparatusRegistry.get(attachmentId)
                 .map(t -> t.hasFlag("SEALED")).orElse(false))
             container.setSealed(true);
         setChanged();
     }
 
     /** Removes and returns the last attachment, or null. */
+    @Nullable
     public String detachLast()
     {
         if (attachments.isEmpty()) return null;
@@ -96,103 +126,74 @@ public class VesselBlockEntity extends BlockEntity
         return id;
     }
 
+    // ----------------------------------------------------------------- tick ----
+
     public static void tick(Level level, BlockPos pos, BlockState state, VesselBlockEntity be)
     {
         if (level.isClientSide) return;
         be.tickCounter++;
-
-        // heating from a mantle below, or a placed alcohol lamp
-        boolean heated = level.getBlockState(pos.below()).getBlock() instanceof com.chemical.block.HeatingMantleBlock
-                || be.lampHeated;
-        boolean stirred = level.getBlockState(pos.below()).getBlock() instanceof com.chemical.block.MagneticStirrerBlock;
-        double target = heated ? 250.0 : 20.0;
-        double temp = be.container.getTemperature();
-        double newTemp = temp + (target - temp) * 0.05;
-        be.container.setTemperature(Math.abs(newTemp - target) < 0.5 ? target : newTemp);
-
+        be.updateTemperature();
+        if (be.isAlcoholLamp() && be.lampLit)
+            be.burnFuel();
         if (be.tickCounter % 10 == 0)
-        {
-            Optional<com.chemical.reaction.Reaction> finished = be.engine.tick();
-            if (finished.isPresent())
-            {
-                level.addParticle(ParticleTypes.HAPPY_VILLAGER,
-                        pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 0, 0.2, 0);
-                be.setChanged();
-            }
-            if (heated && !be.container.isEmpty() && be.tickCounter % 30 == 0)
-            {
-                // gentle bubbling while heating
-                level.addParticle(ParticleTypes.BUBBLE,
-                        pos.getX() + 0.3 + level.random.nextDouble() * 0.4,
-                        pos.getY() + 0.6,
-                        pos.getZ() + 0.3 + level.random.nextDouble() * 0.4,
-                        0, 0.05, 0);
-            }
-        }
+            be.runReactionTick(level);
     }
 
-    /** The vessel's environment for the reaction engine. */
-    private final class Host implements ReactionEngine.Host
+    /** Drives the temperature towards the current heat target. */
+    private void updateTemperature()
     {
-        @Override
-        public IChemicalContainer getContainer()
-        {
-            return container;
-        }
-
-        @Override
-        public Level getLevel()
-        {
-            return VesselBlockEntity.this.level;
-        }
-
-        @Override
-        public BlockPos getBlockPos()
-        {
-            return worldPosition;
-        }
-
-        @Override
-        public boolean supports(String flag)
-        {
-            BlockState below = getLevel() == null ? null : getLevel().getBlockState(worldPosition.below());
-            if (flag.equals("HEATER") && ((below != null && below.getBlock() instanceof com.chemical.block.HeatingMantleBlock)
-                    || VesselBlockEntity.this.lampHeated))
-                return true;
-            if (flag.equals("STIRRER") && below != null && below.getBlock() instanceof com.chemical.block.MagneticStirrerBlock)
-                return true;
-            var type = getVesselType();
-            if (type != null && type.hasFlag(flag)) return true;
-            // attachments provide their flags, e.g. condenser -> CONDENSES
-            for (String att : attachments)
-                if (com.chemical.apparatus.ApparatusRegistry.get(att).map(a -> a.hasFlag(flag)).orElse(false))
-                    return true;
-            return false;
-        }
-
-        @Override
-        public boolean isHeated()
-        {
-            return container.getTemperature() > 60;
-        }
-
-        @Override
-        public boolean isStirring()
-        {
-            return getLevel() != null
-                    && getLevel().getBlockState(worldPosition.below()).getBlock() instanceof com.chemical.block.MagneticStirrerBlock;
-        }
+        boolean heated = hasHeatSource();
+        double target = heated ? HEATING_TEMPERATURE : ROOM_TEMPERATURE;
+        double temp = container.getTemperature();
+        double next = temp + (target - temp) * 0.05;
+        container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
     }
 
-    public com.chemical.apparatus.ApparatusType getVesselType()
+    /** Mantle below, lit alcohol lamp below, or self as a lit lamp. */
+    private boolean hasHeatSource()
     {
-        String id = apparatusId;
-        if (id.isEmpty())
-            id = getBlockState().getBlock().getDescriptionId().replace("block.chemical.", "");
-        return com.chemical.apparatus.ApparatusRegistry.get(id).orElse(null);
+        if (level == null) return false;
+        if (level.getBlockState(worldPosition.below()).getBlock() instanceof com.chemical.block.HeatingMantleBlock)
+            return true;
+        if (level.getBlockEntity(worldPosition.below()) instanceof VesselBlockEntity below)
+            return below.isAlcoholLamp() && below.lampLit && below.hasFuel();
+        return lampLit;
     }
 
-    /** Called on placement from the item NBT (capacity etc.). */
+    /** Consumes ethanol while the lamp burns (about 6 minutes per 100 mL). */
+    private void burnFuel()
+    {
+        container.extract("ethanol", 0.02);
+        if (level != null && tickCounter % 20 == 0)
+            level.addParticle(ParticleTypes.FLAME,
+                    worldPosition.getX() + 0.5, worldPosition.getY() + 0.9, worldPosition.getZ() + 0.5,
+                    0, 0.02, 0);
+        setChanged();
+    }
+
+    private void runReactionTick(Level level)
+    {
+        Optional<com.chemical.reaction.Reaction> finished = engine.tick();
+        if (finished.isPresent())
+        {
+            level.addParticle(ParticleTypes.HAPPY_VILLAGER,
+                    worldPosition.getX() + 0.5, worldPosition.getY() + 1.2, worldPosition.getZ() + 0.5, 0, 0.2, 0);
+            setChanged();
+        }
+        if (container.getTemperature() > 60 && !container.isEmpty() && tickCounter % 30 == 0)
+        {
+            // gentle bubbling while heating
+            level.addParticle(ParticleTypes.BUBBLE,
+                    worldPosition.getX() + 0.3 + level.random.nextDouble() * 0.4,
+                    worldPosition.getY() + 0.6,
+                    worldPosition.getZ() + 0.3 + level.random.nextDouble() * 0.4,
+                    0, 0.05, 0);
+        }
+    }
+
+    // ----------------------------------------------------------- placement ----
+
+    /** Called on placement: adopts the item's capacity, contents and attachments. */
     public void loadFromItem(ItemStack stack)
     {
         if (stack.getItem() instanceof com.chemical.item.VesselItem vi)
@@ -202,18 +203,7 @@ public class VesselBlockEntity extends BlockEntity
         {
             container.deserializeNBT(c);
             if (level != null && !level.isClientSide)
-            {
-                int cap = container.getCapacity();
-                var type = getVesselType();
-                int size = 3;
-                if (type != null)
-                {
-                    var caps = type.allCapacities();
-                    int idx = caps.indexOf(cap);
-                    if (idx >= 0) size = Math.min(5, idx + 1);
-                }
-                level.setBlock(worldPosition, getBlockState().setValue(VesselBlock.SIZE, size), 3);
-            }
+                level.setBlock(worldPosition, getBlockState().setValue(VesselBlock.SIZE, sizeFor(container.getCapacity())), 3);
         }
         CompoundTag whole = stack.getTag();
         attachments.clear();
@@ -224,6 +214,15 @@ public class VesselBlockEntity extends BlockEntity
         }
     }
 
+    /** Capacity -> SIZE blockstate (1..5), so bigger variants look bigger. */
+    public int sizeFor(int capacity)
+    {
+        var type = getVesselType();
+        if (type == null) return 3;
+        int idx = type.allCapacities().indexOf(capacity);
+        return idx >= 0 ? Math.min(5, idx + 1) : 3;
+    }
+
     public void saveToItem(ItemStack stack)
     {
         stack.getOrCreateTag().put("container", container.serializeNBT());
@@ -232,10 +231,7 @@ public class VesselBlockEntity extends BlockEntity
         stack.getTag().put("attachments", list);
     }
 
-    public void spillToWorld()
-    {
-        // dropping the raw block returns contents via getCloneItemStack; nothing extra needed
-    }
+    // -------------------------------------------------------------- persist ----
 
     @Override
     public void load(CompoundTag tag)
@@ -243,13 +239,13 @@ public class VesselBlockEntity extends BlockEntity
         super.load(tag);
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
+        if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
         attachments.clear();
         if (tag.contains("attachments"))
         {
             net.minecraft.nbt.ListTag list = tag.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) attachments.add(list.getString(i));
         }
-        if (tag.contains("lampHeated")) lampHeated = tag.getBoolean("lampHeated");
     }
 
     @Override
@@ -258,10 +254,10 @@ public class VesselBlockEntity extends BlockEntity
         super.saveAdditional(tag);
         tag.put("container", container.serializeNBT());
         tag.putString("apparatus", apparatusId);
+        tag.putBoolean("lampLit", lampLit);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
-        tag.putBoolean("lampHeated", lampHeated);
     }
 
     @Override

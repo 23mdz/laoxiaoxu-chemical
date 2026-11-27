@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "size=1": {
+      "model": "chemical:block/test_tube_s1"
+    },
+    "size=2": {
+      "model": "chemical:block/test_tube_s2"
+    },
+    "size=3": {
+      "model": "chemical:block/test_tube_s3"
+    },
+    "size=4": {
+      "model": "chemical:block/test_tube_s4"
+    },
+    "size=5": {
+      "model": "chemical:block/test_tube_s5"
+    }
+  }
+}

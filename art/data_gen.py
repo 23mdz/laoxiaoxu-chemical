@@ -304,7 +304,14 @@ def write_substances() -> None:
 
 def write_apparatus() -> None:
     out = []
+    # Create-style rule: anything that can hold chemicals is placeable on the
+    # ground. Attachments, machines and pipes keep their dedicated handling.
+    MACHINE_FLAGS = ("PLACEABLE", "ATTACH", "MANTLE", "STIRRER", "PUMP", "PIPE")
+    DEVICES = {"balance", "mortar", "watch_glass", "petri_dish"}
     for (aid, en, zh, shape, cap, caps, flags, color, prompt) in APPARATUS:
+        flags = list(flags)
+        if aid in DEVICES or (cap > 0 and not any(f in flags for f in MACHINE_FLAGS)):
+            flags.append("PLACEABLE")
         out.append({
             "id": aid, "name_en": en, "name_zh": zh, "shape": shape,
             "capacity": cap, "capacities": caps, "flags": flags,

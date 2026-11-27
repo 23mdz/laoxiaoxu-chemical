@@ -78,7 +78,7 @@ public class FormulaBlock extends Block
             return;
         }
 
-        ItemStack bottle = GlasswareItem.createStack("reagent_bottle", 500);
+        ItemStack bottle = com.chemical.util.ContainerItemBehavior.makeStack("reagent_bottle", 500);
         var cap = bottle.getCapability(com.chemical.container.ChemicalContainerCapability.CAPABILITY).orElse(null);
         if (cap == null)
         {
