@@ -1,0 +1,139 @@
+{
+  "reactions": [
+    {
+      "id": "water_electrolysis",
+      "name_en": "Electrolysis of Water",
+      "name_zh": "电解水",
+      "inputs": [
+        {
+          "id": "water",
+          "grams": 36.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "ELECTROLYSES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "hydrogen",
+          "grams": 4.0,
+          "purity": 1.0
+        },
+        {
+          "id": "oxygen",
+          "grams": 32.0,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "copper_sulfate_electrolysis",
+      "name_en": "Electrolysis of Copper Sulfate",
+      "name_zh": "电解硫酸铜溶液",
+      "inputs": [
+        {
+          "id": "copper_sulfate",
+          "grams": 319.2
+        },
+        {
+          "id": "water",
+          "grams": 36.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "ELECTROLYSES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "copper",
+          "grams": 127.1,
+          "purity": 0.95
+        },
+        {
+          "id": "oxygen",
+          "grams": 32.0,
+          "purity": 1.0
+        },
+        {
+          "id": "sulfuric_acid",
+          "grams": 196.2,
+          "purity": 0.5
+        }
+      ]
+    },
+    {
+      "id": "molten_salt_electrolysis",
+      "name_en": "Electrolysis of Molten Salt",
+      "name_zh": "电解熔融盐",
+      "inputs": [
+        {
+          "id": "sodium_chloride",
+          "grams": 117.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "ELECTROLYSES"
+      ],
+      "min_temperature": 800,
+      "requires_heat": true,
+      "duration_ticks": 800,
+      "outputs": [
+        {
+          "id": "sodium",
+          "grams": 46.0,
+          "purity": 0.9
+        },
+        {
+          "id": "chlorine",
+          "grams": 71.0,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "brine_electrolysis",
+      "name_en": "Electrolysis of Brine",
+      "name_zh": "电解食盐水",
+      "inputs": [
+        {
+          "id": "sodium_chloride",
+          "grams": 117.0
+        },
+        {
+          "id": "water",
+          "grams": 36.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "ELECTROLYSES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "sodium_hydroxide",
+          "grams": 80.0,
+          "purity": 0.9
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2.0,
+          "purity": 1.0
+        },
+        {
+          "id": "chlorine",
+          "grams": 71.0,
+          "purity": 1.0
+        }
+      ]
+    }
+  ]
+}

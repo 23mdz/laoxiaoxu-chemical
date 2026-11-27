@@ -373,6 +373,10 @@ APPARATUS = [
      "magnetic stirring hotplate"),
     ("pump", "Pump", "充入抽出泵", "pump", 0, [], ["PUMP"], "#9aa3ad",
      "laboratory vacuum pump"),
+
+    ("electrolysis_cell", "Electrolysis Cell", "\u7535\u89e3\u69fd", "electrolysis_cell", 1000,
+     [1000, 5000, 10000, 50000, 100000], ["REACTOR", "MIXES", "ELECTROLYSES", "PLACEABLE"], "#cfe9f5",
+     "glass electrolysis cell with two electrode plates"),
 ]
 
 

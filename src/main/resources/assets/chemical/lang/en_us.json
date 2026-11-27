@@ -427,5 +427,17 @@
   "chemical.substance.iron_sulfate": "Iron(II) Sulfate",
   "chemical.substance.caesium": "Caesium",
   "chemical.substance.nickel": "Nickel",
-  "chemical.substance.lead": "Lead"
+  "chemical.substance.lead": "Lead",
+  "item.chemical.electrolysis_cell": "Electrolysis Cell",
+  "block.chemical.electrolysis_cell": "Electrolysis Cell",
+  "chemical.msg.indicator_colour": "%s turns %s",
+  "chemical.indicator.colorless": "colourless",
+  "chemical.indicator.pink": "pink",
+  "chemical.indicator.red": "red",
+  "chemical.indicator.yellow": "yellow",
+  "chemical.indicator.blue": "blue",
+  "chemical.indicator.orange": "orange",
+  "chemical.indicator.purple": "purple",
+  "chemical.indicator.violet": "violet",
+  "chemical.indicator.green": "green"
 }

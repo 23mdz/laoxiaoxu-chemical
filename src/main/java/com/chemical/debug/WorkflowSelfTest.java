@@ -43,6 +43,7 @@ public final class WorkflowSelfTest
         experimentSalicylicAcid();
         experimentGasCollection();
         experimentTitration();
+        experimentElectrolysis();
         experimentPurification();
         ChemicalMod.LOGGER.info("=== walkthroughs done, {} failure(s) ===", FAILURES);
         return FAILURES;
@@ -245,7 +246,32 @@ public final class WorkflowSelfTest
         return false;
     }
 
-    /** 10. 过滤 / 萃取 / 重结晶 / 蒸发 */
+    /** 10. 电解水 + 指示剂判读 */
+    private static void experimentElectrolysis()
+    {
+        var cell = new SimpleChemicalContainer(400000);
+        var host = new StubHost(cell, Set.of("REACTOR", "MIXES", "ELECTROLYSES"));
+        host.container.setSealed(true);
+        var engine = host.engine();
+        cell.insert("water", 36.0);
+        host.run(engine, 600);
+        check("electrolysis of water gives hydrogen (" + String.format("%.0f", cell.getMass("hydrogen")) + " g)",
+                cell.getMass("hydrogen") > 3);
+        check("electrolysis of water gives oxygen (" + String.format("%.0f", cell.getMass("oxygen")) + " g)",
+                cell.getMass("oxygen") > 25);
+
+        var acid = new SimpleChemicalContainer(500);
+        acid.insert("hydrochloric_acid", 10.0);
+        var base = new SimpleChemicalContainer(500);
+        base.insert("sodium_hydroxide", 10.0);
+        var litmus = com.chemical.chemistry.Indicators.get("litmus_paper");
+        check("litmus: acid turns red", litmus.isPresent() && "red".equals(
+                com.chemical.chemistry.Indicators.colourOf(litmus.get(), acid)));
+        check("litmus: base turns blue", litmus.isPresent() && "blue".equals(
+                com.chemical.chemistry.Indicators.colourOf(litmus.get(), base)));
+    }
+
+    /** 11. 过滤 / 萃取 / 重结晶 / 蒸发 */
     private static void experimentPurification()
     {
         // filtration

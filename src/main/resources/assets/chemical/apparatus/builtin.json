@@ -1661,5 +1661,27 @@
     ],
     "color": "#9aa3ad",
     "prompt": "laboratory vacuum pump"
+  },
+  {
+    "id": "electrolysis_cell",
+    "name_en": "Electrolysis Cell",
+    "name_zh": "电解槽",
+    "shape": "electrolysis_cell",
+    "capacity": 1000,
+    "capacities": [
+      1000,
+      5000,
+      10000,
+      50000,
+      100000
+    ],
+    "flags": [
+      "REACTOR",
+      "MIXES",
+      "ELECTROLYSES",
+      "PLACEABLE"
+    ],
+    "color": "#cfe9f5",
+    "prompt": "glass electrolysis cell with two electrode plates"
   }
 ]

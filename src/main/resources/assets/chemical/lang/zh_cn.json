@@ -427,5 +427,17 @@
   "chemical.substance.iron_sulfate": "硫酸亚铁",
   "chemical.substance.caesium": "铯",
   "chemical.substance.nickel": "镍",
-  "chemical.substance.lead": "铅"
+  "chemical.substance.lead": "铅",
+  "item.chemical.electrolysis_cell": "电解槽",
+  "block.chemical.electrolysis_cell": "电解槽",
+  "chemical.msg.indicator_colour": "%s 变色：%s",
+  "chemical.indicator.colorless": "无色",
+  "chemical.indicator.pink": "粉红",
+  "chemical.indicator.red": "红色",
+  "chemical.indicator.yellow": "黄色",
+  "chemical.indicator.blue": "蓝色",
+  "chemical.indicator.orange": "橙色",
+  "chemical.indicator.purple": "紫色",
+  "chemical.indicator.violet": "紫罗兰色",
+  "chemical.indicator.green": "绿色"
 }

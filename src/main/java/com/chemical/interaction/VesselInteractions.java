@@ -128,6 +128,17 @@ public final class VesselInteractions
     {
         if (!(held.getItem() instanceof GlasswareItem glass) || !isIndicator(held))
             return null;
+        var indicator = com.chemical.chemistry.Indicators.get(glass.getApparatusId());
+        if (indicator.isPresent())
+        {
+            String colour = com.chemical.chemistry.Indicators.colourOf(indicator.get(), vessel.getContainer());
+            player.displayClientMessage(Component.translatable("chemical.msg.indicator_colour",
+                            Component.translatable("item.chemical." + glass.getApparatusId()),
+                            Component.translatable("chemical.indicator." + colour)),
+                    false);
+            level.playSound(null, vessel.getBlockPos(), SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.5f, 1.6f);
+            return InteractionResult.SUCCESS;
+        }
         pHResult ph = estimatePh(vessel.getContainer());
         player.displayClientMessage(Component.translatable("chemical.msg.indicator",
                         Component.translatable("item.chemical." + glass.getApparatusId()),

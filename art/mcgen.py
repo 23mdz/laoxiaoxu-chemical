@@ -680,6 +680,30 @@ def shape_strip(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
     d.line(box(4, 7, 10, 7), fill=rgba(OUTLINE))
 
 
+def shape_electrolysis_cell(d: ImageDraw.ImageDraw, size: int, s: dict) -> None:
+    """Glass tank with two electrode plates and electrolyte."""
+    color = s["color"]
+    x0, y0, x1, y1 = 2, 2, size - 3, size - 3
+    d.rectangle([x0, y0, x1, y1], fill=rgba(color, 70), outline=rgba(OUTLINE))
+    wall = max(2, size // 10)
+    d.rectangle([x0, y0, x0 + wall, y1], fill=rgba(darken(color, 0.25), 140), outline=rgba(OUTLINE))
+    d.rectangle([x1 - wall, y0, x1, y1], fill=rgba(darken(color, 0.25), 140), outline=rgba(OUTLINE))
+    # electrolyte
+    surface = size // 2 + 1
+    d.rectangle([x0 + wall + 1, surface, x1 - wall - 1, y1 - 1], fill=rgba(lighten(color, 0.35)))
+    # graphite cathode and copper anode plates
+    plate_w = max(2, size // 14)
+    plate_h = max(4, surface - y0 - 1)
+    d.rectangle([x0 + size // 3, y0 + 1, x0 + size // 3 + plate_w, y0 + 1 + plate_h], fill=rgba("#46464b"))
+    d.rectangle([x1 - size // 3, y0 + 1, x1 - size // 3 + plate_w, y0 + 1 + plate_h], fill=rgba("#c67846"))
+    # bubbles around the electrodes
+    for (bx, by) in ((x0 + size // 3 + plate_w + 1, surface + 2),
+                     (x0 + size // 3 + plate_w + 2, surface + 4),
+                     (x1 - size // 3 - 1, surface + 2), (x1 - size // 3 - 2, surface + 4)):
+        if x0 < bx < x1 and y0 < by < y1:
+            d.point((bx, by), fill=rgba("#ffffff"))
+
+
 SHAPES = {
     "bottle": shape_bottle,
     "tube": shape_tube,
@@ -718,6 +742,7 @@ SHAPES = {
     "watch_glass": shape_watch_glass,
     "evap_dish": shape_evap_dish,
     "gas_bottle": shape_gas_bottle,
+    "electrolysis_cell": shape_electrolysis_cell,
     "retort": shape_retort,
     "wash_bottle": shape_wash_bottle,
     "desiccator": shape_desiccator,

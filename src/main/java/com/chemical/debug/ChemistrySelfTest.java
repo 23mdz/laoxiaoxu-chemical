@@ -48,8 +48,70 @@ public final class ChemistrySelfTest
         roundSevenReactions();
         roundTenReactions();
         metalActivity();
+        electrolysisAndIndicators();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 电解（需电极槽）与酸碱指示剂显色 */
+    private static void electrolysisAndIndicators()
+    {
+        // water electrolysis needs an ELECTROLYSES vessel
+        var c = new SimpleChemicalContainer(400000);
+        var host = new StubHost(c, Set.of("REACTOR", "ELECTROLYSES"));
+        host.container.setSealed(true);
+        var engine = engine(host);
+        c.insert("water", 36.0);
+        engine.tick();
+        check("water electrolysis matches in an electrolysis cell",
+                "water_electrolysis".equals(engine.getActiveReaction()));
+        for (int i = 0; i < 550; i++) engine.tick();
+        check("electrolysis gives hydrogen and oxygen",
+                c.getMass("hydrogen") > 3 && c.getMass("oxygen") > 25);
+
+        // without the cell flag nothing happens
+        var c2 = new SimpleChemicalContainer(400000);
+        var host2 = new StubHost(c2, Set.of("REACTOR"));
+        var engine2 = engine(host2);
+        c2.insert("water", 36.0);
+        engine2.tick();
+        check("plain reactor does not electrolyse water", engine2.getActiveReaction() == null);
+
+        // molten salt electrolysis needs 800 C
+        var c3 = new SimpleChemicalContainer(400000);
+        var host3 = new StubHost(c3, Set.of("REACTOR", "ELECTROLYSES"));
+        c3.setSealed(true);
+        var engine3 = engine(host3);
+        c3.insert("sodium_chloride", 117.0);
+        c3.setTemperature(900);
+        engine3.tick();
+        check("molten salt electrolysis matches",
+                "molten_salt_electrolysis".equals(engine3.getActiveReaction()));
+
+        // indicators: phenolphthalein is colourless in acid, pink in base
+        var acid = new SimpleChemicalContainer(500);
+        acid.insert("hydrochloric_acid", 10);
+        var base = new SimpleChemicalContainer(500);
+        base.insert("sodium_hydroxide", 10);
+        var neutral = new SimpleChemicalContainer(500);
+        neutral.insert("water", 100);
+        var ph = com.chemical.chemistry.Indicators.get("phenolphthalein");
+        check("indicator data loaded", ph.isPresent());
+        if (ph.isPresent())
+        {
+            check("phenolphthalein: acid stays colourless",
+                    "colorless".equals(com.chemical.chemistry.Indicators.colourOf(ph.get(), acid)));
+            check("phenolphthalein: base turns pink",
+                    "pink".equals(com.chemical.chemistry.Indicators.colourOf(ph.get(), base)));
+            check("phenolphthalein: neutral is colourless",
+                    "colorless".equals(com.chemical.chemistry.Indicators.colourOf(ph.get(), neutral)));
+        }
+        var mo = com.chemical.chemistry.Indicators.get("methyl_orange");
+        check("methyl orange: acid turns red", mo.isPresent() && "red".equals(
+                com.chemical.chemistry.Indicators.colourOf(mo.get(), acid)));
+        var litmus = com.chemical.chemistry.Indicators.get("litmus_paper");
+        check("litmus: base turns blue", litmus.isPresent() && "blue".equals(
+                com.chemical.chemistry.Indicators.colourOf(litmus.get(), base)));
     }
 
     /** 金属活动性：活泼金属置换不活泼金属，反过来不反应 */
@@ -183,7 +245,7 @@ public final class ChemistrySelfTest
 
         // contact process: SO2 -> SO3 -> H2SO4
         var c2 = new SimpleChemicalContainer(400000);
-        var host2 = new StubHost(c2, Set.of("REACTOR"));
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
         var engine2 = engine(host2);
         c2.setTemperature(450);
         c2.insert("sulfur_dioxide", 64.1);

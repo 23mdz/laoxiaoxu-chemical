@@ -1,5 +1,12 @@
 # Chemical Changelog
 
+## 1.8.0 (round 12)
+
+- Electrolysis cell apparatus (new item + texture): water / copper sulfate / molten salt / brine electrolysis
+- Vessel flag requirements are now enforced strictly (all flags must be present) - an electrolysis cell cannot be replaced by a beaker
+- Data-driven acid-base indicators (phenolphthalein, methyl orange, litmus, universal) with real transition points and colour feedback
+- 164 substances / 104 reactions / 98 apparatus, self-test 101 checks + 23 walkthroughs
+
 ## 1.7.0 (round 11)
 
 - Data audit now enforces atom conservation: every stoichiometric reaction is checked element by element (0 warnings at release)

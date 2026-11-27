@@ -565,7 +565,10 @@ public class ReactionEngine
                 .passivatingAcid(container, container.getTemperature());
         for (Reaction r : ReactionRegistry.all())
         {
-            boolean vesselOk = r.vesselFlags().isEmpty() || r.vesselFlags().stream().anyMatch(host::supports);
+            // every required vessel flag must be present (a reaction that needs an
+            // electrolysis cell will not run in a plain beaker)
+            boolean vesselOk = r.vesselFlags().isEmpty()
+                    || r.vesselFlags().stream().allMatch(host::supports);
             if (!vesselOk) continue;
             if (container.getTemperature() < r.minTemperature()) continue;
             if (container.getTemperature() > r.maxTemperature()) continue;

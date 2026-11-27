@@ -2,9 +2,9 @@
 
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
-- ~97 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...); every container is placeable
+- ~98 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable
 - 164 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 100 realistic reactions/operations gated by assay (purity) and temperature: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, metal displacement, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 104 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, metal displacement, electrolysis, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Exothermic reactions release heat (slaking lime, sodium + water, neutralisation, combustion)
 - Every stoichiometric reaction conserves its elements - enforced by the data audit
 - Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
