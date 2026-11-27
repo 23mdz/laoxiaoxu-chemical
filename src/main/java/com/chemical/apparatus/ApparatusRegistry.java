@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -48,6 +49,24 @@ public final class ApparatusRegistry
     public static ApparatusType getOrThrow(String id)
     {
         return get(id).orElseThrow(() -> new IllegalArgumentException("unknown apparatus: " + id));
+    }
+
+    private static final Set<String> WARNED_UNKNOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Legacy / data-pack-removed apparatus ids inside item NBT resolve to a
+     * plain beaker so tooltips and item rendering never throw.
+     */
+    public static ApparatusType getOrFallback(String id)
+    {
+        ApparatusType known = TYPES.get(id);
+        if (known != null) return known;
+        if (WARNED_UNKNOWN.add(id))
+            com.chemical.ChemicalMod.LOGGER.warn("Unknown apparatus '{}' in item data - using a fallback", id);
+        ApparatusType beaker = TYPES.get("beaker");
+        if (beaker != null) return beaker;
+        return TYPES.values().stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("no apparatus registered"));
     }
 
     public static Collection<ApparatusType> all()

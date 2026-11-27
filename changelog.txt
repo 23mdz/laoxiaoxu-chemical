@@ -1,5 +1,14 @@
 # Chemical Changelog
 
+## 1.1.2 (crash hotfix)
+
+- Fixed client crash "Rendering screen / unknown substance: generated_kho3" (creative inventory tooltip):
+  - Formula Dispenser guesses are now registered as real substances and persisted to config/chemical/substances/generated.json
+  - Item tooltips, item apparatus lookup and reaction content scans can no longer throw on unknown ids (placeholder substance / fallback apparatus)
+  - 1.1.1 only hardened container/rendering paths; the tooltip path had been missed (ContainerItemBehavior line 272)
+- Placeholder substances in tooltips show their raw id instead of a missing translation key
+- 5 new regression checks (tooltip with unknown id, guessed formula registration)
+
 ## 1.1.1 (hotfix)
 
 - Crash tolerance: unknown / legacy substance ids in saved NBT no longer throw (placeholder substance, warning once), so worlds created with older jars or data packs keep loading

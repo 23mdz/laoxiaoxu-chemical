@@ -104,7 +104,7 @@ public final class SubstanceManager
         {
             var comp = FormulaParser.parse(cleaned);
             SubstanceState state = FormulaParser.guessState(cleaned, comp);
-            return new Substance(
+            Substance guessed = new Substance(
                     "generated_" + cleaned.toLowerCase().replaceAll("[^a-z0-9]", "_"),
                     cleaned,
                     cleaned,
@@ -117,7 +117,62 @@ public final class SubstanceManager
                     state == SubstanceState.GAS ? -100 : 100,
                     Set.of("auto")
             );
+            // a guessed substance must exist in the registry, otherwise item NBT
+            // would reference an unknown id and every later lookup would throw
+            if (!BY_ID.containsKey(guessed.id()))
+            {
+                register(guessed);
+                persistGuessed(guessed);
+            }
+            return guessed;
         });
+    }
+
+    /** Best-effort persistence of dispenser guesses so they survive a restart. */
+    private static void persistGuessed(Substance s)
+    {
+        try
+        {
+            Path dir = FMLPaths.CONFIGDIR.get().resolve("chemical").resolve("substances");
+            Files.createDirectories(dir);
+            Path file = dir.resolve("generated.json");
+            var root = new JsonObject();
+            var arr = new JsonArray();
+            if (Files.isRegularFile(file))
+            {
+                var existing = JsonParser.parseString(Files.readString(file));
+                if (existing.isJsonArray()) arr = existing.getAsJsonArray();
+                else if (existing.isJsonObject() && existing.getAsJsonObject().has("substances"))
+                    arr = existing.getAsJsonObject().getAsJsonArray("substances");
+            }
+            for (JsonElement el : arr)
+            {
+                if (el.isJsonObject() && s.id().equals(el.getAsJsonObject().get("id").getAsString()))
+                    return; // already stored
+            }
+            var o = new JsonObject();
+            o.addProperty("id", s.id());
+            o.addProperty("formula", s.formula());
+            o.addProperty("name_en", s.nameEn());
+            o.addProperty("name_zh", s.nameZh());
+            o.addProperty("state", s.state().name().toLowerCase());
+            o.addProperty("color", String.format("#%06X", s.color() & 0xFFFFFF));
+            o.addProperty("density", s.density());
+            o.addProperty("molar_mass", s.molarMass());
+            o.addProperty("melting_c", s.meltingC());
+            o.addProperty("boiling_c", s.boilingC());
+            var flags = new JsonArray();
+            s.flags().forEach(flags::add);
+            o.add("flags", flags);
+            arr.add(o);
+            root.add("substances", arr);
+            Files.writeString(file, root.toString());
+            ChemicalMod.LOGGER.info("Stored guessed substance '{}' in {}", s.id(), file);
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.warn("Could not persist guessed substance '{}'", s.id(), e);
+        }
     }
 
     public static String normalizeFormula(String f)

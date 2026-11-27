@@ -221,7 +221,7 @@ public final class ContainerItemBehavior
         Item item = com.chemical.ChemicalRegistries.apparatusItem(apparatusId);
         if (item == null)
             throw new IllegalStateException("apparatus not registered: " + apparatusId);
-        var type = com.chemical.apparatus.ApparatusRegistry.getOrThrow(apparatusId);
+        var type = com.chemical.apparatus.ApparatusRegistry.getOrFallback(apparatusId);
         ItemStack stack = new ItemStack(item);
         stack.getOrCreateTag();
         CompoundTag container = new CompoundTag();
@@ -269,12 +269,16 @@ public final class ContainerItemBehavior
         }
         for (Map.Entry<String, Double> e : cont.getContents().entrySet())
         {
-            Substance s = SubstanceManager.getOrThrow(e.getKey());
+            Substance s = SubstanceManager.getOrFallback(e.getKey());
             String vol = String.format("%.1f", cont.getVolume(e.getKey()));
             ChatFormatting color = s.state() == SubstanceState.GAS ? ChatFormatting.AQUA
                     : s.state() == SubstanceState.LIQUID ? ChatFormatting.BLUE : ChatFormatting.WHITE;
+            // placeholders (legacy / removed data) show their raw id instead of a missing key
+            Component name = s.hasFlag("placeholder")
+                    ? Component.literal(e.getKey().replace('_', ' '))
+                    : Component.translatable("chemical.substance." + s.id());
             tooltip.add(Component.translatable("chemical.tooltip.content",
-                            Component.translatable("chemical.substance." + s.id()),
+                            name,
                             Component.translatable("chemical.state." + s.state().name().toLowerCase()),
                             vol)
                     .withStyle(color));

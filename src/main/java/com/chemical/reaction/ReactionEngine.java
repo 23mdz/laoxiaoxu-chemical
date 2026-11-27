@@ -436,10 +436,10 @@ public class ReactionEngine
         if (neighbor == null || neighbor.getFreeVolume() <= 1e-6) return false;
 
         boolean hasSolid = container.getContents().keySet().stream()
-                .map(SubstanceManager::getOrThrow)
+                .map(SubstanceManager::getOrFallback)
                 .anyMatch(s -> s.state() == SubstanceState.SOLID);
         boolean hasLiquid = container.getContents().keySet().stream()
-                .map(SubstanceManager::getOrThrow)
+                .map(SubstanceManager::getOrFallback)
                 .anyMatch(s -> s.state() == SubstanceState.LIQUID);
         if (!hasSolid || !hasLiquid) return false;
 
@@ -456,7 +456,7 @@ public class ReactionEngine
 
         boolean hasExtractable = container.getContents().keySet().stream()
                 .filter(id -> !"water".equals(id))
-                .map(SubstanceManager::getOrThrow)
+                .map(SubstanceManager::getOrFallback)
                 .anyMatch(s -> s.state() == SubstanceState.LIQUID);
         boolean hasWater = container.getContents().containsKey("water");
         if (!hasExtractable || !hasWater) return false;
@@ -630,10 +630,10 @@ public class ReactionEngine
             if ("filter".equals(r.op()))
             {
                 boolean hasSolid = container.getContents().keySet().stream()
-                        .map(SubstanceManager::getOrThrow)
+                        .map(SubstanceManager::getOrFallback)
                         .anyMatch(s -> s.state() == SubstanceState.SOLID);
                 boolean hasLiquid = container.getContents().keySet().stream()
-                        .map(SubstanceManager::getOrThrow)
+                        .map(SubstanceManager::getOrFallback)
                         .anyMatch(s -> s.state() == SubstanceState.LIQUID);
                 if (hasSolid && hasLiquid) return r;
                 continue;
@@ -643,7 +643,7 @@ public class ReactionEngine
                 boolean hasWater = container.getContents().containsKey("water");
                 boolean hasOther = container.getContents().keySet().stream()
                         .filter(id -> !"water".equals(id))
-                        .map(SubstanceManager::getOrThrow)
+                        .map(SubstanceManager::getOrFallback)
                         .anyMatch(s -> s.state() == SubstanceState.LIQUID);
                 if (hasWater && hasOther) return r;
                 continue;
@@ -653,7 +653,7 @@ public class ReactionEngine
                 // a reflux condenser returns the condensate: nothing is collected
                 if (host.supports("REFLUX")) continue;
                 boolean hasLiquid = container.getContents().keySet().stream()
-                        .map(SubstanceManager::getOrThrow)
+                        .map(SubstanceManager::getOrFallback)
                         .anyMatch(s -> s.state() == SubstanceState.LIQUID);
                 if (hasLiquid && host.isHeated()) return r;
                 continue;

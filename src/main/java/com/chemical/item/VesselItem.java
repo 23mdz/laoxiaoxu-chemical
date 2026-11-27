@@ -31,7 +31,7 @@ public class VesselItem extends BlockItem
 
     public ApparatusType getType()
     {
-        return ApparatusRegistry.getOrThrow(apparatusId);
+        return ApparatusRegistry.getOrFallback(apparatusId);
     }
 
     public String getApparatusId()

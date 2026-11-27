@@ -30,7 +30,7 @@ public class GlasswareItem extends Item
 
     public ApparatusType getType()
     {
-        return ApparatusRegistry.getOrThrow(apparatusId);
+        return ApparatusRegistry.getOrFallback(apparatusId);
     }
 
     public String getApparatusId()

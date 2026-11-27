@@ -54,9 +54,56 @@ public final class ChemistrySelfTest
         roundFifteenReactions();
         roundSixteenReactions();
         legacyNbtTolerance();
+        tooltipTolerance();
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /**
+     * Regression for the creative-inventory crash: an item whose NBT holds an
+     * unknown / generated substance id must render its tooltip without throwing.
+     */
+    private static void tooltipTolerance()
+    {
+        var item = com.chemical.ChemicalRegistries.apparatusItem("beaker");
+        check("beaker item is registered", item != null);
+        if (item == null) return;
+
+        for (String unknownId : new String[]{"generated_kho3", "removed_by_datapack"})
+        {
+            var stack = new net.minecraft.world.item.ItemStack(item);
+            var containerTag = new net.minecraft.nbt.CompoundTag();
+            containerTag.putInt("capacity", 500);
+            var list = new net.minecraft.nbt.ListTag();
+            var entry = new net.minecraft.nbt.CompoundTag();
+            entry.putString("id", unknownId);
+            entry.putDouble("mass", 50.0);
+            entry.putDouble("purity", 0.9);
+            list.add(entry);
+            containerTag.put("contents", list);
+            stack.getOrCreateTag().put("container", containerTag);
+
+            var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+            var type = com.chemical.apparatus.ApparatusRegistry.getOrFallback("beaker");
+            try
+            {
+                com.chemical.util.ContainerItemBehavior.appendHoverText(stack, type, tooltip);
+                check("tooltip renders for unknown substance '" + unknownId + "'",
+                        !tooltip.isEmpty());
+            }
+            catch (RuntimeException e)
+            {
+                ChemicalMod.LOGGER.error("[FAIL] tooltip threw for " + unknownId, e);
+                FAILURES++;
+            }
+        }
+
+        // a guessed formula must become a real registry entry (was the crash cause)
+        var guessed = com.chemical.chemistry.SubstanceManager.getOrGuess("KHO3");
+        check("guessed substance becomes known (id " + guessed.id() + ")",
+                com.chemical.chemistry.SubstanceManager.get(guessed.id()).isPresent());
+        check("guessed substance keeps its formula", "KHO3".equals(guessed.formula()));
     }
 
     /**
