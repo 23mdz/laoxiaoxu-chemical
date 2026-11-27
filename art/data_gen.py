@@ -453,9 +453,13 @@ def write_lang() -> None:
     merge(d / "zh_cn.json", zh)
     print("lang merged:", d, len(en), "generated keys")
 
+SUBSTANCES += [
+    ("sulfur_trioxide", "SO3", "Sulfur Trioxide", "三氧化硫", "liquid", "#f0f0e8", 1.92, 80.06, 17, 45, ["corrosive"]),
+    ("sulfurous_acid", "H2SO3", "Sulfurous Acid", "亚硫酸", "liquid", "#e8f0e8", 1.41, 82.08, -5, 104, ["acid"]),
+]
+
 
 if __name__ == "__main__":
     write_substances()
     write_apparatus()
     write_lang()
-

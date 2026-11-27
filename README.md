@@ -3,8 +3,8 @@
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
 - ~97 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, ...); every container is placeable
-- 152 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 85 realistic reactions/operations gated by assay (purity) and temperature: esterification, transesterification, soap making, oxidation, fermentation, halogenation, elimination, nitration, sulfonation, Friedel-Crafts, reductions, Kolbe-Schmitt, iodometry, polymerisation, gas generation, combustion, displacement, precipitations, aqua regia, distillation, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 154 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 94 realistic reactions/operations gated by assay (purity) and temperature: esterification, transesterification, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts, reductions, Kolbe-Schmitt, iodometry, polymerisation, gas generation, combustion, displacement, precipitations, aqua regia, contact-process sulfuric acid, lime slaking/calcination, distillation, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
 - Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
 - Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)
@@ -31,6 +31,19 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 gradlew.bat build        :: jar in build\libs
 gradlew.bat runClient    :: dev client
 ```
+
+## Verification (self-managed)
+
+```powershell
+powershell -NoProfile -File tools\verify.ps1            :: audit + build + headless self-test + client watchdog
+powershell -NoProfile -File tools\verify.ps1 -SkipClient :: without launching the client
+python tools\audit_data.py                              :: data audit only
+```
+
+The script kills stale game servers, runs the headless chemistry self-test
+(the server halts itself), and for the client smoke test it waits for the main
+menu and then kills the game - no human supervision required. Logs land in
+`tools\logs\`.
 
 ## Data files
 

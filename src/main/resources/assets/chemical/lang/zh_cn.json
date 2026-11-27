@@ -415,5 +415,7 @@
   "chemical.msg.burette_incompatible": "滴定管用错：酸式管不能装碱液，碱式管不能装酸液",
   "chemical.substance.ethane": "乙烷",
   "chemical.substance.chloroethane": "氯乙烷",
-  "chemical.substance.propanol": "正丙醇"
+  "chemical.substance.propanol": "正丙醇",
+  "chemical.substance.sulfur_trioxide": "三氧化硫",
+  "chemical.substance.sulfurous_acid": "亚硫酸"
 }

@@ -1,0 +1,115 @@
+# verify.ps1 - fully self-managed verification for the Chemical mod.
+#
+# Runs, without any human supervision:
+#   1. cleans up stale game/server processes (and anything holding port 25565)
+#   2. audits the data files (missing substance references, broken JSON)
+#   3. headless server self-test (container + chemistry suites), auto-halts
+#   4. optional client boot smoke test with a watchdog that kills the game
+#   5. prints a compact PASS/FAIL summary and the log paths
+#
+# Usage:  pwsh -File tools/verify.ps1 [-SkipClient] [-ClientSeconds 90]
+
+param(
+    [switch]$SkipClient,
+    [int]$ClientSeconds = 90
+)
+
+$ErrorActionPreference = "Continue"
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$logDir = Join-Path $root "tools\\logs"
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$summary = @()
+
+function Log($msg) { Write-Host $msg }
+
+function Stop-GameProcesses {
+    $pids = Get-Process -Name java, javaw -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id
+    if ($pids) {
+        Log "  killing stale java processes: $($pids -join ',')"
+        $pids | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 2
+    }
+    try {
+        $conns = Get-NetTCPConnection -LocalPort 25565 -State Listen -ErrorAction SilentlyContinue
+        foreach ($c in $conns) { Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue }
+    } catch { }
+}
+
+# ---------------------------------------------------------------- 1. cleanup
+Log "[1/5] cleaning up stale processes"
+Stop-GameProcesses
+
+# ------------------------------------------------------------- 2. data audit
+Log "[2/5] auditing data files"
+$audit = Join-Path $logDir "audit.log"
+$py = "C:\\Users\\13309\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe"
+if (-not (Test-Path $py)) { $py = "python" }
+$auditScript = Join-Path $PSScriptRoot "audit_data.py"
+& $py $auditScript *> $audit
+$auditTail = Get-Content $audit -Tail 3 | Out-String
+Log $auditTail.Trim()
+if ($LASTEXITCODE -ne 0) { $summary += "AUDIT: FAIL"; } else { $summary += "AUDIT: OK" }
+
+# ------------------------------------------------------------------ 3. build
+Log "[3/5] building"
+$buildLog = Join-Path $logDir "build.log"
+& .\\gradlew.bat build --console=plain *> $buildLog
+if ($LASTEXITCODE -eq 0) { $summary += "BUILD: OK" } else { $summary += "BUILD: FAIL"; }
+
+# ------------------------------------------------------- 4. headless selftest
+Log "[4/5] headless server self-test"
+$env:CHEMICAL_SELFTEST = "1"
+$selfLog = Join-Path $logDir "selftest.log"
+$proc = Start-Process -FilePath ".\\gradlew.bat" -ArgumentList "runServer --console=plain" `
+    -RedirectStandardOutput $selfLog -RedirectStandardError "$selfLog.err" -PassThru -WindowStyle Hidden
+$deadline = (Get-Date).AddMinutes(6)
+while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+if (-not $proc.HasExited) {
+    Log "  self-test timed out, killing"
+    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+    Stop-GameProcesses
+}
+$env:CHEMICAL_SELFTEST = $null
+$pass = (Select-String -Path $selfLog -Pattern '\[PASS\]' -ErrorAction SilentlyContinue | Measure-Object).Count
+$fail = (Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyContinue | Measure-Object).Count
+$done = (Select-String -Path $selfLog -Pattern 'chemistry self-test done' -ErrorAction SilentlyContinue | Measure-Object).Count
+Log "  PASS=$pass FAIL=$fail suites_completed=$done"
+if ($fail -eq 0 -and $done -ge 1 -and $pass -gt 20) { $summary += "SELFTEST: OK ($pass checks)" }
+else {
+    $summary += "SELFTEST: FAIL (PASS=$pass FAIL=$fail suites=$done)"
+    Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyContinue |
+        Select-Object -First 8 | ForEach-Object { Log ("  " + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length))) }
+}
+
+# --------------------------------------------------------- 5. client watchdog
+if (-not $SkipClient) {
+    Log "[5/5] client boot smoke test (watchdog ${ClientSeconds}s)"
+    $clientLog = Join-Path $logDir "client.log"
+    $cproc = Start-Process -FilePath ".\\gradlew.bat" -ArgumentList "runClient --console=plain" `
+        -RedirectStandardOutput $clientLog -RedirectStandardError "$clientLog.err" -PassThru -WindowStyle Hidden
+    $ok = $false
+    $end = (Get-Date).AddSeconds($ClientSeconds)
+    while (-not $cproc.HasExited -and (Get-Date) -lt $end) {
+        Start-Sleep -Seconds 3
+        if (Select-String -Path $clientLog -Pattern "Sound engine started" -Quiet -ErrorAction SilentlyContinue) {
+            $ok = $true
+            Start-Sleep -Seconds 5
+            break
+        }
+    }
+    Stop-GameProcesses
+    if (-not $cproc.HasExited) { Stop-Process -Id $cproc.Id -Force -ErrorAction SilentlyContinue }
+    if ($ok) { $summary += "CLIENT: OK (reached main menu, killed by watchdog)" } else { $summary += "CLIENT: FAIL (no main menu within ${ClientSeconds}s)" }
+    if ($ok) {
+        $err = Select-String -Path $clientLog -Pattern "Missing model|Unable to load model|Parsing error loading recipe" -ErrorAction SilentlyContinue |
+            Select-Object -First 5 | ForEach-Object { $_.Line }
+        if ($err) { $summary += "CLIENT WARNINGS:"; $summary += ($err -join "`n") }
+    }
+}
+
+Log ""
+Log "================ VERIFY SUMMARY ================"
+$summary | ForEach-Object { Log $_ }
+Log "logs: $logDir"
+Log "==============================================="

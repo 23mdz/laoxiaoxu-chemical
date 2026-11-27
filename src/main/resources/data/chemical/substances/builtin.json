@@ -2229,5 +2229,35 @@
       "flammable",
       "solvent"
     ]
+  },
+  {
+    "id": "sulfur_trioxide",
+    "formula": "SO3",
+    "name_en": "Sulfur Trioxide",
+    "name_zh": "三氧化硫",
+    "state": "liquid",
+    "color": "#f0f0e8",
+    "density": 1.92,
+    "molar_mass": 80.06,
+    "melting_c": 17,
+    "boiling_c": 45,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "sulfurous_acid",
+    "formula": "H2SO3",
+    "name_en": "Sulfurous Acid",
+    "name_zh": "亚硫酸",
+    "state": "liquid",
+    "color": "#e8f0e8",
+    "density": 1.41,
+    "molar_mass": 82.08,
+    "melting_c": -5,
+    "boiling_c": 104,
+    "flags": [
+      "acid"
+    ]
   }
 ]

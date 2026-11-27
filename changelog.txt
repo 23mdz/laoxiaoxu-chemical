@@ -1,5 +1,14 @@
 # Chemical Changelog
 
+## 1.4.0 (round 7/8)
+
+- Contact process: SO2 + O2 -> SO3 -> H2SO4
+- Lime chemistry: CaCO3 calcination, quicklime slaking
+- NO2 + water -> nitric acid, sulfurous acid, CO combustion
+- Chloroethane hydrolysis (substitution) vs elimination, sodium + water
+- Self-managed verification: tools/verify.ps1 (process cleanup, data audit, headless self-test, client watchdog) + tools/audit_data.py
+- 154 substances / 94 reactions, self-test now 77 checks
+
 ## 1.3.0 (round 6)
 
 - Dissolved vs crystallised phase: heating above 60 C dissolves soluble solids, cooling to 30 C crystallises the excess out and purifies it

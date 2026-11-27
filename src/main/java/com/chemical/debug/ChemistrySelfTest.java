@@ -105,8 +105,82 @@ public final class ChemistrySelfTest
         fractionalDistillation();
         roundFiveReactions();
         dissolutionCrystallisation();
+        roundSevenReactions();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 生石灰/石灰石、接触法制硫酸、NO2 与水、CO 燃烧、水解、钠与水 */
+    private static void roundSevenReactions()
+    {
+        // quicklime slaking
+        var c = new SimpleChemicalContainer(1000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        c.insert("calcium_oxide", 56.1);
+        c.insert("water", 18.0);
+        for (int i = 0; i < 250; i++) engine.tick();
+        check("quicklime slaking gives calcium hydroxide", c.getMass("calcium_hydroxide") > 60);
+
+        // contact process: SO2 -> SO3 -> H2SO4
+        var c2 = new SimpleChemicalContainer(400000);
+        var host2 = new StubHost(c2, Set.of("REACTOR"));
+        var engine2 = engine(host2);
+        c2.setTemperature(450);
+        c2.insert("sulfur_dioxide", 64.1);
+        c2.insert("oxygen", 16.0);
+        c2.insert("iron_trichloride", 1.0);
+        for (int i = 0; i < 650; i++) engine2.tick();
+        check("sulphur dioxide oxidised to trioxide", c2.getMass("sulfur_trioxide") > 60);
+        c2.setTemperature(25);
+        c2.insert("water", 18.0);
+        for (int i = 0; i < 250; i++) engine2.tick();
+        check("sulphur trioxide gives sulfuric acid", c2.getMass("sulfuric_acid") > 70);
+
+        // NO2 + water -> nitric acid
+        var c3 = new SimpleChemicalContainer(400000);
+        var host3 = new StubHost(c3, Set.of("REACTOR", "MIXES"));
+        var engine3 = engine(host3);
+        c3.insert("nitrogen_dioxide", 138.0);
+        c3.insert("water", 36.0);
+        for (int i = 0; i < 350; i++) engine3.tick();
+        check("NO2 + water gives nitric acid", c3.getMass("nitric_acid") > 100);
+
+        // CO combustion (sealed so the gas stays)
+        var c4 = new SimpleChemicalContainer(400000);
+        var host4 = new StubHost(c4, Set.of("REACTOR"));
+        var engine4 = engine(host4);
+        c4.setSealed(true);
+        c4.setTemperature(350);
+        c4.insert("carbon_monoxide", 28.0);
+        c4.insert("oxygen", 16.0);
+        for (int i = 0; i < 150; i++) engine4.tick();
+        check("CO burns to CO2", c4.getMass("carbon_dioxide") > 35);
+
+        // chloroethane hydrolysis (substitution) at low temperature
+        var c5 = new SimpleChemicalContainer(400000);
+        var host5 = new StubHost(c5, Set.of("REACTOR", "MIXES"));
+        var engine5 = engine(host5);
+        c5.setTemperature(40);
+        c5.insert("chloroethane", 64.5);
+        c5.setPurity("chloroethane", 0.95);
+        c5.insert("sodium_hydroxide", 40.0);
+        c5.setPurity("sodium_hydroxide", 0.95);
+        engine5.tick();
+        check("chloroethane hydrolysis matches", "chloroethane_hydrolysis".equals(engine5.getActiveReaction()));
+        for (int i = 0; i < 450; i++) engine5.tick();
+        check("hydrolysis gives ethanol", c5.getMass("ethanol") > 35);
+
+        // sodium + water (sealed, hydrogen stays)
+        var c6 = new SimpleChemicalContainer(400000);
+        var host6 = new StubHost(c6, Set.of("REACTOR"));
+        var engine6 = engine(host6);
+        c6.setSealed(true);
+        c6.insert("sodium", 46.0);
+        c6.insert("water", 36.0);
+        for (int i = 0; i < 150; i++) engine6.tick();
+        check("sodium + water gives sodium hydroxide and hydrogen",
+                c6.getMass("sodium_hydroxide") > 60 && c6.getMass("hydrogen") > 1);
     }
 
     /** 高温溶解 → 降温结晶（冷却结晶提纯） */
