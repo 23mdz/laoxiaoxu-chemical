@@ -48,8 +48,11 @@ public class ChemicalMod
             ChemicalRegistries.registerApparatus(t);
 
         // creative-only formula dispenser
-        ChemicalRegistries.registerBlockWithItem("formula_block",
-                () -> new com.chemical.block.FormulaBlock());
+        {
+            var block = ChemicalRegistries.BLOCKS.register("formula_block", com.chemical.block.FormulaBlock::new);
+            ChemicalRegistries.ITEMS.register("formula_block",
+                    () -> new com.chemical.item.FormulaBlockItem(block.get()));
+        }
 
         ChemicalRegistries.FORMULA_MENU = ChemicalRegistries.MENUS.register("formula",
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(com.chemical.menu.FormulaMenu::fromBuffer));

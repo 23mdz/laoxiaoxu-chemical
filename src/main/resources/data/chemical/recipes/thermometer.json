@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GGG",
+    " R "
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "item": "chemical:thermometer",
+    "count": 1
+  }
+}

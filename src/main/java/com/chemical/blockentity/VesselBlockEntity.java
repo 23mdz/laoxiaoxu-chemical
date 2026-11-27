@@ -33,6 +33,18 @@ public class VesselBlockEntity extends BlockEntity
     private final List<String> attachments = new ArrayList<>();
     private String apparatusId = "";
     private int tickCounter;
+    private boolean lampHeated;
+
+    public boolean isLampHeated()
+    {
+        return lampHeated;
+    }
+
+    public void setLampHeated(boolean lampHeated)
+    {
+        this.lampHeated = lampHeated;
+        setChanged();
+    }
 
     public VesselBlockEntity(BlockPos pos, BlockState state)
     {
@@ -89,8 +101,9 @@ public class VesselBlockEntity extends BlockEntity
         if (level.isClientSide) return;
         be.tickCounter++;
 
-        // heating from a mantle below
-        boolean heated = level.getBlockState(pos.below()).getBlock() instanceof com.chemical.block.HeatingMantleBlock;
+        // heating from a mantle below, or a placed alcohol lamp
+        boolean heated = level.getBlockState(pos.below()).getBlock() instanceof com.chemical.block.HeatingMantleBlock
+                || be.lampHeated;
         boolean stirred = level.getBlockState(pos.below()).getBlock() instanceof com.chemical.block.MagneticStirrerBlock;
         double target = heated ? 250.0 : 20.0;
         double temp = be.container.getTemperature();
@@ -143,7 +156,8 @@ public class VesselBlockEntity extends BlockEntity
         public boolean supports(String flag)
         {
             BlockState below = getLevel() == null ? null : getLevel().getBlockState(worldPosition.below());
-            if (flag.equals("HEATER") && below != null && below.getBlock() instanceof com.chemical.block.HeatingMantleBlock)
+            if (flag.equals("HEATER") && ((below != null && below.getBlock() instanceof com.chemical.block.HeatingMantleBlock)
+                    || VesselBlockEntity.this.lampHeated))
                 return true;
             if (flag.equals("STIRRER") && below != null && below.getBlock() instanceof com.chemical.block.MagneticStirrerBlock)
                 return true;
@@ -235,6 +249,7 @@ public class VesselBlockEntity extends BlockEntity
             net.minecraft.nbt.ListTag list = tag.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) attachments.add(list.getString(i));
         }
+        if (tag.contains("lampHeated")) lampHeated = tag.getBoolean("lampHeated");
     }
 
     @Override
@@ -246,6 +261,7 @@ public class VesselBlockEntity extends BlockEntity
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
+        tag.putBoolean("lampHeated", lampHeated);
     }
 
     @Override

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "G",
+    "G"
+  ],
+  "key": {
+    "G": "minecraft:glass"
+  },
+  "result": {
+    "item": "chemical:test_tube",
+    "count": 2
+  }
+}

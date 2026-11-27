@@ -144,6 +144,17 @@ public class VesselBlock extends BaseEntityBlock
             return InteractionResult.SUCCESS;
         }
 
+        // alcohol lamp toggles flame heating
+        if (held.getItem() instanceof GlasswareItem glass && glass.getApparatusId().equals("alcohol_lamp"))
+        {
+            boolean now = !be.isLampHeated();
+            be.setLampHeated(now);
+            level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1f, 1f);
+            player.displayClientMessage(Component.translatable(now
+                    ? "chemical.msg.lamp_on" : "chemical.msg.lamp_off"), true);
+            return InteractionResult.SUCCESS;
+        }
+
         // attach an attachment to a free neck
         if (held.getItem() instanceof GlasswareItem glass && glass.getType().hasFlag("ATTACH"))
         {

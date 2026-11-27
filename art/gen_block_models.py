@@ -159,6 +159,8 @@ LANG_EXTRA = {
         "chemical.ph.base": "basic (blue)",
         "chemical.ph.neutral": "neutral",
         "chemical.ph.buffer": "neutralized mixture",
+        "chemical.msg.lamp_on": "Alcohol lamp lit under the vessel",
+        "chemical.msg.lamp_off": "Alcohol lamp put out",
         "item.chemical.formula_block": "Formula Dispenser",
     },
     "zh_cn": {
@@ -184,6 +186,8 @@ LANG_EXTRA = {
         "chemical.ph.base": "碱性（蓝色）",
         "chemical.ph.neutral": "中性",
         "chemical.ph.buffer": "酸碱混合液",
+        "chemical.msg.lamp_on": "酒精灯已点燃",
+        "chemical.msg.lamp_off": "酒精灯已熄灭",
         "item.chemical.formula_block": "分子式生成器",
     },
 }
