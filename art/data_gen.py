@@ -346,6 +346,9 @@ def write_lang() -> None:
     for (aid, ename, zname, *_rest) in APPARATUS:
         en[f"item.chemical.{aid}"] = ename
         zh[f"item.chemical.{aid}"] = zname
+        # placeable apparatus are BlockItems and resolve via block.* keys
+        en[f"block.chemical.{aid}"] = ename
+        zh[f"block.chemical.{aid}"] = zname
     d = RES / "assets" / "chemical" / "lang"
 
     def merge(path: Path, new_keys: dict) -> None:

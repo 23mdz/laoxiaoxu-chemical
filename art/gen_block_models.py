@@ -177,6 +177,7 @@ LANG_EXTRA = {
         "advancements.chemical.gas.title": "Catch It!",
         "advancements.chemical.gas.description": "Collect a gas in a sealed bottle",
         "item.chemical.formula_block": "Formula Dispenser",
+        "block.chemical.formula_block": "Formula Dispenser",
     },
     "zh_cn": {
         "chemical.formula.title": "分子式生成器",
@@ -219,6 +220,7 @@ LANG_EXTRA = {
         "advancements.chemical.gas.title": "抓住它！",
         "advancements.chemical.gas.description": "用密封瓶收集一种气体",
         "item.chemical.formula_block": "分子式生成器",
+        "block.chemical.formula_block": "分子式生成器",
     },
 }
 
