@@ -411,5 +411,9 @@
   "advancements.chemical.fraction.description": "把沸点相近的两种液体分开",
   "chemical.substance.sodium_ethoxide": "乙醇钠",
   "chemical.substance.polystyrene": "聚苯乙烯",
-  "chemical.substance.fructose": "果糖"
+  "chemical.substance.fructose": "果糖",
+  "chemical.msg.burette_incompatible": "滴定管用错：酸式管不能装碱液，碱式管不能装酸液",
+  "chemical.substance.ethane": "乙烷",
+  "chemical.substance.chloroethane": "氯乙烷",
+  "chemical.substance.propanol": "正丙醇"
 }

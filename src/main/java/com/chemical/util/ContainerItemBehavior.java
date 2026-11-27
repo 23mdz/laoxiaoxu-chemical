@@ -196,6 +196,20 @@ public final class ContainerItemBehavior
             c.setPurity(substanceId, purity);
             flush(c);
         }
+
+        @Override
+        public boolean isDissolved(String substanceId)
+        {
+            return load().isDissolved(substanceId);
+        }
+
+        @Override
+        public void setDissolved(String substanceId, boolean dissolved)
+        {
+            var c = load();
+            c.setDissolved(substanceId, dissolved);
+            flush(c);
+        }
     }
 
     /**

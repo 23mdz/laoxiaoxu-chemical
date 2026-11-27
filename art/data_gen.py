@@ -159,7 +159,9 @@ SUBSTANCES = [
     ("sodium_iodide", "NaI", "Sodium Iodide", "碘化钠", "solid", "#f8f8f8", 3.67, 149.89, 661, 1304, []),
     ("sodium_tetrathionate", "Na2S4O6", "Sodium Tetrathionate", "连四硫酸钠", "solid", "#f8f8f8", 2.17, 270.24, 100, 100, []),    ("sodium_ethoxide", "C2H5NaO", "Sodium Ethoxide", "乙醇钠", "solid", "#f8f8f0", 0.868, 68.05, 260, 260, ["corrosive"]),
     ("polystyrene", "C8H8", "Polystyrene", "聚苯乙烯", "solid", "#f8f8f8", 1.05, 104.15, 100, 100, []),
-    ("fructose", "C6H12O6", "Fructose", "果糖", "solid", "#f8f8f8", 1.69, 180.16, 103, 103, []),
+    ("fructose", "C6H12O6", "Fructose", "果糖", "solid", "#f8f8f8", 1.69, 180.16, 103, 103, []),    ("ethane", "C2H6", "Ethane", "乙烷", "gas", "#d8e0e8", 0.00136, 30.07, -182, -89, ["flammable"]),
+    ("chloroethane", "C2H5Cl", "Chloroethane", "氯乙烷", "gas", "#e0e8e0", 0.0029, 64.51, -139, 12, ["flammable"]),
+    ("propanol", "C3H8O", "Propan-1-ol", "正丙醇", "liquid", "#e8e8f0", 0.803, 60.1, -126, 97, ["flammable", "solvent"]),
 ]
 
 # id, en, zh, shape, capacity, capacities, flags, color, prompt

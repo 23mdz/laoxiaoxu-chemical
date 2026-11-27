@@ -104,8 +104,29 @@ public final class ChemistrySelfTest
         recrystallisation();
         fractionalDistillation();
         roundFiveReactions();
+        dissolutionCrystallisation();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 高温溶解 → 降温结晶（冷却结晶提纯） */
+    private static void dissolutionCrystallisation()
+    {
+        var c = new SimpleChemicalContainer(2000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        c.setTemperature(80);
+        c.insert("water", 100);
+        c.insert("potassium_nitrate", 100);
+        c.setPurity("potassium_nitrate", 0.7);
+        for (int i = 0; i < 250; i++) engine.tick();
+        check("hot solvent dissolves the salt", c.isDissolved("potassium_nitrate"));
+
+        c.setTemperature(20);
+        for (int i = 0; i < 400; i++) engine.tick();
+        check("cooling crystallises the salt out", !c.isDissolved("potassium_nitrate"));
+        check("crystal became purer (" + String.format("%.2f", c.getPurity("potassium_nitrate")) + ")",
+                c.getPurity("potassium_nitrate") > 0.8);
     }
 
     /** 不饱和溶液不会重结晶；酯交换、消去、聚合、蔗糖水解、醇钠 */
@@ -138,6 +159,7 @@ public final class ChemistrySelfTest
         var c2 = new SimpleChemicalContainer(400000);
         var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
         var engine2 = engine(host2);
+        c2.setSealed(true);
         c2.setTemperature(90);
         c2.insert("chloroethane", 64.5);
         c2.setPurity("chloroethane", 0.95);

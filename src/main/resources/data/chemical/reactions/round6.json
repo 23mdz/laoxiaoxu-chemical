@@ -1,0 +1,29 @@
+{
+  "reactions": [
+    {
+      "id": "dissolve",
+      "name_en": "Dissolve",
+      "name_zh": "溶解",
+      "op": "dissolve",
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 60,
+      "max_temperature": 300,
+      "duration_ticks": 200
+    },
+    {
+      "id": "cool_crystallize",
+      "name_en": "Cooling Crystallisation",
+      "name_zh": "冷却结晶",
+      "op": "cool_crystallize",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 0,
+      "max_temperature": 30,
+      "duration_ticks": 200
+    }
+  ]
+}

@@ -187,6 +187,16 @@ public final class VesselInteractions
                 && !heldContainer.isEmpty())
         {
             String first = heldContainer.getContents().keySet().iterator().next();
+            // glass stopcocks cannot hold alkali, rubber tubes cannot hold acid
+            boolean incompatible = ("acid_burette".equals(glass.getApparatusId())
+                    && SubstanceManager.getOrThrow(first).hasFlag("base"))
+                    || ("alkali_burette".equals(glass.getApparatusId())
+                    && SubstanceManager.getOrThrow(first).hasFlag("acid"));
+            if (incompatible)
+            {
+                player.displayClientMessage(Component.translatable("chemical.msg.burette_incompatible"), true);
+                return InteractionResult.SUCCESS;
+            }
             double perGram = SubstanceManager.getOrThrow(first).volumeOf(1.0);
             double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
             pHResult before = estimatePh(vesselContainer);

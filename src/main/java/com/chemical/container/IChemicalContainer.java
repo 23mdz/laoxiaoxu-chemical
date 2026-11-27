@@ -77,4 +77,17 @@ public interface IChemicalContainer
         if (litres <= 1e-9) return 0;
         return getMass(substanceId) / litres;
     }
+
+    /**
+     * Whether a solid is currently dissolved in the solvent (hot solution).
+     * Dissolved solids stay in the liquid phase until the solution cools.
+     */
+    default boolean isDissolved(String substanceId)
+    {
+        return false;
+    }
+
+    default void setDissolved(String substanceId, boolean dissolved)
+    {
+    }
 }

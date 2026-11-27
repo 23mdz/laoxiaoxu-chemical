@@ -22,6 +22,8 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     private final Map<String, Double> contents = new LinkedHashMap<>();
     /** Purity per substance (0..1); missing entries count as pure. */
     private final Map<String, Double> purities = new LinkedHashMap<>();
+    /** Solids currently dissolved in the solvent. */
+    private final java.util.Set<String> dissolved = new java.util.LinkedHashSet<>();
     /** Set whenever contents change; used to avoid re-scanning reactions. */
     private boolean dirty;
 
@@ -42,6 +44,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             CompoundTag e = list.getCompound(i);
             c.contents.put(e.getString("id"), e.getDouble("mass"));
             if (e.contains("purity")) c.purities.put(e.getString("id"), e.getDouble("purity"));
+            if (e.getBoolean("dissolved")) c.dissolved.add(e.getString("id"));
         }
         return c;
     }
@@ -60,6 +63,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             e.putString("id", id);
             e.putDouble("mass", mass);
             e.putDouble("purity", purities.getOrDefault(id, 1.0));
+            e.putBoolean("dissolved", dissolved.contains(id));
             list.add(e);
         });
         tag.put("contents", list);
@@ -126,6 +130,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         {
             contents.remove(substanceId);
             purities.remove(substanceId);
+            dissolved.remove(substanceId);
         }
         else
             contents.put(substanceId, left);
@@ -157,11 +162,26 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     }
 
     @Override
+    public boolean isDissolved(String substanceId)
+    {
+        return dissolved.contains(substanceId);
+    }
+
+    @Override
+    public void setDissolved(String substanceId, boolean value)
+    {
+        if (value) dissolved.add(substanceId);
+        else dissolved.remove(substanceId);
+        dirty = true;
+    }
+
+    @Override
     public void clear()
     {
         if (!contents.isEmpty()) dirty = true;
         contents.clear();
         purities.clear();
+        dissolved.clear();
     }
 
     @Override

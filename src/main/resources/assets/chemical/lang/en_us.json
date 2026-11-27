@@ -411,5 +411,9 @@
   "advancements.chemical.fraction.description": "Separate two liquids that boil close together",
   "chemical.substance.sodium_ethoxide": "Sodium Ethoxide",
   "chemical.substance.polystyrene": "Polystyrene",
-  "chemical.substance.fructose": "Fructose"
+  "chemical.substance.fructose": "Fructose",
+  "chemical.msg.burette_incompatible": "Wrong burette: glass stopcocks cannot hold alkali, rubber tubes cannot hold acid",
+  "chemical.substance.ethane": "Ethane",
+  "chemical.substance.chloroethane": "Chloroethane",
+  "chemical.substance.propanol": "Propan-1-ol"
 }

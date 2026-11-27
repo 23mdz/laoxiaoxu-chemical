@@ -135,6 +135,10 @@ public class ReactionEngine
             return runDistillation();
         if ("recrystallize".equals(reaction.op()))
             return runRecrystallisation();
+        if ("dissolve".equals(reaction.op()))
+            return runDissolution();
+        if ("cool_crystallize".equals(reaction.op()))
+            return runCoolingCrystallisation();
 
         IChemicalContainer container2 = host.getContainer();
         boolean ok = true;
@@ -180,10 +184,69 @@ public class ReactionEngine
         {
             if ("water".equals(id)) continue;
             if (SubstanceManager.getOrThrow(id).state() != SubstanceState.LIQUID) continue;
-            double expected = Math.max(0.01, Math.min(1.0, container.getMass(id) / total));
+            double fraction = container.getMass(id) / total;
+            // only major components behave like solutions; trace catalysts keep their assay
+            if (fraction < 0.05) continue;
+            double expected = Math.max(0.01, Math.min(1.0, fraction));
             if (Math.abs(container.getPurity(id) - expected) > 0.01)
             {
                 container.setPurity(id, expected);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Hot dissolution: a soluble solid below the saturation point of the hot
+     * solvent dissolves completely (flagged as dissolved for cooling later).
+     */
+    private boolean runDissolution()
+    {
+        IChemicalContainer container = host.getContainer();
+        double water = container.getMass("water");
+        if (water <= 0 || container.getTemperature() < 60) return false;
+        boolean changed = false;
+        for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
+        {
+            var s = SubstanceManager.getOrThrow(id);
+            if (s.state() != SubstanceState.SOLID) continue;
+            var solubility = com.chemical.chemistry.SolubilityRegistry.get(id);
+            if (solubility.isEmpty()) continue;
+            if (container.isDissolved(id)) continue;
+            double saturation = solubility.get().at(container.getTemperature()) * water / 100.0;
+            if (container.getMass(id) <= saturation)
+            {
+                container.setDissolved(id, true);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Cooling crystallisation: when a hot solution cools, everything above the
+     * cold saturation point crystallises out and the crystal becomes purer
+     * (impurities stay dissolved in the mother liquor).
+     */
+    private boolean runCoolingCrystallisation()
+    {
+        IChemicalContainer container = host.getContainer();
+        double water = container.getMass("water");
+        if (water <= 0 || container.getTemperature() > 30) return false;
+        boolean changed = false;
+        for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
+        {
+            if (!container.isDissolved(id)) continue;
+            var solubility = com.chemical.chemistry.SolubilityRegistry.get(id);
+            if (solubility.isEmpty()) continue;
+            double saturation = solubility.get().at(container.getTemperature()) * water / 100.0;
+            double mass = container.getMass(id);
+            if (mass > saturation)
+            {
+                container.setDissolved(id, false);
+                container.setPurity(id, Math.min(0.99, container.getPurity(id) + 0.08));
+                container.extract("water", Math.min(water, 0.5));
                 changed = true;
             }
         }
@@ -223,6 +286,7 @@ public class ReactionEngine
         }
         if (target == null) return false;
         container.setPurity(target, Math.min(0.98, bestPurity + 0.08));
+        container.setDissolved(target, false);
         container.extract("water", Math.min(water, 0.5));
         return true;
     }
@@ -544,6 +608,32 @@ public class ReactionEngine
                                 .at(container.getTemperature()) * container.getMass("water") / 100.0
                                 && container.getPurity(id) < 0.98);
                 if (hasWater && supersaturated && container.getTemperature() <= 25) return r;
+                continue;
+            }
+            if ("dissolve".equals(r.op()))
+            {
+                double water = container.getMass("water");
+                boolean dissolves = water > 0 && container.getTemperature() >= 60
+                        && container.getContents().keySet().stream()
+                        .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
+                        .filter(id -> SubstanceManager.getOrThrow(id).state() == SubstanceState.SOLID)
+                        .anyMatch(id -> !container.isDissolved(id)
+                                && container.getMass(id) <= com.chemical.chemistry.SolubilityRegistry.get(id).get()
+                                .at(container.getTemperature()) * water / 100.0);
+                if (dissolves) return r;
+                continue;
+            }
+            if ("cool_crystallize".equals(r.op()))
+            {
+                double water = container.getMass("water");
+                boolean crystallises = water > 0 && container.getTemperature() <= 30
+                        && container.getContents().keySet().stream()
+                        .filter(container::isDissolved)
+                        .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
+                        .anyMatch(id -> container.getMass(id)
+                                > com.chemical.chemistry.SolubilityRegistry.get(id).get()
+                                .at(container.getTemperature()) * water / 100.0);
+                if (crystallises) return r;
                 continue;
             }
 
