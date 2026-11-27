@@ -2420,5 +2420,33 @@
     "flags": [
       "toxic"
     ]
+  },
+  {
+    "id": "sodium_hypochlorite",
+    "formula": "NaClO",
+    "name_en": "Sodium Hypochlorite",
+    "name_zh": "次氯酸钠",
+    "state": "liquid",
+    "color": "#e8f4c8",
+    "density": 1.11,
+    "molar_mass": 74.44,
+    "melting_c": -6,
+    "boiling_c": 111,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "nitrous_oxide",
+    "formula": "N2O",
+    "name_en": "Nitrous Oxide",
+    "name_zh": "一氧化二氮",
+    "state": "gas",
+    "color": "#e8e8f0",
+    "density": 0.00198,
+    "molar_mass": 44.01,
+    "melting_c": -91,
+    "boiling_c": -88,
+    "flags": []
   }
 ]

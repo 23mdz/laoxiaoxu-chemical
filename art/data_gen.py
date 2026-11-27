@@ -507,6 +507,16 @@ SUBSTANCES += [
 ]
 
 
+SUBSTANCES += [
+    ("sodium_hypochlorite", "NaClO", "Sodium Hypochlorite", "\u6b21\u6c2f\u9178\u94a0", "liquid", "#e8f4c8", 1.11, 74.44, -6, 111, ["corrosive"]),
+]
+
+
+SUBSTANCES += [
+    ("nitrous_oxide", "N2O", "Nitrous Oxide", "\u4e00\u6c27\u5316\u4e8c\u6c2e", "gas", "#e8e8f0", 0.00198, 44.01, -91, -88, []),
+]
+
+
 if __name__ == "__main__":
     write_substances()
     write_apparatus()

@@ -1,5 +1,12 @@
 # Chemical Changelog
 
+## 1.9.0 (round 13)
+
+- Chlor-alkali chain: H2 + Cl2 -> HCl gas -> hydrochloric acid, chlorine + cold dilute lye -> bleach (NaClO)
+- Thermal decompositions above a stability temperature: baking soda, hydrogen peroxide, ammonium nitrate
+- Electrolytic refining of copper (new "refine" operation, purity step per run)
+- 166 substances / 111 reactions, self-test 109 checks + 23 walkthroughs
+
 ## 1.8.0 (round 12)
 
 - Electrolysis cell apparatus (new item + texture): water / copper sulfate / molten salt / brine electrolysis

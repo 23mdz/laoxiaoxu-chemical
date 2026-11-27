@@ -103,7 +103,7 @@ def main() -> int:
             for key in ("inputs", "catalysts", "outputs"):
                 for a in r.get(key, []):
                     need([a.get("id")], f"{f.name}:{r.get('id')}:{key}")
-            if r.get("op", "none") not in ("none", "filter", "extract", "distill", "recrystallize", "dissolve", "cool_crystallize"):
+            if r.get("op", "none") not in ("none", "filter", "extract", "distill", "recrystallize", "dissolve", "cool_crystallize", "refine"):
                 problems.append(f"{f.name}:{r.get('id')}: unknown op '{r.get('op')}'")
             if r.get("op", "none") == "none" and not r.get("inputs") and not r.get("outputs"):
                 problems.append(f"{f.name}:{r.get('id')}: empty stoichiometric reaction")

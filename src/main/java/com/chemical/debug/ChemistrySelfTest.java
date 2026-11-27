@@ -49,8 +49,73 @@ public final class ChemistrySelfTest
         roundTenReactions();
         metalActivity();
         electrolysisAndIndicators();
+        roundThirteenReactions();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 氯化氢合成、漂白液、热分解、电解精炼铜 */
+    private static void roundThirteenReactions()
+    {
+        // H2 + Cl2 -> 2 HCl
+        var c = new SimpleChemicalContainer(400000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setSealed(true);
+        c.setTemperature(260);
+        c.insert("hydrogen", 2.0);
+        c.insert("chlorine", 71.0);
+        for (int i = 0; i < 350; i++) engine.tick();
+        check("hydrogen chloride synthesised", c.getMass("hydrogen_chloride") > 60);
+
+        // cold dilute alkali + chlorine -> bleach
+        var c2 = new SimpleChemicalContainer(400000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        c2.setTemperature(25);
+        c2.insert("chlorine", 71.0);
+        c2.insert("sodium_hydroxide", 80.0);
+        engine2.tick();
+        check("bleach formation matches", "bleach_formation".equals(engine2.getActiveReaction()));
+        for (int i = 0; i < 350; i++) engine2.tick();
+        check("sodium hypochlorite formed", c2.getMass("sodium_hypochlorite") > 60);
+
+        // baking soda decomposes when heated
+        var c3 = new SimpleChemicalContainer(400000);
+        var host3 = new StubHost(c3, Set.of("REACTOR"));
+        var engine3 = engine(host3);
+        c3.setSealed(true);
+        c3.setTemperature(150);
+        c3.insert("sodium_bicarbonate", 168.0);
+        engine3.tick();
+        check("baking soda decomposition matches",
+                "sodium_bicarbonate_decomposition".equals(engine3.getActiveReaction()));
+        for (int i = 0; i < 450; i++) engine3.tick();
+        check("sodium carbonate left behind", c3.getMass("sodium_carbonate") > 90);
+
+        // hydrogen peroxide decomposes
+        var c4 = new SimpleChemicalContainer(400000);
+        var host4 = new StubHost(c4, Set.of("REACTOR"));
+        var engine4 = engine(host4);
+        c4.setSealed(true);
+        c4.setTemperature(70);
+        c4.insert("hydrogen_peroxide", 68.0);
+        for (int i = 0; i < 350; i++) engine4.tick();
+        check("peroxide decomposes into water and oxygen",
+                c4.getMass("water") > 30 && c4.getMass("oxygen") > 25);
+
+        // electrolytic refining of copper
+        var c5 = new SimpleChemicalContainer(4000);
+        var host5 = new StubHost(c5, Set.of("REACTOR", "ELECTROLYSES"));
+        var engine5 = engine(host5);
+        c5.insert("copper", 100.0);
+        c5.setPurity("copper", 0.7);
+        c5.insert("copper_sulfate", 100.0);
+        engine5.tick();
+        check("copper refining matches", "copper_refining".equals(engine5.getActiveReaction()));
+        for (int i = 0; i < 1300; i++) engine5.tick();
+        check("copper refined to " + String.format("%.2f", c5.getPurity("copper")),
+                c5.getPurity("copper") > 0.95);
     }
 
     /** 电解（需电极槽）与酸碱指示剂显色 */

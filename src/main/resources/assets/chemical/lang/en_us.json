@@ -439,5 +439,7 @@
   "chemical.indicator.orange": "orange",
   "chemical.indicator.purple": "purple",
   "chemical.indicator.violet": "violet",
-  "chemical.indicator.green": "green"
+  "chemical.indicator.green": "green",
+  "chemical.substance.sodium_hypochlorite": "Sodium Hypochlorite",
+  "chemical.substance.nitrous_oxide": "Nitrous Oxide"
 }

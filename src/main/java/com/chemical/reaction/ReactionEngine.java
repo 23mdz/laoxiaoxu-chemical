@@ -139,6 +139,8 @@ public class ReactionEngine
             return runDissolution();
         if ("cool_crystallize".equals(reaction.op()))
             return runCoolingCrystallisation();
+        if ("refine".equals(reaction.op()))
+            return runRefining();
 
         IChemicalContainer container2 = host.getContainer();
         boolean ok = true;
@@ -253,6 +255,20 @@ public class ReactionEngine
             }
         }
         return changed;
+    }
+
+    /**
+     * Electrolytic refining: in an electrolysis cell, impure copper in a
+     * copper salt solution is refined towards 99 % purity.
+     */
+    private boolean runRefining()
+    {
+        IChemicalContainer container = host.getContainer();
+        if (container.getMass("copper") <= 0) return false;
+        double purity = container.getPurity("copper");
+        if (purity >= 0.99) return false;
+        container.setPurity("copper", Math.min(0.99, purity + 0.1));
+        return true;
     }
 
     /**
@@ -621,6 +637,14 @@ public class ReactionEngine
                                 .at(container.getTemperature()) * container.getMass("water") / 100.0
                                 && container.getPurity(id) < 0.98);
                 if (hasWater && supersaturated && container.getTemperature() <= 25) return r;
+                continue;
+            }
+            if ("refine".equals(r.op()))
+            {
+                boolean electrolysis = container.getContents().containsKey("copper")
+                        && container.getContents().keySet().stream()
+                        .anyMatch(id -> id.contains("copper_sulfate") || id.contains("copper_nitrate"));
+                if (electrolysis && container.getPurity("copper") < 0.99) return r;
                 continue;
             }
             if ("dissolve".equals(r.op()))

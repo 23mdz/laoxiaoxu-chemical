@@ -439,5 +439,7 @@
   "chemical.indicator.orange": "橙色",
   "chemical.indicator.purple": "紫色",
   "chemical.indicator.violet": "紫罗兰色",
-  "chemical.indicator.green": "绿色"
+  "chemical.indicator.green": "绿色",
+  "chemical.substance.sodium_hypochlorite": "次氯酸钠",
+  "chemical.substance.nitrous_oxide": "一氧化二氮"
 }
