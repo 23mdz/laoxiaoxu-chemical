@@ -4,19 +4,19 @@
     "particle": "chemical:block/andesite_casing",
     "casing": "chemical:block/andesite_casing",
     "brass": "chemical:block/brass",
-    "glass": "chemical:item/cylindrical_sep_funnel"
+    "glass": "chemical:block/glass"
   },
   "elements": [
     {
       "from": [
+        4,
         0,
-        0,
-        0
+        4
       ],
       "to": [
-        16,
-        2,
-        16
+        12,
+        1,
+        12
       ],
       "faces": {
         "down": {
@@ -77,14 +77,14 @@
     },
     {
       "from": [
-        2,
-        2,
-        2
+        5,
+        1,
+        5
       ],
       "to": [
-        14,
-        4,
-        14
+        11,
+        2,
+        11
       ],
       "faces": {
         "down": {
@@ -146,75 +146,7 @@
     {
       "from": [
         7,
-        4,
-        7
-      ],
-      "to": [
-        9,
-        6,
-        9
-      ],
-      "faces": {
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#glass"
-        }
-      }
-    },
-    {
-      "from": [
-        7,
-        4,
+        2,
         7
       ],
       "to": [
@@ -230,6 +162,74 @@
             16,
             16
           ],
+          "texture": "#glass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        3,
+        7
+      ],
+      "to": [
+        9,
+        4,
+        9
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "texture": "#brass"
         },
         "up": {
@@ -282,12 +282,12 @@
     {
       "from": [
         6,
-        6,
+        5,
         6
       ],
       "to": [
         10,
-        7,
+        6,
         10
       ],
       "faces": {
@@ -350,7 +350,143 @@
     {
       "from": [
         5,
-        7,
+        6,
+        5
+      ],
+      "to": [
+        11,
+        8,
+        11
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        8,
+        4
+      ],
+      "to": [
+        12,
+        9,
+        12
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        8,
         5
       ],
       "to": [
@@ -434,7 +570,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#glass"
         },
         "up": {
           "uv": [
@@ -443,7 +579,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#glass"
         },
         "north": {
           "uv": [
@@ -452,7 +588,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#glass"
         },
         "south": {
           "uv": [
@@ -461,7 +597,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#glass"
         },
         "west": {
           "uv": [
@@ -470,7 +606,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#glass"
         },
         "east": {
           "uv": [
@@ -479,7 +615,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#glass"
         }
       }
     }

@@ -28,8 +28,8 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     // glass cuboid per SIZE (matches art/gen_block_models.py sizes)
     private static final int[] GLASS_W = {6, 8, 10, 12, 14};
     private static final int[] GLASS_H = {5, 7, 9, 11, 13};
-    /** Vertical offset of the glass body (above the casing foot + brass ring). */
-    private static final float GLASS_Y = 4f;
+    /** Vertical offset of the glass body (above the stand plate). */
+    private static final float GLASS_Y = 2f;
     /** Plain white texture used for the tinted translucent fill. */
     private static final net.minecraft.resources.ResourceLocation FILL_TEXTURE =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", "textures/block/fill.png");
@@ -53,8 +53,8 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         double fill = Math.min(1.0, container.getTotalVolume() / Math.max(1, container.getCapacity()));
         int size = be.getBlockState().getValue(VesselBlock.SIZE);
         float f = 0.62f + 0.095f * (size - 1);
-        float half = 4f * f;
-        float height = 11f * f;
+        float half = 5f * f;
+        float height = 13f * f;
 
         // dominant substance (by volume)
         String dominant = null;
@@ -97,7 +97,7 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         var renderer = Minecraft.getInstance().getItemRenderer();
         int size = be.getBlockState().getValue(VesselBlock.SIZE);
         float f = 0.62f + 0.095f * (size - 1);
-        float y = GLASS_Y + 12f * f;
+        float y = GLASS_Y + 14f * f;
         int count = be.getAttachments().size();
         int i = 0;
         for (String attachment : be.getAttachments())

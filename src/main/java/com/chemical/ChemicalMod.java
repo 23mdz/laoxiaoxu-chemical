@@ -95,6 +95,10 @@ public class ChemicalMod
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);
+            // transparent thin-glass silhouettes
+            for (var block : ChemicalRegistries.VESSEL_BLOCKS.values())
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                        block.get(), net.minecraft.client.renderer.RenderType.cutout());
         });
     }
 

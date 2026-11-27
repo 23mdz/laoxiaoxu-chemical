@@ -4,19 +4,19 @@
     "particle": "chemical:block/andesite_casing",
     "casing": "chemical:block/andesite_casing",
     "brass": "chemical:block/brass",
-    "glass": "chemical:item/stoppered_tube"
+    "glass": "chemical:block/glass"
   },
   "elements": [
     {
       "from": [
+        4,
         0,
-        0,
-        0
+        4
       ],
       "to": [
-        16,
-        2,
-        16
+        12,
+        1,
+        12
       ],
       "faces": {
         "down": {
@@ -77,82 +77,82 @@
     },
     {
       "from": [
-        2,
-        2,
-        2
+        5,
+        1,
+        5
       ],
       "to": [
-        14,
-        4,
-        14
-      ],
-      "faces": {
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        }
-      }
-    },
-    {
-      "from": [
-        6,
-        4,
-        6
-      ],
-      "to": [
-        10,
         11,
-        10
+        2,
+        11
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        2,
+        7
+      ],
+      "to": [
+        9,
+        11,
+        9
       ],
       "faces": {
         "down": {

@@ -4,19 +4,19 @@
     "particle": "chemical:block/andesite_casing",
     "casing": "chemical:block/andesite_casing",
     "brass": "chemical:block/brass",
-    "glass": "chemical:item/dropper"
+    "glass": "chemical:block/glass"
   },
   "elements": [
     {
       "from": [
+        4,
         0,
-        0,
-        0
+        4
       ],
       "to": [
-        16,
-        2,
-        16
+        12,
+        1,
+        12
       ],
       "faces": {
         "down": {
@@ -77,14 +77,14 @@
     },
     {
       "from": [
-        2,
-        2,
-        2
+        5,
+        1,
+        5
       ],
       "to": [
-        14,
-        4,
-        14
+        11,
+        2,
+        11
       ],
       "faces": {
         "down": {
@@ -146,7 +146,7 @@
     {
       "from": [
         6,
-        4,
+        2,
         6
       ],
       "to": [
@@ -213,82 +213,14 @@
     },
     {
       "from": [
-        5,
-        4,
-        5
+        6,
+        6,
+        6
       ],
       "to": [
-        11,
-        5,
-        11
-      ],
-      "faces": {
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#brass"
-        }
-      }
-    },
-    {
-      "from": [
-        5,
-        8,
-        5
-      ],
-      "to": [
-        11,
         10,
-        11
+        7,
+        10
       ],
       "faces": {
         "down": {

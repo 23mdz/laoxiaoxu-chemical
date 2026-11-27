@@ -4,87 +4,19 @@
     "particle": "chemical:block/andesite_casing",
     "casing": "chemical:block/andesite_casing",
     "brass": "chemical:block/brass",
-    "glass": "chemical:item/beaker"
+    "glass": "chemical:block/glass"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        0
-      ],
-      "to": [
-        16,
-        2,
-        16
-      ],
-      "faces": {
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#casing"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#casing"
-        },
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#casing"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#casing"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#casing"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#casing"
-        }
-      }
-    },
-    {
-      "from": [
-        2,
-        2,
-        2
-      ],
-      "to": [
-        14,
         4,
-        14
+        0,
+        4
+      ],
+      "to": [
+        12,
+        1,
+        12
       ],
       "faces": {
         "down": {
@@ -94,7 +26,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#casing"
         },
         "up": {
           "uv": [
@@ -103,7 +35,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#casing"
         },
         "north": {
           "uv": [
@@ -112,7 +44,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#casing"
         },
         "south": {
           "uv": [
@@ -121,7 +53,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#casing"
         },
         "west": {
           "uv": [
@@ -130,7 +62,7 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#casing"
         },
         "east": {
           "uv": [
@@ -139,19 +71,87 @@
             16,
             16
           ],
-          "texture": "#brass"
+          "texture": "#casing"
         }
       }
     },
     {
       "from": [
         5,
-        4,
+        1,
         5
       ],
       "to": [
         11,
+        2,
+        11
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#brass"
+        }
+      }
+    },
+    {
+      "from": [
         5,
+        2,
+        5
+      ],
+      "to": [
+        11,
+        3,
         11
       ],
       "faces": {
@@ -214,7 +214,7 @@
     {
       "from": [
         5,
-        4,
+        2,
         5
       ],
       "to": [
@@ -282,7 +282,7 @@
     {
       "from": [
         5,
-        4,
+        2,
         10
       ],
       "to": [
@@ -350,7 +350,7 @@
     {
       "from": [
         5,
-        4,
+        2,
         6
       ],
       "to": [
@@ -418,7 +418,7 @@
     {
       "from": [
         10,
-        4,
+        2,
         6
       ],
       "to": [

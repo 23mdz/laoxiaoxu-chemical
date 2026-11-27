@@ -4,19 +4,19 @@
     "particle": "chemical:block/andesite_casing",
     "casing": "chemical:block/andesite_casing",
     "brass": "chemical:block/brass",
-    "glass": "chemical:item/centrifuge_tube"
+    "glass": "chemical:block/glass"
   },
   "elements": [
     {
       "from": [
+        4,
         0,
-        0,
-        0
+        4
       ],
       "to": [
-        16,
-        2,
-        16
+        12,
+        1,
+        12
       ],
       "faces": {
         "down": {
@@ -77,14 +77,14 @@
     },
     {
       "from": [
-        2,
-        2,
-        2
+        5,
+        1,
+        5
       ],
       "to": [
-        14,
-        4,
-        14
+        11,
+        2,
+        11
       ],
       "faces": {
         "down": {
@@ -146,12 +146,12 @@
     {
       "from": [
         7,
-        4,
+        2,
         7
       ],
       "to": [
         9,
-        10,
+        9,
         9
       ],
       "faces": {
@@ -213,14 +213,14 @@
     },
     {
       "from": [
-        6,
-        10,
-        6
+        7,
+        9,
+        7
       ],
       "to": [
+        9,
         10,
-        10,
-        10
+        9
       ],
       "faces": {
         "down": {

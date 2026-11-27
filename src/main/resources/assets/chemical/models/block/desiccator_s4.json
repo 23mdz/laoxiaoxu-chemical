@@ -4,19 +4,19 @@
     "particle": "chemical:block/andesite_casing",
     "casing": "chemical:block/andesite_casing",
     "brass": "chemical:block/brass",
-    "glass": "chemical:item/desiccator"
+    "glass": "chemical:block/glass"
   },
   "elements": [
     {
       "from": [
+        4,
         0,
-        0,
-        0
+        4
       ],
       "to": [
-        16,
-        2,
-        16
+        12,
+        1,
+        12
       ],
       "faces": {
         "down": {
@@ -77,14 +77,14 @@
     },
     {
       "from": [
-        2,
-        2,
-        2
+        5,
+        1,
+        5
       ],
       "to": [
-        14,
-        4,
-        14
+        11,
+        2,
+        11
       ],
       "faces": {
         "down": {
@@ -146,12 +146,12 @@
     {
       "from": [
         3,
-        4,
+        2,
         3
       ],
       "to": [
         13,
-        10,
+        9,
         13
       ],
       "faces": {
@@ -214,12 +214,12 @@
     {
       "from": [
         3,
-        10,
+        9,
         3
       ],
       "to": [
         13,
-        12,
+        11,
         13
       ],
       "faces": {
@@ -282,12 +282,12 @@
     {
       "from": [
         7,
-        12,
+        11,
         7
       ],
       "to": [
         9,
-        14,
+        13,
         9
       ],
       "faces": {
