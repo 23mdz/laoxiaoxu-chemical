@@ -153,7 +153,11 @@ SUBSTANCES = [
     ("glyceryl_tristearate", "C57H110O6", "Glyceryl Tristearate", "硬脂酸甘油酯（油脂）", "solid", "#f8f4e8", 0.9, 891.48, 60, 60, []),
     ("sodium_stearate", "C18H35NaO2", "Sodium Stearate", "硬脂酸钠（肥皂）", "solid", "#f8f8f4", 0.96, 306.46, 245, 245, []),
     ("glycine_hydrochloride", "C2H6ClNO2", "Glycine Hydrochloride", "甘氨酸盐酸盐", "solid", "#f8f8f8", 1.32, 111.53, 180, 180, []),
-    ("benzyl_alcohol", "C7H8O", "Benzyl Alcohol", "苯甲醇", "liquid", "#f0ece0", 1.045, 108.14, -15, 205, ["toxic"]),
+    ("benzyl_alcohol", "C7H8O", "Benzyl Alcohol", "苯甲醇", "liquid", "#f0ece0", 1.045, 108.14, -15, 205, ["toxic"]),    ("sodium_salicylate", "C7H5NaO3", "Sodium Salicylate", "水杨酸钠", "solid", "#f8f8f8", 1.55, 160.1, 200, 200, []),
+    ("salicylic_acid", "C7H6O3", "Salicylic Acid", "水杨酸", "solid", "#f8f8f0", 1.44, 138.12, 159, 211, []),
+    ("sodium_thiosulfate", "Na2S2O3", "Sodium Thiosulfate", "硫代硫酸钠", "solid", "#f8f8f8", 1.67, 158.11, 48, 100, []),
+    ("sodium_iodide", "NaI", "Sodium Iodide", "碘化钠", "solid", "#f8f8f8", 3.67, 149.89, 661, 1304, []),
+    ("sodium_tetrathionate", "Na2S4O6", "Sodium Tetrathionate", "连四硫酸钠", "solid", "#f8f8f8", 2.17, 270.24, 100, 100, []),
 ]
 
 # id, en, zh, shape, capacity, capacities, flags, color, prompt

@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,8 @@ import java.util.stream.Stream;
 public final class ReactionRegistry
 {
     private static final Map<String, Reaction> REACTIONS = new HashMap<>();
+    /** Deterministic priority: more specific (more inputs/catalysts) first, then hotter. */
+    private static final List<Reaction> PRIORITY = new ArrayList<>();
     private static volatile boolean builtinLoaded = false;
 
     private ReactionRegistry()
@@ -35,6 +38,18 @@ public final class ReactionRegistry
     public static synchronized void register(Reaction r)
     {
         REACTIONS.put(r.id(), r);
+        rebuildPriority();
+    }
+
+    private static void rebuildPriority()
+    {
+        PRIORITY.clear();
+        PRIORITY.addAll(REACTIONS.values());
+        PRIORITY.sort(Comparator
+                .comparingInt((Reaction r) -> r.inputs().size() + r.catalysts().size()).reversed()
+                .thenComparing(Comparator.comparingDouble(Reaction::minTemperature).reversed())
+                .thenComparing(Comparator.comparingDouble(Reaction::maxTemperature))
+                .thenComparing(Reaction::id));
     }
 
     public static Optional<Reaction> get(String id)
@@ -44,7 +59,7 @@ public final class ReactionRegistry
 
     public static Collection<Reaction> all()
     {
-        return List.copyOf(REACTIONS.values());
+        return List.copyOf(PRIORITY);
     }
 
     public static synchronized void loadBuiltin()
@@ -144,11 +159,18 @@ public final class ReactionRegistry
         {
             JsonObject o = el.getAsJsonObject();
             double purity;
+            double maxPurity = 1.0;
             if (inputSide)
+            {
                 purity = o.has("min_purity") ? o.get("min_purity").getAsDouble() : 0.0;
+                maxPurity = o.has("max_purity") ? o.get("max_purity").getAsDouble() : 1.0;
+            }
             else
+            {
                 purity = o.has("purity") ? o.get("purity").getAsDouble() : 1.0;
-            out.add(new Reaction.Amount(o.get("id").getAsString(), o.get("grams").getAsDouble(), purity,
+            }
+            out.add(new Reaction.Amount(o.get("id").getAsString(), o.get("grams").getAsDouble(),
+                    purity, maxPurity,
                     o.has("route") ? o.get("route").getAsString() : "container"));
         }
         return out;

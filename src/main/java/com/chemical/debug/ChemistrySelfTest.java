@@ -99,8 +99,108 @@ public final class ChemistrySelfTest
         fumingNitricAndSoap();
         dilutionSafety();
         gasDisplacement();
+        concentrationSelection();
+        organicRoundThree();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 浓度决定反应：锌与浓/稀硫酸、铜与浓/稀硝酸；加水稀释解除钝化 */
+    private static void concentrationSelection()
+    {
+        var c = new SimpleChemicalContainer(1000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setTemperature(180);
+        c.insert("zinc", 65.4);
+        c.insert("sulfuric_acid", 196.2);
+        c.setPurity("sulfuric_acid", 0.95);
+        engine.tick();
+        check("zinc + concentrated sulfuric acid", "zinc_concentrated_sulfuric".equals(engine.getActiveReaction()));
+
+        var c2 = new SimpleChemicalContainer(1000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        c2.setTemperature(30);
+        c2.insert("zinc", 65.4);
+        c2.insert("sulfuric_acid", 98.1);
+        c2.setPurity("sulfuric_acid", 0.2);
+        engine2.tick();
+        check("zinc + dilute sulfuric acid", "zinc_dilute_sulfuric".equals(engine2.getActiveReaction()));
+
+        var c3 = new SimpleChemicalContainer(1000);
+        var host3 = new StubHost(c3, Set.of("REACTOR", "MIXES"));
+        var engine3 = engine(host3);
+        c3.insert("copper", 64);
+        c3.insert("nitric_acid", 252);
+        c3.setPurity("nitric_acid", 0.7);
+        engine3.tick();
+        check("copper + concentrated nitric acid",
+                "copper_concentrated_nitric".equals(engine3.getActiveReaction()));
+
+        // passivation is undone by dilution: adding water lowers the assay
+        var c4 = new SimpleChemicalContainer(2000);
+        var host4 = new StubHost(c4, Set.of("REACTOR", "MIXES"));
+        var engine4 = engine(host4);
+        c4.setTemperature(20);
+        c4.insert("aluminium", 27);
+        c4.insert("nitric_acid", 252);
+        c4.setPurity("nitric_acid", 0.95);
+        engine4.tick();
+        check("aluminium passivated before dilution", engine4.getActiveReaction() == null);
+        c4.insert("water", 300);
+        c4.setTemperature(20);
+        engine4.tick();
+        check("diluting with water ends the passivation "
+                        + "(nitric assay now " + String.format("%.2f", c4.getPurity("nitric_acid")) + ")",
+                "aluminium_dilute_nitric".equals(engine4.getActiveReaction()));
+    }
+
+    /** 硝基苯还原、碘量滴定、水杨酸路线 */
+    private static void organicRoundThree()
+    {
+        var c = new SimpleChemicalContainer(400000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setTemperature(160);
+        c.insert("nitrobenzene", 123.1);
+        c.insert("hydrogen", 6.0);
+        c.insert("iron_trichloride", 1.0);
+        engine.tick();
+        check("nitrobenzene reduction matches", "nitrobenzene_reduction".equals(engine.getActiveReaction()));
+        for (int i = 0; i < 700; i++) engine.tick();
+        check("aniline produced (purity " + String.format("%.2f", c.getPurity("aniline")) + ")",
+                c.getMass("aniline") > 80);
+
+        var c2 = new SimpleChemicalContainer(1000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        c2.insert("iodine", 253.8);
+        c2.insert("sodium_thiosulfate", 316.2);
+        engine2.tick();
+        check("iodometric titration matches", "iodine_titration".equals(engine2.getActiveReaction()));
+        for (int i = 0; i < 250; i++) engine2.tick();
+        check("iodide formed, iodine consumed",
+                c2.getMass("sodium_iodide") > 200 && c2.getMass("iodine") < 1);
+
+        // phenol -> phenoxide -> salicylate -> salicylic acid
+        var c3 = new SimpleChemicalContainer(400000);
+        var host3 = new StubHost(c3, Set.of("REACTOR", "MIXES"));
+        var engine3 = engine(host3);
+        c3.insert("phenol", 94.1);
+        c3.insert("sodium_hydroxide", 40.0);
+        c3.setPurity("sodium_hydroxide", 0.95);
+        for (int i = 0; i < 220; i++) engine3.tick();
+        check("sodium phenoxide formed", c3.getMass("sodium_phenoxide") > 100);
+        c3.setTemperature(130);
+        c3.insert("carbon_dioxide", 44.0);
+        for (int i = 0; i < 900; i++) engine3.tick();
+        check("sodium salicylate formed (Kolbe-Schmitt)", c3.getMass("sodium_salicylate") > 100);
+        c3.setTemperature(25);
+        c3.insert("hydrochloric_acid", 36.5);
+        c3.setPurity("hydrochloric_acid", 0.2);
+        for (int i = 0; i < 250; i++) engine3.tick();
+        check("salicylic acid liberated", c3.getMass("salicylic_acid") > 80);
     }
 
     /** 制发烟硝酸 + 油脂皂化 + 甲苯硝化 + 氨基酸成盐 */

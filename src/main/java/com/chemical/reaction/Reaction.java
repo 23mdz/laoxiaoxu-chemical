@@ -44,8 +44,8 @@ public record Reaction(
         List<Amount> outputs
 )
 {
-    /** {@code purity} = required minimum assay for inputs/catalysts, result assay for outputs. */
-    public record Amount(String id, double grams, double purity, String route)
+    /** {@code purity} = required minimum assay for inputs/catalysts, result assay for outputs; {@code maxPurity} bounds inputs. */
+    public record Amount(String id, double grams, double purity, double maxPurity, String route)
     {
     }
 

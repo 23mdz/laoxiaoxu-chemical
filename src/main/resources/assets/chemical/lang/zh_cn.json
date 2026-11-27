@@ -394,5 +394,11 @@
   "chemical.substance.glycine_hydrochloride": "甘氨酸盐酸盐",
   "chemical.substance.benzyl_alcohol": "苯甲醇",
   "chemical.msg.dilution_heat": "稀释放热，容器温度升到 %s °C",
-  "chemical.msg.dilution_danger": "错误操作！不能把水倒进浓酸，会沸腾飞溅"
+  "chemical.msg.dilution_danger": "错误操作！不能把水倒进浓酸，会沸腾飞溅",
+  "chemical.substance.sodium_salicylate": "水杨酸钠",
+  "chemical.substance.salicylic_acid": "水杨酸",
+  "chemical.substance.sodium_thiosulfate": "硫代硫酸钠",
+  "chemical.substance.sodium_iodide": "碘化钠",
+  "chemical.substance.sodium_tetrathionate": "连四硫酸钠",
+  "chemical.msg.endpoint": "已达终点：混合物现在呈%s"
 }

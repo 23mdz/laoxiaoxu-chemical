@@ -394,5 +394,11 @@
   "chemical.substance.glycine_hydrochloride": "Glycine Hydrochloride",
   "chemical.substance.benzyl_alcohol": "Benzyl Alcohol",
   "chemical.msg.dilution_heat": "Dilution heat released - vessel is now %s C",
-  "chemical.msg.dilution_danger": "Wrong order! Never pour water into concentrated acid - it boils and splatters"
+  "chemical.msg.dilution_danger": "Wrong order! Never pour water into concentrated acid - it boils and splatters",
+  "chemical.substance.sodium_salicylate": "Sodium Salicylate",
+  "chemical.substance.salicylic_acid": "Salicylic Acid",
+  "chemical.substance.sodium_thiosulfate": "Sodium Thiosulfate",
+  "chemical.substance.sodium_iodide": "Sodium Iodide",
+  "chemical.substance.sodium_tetrathionate": "Sodium Tetrathionate",
+  "chemical.msg.endpoint": "Endpoint reached - the mixture is now %s"
 }

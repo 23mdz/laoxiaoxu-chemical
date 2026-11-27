@@ -109,8 +109,9 @@ public class ReactionEngine
      */
     private Reaction refreshMatch(IChemicalContainer container)
     {
-        boolean contentChanged = container instanceof com.chemical.container.SimpleChemicalContainer sc
-                && sc.consumeDirty();
+        boolean diluted = normalizeConcentrations(container);
+        boolean contentChanged = diluted || (container instanceof com.chemical.container.SimpleChemicalContainer sc
+                && sc.consumeDirty());
         double temp = container.getTemperature();
         boolean tempShift = Double.isNaN(matchedAtTemp) || Math.abs(temp - matchedAtTemp) >= 3.0;
         ticksSinceMatch++;
@@ -148,11 +149,40 @@ public class ReactionEngine
         return true;
     }
 
-    /** Mass and assay check for one reaction ingredient. */
+    /** Mass and assay check for one reaction ingredient (0.1 % mass tolerance). */
     private static boolean hasInput(IChemicalContainer container, Reaction.Amount amount)
     {
-        if (container.getMass(amount.id()) < amount.grams() - 1e-6) return false;
-        return amount.purity() <= 0 || container.getPurity(amount.id()) + 1e-6 >= amount.purity();
+        double tolerance = Math.max(1e-6, amount.grams() * 1e-3);
+        if (container.getMass(amount.id()) < amount.grams() - tolerance) return false;
+        double purity = container.getPurity(amount.id());
+        if (amount.purity() > 0 && purity + 1e-6 < amount.purity()) return false;
+        return purity <= amount.maxPurity() + 1e-6;
+    }
+
+    /**
+     * Assay follows composition: once water is present, the purity of every
+     * other substance becomes its mass fraction of the whole mixture, so
+     * pouring water into concentrated acid really dilutes it.
+     */
+    private static boolean normalizeConcentrations(IChemicalContainer container)
+    {
+        if (container.getMass("water") <= 1e-6) return false;
+        double total = 0;
+        for (double mass : container.getContents().values()) total += mass;
+        if (total <= 1e-6) return false;
+
+        boolean changed = false;
+        for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
+        {
+            if ("water".equals(id)) continue;
+            double expected = Math.max(0.01, Math.min(1.0, container.getMass(id) / total));
+            if (Math.abs(container.getPurity(id) - expected) > 0.01)
+            {
+                container.setPurity(id, expected);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /**

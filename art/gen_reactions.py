@@ -166,8 +166,10 @@ INO = [
      [("aluminium_chloride", 133.5, 0.9, "container"), ("hydrogen", 3, 1.0, "container")]),
     ("aluminium_dilute_nitric", "Aluminium + Dilute Nitric Acid", "铝与稀硝酸", [("aluminium", 27, 0.0), ("nitric_acid", 252, 0.15)],
      [("aluminium_nitrate", 213, 0.9, "container"), ("nitric_oxide", 30, 1.0, "container"), ("water", 36, 1.0, "container")]),
-    ("copper_nitric", "Copper + Nitric Acid", "铜与硝酸", [("copper", 192, 0.0), ("nitric_acid", 504, 0.15)],
+    ("copper_dilute_nitric", "Copper + Dilute Nitric Acid", "铜与稀硝酸", [("copper", 192, 0.0), ("nitric_acid", 504, 0.15, 0.5)],
      [("copper_nitrate", 562.5, 0.85, "container"), ("nitric_oxide", 60, 1.0, "container"), ("water", 72, 1.0, "container")]),
+    ("copper_concentrated_nitric", "Copper + Concentrated Nitric Acid", "铜与浓硝酸", [("copper", 64, 0.0), ("nitric_acid", 252, 0.6)],
+     [("copper_nitrate", 187.5, 0.85, "container"), ("nitrogen_dioxide", 92.0, 1.0, "container"), ("water", 36, 1.0, "container")]),
     ("silver_concentrated_nitric", "Silver + Concentrated Nitric Acid", "银与浓硝酸", [("silver", 108, 0.0), ("nitric_acid", 126, 0.6)],
      [("silver_nitrate", 170, 0.9, "container"), ("nitrogen_dioxide", 46, 1.0, "container"), ("water", 18, 1.0, "container")]),
     ("aqua_regia_gold", "Aqua Regia Dissolves Gold", "王水溶金", [("gold_placeholder_skip", 0, 0.0)],
@@ -187,6 +189,8 @@ def fmt_amount_in(a):
     s = {"id": a[0], "grams": a[1]}
     if len(a) > 2 and a[2] > 0:
         s["min_purity"] = a[2]
+    if len(a) > 3 and a[3] < 1.0:
+        s["max_purity"] = a[3]
     return s
 
 

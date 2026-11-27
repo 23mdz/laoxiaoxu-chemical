@@ -2077,5 +2077,70 @@
     "flags": [
       "toxic"
     ]
+  },
+  {
+    "id": "sodium_salicylate",
+    "formula": "C7H5NaO3",
+    "name_en": "Sodium Salicylate",
+    "name_zh": "水杨酸钠",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.55,
+    "molar_mass": 160.1,
+    "melting_c": 200,
+    "boiling_c": 200,
+    "flags": []
+  },
+  {
+    "id": "salicylic_acid",
+    "formula": "C7H6O3",
+    "name_en": "Salicylic Acid",
+    "name_zh": "水杨酸",
+    "state": "solid",
+    "color": "#f8f8f0",
+    "density": 1.44,
+    "molar_mass": 138.12,
+    "melting_c": 159,
+    "boiling_c": 211,
+    "flags": []
+  },
+  {
+    "id": "sodium_thiosulfate",
+    "formula": "Na2S2O3",
+    "name_en": "Sodium Thiosulfate",
+    "name_zh": "硫代硫酸钠",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.67,
+    "molar_mass": 158.11,
+    "melting_c": 48,
+    "boiling_c": 100,
+    "flags": []
+  },
+  {
+    "id": "sodium_iodide",
+    "formula": "NaI",
+    "name_en": "Sodium Iodide",
+    "name_zh": "碘化钠",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 3.67,
+    "molar_mass": 149.89,
+    "melting_c": 661,
+    "boiling_c": 1304,
+    "flags": []
+  },
+  {
+    "id": "sodium_tetrathionate",
+    "formula": "Na2S4O6",
+    "name_en": "Sodium Tetrathionate",
+    "name_zh": "连四硫酸钠",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 2.17,
+    "molar_mass": 270.24,
+    "melting_c": 100,
+    "boiling_c": 100,
+    "flags": []
   }
 ]

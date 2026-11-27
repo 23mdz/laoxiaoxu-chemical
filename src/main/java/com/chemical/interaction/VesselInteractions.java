@@ -189,11 +189,15 @@ public final class VesselInteractions
             String first = heldContainer.getContents().keySet().iterator().next();
             double perGram = SubstanceManager.getOrThrow(first).volumeOf(1.0);
             double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
+            pHResult before = estimatePh(vesselContainer);
             double got = heldContainer.extract(first, take);
             vesselContainer.insert(first, got);
             syncVessel(level, pos, vessel);
             syncInventory(player);
             pHResult ph = estimatePh(vesselContainer);
+            if (!before.key().equals(ph.key()))
+                player.displayClientMessage(Component.translatable("chemical.msg.endpoint",
+                        Component.translatable(ph.key())), false);
             player.displayClientMessage(Component.translatable("chemical.msg.titrate",
                             String.format("%.3f", got * perGram),
                             Component.translatable(ph.key())),
