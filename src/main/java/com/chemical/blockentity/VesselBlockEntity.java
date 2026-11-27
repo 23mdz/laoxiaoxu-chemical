@@ -40,6 +40,14 @@ public class VesselBlockEntity extends BlockEntity
     private String apparatusId = "";
     private int tickCounter;
     private boolean lampLit;
+    /** Deferred chunk-sync flag: sync at most every 20 ticks. */
+    private boolean needsSync;
+
+    /** Requests a chunk save/packet, throttled by the ticker. */
+    private void markForSync()
+    {
+        needsSync = true;
+    }
 
     public VesselBlockEntity(BlockPos pos, BlockState state)
     {
@@ -131,12 +139,23 @@ public class VesselBlockEntity extends BlockEntity
     public static void tick(Level level, BlockPos pos, BlockState state, VesselBlockEntity be)
     {
         if (level.isClientSide) return;
+
+        // idle vessels do nothing at all
+        if (be.container.isEmpty() && be.attachments.isEmpty() && !be.lampLit
+                && !be.hasHeatSource() && be.container.getTemperature() <= ROOM_TEMPERATURE + 0.5)
+            return;
+
         be.tickCounter++;
         be.updateTemperature();
         if (be.isAlcoholLamp() && be.lampLit)
             be.burnFuel();
         if (be.tickCounter % 10 == 0)
             be.runReactionTick(level);
+        if (be.needsSync && be.tickCounter % 20 == 0)
+        {
+            be.needsSync = false;
+            be.setChanged();
+        }
     }
 
     /** Drives the temperature towards the current heat target. */
@@ -168,7 +187,7 @@ public class VesselBlockEntity extends BlockEntity
             level.addParticle(ParticleTypes.FLAME,
                     worldPosition.getX() + 0.5, worldPosition.getY() + 0.9, worldPosition.getZ() + 0.5,
                     0, 0.02, 0);
-        setChanged();
+        markForSync();
     }
 
     private void runReactionTick(Level level)

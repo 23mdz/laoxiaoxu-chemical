@@ -8,11 +8,13 @@ import net.minecraft.world.level.Level;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Create-style pipe pressure model.
@@ -27,19 +29,50 @@ public final class PipeNetwork
 {
     /** One pump pressurises at most this many pipe blocks (Create uses 16). */
     public static final int MAX_PRESSURE_DISTANCE = 16;
+    /** Scan results are reused for this many ticks (topology changes rarely). */
+    private static final int SCAN_CACHE_TICKS = 40;
+    private static final int ENDS_CACHE_TICKS = 60;
+
+    /** Per-level, per-source cached scans (WeakHashMap so levels can be GC'd). */
+    private static final Map<Level, Map<BlockPos, CachedScan>> SCAN_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Level, Map<BlockPos, CachedEnds>> ENDS_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private record CachedScan(long tick, Map<BlockPos, Integer> results)
+    {
+    }
+
+    private record CachedEnds(long tick, List<BlockPos> ends)
+    {
+    }
 
     private PipeNetwork()
     {
     }
 
     /**
-     * Pressure-aware scan of the network touching {@code source}.
-     * Returns every pump reachable from {@code source} together with the
-     * pressure distance (pipe blocks since the last pump) at that point.
-     * Distances always stay within {@link #MAX_PRESSURE_DISTANCE}: segments
-     * beyond the limit are simply not traversed.
+     * Pressure-aware scan of the network touching {@code source}. Returns
+     * every pump reachable from {@code source} together with the pressure
+     * distance (pipe blocks since the last pump). Distances always stay
+     * within {@link #MAX_PRESSURE_DISTANCE}: segments beyond the limit are
+     * not traversed. Results are cached for {@link #SCAN_CACHE_TICKS}.
      */
     public static Map<BlockPos, Integer> scan(Level level, BlockPos source)
+    {
+        long tick = level.getGameTime();
+        Map<BlockPos, CachedScan> perLevel = SCAN_CACHE.computeIfAbsent(level, l -> new HashMap<>());
+        CachedScan cached = perLevel.get(source);
+        if (cached != null && tick - cached.tick() < SCAN_CACHE_TICKS)
+            return cached.results();
+
+        Map<BlockPos, Integer> result = computeScan(level, source);
+        perLevel.put(source, new CachedScan(tick, result));
+        if (perLevel.size() > 256) perLevel.clear(); // avoid unbounded growth
+        return result;
+    }
+
+    private static Map<BlockPos, Integer> computeScan(Level level, BlockPos source)
     {
         Map<BlockPos, Integer> result = new HashMap<>();
         Set<BlockPos> expandedPumps = new HashSet<>();
@@ -60,10 +93,9 @@ public final class PipeNetwork
 
                 if (level.getBlockState(next).getBlock() instanceof PumpBlock)
                 {
-                    // another pump: pressure refreshes here (repeater)
                     result.merge(next, distance, Math::min);
                     if (expandedPumps.add(next))
-                        queue.add(new Node(next, 0));
+                        queue.add(new Node(next, 0)); // repeater: pressure refreshes
                 }
                 else if (PipeBlock.isPipe(level, next) && visitedPipes.add(next))
                 {
@@ -81,10 +113,24 @@ public final class PipeNetwork
     }
 
     /**
-     * Every pressure node of the network touching {@code source} whose
-     * pipe-side end is open to the air. Used for leak effects at dead ends.
+     * Pipe-side positions open to the air in the network touching
+     * {@code source}; used for leak effects at dead ends. Cached briefly.
      */
     public static List<BlockPos> openEnds(Level level, BlockPos source)
+    {
+        long tick = level.getGameTime();
+        Map<BlockPos, CachedEnds> perLevel = ENDS_CACHE.computeIfAbsent(level, l -> new HashMap<>());
+        CachedEnds cached = perLevel.get(source);
+        if (cached != null && tick - cached.tick() < ENDS_CACHE_TICKS)
+            return cached.ends();
+
+        List<BlockPos> ends = computeOpenEnds(level, source);
+        perLevel.put(source, new CachedEnds(tick, ends));
+        if (perLevel.size() > 256) perLevel.clear();
+        return ends;
+    }
+
+    private static List<BlockPos> computeOpenEnds(Level level, BlockPos source)
     {
         Set<BlockPos> pipes = new HashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();

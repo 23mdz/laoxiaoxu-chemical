@@ -20,6 +20,8 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     private double temperature = 20.0;
     private boolean sealed;
     private final Map<String, Double> contents = new LinkedHashMap<>();
+    /** Set whenever contents change; used to avoid re-scanning reactions. */
+    private boolean dirty;
 
     public SimpleChemicalContainer(int capacity)
     {
@@ -99,10 +101,12 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         if (fits >= grams)
         {
             contents.merge(substanceId, grams, Double::sum);
+            dirty = true;
             return 0;
         }
         if (fits <= 0) return grams;
         contents.merge(substanceId, fits, Double::sum);
+        dirty = true;
         return grams - fits;
     }
 
@@ -117,6 +121,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             contents.remove(substanceId);
         else
             contents.put(substanceId, left);
+        dirty = true;
         return take;
     }
 
@@ -146,7 +151,16 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     @Override
     public void clear()
     {
+        if (!contents.isEmpty()) dirty = true;
         contents.clear();
+    }
+
+    /** True when contents changed since the last call; clears the flag. */
+    public boolean consumeDirty()
+    {
+        boolean was = dirty;
+        dirty = false;
+        return was;
     }
 
     @Override

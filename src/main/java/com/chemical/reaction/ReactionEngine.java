@@ -41,6 +41,10 @@ public class ReactionEngine
     private String activeReaction;
     private int progress;
     private int totalDuration;
+    /** Cached match: re-evaluated only on content/temperature changes. */
+    private Reaction matched;
+    private double matchedAtTemp = Double.NaN;
+    private int ticksSinceMatch;
 
     public ReactionEngine(Host host)
     {
@@ -64,10 +68,11 @@ public class ReactionEngine
         if (container.isEmpty())
         {
             reset();
+            matched = null;
             return Optional.empty();
         }
 
-        Reaction reaction = findMatching();
+        Reaction reaction = refreshMatch(container);
         if (reaction == null)
         {
             reset();
@@ -86,6 +91,27 @@ public class ReactionEngine
         boolean ok = execute(reaction);
         reset();
         return ok ? Optional.of(reaction) : Optional.empty();
+    }
+
+    /**
+     * Re-resolves the matching reaction only when contents changed, the
+     * temperature moved, or a periodic safety re-check is due (machines like
+     * the stirrer can be added/removed without touching the container).
+     */
+    private Reaction refreshMatch(IChemicalContainer container)
+    {
+        boolean contentChanged = container instanceof com.chemical.container.SimpleChemicalContainer sc
+                && sc.consumeDirty();
+        double temp = container.getTemperature();
+        boolean tempShift = Double.isNaN(matchedAtTemp) || Math.abs(temp - matchedAtTemp) >= 3.0;
+        ticksSinceMatch++;
+        if (matched == null || contentChanged || tempShift || ticksSinceMatch >= 60)
+        {
+            matched = findMatching();
+            matchedAtTemp = temp;
+            ticksSinceMatch = 0;
+        }
+        return matched;
     }
 
     private boolean execute(Reaction reaction)
