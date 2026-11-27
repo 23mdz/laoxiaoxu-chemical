@@ -1,5 +1,11 @@
 # Chemical Changelog
 
+## 1.12.0 (round 16)
+
+- Aspirin: salicylic acid + acetic anhydride -> acetylsalicylic acid, and the whole benzene -> phenol -> salicylic acid -> aspirin chain is a walkthrough test
+- Phenyl acetate, chlorobenzene hydrolysis (300 C), amide dehydration to acetonitrile
+- 178 substances / 125 reactions, self-test 126 checks + 27 walkthroughs
+
 ## 1.11.0 (round 15)
 
 - Organic additions: ester ammonolysis, ethene bromination, aldol condensation (crotonaldehyde), isopropanol oxidation to acetone

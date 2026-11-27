@@ -44,6 +44,7 @@ public final class WorkflowSelfTest
         experimentGasCollection();
         experimentTitration();
         experimentElectrolysis();
+        experimentAspirinChain();
         experimentPurification();
         ChemicalMod.LOGGER.info("=== walkthroughs done, {} failure(s) ===", FAILURES);
         return FAILURES;
@@ -271,7 +272,46 @@ public final class WorkflowSelfTest
                 com.chemical.chemistry.Indicators.colourOf(litmus.get(), base)));
     }
 
-    /** 11. 过滤 / 萃取 / 重结晶 / 蒸发 */
+    /** 11. 从苯到阿司匹林的完整合成链 */
+    private static void experimentAspirinChain()
+    {
+        var c = new SimpleChemicalContainer(400000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = host.engine();
+
+        // step 1: phenol -> sodium phenoxide
+        c.insert("phenol", 94.1);
+        c.insert("sodium_hydroxide", 40.0);
+        c.setPurity("sodium_hydroxide", 0.95);
+        host.run(engine, 250);
+        check("chain: sodium phenoxide", c.getMass("sodium_phenoxide") > 100);
+
+        // step 2: Kolbe-Schmitt with CO2
+        c.setTemperature(130);
+        c.insert("carbon_dioxide", 44.0);
+        host.run(engine, 900);
+        check("chain: sodium salicylate", c.getMass("sodium_salicylate") > 100);
+
+        // step 3: acidify to salicylic acid
+        c.setTemperature(25);
+        c.insert("hydrochloric_acid", 36.5);
+        c.setPurity("hydrochloric_acid", 0.2);
+        host.run(engine, 250);
+        check("chain: salicylic acid", c.getMass("salicylic_acid") > 80);
+
+        // step 4: acetylate with acetic anhydride to aspirin
+        c.setTemperature(70);
+        c.insert("acetic_anhydride", 102.1);
+        c.insert("sulfuric_acid", 3.0);
+        c.setPurity("sulfuric_acid", 0.95);
+        host.run(engine, 700);
+        check("chain: aspirin from salicylic acid ("
+                        + String.format("%.0f", c.getMass("acetylsalicylic_acid")) + " g, purity "
+                        + String.format("%.2f", c.getPurity("acetylsalicylic_acid")) + ")",
+                c.getMass("acetylsalicylic_acid") > 100);
+    }
+
+    /** 12. 过滤 / 萃取 / 重结晶 / 蒸发 */
     private static void experimentPurification()
     {
         // filtration

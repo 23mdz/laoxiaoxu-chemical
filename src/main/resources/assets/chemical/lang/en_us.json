@@ -451,5 +451,7 @@
   "chemical.substance.copper_hydroxide": "Copper(II) Hydroxide",
   "chemical.substance.polyethylene": "Polyethylene",
   "chemical.substance.aluminium_hydroxide": "Aluminium Hydroxide",
-  "chemical.substance.crotonaldehyde": "Crotonaldehyde"
+  "chemical.substance.crotonaldehyde": "Crotonaldehyde",
+  "chemical.substance.phenyl_acetate": "Phenyl Acetate",
+  "chemical.substance.acetylsalicylic_acid": "Acetylsalicylic Acid (Aspirin)"
 }

@@ -543,6 +543,12 @@ SUBSTANCES += [
 ]
 
 
+SUBSTANCES += [
+    ("phenyl_acetate", "C8H8O2", "Phenyl Acetate", "\u4e59\u9178\u82ef\u916f", "liquid", "#f0ecd8", 1.08, 136.15, -30, 196, []),
+    ("acetylsalicylic_acid", "C9H8O4", "Acetylsalicylic Acid (Aspirin)", "\u4e59\u9170\u6c34\u6768\u9178\uff08\u963f\u53f8\u5339\u6797\uff09", "solid", "#f8f8f4", 1.40, 180.16, 136, 140, []),
+]
+
+
 if __name__ == "__main__":
     write_substances()
     write_apparatus()

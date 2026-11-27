@@ -2594,5 +2594,31 @@
       "toxic",
       "flammable"
     ]
+  },
+  {
+    "id": "phenyl_acetate",
+    "formula": "C8H8O2",
+    "name_en": "Phenyl Acetate",
+    "name_zh": "乙酸苯酯",
+    "state": "liquid",
+    "color": "#f0ecd8",
+    "density": 1.08,
+    "molar_mass": 136.15,
+    "melting_c": -30,
+    "boiling_c": 196,
+    "flags": []
+  },
+  {
+    "id": "acetylsalicylic_acid",
+    "formula": "C9H8O4",
+    "name_en": "Acetylsalicylic Acid (Aspirin)",
+    "name_zh": "乙酰水杨酸（阿司匹林）",
+    "state": "solid",
+    "color": "#f8f8f4",
+    "density": 1.4,
+    "molar_mass": 180.16,
+    "melting_c": 136,
+    "boiling_c": 140,
+    "flags": []
   }
 ]

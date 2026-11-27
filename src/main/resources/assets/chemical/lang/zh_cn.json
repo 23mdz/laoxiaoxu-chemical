@@ -451,5 +451,7 @@
   "chemical.substance.copper_hydroxide": "氢氧化铜",
   "chemical.substance.polyethylene": "聚乙烯",
   "chemical.substance.aluminium_hydroxide": "氢氧化铝",
-  "chemical.substance.crotonaldehyde": "巴豆醛"
+  "chemical.substance.crotonaldehyde": "巴豆醛",
+  "chemical.substance.phenyl_acetate": "乙酸苯酯",
+  "chemical.substance.acetylsalicylic_acid": "乙酰水杨酸（阿司匹林）"
 }

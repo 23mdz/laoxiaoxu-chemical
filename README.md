@@ -3,8 +3,8 @@
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
 - ~98 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable
-- 176 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 121 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 178 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 125 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Exothermic reactions release heat (slaking lime, sodium + water, neutralisation, combustion)
 - Every stoichiometric reaction conserves its elements - enforced by the data audit
 - Thermal decomposition table: substances held above their stability temperature break down (nitric acid, urea, oxalic acid, ...)
@@ -22,11 +22,28 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 
 ## Play loop (creative)
 
-1. Take a `Formula Dispenser` (creative tab), place it, type `H2O`, `C2H5OH`, `NaCl`, `CH3COOH`... and receive a reagent bottle.
+1. Take a `Formula Dispenser` (creative tab), place it, type `H2O`, `C2H5OH`, `NaCl`, `CH3COOH`... and receive a reagent bottle (purity buttons 98 / 68 / 36 / 95 %).
 2. Place a beaker, right-click with the bottle to pour in, bare-hand right-click to measure, sneak-right-click to seal/unseal.
 3. Put a heating mantle below and combine substances for reactions, e.g. ethanol + acetic acid + a bit of sulfuric acid at 70 C = ethyl acetate.
-4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects.
+4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects; collect it by water displacement in a gas bottle.
 5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel. A single pump pressurises 16 blocks of pipe; add booster pumps for longer lines.
+
+## Experiment index
+
+Ready-to-follow recipes are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). Highlights:
+
+| experiment | chain |
+| --- | --- |
+| 95 % ethanol | glucose -> fermentation -> distillation (azeotrope capped) |
+| ethyl acetate | ethanol + acetic acid + conc. sulfuric acid -> esterification |
+| soap | glyceryl tristearate + lye + heat/stir -> soap + glycerin |
+| nitrobenzene | benzene + 68 % nitric acid + conc. sulfuric acid |
+| fuming nitric acid | potassium nitrate + conc. sulfuric acid -> 98 % acid |
+| aqua regia | gold + nitric acid + hydrochloric acid -> chloroauric acid |
+| salicylic acid / aspirin | phenol -> phenoxide -> Kolbe-Schmitt -> acidify -> acetylate |
+| sulfuric acid | S -> SO2 -> SO3 (contact process) -> H2SO4 |
+| electrolysis | water, copper sulfate, molten salt, brine (electrolysis cell) |
+| purifications | filtration, extraction, evaporation, recrystallisation, cooling crystallisation |
 
 ## Building
 
@@ -47,7 +64,7 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (77 checks + 19 walkthroughs)`.
+A green run currently reports `SELFTEST: OK (126 checks + 27 walkthroughs)`.
 
 ## Data files
 

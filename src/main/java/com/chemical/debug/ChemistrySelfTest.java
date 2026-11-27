@@ -52,8 +52,58 @@ public final class ChemistrySelfTest
         roundThirteenReactions();
         roundFourteenReactions();
         roundFifteenReactions();
+        roundSixteenReactions();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 阿司匹林、苯酚酯化、氯苯水解、酰胺脱水 */
+    private static void roundSixteenReactions()
+    {
+        // salicylic acid + acetic anhydride -> aspirin
+        var c = new SimpleChemicalContainer(4000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setTemperature(70);
+        c.insert("salicylic_acid", 138.1);
+        c.insert("acetic_anhydride", 102.1);
+        c.insert("sulfuric_acid", 3.0);
+        c.setPurity("sulfuric_acid", 0.95);
+        engine.tick();
+        check("aspirin synthesis matches", "aspirin_synthesis".equals(engine.getActiveReaction()));
+        for (int i = 0; i < 650; i++) engine.tick();
+        check("aspirin produced (" + String.format("%.2f", c.getPurity("acetylsalicylic_acid")) + ")",
+                c.getMass("acetylsalicylic_acid") > 150);
+
+        var c2 = new SimpleChemicalContainer(4000);
+        var host2 = new StubHost(c2, Set.of("REACTOR"));
+        var engine2 = engine(host2);
+        c2.setTemperature(110);
+        c2.insert("phenol", 94.1);
+        c2.insert("acetic_acid", 60.1);
+        c2.insert("sulfuric_acid", 3.0);
+        c2.setPurity("sulfuric_acid", 0.95);
+        for (int i = 0; i < 750; i++) engine2.tick();
+        check("phenyl acetate formed", c2.getMass("phenyl_acetate") > 100);
+
+        var c3 = new SimpleChemicalContainer(4000);
+        var host3 = new StubHost(c3, Set.of("REACTOR"));
+        var engine3 = engine(host3);
+        c3.setTemperature(330);
+        c3.insert("chlorobenzene", 112.6);
+        c3.insert("sodium_hydroxide", 40.0);
+        for (int i = 0; i < 950; i++) engine3.tick();
+        check("chlorobenzene hydrolysed to phenol", c3.getMass("phenol") > 80);
+
+        var c4 = new SimpleChemicalContainer(4000);
+        var host4 = new StubHost(c4, Set.of("REACTOR"));
+        var engine4 = engine(host4);
+        c4.setTemperature(230);
+        c4.insert("acetamide", 59.1);
+        c4.insert("sulfuric_acid", 5.0);
+        c4.setPurity("sulfuric_acid", 0.95);
+        for (int i = 0; i < 650; i++) engine4.tick();
+        check("acetonitrile formed by amide dehydration", c4.getMass("acetonitrile") > 30);
     }
 
     /** 酯的氨解、乙烯加溴、羟醛缩合、异丙醇氧化、受热分解规则 */
