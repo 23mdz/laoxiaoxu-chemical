@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "chemical:fractionating_column"
+    },
+    "title": {
+      "translate": "advancements.chemical.fraction.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.fraction.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "chemical:distillation",
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:fractionating_column"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

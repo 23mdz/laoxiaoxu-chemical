@@ -101,8 +101,61 @@ public final class ChemistrySelfTest
         gasDisplacement();
         concentrationSelection();
         organicRoundThree();
+        recrystallisation();
+        fractionalDistillation();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 重结晶：低温下不纯晶体变纯 */
+    private static void recrystallisation()
+    {
+        var c = new SimpleChemicalContainer(1000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setTemperature(20);
+        c.insert("water", 100);
+        c.insert("potassium_nitrate", 40);
+        c.setPurity("potassium_nitrate", 0.75);
+        for (int i = 0; i < 900; i++) engine.tick();
+        check("recrystallisation purifies the crystal ("
+                        + String.format("%.2f", c.getPurity("potassium_nitrate")) + ")",
+                c.getPurity("potassium_nitrate") > 0.93);
+    }
+
+    /** 分馏：无分馏柱时近沸点两组分共蒸馏，装分馏柱后分开 */
+    private static void fractionalDistillation()
+    {
+        // without column: ethanol (78 C) + isopropanol (82.5 C) co-distil
+        var still = new SimpleChemicalContainer(5000);
+        var receiver = new SimpleChemicalContainer(5000);
+        var host = new StubHost(still, Set.of("REACTOR", "DISTILLS", "CONDENSES"));
+        host.neighbor = receiver;
+        var engine = engine(host);
+        still.setTemperature(90);
+        still.insert("ethanol", 50);
+        still.setPurity("ethanol", 1.0);
+        still.insert("isopropanol", 50);
+        still.setPurity("isopropanol", 1.0);
+        for (int i = 0; i < 400; i++) engine.tick();
+        check("no column: distillate is a mixture (ethanol purity "
+                        + String.format("%.2f", receiver.getPurity("ethanol")) + ")",
+                receiver.getMass("isopropanol") > 5 && receiver.getPurity("ethanol") <= 0.85);
+
+        // with a fractionating column: clean ethanol fraction
+        var still2 = new SimpleChemicalContainer(5000);
+        var receiver2 = new SimpleChemicalContainer(5000);
+        var host2 = new StubHost(still2, Set.of("REACTOR", "DISTILLS", "CONDENSES", "FRACTIONATES"));
+        host2.neighbor = receiver2;
+        var engine2 = engine(host2);
+        still2.setTemperature(90);
+        still2.insert("ethanol", 50);
+        still2.insert("isopropanol", 50);
+        for (int i = 0; i < 250; i++) engine2.tick();
+        check("with column: isopropanol stays behind", receiver2.getMass("isopropanol") < 1e-6);
+        check("with column: ethanol distilled cleanly (purity "
+                        + String.format("%.2f", receiver2.getPurity("ethanol")) + ")",
+                receiver2.getMass("ethanol") > 20 && receiver2.getPurity("ethanol") > 0.95);
     }
 
     /** 浓度决定反应：锌与浓/稀硫酸、铜与浓/稀硝酸；加水稀释解除钝化 */

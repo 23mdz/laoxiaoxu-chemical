@@ -400,5 +400,13 @@
   "chemical.substance.sodium_thiosulfate": "硫代硫酸钠",
   "chemical.substance.sodium_iodide": "碘化钠",
   "chemical.substance.sodium_tetrathionate": "连四硫酸钠",
-  "chemical.msg.endpoint": "已达终点：混合物现在呈%s"
+  "chemical.msg.endpoint": "已达终点：混合物现在呈%s",
+  "advancements.chemical.fuming.title": "发烟硝酸",
+  "advancements.chemical.fuming.description": "用浓硫酸突破水的共沸限制",
+  "advancements.chemical.soap.title": "皂化",
+  "advancements.chemical.soap.description": "把油脂和碱一起煮，做出肥皂",
+  "advancements.chemical.salicylic.title": "Kolbe-Schmitt 反应",
+  "advancements.chemical.salicylic.description": "从苯酚制出水杨酸",
+  "advancements.chemical.fraction.title": "分馏",
+  "advancements.chemical.fraction.description": "把沸点相近的两种液体分开"
 }

@@ -400,5 +400,13 @@
   "chemical.substance.sodium_thiosulfate": "Sodium Thiosulfate",
   "chemical.substance.sodium_iodide": "Sodium Iodide",
   "chemical.substance.sodium_tetrathionate": "Sodium Tetrathionate",
-  "chemical.msg.endpoint": "Endpoint reached - the mixture is now %s"
+  "chemical.msg.endpoint": "Endpoint reached - the mixture is now %s",
+  "advancements.chemical.fuming.title": "Fuming Nitric Acid",
+  "advancements.chemical.fuming.description": "Break the water azeotrope with concentrated sulfuric acid",
+  "advancements.chemical.soap.title": "Saponification",
+  "advancements.chemical.soap.description": "Boil fat with lye and make soap",
+  "advancements.chemical.salicylic.title": "Kolbe-Schmitt",
+  "advancements.chemical.salicylic.description": "Make salicylic acid from phenol",
+  "advancements.chemical.fraction.title": "Fractional Distillation",
+  "advancements.chemical.fraction.description": "Separate two liquids that boil close together"
 }

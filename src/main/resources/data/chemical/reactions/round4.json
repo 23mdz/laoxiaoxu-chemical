@@ -1,0 +1,16 @@
+{
+  "reactions": [
+    {
+      "id": "recrystallise",
+      "name_en": "Recrystallisation",
+      "name_zh": "重结晶",
+      "op": "recrystallize",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 0,
+      "max_temperature": 25,
+      "duration_ticks": 200
+    }
+  ]
+}

@@ -133,6 +133,8 @@ public class ReactionEngine
             return runExtraction();
         if ("distill".equals(reaction.op()))
             return runDistillation();
+        if ("recrystallize".equals(reaction.op()))
+            return runRecrystallisation();
 
         IChemicalContainer container2 = host.getContainer();
         boolean ok = true;
@@ -160,9 +162,11 @@ public class ReactionEngine
     }
 
     /**
-     * Assay follows composition: once water is present, the purity of every
-     * other substance becomes its mass fraction of the whole mixture, so
-     * pouring water into concentrated acid really dilutes it.
+     * Assay follows composition for liquids: once water is present, the
+     * purity of every other liquid becomes its mass fraction of the mixture,
+     * so pouring water into concentrated acid really dilutes it. Solids keep
+     * their own assay (impurity content), which is what recrystallisation
+     * improves.
      */
     private static boolean normalizeConcentrations(IChemicalContainer container)
     {
@@ -175,6 +179,7 @@ public class ReactionEngine
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
         {
             if ("water".equals(id)) continue;
+            if (SubstanceManager.getOrThrow(id).state() != SubstanceState.LIQUID) continue;
             double expected = Math.max(0.01, Math.min(1.0, container.getMass(id) / total));
             if (Math.abs(container.getPurity(id) - expected) > 0.01)
             {
@@ -186,10 +191,44 @@ public class ReactionEngine
     }
 
     /**
+     * Recrystallisation: at low temperature an impure crystal in water slowly
+     * becomes purer (impurities stay in the mother liquor).
+     */
+    private boolean runRecrystallisation()
+    {
+        IChemicalContainer container = host.getContainer();
+        if (container.getTemperature() > 25) return false;
+        double water = container.getMass("water");
+        if (water <= 0) return false;
+
+        String target = null;
+        double bestPurity = 1.0;
+        for (String id : container.getContents().keySet())
+        {
+            var s = SubstanceManager.getOrThrow(id);
+            if (s.state() != SubstanceState.SOLID) continue;
+            if (com.chemical.chemistry.SolubilityRegistry.get(id).isEmpty()) continue;
+            double purity = container.getPurity(id);
+            if (purity < 0.98 && purity < bestPurity)
+            {
+                bestPurity = purity;
+                target = id;
+            }
+        }
+        if (target == null) return false;
+        container.setPurity(target, Math.min(0.98, bestPurity + 0.08));
+        container.extract("water", Math.min(water, 0.5));
+        return true;
+    }
+
+    /**
      * Boiling-point separation: the lowest-boiling liquid distils into the
      * neighbouring vessel. When water is present and the substance has a
      * minimum-boiling azeotrope, the distillate cannot be richer than the
      * azeotropic fraction (e.g. 95.6 % ethanol, 68 % nitric acid).
+     *
+     * <p>When two liquids have close boiling points the distillate is a
+     * mixture unless a fractionating column is mounted (FRACTIONATES).</p>
      */
     private boolean runDistillation()
     {
@@ -199,14 +238,23 @@ public class ReactionEngine
 
         String candidate = null;
         double bestBoiling = Double.MAX_VALUE;
+        String second = null;
+        double secondBoiling = Double.MAX_VALUE;
         for (String id : container.getContents().keySet())
         {
             var s = SubstanceManager.getOrThrow(id);
             if (s.state() != SubstanceState.LIQUID) continue;
             if (s.boilingC() < bestBoiling)
             {
+                secondBoiling = bestBoiling;
+                second = candidate;
                 bestBoiling = s.boilingC();
                 candidate = id;
+            }
+            else if (s.boilingC() < secondBoiling)
+            {
+                secondBoiling = s.boilingC();
+                second = id;
             }
         }
         if (candidate == null) return false;
@@ -216,6 +264,10 @@ public class ReactionEngine
         double sourcePurity = container.getPurity(candidate); // read before extraction
         var azeotrope = com.chemical.chemistry.AzeotropeRegistry.get(candidate);
         double waterMass = container.getMass("water");
+        boolean fractionating = host.supports("FRACTIONATES");
+        boolean closeBoiling = second != null && (secondBoiling - bestBoiling) < 25.0 && !fractionating
+                && !"water".equals(second);
+
         if (azeotrope.isPresent() && waterMass > 0)
         {
             double f = azeotrope.get().fraction();
@@ -241,6 +293,18 @@ public class ReactionEngine
         if (got <= 0) return false;
         neighbor.insert(candidate, got);
         neighbor.setPurity(candidate, sourcePurity);
+
+        if (closeBoiling)
+        {
+            // no column: the second liquid co-distils (impure fraction)
+            double co = container.extract(second, Math.min(container.getMass(second), take * 0.4));
+            if (co > 0)
+            {
+                neighbor.insert(second, co);
+                neighbor.setPurity(second, container.getPurity(second));
+            }
+            neighbor.setPurity(candidate, Math.min(sourcePurity, 0.8));
+        }
         return true;
     }
 
@@ -461,6 +525,16 @@ public class ReactionEngine
                         .map(SubstanceManager::getOrThrow)
                         .anyMatch(s -> s.state() == SubstanceState.LIQUID);
                 if (hasLiquid && host.isHeated()) return r;
+                continue;
+            }
+            if ("recrystallize".equals(r.op()))
+            {
+                boolean hasWater = container.getMass("water") > 0;
+                boolean impureSolid = container.getContents().keySet().stream()
+                        .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
+                        .filter(id -> SubstanceManager.getOrThrow(id).state() == SubstanceState.SOLID)
+                        .anyMatch(id -> container.getPurity(id) < 0.98);
+                if (hasWater && impureSolid && container.getTemperature() <= 25) return r;
                 continue;
             }
 

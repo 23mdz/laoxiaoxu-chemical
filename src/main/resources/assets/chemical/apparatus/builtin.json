@@ -935,7 +935,9 @@
     "capacities": [],
     "flags": [
       "DISTILLS",
-      "CONNECTOR"
+      "CONNECTOR",
+      "FRACTIONATES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "fractionating tube"
@@ -948,7 +950,9 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "DISTILLS"
+      "DISTILLS",
+      "FRACTIONATES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "fractionating column with packing"
@@ -961,7 +965,9 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "DISTILLS"
+      "DISTILLS",
+      "FRACTIONATES",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "rectifying distillation column"
