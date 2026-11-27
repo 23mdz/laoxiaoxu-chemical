@@ -1,0 +1,201 @@
+{
+  "reactions": [
+    {
+      "id": "barium_sulfate_precipitation",
+      "name_en": "Barium Sulfate Precipitation",
+      "name_zh": "硫酸钡沉淀",
+      "inputs": [
+        {
+          "id": "barium_chloride",
+          "grams": 208.2
+        },
+        {
+          "id": "sodium_sulfate",
+          "grams": 142.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "barium_sulfate",
+          "grams": 233.4,
+          "purity": 0.98
+        },
+        {
+          "id": "sodium_chloride",
+          "grams": 116.9,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "lead_iodide_precipitation",
+      "name_en": "Lead Iodide Precipitation",
+      "name_zh": "碘化铅沉淀",
+      "inputs": [
+        {
+          "id": "lead_nitrate",
+          "grams": 331.2
+        },
+        {
+          "id": "potassium_iodide",
+          "grams": 332.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "lead_iodide",
+          "grams": 461.0,
+          "purity": 0.95
+        },
+        {
+          "id": "potassium_nitrate",
+          "grams": 202.2,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "silver_bromide_precipitation",
+      "name_en": "Silver Bromide Precipitation",
+      "name_zh": "溴化银沉淀",
+      "inputs": [
+        {
+          "id": "silver_nitrate",
+          "grams": 169.9
+        },
+        {
+          "id": "sodium_bromide",
+          "grams": 102.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "silver_bromide",
+          "grams": 187.8,
+          "purity": 0.98
+        },
+        {
+          "id": "sodium_nitrate",
+          "grams": 85.0,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "copper_hydroxide_precipitation",
+      "name_en": "Copper Hydroxide Precipitation",
+      "name_zh": "氢氧化铜沉淀",
+      "inputs": [
+        {
+          "id": "copper_sulfate",
+          "grams": 159.6
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 80.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "copper_hydroxide",
+          "grams": 97.6,
+          "purity": 0.95
+        },
+        {
+          "id": "sodium_sulfate",
+          "grams": 142.0,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "iron_hydroxide_precipitation",
+      "name_en": "Iron Hydroxide Precipitation",
+      "name_zh": "氢氧化铁沉淀",
+      "inputs": [
+        {
+          "id": "iron_trichloride",
+          "grams": 162.2
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 120.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "iron_hydroxide",
+          "grams": 106.9,
+          "purity": 0.95
+        },
+        {
+          "id": "sodium_chloride",
+          "grams": 175.3,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "polyethylene",
+      "name_en": "Polymerisation of Ethene",
+      "name_zh": "乙烯聚合（聚乙烯）",
+      "inputs": [
+        {
+          "id": "ethene",
+          "grams": 28.1,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 180,
+      "max_temperature": 300,
+      "requires_heat": true,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "polyethylene",
+          "grams": 28.1,
+          "purity": 0.9
+        }
+      ]
+    }
+  ]
+}

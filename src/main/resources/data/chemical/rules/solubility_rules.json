@@ -1,0 +1,70 @@
+{
+  "note": "Rules of thumb for ionic salts in water at room temperature; 'insoluble' salts precipitate out.",
+  "rules": [
+    {
+      "substance": "silver_chloride",
+      "solubility": "insoluble",
+      "ksp": 1.8e-10
+    },
+    {
+      "substance": "silver_bromide",
+      "solubility": "insoluble",
+      "ksp": 5e-13
+    },
+    {
+      "substance": "lead_iodide",
+      "solubility": "insoluble",
+      "ksp": 7.1e-09
+    },
+    {
+      "substance": "barium_sulfate",
+      "solubility": "insoluble",
+      "ksp": 1.1e-10
+    },
+    {
+      "substance": "calcium_carbonate",
+      "solubility": "insoluble",
+      "ksp": 3.3e-09
+    },
+    {
+      "substance": "copper_hydroxide",
+      "solubility": "insoluble",
+      "ksp": 2.2e-20
+    },
+    {
+      "substance": "iron_hydroxide",
+      "solubility": "insoluble",
+      "ksp": 2.8e-39
+    },
+    {
+      "substance": "aluminium_hydroxide",
+      "solubility": "insoluble",
+      "ksp": 1.3e-33
+    },
+    {
+      "substance": "sodium_chloride",
+      "solubility": "soluble",
+      "ksp": null
+    },
+    {
+      "substance": "potassium_nitrate",
+      "solubility": "soluble",
+      "ksp": null
+    },
+    {
+      "substance": "sodium_nitrate",
+      "solubility": "soluble",
+      "ksp": null
+    },
+    {
+      "substance": "sodium_sulfate",
+      "solubility": "soluble",
+      "ksp": null
+    },
+    {
+      "substance": "barium_chloride",
+      "solubility": "soluble",
+      "ksp": null
+    }
+  ]
+}

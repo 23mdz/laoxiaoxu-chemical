@@ -139,6 +139,21 @@ def main() -> int:
         for a in doc.get("series", []):
             need([a.get("metal")], f"{f.name}:activity")
 
+    insoluble = set()
+    for f in sorted(DATA.glob("rules/*.json")):
+        doc = load_json(f)
+        if not doc:
+            continue
+        for rule in doc.get("rules", []):
+            need([rule.get("substance")], f"{f.name}:rule")
+            if rule.get("solubility") == "insoluble":
+                insoluble.add(rule.get("substance"))
+
+    # every substance flagged as a precipitate must be declared insoluble
+    for sid, sub in substances.items():
+        if "precipitate" in sub.get("flags", []) and sid not in insoluble:
+            problems.append(f"substances:{sid}: flagged precipitate but missing an insoluble rule")
+
     for f in sorted(DATA.glob("recipes/*.json")):
         load_json(f)
 

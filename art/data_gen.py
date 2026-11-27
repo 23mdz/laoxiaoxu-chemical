@@ -517,6 +517,27 @@ SUBSTANCES += [
 ]
 
 
+SUBSTANCES += [
+    ("lead_nitrate", "Pb(NO3)2", "Lead(II) Nitrate", "\u785d\u9178\u94c5", "solid", "#f0f0f8", 4.53, 331.21, 470, 470, ["toxic"]),
+    ("potassium_iodide", "KI", "Potassium Iodide", "\u7898\u5316\u94be", "solid", "#f8f8f8", 3.13, 166.00, 681, 1330, []),
+    ("sodium_bromide", "NaBr", "Sodium Bromide", "\u6eb4\u5316\u94a0", "solid", "#f8f8f8", 3.21, 102.89, 755, 1390, []),
+    ("silver_bromide", "AgBr", "Silver Bromide", "\u6eb4\u5316\u94f6", "solid", "#f0f0c0", 6.47, 187.77, 432, 1502, ["precipitate"]),
+    ("lead_iodide", "PbI2", "Lead(II) Iodide", "\u7898\u5316\u94c5", "solid", "#f0d040", 6.16, 461.01, 402, 953, ["precipitate", "toxic"]),
+    ("iron_hydroxide", "Fe(OH)3", "Iron(III) Hydroxide", "\u6c22\u6c27\u5316\u94c1", "solid", "#b05838", 3.40, 106.87, 500, 500, ["precipitate"]),
+    ("copper_hydroxide", "Cu(OH)2", "Copper(II) Hydroxide", "\u6c22\u6c27\u5316\u94dc", "solid", "#48a0c0", 3.37, 97.56, 80, 80, ["precipitate"]),
+]
+
+
+SUBSTANCES += [
+    ("polyethylene", "C2H4", "Polyethylene", "\u805a\u4e59\u70ef", "solid", "#f8f8f8", 0.94, 28.05, 115, 115, []),
+]
+
+
+SUBSTANCES += [
+    ("aluminium_hydroxide", "Al(OH)3", "Aluminium Hydroxide", "\u6c22\u6c27\u5316\u94dd", "solid", "#f0f0f4", 2.42, 78.00, 300, 300, ["precipitate"]),
+]
+
+
 if __name__ == "__main__":
     write_substances()
     write_apparatus()

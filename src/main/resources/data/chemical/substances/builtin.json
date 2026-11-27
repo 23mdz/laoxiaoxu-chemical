@@ -2448,5 +2448,135 @@
     "melting_c": -91,
     "boiling_c": -88,
     "flags": []
+  },
+  {
+    "id": "lead_nitrate",
+    "formula": "Pb(NO3)2",
+    "name_en": "Lead(II) Nitrate",
+    "name_zh": "硝酸铅",
+    "state": "solid",
+    "color": "#f0f0f8",
+    "density": 4.53,
+    "molar_mass": 331.21,
+    "melting_c": 470,
+    "boiling_c": 470,
+    "flags": [
+      "toxic"
+    ]
+  },
+  {
+    "id": "potassium_iodide",
+    "formula": "KI",
+    "name_en": "Potassium Iodide",
+    "name_zh": "碘化钾",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 3.13,
+    "molar_mass": 166.0,
+    "melting_c": 681,
+    "boiling_c": 1330,
+    "flags": []
+  },
+  {
+    "id": "sodium_bromide",
+    "formula": "NaBr",
+    "name_en": "Sodium Bromide",
+    "name_zh": "溴化钠",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 3.21,
+    "molar_mass": 102.89,
+    "melting_c": 755,
+    "boiling_c": 1390,
+    "flags": []
+  },
+  {
+    "id": "silver_bromide",
+    "formula": "AgBr",
+    "name_en": "Silver Bromide",
+    "name_zh": "溴化银",
+    "state": "solid",
+    "color": "#f0f0c0",
+    "density": 6.47,
+    "molar_mass": 187.77,
+    "melting_c": 432,
+    "boiling_c": 1502,
+    "flags": [
+      "precipitate"
+    ]
+  },
+  {
+    "id": "lead_iodide",
+    "formula": "PbI2",
+    "name_en": "Lead(II) Iodide",
+    "name_zh": "碘化铅",
+    "state": "solid",
+    "color": "#f0d040",
+    "density": 6.16,
+    "molar_mass": 461.01,
+    "melting_c": 402,
+    "boiling_c": 953,
+    "flags": [
+      "precipitate",
+      "toxic"
+    ]
+  },
+  {
+    "id": "iron_hydroxide",
+    "formula": "Fe(OH)3",
+    "name_en": "Iron(III) Hydroxide",
+    "name_zh": "氢氧化铁",
+    "state": "solid",
+    "color": "#b05838",
+    "density": 3.4,
+    "molar_mass": 106.87,
+    "melting_c": 500,
+    "boiling_c": 500,
+    "flags": [
+      "precipitate"
+    ]
+  },
+  {
+    "id": "copper_hydroxide",
+    "formula": "Cu(OH)2",
+    "name_en": "Copper(II) Hydroxide",
+    "name_zh": "氢氧化铜",
+    "state": "solid",
+    "color": "#48a0c0",
+    "density": 3.37,
+    "molar_mass": 97.56,
+    "melting_c": 80,
+    "boiling_c": 80,
+    "flags": [
+      "precipitate"
+    ]
+  },
+  {
+    "id": "polyethylene",
+    "formula": "C2H4",
+    "name_en": "Polyethylene",
+    "name_zh": "聚乙烯",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 0.94,
+    "molar_mass": 28.05,
+    "melting_c": 115,
+    "boiling_c": 115,
+    "flags": []
+  },
+  {
+    "id": "aluminium_hydroxide",
+    "formula": "Al(OH)3",
+    "name_en": "Aluminium Hydroxide",
+    "name_zh": "氢氧化铝",
+    "state": "solid",
+    "color": "#f0f0f4",
+    "density": 2.42,
+    "molar_mass": 78.0,
+    "melting_c": 300,
+    "boiling_c": 300,
+    "flags": [
+      "precipitate"
+    ]
   }
 ]

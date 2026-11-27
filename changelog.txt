@@ -1,5 +1,12 @@
 # Chemical Changelog
 
+## 1.10.0 (round 14)
+
+- Solubility rule table with Ksp values (rules/solubility_rules.json) and precipitate-flag consistency check in the audit
+- Precipitation reactions: BaSO4, PbI2 (golden), AgBr, Cu(OH)2, Fe(OH)3
+- Polymerisation of ethene to polyethylene
+- 175 substances / 117 reactions, self-test 115 checks + 23 walkthroughs
+
 ## 1.9.0 (round 13)
 
 - Chlor-alkali chain: H2 + Cl2 -> HCl gas -> hydrochloric acid, chlorine + cold dilute lye -> bleach (NaClO)

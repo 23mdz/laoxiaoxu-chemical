@@ -50,8 +50,52 @@ public final class ChemistrySelfTest
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
+        roundFourteenReactions();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 沉淀反应与溶解度规则、聚乙烯 */
+    private static void roundFourteenReactions()
+    {
+        var c = new SimpleChemicalContainer(4000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        c.insert("barium_chloride", 208.2);
+        c.insert("sodium_sulfate", 142.0);
+        for (int i = 0; i < 350; i++) engine.tick();
+        check("barium sulfate precipitated", c.getMass("barium_sulfate") > 200);
+        check("BaSO4 is flagged insoluble by the rules",
+                com.chemical.chemistry.SolubilityRules.isInsoluble("barium_sulfate"));
+
+        var c2 = new SimpleChemicalContainer(4000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        c2.insert("lead_nitrate", 331.2);
+        c2.insert("potassium_iodide", 332.0);
+        for (int i = 0; i < 350; i++) engine2.tick();
+        check("golden lead iodide precipitated", c2.getMass("lead_iodide") > 400);
+
+        var c3 = new SimpleChemicalContainer(4000);
+        var host3 = new StubHost(c3, Set.of("REACTOR", "MIXES"));
+        var engine3 = engine(host3);
+        c3.insert("copper_sulfate", 159.6);
+        c3.insert("sodium_hydroxide", 80.0);
+        for (int i = 0; i < 350; i++) engine3.tick();
+        check("copper hydroxide precipitated", c3.getMass("copper_hydroxide") > 80);
+        check("sodium sulfate stays soluble",
+                !com.chemical.chemistry.SolubilityRules.isInsoluble("sodium_sulfate"));
+
+        // polyethylene from ethene
+        var c4 = new SimpleChemicalContainer(400000);
+        var host4 = new StubHost(c4, Set.of("REACTOR"));
+        var engine4 = engine(host4);
+        c4.setTemperature(200);
+        c4.insert("ethene", 28.1);
+        c4.setPurity("ethene", 0.95);
+        c4.insert("iron_trichloride", 1.0);
+        for (int i = 0; i < 750; i++) engine4.tick();
+        check("polyethylene formed", c4.getMass("polyethylene") > 20);
     }
 
     /** 氯化氢合成、漂白液、热分解、电解精炼铜 */

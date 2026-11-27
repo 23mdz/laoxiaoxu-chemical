@@ -441,5 +441,14 @@
   "chemical.indicator.violet": "紫罗兰色",
   "chemical.indicator.green": "绿色",
   "chemical.substance.sodium_hypochlorite": "次氯酸钠",
-  "chemical.substance.nitrous_oxide": "一氧化二氮"
+  "chemical.substance.nitrous_oxide": "一氧化二氮",
+  "chemical.substance.lead_nitrate": "硝酸铅",
+  "chemical.substance.potassium_iodide": "碘化钾",
+  "chemical.substance.sodium_bromide": "溴化钠",
+  "chemical.substance.silver_bromide": "溴化银",
+  "chemical.substance.lead_iodide": "碘化铅",
+  "chemical.substance.iron_hydroxide": "氢氧化铁",
+  "chemical.substance.copper_hydroxide": "氢氧化铜",
+  "chemical.substance.polyethylene": "聚乙烯",
+  "chemical.substance.aluminium_hydroxide": "氢氧化铝"
 }
