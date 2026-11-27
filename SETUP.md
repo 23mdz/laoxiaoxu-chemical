@@ -44,16 +44,25 @@ IDEA：`File > Open` 选 `F:\mod\Chemical`，自动 Gradle 同步；运行配置
 | 工具 | 位置 | 说明 |
 | --- | --- | --- |
 | Blockbench 5.2.2 | `F:\mod\tools\blockbench\Blockbench_5.2.2_portable.exe` | MC 模型 + 像素贴图编辑；已建桌面/开始菜单快捷方式；签名有效、已验证可启动 |
-| Pillow 12（脚本） | DSH 自带 Python | 代码直接生成 16/32/64 像素贴图、GUI 图、.mcmeta 动画条 |
-| `art/gen_demo_textures.py` | 项目内 | 生成占位贴图到 `assets/chemical/textures/...`，预览到 `art/previews/` |
+| SDXL 文生图（generate_image） | ComfyUI 本机服务 | 文字描述 → 1024/768 PNG，单张 6–30 秒；输出目录 `art/generated/` |
+| Pillow 12（脚本） | DSH 自带 Python | 像素贴图、GUI 图、.mcmeta 动画条、等距预览 |
+| `art/png_to_texture.py` | 项目内 | SDXL 出图 → 抠背景 → 最大连通块 → 缩放 → 调色板量化 → 16/32 像素贴图 + 8 倍预览 |
 | `art/gen_iso_preview.py` | 项目内 | 把方块贴图渲染成等距 3D 预览 PNG（开 Blockbench 前先看效果） |
 
 资源目录已建好：`assets/chemical/{textures,models,blockstates,lang,sounds}`、
 `data/chemical/{recipes,loot_tables,tags,advancements}`。
 
-能力边界：没有文生图模型，不能"文字描述→AI 插画"；但可以代码生成像素画贴图、
-批量变体、等距渲染预览，以及编写/生成 Blockbench 可编辑的 `*.bbmodel` 与
-vanilla `models/*.json`。
+`png_to_texture.py` 用法：
+
+```bat
+python art\png_to_texture.py art\generated\xxx.png src\main\resources\assets\chemical\textures\item\foo.png --size 16 --colors 12
+```
+
+实测结论（已跑 3 轮）：
+- 适合：物品图标、模组 logo、GUI 底图、粒子/概念图 —— 32×32 以上效果可用
+- 不适合：16×16 vanilla 风格（768→16 结构会糊）、无缝方块贴图（无 tiling 节点）、
+  严格的单物件构图（SDXL 经常一次画 2–6 个）
+- 最佳组合：SDXL 出概念/配色参考 → 代码或 Blockbench 出最终 16×16 成品
 
 ## 已验证
 
