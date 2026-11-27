@@ -259,6 +259,22 @@ public final class ContainerItemBehavior
         if (sealed)
             tooltip.add(Component.translatable("chemical.tooltip.sealed").withStyle(ChatFormatting.GOLD));
 
+        // mounted equipment is part of the item description
+        CompoundTag root = stack.getTag();
+        if (root != null && root.contains("attachments"))
+        {
+            var attached = root.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
+            if (!attached.isEmpty())
+            {
+                var names = new java.util.ArrayList<Component>();
+                for (int i = 0; i < attached.size(); i++)
+                    names.add(Component.translatable("item.chemical." + attached.getString(i)));
+                tooltip.add(Component.translatable("chemical.tooltip.attachments",
+                                net.minecraft.network.chat.ComponentUtils.formatList(names, Component.literal(", ")))
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+        }
+
         SimpleChemicalContainer cont = tag != null && tag.contains("contents")
                 ? SimpleChemicalContainer.fromNbt(tag, capacity)
                 : new SimpleChemicalContainer(capacity);

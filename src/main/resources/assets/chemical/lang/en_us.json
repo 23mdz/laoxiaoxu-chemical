@@ -453,5 +453,6 @@
   "chemical.substance.aluminium_hydroxide": "Aluminium Hydroxide",
   "chemical.substance.crotonaldehyde": "Crotonaldehyde",
   "chemical.substance.phenyl_acetate": "Phenyl Acetate",
-  "chemical.substance.acetylsalicylic_acid": "Acetylsalicylic Acid (Aspirin)"
+  "chemical.substance.acetylsalicylic_acid": "Acetylsalicylic Acid (Aspirin)",
+  "chemical.tooltip.attachments": "Attachments: %s"
 }

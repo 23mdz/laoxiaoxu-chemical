@@ -453,5 +453,6 @@
   "chemical.substance.aluminium_hydroxide": "氢氧化铝",
   "chemical.substance.crotonaldehyde": "巴豆醛",
   "chemical.substance.phenyl_acetate": "乙酸苯酯",
-  "chemical.substance.acetylsalicylic_acid": "乙酰水杨酸（阿司匹林）"
+  "chemical.substance.acetylsalicylic_acid": "乙酰水杨酸（阿司匹林）",
+  "chemical.tooltip.attachments": "已安装器材：%s"
 }

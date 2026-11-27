@@ -1,5 +1,12 @@
 # Chemical Changelog
 
+## 1.1.3 (equipment display)
+
+- Mounted equipment is now actually visible: attaching/detaching a condenser, funnel, column, ... syncs the block entity to the client and the renderer draws the equipment above the vessel neck
+- Block update tags now carry the attachment list (and apparatus / lamp state), so a placed vessel with equipment renders correctly without re-entering the chunk
+- Item tooltips list mounted equipment: "Attachments: Condenser, Funnel, ..."
+- 3 new regression checks (tooltip attachment line, attachment list in the update tag, neck count)
+
 ## 1.1.2 (crash hotfix)
 
 - Fixed client crash "Rendering screen / unknown substance: generated_kho3" (creative inventory tooltip):

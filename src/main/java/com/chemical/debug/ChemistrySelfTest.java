@@ -55,9 +55,51 @@ public final class ChemistrySelfTest
         roundSixteenReactions();
         legacyNbtTolerance();
         tooltipTolerance();
+        equipmentDisplay();
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 安装的器材必须显示出来：物品提示列出器材，方块更新包带上器材列表。 */
+    private static void equipmentDisplay()
+    {
+        var item = com.chemical.ChemicalRegistries.apparatusItem("beaker");
+        if (item == null)
+        {
+            check("beaker item is registered", false);
+            return;
+        }
+        var stack = new net.minecraft.world.item.ItemStack(item);
+        var containerTag = new net.minecraft.nbt.CompoundTag();
+        containerTag.putInt("capacity", 500);
+        stack.getOrCreateTag().put("container", containerTag);
+        var plainTooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        com.chemical.util.ContainerItemBehavior.appendHoverText(
+                stack, com.chemical.apparatus.ApparatusRegistry.getOrFallback("beaker"), plainTooltip);
+
+        var attached = new net.minecraft.nbt.ListTag();
+        attached.add(net.minecraft.nbt.StringTag.valueOf("condenser"));
+        attached.add(net.minecraft.nbt.StringTag.valueOf("funnel"));
+        stack.getOrCreateTag().put("attachments", attached);
+        var attachedTooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        com.chemical.util.ContainerItemBehavior.appendHoverText(
+                stack, com.chemical.apparatus.ApparatusRegistry.getOrFallback("beaker"), attachedTooltip);
+        check("item tooltip lists attached equipment (+"
+                        + (attachedTooltip.size() - plainTooltip.size()) + " line)",
+                attachedTooltip.size() > plainTooltip.size());
+
+        // the client must receive the attachment list with the block update
+        var block = com.chemical.ChemicalRegistries.VESSEL_BLOCKS.get("beaker");
+        check("beaker block registered", block != null && block.isPresent());
+        if (block == null || !block.isPresent()) return;
+        var be = new com.chemical.blockentity.VesselBlockEntity(
+                net.minecraft.core.BlockPos.ZERO, block.get().defaultBlockState());
+        be.addAttachment("condenser");
+        var updateTag = be.getUpdateTag();
+        var list = updateTag.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
+        check("block update carries the equipment list (" + list.size() + " entries)", list.size() == 1);
+        check("a beaker offers at least one neck", be.ports() >= 1);
     }
 
     /**

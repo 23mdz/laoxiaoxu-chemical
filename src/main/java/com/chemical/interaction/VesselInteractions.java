@@ -75,6 +75,7 @@ public final class VesselInteractions
             Item item = ChemicalRegistries.apparatusItem(detached);
             if (item != null && !player.getInventory().add(new ItemStack(item)))
                 player.drop(new ItemStack(item), false);
+            syncVessel(level, pos, vessel);
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 1f, 1f);
             player.displayClientMessage(Component.translatable("chemical.msg.detached",
                     Component.translatable("item.chemical." + detached)), true);
@@ -117,6 +118,7 @@ public final class VesselInteractions
         }
         vessel.addAttachment(glass.getApparatusId());
         if (!player.getAbilities().instabuild) held.shrink(1);
+        syncVessel(level, pos, vessel);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_PLACE, SoundSource.BLOCKS, 1f, 1f);
         player.displayClientMessage(Component.translatable("chemical.msg.attached",
                 Component.translatable("item.chemical." + glass.getApparatusId())), true);

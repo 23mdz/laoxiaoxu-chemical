@@ -307,6 +307,11 @@ public class VesselBlockEntity extends BlockEntity
     {
         CompoundTag tag = super.getUpdateTag();
         tag.put("container", container.serializeNBT());
+        tag.putString("apparatus", apparatusId);
+        tag.putBoolean("lampLit", lampLit);
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
+        tag.put("attachments", list);
         return tag;
     }
 
