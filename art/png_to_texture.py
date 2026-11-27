@@ -76,7 +76,7 @@ def largest_blob(foreground: np.ndarray) -> np.ndarray:
     return mask
 
 
-def convert(src: Path, dst: Path, size: int, colors: int) -> None:
+def convert(src: Path, dst: Path, size: int, colors: int, grid: bool = True) -> None:
     img = Image.open(src).convert("RGBA")
     scale = img.width / WORK
     small = img.resize((WORK, WORK), Image.LANCZOS)
@@ -114,6 +114,12 @@ def convert(src: Path, dst: Path, size: int, colors: int) -> None:
     subject.putalpha(mask_img.crop(box))
 
     arr = np.array(subject)
+    # despill: kill saturated magenta left over from the chroma-key prompt
+    rgb = arr[..., :3].astype(int)
+    magenta = (rgb[..., 0] > 120) & (rgb[..., 2] > 120) & (
+        rgb[..., 1] < np.minimum(rgb[..., 0], rgb[..., 2]) - 40
+    )
+    arr[..., 3][magenta] = 0
     arr[..., 3] = np.where(arr[..., 3] < 128, 0, 255)
     subject = Image.fromarray(arr, "RGBA")
 
@@ -121,7 +127,29 @@ def convert(src: Path, dst: Path, size: int, colors: int) -> None:
     canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     canvas.alpha_composite(subject, ((side - subject.width) // 2, (side - subject.height) // 2))
 
-    tiny = np.asarray(canvas.resize((size, size), Image.BOX))
+    tiny = canvas.resize((size, size), Image.BOX)
+    if grid:
+        # sample one colour per logical pixel cell (medians), keeping edges crisp
+        arr_c = np.asarray(canvas)
+        h_c, w_c, _ = arr_c.shape
+        cell_h, cell_w = h_c / size, w_c / size
+        sampled = np.zeros((size, size, 4), dtype=np.uint8)
+        for gy in range(size):
+            for gx in range(size):
+                y0 = int(gy * cell_h + cell_h * 0.25)
+                y1 = int((gy + 1) * cell_h - cell_h * 0.25)
+                x0 = int(gx * cell_w + cell_w * 0.25)
+                x1 = int((gx + 1) * cell_w - cell_w * 0.25)
+                block = arr_c[y0:y1, x0:x1]
+                if block.size == 0:
+                    continue
+                coverage = (block[..., 3] > 127).mean()
+                if coverage < 0.5:
+                    continue
+                rgb_med = np.median(block[..., :3][block[..., 3] > 127], axis=0)
+                sampled[gy, gx] = (*rgb_med.astype(np.uint8), 255)
+        tiny = sampled
+
     opaque = tiny[..., 3] > 0
     rgb_only = Image.fromarray(
         np.where(opaque[..., None], tiny[..., :3], 0).astype(np.uint8), "RGB"
@@ -151,5 +179,6 @@ if __name__ == "__main__":
     ap.add_argument("dst")
     ap.add_argument("--size", type=int, default=16)
     ap.add_argument("--colors", type=int, default=16)
+    ap.add_argument("--no-grid", action="store_true", help="plain BOX downscale instead of per-cell medians")
     a = ap.parse_args()
-    convert(Path(a.src), Path(a.dst), a.size, a.colors)
+    convert(Path(a.src), Path(a.dst), a.size, a.colors, grid=not a.no_grid)
