@@ -253,7 +253,7 @@ APPARATUS = [
      "plastic wash bottle"),
     ("weighing_bottle", "Weighing Bottle", "称量瓶", "wide_bottle", 50, [25, 50], ["STORAGE", "SEALED"], "#cfe9f5",
      "low wide weighing bottle"),
-    ("gas_bottle", "Gas Collecting Bottle", "集气瓶", "gas_bottle", 500, [100, 500, 1000, 5000, 10000], ["GAS_CONTAINER", "SEALED", "PLACEABLE"], "#cfe9f5",
+    ("gas_bottle", "Gas Collecting Bottle", "集气瓶", "gas_bottle", 500, [500, 5000, 10000, 50000, 100000], ["GAS_CONTAINER", "SEALED", "PLACEABLE"], "#cfe9f5",
      "wide gas collecting bottle"),
     ("dewar_flask", "Dewar Flask", "杜瓦瓶", "dewar", 500, [500, 1000, 5000], ["STORAGE", "SEALED"], "#9aa3ad",
      "silvered vacuum dewar flask"),
@@ -342,9 +342,9 @@ APPARATUS = [
     # ---- gas handling ----
     ("gas_wash_bottle", "Gas Washing Bottle", "洗气瓶", "gas_bottle", 500, [100, 500, 1000, 5000, 10000], ["GAS_CONTAINER"], "#cfe9f5",
      "gas washing bottle"),
-    ("gas_generator", "Gas Generator", "气体发生器", "gasholder", 500, [250, 500, 1000], ["GAS_CONTAINER", "REACTOR", "PLACEABLE"], "#cfe9f5",
+    ("gas_generator", "Gas Generator", "气体发生器", "gasholder", 5000, [500, 5000, 10000, 50000, 100000], ["GAS_CONTAINER", "REACTOR", "PLACEABLE"], "#cfe9f5",
      "gas generator apparatus"),
-    ("kipp_generator", "Kipp Generator", "启普发生器", "gasholder", 500, [250, 500, 1000], ["GAS_CONTAINER", "REACTOR", "PLACEABLE"], "#cfe9f5",
+    ("kipp_generator", "Kipp Generator", "启普发生器", "gasholder", 5000, [500, 5000, 10000, 50000, 100000], ["GAS_CONTAINER", "REACTOR", "PLACEABLE"], "#cfe9f5",
      "kipp gas generator"),
     ("gas_drying_bottle", "Gas Drying Bottle", "气体干燥瓶", "gas_bottle", 500, [100, 500, 1000, 5000, 10000], ["GAS_CONTAINER", "DRIES", "PLACEABLE"], "#cfe9f5",
      "gas drying bottle"),
@@ -457,6 +457,28 @@ SUBSTANCES += [
     ("sulfur_trioxide", "SO3", "Sulfur Trioxide", "三氧化硫", "liquid", "#f0f0e8", 1.92, 80.06, 17, 45, ["corrosive"]),
     ("sulfurous_acid", "H2SO3", "Sulfurous Acid", "亚硫酸", "liquid", "#e8f0e8", 1.41, 82.08, -5, 104, ["acid"]),
 ]
+
+
+ACID_SUBSTANCES = {
+    "hydrochloric_acid", "sulfuric_acid", "nitric_acid", "acetic_acid",
+    "sulfurous_acid", "benzoic_acid", "salicylic_acid", "oxalic_acid",
+    "formic_acid", "phosphoric_acid", "carbonic_acid", "glycine",
+    "trichloroacetic_acid",
+}
+
+BASE_SUBSTANCES = {
+    "sodium_hydroxide", "potassium_hydroxide", "calcium_hydroxide", "ammonia",
+    "ethylamine", "aniline", "sodium_phenoxide", "sodium_ethoxide",
+    "sodium_carbonate", "sodium_bicarbonate", "calcium_oxide",
+}
+
+for _i, _row in enumerate(SUBSTANCES):
+    _flags = list(_row[10])
+    if _row[0] in ACID_SUBSTANCES and "acid" not in _flags:
+        _flags.append("acid")
+    if _row[0] in BASE_SUBSTANCES and "base" not in _flags:
+        _flags.append("base")
+    SUBSTANCES[_i] = _row[:10] + (_flags,)
 
 
 if __name__ == "__main__":

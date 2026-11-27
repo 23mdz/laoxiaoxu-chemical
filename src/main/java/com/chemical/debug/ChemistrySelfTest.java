@@ -4,8 +4,6 @@ import com.chemical.ChemicalMod;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
 
 import java.util.Set;
 
@@ -20,64 +18,6 @@ public final class ChemistrySelfTest
     }
 
     private static int FAILURES;
-
-    /** Reaction engine host backed by a plain container. */
-    private static final class StubHost implements ReactionEngine.Host
-    {
-        final SimpleChemicalContainer container;
-        final Set<String> flags;
-        IChemicalContainer neighbor;
-        boolean heated = true;
-        boolean stirring = false;
-
-        StubHost(SimpleChemicalContainer container, Set<String> flags)
-        {
-            this.container = container;
-            this.flags = flags;
-        }
-
-        @Override
-        public IChemicalContainer getContainer()
-        {
-            return container;
-        }
-
-        @Override
-        public Level getLevel()
-        {
-            return null;
-        }
-
-        @Override
-        public BlockPos getBlockPos()
-        {
-            return BlockPos.ZERO;
-        }
-
-        @Override
-        public boolean supports(String flag)
-        {
-            return flags.contains(flag);
-        }
-
-        @Override
-        public boolean isHeated()
-        {
-            return heated;
-        }
-
-        @Override
-        public boolean isStirring()
-        {
-            return stirring;
-        }
-
-        @Override
-        public IChemicalContainer neighborContainer()
-        {
-            return neighbor;
-        }
-    }
 
     private static void check(String name, boolean ok)
     {

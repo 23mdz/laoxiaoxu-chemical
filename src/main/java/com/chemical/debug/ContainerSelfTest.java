@@ -112,6 +112,7 @@ public final class ContainerSelfTest
         {
             ChemicalMod.LOGGER.info("=== self-test done, {} failure(s) ===", FAILURES);
             ChemistrySelfTest.run();
+            WorkflowSelfTest.run();
             server.halt(false);
         }
     }

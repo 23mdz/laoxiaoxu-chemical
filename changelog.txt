@@ -1,5 +1,13 @@
 # Chemical Changelog
 
+## 1.5.0 (round 9)
+
+- End-to-end experiment walkthrough suite: every experiment in docs/EXPERIMENTS.md is executed headlessly through the real reaction engine (19 assertions)
+- Acid/base flags added to the substance table, so pH readings, litmus, burette rules and titration endpoints work
+- Gas reactions are practically doable: gas vessels (gas generator / Kipp generator / collecting bottle) now go up to 100 L
+- Limewater test scaled to collecting-bottle amounts; leaking gas can now be captured by the connected vessel
+- verify.ps1 reports both unit checks and walkthroughs
+
 ## 1.4.0 (round 7/8)
 
 - Contact process: SO2 + O2 -> SO3 -> H2SO4

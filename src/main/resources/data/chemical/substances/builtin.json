@@ -80,7 +80,8 @@
     "melting_c": -78,
     "boiling_c": -33,
     "flags": [
-      "toxic"
+      "toxic",
+      "base"
     ]
   },
   {
@@ -126,7 +127,8 @@
     "melting_c": -26,
     "boiling_c": 110,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "acid"
     ]
   },
   {
@@ -141,7 +143,8 @@
     "melting_c": 10,
     "boiling_c": 337,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "acid"
     ]
   },
   {
@@ -156,7 +159,8 @@
     "melting_c": -42,
     "boiling_c": 83,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "acid"
     ]
   },
   {
@@ -171,7 +175,8 @@
     "melting_c": 42,
     "boiling_c": 158,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "acid"
     ]
   },
   {
@@ -186,7 +191,8 @@
     "melting_c": 17,
     "boiling_c": 118,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "acid"
     ]
   },
   {
@@ -201,7 +207,8 @@
     "melting_c": 318,
     "boiling_c": 1388,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "base"
     ]
   },
   {
@@ -215,7 +222,9 @@
     "molar_mass": 84.0,
     "melting_c": 50,
     "boiling_c": 851,
-    "flags": []
+    "flags": [
+      "base"
+    ]
   },
   {
     "id": "sodium_carbonate",
@@ -228,7 +237,9 @@
     "molar_mass": 106.0,
     "melting_c": 851,
     "boiling_c": 1600,
-    "flags": []
+    "flags": [
+      "base"
+    ]
   },
   {
     "id": "sodium_chloride",
@@ -283,7 +294,8 @@
     "melting_c": 2572,
     "boiling_c": 2850,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "base"
     ]
   },
   {
@@ -1002,7 +1014,8 @@
     "melting_c": -6,
     "boiling_c": 184,
     "flags": [
-      "toxic"
+      "toxic",
+      "base"
     ]
   },
   {
@@ -1260,7 +1273,9 @@
     "molar_mass": 75.07,
     "melting_c": 233,
     "boiling_c": 233,
-    "flags": []
+    "flags": [
+      "acid"
+    ]
   },
   {
     "id": "alanine",
@@ -1741,7 +1756,9 @@
     "molar_mass": 116.09,
     "melting_c": 80,
     "boiling_c": 80,
-    "flags": []
+    "flags": [
+      "base"
+    ]
   },
   {
     "id": "ethylamine",
@@ -2102,7 +2119,9 @@
     "molar_mass": 138.12,
     "melting_c": 159,
     "boiling_c": 211,
-    "flags": []
+    "flags": [
+      "acid"
+    ]
   },
   {
     "id": "sodium_thiosulfate",
@@ -2155,7 +2174,8 @@
     "melting_c": 260,
     "boiling_c": 260,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "base"
     ]
   },
   {

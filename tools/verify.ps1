@@ -74,10 +74,12 @@ $env:CHEMICAL_SELFTEST = $null
 $pass = (Select-String -Path $selfLog -Pattern '\[PASS\]' -ErrorAction SilentlyContinue | Measure-Object).Count
 $fail = (Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyContinue | Measure-Object).Count
 $done = (Select-String -Path $selfLog -Pattern 'chemistry self-test done' -ErrorAction SilentlyContinue | Measure-Object).Count
-Log "  PASS=$pass FAIL=$fail suites_completed=$done"
-if ($fail -eq 0 -and $done -ge 1 -and $pass -gt 20) { $summary += "SELFTEST: OK ($pass checks)" }
+$wfPass = (Select-String -Path $selfLog -Pattern 'WF-PASS' -ErrorAction SilentlyContinue | Measure-Object).Count
+$wfFail = (Select-String -Path $selfLog -Pattern 'WF-FAIL' -ErrorAction SilentlyContinue | Measure-Object).Count
+Log "  PASS=$pass FAIL=$fail walkthroughs=$wfPass/$wfFail suites_completed=$done"
+if ($fail -eq 0 -and $wfFail -eq 0 -and $done -ge 1 -and $pass -gt 20) { $summary += "SELFTEST: OK ($pass checks + $wfPass walkthroughs)" }
 else {
-    $summary += "SELFTEST: FAIL (PASS=$pass FAIL=$fail suites=$done)"
+    $summary += "SELFTEST: FAIL (PASS=$pass FAIL=$fail WF=$wfPass/$wfFail suites=$done)"
     Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyContinue |
         Select-Object -First 8 | ForEach-Object { Log ("  " + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length))) }
 }

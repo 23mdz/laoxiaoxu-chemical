@@ -503,10 +503,16 @@ public class ReactionEngine
     {
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
-        if (level == null || level.isClientSide) return;
 
-        // gas collection: adjacent sealed gas containers catch what they can
+        // a host-supplied neighbour (tests / plumbing) catches first
         double remaining = grams;
+        IChemicalContainer supplied = host.neighborContainer();
+        if (supplied != null)
+            remaining = captureGas(supplied, gas, remaining);
+
+        if (level == null || level.isClientSide) return; // nowhere to show the leak
+        if (remaining <= 1e-6) return;
+
         for (Direction dir : Direction.values())
         {
             if (remaining <= 1e-6) break;

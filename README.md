@@ -41,9 +41,10 @@ python tools\audit_data.py                              :: data audit only
 ```
 
 The script kills stale game servers, runs the headless chemistry self-test
-(the server halts itself), and for the client smoke test it waits for the main
-menu and then kills the game - no human supervision required. Logs land in
-`tools\logs\`.
+(the server halts itself), replays every documented experiment through the
+reaction engine, and for the client smoke test it waits for the main menu and
+then kills the game - no human supervision required. Logs land in `tools\logs\`.
+A green run currently reports `SELFTEST: OK (77 checks + 19 walkthroughs)`.
 
 ## Data files
 

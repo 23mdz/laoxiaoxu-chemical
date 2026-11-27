@@ -676,12 +676,11 @@
       "inputs": [
         {
           "id": "carbon_dioxide",
-          "grams": 44
+          "grams": 0.44
         },
         {
           "id": "calcium_hydroxide",
-          "grams": 74,
-          "min_purity": 0.5
+          "grams": 0.74
         }
       ],
       "vessel_flags": [
@@ -693,12 +692,12 @@
       "outputs": [
         {
           "id": "calcium_carbonate",
-          "grams": 100,
+          "grams": 1.0,
           "purity": 0.95
         },
         {
           "id": "water",
-          "grams": 18,
+          "grams": 0.18,
           "purity": 1.0
         }
       ]

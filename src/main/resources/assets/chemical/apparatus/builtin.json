@@ -755,11 +755,11 @@
     "shape": "gas_bottle",
     "capacity": 500,
     "capacities": [
-      100,
       500,
-      1000,
       5000,
-      10000
+      10000,
+      50000,
+      100000
     ],
     "flags": [
       "GAS_CONTAINER",
@@ -1410,11 +1410,13 @@
     "name_en": "Gas Generator",
     "name_zh": "气体发生器",
     "shape": "gasholder",
-    "capacity": 500,
+    "capacity": 5000,
     "capacities": [
-      250,
       500,
-      1000
+      5000,
+      10000,
+      50000,
+      100000
     ],
     "flags": [
       "GAS_CONTAINER",
@@ -1429,11 +1431,13 @@
     "name_en": "Kipp Generator",
     "name_zh": "启普发生器",
     "shape": "gasholder",
-    "capacity": 500,
+    "capacity": 5000,
     "capacities": [
-      250,
       500,
-      1000
+      5000,
+      10000,
+      50000,
+      100000
     ],
     "flags": [
       "GAS_CONTAINER",
