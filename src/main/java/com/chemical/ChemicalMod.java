@@ -56,15 +56,16 @@ public class ChemicalMod
 
         com.chemical.network.ChemicalNetwork.init();
 
-        Block[] vesselBlocks = ChemicalRegistries.VESSEL_BLOCKS.values().stream()
-                .map(RegistryObject::get).toArray(Block[]::new);
+        // BE types resolve their block arrays lazily, at registration time
         ChemicalRegistries.VESSEL_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("vessel",
-                () -> BlockEntityType.Builder.of(VesselBlockEntity::new, vesselBlocks).build(null));
+                () -> BlockEntityType.Builder.of(VesselBlockEntity::new,
+                        ChemicalRegistries.VESSEL_BLOCKS.values().stream()
+                                .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
-        Block[] pumpBlocks = ChemicalRegistries.PUMP_BLOCKS.stream()
-                .map(RegistryObject::get).toArray(Block[]::new);
         ChemicalRegistries.PUMP_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pump",
-                () -> BlockEntityType.Builder.of(com.chemical.blockentity.PumpBlockEntity::new, pumpBlocks).build(null));
+                () -> BlockEntityType.Builder.of(com.chemical.blockentity.PumpBlockEntity::new,
+                        ChemicalRegistries.PUMP_BLOCKS.stream()
+                                .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
         registerCreativeTab();
 
