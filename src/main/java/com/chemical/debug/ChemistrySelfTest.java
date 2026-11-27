@@ -28,6 +28,7 @@ public final class ChemistrySelfTest
         final Set<String> flags;
         IChemicalContainer neighbor;
         boolean heated = true;
+        boolean stirring = false;
 
         StubHost(SimpleChemicalContainer container, Set<String> flags)
         {
@@ -68,7 +69,7 @@ public final class ChemistrySelfTest
         @Override
         public boolean isStirring()
         {
-            return false;
+            return stirring;
         }
 
         @Override
@@ -95,8 +96,102 @@ public final class ChemistrySelfTest
         passivation();
         azeotropeDistillation();
         precipitation();
+        fumingNitricAndSoap();
+        dilutionSafety();
+        gasDisplacement();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 制发烟硝酸 + 油脂皂化 + 甲苯硝化 + 氨基酸成盐 */
+    private static void fumingNitricAndSoap()
+    {
+        // KNO3 + conc H2SO4 -> 98 % nitric acid
+        var c = new SimpleChemicalContainer(1000);
+        var host = new StubHost(c, Set.of("REACTOR"));
+        var engine = engine(host);
+        c.setTemperature(60);
+        c.insert("potassium_nitrate", 101.1);
+        c.setPurity("potassium_nitrate", 0.95);
+        c.insert("sulfuric_acid", 98.1);
+        c.setPurity("sulfuric_acid", 0.95);
+        engine.tick();
+        check("fuming nitric acid reaction matches", "fuming_nitric_acid".equals(engine.getActiveReaction()));
+        for (int i = 0; i < 450; i++) engine.tick();
+        check("produced nitric acid at ~98 % purity ("
+                        + String.format("%.2f", c.getPurity("nitric_acid")) + ")",
+                c.getMass("nitric_acid") > 50 && c.getPurity("nitric_acid") > 0.95);
+
+        // fat + lye -> glycerin + soap (needs heat + stirring)
+        var c2 = new SimpleChemicalContainer(2000);
+        var host2 = new StubHost(c2, Set.of("REACTOR", "MIXES"));
+        host2.stirring = true;
+        var engine2 = engine(host2);
+        c2.setTemperature(90);
+        c2.insert("glyceryl_tristearate", 891.5);
+        c2.insert("sodium_hydroxide", 120.0);
+        c2.setPurity("sodium_hydroxide", 0.95);
+        engine2.tick();
+        check("fat saponification matches", "fat_saponification".equals(engine2.getActiveReaction()));
+        for (int i = 0; i < 1000; i++) engine2.tick();
+        check("soap (sodium stearate) formed", c2.getMass("sodium_stearate") > 500);
+        check("glycerin released", c2.getMass("glycerin") > 50);
+
+        // toluene nitration
+        var c3 = new SimpleChemicalContainer(1000);
+        var host3 = new StubHost(c3, Set.of("REACTOR"));
+        var engine3 = engine(host3);
+        c3.setTemperature(60);
+        c3.insert("toluene", 92.1);
+        c3.setPurity("toluene", 0.95);
+        c3.insert("nitric_acid", 63.0);
+        c3.setPurity("nitric_acid", 0.7);
+        c3.insert("sulfuric_acid", 10.0);
+        c3.setPurity("sulfuric_acid", 0.95);
+        engine3.tick();
+        check("toluene nitration matches", "toluene_nitration".equals(engine3.getActiveReaction()));
+
+        // amino acid salt formation
+        var c4 = new SimpleChemicalContainer(500);
+        var host4 = new StubHost(c4, Set.of("REACTOR", "MIXES"));
+        var engine4 = engine(host4);
+        c4.insert("glycine", 75.1);
+        c4.insert("hydrochloric_acid", 36.5);
+        c4.setPurity("hydrochloric_acid", 0.2);
+        engine4.tick();
+        check("glycine salt matches", "glycine_salt".equals(engine4.getActiveReaction()));
+    }
+
+    /** 稀释放热与"不能把水倒进浓硫酸" */
+    private static void dilutionSafety()
+    {
+        var water = new SimpleChemicalContainer(1000);
+        water.insert("water", 200);
+        double heat = com.chemical.chemistry.DilutionSafety.heatDelta("sulfuric_acid", 0.98, water);
+        check("pouring conc sulfuric acid into water heats up (+" + String.format("%.0f", heat) + " C)", heat > 40);
+        check("acid into water is not the dangerous direction",
+                !com.chemical.chemistry.DilutionSafety.waterIntoConcentratedAcid("sulfuric_acid", 0.98, water));
+
+        var acid = new SimpleChemicalContainer(1000);
+        acid.insert("sulfuric_acid", 200);
+        acid.setPurity("sulfuric_acid", 0.98);
+        double heat2 = com.chemical.chemistry.DilutionSafety.heatDelta("water", 1.0, acid);
+        check("pouring water into conc acid is dangerous (+" + String.format("%.0f", heat2) + " C)",
+                heat2 > 100 && com.chemical.chemistry.DilutionSafety.waterIntoConcentratedAcid("water", 1.0, acid));
+    }
+
+    /** 排水法集气：气体进入含水的开口集气瓶，水被排出 */
+    private static void gasDisplacement()
+    {
+        var bottle = new SimpleChemicalContainer(500);
+        bottle.insert("water", 300);
+        double left = ReactionEngine.captureGas(bottle,
+                com.chemical.chemistry.SubstanceManager.getOrThrow("carbon_dioxide"), 0.5);
+        check("gas captured by water-filled bottle (left " + String.format("%.3f", left) + " g)", left < 1e-6);
+        check("carbon dioxide stored", bottle.getMass("carbon_dioxide") > 0.49);
+        check("water displaced (排水法) - water left " + String.format("%.1f", bottle.getMass("water")) + " g",
+                bottle.getMass("water") < 290);
+        check("capture did not exceed bottle capacity", bottle.getTotalVolume() <= 500 + 1e-6);
     }
 
     private static ReactionEngine engine(StubHost host)

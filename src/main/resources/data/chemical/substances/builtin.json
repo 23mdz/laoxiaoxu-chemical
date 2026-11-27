@@ -1992,5 +1992,90 @@
     "melting_c": 1064,
     "boiling_c": 2856,
     "flags": []
+  },
+  {
+    "id": "potassium_hydrogen_sulfate",
+    "formula": "KHSO4",
+    "name_en": "Potassium Hydrogen Sulfate",
+    "name_zh": "硫酸氢钾",
+    "state": "solid",
+    "color": "#f0f0f0",
+    "density": 2.24,
+    "molar_mass": 136.17,
+    "melting_c": 197,
+    "boiling_c": 197,
+    "flags": [
+      "corrosive"
+    ]
+  },
+  {
+    "id": "nitrotoluene",
+    "formula": "C7H7NO2",
+    "name_en": "Nitrotoluene",
+    "name_zh": "硝基甲苯",
+    "state": "liquid",
+    "color": "#f0e8c8",
+    "density": 1.16,
+    "molar_mass": 137.14,
+    "melting_c": -9,
+    "boiling_c": 238,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
+  },
+  {
+    "id": "glyceryl_tristearate",
+    "formula": "C57H110O6",
+    "name_en": "Glyceryl Tristearate",
+    "name_zh": "硬脂酸甘油酯（油脂）",
+    "state": "solid",
+    "color": "#f8f4e8",
+    "density": 0.9,
+    "molar_mass": 891.48,
+    "melting_c": 60,
+    "boiling_c": 60,
+    "flags": []
+  },
+  {
+    "id": "sodium_stearate",
+    "formula": "C18H35NaO2",
+    "name_en": "Sodium Stearate",
+    "name_zh": "硬脂酸钠（肥皂）",
+    "state": "solid",
+    "color": "#f8f8f4",
+    "density": 0.96,
+    "molar_mass": 306.46,
+    "melting_c": 245,
+    "boiling_c": 245,
+    "flags": []
+  },
+  {
+    "id": "glycine_hydrochloride",
+    "formula": "C2H6ClNO2",
+    "name_en": "Glycine Hydrochloride",
+    "name_zh": "甘氨酸盐酸盐",
+    "state": "solid",
+    "color": "#f8f8f8",
+    "density": 1.32,
+    "molar_mass": 111.53,
+    "melting_c": 180,
+    "boiling_c": 180,
+    "flags": []
+  },
+  {
+    "id": "benzyl_alcohol",
+    "formula": "C7H8O",
+    "name_en": "Benzyl Alcohol",
+    "name_zh": "苯甲醇",
+    "state": "liquid",
+    "color": "#f0ece0",
+    "density": 1.045,
+    "molar_mass": 108.14,
+    "melting_c": -15,
+    "boiling_c": 205,
+    "flags": [
+      "toxic"
+    ]
   }
 ]

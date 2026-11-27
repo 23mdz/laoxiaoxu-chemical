@@ -148,7 +148,12 @@ SUBSTANCES = [
     ("silver_chloride", "AgCl", "Silver Chloride", "氯化银", "solid", "#f0f0ee", 5.56, 143.32, 455, 1547, []),
     ("sodium_nitrate", "NaNO3", "Sodium Nitrate", "硝酸钠", "solid", "#f8f8f8", 2.26, 84.99, 308, 380, ["oxidizer"]),
     ("chloroauric_acid", "HAuCl4", "Chloroauric Acid", "氯金酸", "solid", "#e8c848", 3.9, 339.79, 30, 30, ["corrosive", "toxic"]),
-    ("manganese_dioxide", "MnO2", "Manganese Dioxide", "二氧化锰", "solid", "#383838", 5.03, 86.94, 535, 535, ["oxidizer"]),    ("gold", "Au", "Gold", "金", "solid", "#e8c848", 19.32, 196.97, 1064, 2856, []),
+    ("manganese_dioxide", "MnO2", "Manganese Dioxide", "二氧化锰", "solid", "#383838", 5.03, 86.94, 535, 535, ["oxidizer"]),    ("gold", "Au", "Gold", "金", "solid", "#e8c848", 19.32, 196.97, 1064, 2856, []),    ("potassium_hydrogen_sulfate", "KHSO4", "Potassium Hydrogen Sulfate", "硫酸氢钾", "solid", "#f0f0f0", 2.24, 136.17, 197, 197, ["corrosive"]),
+    ("nitrotoluene", "C7H7NO2", "Nitrotoluene", "硝基甲苯", "liquid", "#f0e8c8", 1.16, 137.14, -9, 238, ["toxic", "flammable"]),
+    ("glyceryl_tristearate", "C57H110O6", "Glyceryl Tristearate", "硬脂酸甘油酯（油脂）", "solid", "#f8f4e8", 0.9, 891.48, 60, 60, []),
+    ("sodium_stearate", "C18H35NaO2", "Sodium Stearate", "硬脂酸钠（肥皂）", "solid", "#f8f8f4", 0.96, 306.46, 245, 245, []),
+    ("glycine_hydrochloride", "C2H6ClNO2", "Glycine Hydrochloride", "甘氨酸盐酸盐", "solid", "#f8f8f8", 1.32, 111.53, 180, 180, []),
+    ("benzyl_alcohol", "C7H8O", "Benzyl Alcohol", "苯甲醇", "liquid", "#f0ece0", 1.045, 108.14, -15, 205, ["toxic"]),
 ]
 
 # id, en, zh, shape, capacity, capacities, flags, color, prompt

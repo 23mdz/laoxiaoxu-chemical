@@ -352,15 +352,38 @@ public class ReactionEngine
             boolean gasContainer = type != null && (type.hasFlag("GAS_CONTAINER")
                     || vessel.getContainer().isSealed());
             if (!gasContainer) continue;
-            IChemicalContainer c = vessel.getContainer();
-            if (c.getFreeVolume() <= 1e-6) continue;
-            double fits = Math.min(remaining, c.getFreeVolume() / gas.volumeOf(1.0));
-            double leftover = c.insert(gas.id(), fits);
-            remaining -= (fits - leftover);
+            remaining = captureGas(vessel.getContainer(), gas, remaining);
             vessel.setChanged();
         }
         if (remaining > 1e-6)
             GasEffects.leak(level, pos, gas, remaining);
+    }
+
+    /**
+     * Captures as much gas as a container can take. Open vessels that already
+     * hold water collect the gas by water displacement (排水法): gas goes in,
+     * an equal volume of water is pushed out, freeing room for more gas.
+     * Returns the un-captured grams.
+     */
+    public static double captureGas(IChemicalContainer container, Substance gas, double grams)
+    {
+        double remaining = grams;
+        boolean open = !container.isSealed();
+        for (int guard = 0; guard < 64; guard++)
+        {
+            if (remaining <= 1e-6 || container.getFreeVolume() <= 1e-6) break;
+            double fits = Math.min(remaining, container.getFreeVolume() / gas.volumeOf(1.0));
+            if (fits <= 1e-6) break;
+            double leftover = container.insert(gas.id(), fits);
+            remaining -= (fits - leftover);
+
+            double water = container.getMass("water");
+            if (!open || water <= 1e-6) break;
+            double displaced = Math.min(water,
+                    (fits - leftover) * gas.volumeOf(1.0) / SubstanceManager.getOrThrow("water").volumeOf(1.0));
+            container.extract("water", displaced);
+        }
+        return remaining;
     }
 
     private Reaction findMatching()

@@ -386,5 +386,13 @@
   "chemical.substance.sodium_nitrate": "Sodium Nitrate",
   "chemical.substance.chloroauric_acid": "Chloroauric Acid",
   "chemical.substance.manganese_dioxide": "Manganese Dioxide",
-  "chemical.substance.gold": "Gold"
+  "chemical.substance.gold": "Gold",
+  "chemical.substance.potassium_hydrogen_sulfate": "Potassium Hydrogen Sulfate",
+  "chemical.substance.nitrotoluene": "Nitrotoluene",
+  "chemical.substance.glyceryl_tristearate": "Glyceryl Tristearate",
+  "chemical.substance.sodium_stearate": "Sodium Stearate",
+  "chemical.substance.glycine_hydrochloride": "Glycine Hydrochloride",
+  "chemical.substance.benzyl_alcohol": "Benzyl Alcohol",
+  "chemical.msg.dilution_heat": "Dilution heat released - vessel is now %s C",
+  "chemical.msg.dilution_danger": "Wrong order! Never pour water into concentrated acid - it boils and splatters"
 }

@@ -6,7 +6,9 @@
     " G "
   ],
   "key": {
-    "G": "minecraft:glass"
+    "G": {
+      "item": "minecraft:glass"
+    }
   },
   "result": {
     "item": "chemical:funnel",

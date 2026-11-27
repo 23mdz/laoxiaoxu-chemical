@@ -6,8 +6,12 @@
     " R "
   ],
   "key": {
-    "G": "minecraft:glass",
-    "R": "minecraft:redstone"
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "result": {
     "item": "chemical:thermometer",

@@ -6,7 +6,9 @@
     "P"
   ],
   "key": {
-    "P": "minecraft:glass_pane"
+    "P": {
+      "item": "minecraft:glass_pane"
+    }
   },
   "result": {
     "item": "chemical:connecting_tube",

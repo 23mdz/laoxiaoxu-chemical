@@ -1,0 +1,249 @@
+{
+  "reactions": [
+    {
+      "id": "fuming_nitric_acid",
+      "name_en": "Fuming Nitric Acid",
+      "name_zh": "制发烟硝酸",
+      "inputs": [
+        {
+          "id": "potassium_nitrate",
+          "grams": 101.1,
+          "min_purity": 0.95
+        },
+        {
+          "id": "sulfuric_acid",
+          "grams": 98.1,
+          "min_purity": 0.92
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 50,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "nitric_acid",
+          "grams": 63.0,
+          "purity": 0.98
+        },
+        {
+          "id": "potassium_hydrogen_sulfate",
+          "grams": 136.2,
+          "purity": 0.95
+        }
+      ]
+    },
+    {
+      "id": "fat_saponification",
+      "name_en": "Soap Making",
+      "name_zh": "油脂皂化（制皂）",
+      "inputs": [
+        {
+          "id": "glyceryl_tristearate",
+          "grams": 891.5
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 120.0,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 80,
+      "requires_heat": true,
+      "requires_stir": true,
+      "duration_ticks": 900,
+      "outputs": [
+        {
+          "id": "glycerin",
+          "grams": 92.1,
+          "purity": 0.9
+        },
+        {
+          "id": "sodium_stearate",
+          "grams": 918.0,
+          "purity": 0.95
+        }
+      ]
+    },
+    {
+      "id": "toluene_nitration",
+      "name_en": "Nitration of Toluene",
+      "name_zh": "甲苯的硝化",
+      "inputs": [
+        {
+          "id": "toluene",
+          "grams": 92.1,
+          "min_purity": 0.9
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 63.0,
+          "min_purity": 0.68
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 10.0,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 50,
+      "max_temperature": 80,
+      "requires_heat": true,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "nitrotoluene",
+          "grams": 137.1,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 1.0
+        }
+      ]
+    },
+    {
+      "id": "glycine_salt",
+      "name_en": "Glycine Hydrochloride",
+      "name_zh": "甘氨酸成盐",
+      "inputs": [
+        {
+          "id": "glycine",
+          "grams": 75.1
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 36.5,
+          "min_purity": 0.1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "glycine_hydrochloride",
+          "grams": 111.5,
+          "purity": 0.95
+        }
+      ]
+    },
+    {
+      "id": "acetaldehyde_reduction",
+      "name_en": "Reduction of Acetaldehyde",
+      "name_zh": "乙醛加氢还原",
+      "inputs": [
+        {
+          "id": "acetaldehyde",
+          "grams": 44.1
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2.0
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 100,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "ethanol",
+          "grams": 46.1,
+          "purity": 0.85
+        }
+      ]
+    },
+    {
+      "id": "acetylation_anhydride",
+      "name_en": "Acetylation with Acetic Anhydride",
+      "name_zh": "乙酸酐酰化",
+      "inputs": [
+        {
+          "id": "ethanol",
+          "grams": 46.1,
+          "min_purity": 0.95
+        },
+        {
+          "id": "acetic_anhydride",
+          "grams": 102.1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 300,
+      "outputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88.1,
+          "purity": 0.95
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60.1,
+          "purity": 0.9
+        }
+      ]
+    },
+    {
+      "id": "benzaldehyde_reduction",
+      "name_en": "Reduction of Benzaldehyde",
+      "name_zh": "苯甲醛还原制苯甲醇",
+      "inputs": [
+        {
+          "id": "benzaldehyde",
+          "grams": 106.1
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2.0
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 1.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 80,
+      "requires_heat": true,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "benzyl_alcohol",
+          "grams": 108.1,
+          "purity": 0.85
+        }
+      ]
+    }
+  ]
+}

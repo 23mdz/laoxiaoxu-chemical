@@ -205,9 +205,34 @@ public final class VesselInteractions
         // pour in when the held container has something and the vessel has room
         if (!heldContainer.isEmpty())
         {
+            String incoming = heaviestSubstance(heldContainer);
+            double incomingPurity = incoming == null ? 0 : heldContainer.getPurity(incoming);
+            double heat = incoming == null ? 0
+                    : com.chemical.chemistry.DilutionSafety.heatDelta(incoming, incomingPurity, vesselContainer);
+            boolean dangerous = incoming != null && com.chemical.chemistry.DilutionSafety
+                    .waterIntoConcentratedAcid(incoming, incomingPurity, vesselContainer);
+
             double moved = ContainerTransfer.move(heldContainer, vesselContainer, false);
             if (moved > 0)
             {
+                if (heat > 0)
+                {
+                    double newTemp = Math.min(300, vesselContainer.getTemperature() + heat);
+                    vesselContainer.setTemperature(newTemp);
+                    level.addParticle(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                            pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 0, 0.05, 0);
+                }
+                if (dangerous)
+                {
+                    player.displayClientMessage(Component.translatable("chemical.msg.dilution_danger"), false);
+                    level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1f, 0.6f);
+                    player.hurt(player.damageSources().magic(), 1.0f);
+                }
+                else if (heat > 0)
+                {
+                    player.displayClientMessage(Component.translatable("chemical.msg.dilution_heat",
+                            String.format("%.0f", vesselContainer.getTemperature())), false);
+                }
                 level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1f, 1f);
                 syncVessel(level, pos, vessel);
                 syncInventory(player);
@@ -335,6 +360,20 @@ public final class VesselInteractions
         if (acid) return new pHResult("chemical.ph.acid");
         if (base) return new pHResult("chemical.ph.base");
         return new pHResult("chemical.ph.neutral");
+    }
+
+    /** The substance with the largest mass in a container, or null. */
+    private static String heaviestSubstance(IChemicalContainer container)
+    {
+        String best = null;
+        double bestMass = 0;
+        for (Map.Entry<String, Double> e : container.getContents().entrySet())
+            if (e.getValue() > bestMass)
+            {
+                bestMass = e.getValue();
+                best = e.getKey();
+            }
+        return best;
     }
 
     /** The densest liquid in the container, or null. */

@@ -386,5 +386,13 @@
   "chemical.substance.sodium_nitrate": "硝酸钠",
   "chemical.substance.chloroauric_acid": "氯金酸",
   "chemical.substance.manganese_dioxide": "二氧化锰",
-  "chemical.substance.gold": "金"
+  "chemical.substance.gold": "金",
+  "chemical.substance.potassium_hydrogen_sulfate": "硫酸氢钾",
+  "chemical.substance.nitrotoluene": "硝基甲苯",
+  "chemical.substance.glyceryl_tristearate": "硬脂酸甘油酯（油脂）",
+  "chemical.substance.sodium_stearate": "硬脂酸钠（肥皂）",
+  "chemical.substance.glycine_hydrochloride": "甘氨酸盐酸盐",
+  "chemical.substance.benzyl_alcohol": "苯甲醇",
+  "chemical.msg.dilution_heat": "稀释放热，容器温度升到 %s °C",
+  "chemical.msg.dilution_danger": "错误操作！不能把水倒进浓酸，会沸腾飞溅"
 }

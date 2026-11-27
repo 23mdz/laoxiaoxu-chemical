@@ -6,8 +6,12 @@
     "I I"
   ],
   "key": {
-    "I": "minecraft:iron_ingot",
-    "P": "minecraft:piston"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    }
   },
   "result": {
     "item": "chemical:pump",
