@@ -3,10 +3,11 @@
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
 - ~98 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable
-- 175 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 117 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 176 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 121 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Exothermic reactions release heat (slaking lime, sodium + water, neutralisation, combustion)
 - Every stoichiometric reaction conserves its elements - enforced by the data audit
+- Thermal decomposition table: substances held above their stability temperature break down (nitric acid, urea, oxalic acid, ...)
 - Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
 - Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
 - Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)

@@ -538,6 +538,11 @@ SUBSTANCES += [
 ]
 
 
+SUBSTANCES += [
+    ("crotonaldehyde", "C4H6O", "Crotonaldehyde", "\u5df4\u8c46\u919b", "liquid", "#f0e8d0", 0.85, 70.09, -76, 104, ["toxic", "flammable"]),
+]
+
+
 if __name__ == "__main__":
     write_substances()
     write_apparatus()

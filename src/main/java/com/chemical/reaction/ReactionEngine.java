@@ -110,7 +110,9 @@ public class ReactionEngine
     private Reaction refreshMatch(IChemicalContainer container)
     {
         boolean diluted = normalizeConcentrations(container);
-        boolean contentChanged = diluted || (container instanceof com.chemical.container.SimpleChemicalContainer sc
+        boolean decomposed = applyDecompositions(container);
+        boolean contentChanged = diluted || decomposed
+                || (container instanceof com.chemical.container.SimpleChemicalContainer sc
                 && sc.consumeDirty());
         double temp = container.getTemperature();
         boolean tempShift = Double.isNaN(matchedAtTemp) || Math.abs(temp - matchedAtTemp) >= 3.0;
@@ -157,6 +159,34 @@ public class ReactionEngine
         if (reaction.exotherm() != 0)
             container2.setTemperature(Math.min(300.0, container2.getTemperature() + reaction.exotherm()));
         return true;
+    }
+
+    /**
+     * Thermal decomposition: substances held above their stability temperature
+     * break down into the products from the decomposition rule table.
+     */
+    private boolean applyDecompositions(IChemicalContainer container)
+    {
+        if (container.getContents().isEmpty()) return false;
+        boolean changed = false;
+        for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
+        {
+            var optional = com.chemical.chemistry.DecompositionRegistry.get(id);
+            if (optional.isEmpty()) continue;
+            var rule = optional.get();
+            double temperature = container.getTemperature();
+            if (temperature <= rule.aboveCelsius()) continue;
+            if (container.getPurity(id) + 1e-6 < rule.minPurity()) continue;
+            double mass = container.getMass(id);
+            if (mass <= 1e-6) continue;
+            double fraction = Math.min(1.0, mass / rule.amount());
+            container.extract(id, rule.amount() * fraction);
+            for (var product : rule.outputs())
+                applyOutput(container, new Reaction.Amount(product.id(), product.grams() * fraction,
+                        1.0, 1.0, "container"));
+            changed = true;
+        }
+        return changed;
     }
 
     /** Mass and assay check for one reaction ingredient (0.1 % mass tolerance). */

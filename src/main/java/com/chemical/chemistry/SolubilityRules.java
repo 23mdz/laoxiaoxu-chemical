@@ -101,6 +101,7 @@ public final class SolubilityRules
             for (JsonElement el : arr)
             {
                 JsonObject o = el.getAsJsonObject();
+                if (!o.has("solubility")) continue; // other rule files share the folder
                 register(new Rule(o.get("substance").getAsString(),
                         "soluble".equals(o.get("solubility").getAsString()),
                         o.has("ksp") && !o.get("ksp").isJsonNull() ? o.get("ksp").getAsDouble() : 0.0));

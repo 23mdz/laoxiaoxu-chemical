@@ -51,8 +51,72 @@ public final class ChemistrySelfTest
         electrolysisAndIndicators();
         roundThirteenReactions();
         roundFourteenReactions();
+        roundFifteenReactions();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /** 酯的氨解、乙烯加溴、羟醛缩合、异丙醇氧化、受热分解规则 */
+    private static void roundFifteenReactions()
+    {
+        var c = new SimpleChemicalContainer(400000);
+        var host = new StubHost(c, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        c.insert("ethyl_acetate", 88.1);
+        c.insert("ammonia", 17.0);
+        for (int i = 0; i < 450; i++) engine.tick();
+        check("ammonolysis gives acetamide", c.getMass("acetamide") > 50);
+
+        var c2 = new SimpleChemicalContainer(400000);
+        var host2 = new StubHost(c2, Set.of("REACTOR"));
+        var engine2 = engine(host2);
+        c2.insert("ethene", 28.1);
+        c2.insert("bromine", 159.8);
+        for (int i = 0; i < 250; i++) engine2.tick();
+        check("ethene adds bromine", c2.getMass("dibromoethane") > 150);
+
+        var c3 = new SimpleChemicalContainer(4000);
+        var host3 = new StubHost(c3, Set.of("REACTOR"));
+        var engine3 = engine(host3);
+        c3.setTemperature(90);
+        c3.insert("acetaldehyde", 88.1);
+        c3.insert("sodium_hydroxide", 4.0);
+        c3.setPurity("sodium_hydroxide", 0.95);
+        for (int i = 0; i < 650; i++) engine3.tick();
+        check("aldol condensation gives crotonaldehyde", c3.getMass("crotonaldehyde") > 50);
+
+        var c4 = new SimpleChemicalContainer(400000);
+        var host4 = new StubHost(c4, Set.of("REACTOR"));
+        var engine4 = engine(host4);
+        c4.setSealed(true);
+        c4.setTemperature(260);
+        c4.insert("isopropanol", 60.1);
+        c4.insert("oxygen", 16.0);
+        c4.insert("copper", 1.0);
+        for (int i = 0; i < 550; i++) engine4.tick();
+        check("isopropanol oxidised to acetone", c4.getMass("acetone") > 45);
+
+        // thermal decomposition: nitric acid breaks down above 90 C
+        var c5 = new SimpleChemicalContainer(400000);
+        var host5 = new StubHost(c5, Set.of("REACTOR"));
+        var engine5 = engine(host5);
+        c5.setSealed(true);
+        c5.setTemperature(120);
+        c5.insert("nitric_acid", 252.0);
+        c5.setPurity("nitric_acid", 0.7);
+        for (int i = 0; i < 100; i++) engine5.tick();
+        check("hot nitric acid decomposes into NO2 (" + String.format("%.0f", c5.getMass("nitrogen_dioxide")) + " g)",
+                c5.getMass("nitrogen_dioxide") > 100 && c5.getMass("nitric_acid") < 60);
+
+        // below the threshold nothing decomposes
+        var c6 = new SimpleChemicalContainer(400000);
+        var host6 = new StubHost(c6, Set.of("REACTOR"));
+        var engine6 = engine(host6);
+        c6.setTemperature(60);
+        c6.insert("nitric_acid", 252.0);
+        c6.setPurity("nitric_acid", 0.7);
+        for (int i = 0; i < 100; i++) engine6.tick();
+        check("cold nitric acid is stable", c6.getMass("nitric_acid") > 250);
     }
 
     /** 沉淀反应与溶解度规则、聚乙烯 */

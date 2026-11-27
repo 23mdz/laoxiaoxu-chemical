@@ -2578,5 +2578,21 @@
     "flags": [
       "precipitate"
     ]
+  },
+  {
+    "id": "crotonaldehyde",
+    "formula": "C4H6O",
+    "name_en": "Crotonaldehyde",
+    "name_zh": "巴豆醛",
+    "state": "liquid",
+    "color": "#f0e8d0",
+    "density": 0.85,
+    "molar_mass": 70.09,
+    "melting_c": -76,
+    "boiling_c": 104,
+    "flags": [
+      "toxic",
+      "flammable"
+    ]
   }
 ]

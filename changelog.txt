@@ -1,5 +1,11 @@
 # Chemical Changelog
 
+## 1.11.0 (round 15)
+
+- Organic additions: ester ammonolysis, ethene bromination, aldol condensation (crotonaldehyde), isopropanol oxidation to acetone
+- Data-driven thermal decomposition rules (nitric acid above 90 C -> NO2 + O2 + H2O, urea, oxalic acid), element conserving
+- 176 substances / 121 reactions, self-test 121 checks + 23 walkthroughs
+
 ## 1.10.0 (round 14)
 
 - Solubility rule table with Ksp values (rules/solubility_rules.json) and precipitate-flag consistency check in the audit
