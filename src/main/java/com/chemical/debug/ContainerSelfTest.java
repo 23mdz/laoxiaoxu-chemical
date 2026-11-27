@@ -73,6 +73,18 @@ public final class ContainerSelfTest
                 var copyCap = copy.getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
                 check("copied stack keeps contents", copyCap != null && copyCap.getMass("water") > 190.0);
 
+                // purity: set, dilute by adding more, and persist through NBT
+                if (copyCap != null)
+                {
+                    copyCap.setPurity("water", 0.5);
+                    check("purity stored", Math.abs(copyCap.getPurity("water") - 0.5) < 1e-6);
+                    ItemStack copy2 = copy.copy();
+                    var copy2Cap = copy2.getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
+                    check("purity survives NBT", copy2Cap != null && Math.abs(copy2Cap.getPurity("water") - 0.5) < 1e-6);
+                    double concentration = copy2Cap.getConcentration("water");
+                    check("concentration computed (" + String.format("%.1f", concentration) + " g/L)", concentration > 500);
+                }
+
                 // block entity save/load round trip keeps contents
                 vessel.getContainer().insert("water", 50.0);
                 CompoundTag saved = vessel.saveWithoutMetadata();

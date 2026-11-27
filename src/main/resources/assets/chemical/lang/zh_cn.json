@@ -303,5 +303,6 @@
   "block.chemical.pump": "充入抽出泵",
   "block.chemical.formula_block": "分子式生成器",
   "chemical.msg.no_capacity": "这个器材不能盛装化学品",
-  "chemical.msg.target_full": "目标容器已满"
+  "chemical.msg.target_full": "目标容器已满",
+  "chemical.tooltip.concentration": "浓度 %s g/L，纯度 %s%%"
 }

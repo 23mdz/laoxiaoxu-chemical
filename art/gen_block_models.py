@@ -104,6 +104,14 @@ def make_textures() -> None:
     save(s, "magnetic_stirrer_top.png")
 
 
+def fill_texture() -> None:
+    """Plain white texture for tinted translucent fills (vertex colour tints it)."""
+    d = RES / "textures" / "block"
+    d.mkdir(parents=True, exist_ok=True)
+    img = Image.new("RGBA", (16, 16), (255, 255, 255, 255))
+    img.save(d / "fill.png")
+
+
 def formula_block() -> None:
     tex = RES / "textures" / "block" / "formula_block.png"
     img = Image.new("RGBA", (16, 16), (40, 34, 58, 255))
@@ -168,6 +176,7 @@ LANG_EXTRA = {
         "chemical.msg.no_liquid": "No liquid to measure",
         "chemical.msg.no_capacity": "This apparatus cannot hold chemicals",
         "chemical.msg.target_full": "Target container is full",
+        "chemical.tooltip.concentration": "%s g/L, purity %s%%",
         "advancements.chemical.root.title": "Chemical",
         "advancements.chemical.root.description": "Laboratory glassware, chemistry and a lot of glass",
         "advancements.chemical.bottle.title": "First Bottle",
@@ -213,6 +222,7 @@ LANG_EXTRA = {
         "chemical.msg.no_liquid": "没有可测量的液体",
         "chemical.msg.no_capacity": "这个器材不能盛装化学品",
         "chemical.msg.target_full": "目标容器已满",
+        "chemical.tooltip.concentration": "浓度 %s g/L，纯度 %s%%",
         "advancements.chemical.root.title": "化学",
         "advancements.chemical.root.description": "实验器材、化学反应，和数不清的玻璃",
         "advancements.chemical.bottle.title": "第一瓶试剂",
@@ -342,6 +352,7 @@ def main() -> None:
             pump_models(aid)
             n_pump += 1
     formula_block()
+    fill_texture()
     gui_texture()
     merge_lang()
     print(f"vessel: {n_vessel}, device: {n_device}, machine: {n_machine}, pipe: {n_pipe}, pump: {n_pump}")

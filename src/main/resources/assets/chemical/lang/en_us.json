@@ -303,5 +303,6 @@
   "block.chemical.pump": "Pump",
   "block.chemical.formula_block": "Formula Dispenser",
   "chemical.msg.no_capacity": "This apparatus cannot hold chemicals",
-  "chemical.msg.target_full": "Target container is full"
+  "chemical.msg.target_full": "Target container is full",
+  "chemical.tooltip.concentration": "%s g/L, purity %s%%"
 }

@@ -28,6 +28,9 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     // glass cuboid per SIZE (matches art/gen_block_models.py sizes)
     private static final int[] GLASS_W = {6, 8, 10, 12, 14};
     private static final int[] GLASS_H = {5, 7, 9, 11, 13};
+    /** Plain white texture used for the tinted translucent fill. */
+    private static final net.minecraft.resources.ResourceLocation FILL_TEXTURE =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", "textures/block/fill.png");
 
     public VesselBlockEntityRenderer(BlockEntityRendererProvider.Context context)
     {
@@ -70,9 +73,9 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         int b = s.color() & 0xFF;
 
         pose.pushPose();
-        pose.translate(0.5, 0, 0.5);
+        // coordinates are already block-local (renderer pose is translated to the block)
         float top = 3f + (float) (fill * h);
-        VertexConsumer vc = buffer.getBuffer(RenderType.translucent());
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(FILL_TEXTURE));
         if (s.state() == SubstanceState.GAS)
         {
             // gas fills the whole glass with a faint fog

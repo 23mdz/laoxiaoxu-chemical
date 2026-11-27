@@ -58,4 +58,23 @@ public interface IChemicalContainer
     boolean isSealed();
 
     void setSealed(boolean sealed);
+
+    /** Purity of one contained substance, 0..1 (1 = pure). */
+    default double getPurity(String substanceId)
+    {
+        return 1.0;
+    }
+
+    /** Sets the purity of one contained substance (0..1). */
+    default void setPurity(String substanceId, double purity)
+    {
+    }
+
+    /** Concentration of one substance in the container, in g/L. */
+    default double getConcentration(String substanceId)
+    {
+        double litres = getTotalVolume() / 1000.0;
+        if (litres <= 1e-9) return 0;
+        return getMass(substanceId) / litres;
+    }
 }

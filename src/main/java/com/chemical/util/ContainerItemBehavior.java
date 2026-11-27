@@ -182,6 +182,20 @@ public final class ContainerItemBehavior
             c.setSealed(sealed);
             flush(c);
         }
+
+        @Override
+        public double getPurity(String substanceId)
+        {
+            return load().getPurity(substanceId);
+        }
+
+        @Override
+        public void setPurity(String substanceId, double purity)
+        {
+            var c = load();
+            c.setPurity(substanceId, purity);
+            flush(c);
+        }
     }
 
     /**
@@ -250,6 +264,10 @@ public final class ContainerItemBehavior
                             Component.translatable("chemical.state." + s.state().name().toLowerCase()),
                             vol)
                     .withStyle(color));
+            tooltip.add(Component.translatable("chemical.tooltip.concentration",
+                            String.format("%.1f", cont.getConcentration(e.getKey())),
+                            String.format("%.0f", cont.getPurity(e.getKey()) * 100))
+                    .withStyle(ChatFormatting.DARK_GRAY));
         }
         tooltip.add(Component.translatable("chemical.tooltip.total",
                 String.format("%.1f", cont.getTotalVolume())).withStyle(ChatFormatting.GRAY));

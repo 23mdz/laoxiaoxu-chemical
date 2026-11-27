@@ -202,6 +202,7 @@ public final class VesselInteractions
             return InteractionResult.SUCCESS;
         }
 
+        // pour in when the held container has something and the vessel has room
         if (!heldContainer.isEmpty())
         {
             double moved = ContainerTransfer.move(heldContainer, vesselContainer, false);
@@ -214,10 +215,16 @@ public final class VesselInteractions
                         String.format("%.1f", moved)), true);
                 return InteractionResult.SUCCESS;
             }
-            player.displayClientMessage(Component.translatable("chemical.msg.target_full"), true);
-            return InteractionResult.SUCCESS;
+            if (heldContainer.getFreeVolume() <= 1e-6 || vesselContainer.isEmpty())
+            {
+                player.displayClientMessage(Component.translatable("chemical.msg.target_full"), true);
+                return InteractionResult.SUCCESS;
+            }
+            // fall through: pouring impossible but the vessel has contents to scoop
         }
-        else if (!vesselContainer.isEmpty())
+
+        // scoop out when the vessel has contents and the held container has room
+        if (!vesselContainer.isEmpty() && heldContainer.getFreeVolume() > 1e-6)
         {
             // separating funnel: draw off the densest liquid layer first
             if (vessel.getVesselType() != null && vessel.getVesselType().hasFlag("SEPARATES"))
@@ -271,7 +278,9 @@ public final class VesselInteractions
         {
             player.displayClientMessage(Component.literal(" - ").append(
                             Component.translatable("chemical.substance." + e.getKey()))
-                    .append(": " + String.format("%.2f g / %.1f mL", e.getValue(), c.getVolume(e.getKey()))),
+                    .append(": " + String.format("%.2f g / %.1f mL, %.1f g/L, %.0f%%",
+                            e.getValue(), c.getVolume(e.getKey()),
+                            c.getConcentration(e.getKey()), c.getPurity(e.getKey()) * 100)),
                     false);
         }
         if (!vessel.getAttachments().isEmpty())

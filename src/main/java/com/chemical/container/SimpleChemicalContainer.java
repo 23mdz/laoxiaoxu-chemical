@@ -20,6 +20,8 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     private double temperature = 20.0;
     private boolean sealed;
     private final Map<String, Double> contents = new LinkedHashMap<>();
+    /** Purity per substance (0..1); missing entries count as pure. */
+    private final Map<String, Double> purities = new LinkedHashMap<>();
     /** Set whenever contents change; used to avoid re-scanning reactions. */
     private boolean dirty;
 
@@ -39,6 +41,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         {
             CompoundTag e = list.getCompound(i);
             c.contents.put(e.getString("id"), e.getDouble("mass"));
+            if (e.contains("purity")) c.purities.put(e.getString("id"), e.getDouble("purity"));
         }
         return c;
     }
@@ -56,6 +59,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             CompoundTag e = new CompoundTag();
             e.putString("id", id);
             e.putDouble("mass", mass);
+            e.putDouble("purity", purities.getOrDefault(id, 1.0));
             list.add(e);
         });
         tag.put("contents", list);
@@ -98,16 +102,17 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         double freeVolume = getFreeVolume();
         double perGram = SubstanceManager.getOrThrow(substanceId).volumeOf(1.0);
         double fits = freeVolume / perGram;
-        if (fits >= grams)
+        double added = Math.min(grams, Math.max(0, fits));
+        if (added > 0)
         {
-            contents.merge(substanceId, grams, Double::sum);
+            double existing = contents.getOrDefault(substanceId, 0.0);
+            double existingPurity = purities.getOrDefault(substanceId, 1.0);
+            if (existing > 0)
+                purities.put(substanceId, (existingPurity * existing) / (existing + added));
+            contents.merge(substanceId, added, Double::sum);
             dirty = true;
-            return 0;
         }
-        if (fits <= 0) return grams;
-        contents.merge(substanceId, fits, Double::sum);
-        dirty = true;
-        return grams - fits;
+        return grams - added;
     }
 
     @Override
@@ -118,7 +123,10 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         if (take <= 0) return 0;
         double left = have - take;
         if (left <= 1e-9)
+        {
             contents.remove(substanceId);
+            purities.remove(substanceId);
+        }
         else
             contents.put(substanceId, left);
         dirty = true;
@@ -153,6 +161,21 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     {
         if (!contents.isEmpty()) dirty = true;
         contents.clear();
+        purities.clear();
+    }
+
+    @Override
+    public double getPurity(String substanceId)
+    {
+        return purities.getOrDefault(substanceId, 1.0);
+    }
+
+    @Override
+    public void setPurity(String substanceId, double purity)
+    {
+        if (!contents.containsKey(substanceId)) return;
+        purities.put(substanceId, Math.max(0, Math.min(1, purity)));
+        dirty = true;
     }
 
     /** True when contents changed since the last call; clears the flag. */
