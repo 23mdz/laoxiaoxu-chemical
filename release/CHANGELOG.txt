@@ -1,5 +1,17 @@
 # Chemical Changelog
 
+## 1.5.0 (reaction kinetics + equilibrium)
+
+- Reactions accept an optional `kinetics` block: order, rate constant, activation energy,
+  reversible flag, equilibrium constant, catalyst factor and stir factor (see Reaction.Kinetics)
+- New `reaction/KineticSolver`: the tick duration is now derived from the rate at the current
+  temperature (Arrhenius), multiplied by catalyst presence and stirring; reversible reactions stop
+  at a partial conversion Keq/(Keq+1) instead of running to completion
+- Old reactions without a kinetics block keep their fixed `duration_ticks`, so all 125 shipped
+  reactions are unchanged except `sulfur_dioxide_water`, which is now genuinely reversible (Keq 0.5)
+- 9 new regression checks (Arrhenius speed-up, catalyst/stir shortening, conversion fractions,
+  engine-level partial conversion of H2 + Cl2). 205 checks + 27 walkthroughs
+
 ## 1.4.1 (energy balance)
 
 - New thermophysical data (data/chemical/thermo/*.json) with specific heat capacities;

@@ -91,6 +91,16 @@ public class ReactionEngine
         {
             activeReaction = reaction.id();
             progress = 0;
+        }
+        if (reaction.kinetics() != null)
+        {
+            boolean catalyst = reaction.catalysts().stream().allMatch(a ->
+                    container.getMass(a.id()) >= a.grams() - Math.max(1e-6, a.grams() * 1e-3));
+            totalDuration = com.chemical.reaction.KineticSolver.durationTicks(
+                    reaction, container.getTemperature(), catalyst, host.isStirring());
+        }
+        else
+        {
             totalDuration = Math.max(1, reaction.durationTicks());
         }
         progress++;
@@ -152,13 +162,14 @@ public class ReactionEngine
             if (!hasInput(container2, catalyst)) ok = false;
         if (!ok) return false;
 
+        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
         // temperature change must be computed while the reactants are still there
-        double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction);
+        double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction) * conversion;
 
         for (Reaction.Amount input : reaction.inputs())
-            container2.extract(input.id(), input.grams());
+            container2.extract(input.id(), input.grams() * conversion);
         for (Reaction.Amount output : reaction.outputs())
-            applyOutput(container2, output);
+            applyOutput(container2, output, conversion);
         if (heatDelta != 0)
             container2.setTemperature(Math.max(0.0, Math.min(1500.0, container2.getTemperature() + heatDelta)));
         return true;
@@ -490,7 +501,13 @@ public class ReactionEngine
 
     private void applyOutput(IChemicalContainer container, Reaction.Amount output)
     {
+        applyOutput(container, output, 1.0);
+    }
+
+    private void applyOutput(IChemicalContainer container, Reaction.Amount output, double scale)
+    {
         Substance s = SubstanceManager.getOrFallback(output.id());
+        double grams = output.grams() * scale;
         IChemicalContainer target = container;
         switch (output.route())
         {
@@ -500,18 +517,18 @@ public class ReactionEngine
                     target = container;
                 else
                 {
-                    leak(s, output.grams());
+                    leak(s, grams);
                     return;
                 }
             }
             case "neighbor" ->
             {
                 IChemicalContainer neighbor = findNeighborVessel();
-                if (neighbor != null && neighbor.getFreeVolume() >= s.volumeOf(output.grams()))
+                if (neighbor != null && neighbor.getFreeVolume() >= s.volumeOf(grams))
                     target = neighbor;
                 else if (s.state() == SubstanceState.GAS && !container.isSealed())
                 {
-                    leak(s, output.grams());
+                    leak(s, grams);
                     return;
                 }
             }
@@ -519,18 +536,18 @@ public class ReactionEngine
             {
                 if (s.state() == SubstanceState.GAS && !container.isSealed())
                 {
-                    leak(s, output.grams());
+                    leak(s, grams);
                     return;
                 }
             }
         }
-        target.insert(output.id(), output.grams());
+        target.insert(output.id(), grams);
         // products are not automatically pure
         if (output.purity() < 0.999)
         {
             double existing = target.getMass(output.id());
-            double purity = (target.getPurity(output.id()) * (existing) + output.purity() * output.grams())
-                    / Math.max(1e-9, existing + output.grams());
+            double purity = (target.getPurity(output.id()) * existing + output.purity() * grams)
+                    / Math.max(1e-9, existing + grams);
             target.setPurity(output.id(), purity);
         }
     }

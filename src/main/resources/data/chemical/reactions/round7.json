@@ -208,7 +208,14 @@
           "grams": 82.1,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.05,
+        "activation_energy_kj_per_mol": 5.0,
+        "reversible": true,
+        "equilibrium_constant": 0.5
+      }
     },
     {
       "id": "chloroethane_hydrolysis",

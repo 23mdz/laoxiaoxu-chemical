@@ -149,9 +149,22 @@ public final class ReactionRegistry
         int duration = o.has("duration_ticks") ? o.get("duration_ticks").getAsInt() : 100;
         double exotherm = o.has("exotherm") ? o.get("exotherm").getAsDouble() : 0.0;
         double enthalpyKj = o.has("enthalpy_kj_per_mol") ? o.get("enthalpy_kj_per_mol").getAsDouble() : 0.0;
+        Reaction.Kinetics kinetics = null;
+        if (o.has("kinetics"))
+        {
+            JsonObject k = o.getAsJsonObject("kinetics");
+            kinetics = new Reaction.Kinetics(
+                    k.has("order") ? k.get("order").getAsInt() : 1,
+                    k.has("rate_constant_per_s") ? k.get("rate_constant_per_s").getAsDouble() : 0.01,
+                    k.has("activation_energy_kj_per_mol") ? k.get("activation_energy_kj_per_mol").getAsDouble() : 0.0,
+                    k.has("reversible") && k.get("reversible").getAsBoolean(),
+                    k.has("equilibrium_constant") ? k.get("equilibrium_constant").getAsDouble() : 1.0,
+                    k.has("catalyst_factor") ? k.get("catalyst_factor").getAsDouble() : 1.0,
+                    k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0);
+        }
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
-                heat, stir, sealed, duration, exotherm, enthalpyKj, outputs);
+                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, outputs);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)

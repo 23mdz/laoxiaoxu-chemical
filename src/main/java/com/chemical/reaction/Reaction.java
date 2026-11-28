@@ -48,9 +48,30 @@ public record Reaction(
         int durationTicks,
         double exotherm,
         double enthalpyKj,
+        Kinetics kinetics,
         List<Amount> outputs
 )
 {
+    /**
+     * Optional simplified kinetics. When absent the reaction keeps the fixed
+     * {@code durationTicks}; when present the duration is derived from the
+     * rate at the current temperature, catalyst presence and stirring, and a
+     * reversible reaction stops at a partial conversion instead of running to
+     * completion.
+     *
+     * @param order         overall reaction order (schema completeness)
+     * @param k0            rate constant at 298 K, in per second
+     * @param eaKj          activation energy, kJ/mol
+     * @param reversible    whether the reaction reaches an equilibrium
+     * @param keq           equilibrium constant (products/reactants)
+     * @param catalystFactor   rate multiplier when every catalyst is present
+     * @param stirFactor       rate multiplier when the vessel is stirred
+     */
+    public record Kinetics(int order, double k0, double eaKj, boolean reversible,
+                           double keq, double catalystFactor, double stirFactor)
+    {
+    }
+
     /** {@code purity} = required minimum assay for inputs/catalysts, result assay for outputs; {@code maxPurity} bounds inputs. */
     public record Amount(String id, double grams, double purity, double maxPurity, String route)
     {

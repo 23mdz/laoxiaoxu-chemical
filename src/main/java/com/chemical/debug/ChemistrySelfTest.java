@@ -52,6 +52,7 @@ public final class ChemistrySelfTest
         machineSettings();
         phMeasurement();
         energyBalance();
+        kineticsAndEquilibrium();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -785,6 +786,69 @@ public final class ChemistrySelfTest
         for (int i = 0; i < 300; i++) engine3.tick();
         check("legacy exotherm fallback still heats (" + String.format("%.0f", slake.getTemperature()) + " C)",
                 slake.getTemperature() > 100);
+    }
+
+    /** 动力学：温度/催化剂/搅拌影响速率，可逆反应停在部分转化。 */
+    private static void kineticsAndEquilibrium()
+    {
+        // data-driven reversible reaction ships correctly
+        var so2 = com.chemical.reaction.ReactionRegistry.get("sulfur_dioxide_water");
+        check("sulfur dioxide + water is reversible", so2.isPresent() && so2.get().kinetics() != null
+                && so2.get().kinetics().reversible());
+
+        // duration from rate: k0=1, Ea=0 -> 20 ticks; catalyst x5 -> 4; stir x4 -> 5
+        var base = kinetics(1.0, 0.0, false, 1.0, 1.0, 1.0);
+        int dBase = com.chemical.reaction.KineticSolver.durationTicks(base, 25.0, false, false);
+        int dCat = com.chemical.reaction.KineticSolver.durationTicks(kinetics(1.0, 0.0, false, 1.0, 5.0, 1.0), 25.0, true, false);
+        int dStir = com.chemical.reaction.KineticSolver.durationTicks(kinetics(1.0, 0.0, false, 1.0, 1.0, 4.0), 25.0, false, true);
+        check("baseline duration ~20 ticks (" + dBase + ")", Math.abs(dBase - 20) <= 1);
+        check("catalyst shortens the duration (" + dCat + ")", dCat < dBase);
+        check("stirring shortens the duration (" + dStir + ")", dStir < dBase);
+
+        var cold = kinetics(0.01, 60.0, false, 1.0, 1.0, 1.0);
+        int dCold = com.chemical.reaction.KineticSolver.durationTicks(cold, 20.0, false, false);
+        int dHot = com.chemical.reaction.KineticSolver.durationTicks(cold, 200.0, false, false);
+        check("higher temperature is faster (" + dCold + " -> " + dHot + ")", dHot < dCold);
+
+        // reversible conversion fraction
+        check("Keq 4 -> 0.8 conversion", Math.abs(com.chemical.reaction.KineticSolver.conversionFraction(
+                kinetics(0.1, 0, true, 4.0, 1.0, 1.0)) - 0.8) < 1e-6);
+        check("Keq 0.5 -> ~0.333 conversion", Math.abs(com.chemical.reaction.KineticSolver.conversionFraction(
+                kinetics(0.1, 0, true, 0.5, 1.0, 1.0)) - 1.0 / 3.0) < 1e-3);
+        check("irreversible -> full conversion", com.chemical.reaction.KineticSolver.conversionFraction(base) == 1.0);
+
+        // engine-level reversible: H2 + Cl2 -> HCl only converts partially
+        var reversible = new com.chemical.reaction.Reaction("test_hcl_reversible", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen", 2.0, 0, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("chlorine", 71.0, 0, 1, "container")),
+                java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
+                false, false, false, 100, 0, 0,
+                new com.chemical.reaction.Reaction.Kinetics(1, 0.1, 0, true, 0.5, 1.0, 1.0),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")));
+        com.chemical.reaction.ReactionRegistry.register(reversible);
+        var vessel = new SimpleChemicalContainer(400000);
+        vessel.setSealed(true);
+        vessel.setTemperature(20);
+        vessel.insert("hydrogen", 2.0);
+        vessel.insert("chlorine", 71.0);
+        var host = new StubHost(vessel, Set.of("REACTOR"));
+        var engine = engine(host);
+        for (int i = 0; i < 600; i++) engine.tick();
+        check("reversible reaction stops at partial conversion (HCl "
+                        + String.format("%.1f", vessel.getMass("hydrogen_chloride")) + " g, chlorine left "
+                        + String.format("%.1f", vessel.getMass("chlorine")) + " g)",
+                vessel.getMass("hydrogen_chloride") > 15 && vessel.getMass("hydrogen_chloride") < 40
+                        && vessel.getMass("chlorine") > 20);
+    }
+
+    private static com.chemical.reaction.Reaction kinetics(double k0, double ea, boolean reversible,
+                                                            double keq, double cat, double stir)
+    {
+        return new com.chemical.reaction.Reaction("kin_test", "", "", "none",
+                java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
+                new com.chemical.reaction.Reaction.Kinetics(1, k0, ea, reversible, keq, cat, stir),
+                java.util.List.of());
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
