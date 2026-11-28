@@ -50,6 +50,7 @@ public class ChemicalMod
         com.chemical.chemistry.SolubilityRules.loadBuiltin();
         com.chemical.chemistry.DecompositionRegistry.loadBuiltin();
         com.chemical.chemistry.AcidityRegistry.loadBuiltin();
+        com.chemical.chemistry.ThermoRegistry.loadBuiltin();
 
         for (ApparatusType t : ApparatusRegistry.sorted())
             ChemicalRegistries.registerApparatus(t);
@@ -100,14 +101,15 @@ public class ChemicalMod
 
         LOGGER.info("Chemical ready: {} substances, {} apparatus pieces, {} reactions",
                 SubstanceManager.all().size(), ApparatusRegistry.all().size(), ReactionRegistry.all().size());
-        LOGGER.info("Chemistry rules: {} azeotropes, {} passivation, {} solubility entries, {} indicators, {} solubility rules, {} decomposition rules, {} acidity entries",
+        LOGGER.info("Chemistry rules: {} azeotropes, {} passivation, {} solubility entries, {} indicators, {} solubility rules, {} decomposition rules, {} acidity entries, {} thermo entries",
                 com.chemical.chemistry.AzeotropeRegistry.all().size(),
                 com.chemical.chemistry.PassivationRegistry.all().size(),
                 com.chemical.chemistry.SolubilityRegistry.all().size(),
                 com.chemical.chemistry.Indicators.all().size(),
                 com.chemical.chemistry.SolubilityRules.all().size(),
                 com.chemical.chemistry.DecompositionRegistry.all().size(),
-                com.chemical.chemistry.AcidityRegistry.all().size());
+                com.chemical.chemistry.AcidityRegistry.all().size(),
+                com.chemical.chemistry.ThermoRegistry.entries().size());
     }
 
     private void clientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event)

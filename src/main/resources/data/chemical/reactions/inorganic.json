@@ -34,7 +34,8 @@
           "purity": 1.0
         }
       ],
-      "exotherm": 45
+      "exotherm": 45,
+      "enthalpy_kj_per_mol": -57.3
     },
     {
       "id": "neutralization_h2so4_naoh",

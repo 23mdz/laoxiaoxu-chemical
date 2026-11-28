@@ -277,7 +277,8 @@
           "purity": 1.0
         }
       ],
-      "exotherm": 200
+      "exotherm": 200,
+      "enthalpy_kj_per_mol": -368.0
     }
   ]
 }

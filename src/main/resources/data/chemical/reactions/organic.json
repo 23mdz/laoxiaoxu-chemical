@@ -1040,7 +1040,8 @@
           "purity": 1.0
         }
       ],
-      "exotherm": 250
+      "exotherm": 250,
+      "enthalpy_kj_per_mol": -890.3
     },
     {
       "id": "hydrogen_combustion",

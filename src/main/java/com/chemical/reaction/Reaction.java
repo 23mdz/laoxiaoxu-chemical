@@ -28,7 +28,9 @@ import java.util.List;
  * {@code distill} (boiling-point separation honouring azeotropes).</p>
  *
  * <p>{@code exotherm}: degrees celsius the vessel gains when the reaction runs
- * (slaking quicklime, neutralisation, combustion).</p>
+ * (slaking quicklime, neutralisation, combustion). {@code enthalpyKj} is the
+ * preferred, energy-conserving form (kJ per reaction as written; negative is
+ * exothermic) and supersedes {@code exotherm} when set.</p>
  */
 public record Reaction(
         String id,
@@ -45,6 +47,7 @@ public record Reaction(
         boolean requiresSealed,
         int durationTicks,
         double exotherm,
+        double enthalpyKj,
         List<Amount> outputs
 )
 {

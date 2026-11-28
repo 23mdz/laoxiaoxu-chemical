@@ -152,12 +152,15 @@ public class ReactionEngine
             if (!hasInput(container2, catalyst)) ok = false;
         if (!ok) return false;
 
+        // temperature change must be computed while the reactants are still there
+        double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction);
+
         for (Reaction.Amount input : reaction.inputs())
             container2.extract(input.id(), input.grams());
         for (Reaction.Amount output : reaction.outputs())
             applyOutput(container2, output);
-        if (reaction.exotherm() != 0)
-            container2.setTemperature(Math.min(300.0, container2.getTemperature() + reaction.exotherm()));
+        if (heatDelta != 0)
+            container2.setTemperature(Math.max(0.0, Math.min(1500.0, container2.getTemperature() + heatDelta)));
         return true;
     }
 

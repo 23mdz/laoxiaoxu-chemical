@@ -51,6 +51,7 @@ public final class ChemistrySelfTest
         placementPriority();
         machineSettings();
         phMeasurement();
+        energyBalance();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -733,6 +734,57 @@ public final class ChemistrySelfTest
     private static String fmt(java.util.OptionalDouble value)
     {
         return value.isPresent() ? String.format("%.2f", value.getAsDouble()) : "n/a";
+    }
+
+    /** 能量平衡：反应焓 + 比热容 → 温度变化（旧 exotherm 仍作回退）。 */
+    private static void energyBalance()
+    {
+        var liq = com.chemical.api.SubstanceState.LIQUID;
+        var sol = com.chemical.api.SubstanceState.SOLID;
+        var gas = com.chemical.api.SubstanceState.GAS;
+        check("water specific heat is 4.18 J/g/K", Math.abs(com.chemical.chemistry.ThermoRegistry.specificHeat("water", liq) - 4.18) < 1e-3);
+        check("solid default is 0.9 J/g/K", Math.abs(com.chemical.chemistry.ThermoRegistry.specificHeat("iron", sol) - 0.9) < 1e-3);
+        check("gas default is 1.0 J/g/K", Math.abs(com.chemical.chemistry.ThermoRegistry.specificHeat("chlorine", gas) - 1.0) < 1e-3);
+
+        var water = new SimpleChemicalContainer(1000);
+        water.insert("water", 1000.0);
+        check("heat capacity of 1 kg water is ~4180 J/K",
+                Math.abs(com.chemical.chemistry.EnergyBalance.heatCapacity(water) - 4180.0) < 20.0);
+
+        // dilute neutralisation: HCl + NaOH in 1 L water -> +13.7 C
+        var neutral = new SimpleChemicalContainer(2000);
+        neutral.setTemperature(20);
+        neutral.insert("water", 1000.0);
+        neutral.insert("hydrochloric_acid", 36.5);
+        neutral.insert("sodium_hydroxide", 40.0);
+        var host = new StubHost(neutral, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        for (int i = 0; i < 300; i++) engine.tick();
+        check("dilute neutralisation rises ~14 C (actual " + String.format("%.1f", neutral.getTemperature()) + ")",
+                neutral.getTemperature() > 30 && neutral.getTemperature() < 40);
+
+        // methane combustion is strongly exothermic -> clamped to a high value
+        var flame = new SimpleChemicalContainer(400000);
+        flame.setSealed(true);
+        flame.setTemperature(400);
+        flame.insert("methane", 16.0);
+        flame.insert("oxygen", 64.0);
+        var host2 = new StubHost(flame, Set.of("REACTOR"));
+        var engine2 = engine(host2);
+        for (int i = 0; i < 300; i++) engine2.tick();
+        check("methane combustion releases a large amount of heat (" + String.format("%.0f", flame.getTemperature()) + " C)",
+                flame.getTemperature() > 500);
+
+        // legacy exotherm fallback still works (lime slaking has no enthalpy)
+        var slake = new SimpleChemicalContainer(2000);
+        slake.setTemperature(20);
+        slake.insert("calcium_oxide", 56.1);
+        slake.insert("water", 18.0);
+        var host3 = new StubHost(slake, Set.of("REACTOR", "MIXES"));
+        var engine3 = engine(host3);
+        for (int i = 0; i < 300; i++) engine3.tick();
+        check("legacy exotherm fallback still heats (" + String.format("%.0f", slake.getTemperature()) + " C)",
+                slake.getTemperature() > 100);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
