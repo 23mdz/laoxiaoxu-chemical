@@ -189,13 +189,18 @@ public class ReactionEngine
         if (!ok) return false;
 
         double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
+        double selectivity = Math.max(0.0, Math.min(1.0, reaction.selectivity()));
+        double mainScale = conversion * selectivity;
+        double sideScale = conversion * (1.0 - selectivity);
         // temperature change must be computed while the reactants are still there
         double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction) * conversion;
 
         for (Reaction.Amount input : reaction.inputs())
             container2.extract(input.id(), input.grams() * conversion);
         for (Reaction.Amount output : reaction.outputs())
-            applyOutput(container2, output, conversion);
+            applyOutput(container2, output, mainScale);
+        for (Reaction.Amount side : reaction.sideProducts())
+            applyOutput(container2, side, sideScale);
         if (heatDelta != 0)
             container2.setTemperature(Math.max(0.0, Math.min(1500.0, container2.getTemperature() + heatDelta)));
         return true;

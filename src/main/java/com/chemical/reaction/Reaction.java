@@ -49,6 +49,8 @@ public record Reaction(
         double exotherm,
         double enthalpyKj,
         Kinetics kinetics,
+        double selectivity,
+        List<Amount> sideProducts,
         List<Amount> outputs
 )
 {

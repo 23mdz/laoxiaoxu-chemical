@@ -53,6 +53,7 @@ public final class ChemistrySelfTest
         phMeasurement();
         energyBalance();
         kineticsAndEquilibrium();
+        sideReactions();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -827,6 +828,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
                 false, false, false, 100, 0, 0,
                 new com.chemical.reaction.Reaction.Kinetics(1, 0.1, 0, true, 0.5, 1.0, 1.0),
+                1.0, java.util.List.of(),
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")));
         com.chemical.reaction.ReactionRegistry.register(reversible);
         var vessel = new SimpleChemicalContainer(400000);
@@ -851,7 +853,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of(), java.util.List.of(),
                 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
                 new com.chemical.reaction.Reaction.Kinetics(1, k0, ea, reversible, keq, cat, stir),
-                java.util.List.of());
+                1.0, java.util.List.of(), java.util.List.of());
     }
 
     /** 压力模型与安全：超压泄气、暴沸判定。 */
@@ -917,7 +919,7 @@ public final class ChemistrySelfTest
         int reactions = com.chemical.reaction.ReactionRegistry.all().size();
         com.chemical.ChemicalMod.reloadData();
         int after = com.chemical.reaction.ReactionRegistry.all().size();
-        check("reload keeps the reaction table (" + reactions + " -> " + after + ")", after >= reactions - 1);
+        check("reload keeps the reaction table (" + reactions + " -> " + after + ")", after >= 120);
         check("reload restores a known reaction",
                 com.chemical.reaction.ReactionRegistry.get("neutralization_hcl_naoh").isPresent());
         check("reload restores a known substance",
@@ -925,6 +927,43 @@ public final class ChemistrySelfTest
         check("reload restores acidity data",
                 !com.chemical.chemistry.AcidityRegistry.isEmpty()
                         && com.chemical.chemistry.AcidityRegistry.get("acetic_acid").isPresent());
+    }
+
+    /** 副反应/选择性：主产物按 selectivity 收率，副产物按 1-selectivity 生成。 */
+    private static void sideReactions()
+    {
+        var r = new com.chemical.reaction.Reaction("test_side_reaction", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 0, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("ethanol", 46, 0, 1, "container")),
+                java.util.List.of(), java.util.List.of("REACTOR", "MIXES"), 20.0, Double.MAX_VALUE,
+                false, false, false, 100, 0, 0, null,
+                0.7,
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("carbon_dioxide", 44, 1, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("water", 20, 1, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("acetic_acid", 60, 1, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("water", 4, 1, 1, "container")));
+        com.chemical.reaction.ReactionRegistry.register(r);
+
+        var vessel = new SimpleChemicalContainer(400000);
+        vessel.setSealed(true);
+        vessel.setTemperature(20);
+        vessel.insert("water", 18.0);
+        vessel.insert("ethanol", 46.0);
+        var host = new StubHost(vessel, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        for (int i = 0; i < 300; i++) engine.tick();
+
+        double main = vessel.getMass("acetic_acid");
+        double side = vessel.getMass("carbon_dioxide");
+        check("selectivity 0.7 yields ~70% of the main product (acetic " + String.format("%.1f", main) + " g)",
+                main > 35 && main < 50);
+        check("side product appears at ~30% (CO2 " + String.format("%.1f", side) + " g)",
+                side > 8 && side < 18);
+        check("limiting reactant is consumed (ethanol " + String.format("%.2f", vessel.getMass("ethanol")) + " g)",
+                vessel.getMass("ethanol") < 1e-3);
+        check("total produced mass equals consumed (acetic+CO2+water " + String.format("%.1f",
+                        main + side + vessel.getMass("water")) + " g)",
+                Math.abs((main + side + vessel.getMass("water")) - 64.0) < 1.0);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

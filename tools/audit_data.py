@@ -80,6 +80,13 @@ def check_balance(fname, r, substances):
     if worst / scale > 0.05:
         warnings.append(
             f"{fname}:{r['id']}: atoms not conserved ({worst / scale:.0%}, worst element)")
+    side = atom_totals(r.get("side_products", []), substances, "side")
+    if side:
+        sscale = max(sum(left.values()), sum(side.values()), 1e-9)
+        sworst = max((abs(left.get(k, 0.0) - side.get(k, 0.0)) for k in set(left) | set(side)), default=0.0)
+        if sworst / sscale > 0.05:
+            warnings.append(
+                f"{fname}:{r['id']}: side products not atom-conserved ({sworst / sscale:.0%}, worst element)")
 
 
 def main() -> int:
@@ -100,7 +107,7 @@ def main() -> int:
             continue
         for r in doc.get("reactions", []):
             reactions += 1
-            for key in ("inputs", "catalysts", "outputs"):
+            for key in ("inputs", "catalysts", "outputs", "side_products"):
                 for a in r.get(key, []):
                     need([a.get("id")], f"{f.name}:{r.get('id')}:{key}")
             if r.get("op", "none") not in ("none", "filter", "extract", "distill", "recrystallize", "dissolve", "cool_crystallize", "refine"):

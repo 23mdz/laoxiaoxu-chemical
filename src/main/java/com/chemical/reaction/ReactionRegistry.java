@@ -162,9 +162,12 @@ public final class ReactionRegistry
                     k.has("catalyst_factor") ? k.get("catalyst_factor").getAsDouble() : 1.0,
                     k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0);
         }
+        double selectivity = o.has("selectivity") ? o.get("selectivity").getAsDouble() : 1.0;
+        List<Reaction.Amount> sideProducts = o.has("side_products")
+                ? parseAmounts(o.getAsJsonArray("side_products"), false) : List.of();
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
-                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, outputs);
+                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, selectivity, sideProducts, outputs);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)

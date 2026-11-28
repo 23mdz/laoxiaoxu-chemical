@@ -1,5 +1,15 @@
 # Chemical Changelog
 
+## 1.12.0 (side reactions + selectivity)
+
+- Reactions accept an optional `selectivity` (0..1) and a `side_products` list: the engine splits the
+  converted reactants between the main products (x selectivity) and the side products (x 1-selectivity),
+  so a data pack can model byproducts and yield without touching Java
+- `tools/audit_data.py` now checks side-product substance references and atom conservation for the
+  side channel (both product sets must balance against the inputs)
+- 4 new regression checks (70/30 yield split, side product mass, limiting reactant consumed, total
+  mass conserved). 229 checks + 27 walkthroughs
+
 ## 1.11.0 (differentiated glassware)
 
 - Separating funnels now look different by type: cylindrical bodies, pear bulbs, and dropping /
