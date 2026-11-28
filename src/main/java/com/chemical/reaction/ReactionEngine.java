@@ -6,6 +6,7 @@ import com.chemical.container.IChemicalContainer;
 import com.chemical.chemistry.SubstanceManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -81,6 +82,8 @@ public class ReactionEngine
             return Optional.empty();
         }
 
+        applySafety(container);
+
         Reaction reaction = refreshMatch(container);
         if (reaction == null)
         {
@@ -110,6 +113,29 @@ public class ReactionEngine
         boolean ok = execute(reaction);
         reset();
         return ok ? Optional.of(reaction) : Optional.empty();
+    }
+
+    /**
+     * Over-pressure venting and superheating ("bumping") feedback, on the
+     * server only. The pure logic lives in {@link com.chemical.chemistry.Safety}
+     * so it stays unit-testable; here we only add the world effects.
+     */
+    private void applySafety(IChemicalContainer container)
+    {
+        double vented = com.chemical.chemistry.Safety.vent(container);
+        boolean bumping = com.chemical.chemistry.Safety.isBumping(container, host.isStirring());
+        Level level = host.getLevel();
+        BlockPos pos = host.getBlockPos();
+        if (level == null || level.isClientSide) return;
+
+        if (vented > 1e-6)
+            level.addParticle(ParticleTypes.CLOUD,
+                    pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 0, 0.06, 0);
+        if (bumping)
+            level.addParticle(ParticleTypes.BUBBLE,
+                    pos.getX() + 0.3 + level.random.nextDouble() * 0.4,
+                    pos.getY() + 0.6,
+                    pos.getZ() + 0.3 + level.random.nextDouble() * 0.4, 0, 0.06, 0);
     }
 
     /**

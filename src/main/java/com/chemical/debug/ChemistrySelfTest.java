@@ -53,6 +53,7 @@ public final class ChemistrySelfTest
         phMeasurement();
         energyBalance();
         kineticsAndEquilibrium();
+        pressureSafety();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -849,6 +850,53 @@ public final class ChemistrySelfTest
                 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
                 new com.chemical.reaction.Reaction.Kinetics(1, k0, ea, reversible, keq, cat, stir),
                 java.util.List.of());
+    }
+
+    /** 压力模型与安全：超压泄气、暴沸判定。 */
+    private static void pressureSafety()
+    {
+        // sealed 500 mL with 0.5 g CO2 at 25 C -> ~56 kPa
+        var vessel = new SimpleChemicalContainer(500);
+        vessel.setSealed(true);
+        vessel.insert("carbon_dioxide", 0.5);
+        double p1 = com.chemical.chemistry.PressureModel.pressureKpa(vessel);
+        check("ideal-gas pressure ~56 kPa (actual " + String.format("%.1f", p1) + ")", p1 > 50 && p1 < 62);
+
+        // condensed water reduces free volume -> higher pressure
+        vessel.insert("water", 200.0);
+        double p2 = com.chemical.chemistry.PressureModel.pressureKpa(vessel);
+        check("less free volume -> higher pressure (" + String.format("%.1f", p2) + ")", p2 > p1);
+
+        // unsealed -> no pressure
+        var open = new SimpleChemicalContainer(500);
+        open.insert("carbon_dioxide", 5.0);
+        check("unsealed vessel has no pressure",
+                com.chemical.chemistry.PressureModel.pressureKpa(open) == 0.0);
+
+        // overpressure venting brings pressure back under the limit
+        var hot = new SimpleChemicalContainer(500);
+        hot.setSealed(true);
+        hot.setTemperature(900);
+        hot.insert("carbon_dioxide", 5.0);
+        double before = com.chemical.chemistry.PressureModel.pressureKpa(hot);
+        double vented = com.chemical.chemistry.Safety.vent(hot);
+        double after = com.chemical.chemistry.PressureModel.pressureKpa(hot);
+        check("over-pressure vessel vents gas (" + String.format("%.1f -> %.1f kPa, vented %.2f g)",
+                        before, after, vented),
+                vented > 0 && after <= com.chemical.chemistry.SafetyRegistry.pressureLimitKpa() + 1e-3);
+
+        // bumping: liquid above its boiling point, unsealed, not stirred
+        var boil = new SimpleChemicalContainer(1000);
+        boil.setTemperature(105);
+        boil.insert("water", 100.0);
+        check("unsealed boiling liquid without stirring bumps",
+                com.chemical.chemistry.Safety.isBumping(boil, false));
+        check("stirring suppresses bumping", !com.chemical.chemistry.Safety.isBumping(boil, true));
+        boil.setTemperature(90);
+        check("below boiling point no bumping", !com.chemical.chemistry.Safety.isBumping(boil, false));
+        boil.setTemperature(105);
+        boil.setSealed(true);
+        check("sealed vessel no bumping", !com.chemical.chemistry.Safety.isBumping(boil, false));
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

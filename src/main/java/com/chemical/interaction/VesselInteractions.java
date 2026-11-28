@@ -357,6 +357,10 @@ public final class VesselInteractions
         com.chemical.chemistry.PhCalculator.estimate(c).ifPresent(pH ->
                 player.displayClientMessage(Component.translatable("chemical.msg.ph",
                         String.format("%.2f", pH)), false));
+        double pressure = com.chemical.chemistry.PressureModel.pressureKpa(c);
+        if (pressure > 1e-6)
+            player.displayClientMessage(Component.translatable("chemical.msg.pressure",
+                    String.format("%.1f", pressure)), false);
         return InteractionResult.SUCCESS;
     }
 

@@ -1,0 +1,7 @@
+{
+  "pressure_limit_kpa": 300.0,
+  "enable_overpressure": true,
+  "enable_bumping": true,
+  "enable_toxic_gas": true,
+  "enable_corrosion": true
+}

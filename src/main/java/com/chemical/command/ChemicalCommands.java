@@ -56,6 +56,10 @@ public final class ChemicalCommands
                             com.chemical.chemistry.PhCalculator.estimate(vessel.getContainer()).ifPresent(pH ->
                                     ctx.getSource().sendSuccess(() -> Component.literal(
                                             "  pH=" + String.format("%.2f", pH)), false));
+                            double pressure = com.chemical.chemistry.PressureModel.pressureKpa(vessel.getContainer());
+                            if (pressure > 1e-6)
+                                ctx.getSource().sendSuccess(() -> Component.literal(
+                                        "  pressure=" + String.format("%.1f", pressure) + " kPa"), false);
                         }
                         else
                             ctx.getSource().sendSuccess(() -> Component.literal(

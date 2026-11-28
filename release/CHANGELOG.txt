@@ -1,5 +1,18 @@
 # Chemical Changelog
 
+## 1.6.0 (gas pressure + safety)
+
+- New ideal-gas pressure model (`chemistry/PressureModel`): sealed vessels report a pressure in kPa
+  from gas moles, temperature and free volume (capacity minus condensed liquids/solids)
+- New safety settings (data/chemical/safety/*.json, overridable from config/chemical/safety.json):
+  pressure limit (default 300 kPa) and switches for overpressure, bumping, toxic gas and corrosion
+- `chemistry/Safety`: a sealed vessel above the limit vents just enough gas to return below it
+  (with a cloud particle); an unsealed liquid heated past its boiling point "bumps" (bubbles) unless
+  it is stirred
+- Pressure is shown in the vessel measurement and in `/chemical inspect`
+- 8 new checks (pressure, free-volume effect, unsealed = 0, venting, bumping predicates) plus a
+  world integration test. 213 checks + 27 walkthroughs
+
 ## 1.5.0 (reaction kinetics + equilibrium)
 
 - Reactions accept an optional `kinetics` block: order, rate constant, activation energy,

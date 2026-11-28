@@ -7,6 +7,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - 125 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: optional rate constant / activation energy / catalyst / stir factors drive duration; reversible reactions reach a partial equilibrium
+- Sealed-vessel pressure (ideal gas) with configurable overpressure venting and superheating "bumping"
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step
 - Every stoichiometric reaction conserves its elements - enforced by the data audit
 - Thermal decomposition table: substances held above their stability temperature break down (nitric acid, urea, oxalic acid, ...)
