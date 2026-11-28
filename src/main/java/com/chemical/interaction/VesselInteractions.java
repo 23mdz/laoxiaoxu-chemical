@@ -72,7 +72,7 @@ public final class VesselInteractions
         if (result != null) return result;
         result = transfer(level, pos, player, vessel, held, heldContainer);
         if (result != null) return result;
-        return measure(level, player, vessel, held);
+        return openStatus(level, pos, player, vessel, held);
     }
 
     // ------------------------------------------------------- interactions ----
@@ -334,36 +334,20 @@ public final class VesselInteractions
         return InteractionResult.SUCCESS;
     }
 
-    /** Bare hand: report volume, temperature, contents and mounted attachments. */
-    private static InteractionResult measure(Level level, Player player, VesselBlockEntity vessel, ItemStack held)
+    /** Empty hand (not sneaking): open the reactor status screen. */
+    private static InteractionResult openStatus(Level level, BlockPos pos, Player player,
+                                                VesselBlockEntity vessel, ItemStack held)
     {
         if (!held.isEmpty()) return null;
-        IChemicalContainer c = vessel.getContainer();
-        player.displayClientMessage(Component.translatable("chemical.msg.measure",
-                        String.format("%.1f", c.getTotalVolume()), c.getCapacity(),
-                        String.format("%.1f", c.getTemperature()),
-                        c.isSealed() ? "Sealed" : "Open"),
-                false);
-        for (Map.Entry<String, Double> e : c.getContents().entrySet())
+        if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
         {
-            player.displayClientMessage(Component.literal(" - ").append(
-                            Component.translatable("chemical.substance." + e.getKey()))
-                    .append(": " + String.format("%.2f g / %.1f mL, %.1f g/L, %.0f%%",
-                            e.getValue(), c.getVolume(e.getKey()),
-                            c.getConcentration(e.getKey()), c.getPurity(e.getKey()) * 100)),
-                    false);
+            net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
+                    new net.minecraft.world.SimpleMenuProvider(
+                            (id, inv, p) -> new com.chemical.menu.ReactorMenu(id, inv, pos),
+                            Component.translatable("chemical.reactor.title")),
+                    buf -> buf.writeBlockPos(pos));
         }
-        if (!vessel.getAttachments().isEmpty())
-            player.displayClientMessage(Component.translatable("chemical.msg.ports",
-                    vessel.getAttachments().size(), vessel.ports()), false);
-        com.chemical.chemistry.PhCalculator.estimate(c).ifPresent(pH ->
-                player.displayClientMessage(Component.translatable("chemical.msg.ph",
-                        String.format("%.2f", pH)), false));
-        double pressure = com.chemical.chemistry.PressureModel.pressureKpa(c);
-        if (pressure > 1e-6)
-            player.displayClientMessage(Component.translatable("chemical.msg.pressure",
-                    String.format("%.1f", pressure)), false);
-        return InteractionResult.SUCCESS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     /** Notifies clients about a changed vessel (contents render + tooltips). */

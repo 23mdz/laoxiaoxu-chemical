@@ -65,6 +65,8 @@ public final class WorldIntegrationSelfTest
             stirringMachine();
             pipePlacementAgainstPump();
             pipeBranchRemoval();
+            pressureVenting();
+            reactorSyncTag();
         }
         catch (RuntimeException e)
         {
@@ -261,5 +263,42 @@ public final class WorldIntegrationSelfTest
                         && !after.getValue(PipeBlock.UP)
                         && after.getValue(PipeBlock.EAST)
                         && after.getValue(PipeBlock.SOUTH));
+    }
+
+    /** A sealed vessel that gets too hot vents its gas through the safety step. */
+    private static void pressureVenting()
+    {
+        BlockPos pos = area(2);
+        Block vessel = blockOf("beaker");
+        level.setBlock(pos, vessel.defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+        {
+            check("pressure test vessel placed", false);
+            return;
+        }
+        be.getContainer().setSealed(true);
+        be.getContainer().setTemperature(900);
+        be.getContainer().insert("carbon_dioxide", 5.0);
+        BlockState state = level.getBlockState(pos);
+        for (int i = 0; i < 30; i++)
+            VesselBlockEntity.tick(level, pos, state, be);
+        check("sealed hot vessel vents gas over the limit (" + String.format("%.2f", be.getContainer().getMass("carbon_dioxide")) + " g)",
+                be.getContainer().getMass("carbon_dioxide") < 5.0);
+    }
+
+    /** The block update tag carries the reaction progress for the GUI. */
+    private static void reactorSyncTag()
+    {
+        BlockPos pos = area(2);
+        Block vessel = blockOf("beaker");
+        level.setBlock(pos, vessel.defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+        {
+            check("reactor sync vessel placed", false);
+            return;
+        }
+        var tag = be.getUpdateTag();
+        check("update tag carries reaction progress", tag.contains("reactionProgress"));
+        check("update tag carries active reaction", tag.contains("activeReaction"));
     }
 }

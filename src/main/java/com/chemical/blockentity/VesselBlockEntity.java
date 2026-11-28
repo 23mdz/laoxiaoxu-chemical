@@ -171,6 +171,7 @@ public class VesselBlockEntity extends BlockEntity
         double target = heatTarget();
         double temp = container.getTemperature();
         double next = temp + (target - temp) * 0.05;
+        if (Math.abs(next - temp) > 0.05) markForSync();
         container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
     }
 
@@ -203,6 +204,18 @@ public class VesselBlockEntity extends BlockEntity
         if (machine.isPresent()) return machine.get().getTargetTemperature();
         return level != null && level.getBlockState(worldPosition.below()).getBlock()
                 instanceof com.chemical.block.MagneticStirrerBlock ? 120.0 : HEATING_TEMPERATURE;
+    }
+
+    /** Reaction progress 0..1 for the status screen. */
+    public float getReactionProgress()
+    {
+        return engine.getProgress();
+    }
+
+    /** Active reaction id, or empty string. */
+    public String getActiveReaction()
+    {
+        return engine.getActiveReaction() == null ? "" : engine.getActiveReaction();
     }
 
     /** Stirring speed from the magnetic hotplate below, in RPM (0 = idle). */
@@ -269,6 +282,7 @@ public class VesselBlockEntity extends BlockEntity
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
+        if (engine.getActiveReaction() != null) markForSync();
         if (container.getTemperature() > 60 && !container.isEmpty() && tickCounter % 30 == 0)
         {
             // gentle bubbling while heating
@@ -358,6 +372,8 @@ public class VesselBlockEntity extends BlockEntity
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
+        tag.putFloat("reactionProgress", engine.getProgress());
+        tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
         return tag;
     }
 

@@ -383,6 +383,14 @@ def gui_texture() -> None:
     md.rectangle((7, 60, 169, 83), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
     machine.save(d / "machine.png")
 
+    # reactor status screen (176 x 166)
+    reactor = Image.new("RGBA", (176, 166), (30, 30, 38, 255))
+    rd = ImageDraw.Draw(reactor)
+    rd.rectangle((0, 0, 175, 165), outline=(90, 90, 110, 255))
+    rd.rectangle((3, 3, 172, 162), outline=(50, 50, 62, 255))
+    rd.rectangle((7, 70, 169, 90), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
+    reactor.save(d / "reactor.png")
+
 
 LANG_EXTRA = {
     "en_us": {

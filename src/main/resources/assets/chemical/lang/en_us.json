@@ -457,5 +457,16 @@
   "chemical.tooltip.attachments": "Attachments: %s",
   "chemical.machine.title": "Machine Settings",
   "chemical.machine.temperature": "Temperature: %s C",
-  "chemical.machine.rpm": "Stirring: %s RPM"
+  "chemical.machine.rpm": "Stirring: %s RPM",
+  "chemical.reactor.title": "Reactor",
+  "chemical.reactor.temperature": "Temperature: %s C",
+  "chemical.reactor.pressure": "Pressure: %s kPa",
+  "chemical.reactor.ph": "pH: %s",
+  "chemical.reactor.capacity": "Volume: %s / %s mL",
+  "chemical.reactor.contents": "Contents",
+  "chemical.reactor.empty": "Empty",
+  "chemical.reactor.no_reaction": "No reaction running",
+  "chemical.reactor.unavailable": "Vessel unavailable",
+  "chemical.reactor.warn_overpressure": "WARNING: overpressure",
+  "chemical.reactor.warn_bumping": "WARNING: bumping (superheated)"
 }

@@ -1,5 +1,16 @@
 # Chemical Changelog
 
+## 1.8.0 (reactor status GUI)
+
+- Right-click a vessel with an empty hand (not sneaking) now opens a reactor status screen instead
+  of a chat dump: substances (mass / volume / purity), temperature, pressure, pH, sealed state,
+  active reaction with a progress bar, and overpressure / bumping warnings
+- Server-authoritative sync: the vessel update tag now carries the reaction progress and active
+  reaction id, and temperature / reaction changes mark the entity for periodic (throttled) sync
+- New `menu/ReactorMenu`, `client/ReactorScreen`, a reactor GUI texture and lang keys
+- World integration tests now cover the sync tag and the overpressure venting path again (3 checks).
+  220 checks + 27 walkthroughs
+
 ## 1.7.0 (numeric titration)
 
 - Burette additions now report the numeric pH (or "--" for non-aqueous) and mark the endpoint when
