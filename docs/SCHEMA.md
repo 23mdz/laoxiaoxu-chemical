@@ -88,6 +88,7 @@
 | `selectivity` | 0..1，主产物收率；`1-selectivity` 进入 `side_products` |
 | `kinetics.orders` | 物质→浓度指数，缺省空；非空时速率乘 `Π(c_i^order_i)`（mol/L） |
 | `kinetics.catalyst_loss` | 0..1，每次执行消耗的催化剂比例，缺省 0（1.23.0） |
+| `steps` | 多步串联反应：`[{"inputs":[...],"outputs":[...],"duration_ticks":50}]`，缺省空（1.24.0） |
 | `ph_range` / `pressure_range_kpa` | 反应允许的 pH / 压力区间（缺省=任意） |
 
 ## 3. 器材 `assets/chemical/apparatus/*.json`

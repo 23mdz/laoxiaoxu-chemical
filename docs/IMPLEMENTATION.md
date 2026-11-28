@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.23.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.24.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -269,6 +269,7 @@ pressureBoostKpa`；`fromNbt` 读取，缺字段给默认。`sealLeaking` 是瞬
 | `exotherm` | number | — | 0 | °C | 旧式温升（无焓时回退） |
 | `enthalpy_kj_per_mol` | number | — | 0 | 负=放热 | 每摩尔反应焓 |
 | `kinetics` | object | — | null | 见 §7.4；含 `orders`（浓度指数）与 `catalyst_loss`（失活比例） | 动力学 |
+| `steps` | Step[] | — | `[]` | 每步 `{inputs, outputs, duration_ticks}` | 多步串联反应（1.24.0）；为空=一次性结算 |
 | `ph_range` | number[2] | — | null | 0..14 | pH 门控 |
 | `pressure_range_kpa` | number[2] | — | null | ≥0 | 压力门控 |
 | `selectivity` | number | — | 1.0 | 0..1 | 主产物收率 |
@@ -524,7 +525,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | --- | --- | --- |
 | `api/Substance`、`api/SubstanceState` | **稳定** | 公共记录 |
 | `SubstanceManager.register/get/getOrGuess/getOrFallback/remove` | **稳定** | 物质扩展 |
-| `ReactionRegistry.register/get/all/remove` | **稳定** | 反应扩展 |
+| `ReactionRegistry.register/get/all/remove`、`reactionsProducing/Consuming` | **稳定** | 反应扩展与反应图查询 |
 | `ApparatusRegistry.register/get/getOrFallback/remove` | **稳定** | 器材扩展 |
 | `IChemicalContainer`、`SimpleChemicalContainer` | **稳定** | 容器模型 |
 | `ChemicalContainerCapability` | **稳定** | 能力接口 |
@@ -534,6 +535,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `apparatus.ApparatusBehaviors`（组件注册表） | **稳定**（1.19.0 新增） | 能力组件扩展 |
 | `block.GenericApparatusBlock`、`item.GenericApparatusItem`、`ChemicalRegistries.apparatusStack` | **稳定**（1.19.0 新增） | 运行时器材 |
 | `chemistry.FluidTransport` | **稳定**（1.19.1 新增） | 流体传输原语 |
+| `chemistry.SolventSystem` | **稳定**（1.24.0 新增） | 水相 pH / 非水酸碱性等级 |
 | `blockentity.PipeBlockEntity`、`NetworkNode.flowContainer` | **稳定**（1.20.0 新增） | 管道缓冲/网络流体 |
 | `apparatus.network.behavior.NetworkNodeBehavior` 及注册表 | **稳定**（1.21.0 新增） | 第三方节点行为 |
 | `reaction.ReactionOperation`、`OperationRegistry` | **稳定**（1.21.0 新增） | 第三方 op |
@@ -587,9 +589,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**295 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**304 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 51 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 4）：
+**本架构新增的 60 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 13）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -687,6 +689,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
 | 内容包删除 | `content_pack.json`（含数据包） | 引用缺失→占位；面板警告 | `audit content` / `vessel export|clear` |
 | 浓度动力学 | 反应声明 `kinetics.orders` | 稀溶液更慢 | `dump reaction <id>` |
+| 串联反应 | 反应声明 `steps` | 某步缺料→停在该步 | 面板进度 / `debug reactor` |
 | 热传导 | 相邻容器 | 温差→热流 | 面板温度 |
 | 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
 | 管道流体 | 管道 BE 缓冲 + 网络流动 | 无流体→不活跃；接收容器满→溢出告警 | `debug network` 看 buffer |
@@ -825,4 +828,19 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
   不产生热）。环境冷却仍独立生效。
 - 自测（+4）：稀/浓速率差异、催化剂失活、冷热相邻容器、热量不凭空增加。
 - **阶段 5 未完成**：多步串联反应（`steps`）、非水溶剂 pH（`SolventSystem`）、冷凝管冷却水流量。
+
+### 21.7 串联反应与溶剂系统（1.24.0，阶段 5b）
+
+- **`Reaction.steps`**：每步 `{inputs, outputs, duration_ticks}`。引擎只消耗**当前步**的输入，
+  完成后 `stepIndex++` 并按下一步时长继续；全部完成才返回“反应完成”。步骤索引跨 tick 保留
+  （组件失败或匹配丢失时重置）。反应级 `inputs/catalysts` 仅用于匹配优先级，不被消耗。
+  单步反应（无 `steps`）逻辑完全不变。
+- **反应图查询**：`ReactionRegistry.reactionsProducing(id)` / `reactionsConsuming(id)`，覆盖直接
+  输入/输出、催化剂与步骤输入/输出。
+- **`chemistry/SolventSystem`**：`kindOf`（AQUEOUS/NON_AQUEOUS）、`ph`（仅水相数值 pH）、
+  `acidity`（水相由 pH 推导，非水相按最强酸/碱给出五档等级）。
+- 自测（+9）：CaCO3→CaO→Ca(OH)2 两步串联（产物 74 g）、两条反应图查询、水相 pH、非水无 pH、
+  非水强酸/中性标签。
+- **已知限制**：冷凝管“冷却水流量”未建模（冷凝效率只影响蒸馏回收率）；串联步骤暂无焓/选择性
+  计算（单步反应保留）。
 
