@@ -3,6 +3,23 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.19.0 (runtime apparatus registration, stage 1a)
+
+- One generic placeable apparatus: `GenericApparatusBlock` (+ the existing vessel block entity) and
+  `GenericApparatusItem` carry the apparatus id in NBT, so a placeable apparatus defined by JSON at
+  runtime no longer needs a DeferredRegister entry. Built-in apparatus keep their per-id items
+  (models/recipes unchanged); data-pack apparatus fall back to the generic block/item automatically.
+- `ApparatusType` gains `behaviors` (default empty) and `ApparatusBehaviors` (component registry:
+  heatable / condensable / separable / sealable / pumpable / stirrable / reactable). Legacy content
+  keeps working because the set is also derived from `flags`.
+- `/chemistry reload` now reloads apparatus definitions too (`ApparatusRegistry.reload`) and
+  refreshes the port table. Placed blocks keep their apparatus id, so old saves load unchanged.
+- Deleting an apparatus definition degrades placed blocks to a placeholder: id and NBT are kept,
+  the reactor panel shows "unknown apparatus", and ticking does not crash.
+- New `/chemistry give apparatus <id>` (player permission) hands out the correct per-id or generic
+  item; creative tab lists runtime apparatus capacity variants when the definition exists at start.
+- 6 new checks (271 total). Generic block model/texture generated (`chemical:apparatus`, SIZE 1..5).
+
 ## 1.18.1 (network scale budget + expanded docs)
 
 - New self-test for the network performance budget: 20 independent networks / 100 active nodes,

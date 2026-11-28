@@ -604,6 +604,8 @@ def main() -> None:
         elif "PUMP" in flags:
             pump_models(aid)
             n_pump += 1
+    # generic runtime apparatus block: neutral beaker silhouette, size variants
+    vessel_models("apparatus", "chemical:item/beaker", "beaker")
     formula_block()
     fill_texture()
     gui_texture()

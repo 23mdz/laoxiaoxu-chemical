@@ -45,6 +45,10 @@ public final class ChemicalRegistries
     public static final Map<String, RegistryObject<Item>> VESSEL_ITEMS = new LinkedHashMap<>();
     /** Apparatus id -> vessel block. */
     public static final Map<String, RegistryObject<Block>> VESSEL_BLOCKS = new LinkedHashMap<>();
+    /** One block/item pair for apparatus defined at runtime (data packs). */
+    public static RegistryObject<Block> GENERIC_APPARATUS_BLOCK;
+    public static RegistryObject<Item> GENERIC_APPARATUS_ITEM;
+
     /** Apparatus id -> plain machine/pipe block items (PIPE/PUMP/MANTLE/STIRRER). */
     public static final Map<String, RegistryObject<Item>> BLOCK_APPARATUS_ITEMS = new LinkedHashMap<>();
     /** Heating mantle / magnetic stirrer blocks (one shared settings BE). */
@@ -154,10 +158,48 @@ public final class ChemicalRegistries
     }
 
     /** Look up the item for an apparatus id regardless of kind. */
+    /** Registers the single generic apparatus block + item (once, at startup). */
+    public static void registerGenericApparatus()
+    {
+        if (GENERIC_APPARATUS_BLOCK != null) return;
+        GENERIC_APPARATUS_BLOCK = BLOCKS.register("apparatus",
+                () -> new com.chemical.block.GenericApparatusBlock(
+                        net.minecraft.world.level.block.Block.Properties.of()
+                                .strength(0.6f)
+                                .sound(net.minecraft.world.level.block.SoundType.GLASS)
+                                .noOcclusion()));
+        GENERIC_APPARATUS_ITEM = ITEMS.register("apparatus",
+                () -> new com.chemical.item.GenericApparatusItem(GENERIC_APPARATUS_BLOCK.get()));
+    }
+
+    /** True when an apparatus can use the generic block/item path. */
+    public static boolean usesGenericBlock(com.chemical.apparatus.ApparatusType type)
+    {
+        return type.hasFlag("PLACEABLE") && type.defaultCapacity() > 0
+                && !type.hasFlag("MANTLE") && !type.hasFlag("STIRRER")
+                && !type.hasFlag("PUMP") && !type.hasFlag("PIPE") && !type.hasFlag("COMPRESSOR");
+    }
+
+    /** Item stack for an apparatus: per-id item when registered, generic otherwise. */
+    public static net.minecraft.world.item.ItemStack apparatusStack(String apparatusId, int capacity)
+    {
+        Item item = apparatusItem(apparatusId);
+        if (item == null) return net.minecraft.world.item.ItemStack.EMPTY;
+        if (item instanceof com.chemical.item.GenericApparatusItem)
+            return com.chemical.item.GenericApparatusItem.createStack(apparatusId, capacity);
+        return com.chemical.util.ContainerItemBehavior.makeStack(apparatusId, capacity);
+    }
+
     public static Item apparatusItem(String apparatusId)
     {
         RegistryObject<Item> ro = GLASSWARE.get(apparatusId);
         if (ro == null) ro = VESSEL_ITEMS.get(apparatusId);
+        if (ro == null)
+        {
+            var type = com.chemical.apparatus.ApparatusRegistry.get(apparatusId);
+            if (type.isPresent() && GENERIC_APPARATUS_ITEM != null && usesGenericBlock(type.get()))
+                return GENERIC_APPARATUS_ITEM.get();
+        }
         if (ro == null) ro = BLOCK_APPARATUS_ITEMS.get(apparatusId);
         return ro != null && ro.isPresent() ? ro.get() : null;
     }

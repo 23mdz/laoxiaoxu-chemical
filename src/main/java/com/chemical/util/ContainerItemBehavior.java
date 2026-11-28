@@ -229,6 +229,8 @@ public final class ContainerItemBehavior
         container.putDouble("temperature", 20.0);
         container.putBoolean("sealed", type.hasFlag("SEALED"));
         stack.getTag().put("container", container);
+        // runtime apparatus items carry their id in NBT (per-id items ignore it)
+        stack.getTag().putString("apparatus", apparatusId);
         return stack;
     }
 

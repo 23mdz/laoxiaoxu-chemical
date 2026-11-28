@@ -35,6 +35,9 @@ public final class ReferenceValidator
         {
             if (type.portType() == com.chemical.apparatus.PortType.NONE)
                 problems.add("apparatus " + type.id() + " has port_type NONE");
+            for (String behavior : type.behaviors())
+                if (!com.chemical.apparatus.ApparatusBehaviors.known().contains(behavior))
+                    problems.add("apparatus " + type.id() + " declares unknown behavior '" + behavior + "'");
         }
 
         for (var entry : MissingReferences.all().entrySet())

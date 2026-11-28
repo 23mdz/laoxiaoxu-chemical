@@ -471,5 +471,8 @@
   "chemical.reactor.warn_bumping": "WARNING: bumping (superheated)",
   "item.chemical.compressor": "Gas Compressor",
   "block.chemical.compressor": "Gas Compressor",
-  "chemical.reactor.warn_leak": "WARNING: joint leak (port mismatch)"
+  "chemical.reactor.warn_leak": "WARNING: joint leak (port mismatch)",
+  "block.chemical.apparatus": "Apparatus",
+  "item.chemical.apparatus": "Apparatus",
+  "chemical.reactor.unknown_apparatus": "WARNING: unknown apparatus (definition deleted)"
 }

@@ -36,6 +36,11 @@ public final class ChemicalCommands
                                         .executes(ctx -> dumpReaction(ctx.getSource(), StringArgumentType.getString(ctx, "id"))))))
                 .then(Commands.literal("audit")
                         .then(Commands.literal("content").executes(ctx -> auditContent(ctx.getSource()))))
+                .then(Commands.literal("give")
+                        .then(Commands.literal("apparatus")
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .executes(ctx -> giveApparatus(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"))))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
@@ -112,6 +117,27 @@ public final class ChemicalCommands
                         + " exotherm=" + reaction.exotherm()
                         + " enthalpy=" + reaction.enthalpyKj()
                         + " kinetics=" + (reaction.kinetics() == null ? "none" : reaction.kinetics())), false);
+        return 1;
+    }
+
+    private static int giveApparatus(CommandSourceStack source, String id)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        ServerPlayer player = source.getPlayerOrException();
+        var type = com.chemical.apparatus.ApparatusRegistry.get(id);
+        if (type.isEmpty())
+        {
+            source.sendFailure(Component.literal("unknown apparatus: " + id));
+            return 0;
+        }
+        var stack = com.chemical.ChemicalRegistries.apparatusStack(id, type.get().defaultCapacity());
+        if (stack.isEmpty())
+        {
+            source.sendFailure(Component.literal("apparatus has no item: " + id));
+            return 0;
+        }
+        player.getInventory().add(stack);
+        source.sendSuccess(() -> Component.literal("gave " + id), false);
         return 1;
     }
 

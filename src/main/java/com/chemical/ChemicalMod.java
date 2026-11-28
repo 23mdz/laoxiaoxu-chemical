@@ -51,6 +51,8 @@ public class ChemicalMod
         com.chemical.chemistry.ThermoRegistry.reload();
         com.chemical.chemistry.SafetyRegistry.reload();
         com.chemical.content.ContentPackLoader.loadAndApply();
+        com.chemical.apparatus.ApparatusRegistry.reload();
+        com.chemical.content.ContentPackLoader.loadAndApply();
         LOGGER.info("Chemical data tables reloaded: {} substances, {} reactions",
                 com.chemical.chemistry.SubstanceManager.all().size(),
                 com.chemical.reaction.ReactionRegistry.all().size());
@@ -77,6 +79,7 @@ public class ChemicalMod
 
         for (ApparatusType t : ApparatusRegistry.sorted())
             ChemicalRegistries.registerApparatus(t);
+        ChemicalRegistries.registerGenericApparatus();
 
         // creative-only formula dispenser
         {
@@ -100,9 +103,15 @@ public class ChemicalMod
 
         // BE types resolve their block arrays lazily, at registration time
         ChemicalRegistries.VESSEL_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("vessel",
-                () -> BlockEntityType.Builder.of(VesselBlockEntity::new,
-                        ChemicalRegistries.VESSEL_BLOCKS.values().stream()
-                                .map(RegistryObject::get).toArray(Block[]::new)).build(null));
+                () ->
+                {
+                    java.util.List<Block> blocks = new java.util.ArrayList<>(
+                            ChemicalRegistries.VESSEL_BLOCKS.values().stream().map(RegistryObject::get).toList());
+                    if (ChemicalRegistries.GENERIC_APPARATUS_BLOCK != null)
+                        blocks.add(ChemicalRegistries.GENERIC_APPARATUS_BLOCK.get());
+                    return BlockEntityType.Builder.of(VesselBlockEntity::new,
+                            blocks.toArray(Block[]::new)).build(null);
+                });
 
         ChemicalRegistries.MACHINE_SETTINGS_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("machine_settings",
             () -> BlockEntityType.Builder.of(com.chemical.blockentity.MachineSettingsBlockEntity::new,
@@ -220,6 +229,11 @@ public class ChemicalMod
                         {
                             for (int cap : t.allCapacities())
                                 output.accept(GlasswareItem.createStack(t.id(), cap));
+                        }
+                        else if (item instanceof com.chemical.item.GenericApparatusItem)
+                        {
+                            for (int cap : t.allCapacities())
+                                output.accept(com.chemical.ChemicalRegistries.apparatusStack(t.id(), cap));
                         }
                         else
                         {

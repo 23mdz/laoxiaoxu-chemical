@@ -46,6 +46,7 @@ public final class NetworkSelfTest
             level = serverLevel;
             origin = new BlockPos(0, 250, 0);
             portMating();
+            dynamicApparatus();
             chainAndSplit();
             networkDistillation();
             contentDeletion();
@@ -60,6 +61,52 @@ public final class NetworkSelfTest
         }
         ChemicalMod.LOGGER.info("=== network tests done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    private static void dynamicApparatus()
+    {
+        var type = new com.chemical.apparatus.ApparatusType("test_dynamic_vessel", "Test", "Test",
+                "beaker", 750, java.util.List.of(750), java.util.List.of("PLACEABLE", "REACTOR"),
+                0xFFCFE9F5, "test", 1.0, com.chemical.apparatus.PortType.GROUND_JOINT,
+                java.util.List.of("reactable"));
+        com.chemical.apparatus.ApparatusRegistry.register(type);
+        try
+        {
+            var item = ChemicalRegistries.apparatusItem("test_dynamic_vessel");
+            check("runtime apparatus falls back to the generic item",
+                    item instanceof com.chemical.item.GenericApparatusItem);
+            var stack = ChemicalRegistries.apparatusStack("test_dynamic_vessel", 750);
+            check("generic stack carries the apparatus id",
+                    "test_dynamic_vessel".equals(com.chemical.item.GenericApparatusItem.idOf(stack)));
+            check("runtime apparatus declares a behavior component",
+                    com.chemical.apparatus.ApparatusBehaviors.has(type, "reactable"));
+
+            BlockPos pos = clearArea(4);
+            level.setBlock(pos, ChemicalRegistries.GENERIC_APPARATUS_BLOCK.get().defaultBlockState(), 3);
+            if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+            {
+                check("generic block placed a vessel block entity", false);
+                return;
+            }
+            be.loadFromItem(stack);
+            check("placed generic block adopts the apparatus id",
+                    "test_dynamic_vessel".equals(be.getApparatusId()));
+            check("placed generic block adopts the capacity",
+                    Math.abs(be.getContainer().getCapacity() - 750) < 1e-6);
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), be);
+
+            // deleting the definition must not break a placed block (placeholder type)
+            com.chemical.apparatus.ApparatusRegistry.remove("test_dynamic_vessel");
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), be);
+            check("deleted apparatus keeps the placed block alive (placeholder type)",
+                    "test_dynamic_vessel".equals(be.getApparatusId())
+                            && !be.isTypeKnown() && be.getTypeOrPlaceholder() != null);
+        }
+        finally
+        {
+            com.chemical.apparatus.ApparatusRegistry.remove("test_dynamic_vessel");
+            com.chemical.apparatus.ApparatusRegistry.reload();
+        }
     }
 
     private static void portMating()

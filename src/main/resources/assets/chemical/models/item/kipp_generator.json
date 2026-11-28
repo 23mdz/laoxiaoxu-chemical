@@ -1,6 +1,3 @@
 {
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "chemical:item/kipp_generator"
-  }
+  "parent": "chemical:block/kipp_generator_s3"
 }

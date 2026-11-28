@@ -92,6 +92,18 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         return apparatusId;
     }
 
+    /** True when the apparatus definition still exists (content pack may delete it). */
+    public boolean isTypeKnown()
+    {
+        return com.chemical.apparatus.ApparatusRegistry.get(apparatusId).isPresent();
+    }
+
+    /** Never-null type for UI/rendering (placeholder for deleted apparatus). */
+    public com.chemical.apparatus.ApparatusType getTypeOrPlaceholder()
+    {
+        return com.chemical.apparatus.ApparatusRegistry.getOrFallback(apparatusId);
+    }
+
     public boolean isAlcoholLamp()
     {
         return "alcohol_lamp".equals(apparatusId);
@@ -382,6 +394,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     {
         if (stack.getItem() instanceof com.chemical.item.VesselItem vi)
             apparatusId = vi.getApparatusId();
+        else if (stack.getItem() instanceof com.chemical.item.GenericApparatusItem)
+            apparatusId = com.chemical.item.GenericApparatusItem.idOf(stack);
         CompoundTag c = stack.getTagElement("container");
         if (c != null)
         {
@@ -410,6 +424,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     public void saveToItem(ItemStack stack)
     {
         stack.getOrCreateTag().put("container", container.serializeNBT());
+        stack.getOrCreateTag().putString("apparatus", apparatusId);
         // equipment is not stored in the item: it is dropped when the vessel is
         // dismantled (VesselBlock.onRemove), so attachments depend on the block
     }

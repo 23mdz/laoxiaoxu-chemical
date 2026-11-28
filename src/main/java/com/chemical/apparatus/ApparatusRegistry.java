@@ -48,6 +48,15 @@ public final class ApparatusRegistry
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
     }
 
+    /** Reloads the apparatus table from disk (blocks/items stay frozen). */
+    public static synchronized void reload()
+    {
+        TYPES.clear();
+        builtinLoaded = false;
+        loadBuiltin();
+        com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
+    }
+
     public static Optional<ApparatusType> get(String id)
     {
         return Optional.ofNullable(TYPES.get(id));
@@ -178,7 +187,9 @@ public final class ApparatusRegistry
         double condensingEfficiency = o.has("condensing_efficiency") ? o.get("condensing_efficiency").getAsDouble() : 1.0;
         PortType portType = o.has("port_type") ? PortType.parse(o.get("port_type").getAsString())
                 : PortType.defaultFor(shape);
+        List<String> behaviors = new ArrayList<>();
+        if (o.has("behaviors")) o.getAsJsonArray("behaviors").forEach(b -> behaviors.add(b.getAsString()));
         return new ApparatusType(id, nameEn, nameZh, shape, capacity, capacities, flags, color, prompt,
-                condensingEfficiency, portType);
+                condensingEfficiency, portType, List.copyOf(behaviors));
     }
 }

@@ -1,6 +1,3 @@
 {
-  "parent": "item/generated",
-  "textures": {
-    "layer0": "chemical:item/alkali_burette"
-  }
+  "parent": "chemical:block/alkali_burette_s3"
 }
