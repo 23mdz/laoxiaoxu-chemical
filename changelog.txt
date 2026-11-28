@@ -1,5 +1,14 @@
 # Chemical Changelog
 
+## 1.10.0 (performance budget)
+
+- New `debug/PerfSelfTest`: runs 20 active reactors for 100 ticks and asserts the average server
+  cost per reactor per tick stays under the budget (2 ms; the measured value is ~20 us, i.e.
+  ~100x headroom)
+- Wired into the headless verify pipeline, so the "20 reactors without lag" acceptance criterion
+  is checked on every build and its number is logged as [PERF]
+- 1 new check. 225 checks + 27 walkthroughs
+
 ## 1.9.0 (debug commands + data reload)
 
 - `/chemistry dump substance <id>` and `/chemistry dump reaction <id>` print the full data-driven

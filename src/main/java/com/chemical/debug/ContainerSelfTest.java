@@ -114,6 +114,7 @@ public final class ContainerSelfTest
             ChemistrySelfTest.run();
             WorkflowSelfTest.run();
             WorldIntegrationSelfTest.run(server.overworld());
+            PerfSelfTest.run();
             server.halt(false);
         }
     }
