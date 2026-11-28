@@ -113,4 +113,11 @@ public final class SolubilityRules
             ChemicalMod.LOGGER.error("Bad solubility rule file {}", path, e);
         }
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        TABLE.clear();
+        loaded = false;
+        loadBuiltin();
+    }
 }

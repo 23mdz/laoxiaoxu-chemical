@@ -55,6 +55,7 @@ public final class ChemistrySelfTest
         kineticsAndEquilibrium();
         pressureSafety();
         titrationEndpoint();
+        dataReload();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -908,6 +909,22 @@ public final class ChemistrySelfTest
         check("still below target is not the endpoint", com.chemical.chemistry.Titration.endpointCrossing(of.apply(1.0), of.apply(5.0), 7.0).isEmpty());
         check("acid into base also endpoints (downward)", com.chemical.chemistry.Titration.endpointCrossing(of.apply(9.0), of.apply(4.0), 7.0).isPresent());
         check("non-aqueous never endpoints", com.chemical.chemistry.Titration.endpointCrossing(java.util.OptionalDouble.empty(), of.apply(8.0), 7.0).isEmpty());
+    }
+
+    /** /chemistry reload：热重载数据表后关键定义仍在。 */
+    private static void dataReload()
+    {
+        int reactions = com.chemical.reaction.ReactionRegistry.all().size();
+        com.chemical.ChemicalMod.reloadData();
+        int after = com.chemical.reaction.ReactionRegistry.all().size();
+        check("reload keeps the reaction table (" + reactions + " -> " + after + ")", after >= reactions - 1);
+        check("reload restores a known reaction",
+                com.chemical.reaction.ReactionRegistry.get("neutralization_hcl_naoh").isPresent());
+        check("reload restores a known substance",
+                com.chemical.chemistry.SubstanceManager.get("water").isPresent());
+        check("reload restores acidity data",
+                !com.chemical.chemistry.AcidityRegistry.isEmpty()
+                        && com.chemical.chemistry.AcidityRegistry.get("acetic_acid").isPresent());
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

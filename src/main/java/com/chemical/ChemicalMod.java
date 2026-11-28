@@ -36,6 +36,25 @@ public class ChemicalMod
     public static final String MODID = "chemical";
     public static final Logger LOGGER = LogUtils.getLogger();
 
+    /** Hot-reloads every data table (substances, reactions and rule tables). */
+    public static void reloadData()
+    {
+        com.chemical.chemistry.SubstanceManager.reload();
+        com.chemical.reaction.ReactionRegistry.reload();
+        com.chemical.chemistry.AzeotropeRegistry.reload();
+        com.chemical.chemistry.PassivationRegistry.reload();
+        com.chemical.chemistry.SolubilityRegistry.reload();
+        com.chemical.chemistry.Indicators.reload();
+        com.chemical.chemistry.SolubilityRules.reload();
+        com.chemical.chemistry.DecompositionRegistry.reload();
+        com.chemical.chemistry.AcidityRegistry.reload();
+        com.chemical.chemistry.ThermoRegistry.reload();
+        com.chemical.chemistry.SafetyRegistry.reload();
+        LOGGER.info("Chemical data tables reloaded: {} substances, {} reactions",
+                com.chemical.chemistry.SubstanceManager.all().size(),
+                com.chemical.reaction.ReactionRegistry.all().size());
+    }
+
     public ChemicalMod(FMLJavaModLoadingContext context)
     {
         IEventBus bus = context.getModEventBus();

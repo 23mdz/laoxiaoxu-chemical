@@ -102,4 +102,11 @@ public final class ThermoRegistry
             ChemicalMod.LOGGER.error("Bad thermo file {}", path, e);
         }
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        TABLE.clear();
+        loaded = false;
+        loadBuiltin();
+    }
 }

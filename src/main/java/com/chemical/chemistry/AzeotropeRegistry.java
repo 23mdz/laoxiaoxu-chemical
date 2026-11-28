@@ -109,4 +109,11 @@ public final class AzeotropeRegistry
             ChemicalMod.LOGGER.error("Bad azeotrope file {}", path, e);
         }
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        AZEOTROPES.clear();
+        loaded = false;
+        loadBuiltin();
+    }
 }

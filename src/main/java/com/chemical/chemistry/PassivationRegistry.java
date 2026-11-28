@@ -121,4 +121,11 @@ public final class PassivationRegistry
             ChemicalMod.LOGGER.error("Bad passivation file {}", path, e);
         }
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        RULES.clear();
+        loaded = false;
+        loadBuiltin();
+    }
 }

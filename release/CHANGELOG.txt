@@ -1,5 +1,19 @@
 # Chemical Changelog
 
+## 1.9.0 (debug commands + data reload)
+
+- `/chemistry dump substance <id>` and `/chemistry dump reaction <id>` print the full data-driven
+  definition (substance: formula/state/density/molar/mp/bp/flags plus acidity and specific heat;
+  reaction: inputs/catalysts/outputs/temperature window/kinetics/enthalpy)
+- `/chemistry debug reactor` prints a rich vessel state (contents, progress, active reaction,
+  attachments, pH, pressure)
+- `/chemistry reload` (permission level 2) hot-reloads the data tables - substances, reactions,
+  azeotropes, passivation, solubility, indicators, solubility rules, decomposition, acidity,
+  thermo and safety - without restarting. Note: apparatus blocks/items cannot be hot-reloaded
+  (registries are frozen at startup)
+- Every data registry gained a `reload()` that clears its cache and reloads builtin + config data
+- 4 new regression checks (reload restores reactions / substances / acidity). 224 checks + 27 walkthroughs
+
 ## 1.8.0 (reactor status GUI)
 
 - Right-click a vessel with an empty hand (not sneaking) now opens a reactor status screen instead

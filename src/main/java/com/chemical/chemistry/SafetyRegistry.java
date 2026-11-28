@@ -97,4 +97,11 @@ public final class SafetyRegistry
         if (o.has("enable_toxic_gas")) toxicGas = o.get("enable_toxic_gas").getAsBoolean();
         if (o.has("enable_corrosion")) corrosion = o.get("enable_corrosion").getAsBoolean();
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        pressureLimitKpa = 300.0; overpressure = true; bumping = true; toxicGas = true; corrosion = true;
+        loaded = false;
+        loadBuiltin();
+    }
 }

@@ -190,4 +190,12 @@ public final class ReactionRegistry
         }
         return out;
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        REACTIONS.clear();
+        PRIORITY.clear();
+        builtinLoaded = false;
+        loadBuiltin();
+    }
 }

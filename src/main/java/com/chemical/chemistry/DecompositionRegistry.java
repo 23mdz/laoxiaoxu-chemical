@@ -135,4 +135,11 @@ public final class DecompositionRegistry
             ChemicalMod.LOGGER.error("Bad decomposition rule file {}", path, e);
         }
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        TABLE.clear();
+        loaded = false;
+        loadBuiltin();
+    }
 }

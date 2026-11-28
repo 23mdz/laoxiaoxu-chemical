@@ -267,4 +267,13 @@ public final class SubstanceManager
             o.getAsJsonArray("flags").forEach(f -> flags.add(f.getAsString()));
         return new Substance(id, formula, nameEn, nameZh, state, color, density, molarMass, melting, boiling, flags);
     }
+    /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
+    public static synchronized void reload()
+    {
+        BY_ID.clear();
+        BY_FORMULA.clear();
+        FALLBACKS.clear();
+        builtinLoaded = false;
+        loadBuiltin();
+    }
 }
