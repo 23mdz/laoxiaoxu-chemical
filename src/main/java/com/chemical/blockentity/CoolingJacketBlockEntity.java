@@ -80,7 +80,7 @@ public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode
         if (jacket.tickCounter % 2 == 0) jacket.exchangeHeat(level);
     }
 
-    /** Removes heat from adjacent vessels; coolant is consumed as it evaporates. */
+    /** Removes heat from adjacent vessels; the coolant stays in the closed loop. */
     private void exchangeHeat(Level level)
     {
         double water = coolant.getMass("water");
@@ -99,12 +99,9 @@ public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode
 
             vessel.getContainer().setTemperature(Math.max(0.0, vesselTemperature - heat * DT / vesselCapacity));
             coolant.setTemperature(Math.min(99.0, coolantTemperature + heat * DT / coolantCapacity));
-            double evaporated = Math.min(water, heat * DT / com.chemical.chemistry.ThermalModel.WATER_LATENT_HEAT_J_PER_G);
-            if (evaporated > 0) coolant.extract("water", evaporated);
+            coolantTemperature = coolant.getTemperature();
             vessel.setChanged();
             setChanged();
-            water = coolant.getMass("water");
-            if (water <= 1e-6) break;
         }
     }
 

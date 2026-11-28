@@ -51,6 +51,7 @@ public final class NetworkSelfTest
             odeSnapshot();
             droppingFunnel();
             thermometerRedstone();
+            coolantLoop();
             coolingJacket();
             syncBounded();
             pumpFlowAndCooling();
@@ -339,6 +340,62 @@ public final class NetworkSelfTest
         check("hotter vessel gives a stronger signal (" + hot + ")", hot > withProbe);
     }
 
+    private static void coolantLoop()
+    {
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(24);
+        BlockPos a = base;
+        BlockPos p1 = base.east();
+        BlockPos jacketPos = base.east(2);
+        BlockPos p2 = base.east(3);
+        BlockPos b = base.east(4);
+        level.setBlock(a, blockOf("pump").defaultBlockState(), 3);
+        level.setBlock(p1, blockOf("connecting_tube").defaultBlockState(), 3);
+        level.setBlock(jacketPos, com.chemical.ChemicalRegistries.COOLING_JACKET_BLOCK.get().defaultBlockState(), 3);
+        level.setBlock(p2, blockOf("connecting_tube").defaultBlockState(), 3);
+        level.setBlock(b, blockOf("pump").defaultBlockState(), 3);
+        com.chemical.block.PipeBlock.refreshConnections(level, p1);
+        com.chemical.block.PipeBlock.refreshConnections(level, p2);
+        if (!(level.getBlockEntity(a) instanceof com.chemical.blockentity.PumpBlockEntity pumpA)
+                || !(level.getBlockEntity(b) instanceof com.chemical.blockentity.PumpBlockEntity pumpB)
+                || !(level.getBlockEntity(jacketPos) instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket)
+                || !(level.getBlockEntity(p1) instanceof com.chemical.blockentity.PipeBlockEntity pipe1)
+                || !(level.getBlockEntity(p2) instanceof com.chemical.blockentity.PipeBlockEntity pipe2))
+        {
+            check("coolant loop placed", false);
+            return;
+        }
+        pumpA.getTank().insert("water", 500.0);
+        NetworkScheduler.invalidate(level, a);
+        for (int i = 0; i < 200; i++) NetworkScheduler.tick(level);
+        double total = pumpA.getTank().getMass("water") + pumpB.getTank().getMass("water")
+                + jacket.getCoolant().getMass("water")
+                + pipe1.getBuffer().getMass("water") + pipe2.getBuffer().getMass("water");
+        check("pump -> pipe -> jacket -> pipe -> pump loop moves water ("
+                        + String.format("%.1f", pumpB.getTank().getMass("water")) + " mL in the second pump)",
+                pumpB.getTank().getMass("water") > 1.0);
+        check("closed loop conserves mass (" + String.format("%.1f", total) + " mL)",
+                Math.abs(total - 500.0) < 1.0);
+
+        // a pump must also accept/output on a face that is not its FACING side
+        BlockPos pumpPos = base.south(3);
+        BlockPos vesselPos = pumpPos.east();
+        level.setBlock(pumpPos, blockOf("pump").defaultBlockState(), 3);
+        level.setBlock(vesselPos, blockOf("beaker").defaultBlockState(), 3);
+        var state = level.getBlockState(pumpPos).setValue(com.chemical.block.PumpBlock.EXTRACT, false);
+        level.setBlock(pumpPos, state, 3);
+        if (level.getBlockEntity(pumpPos) instanceof com.chemical.blockentity.PumpBlockEntity anyFacePump
+                && level.getBlockEntity(vesselPos) instanceof VesselBlockEntity anyFaceVessel)
+        {
+            anyFacePump.getTank().insert("water", 100.0);
+            for (int i = 0; i < 10; i++)
+                com.chemical.blockentity.PumpBlockEntity.tick(level, pumpPos, level.getBlockState(pumpPos), anyFacePump);
+            check("pump pushes to a vessel on a non-facing side ("
+                            + String.format("%.1f", anyFaceVessel.getContainer().getMass("water")) + " mL)",
+                    anyFaceVessel.getContainer().getMass("water") > 1.0);
+        }
+    }
+
     private static void coolingJacket()
     {
         NetworkScheduler.resetForTests(level);
@@ -371,8 +428,8 @@ public final class NetworkSelfTest
         double coolantMass = jacket.getCoolant().getMass("water");
         check("coolant absorbs heat (" + String.format("%.1f", coolantTemperature) + " C)",
                 coolantTemperature > 20.5);
-        check("coolant is consumed as it evaporates (" + String.format("%.1f", coolantMass) + " mL)",
-                coolantMass < 299.5);
+        check("coolant stays in the closed loop (" + String.format("%.1f", coolantMass) + " mL)",
+                coolantMass > 290.0);
 
         // control: same vessel, jacket present but empty (no heat removal)
         jacket.getCoolant().extract("water", jacket.getCoolant().getMass("water"));

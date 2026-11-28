@@ -854,7 +854,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             var next = level.getBlockState(worldPosition.relative(dir));
             boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
                     || next.getBlock() instanceof com.chemical.block.PumpBlock
-                    || next.getBlock() instanceof com.chemical.block.VesselBlock;
+                    || next.getBlock() instanceof com.chemical.block.VesselBlock
+                    || next.getBlock() instanceof com.chemical.block.CoolingJacketBlock;
             ports.add(NetworkPort.of(dir, PortType.TUBE,
                     sealed ? SealState.SEALED : SealState.OPEN, connects));
         }

@@ -92,7 +92,82 @@ public class PumpBlock extends BaseEntityBlock
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit)
     {
-        if (!shouldToggle(player.getItemInHand(hand)))
+        var held = player.getItemInHand(hand);
+        if (!level.isClientSide && !player.isShiftKeyDown()
+                && level.getBlockEntity(pos) instanceof com.chemical.blockentity.PumpBlockEntity pump)
+        {
+            // ease of use: a water bucket fills the pump, an empty bucket drains it
+            if (held.is(net.minecraft.world.item.Items.WATER_BUCKET))
+            {
+                if (pump.getTank().getFreeVolume() >= 999.0)
+                {
+                    pump.getTank().insert("water", 1000.0);
+                    pump.setChanged();
+                    if (!player.getAbilities().instabuild)
+                    {
+                        held.shrink(1);
+                        if (held.isEmpty())
+                            player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(
+                                    net.minecraft.world.item.Items.BUCKET));
+                        else player.getInventory().add(new net.minecraft.world.item.ItemStack(
+                                net.minecraft.world.item.Items.BUCKET));
+                    }
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                            "chemical.msg.pump_filled", "1000.0"), true);
+                    return InteractionResult.SUCCESS;
+                }
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "chemical.msg.pump_full"), true);
+                return InteractionResult.SUCCESS;
+            }
+            if (held.is(net.minecraft.world.item.Items.BUCKET) && pump.getTank().getMass("water") >= 999.0)
+            {
+                pump.getTank().extract("water", 1000.0);
+                pump.setChanged();
+                if (!player.getAbilities().instabuild)
+                {
+                    held.shrink(1);
+                    if (held.isEmpty())
+                        player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(
+                                net.minecraft.world.item.Items.WATER_BUCKET));
+                    else player.getInventory().add(new net.minecraft.world.item.ItemStack(
+                            net.minecraft.world.item.Items.WATER_BUCKET));
+                }
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "chemical.msg.pump_drained", "1000.0"), true);
+                return InteractionResult.SUCCESS;
+            }
+            var capability = held.getCapability(com.chemical.container.ChemicalContainerCapability.CAPABILITY).resolve();
+            if (capability.isPresent())
+            {
+                var heldContainer = capability.get();
+                if (!heldContainer.isEmpty() && pump.getTank().getFreeVolume() > 1e-6)
+                {
+                    double moved = com.chemical.container.ContainerTransfer.move(
+                            heldContainer, pump.getTank(), false);
+                    if (moved > 1e-6)
+                    {
+                        pump.setChanged();
+                        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                                "chemical.msg.pump_filled", String.format("%.1f", moved)), true);
+                        return InteractionResult.SUCCESS;
+                    }
+                }
+                if (heldContainer.isEmpty() && !pump.getTank().isEmpty())
+                {
+                    double moved = com.chemical.container.ContainerTransfer.move(
+                            pump.getTank(), heldContainer, false);
+                    if (moved > 1e-6)
+                    {
+                        pump.setChanged();
+                        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                                "chemical.msg.pump_drained", String.format("%.1f", moved)), true);
+                        return InteractionResult.SUCCESS;
+                    }
+                }
+            }
+        }
+        if (!shouldToggle(held))
             return InteractionResult.PASS;
         if (!level.isClientSide)
         {

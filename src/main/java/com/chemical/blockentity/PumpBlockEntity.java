@@ -81,49 +81,21 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         if (++pump.tickCounter % 10 != 0) return;
 
         boolean extract = state.getValue(PumpBlock.EXTRACT);
-        Direction facing = state.getValue(PumpBlock.FACING);
-
-        if (level.getBlockEntity(pos.relative(facing)) instanceof VesselBlockEntity vessel)
+        double budget = pump.transferBudgetMl() * 2.0;
+        for (Direction dir : Direction.values())
         {
+            if (budget <= 1e-9) break;
+            var pos2 = pos.relative(dir);
+            if (!(level.getBlockEntity(pos2) instanceof VesselBlockEntity vessel)) continue;
             IChemicalContainer v = vessel.getContainer();
-            double moved;
-            double budget = pump.transferBudgetMl() * 2.0; // 10-tick step
-            if (extract)
-                moved = moveLimited(v, pump.tank, budget);
-            else
-                moved = moveLimited(pump.tank, v, budget);
-            if (moved > 0) vessel.setChanged();
-        }
-
-        if (extract && !pump.tank.isEmpty())
-        {
-            boolean pushed = false;
-            var network = PipeNetwork.scan(level, pos);
-            for (var entry : network.entrySet())
+            double moved = extract
+                    ? moveLimited(v, pump.tank, budget)
+                    : moveLimited(pump.tank, v, budget);
+            if (moved > 1e-9)
             {
-                BlockPos otherPos = entry.getKey();
-                if (otherPos.equals(pos)) continue;
-                if (!(level.getBlockEntity(otherPos) instanceof PumpBlockEntity other)) continue;
-                if (level.getBlockState(otherPos).getValue(PumpBlock.EXTRACT)) continue;
-                if (other.tank.getFreeVolume() <= 1e-6) continue;
-                ContainerTransfer.move(pump.tank, other.tank, true);
-                other.setChanged();
-                pushed = true;
-                if (pump.tank.isEmpty()) break;
-            }
-            if (!pushed)
-            {
-                // pressure dead-end: fluid slowly escapes from any open pipe end
-                if (pump.tickCounter % 30 == 0)
-                {
-                    for (BlockPos end : PipeNetwork.openEnds(level, pos))
-                    {
-                        if (pump.tank.isEmpty()) break;
-                        pump.tank.extract(pump.tank.getContents().keySet().iterator().next(), 1.0);
-                        level.addParticle(net.minecraft.core.particles.ParticleTypes.DRIPPING_WATER,
-                                end.getX() + 0.5, end.getY() - 0.4, end.getZ() + 0.5, 0, -0.05, 0);
-                    }
-                }
+                budget -= moved;
+                vessel.setChanged();
+                pump.setChanged();
             }
         }
     }
@@ -207,7 +179,8 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
             var next = level.getBlockState(worldPosition.relative(dir));
             boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
                     || next.getBlock() instanceof com.chemical.block.PumpBlock
-                    || next.getBlock() instanceof com.chemical.block.VesselBlock;
+                    || next.getBlock() instanceof com.chemical.block.VesselBlock
+                    || next.getBlock() instanceof com.chemical.block.CoolingJacketBlock;
             ports.add(NetworkPort.of(dir, PortType.TUBE, SealState.OPEN, connects));
         }
         return ports;

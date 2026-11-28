@@ -3,6 +3,23 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.31.0 (cooling loop: any-face connections, through-flow jacket, pump filling)
+
+- **Pipes now connect to the cooling jacket** (and the jacket/pipes/vessels know each other): the pipe
+  arm predicate and pump/vessel port checks include `CoolingJacketBlock`, so a jacket placed inline
+  with pipes really joins the network instead of sitting isolated.
+- **Jacket is a through-flow heat exchanger**: coolant enters from any connected face and the same
+  volume leaves through another face; the jacket heat exchange warms the coolant (no evaporation any
+  more), so the warm water is carried back into the loop. A jacket with only one connection buffers.
+- **Closed loop**: pump -> pipe -> jacket -> pipe -> pump works. Pump <-> pipe/vessel uses a 40 %
+  fill hysteresis (fills the pump when low, pushes out when above 40 %), so the loop circulates
+  instead of ping-ponging.
+- **Pump can be filled/drained**: water bucket -> 1000 mL, empty bucket <- 1000 mL, and any chemical
+  container item (flask/beaker) can also pour into or out of the pump. Filling works on any face.
+- **Pump pushes/pulls on all six faces**, not just its FACING side.
+- Tests: coolant loop (pump-pipe-jacket-pipe-pump) moves water and conserves mass; pump output on a
+  non-facing side; jacket closed-loop mass. No data changes.
+
 ## 1.30.3 (pump controls on the status screen)
 
 - The pump status screen is no longer read-only: it now has a **0-1200 RPM slider** and an

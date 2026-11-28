@@ -41,7 +41,8 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
   - 管↔管：液体按体积均衡；
   - 管→容器：仅当容器液体更少（防回流）；
   - 泵→管：`50 mL/tick × RPM/300`（上限 400）；
-  - 管/泵→夹套：补冷却液；夹套 >60% 满时回水到管道；
+  - 泵↔管/容器：泵 <40% 容量时吸液，否则推液（迟滞，避免同 tick 往返）；
+  - 管/泵/容器→夹套：任意面进液，夹套把**等量**冷却液从另一面推出（through-flow）；
   - 任意边：气体按质量均衡。
 - 所有传输走 `FluidTransport`，质量守恒；`PipeBlockEntity` 无流体时不活跃。
 
@@ -57,10 +58,10 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 | 仪器 | 机制 |
 | --- | --- |
 | 加热套/搅拌器 | 目标温度 + RPM + **功率 0–2000 W**；功率进入 ODE `P_heater` |
-| 冷却夹套 | 相邻容器换热；冷却液按换热量蒸发；进液流量/温度作为 ODE 冷却边界；满 60% 回水 |
+| 冷却夹套 | 六面 TUBE；**通过式**换热：任意面进、另一面出等量；冷却液不蒸发，热量随回水带走；进液流量/温度作为 ODE 冷却边界 |
 | 滴加漏斗 | `drop_funnel`/`pressure_equalizing_funnel` 附件；倒入储液（500 mL）；面板滑块 0–10 mL/tick → `injection[]` 源项（含显热） |
 | 温度计 | `thermometer` 附件；容器方块按温度输出 0–15 红石 |
-| 泵 | 储罐 + RPM→流量预算；面板显示储罐/转速/预算 |
+| 泵 | 储罐 + RPM→流量预算；任意面可进/出；状态屏可调转速与 EXTRACT/INSERT；水桶/容器物品可加/放水 |
 
 ## 4.7 配置手杖与面板
 

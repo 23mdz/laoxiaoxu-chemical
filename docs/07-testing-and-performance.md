@@ -11,7 +11,7 @@
 | JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配 | **18/18** |
 | 数据审计 | `python tools/audit_data.py` | JSON、引用、原子守恒、op | 182 substances / 124 reactions / 0 problems |
 | 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过 |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | 348 项检查 + 27 流程 | 全过 |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | 351 项检查 + 27 流程 | 全过 |
 | 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 17 项渲染 | 全过 |
 | 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线 | 人工 |
 
