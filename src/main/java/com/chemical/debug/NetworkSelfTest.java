@@ -45,6 +45,7 @@ public final class NetworkSelfTest
         {
             level = serverLevel;
             origin = new BlockPos(0, 250, 0);
+            fluidTransport();
             portMating();
             dynamicApparatus();
             chainAndSplit();
@@ -107,6 +108,35 @@ public final class NetworkSelfTest
             com.chemical.apparatus.ApparatusRegistry.remove("test_dynamic_vessel");
             com.chemical.apparatus.ApparatusRegistry.reload();
         }
+    }
+
+    private static void fluidTransport()
+    {
+        var a = new com.chemical.container.SimpleChemicalContainer(500);
+        var b = new com.chemical.container.SimpleChemicalContainer(500);
+        a.insert("water", 300.0);
+        double before = a.getMass("water") + b.getMass("water");
+        double moved = com.chemical.chemistry.FluidTransport.equalizeLiquid(a, b, 100.0);
+        check("liquid equalisation moves towards the emptier side ("
+                        + String.format("%.1f", moved) + " mL)", moved > 10 && b.getMass("water") > 0);
+        check("liquid equalisation conserves mass",
+                Math.abs(a.getMass("water") + b.getMass("water") - before) < 1e-6);
+
+        var gasA = new com.chemical.container.SimpleChemicalContainer(2000);
+        var gasB = new com.chemical.container.SimpleChemicalContainer(2000);
+        gasA.setSealed(true);
+        gasB.setSealed(true);
+        gasA.insert("carbon_dioxide", 10.0);
+        double gasBefore = gasA.getMass("carbon_dioxide");
+        double gasMoved = com.chemical.chemistry.FluidTransport.equalizeGas(gasA, gasB, 4.0);
+        check("gas equalisation moves gas (" + String.format("%.2f", gasMoved) + " g)", gasMoved > 0 && gasB.getMass("carbon_dioxide") > 0);
+        check("gas equalisation conserves mass",
+                Math.abs(gasA.getMass("carbon_dioxide") + gasB.getMass("carbon_dioxide") - gasBefore) < 1e-6);
+
+        check("empty containers transfer nothing",
+                com.chemical.chemistry.FluidTransport.equalizeLiquid(
+                        new com.chemical.container.SimpleChemicalContainer(100),
+                        new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
     }
 
     private static void portMating()

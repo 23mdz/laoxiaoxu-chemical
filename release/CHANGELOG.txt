@@ -3,6 +3,17 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.19.1 (fluid transport primitives, stage 2a)
+
+- New `chemistry/FluidTransport`: mass-conserving transfer primitives for the apparatus network -
+  `move` (one substance), `equalizeLiquid` (volume-based levelling between two containers) and
+  `equalizeGas` (partial-pressure/`mass` levelling). Any part that does not fit is returned to the
+  source, so mass is preserved.
+- 5 new checks (276 total): liquid leveling moves towards the emptier side and conserves mass,
+  gas leveling moves gas and conserves mass, empty containers transfer nothing.
+- IMPLEMENTATION.md documents stage 1 scope (built-in per-id blocks retained for distinct visuals,
+  runtime apparatus via the generic block/item) and stage 2a.
+
 ## 1.19.0 (runtime apparatus registration, stage 1a)
 
 - One generic placeable apparatus: `GenericApparatusBlock` (+ the existing vessel block entity) and
