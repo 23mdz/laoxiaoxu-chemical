@@ -33,7 +33,17 @@
           "grams": 136.2,
           "purity": 0.95
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.005,
+        "activation_energy_kj_per_mol": 60,
+        "orders": {
+          "potassium_nitrate": 1,
+          "sulfuric_acid": 1
+        },
+        "solver": "ode"
+      }
     },
     {
       "id": "fat_saponification",

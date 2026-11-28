@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            odeSnapshot();
             droppingFunnel();
             thermometerRedstone();
             coolingJacket();
@@ -262,6 +263,29 @@ public final class NetworkSelfTest
         check("same apparatus without cooling yields the oligomer ("
                         + String.format("%.1f", oligomer[1]) + " g)",
                 oligomer[1] > 1.0 && urotropine[1] < 1.0);
+    }
+
+    private static void odeSnapshot()
+    {
+        BlockPos pos = clearArea(4);
+        level.setBlock(pos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            check("ODE snapshot vessel placed", false);
+            return;
+        }
+        vessel.getContainer().insert("hydrochloric_acid", 3.65);
+        vessel.getContainer().insert("sodium_hydroxide", 4.0);
+        vessel.getContainer().setTemperature(30);
+        for (int i = 0; i < 30; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), vessel);
+        var tag = vessel.getUpdateTag();
+        check("panel snapshot carries moles and rates",
+                tag.contains("simMoles") && tag.contains("simRates") && tag.contains("simDTdt")
+                        && tag.getList("simMoles", net.minecraft.nbt.Tag.TAG_COMPOUND).size() > 0
+                        && tag.getList("simRates", net.minecraft.nbt.Tag.TAG_COMPOUND).size() > 0);
+        check("snapshot temperature rate is finite",
+                Double.isFinite(tag.getDouble("simDTdt")));
     }
 
     private static void droppingFunnel()

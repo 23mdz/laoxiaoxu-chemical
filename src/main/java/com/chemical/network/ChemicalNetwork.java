@@ -31,11 +31,19 @@ public final class ChemicalNetwork
         CHANNEL.registerMessage(0, FormulaC2S.class, FormulaC2S::encode, FormulaC2S::decode, FormulaC2S::handle);
         CHANNEL.registerMessage(1, MachineSettingsC2S.class, MachineSettingsC2S::encode,
                 MachineSettingsC2S::decode, MachineSettingsC2S::handle);
+        CHANNEL.registerMessage(2, FunnelDoseC2S.class, FunnelDoseC2S::encode,
+                FunnelDoseC2S::decode, FunnelDoseC2S::handle);
     }
 
-    public static void sendMachineSettings(BlockPos pos, double temperature, int rpm)
+    public static void sendMachineSettings(BlockPos pos, double temperature, int rpm, int powerWatts)
     {
-        CHANNEL.send(PacketDistributor.SERVER.noArg(), new MachineSettingsC2S(pos, temperature, rpm));
+        CHANNEL.send(PacketDistributor.SERVER.noArg(),
+                new MachineSettingsC2S(pos, temperature, rpm, powerWatts));
+    }
+
+    public static void sendFunnelDose(BlockPos pos, double mlPerTick)
+    {
+        CHANNEL.send(PacketDistributor.SERVER.noArg(), new FunnelDoseC2S(pos, mlPerTick));
     }
 
     public static void sendFormula(BlockPos pos, String formula, double purityPercent)
@@ -67,18 +75,20 @@ public final class ChemicalNetwork
     }
 
     /** Client -> server: new temperature / RPM for a bench machine. */
-    public record MachineSettingsC2S(BlockPos pos, double temperature, int rpm)
+    public record MachineSettingsC2S(BlockPos pos, double temperature, int rpm, int powerWatts)
     {
         public static void encode(MachineSettingsC2S msg, FriendlyByteBuf buf)
         {
             buf.writeBlockPos(msg.pos);
             buf.writeDouble(msg.temperature);
             buf.writeInt(msg.rpm);
+            buf.writeInt(msg.powerWatts);
         }
 
         public static MachineSettingsC2S decode(FriendlyByteBuf buf)
         {
-            return new MachineSettingsC2S(buf.readBlockPos(), buf.readDouble(), buf.readInt());
+            return new MachineSettingsC2S(buf.readBlockPos(), buf.readDouble(), buf.readInt(),
+                    buf.readInt());
         }
 
         public static void handle(MachineSettingsC2S msg, Supplier<NetworkEvent.Context> ctx)
@@ -95,7 +105,40 @@ public final class ChemicalNetwork
                 {
                     machine.setTargetTemperature(msg.temperature);
                     machine.setRpm(msg.rpm);
+                    machine.setPowerWatts(msg.powerWatts);
                 }
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: dropping-funnel dosing rate (mL/tick). */
+    public record FunnelDoseC2S(BlockPos pos, double mlPerTick)
+    {
+        public static void encode(FunnelDoseC2S msg, FriendlyByteBuf buf)
+        {
+            buf.writeBlockPos(msg.pos);
+            buf.writeDouble(msg.mlPerTick);
+        }
+
+        public static FunnelDoseC2S decode(FriendlyByteBuf buf)
+        {
+            return new FunnelDoseC2S(buf.readBlockPos(), buf.readDouble());
+        }
+
+        public static void handle(FunnelDoseC2S msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() ->
+            {
+                var player = context.getSender();
+                if (player == null) return;
+                if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 0.5, msg.pos.getZ() + 0.5) > 64)
+                    return;
+                if (player.level().getBlockEntity(msg.pos)
+                        instanceof com.chemical.blockentity.VesselBlockEntity vessel
+                        && vessel.hasDosingFunnel())
+                    vessel.setDoseMlPerTick(msg.mlPerTick);
             });
             context.setPacketHandled(true);
         }

@@ -41,7 +41,20 @@
           "grams": 18,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.002,
+        "activation_energy_kj_per_mol": 50,
+        "reversible": true,
+        "equilibrium_constant": 4.0,
+        "orders": {
+          "ethanol": 1,
+          "acetic_acid": 1
+        },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -5.0
     },
     {
       "id": "methyl_esterification",
@@ -1041,7 +1054,17 @@
         }
       ],
       "exotherm": 250,
-      "enthalpy_kj_per_mol": -890.3
+      "enthalpy_kj_per_mol": -890.3,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 1e-06,
+        "activation_energy_kj_per_mol": 80,
+        "orders": {
+          "methane": 1,
+          "oxygen": 1
+        },
+        "solver": "ode"
+      }
     },
     {
       "id": "hydrogen_combustion",

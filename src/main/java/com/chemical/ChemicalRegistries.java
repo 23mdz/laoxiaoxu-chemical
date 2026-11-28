@@ -57,6 +57,8 @@ public final class ChemicalRegistries
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.MachineSettingsMenu>> MACHINE_SETTINGS_MENU;
     /** Read-only reactor status menu. */
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.ReactorMenu>> REACTOR_MENU;
+    /** Status dashboard of instruments (jacket / pump). */
+    public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.StatusMenu>> STATUS_MENU;
     /** Pump block positions for the block entity type. */
     public static final java.util.List<RegistryObject<Block>> PUMP_BLOCKS = new java.util.ArrayList<>();
     /** Pipe blocks (one block entity type for all of them). */

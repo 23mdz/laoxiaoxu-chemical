@@ -1,0 +1,85 @@
+package com.chemical.client;
+
+import com.chemical.blockentity.CoolingJacketBlockEntity;
+import com.chemical.blockentity.PumpBlockEntity;
+import com.chemical.menu.StatusMenu;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+
+/**
+ * Read-only instrument dashboard (cooling jacket / pump). Values come from the
+ * client block entity; the render thread never starts chemistry or network IO.
+ */
+public class StatusScreen extends AbstractContainerScreen<StatusMenu>
+{
+    public StatusScreen(StatusMenu menu, Inventory inventory, Component title)
+    {
+        super(menu, inventory, title);
+        imageWidth = 200;
+        imageHeight = 110;
+        inventoryLabelY = 1000;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
+    {
+        renderBackground(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (minecraft == null || minecraft.level == null) return;
+
+        int x = leftPos + 12;
+        int y = topPos + 24;
+        if (minecraft.level.getBlockEntity(menu.blockPos) instanceof CoolingJacketBlockEntity jacket)
+        {
+            graphics.drawString(font, Component.translatable("chemical.status.jacket"),
+                    x, y - 12, 0xE8E8F8, false);
+            graphics.drawString(font, Component.translatable("chemical.status.coolant",
+                            String.format("%.1f", jacket.getCoolant().getTemperature()),
+                            String.format("%.0f", jacket.getCoolant().getTotalVolume()),
+                            String.format("%.0f", jacket.getCoolant().getCapacity())),
+                    x, y, 0xD0D0D0, false);
+            y += 14;
+            graphics.drawString(font, Component.translatable("chemical.status.flow",
+                            String.format("%.2f", jacket.getCoolantFlowLPerS())),
+                    x, y, 0x90D0E0, false);
+            y += 14;
+            graphics.drawString(font, Component.translatable("chemical.status.interfaces"),
+                    x, y, 0x9090A0, false);
+        }
+        else if (minecraft.level.getBlockEntity(menu.blockPos) instanceof PumpBlockEntity pump)
+        {
+            graphics.drawString(font, Component.translatable("chemical.status.pump"),
+                    x, y - 12, 0xE8E8F8, false);
+            graphics.drawString(font, Component.translatable("chemical.status.tank",
+                            String.format("%.0f", pump.getTank().getTotalVolume()),
+                            String.format("%.0f", pump.getTank().getCapacity())),
+                    x, y, 0xD0D0D0, false);
+            y += 14;
+            graphics.drawString(font, Component.translatable("chemical.status.rpm",
+                            pump.getSpeedRpm()), x, y, 0x90D0E0, false);
+            y += 14;
+            graphics.drawString(font, Component.translatable("chemical.status.budget",
+                            String.format("%.1f", pump.transferBudgetMl())),
+                    x, y, 0x90D0E0, false);
+        }
+        else
+        {
+            graphics.drawString(font, Component.translatable("chemical.status.unavailable"),
+                    x, y, 0xE0A0A0, false);
+        }
+    }
+
+    @Override
+    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)
+    {
+        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFF101018);
+        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, 0xFF30303C);
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY)
+    {
+    }
+}

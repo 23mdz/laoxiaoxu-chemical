@@ -27,14 +27,58 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
     {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 166;
+        imageHeight = 214;
         inventoryLabelY = 1000; // hidden
     }
+
+    private com.chemical.client.ReactorScreen.DoseSlider doseSlider;
 
     @Override
     protected void init()
     {
         super.init();
+        VesselBlockEntity vessel = vessel();
+        if (vessel != null && vessel.hasDosingFunnel() && minecraft != null)
+        {
+            double dose = vessel.getDoseMlPerTick();
+            doseSlider = new DoseSlider(leftPos + 8, topPos + imageHeight - 28, 160, 18, dose);
+            addRenderableWidget(doseSlider);
+        }
+    }
+
+    private final class DoseSlider extends net.minecraft.client.gui.components.AbstractSliderButton
+    {
+        private double actual;
+
+        DoseSlider(int x, int y, int width, int height, double initial)
+        {
+            super(x, y, width, height, net.minecraft.network.chat.Component.empty(),
+                    Math.max(0, Math.min(10, initial)) / 10.0);
+            actual = Math.max(0, Math.min(10, initial));
+            updateMessage();
+        }
+
+        @Override
+        protected void updateMessage()
+        {
+            setMessage(net.minecraft.network.chat.Component.translatable("chemical.reactor.dose",
+                    String.format("%.1f", actual)));
+        }
+
+        @Override
+        protected void applyValue()
+        {
+            actual = Math.round(value * 100) / 10.0; // 0..10 in 0.1 steps
+            updateMessage();
+        }
+
+        @Override
+        public void onRelease(double mouseX, double mouseY)
+        {
+            super.onRelease(mouseX, mouseY);
+            if (minecraft != null && menu != null)
+                com.chemical.network.ChemicalNetwork.sendFunnelDose(menu.blockPos, actual);
+        }
     }
 
     @Override
@@ -57,6 +101,10 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         int y = topPos + 24;
         graphics.drawString(font, Component.translatable("chemical.reactor.temperature",
                 String.format("%.1f", container.getTemperature())), leftPos + 10, y, 0xD0D0D0, false);
+        y += 12;
+        graphics.drawString(font, Component.translatable("chemical.reactor.dtdt",
+                        String.format("%+.3f", vessel.getSimDTdt())),
+                leftPos + 10, y, 0xB0D0E0, false);
         y += 12;
 
         double pressure = PressureModel.pressureKpa(container);
@@ -101,27 +149,73 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         }
         y += 4;
 
+        // ODE rates
+        if (!vessel.getSimRateIds().isEmpty())
+        {
+            graphics.drawString(font, Component.translatable("chemical.reactor.rates"),
+                    leftPos + 10, y, 0xE8E8F8, false);
+            y += 11;
+            for (int i = 0; i < vessel.getSimRateIds().size() && i < 4; i++)
+            {
+                graphics.drawString(font, Component.literal(
+                                vessel.getSimRateIds().get(i) + "  "
+                                        + String.format("%.4f", vessel.getSimRates().get(i)) + " mol/tick"),
+                        leftPos + 12, y, 0xB0B0B8, false);
+                y += 10;
+            }
+            y += 2;
+        }
+
         // contents
         graphics.drawString(font, Component.translatable("chemical.reactor.contents"), leftPos + 10, y, 0xE8E8F8, false);
         y += 12;
         int shown = 0;
-        for (var entry : container.getContents().entrySet())
+        if (!vessel.getSimEntryIds().isEmpty())
         {
-            if (shown++ >= 8) break;
-            var substance = SubstanceManager.get(entry.getKey());
-            Component name = substance.isEmpty() || substance.get().hasFlag("placeholder")
-                    ? Component.literal(entry.getKey() + " (missing)")
-                    : Component.translatable("chemical.substance." + entry.getKey());
-            graphics.drawString(font, name.copy()
-                            .append("  " + String.format("%.1f g / %.0f mL, %.0f%%",
-                                    entry.getValue(), container.getVolume(entry.getKey()),
-                                    container.getPurity(entry.getKey()) * 100)),
-                    leftPos + 12, y, 0xB0B0B8, false);
-            y += 11;
+            for (int i = 0; i < vessel.getSimEntryIds().size() && shown < 8; i++, shown++)
+            {
+                graphics.drawString(font, Component.literal(vessel.getSimEntryIds().get(i))
+                                .append(String.format("  %.3f mol", vessel.getSimEntryMoles().get(i))),
+                        leftPos + 12, y, 0xB0B0B8, false);
+                y += 11;
+            }
+        }
+        else
+        {
+            for (var entry : container.getContents().entrySet())
+            {
+                if (shown++ >= 8) break;
+                var substance = SubstanceManager.get(entry.getKey());
+                Component name = substance.isEmpty() || substance.get().hasFlag("placeholder")
+                        ? Component.literal(entry.getKey() + " (missing)")
+                        : Component.translatable("chemical.substance." + entry.getKey());
+                graphics.drawString(font, name.copy()
+                                .append("  " + String.format("%.1f g / %.0f mL, %.0f%%",
+                                        entry.getValue(), container.getVolume(entry.getKey()),
+                                        container.getPurity(entry.getKey()) * 100)),
+                        leftPos + 12, y, 0xB0B0B8, false);
+                y += 11;
+            }
         }
         if (shown == 0)
             graphics.drawString(font, Component.translatable("chemical.reactor.empty"),
                     leftPos + 12, y, 0x808088, false);
+
+        if (vessel.hasDosingFunnel())
+        {
+            graphics.drawString(font, Component.translatable("chemical.reactor.funnel",
+                            String.format("%.0f", vessel.getSimFunnelMl()),
+                            String.format("%.1f", vessel.getSimFunnelDose())),
+                    leftPos + 10, y, 0xC0C080, false);
+            y += 11;
+        }
+        if (vessel.getSimCoolantFlow() > 0 || vessel.getSimCoolantTempC() > 0)
+        {
+            graphics.drawString(font, Component.translatable("chemical.reactor.coolant",
+                            String.format("%.1f", vessel.getSimCoolantTempC()),
+                            String.format("%.2f", vessel.getSimCoolantFlow())),
+                    leftPos + 10, y, 0x90C0E0, false);
+        }
 
         // warnings
         int wy = topPos + imageHeight - 12;
@@ -155,7 +249,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)
     {
         if (minecraft == null) return;
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, 176, 166);
+        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, 166, 176, 166);
+        graphics.fill(leftPos, topPos + 166, leftPos + imageWidth, topPos + imageHeight, 0xFF101018);
     }
 
     @Override

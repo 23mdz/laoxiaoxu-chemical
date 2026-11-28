@@ -35,7 +35,17 @@
         }
       ],
       "exotherm": 45,
-      "enthalpy_kj_per_mol": -57.3
+      "enthalpy_kj_per_mol": -57.3,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.5,
+        "activation_energy_kj_per_mol": 15,
+        "orders": {
+          "hydrochloric_acid": 1,
+          "sodium_hydroxide": 1
+        },
+        "solver": "ode"
+      }
     },
     {
       "id": "neutralization_h2so4_naoh",
@@ -210,35 +220,6 @@
           "id": "ammonium_chloride",
           "grams": 53.5,
           "purity": 0.95
-        }
-      ]
-    },
-    {
-      "id": "hydrogen_peroxide_decomposition",
-      "name_en": "Hydrogen Peroxide Decomposition",
-      "name_zh": "过氧化氢分解",
-      "inputs": [
-        {
-          "id": "hydrogen_peroxide",
-          "grams": 68
-        }
-      ],
-      "vessel_flags": [
-        "REACTOR",
-        "MIXES"
-      ],
-      "min_temperature": 20,
-      "duration_ticks": 200,
-      "outputs": [
-        {
-          "id": "water",
-          "grams": 36,
-          "purity": 1.0
-        },
-        {
-          "id": "oxygen",
-          "grams": 32,
-          "purity": 1.0
         }
       ]
     },
@@ -629,42 +610,18 @@
           "grams": 85,
           "purity": 0.9
         }
-      ]
-    },
-    {
-      "id": "barium_sulfate_precipitation",
-      "name_en": "Barium Sulfate Precipitation",
-      "name_zh": "硫酸钡沉淀",
-      "inputs": [
-        {
-          "id": "barium_chloride",
-          "grams": 208,
-          "min_purity": 0.9
-        },
-        {
-          "id": "sulfuric_acid",
-          "grams": 98,
-          "min_purity": 0.05
-        }
       ],
-      "vessel_flags": [
-        "REACTOR",
-        "MIXES"
-      ],
-      "min_temperature": 20,
-      "duration_ticks": 200,
-      "outputs": [
-        {
-          "id": "barium_sulfate",
-          "grams": 233,
-          "purity": 0.98
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 3.0,
+        "activation_energy_kj_per_mol": 12,
+        "orders": {
+          "silver_nitrate": 1,
+          "sodium_chloride": 1
         },
-        {
-          "id": "hydrogen_chloride",
-          "grams": 73,
-          "purity": 1.0
-        }
-      ]
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -65.0
     },
     {
       "id": "carbon_dioxide_limewater",

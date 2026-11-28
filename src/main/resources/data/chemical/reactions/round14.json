@@ -31,7 +31,18 @@
           "grams": 116.9,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 5.0,
+        "activation_energy_kj_per_mol": 10,
+        "orders": {
+          "barium_chloride": 1,
+          "sodium_sulfate": 1
+        },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -100.0
     },
     {
       "id": "lead_iodide_precipitation",

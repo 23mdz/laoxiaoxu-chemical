@@ -39,7 +39,8 @@ import java.util.Optional;
  * acting as a lit alcohol lamp) and cools back to 20 C otherwise. An
  * alcohol-lamp vessel burns ethanol as fuel while lit.</p>
  */
-public class VesselBlockEntity extends BlockEntity implements NetworkNode
+public class VesselBlockEntity extends BlockEntity implements NetworkNode,
+        com.chemical.apparatus.IApparatusConfigurable
 {
     public static final double ROOM_TEMPERATURE = 20.0;
     public static final double HEATING_TEMPERATURE = 250.0;
@@ -48,6 +49,18 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     private final SimpleChemicalContainer dosingBuffer = new SimpleChemicalContainer(500);
     private double doseMlPerTick = 5.0;
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
+    /** Snapshot fields for the reactor panel (synced from the server). */
+    private double simDTdt;
+    private String simMain = "";
+    private String simPhase = "";
+    private final java.util.List<String> simEntryIds = new java.util.ArrayList<>();
+    private final java.util.List<Double> simEntryMoles = new java.util.ArrayList<>();
+    private final java.util.List<String> simRateIds = new java.util.ArrayList<>();
+    private final java.util.List<Double> simRates = new java.util.ArrayList<>();
+    private double simFunnelMl;
+    private double simFunnelDose;
+    private double simCoolantTempC;
+    private double simCoolantFlow;
     /** Set once if the engine throws, so the log is not spammed every tick. */
     private boolean engineFaultLogged;
     /** Signature of the last snapshot sent to clients (incremental sync, stage 6). */
@@ -109,6 +122,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     /** Moves up to the configured rate from the funnel reservoir into the vessel. */
     private void doseTick()
     {
+        if (engine.isOdeActive()) return; // the ODE adapter injects the funnel as a source term
         if (doseMlPerTick <= 0 || dosingBuffer.isEmpty() || !hasDosingFunnel()) return;
         double budget = doseMlPerTick;
         boolean moved = false;
@@ -176,6 +190,61 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
             markForSync();
         }
         return missing.size();
+    }
+
+    public double getSimDTdt()
+    {
+        return simDTdt;
+    }
+
+    public String getSimMain()
+    {
+        return simMain;
+    }
+
+    public String getSimPhase()
+    {
+        return simPhase;
+    }
+
+    public java.util.List<String> getSimEntryIds()
+    {
+        return simEntryIds;
+    }
+
+    public java.util.List<Double> getSimEntryMoles()
+    {
+        return simEntryMoles;
+    }
+
+    public java.util.List<String> getSimRateIds()
+    {
+        return simRateIds;
+    }
+
+    public java.util.List<Double> getSimRates()
+    {
+        return simRates;
+    }
+
+    public double getSimFunnelMl()
+    {
+        return simFunnelMl;
+    }
+
+    public double getSimFunnelDose()
+    {
+        return simFunnelDose;
+    }
+
+    public double getSimCoolantTempC()
+    {
+        return simCoolantTempC;
+    }
+
+    public double getSimCoolantFlow()
+    {
+        return simCoolantFlow;
     }
 
     /** True when the apparatus definition still exists (content pack may delete it). */
@@ -634,6 +703,41 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
         if (tag.contains("dosing")) dosingBuffer.deserializeNBT(tag.getCompound("dosing"));
         if (tag.contains("dose")) doseMlPerTick = tag.getDouble("dose");
+        if (tag.contains("simDTdt")) simDTdt = tag.getDouble("simDTdt");
+        if (tag.contains("simMain")) simMain = tag.getString("simMain");
+        if (tag.contains("simPhase")) simPhase = tag.getString("simPhase");
+        if (tag.contains("simMoles"))
+        {
+            simEntryIds.clear();
+            simEntryMoles.clear();
+            net.minecraft.nbt.ListTag moles = tag.getList("simMoles", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int i = 0; i < moles.size(); i++)
+            {
+                simEntryIds.add(moles.getCompound(i).getString("id"));
+                simEntryMoles.add(moles.getCompound(i).getDouble("mol"));
+            }
+        }
+        if (tag.contains("simRates"))
+        {
+            simRateIds.clear();
+            simRates.clear();
+            net.minecraft.nbt.ListTag rates = tag.getList("simRates", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int i = 0; i < rates.size(); i++)
+            {
+                simRateIds.add(rates.getCompound(i).getString("id"));
+                simRates.add(rates.getCompound(i).getDouble("rate"));
+            }
+        }
+        if (tag.contains("simFunnel"))
+        {
+            simFunnelMl = tag.getCompound("simFunnel").getDouble("ml");
+            simFunnelDose = tag.getCompound("simFunnel").getDouble("dose");
+        }
+        if (tag.contains("simCoolant"))
+        {
+            simCoolantTempC = tag.getCompound("simCoolant").getDouble("temp");
+            simCoolantFlow = tag.getCompound("simCoolant").getDouble("flow");
+        }
         attachments.clear();
         if (tag.contains("attachments"))
         {
@@ -670,6 +774,52 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         tag.putFloat("reactionProgress", engine.getProgress());
         tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
         tag.putString("reactionPhase", engine.getPhase());
+        tag.putDouble("simDTdt", engine.getLastOdeDtPerTickK());
+        tag.putString("simMain", engine.getLastOdePrimaryId().isEmpty()
+                ? (engine.getActiveReaction() == null ? "" : engine.getActiveReaction())
+                : engine.getLastOdePrimaryId());
+        tag.putString("simPhase", engine.getPhase());
+        net.minecraft.nbt.ListTag moles = new net.minecraft.nbt.ListTag();
+        int count = 0;
+        for (var entry : container.getContents().entrySet())
+        {
+            if (count++ >= 12) break;
+            var substance = com.chemical.chemistry.SubstanceManager.get(entry.getKey());
+            if (substance.isEmpty() || substance.get().molarMass() <= 0) continue;
+            net.minecraft.nbt.CompoundTag item = new net.minecraft.nbt.CompoundTag();
+            item.putString("id", entry.getKey());
+            item.putDouble("mol", entry.getValue() / substance.get().molarMass());
+            moles.add(item);
+        }
+        tag.put("simMoles", moles);
+        net.minecraft.nbt.ListTag rates = new net.minecraft.nbt.ListTag();
+        int rateCount = 0;
+        for (var entry : engine.getLastOdeRatesMolPerTick().entrySet())
+        {
+            if (rateCount++ >= 6) break;
+            net.minecraft.nbt.CompoundTag item = new net.minecraft.nbt.CompoundTag();
+            item.putString("id", entry.getKey());
+            item.putDouble("rate", entry.getValue());
+            rates.add(item);
+        }
+        tag.put("simRates", rates);
+        if (hasDosingFunnel())
+        {
+            net.minecraft.nbt.CompoundTag funnel = new net.minecraft.nbt.CompoundTag();
+            funnel.putDouble("ml", dosingBuffer.getTotalVolume());
+            funnel.putDouble("dose", doseMlPerTick);
+            funnel.putDouble("capacity", dosingBuffer.getCapacity());
+            tag.put("simFunnel", funnel);
+        }
+        var jacket = adjacentJacket();
+        if (jacket != null)
+        {
+            net.minecraft.nbt.CompoundTag coolant = new net.minecraft.nbt.CompoundTag();
+            coolant.putDouble("temp", jacket.getCoolant().getTemperature());
+            coolant.putDouble("flow", jacket.getCoolantFlowLPerS());
+            coolant.putDouble("ml", jacket.getCoolant().getTotalVolume());
+            tag.put("simCoolant", coolant);
+        }
         return tag;
     }
 
@@ -750,6 +900,30 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     }
 
     @Override
+    public net.minecraft.world.InteractionResult configure(net.minecraft.world.level.Level level,
+                                                          BlockPos pos,
+                                                          net.minecraft.world.entity.player.Player player,
+                                                          net.minecraft.world.InteractionHand hand)
+    {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+            net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
+                    new net.minecraft.world.SimpleMenuProvider(
+                            (id, inv, p) -> new com.chemical.menu.ReactorMenu(id, inv, pos),
+                            net.minecraft.network.chat.Component.translatable("chemical.reactor.title")),
+                    buf -> buf.writeBlockPos(pos));
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
+
+    private com.chemical.blockentity.CoolingJacketBlockEntity adjacentJacket()
+    {
+        if (level == null) return null;
+        for (Direction dir : Direction.values())
+            if (level.getBlockEntity(worldPosition.relative(dir))
+                    instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket) return jacket;
+        return null;
+    }
+
     public boolean isNetworkActive()
     {
         return !container.isEmpty() || isHeatedByMachine() || hasHeatSource()

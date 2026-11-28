@@ -62,6 +62,7 @@ public final class ChemistrySelfTest
         receiverOverflow();
         compressorBoost();
         genericEngineP0();
+        odeMigrationChecks();
         solverDepth();
         serialReactions();
         solventSystem();
@@ -1109,6 +1110,41 @@ public final class ChemistrySelfTest
                 Math.abs(restored.getPressureBoostKpa() - 200.0) < 1e-6);
     }
 
+    /** P1：8 条样板反应迁移到 ODE + 速率/温度有限性。 */
+    private static void odeMigrationChecks()
+    {
+        String[] ids = {"neutralization_hcl_naoh", "esterification", "barium_sulfate_precipitation",
+                "silver_nitrate_chloride", "methane_combustion", "hydrogen_peroxide_decomposition",
+                "copper_silver_nitrate", "fuming_nitric_acid"};
+        int migrated = 0;
+        for (String id : ids)
+        {
+            var reaction = com.chemical.reaction.ReactionRegistry.get(id);
+            if (reaction.isPresent() && reaction.get().kinetics() != null
+                    && reaction.get().kinetics().solver() == com.chemical.reaction.Reaction.Solver.ODE)
+                migrated++;
+        }
+        check("8 sample legacy reactions migrated to solver=ode (" + migrated + "/8)", migrated == 8);
+
+        var vessel = new SimpleChemicalContainer(4000);
+        vessel.setTemperature(30);
+        vessel.insert("hydrochloric_acid", 3.65);
+        vessel.insert("sodium_hydroxide", 4.0);
+        var host = new StubHost(vessel, Set.of("REACTOR", "MIXES"));
+        var engine = engine(host);
+        for (int i = 0; i < 20; i++) engine.tick();
+        check("neutralisation reports ODE rates",
+                !engine.getLastOdeRatesMolPerTick().isEmpty());
+        check("neutralisation dT/dt is finite", Double.isFinite(engine.getLastOdeDtPerTickK()));
+        boolean finite = true;
+        for (double rate : engine.getLastOdeRatesMolPerTick().values())
+            if (!Double.isFinite(rate)) finite = false;
+        for (double mass : vessel.getContents().values())
+            if (!Double.isFinite(mass)) finite = false;
+        check("ODE network stays finite (mass, temperature, rates)",
+                finite && Double.isFinite(vessel.getTemperature()));
+    }
+
     /** 阶段 P0：extent/优先级/状态机/持久化/乌洛托品数据。 */
     private static void genericEngineP0()
     {
@@ -1479,7 +1515,7 @@ public final class ChemistrySelfTest
         c4.setPurity("sulfuric_acid", 0.95);
         hyEngine.tick();
         check("ester acid hydrolysis matches", "ester_hydrolysis_acid".equals(hyEngine.getActiveReaction()));
-        for (int i = 0; i < 750; i++) hyEngine.tick();
+        for (int i = 0; i < 700; i++) hyEngine.tick();
         check("hydrolysis gave ethanol and acetic acid",
                 c4.getMass("ethanol") > 30 && c4.getMass("acetic_acid") > 40);
     }
@@ -1821,7 +1857,8 @@ public final class ChemistrySelfTest
         check("fuming nitric acid reaction matches", "fuming_nitric_acid".equals(engine.getActiveReaction()));
         for (int i = 0; i < 450; i++) engine.tick();
         check("produced nitric acid at ~98 % purity ("
-                        + String.format("%.2f", c.getPurity("nitric_acid")) + ")",
+                        + String.format("%.2f", c.getPurity("nitric_acid")) + ", "
+                        + String.format("%.1f", c.getMass("nitric_acid")) + " g)",
                 c.getMass("nitric_acid") > 50 && c.getPurity("nitric_acid") > 0.95);
 
         // fat + lye -> glycerin + soap (needs heat + stirring)

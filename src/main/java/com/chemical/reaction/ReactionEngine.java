@@ -73,6 +73,18 @@ public class ReactionEngine
         {
             return 0.0;
         }
+
+        /** Dropping-funnel reservoir, or null when no funnel is mounted. */
+        default IChemicalContainer dosingSource()
+        {
+            return null;
+        }
+
+        /** Dropping-funnel rate in mL per game tick. */
+        default double doseMlPerTick()
+        {
+            return 0.0;
+        }
     }
 
     private final Host host;
@@ -85,6 +97,9 @@ public class ReactionEngine
     private String lastReactionId;
     /** Initial limiting-reactant moles for the ODE conversion diagnostic. */
     private double odeLimitingInitial;
+    /** Last ODE network result (rates for the panel). */
+    private OdeReactionAdapter.OdeResult lastOde;
+    private boolean odeActive;
     /** Ticks this reaction instance has been running (state machine / over-reaction). */
     private int elapsed;
     /** Current phase for the status screen: cold / warm / optimal / over / side:<type> / "". */
@@ -148,24 +163,36 @@ public class ReactionEngine
         }
         if (OdeReactionAdapter.supports(reaction))
         {
-            activeReaction = reaction.id();
-            lastReactionId = reaction.id();
+            java.util.List<Reaction> odeReactions = eligibleOdeReactions(container);
+            if (odeReactions.isEmpty()) odeReactions = java.util.List.of(reaction);
+            Reaction primary = OdeReactionAdapter.supports(reaction) ? reaction : odeReactions.get(0);
+            activeReaction = primary.id();
+            lastReactionId = primary.id();
+            odeActive = true;
             double[] reference = {odeLimitingInitial};
-            double conversion = OdeReactionAdapter.step(container, reaction,
-                    host.heaterPowerWatts(), host.coolantTemperatureK(),
-                    host.coolantFlowLPerS(), reference);
+            lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
+                    host.heaterPowerWatts(), host.coolantTemperatureK(), host.coolantFlowLPerS(),
+                    host.dosingSource(), host.doseMlPerTick(), reference);
             odeLimitingInitial = reference[0];
+            if (lastOde == null)
+            {
+                odeActive = false;
+                return Optional.empty();
+            }
             totalDuration = 100;
-            progress = (int) Math.round(Math.max(0.0, conversion) * 100);
-            phase = conversion >= 0.999 ? "finished" : "ode";
-            if (conversion >= 0.999)
+            progress = (int) Math.round(Math.max(0.0, lastOde.conversion()) * 100);
+            phase = lastOde.conversion() >= 0.999 ? "finished" : "ode";
+            if (lastOde.conversion() >= 0.999)
             {
                 odeLimitingInitial = 0;
+                odeActive = false;
                 reset();
-                return Optional.of(reaction);
+                return Optional.of(primary);
             }
             return Optional.empty();
         }
+        odeActive = false;
+        lastOde = null;
         if (cooldown > 0 && reaction.id().equals(cooldownId))
         {
             cooldown--;
@@ -1136,7 +1163,73 @@ public class ReactionEngine
         return true;
     }
 
-    /** Persists the state machine so serial reactions survive a chunk unload / restart. */
+    /** All ODE reactions that pass the environment gates and have every reactant present. */
+    private java.util.List<Reaction> eligibleOdeReactions(IChemicalContainer container)
+    {
+        java.util.List<Reaction> result = new java.util.ArrayList<>();
+        String passivatingAcid = com.chemical.chemistry.PassivationRegistry
+                .passivatingAcid(container, container.getTemperature());
+        for (Reaction r : ReactionRegistry.all())
+        {
+            if (!OdeReactionAdapter.supports(r)) continue;
+            if (!r.vesselFlags().isEmpty() && !r.vesselFlags().stream().allMatch(host::supports)) continue;
+            double temperature = container.getTemperature();
+            if (temperature < r.minTemperature() || temperature > r.maxTemperature()) continue;
+            if (r.requiresHeat() && !host.isHeated()) continue;
+            if (r.requiresStir() && !host.isStirring()) continue;
+            if (r.requiresSealed() && !container.isSealed()) continue;
+            if (r.conditions() != null)
+            {
+                var cond = r.conditions();
+                if (cond.minPh() > 0 || cond.maxPh() < 14)
+                {
+                    var ph = com.chemical.chemistry.PhCalculator.estimate(container);
+                    if (ph.isEmpty() || ph.getAsDouble() < cond.minPh() || ph.getAsDouble() > cond.maxPh())
+                        continue;
+                }
+                if (cond.minPressureKpa() > 0)
+                {
+                    double pressure = com.chemical.chemistry.PressureModel.pressureKpa(container);
+                    if (pressure < cond.minPressureKpa() || pressure > cond.maxPressureKpa()) continue;
+                }
+            }
+            if (passivatingAcid != null && consumesAcid(r, passivatingAcid)) continue;
+            boolean present = true;
+            for (Reaction.Amount input : r.inputs())
+            {
+                if (container.getMass(input.id()) <= 1e-12) present = false;
+                double purity = container.getPurity(input.id());
+                if (input.purity() > 0 && purity + 1e-6 < input.purity()) present = false;
+                if (purity > input.maxPurity() + 1e-6) present = false;
+            }
+            for (Reaction.Amount catalyst : r.catalysts())
+                if (!hasInput(container, catalyst)) present = false;
+            if (present) result.add(r);
+        }
+        return result;
+    }
+
+    public boolean isOdeActive()
+    {
+        return odeActive;
+    }
+
+    public double getLastOdeDtPerTickK()
+    {
+        return lastOde == null ? 0 : lastOde.dtPerTickK();
+    }
+
+    public String getLastOdePrimaryId()
+    {
+        return lastOde == null ? "" : lastOde.primaryId();
+    }
+
+    public java.util.Map<String, Double> getLastOdeRatesMolPerTick()
+    {
+        return lastOde == null ? java.util.Map.of() : lastOde.ratesMolPerTick();
+    }
+
+    /** Phase for the status screen. */
     public net.minecraft.nbt.CompoundTag save()
     {
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();

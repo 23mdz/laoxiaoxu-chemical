@@ -176,11 +176,29 @@ public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode
     public InteractionResult configure(Level level, BlockPos pos, Player player, InteractionHand hand)
     {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        player.displayClientMessage(Component.literal(String.format(
-                "cooling jacket: %.0f mL coolant at %.1f C (vessel side: %.1f C)",
-                coolant.getMass("water"), coolant.getTemperature(),
-                coolant.getTemperature())), false);
+        level.sendBlockUpdated(pos, getBlockState(), getBlockState(), 3);
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+            net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
+                    new net.minecraft.world.SimpleMenuProvider(
+                            (id, inv, p) -> new com.chemical.menu.StatusMenu(id, inv, pos),
+                            Component.translatable("chemical.status.title")),
+                    buf -> buf.writeBlockPos(pos));
         return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public CompoundTag getUpdateTag()
+    {
+        CompoundTag tag = super.getUpdateTag();
+        tag.put("coolant", coolant.serializeNBT());
+        tag.putDouble("flow", coolantFlowLPerS);
+        return tag;
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket()
+    {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 
     // -------------------------------------------------------------- persist ----
@@ -190,6 +208,7 @@ public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode
     {
         super.load(tag);
         if (tag.contains("coolant")) coolant.deserializeNBT(tag.getCompound("coolant"));
+        if (tag.contains("flow")) coolantFlowLPerS = tag.getDouble("flow");
     }
 
     @Override

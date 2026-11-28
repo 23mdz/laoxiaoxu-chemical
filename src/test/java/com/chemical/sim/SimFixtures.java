@@ -50,7 +50,7 @@ final class SimFixtures
     static ChemSolver solver(ReactionNetwork network, double maxSubStep)
     {
         return new ChemSolver(network, new Rk4Solver(network.speciesCount(),
-                network.reactionCount(), maxSubStep, 2000));
+                network.reactionCount()));
     }
 
     static double arrheniusPreFactor(double kAt298, double ea)

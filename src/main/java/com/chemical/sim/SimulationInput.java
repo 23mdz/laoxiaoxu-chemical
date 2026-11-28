@@ -16,11 +16,14 @@ public final class SimulationInput
     private double coolantHeatCapacityJPerKgK = 4180.0;
     private double heatExchangerUAWPerK;
     private final double[] injectionMolPerS;
+    private final double[] injectionTemperatureK;
 
     public SimulationInput(int speciesCount)
     {
         if (speciesCount < 1) throw new IllegalArgumentException("species count");
         this.injectionMolPerS = new double[speciesCount];
+        this.injectionTemperatureK = new double[speciesCount];
+        java.util.Arrays.fill(this.injectionTemperatureK, 293.15);
     }
 
     public void clear()
@@ -34,6 +37,7 @@ public final class SimulationInput
         coolantHeatCapacityJPerKgK = 4180.0;
         heatExchangerUAWPerK = 0;
         java.util.Arrays.fill(injectionMolPerS, 0.0);
+        java.util.Arrays.fill(injectionTemperatureK, 293.15);
     }
 
     public double heaterPowerW()
@@ -124,6 +128,17 @@ public final class SimulationInput
     public void setInjection(int species, double molPerSecond)
     {
         injectionMolPerS[species] = molPerSecond;
+    }
+
+    public void setInjection(int species, double molPerSecond, double temperatureK)
+    {
+        injectionMolPerS[species] = molPerSecond;
+        injectionTemperatureK[species] = temperatureK;
+    }
+
+    public double[] injectionTemperatureK()
+    {
+        return injectionTemperatureK;
     }
 
     /** Heat removed by the coolant at the reactor temperature (W). */

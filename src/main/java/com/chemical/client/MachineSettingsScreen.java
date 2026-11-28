@@ -22,16 +22,18 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
 
     private double temperature = 250.0;
     private int rpm = 0;
+    private int powerWatts = 0;
     private boolean stirringMachine;
 
     private ValueSlider temperatureSlider;
     private ValueSlider rpmSlider;
+    private ValueSlider powerSlider;
 
     public MachineSettingsScreen(MachineSettingsMenu menu, Inventory inventory, Component title)
     {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 120;
+        imageHeight = 150;
         inventoryLabelY = 200; // hidden
     }
 
@@ -44,6 +46,7 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
         {
             temperature = machine.getTargetTemperature();
             rpm = machine.getRpm();
+            powerWatts = machine.getPowerWatts();
             stirringMachine = machine.getRpm() > 0
                     || minecraft.level.getBlockState(menu.blockPos).getBlock()
                     instanceof com.chemical.block.MagneticStirrerBlock;
@@ -71,6 +74,11 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
                     value -> rpm = (int) Math.round(value));
             addRenderableWidget(rpmSlider);
         }
+
+        powerSlider = new ValueSlider(leftPos + 8, topPos + 92, 160, 20, 0, 2000, 50,
+                powerWatts, "chemical.machine.power",
+                value -> powerWatts = (int) Math.round(value));
+        addRenderableWidget(powerSlider);
     }
 
     @Override
@@ -96,7 +104,7 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
 
     private void send()
     {
-        ChemicalNetwork.sendMachineSettings(menu.blockPos, temperature, rpm);
+        ChemicalNetwork.sendMachineSettings(menu.blockPos, temperature, rpm, powerWatts);
     }
 
     @Override

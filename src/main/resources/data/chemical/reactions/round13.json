@@ -161,7 +161,17 @@
           "grams": 32.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.001,
+        "activation_energy_kj_per_mol": 75,
+        "orders": {
+          "hydrogen_peroxide": 1
+        },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -98.0
     },
     {
       "id": "ammonium_nitrate_decomposition",

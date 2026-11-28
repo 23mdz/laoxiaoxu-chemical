@@ -32,7 +32,18 @@
           "purity": 0.95
         }
       ],
-      "exotherm": 15
+      "exotherm": 15,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.05,
+        "activation_energy_kj_per_mol": 30,
+        "orders": {
+          "copper": 1,
+          "silver_nitrate": 1
+        },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -150.0
     },
     {
       "id": "aluminium_copper_sulfate",

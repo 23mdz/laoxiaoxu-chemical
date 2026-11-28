@@ -479,5 +479,21 @@
   "block.chemical.cooling_jacket": "Cooling Jacket",
   "item.chemical.cooling_jacket": "Cooling Jacket",
   "item.chemical.config_wand": "Config Wand",
-  "chemical.msg.funnel_charged": "Dropping funnel charged: %.1f mL (dose %.1f mL/tick)"
+  "chemical.msg.funnel_charged": "Dropping funnel charged: %.1f mL (dose %.1f mL/tick)",
+  "chemical.machine.power": "Power %s W",
+  "chemical.reactor.dtdt": "dT/dt %s K/tick",
+  "chemical.reactor.rates": "Reaction rates",
+  "chemical.reactor.dose": "Dose %s mL/tick",
+  "chemical.reactor.funnel": "Funnel %s mL",
+  "chemical.reactor.coolant": "Coolant %s C  %s L/s",
+  "chemical.status.title": "Apparatus Status",
+  "chemical.status.jacket": "Cooling Jacket",
+  "chemical.status.pump": "Pump",
+  "chemical.status.coolant": "Coolant %s C  %s / %s mL",
+  "chemical.status.flow": "Flow %s L/s",
+  "chemical.status.interfaces": "Ports: TUBE x6",
+  "chemical.status.tank": "Tank %s / %s mL",
+  "chemical.status.rpm": "Speed %s RPM",
+  "chemical.status.budget": "Flow budget %s mL/tick",
+  "chemical.status.unavailable": "No instrument status available"
 }

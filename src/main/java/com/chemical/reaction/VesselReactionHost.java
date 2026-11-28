@@ -91,6 +91,18 @@ public final class VesselReactionHost implements ReactionEngine.Host
     }
 
     @Override
+    public IChemicalContainer dosingSource()
+    {
+        return vessel.hasDosingFunnel() ? vessel.getDosingBuffer() : null;
+    }
+
+    @Override
+    public double doseMlPerTick()
+    {
+        return vessel.getDoseMlPerTick();
+    }
+
+    @Override
     public double heaterPowerWatts()
     {
         Level level = getLevel();

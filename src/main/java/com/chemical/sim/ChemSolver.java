@@ -20,8 +20,7 @@ public final class ChemSolver
     /** RK4, 20 ms internal sub-steps, at most 1000 sub-steps per call. */
     public static ChemSolver defaultFor(ReactionNetwork network)
     {
-        return new ChemSolver(network,
-                new Rk4Solver(network.speciesCount(), network.reactionCount(), 0.02, 1000));
+        return new ChemSolver(network, new Rk4Solver(network.speciesCount(), network.reactionCount()));
     }
 
     public ReactionNetwork network()

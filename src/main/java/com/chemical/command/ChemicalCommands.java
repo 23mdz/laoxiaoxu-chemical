@@ -30,10 +30,12 @@ public final class ChemicalCommands
                 .then(Commands.literal("dump")
                         .then(Commands.literal("substance")
                                 .then(Commands.argument("id", StringArgumentType.word())
-                                        .executes(ctx -> dumpSubstance(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
+                                        .executes(ctx -> dumpSubstance(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id")))))
                         .then(Commands.literal("reaction")
                                 .then(Commands.argument("id", StringArgumentType.word())
-                                        .executes(ctx -> dumpReaction(ctx.getSource(), StringArgumentType.getString(ctx, "id"))))))
+                                        .executes(ctx -> dumpReaction(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"))))))
                 .then(Commands.literal("audit")
                         .then(Commands.literal("content").executes(ctx -> auditContent(ctx.getSource()))))
                 .then(Commands.literal("give")
@@ -41,20 +43,9 @@ public final class ChemicalCommands
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> giveApparatus(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"))))))
-                .then(Commands.literal("machine")
-                        .then(Commands.literal("power")
-                                .then(Commands.argument("watts",
-                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 2000))
-                                        .executes(ctx -> setMachinePower(ctx.getSource(),
-                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "watts"))))))
                 .then(Commands.literal("vessel")
                         .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
-                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource())))
-                        .then(Commands.literal("dose")
-                                .then(Commands.argument("ml_per_tick",
-                                                com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 50))
-                                        .executes(ctx -> vesselDose(ctx.getSource(),
-                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "ml_per_tick"))))))
+                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource()))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
@@ -134,37 +125,7 @@ public final class ChemicalCommands
         return 1;
     }
 
-    private static int setMachinePower(CommandSourceStack source, int watts)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException
-    {
-        var hit = source.getPlayerOrException().pick(6.0, 0.0f, false);
-        var pos = net.minecraft.core.BlockPos.containing(hit.getLocation());
-        if (!(source.getLevel().getBlockEntity(pos)
-                instanceof com.chemical.blockentity.MachineSettingsBlockEntity machine))
-        {
-            source.sendFailure(Component.literal("look at a machine"));
-            return 0;
-        }
-        machine.setPowerWatts(watts);
-        source.sendSuccess(() -> Component.literal("heater power set to " + watts + " W"), true);
-        return 1;
-    }
 
-    private static int vesselDose(CommandSourceStack source, double mlPerTick)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException
-    {
-        VesselBlockEntity vessel = lookedAtVessel(source);
-        if (vessel == null)
-        {
-            source.sendFailure(Component.literal("look at a vessel"));
-            return 0;
-        }
-        vessel.setDoseMlPerTick(mlPerTick);
-        source.sendSuccess(() -> Component.literal(String.format(
-                "dropping funnel dose: %.1f mL/tick (reservoir %.0f mL)", mlPerTick,
-                vessel.getDosingBuffer().getTotalVolume())), true);
-        return 1;
-    }
 
     private static int vesselExport(CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException

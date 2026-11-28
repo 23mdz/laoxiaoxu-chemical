@@ -83,6 +83,13 @@ public final class Derivatives
             heat += -dh[j] * extent;
         }
 
+        // sensible heat carried by the injected reagent (dropping funnel)
+        double[] injectT = input.injectionTemperatureK();
+        for (int i = 0; i < species; i++)
+        {
+            if (injection[i] == 0) continue;
+            heat += injection[i] * network.molarHeatCapacity(i) * (injectT[i] - temperatureK);
+        }
         coolantPowerW = input.coolingPower(temperatureK);
         ambientPowerW = input.heatLossWPerK() * (temperatureK - input.ambientTemperatureK());
         reactionPowerW = heat;

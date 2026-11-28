@@ -100,6 +100,10 @@ public class ChemicalMod
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                     com.chemical.menu.ReactorMenu::fromBuffer));
 
+    ChemicalRegistries.STATUS_MENU = ChemicalRegistries.MENUS.register("status",
+            () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                    com.chemical.menu.StatusMenu::fromBuffer));
+
     ChemicalRegistries.FORMULA_MENU = ChemicalRegistries.MENUS.register("formula",
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(com.chemical.menu.FormulaMenu::fromBuffer));
 
@@ -185,6 +189,9 @@ public class ChemicalMod
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.REACTOR_MENU.get(),
                     com.chemical.client.ReactorScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.STATUS_MENU.get(),
+                    com.chemical.client.StatusScreen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);

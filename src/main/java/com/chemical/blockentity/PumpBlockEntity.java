@@ -27,7 +27,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * from the vessel it faces and pushes them through the pipe network into any
  * INSERT-mode pump on the same network.
  */
-public class PumpBlockEntity extends BlockEntity implements NetworkNode
+public class PumpBlockEntity extends BlockEntity implements NetworkNode,
+        com.chemical.apparatus.IApparatusConfigurable
 {
     /** Default pump speed when no machine below sets one. */
     public static final int DEFAULT_RPM = 300;
@@ -142,6 +143,38 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
             moved += taken - leftover;
         }
         return moved;
+    }
+
+    @Override
+    public net.minecraft.world.InteractionResult configure(net.minecraft.world.level.Level level,
+                                                          BlockPos pos,
+                                                          net.minecraft.world.entity.player.Player player,
+                                                          net.minecraft.world.InteractionHand hand)
+    {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        level.sendBlockUpdated(pos, getBlockState(), getBlockState(), 3);
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+            net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
+                    new net.minecraft.world.SimpleMenuProvider(
+                            (id, inv, p) -> new com.chemical.menu.StatusMenu(id, inv, pos),
+                            net.minecraft.network.chat.Component.translatable("chemical.status.title")),
+                    buf -> buf.writeBlockPos(pos));
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
+
+    @Override
+    public CompoundTag getUpdateTag()
+    {
+        CompoundTag tag = super.getUpdateTag();
+        tag.put("tank", tank.serializeNBT());
+        tag.putInt("speed_rpm", speedRpm);
+        return tag;
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket()
+    {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 
     // ------------------------------------------------------- network node ----
