@@ -89,6 +89,26 @@ public class MachineSettingsBlockEntity extends BlockEntity
 
     // -------------------------------------------------------------- helper ----
 
+    /**
+     * Returns the settings of the machine at {@code pos}, creating the block
+     * entity if the block was placed by an older version (plain block, no BE).
+     * Server side only.
+     */
+    public static Optional<MachineSettingsBlockEntity> ensure(Level level, BlockPos pos)
+    {
+        if (level == null || level.isClientSide) return Optional.empty();
+        if (level.getBlockEntity(pos) instanceof MachineSettingsBlockEntity machine)
+            return Optional.of(machine);
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof com.chemical.block.HeatingMantleBlock)
+                && !(state.getBlock() instanceof com.chemical.block.MagneticStirrerBlock))
+            return Optional.empty();
+        BlockEntity created = new MachineSettingsBlockEntity(pos, state);
+        level.setBlockEntity(created);
+        level.sendBlockUpdated(pos, state, state, 3);
+        return Optional.of((MachineSettingsBlockEntity) created);
+    }
+
     /** Settings of the machine below a vessel, if any. */
     public static Optional<MachineSettingsBlockEntity> below(Level level, BlockPos vesselPos)
     {

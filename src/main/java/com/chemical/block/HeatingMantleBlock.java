@@ -58,8 +58,14 @@ public class HeatingMantleBlock extends BaseEntityBlock
     {
         if (!shouldOpen(player.getItemInHand(hand)))
             return InteractionResult.PASS;
+        if (!level.isClientSide)
+            {
+            com.chemical.blockentity.MachineSettingsBlockEntity.ensure(level, pos);
+        }
         if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
         {
+            var machine = com.chemical.blockentity.MachineSettingsBlockEntity.ensure(level, pos);
+            if (machine.isEmpty()) return InteractionResult.PASS;
             net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer,
                     new net.minecraft.world.SimpleMenuProvider(
                             (id, inv, p) -> new com.chemical.menu.MachineSettingsMenu(id, inv, pos),

@@ -115,6 +115,14 @@ public class PipeBlock extends Block
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moving)
     {
         if (level.isClientSide) return;
+        refreshConnections(level, pos);
+    }
+
+    /** Recomputes all six arms of the pipe at {@code pos}. */
+    public static void refreshConnections(Level level, BlockPos pos)
+    {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PipeBlock)) return;
         BlockState updated = connectedState(level, pos, state);
         if (updated != state) level.setBlock(pos, updated, 3);
     }

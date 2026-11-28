@@ -113,6 +113,7 @@ public final class ContainerSelfTest
             ChemicalMod.LOGGER.info("=== self-test done, {} failure(s) ===", FAILURES);
             ChemistrySelfTest.run();
             WorkflowSelfTest.run();
+            WorldIntegrationSelfTest.run(server.overworld());
             server.halt(false);
         }
     }

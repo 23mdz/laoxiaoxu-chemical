@@ -177,25 +177,44 @@ public class VesselBlockEntity extends BlockEntity
     /** Target temperature: machine setting below, alcohol lamp, or ambient. */
     private double heatTarget()
     {
-        if (level != null)
-        {
-            var machine = com.chemical.blockentity.MachineSettingsBlockEntity
-                    .below(level, worldPosition);
-            if (machine.isPresent() && machine.get().isHeating())
-                return machine.get().getTargetTemperature();
-        }
+        if (isHeatedByMachine())
+            return machineTarget();
         return hasHeatSource() ? HEATING_TEMPERATURE : ROOM_TEMPERATURE;
+    }
+
+    /** True when a heating mantle / stirring hotplate below is set to heat. */
+    public boolean isHeatedByMachine()
+    {
+        if (level == null) return false;
+        var belowState = level.getBlockState(worldPosition.below());
+        boolean mantle = belowState.getBlock() instanceof com.chemical.block.HeatingMantleBlock;
+        boolean stirrer = belowState.getBlock() instanceof com.chemical.block.MagneticStirrerBlock;
+        if (!mantle && !stirrer) return false;
+        // machines placed by older versions have no BE yet: legacy default heats
+        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition)
+                .map(com.chemical.blockentity.MachineSettingsBlockEntity::isHeating)
+                .orElse(true);
+    }
+
+    private double machineTarget()
+    {
+        var machine = level == null ? java.util.Optional.<com.chemical.blockentity.MachineSettingsBlockEntity>empty()
+                : com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition);
+        if (machine.isPresent()) return machine.get().getTargetTemperature();
+        return level != null && level.getBlockState(worldPosition.below()).getBlock()
+                instanceof com.chemical.block.MagneticStirrerBlock ? 120.0 : HEATING_TEMPERATURE;
     }
 
     /** Stirring speed from the magnetic hotplate below, in RPM (0 = idle). */
     public int getStirRpm()
     {
         if (level == null) return 0;
-        var machine = com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition);
-        if (machine.isEmpty()) return 0;
         if (!(level.getBlockState(worldPosition.below()).getBlock()
                 instanceof com.chemical.block.MagneticStirrerBlock)) return 0;
-        return machine.get().getRpm();
+        // legacy machine without a BE keeps stirring at the old default speed
+        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition)
+                .map(com.chemical.blockentity.MachineSettingsBlockEntity::getRpm)
+                .orElse(300);
     }
 
     /** True when the machine below actually stirs. */
@@ -208,11 +227,7 @@ public class VesselBlockEntity extends BlockEntity
     private boolean hasHeatSource()
     {
         if (level == null) return false;
-        if (level.getBlockState(worldPosition.below()).getBlock() instanceof com.chemical.block.HeatingMantleBlock)
-        {
-            var machine = com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition);
-            return machine.isEmpty() || machine.get().isHeating();
-        }
+        if (isHeatedByMachine()) return true;
         if (level.getBlockEntity(worldPosition.below()) instanceof VesselBlockEntity below)
             return below.isAlcoholLamp() && below.lampLit && below.hasFuel();
         return lampLit;
