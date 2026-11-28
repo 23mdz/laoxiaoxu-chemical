@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.21.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.22.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -513,6 +513,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `debug reactor` | 所视容器进度/附件/pH/压力 | 玩家 |
 | `debug network` | 所视方块所在网络的节点/边/角色/密封态/tick 开销 | 玩家 |
 | `audit content` | 引用完整性报告（缺失物质/端口） | 玩家 |
+| `vessel export` / `vessel clear` | 导出/清除容器里已删除定义的物质 | 玩家 |
 | `reload` | 热重载数据表（器材除外），并重新应用内容包清单 | 等级 2 |
 
 ---
@@ -586,9 +587,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**286 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**291 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 42 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3）：
+**本架构新增的 47 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -684,7 +685,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 收集气体 | 密封/排水集气 | 未密封→泄漏 | 面板压力 |
 | 装置网络 | 容器/泵 + 管道 | 口径不匹配→接不上 | `debug network` |
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
-| 内容包删除 | `content_pack.json` | 引用缺失→占位 | `audit content` |
+| 内容包删除 | `content_pack.json`（含数据包） | 引用缺失→占位；面板警告 | `audit content` / `vessel export|clear` |
 | 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
 | 管道流体 | 管道 BE 缓冲 + 网络流动 | 无流体→不活跃；接收容器满→溢出告警 | `debug network` 看 buffer |
 | 自定义节点行为 | 注册 `NetworkNodeBehavior` + 器材 `behaviors` | 未注册→行为被忽略（日志可查） | `/chemistry dump substance` 不适用；看日志 |
@@ -729,6 +730,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 2b 管道流体 | `blockentity/PipeBlockEntity`、`TopologyScanner`(节点化)、`ApparatusNetwork.flow`、`DistillationNode`(管道沉积) | `PipeBlock`(BE)、`ChemicalRegistries`/`ChemicalMod`(pipe BE 类型)、`FluidTransport`(+transferLiquid)、`NetworkSelfTest` |
 | 2a 流体原语 | `chemistry/FluidTransport` | `NetworkSelfTest`（+5 检查） |
 | 1a 运行时器材 | `apparatus/ApparatusBehaviors`, `block/GenericApparatusBlock`, `item/GenericApparatusItem` | `ApparatusType.behaviors`, `ApparatusRegistry.reload`, `ChemicalRegistries`, `VesselBlockEntity`, `ChemicalMod`, `ChemicalCommands`, `ReferenceValidator`, `ReactorScreen`, `gen_block_models.py`, `data_gen.py` |
+| 4 内容包补全 | `content/ContentPackManifest`（schema_version/merge）、`ContentPackLoader`（多来源合并）、`VesselBlockEntity`（missing 标记/清除）、`ChemicalCommands`（vessel export/clear）、`ChemicalMod`（启动校验日志）、`ReactorScreen` |
 | 4 内容包 | `content/`：ContentPackManifest, ContentPackLoader, ReferenceValidator；`chemistry/MissingReferences` | `SubstanceManager`, `ReactionRegistry`, `ApparatusRegistry`, `ChemicalMod`, `ChemicalCommands`, `ReactorScreen`, `SCHEMA.md` |
 
 **验证命令**：`gradlew build`、`tools\verify.ps1`、`/chemistry debug network`、`/chemistry audit content`。
@@ -797,4 +799,16 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 - **第三方扩展**：注册行为/操作需要 Java（模组或插件），但**使用**完全由 JSON 的 `behaviors`/`op`
   决定；未知行为被忽略并记录，不影响设备运行。
 - 自测（+3）：运行时器材声明自定义行为并在网络 tick 中执行、自定义 op 在注册表中可查。
+
+### 21.5 内容包与引用完整性补全（1.22.0，阶段 4）
+
+- **清单格式**：`content_pack.json` 增加 `schema_version`（缺省 1）。`schema_version` 大于
+  `ContentPackManifest.CURRENT_SCHEMA` 的清单被**拒绝并告警**，为未来迁移留口；多个清单
+  （每个已加载模组的 `data/chemical/content_pack.json` + config）按顺序**合并**（id 并集）。
+- **启动校验**：`ChemicalMod` 在加载/内容包应用后运行 `ReferenceValidator.validate()`，
+  输出 `Content reference check: ok` 或逐条 `WARN`；`/chemistry audit content` 为手动版。
+- **被删内容的迁移路径**：容器新增 `missingContentIds()/hasMissingContent()/clearMissingContent()`；
+  面板显示 `content deleted` 警告；`/chemistry vessel export` 把容器状态（含温度/密封/内容 JSON）
+  输出到聊天与服务端日志，`/chemistry vessel clear` 删除已无定义的物质。旧存档照常加载与 tick。
+- 自测（+5）：清单 schema 校验、清单合并、缺失内容检测、清除、reload 恢复被删物质。
 

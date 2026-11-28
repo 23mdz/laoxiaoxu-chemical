@@ -134,12 +134,14 @@
 ## 6. 内容包清单 `config/chemical/content_pack.json`
 
 ```json
-{"disabled": ["water", "some_reaction"], "removed": ["some_apparatus"]}
+{"schema_version": 1, "disabled": ["water", "some_reaction"], "removed": ["some_apparatus"]}
 ```
 
 内置 → 数据包 → config 依序加载，该清单最后应用，可删除/禁用一个内置 id（三种注册表都会尝试移除）。
+`schema_version` 缺省 1，超过当前版本的清单被拒绝；清单可来自各模组数据包与 config，按顺序合并。
 被删物质在容器中仍保留 id+质量，查找回退为占位并记录到 `MissingReferences`；
-`/chemistry audit content` 报告引用缺失，`/chemistry reload` 后重新应用清单。
+`/chemistry audit content` 报告引用缺失，启动时也会自动校验并写日志；
+`/chemistry vessel export|clear` 可导出或清除容器中已删除定义的物质；`/chemistry reload` 后重新应用清单。
 
 
 ## 7. 流体原语（1.19.1）
