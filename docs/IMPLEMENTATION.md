@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.22.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.23.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -268,7 +268,7 @@ pressureBoostKpa`；`fromNbt` 读取，缺字段给默认。`sealLeaking` 是瞬
 | `duration_ticks` | int | — | [待确认] | ≥0 | 固定时长（无 kinetics） |
 | `exotherm` | number | — | 0 | °C | 旧式温升（无焓时回退） |
 | `enthalpy_kj_per_mol` | number | — | 0 | 负=放热 | 每摩尔反应焓 |
-| `kinetics` | object | — | null | 见 §7.4 | 动力学 |
+| `kinetics` | object | — | null | 见 §7.4；含 `orders`（浓度指数）与 `catalyst_loss`（失活比例） | 动力学 |
 | `ph_range` | number[2] | — | null | 0..14 | pH 门控 |
 | `pressure_range_kpa` | number[2] | — | null | ≥0 | 压力门控 |
 | `selectivity` | number | — | 1.0 | 0..1 | 主产物收率 |
@@ -587,9 +587,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**291 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**295 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 47 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5）：
+**本架构新增的 51 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 4）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -686,6 +686,8 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 装置网络 | 容器/泵 + 管道 | 口径不匹配→接不上 | `debug network` |
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
 | 内容包删除 | `content_pack.json`（含数据包） | 引用缺失→占位；面板警告 | `audit content` / `vessel export|clear` |
+| 浓度动力学 | 反应声明 `kinetics.orders` | 稀溶液更慢 | `dump reaction <id>` |
+| 热传导 | 相邻容器 | 温差→热流 | 面板温度 |
 | 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
 | 管道流体 | 管道 BE 缓冲 + 网络流动 | 无流体→不活跃；接收容器满→溢出告警 | `debug network` 看 buffer |
 | 自定义节点行为 | 注册 `NetworkNodeBehavior` + 器材 `behaviors` | 未注册→行为被忽略（日志可查） | `/chemistry dump substance` 不适用；看日志 |
@@ -811,4 +813,16 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
   面板显示 `content deleted` 警告；`/chemistry vessel export` 把容器状态（含温度/密封/内容 JSON）
   输出到聊天与服务端日志，`/chemistry vessel clear` 删除已无定义的物质。旧存档照常加载与 tick。
 - 自测（+5）：清单 schema 校验、清单合并、缺失内容检测、清除、reload 恢复被删物质。
+
+### 21.6 求解器深度（1.23.0，阶段 5a）
+
+- **浓度依赖速率**：`Reaction.Kinetics.orders`（`{"substance": 指数}`，缺省空）。非空时
+  `rate = k(T) × Π(c_i ^ order_i)`，`c_i` 为 mol/L（`KineticSolver.concentrationFactor`）。
+  未声明 `orders` 的反应完全保持旧行为（零回归）。引擎每 tick 传入容器计算。
+- **催化剂失活**：`kinetics.catalyst_loss`（0..1，缺省 0）。每次执行后按该比例消耗每种催化剂
+  （`extract(catalyst.grams × loss)`），可在面板/`dump` 观察剩余量。
+- **相邻容器热传导**：每 5 tick，向“热容加权平均温度”交换热量（10%/次，成对只处理一次，
+  不产生热）。环境冷却仍独立生效。
+- 自测（+4）：稀/浓速率差异、催化剂失活、冷热相邻容器、热量不凭空增加。
+- **阶段 5 未完成**：多步串联反应（`steps`）、非水溶剂 pH（`SolventSystem`）、冷凝管冷却水流量。
 
