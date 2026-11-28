@@ -88,6 +88,7 @@
 | `selectivity` | 0..1，主产物收率；`1-selectivity` 进入 `side_products` |
 | `kinetics.orders` | 物质→浓度指数，缺省空；非空时速率乘 `Π(c_i^order_i)`（mol/L） |
 | `kinetics.catalyst_loss` | 0..1，每次执行消耗的催化剂比例，缺省 0（1.23.0） |
+| `kinetics.solver` | `legacy`（缺省）或 `ode`；`ode` 走 `com.chemical.sim` 连续 ODE 内核（1.28.0） |
 | `priority` | 匹配排序权重，整数，缺省 0（大者先匹配） |
 | `thermal_window` | `{optimal_min,optimal_max,safe_min,safe_max,edge_factor}`，缺省无（旧行为） |
 | `time_behavior` | `{under_reaction_ticks,optimal_ticks,over_reaction_ticks}`，缺省无 |
@@ -171,3 +172,9 @@
 - 新物质文件：`data/chemical/substances/urotropine.json`（乌洛托品、氨水、多聚甲醛、低聚物）。
 - 新方块 `cooling_jacket`（六面 TUBE 端口，500 mL 冷却液）、新物品 `config_wand`。
 - `priority` 参与匹配：priority 降序 → 输入/催化剂数量降序 → min_temperature 降序 → max_temperature 升序 → id。
+
+## 10. ODE 内核（1.28.0）
+
+`com.chemical.sim` 为纯 Java（禁止 import `net.minecraft`）：数组化状态与化学计量矩阵、RK4 子步、
+零分配热路径、边界条件（加热功率/冷却水/滴加注入）。反应 JSON 用 `kinetics.solver: "ode"` 选择内核；
+缺省 `legacy` 保持旧的一次性结算，迁移按反应逐步进行。

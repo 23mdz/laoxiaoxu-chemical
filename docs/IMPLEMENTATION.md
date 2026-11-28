@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.27.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.28.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -595,7 +595,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**333 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**338 项检查 + 27 条流程 + 17 项渲染 + 10 项 JUnit**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
 **本架构新增的 89 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 13，同步/兼容 10）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
@@ -949,4 +949,74 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 - 夹套/冷凝器的流体端口可视化与红石温度计；
 - `excess_reactant_behavior` 完整 UI、`priority` 竞争调优、多反应并存（extent 向量）；
 - 配置手杖扩展到更多设备；`power_watts` 的机器界面滑块（P0 用命令）。
+
+---
+
+## 23. 纯 ODE 仿真内核（1.28.0）
+
+### 23.1 联网调研结论
+
+- **反应网络 = 刚性 ODE 系统**：化工/燃烧仿真把反应网络写成 `dY/dt = f(Y)`（Y 为物种浓度/摩尔数 + 温度），
+  常用隐式方法（BDF/Radau、VODE、SUNDIALS CVODE、LSODA 自适应切换 Adams/BDF）处理刚性，
+  显式 RK 只适用于非刚性或小步长。参考：SciPy `solve_ivp` 文档（RK45/RK23 显式，Radau/BDF 隐式，
+  LSODA 自动切换）[SciPy solve_ivp](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html)、
+  化学动力学刚性求解器 MACKS [Nature Sci Rep](https://www.nature.com/articles/s41598-020-78301-6)、
+  VODE 在化学动力学中的应用 [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S2666546821000677)。
+- **质量作用定律**：`r = k(T) · Π C_i^ν_i`，`k(T) = A·exp(-Ea/(R T))`；对多反应网络按化学计量矩阵
+  `ν_ji` 组装 `dn_i/dt = Σ_j ν_ji r_j V`（[Mass Action Law](https://www.sciencedirect.com/topics/chemistry/mass-action-law)）。
+- **能量平衡**：`dT/dt = ( -Σ_j ΔH_j r_j V + P_heater − P_cool − P_ambient ) / Σ n_i Cp_i`，
+  与反应网络的摩尔数方程联立求解。
+- **本实现的选择**：按本轮硬性要求实现**显式 RK4 + 子步切分 + 零分配**；刚性网络的隐式/自适应
+  （BDF/Radau/LSODA 风格）留作 P2，接口 `OdeSolver` 已预留。
+- RK4 系数采用经典 Butcher 表：`k1=f(y)`、`k2=f(y+h/2·k1)`、`k3=f(y+h/2·k2)`、`k4=f(y+h·k3)`，
+  `y += h/6(k1+2k2+2k3+k4)`；对衰减 `y'=-k y` 与解析解 `exp(-kt)` 对照误差 <1e-5（JUnit）。
+
+### 23.2 内核结构（`com.chemical.sim`，无任何 `net.minecraft` 引用）
+
+| 类 | 职责 |
+| --- | --- |
+| `Species` | 纯数据物种：id、摩尔质量、摩尔热容 |
+| `ReactionSpec` | 构建期反应描述（反应物/产物/指数/Arrhenius/焓）；仅构建期使用 `Map` |
+| `ReactionNetwork` | **编译为数组**：`double[][] stoich`（反应×物种、带符号）、`double[][] order`、`double[] A/Ea/ΔH`、`double[] molarMass/cp` |
+| `SimState` | `double[] moles` + `T`(K) + `V`(L)，直接暴露数组供积分器原地更新 |
+| `SimulationInput` | 边界条件数组化：`P_heater`、环境温度/散热、冷却水温度/流量/密度/Cp/UA、`double[] injection` |
+| `Derivatives` | 零分配 RHS：质量作用 + Arrhenius + 能量平衡 |
+| `Rk4Solver` | 预分配 `n/stage/k1..k4`，子步切分，所有阶段把负摩尔数 clamp 到 0 |
+| `ChemSolver` | 门面：网络 + 积分器，`step(state, input, dt)` |
+
+### 23.3 适配器边界
+
+- `kinetics.solver = "ode"` 的反应走内核；`ReactionEngine` 每 10 游戏 tick 调一次适配器，
+  每次积分 0.5 s（20 ms 子步），把容器克数↔摩尔、温度、压力容器体积、机器功率、夹套冷却水
+  温度/流量转换为 `SimState`/`SimulationInput`，再把新状态写回容器（保持纯度）。
+- 没有 `solver` 字段的 125 条旧反应继续走旧路径（兼容模式）；迁移它们需要为每条反应补
+  `A0/Ea/ΔH` 与 ODE 标记，属于数据迁移工作。
+- 匹配层对 ODE 反应改为“任意正浓度”，不再有“一份”门槛；转换率由适配器按极限反应物回报。
+
+### 23.4 JUnit（`./gradlew test`，不启动 Minecraft）
+
+- `Rk4AccuracyTest`：一阶衰减对解析解误差 <1e-5；子步更小更精确；负摩尔数被截断。
+- `MassActionTest`：二级反应质量守恒、浓度连续（1e-9 mol 仍反应）。
+- `EnergyBalanceTest`：绝热放热 ΔT=-ΔH·extent/C；加热功率；冷却水。
+- `BoundaryConditionsTest`：滴加注入、流量 0 不冷却、流量越大越冷。
+- `KernelPerformanceTest`：10,000 步 RK4，实测 **1.274 µs/step、0.04 bytes/step**（448 B 总计），
+  明确断言 <50 µs/step 且 <128 B/step。
+- 结果：**10/10 通过**；游戏内自测 **338 项检查 + 27 流程** 全过。
+
+### 23.5 P1 边界条件现状
+
+| 仪器 | 状态 |
+| --- | --- |
+| 加热套功率 | ✅ `power_watts` 作为 `P_heater` 进入 dT/dt；`/chemistry machine power <W>` |
+| 冷却水网络 | ⚠️ 部分：夹套进液记录流量/温度并作为冷却边界，冷却水温度随进液混合；**闭环回水/出水口、泵 RPM 直接映射流量仍待做** |
+| 滴加漏斗 | ⚠️ 内核已支持 `injectionMolPerS`（dN_in/dt），游戏侧还没有加料速率 UI/物品 |
+| 温度计红石 | ✅ 带 `thermometer` 附件的容器按 ODE 温度输出 0–15 红石信号 |
+
+### 23.6 下一步（P1 收尾 / P2）
+
+- 滴加漏斗游戏侧：附件库存 + 加料速率设置（`/chemistry vessel dose` 或界面），走 `SimulationInput.injection`；
+- 闭环冷却：夹套出水口把热水送回水箱/管道，泵 RPM→流量映射进 `SimulationInput.coolantFlowLPerS`；
+- 把 125 条旧反应的动力学数据迁移到 ODE（`solver:"ode"`）；
+- 隐式/自适应积分器（BDF/Radau/LSODA 风格）接入 `OdeSolver`，处理极刚性网络；
+- World 级乌洛托品切片自动化测试（用户已同意后续做）。
 
