@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.20.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.21.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -534,6 +534,8 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `block.GenericApparatusBlock`、`item.GenericApparatusItem`、`ChemicalRegistries.apparatusStack` | **稳定**（1.19.0 新增） | 运行时器材 |
 | `chemistry.FluidTransport` | **稳定**（1.19.1 新增） | 流体传输原语 |
 | `blockentity.PipeBlockEntity`、`NetworkNode.flowContainer` | **稳定**（1.20.0 新增） | 管道缓冲/网络流体 |
+| `apparatus.network.behavior.NetworkNodeBehavior` 及注册表 | **稳定**（1.21.0 新增） | 第三方节点行为 |
+| `reaction.ReactionOperation`、`OperationRegistry` | **稳定**（1.21.0 新增） | 第三方 op |
 | `ReactionEngine`、`KineticSolver`、各 Registry 内部方法 | **内部** | 可读，不承诺稳定 |
 | `debug/`、`client/`、`menu/` | **内部** | 测试/渲染/UI |
 
@@ -584,9 +586,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**283 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**286 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 39 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7）：
+**本架构新增的 42 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -685,6 +687,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 内容包删除 | `content_pack.json` | 引用缺失→占位 | `audit content` |
 | 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
 | 管道流体 | 管道 BE 缓冲 + 网络流动 | 无流体→不活跃；接收容器满→溢出告警 | `debug network` 看 buffer |
+| 自定义节点行为 | 注册 `NetworkNodeBehavior` + 器材 `behaviors` | 未注册→行为被忽略（日志可查） | `/chemistry dump substance` 不适用；看日志 |
 | 泵+管道 | 泵设模式，管道 ≤16 段 | 超长不连通/死端泄漏 | 管道连接状态 |
 | 压缩机 | 压缩机在容器下方，右键开 | 未密封→无增压 | 面板压力 +200 kPa |
 | 电解 | 电解槽 | — | 面板产物 |
@@ -722,6 +725,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 1 网络骨架 | `apparatus/network/`：NetworkNode, NetworkPort, NetworkEdge, ApparatusNetwork, TopologyScanner, NetworkScheduler；`debug/NetworkSelfTest` | `VesselBlockEntity`, `PumpBlockEntity`, `PipeBlock`, `VesselBlock`, `ChemicalMod`, `ChemicalCommands`, `ContainerSelfTest` |
 | 2 端口 | `apparatus/PortType`, `Port`, `SealState`, `PortRegistry` | `ApparatusType`, `ApparatusRegistry`, `NetworkPort`, `TopologyScanner`, `IChemicalContainer`, `SimpleChemicalContainer`, `VesselBlockEntity`, `ReactorScreen`, `data_gen.py` |
 | 3 蒸馏物理化 | `apparatus/network/nodes/`：NodeRole, DistillationNode, FilterNode, SeparatorNode；`NetworkVisualState` | `VesselReactionHost`, `ReactionEngine`, `VesselBlockEntity`, `ChemicalCommands` |
+| 3 行为注册 | `apparatus/network/behavior/`（`NetworkNodeBehavior`, `NetworkNodeBehaviorRegistry`, `BuiltinBehaviors`）、`reaction/ReactionOperation`, `reaction/OperationRegistry` | `NetworkNode.behaviorIds`、`VesselBlockEntity`(注册表分发)、`ReactionEngine`(op 分发)、`ChemicalMod`、`NetworkSelfTest` |
 | 2b 管道流体 | `blockentity/PipeBlockEntity`、`TopologyScanner`(节点化)、`ApparatusNetwork.flow`、`DistillationNode`(管道沉积) | `PipeBlock`(BE)、`ChemicalRegistries`/`ChemicalMod`(pipe BE 类型)、`FluidTransport`(+transferLiquid)、`NetworkSelfTest` |
 | 2a 流体原语 | `chemistry/FluidTransport` | `NetworkSelfTest`（+5 检查） |
 | 1a 运行时器材 | `apparatus/ApparatusBehaviors`, `block/GenericApparatusBlock`, `item/GenericApparatusItem` | `ApparatusType.behaviors`, `ApparatusRegistry.reload`, `ChemicalRegistries`, `VesselBlockEntity`, `ChemicalMod`, `ChemicalCommands`, `ReferenceValidator`, `ReactorScreen`, `gen_block_models.py`, `data_gen.py` |
@@ -777,4 +781,20 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 - **休眠与缓存不变**：网络仍只在脏位置重建、只 tick 活跃网络；管道无流体时其节点不活跃。
 - 自测（+7）：管道缓冲存在、管道向两侧容器各送 50 g 且守恒、蒸馏沉积入管道 12 g、
   经管道送达接收瓶 54 g、全链路守恒 100 g；网络节点数断言更新为“3 容器 + 2 管道 = 5 节点”。
+
+### 21.4 节点行为与操作注册表（1.21.0，阶段 3）
+
+- **`NetworkNodeBehavior`**：`id()` + `onNetworkTick/onFlowIn/onFlowOut`。注册表
+  `NetworkNodeBehaviorRegistry` 按名解析；节点通过 `NetworkNode.behaviorIds()` 声明自己要跑的行为
+  （器材 JSON `behaviors` ∪ 旧附件 flags 派生：`CONDENSES/FRACTIONATES→distillation`、
+  `FILTERS→filtration`、`SEPARATES→separation`）。`VesselBlockEntity.onNetworkTick` 只调用
+  `NetworkNodeBehaviorRegistry.tick`，不再硬编码三个节点。
+- **内置行为**：`BuiltinBehaviors` 在启动时注册 distillation / filtration / separation，
+  包装原有 `DistillationNode/FilterNode/SeparatorNode`（保留 10 tick 节流）。
+- **`ReactionOperation` + `OperationRegistry`**：引擎的 `op` 分发改为查注册表
+  （filter/extract/distill/recrystallize/dissolve/cool_crystallize/refine 在静态块注册），
+  `op:none` 仍走化学计量路径；`op:distill` 保留为独立装置快捷模式。
+- **第三方扩展**：注册行为/操作需要 Java（模组或插件），但**使用**完全由 JSON 的 `behaviors`/`op`
+  决定；未知行为被忽略并记录，不影响设备运行。
+- 自测（+3）：运行时器材声明自定义行为并在网络 tick 中执行、自定义 op 在注册表中可查。
 
