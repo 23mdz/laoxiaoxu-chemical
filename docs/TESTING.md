@@ -83,3 +83,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient
 - 边界条件：机器 `power_watts` → `P_heater`；夹套冷却水温度/流量；`thermometer` 附件输出 0–15 红石。
 - 已接入：滴加漏斗储液器+速率（`/chemistry vessel dose`）、夹套 >60% 回水闭环、加热功率、温度计红石。
 - 待办：旧反应动力学数据迁移到 `solver:"ode"`、隐式/自适应积分器、World 级切片自动化。
+
+
+## P1 收尾（1.30.0）
+
+- `./gradlew test`：**18 项 JUnit**（新增注入显热/质量、自适应拒绝重试、NaN/负数、重试零分配）。
+- 实测：10,000 步 RK4 **0.58 µs/step、0.01 B/step**；游戏内 **348 项检查 + 27 流程**，客户端启动 OK。
+- 进游戏验证：
+  1) 配置手杖右键加热套 → 功率滑块 0–2000 W；
+  2) 右键反应釜 → 面板显示 mol、dT/dt、主/副反应速率；带 `drop_funnel` 时出现 0–10 mL/tick 滑块；
+  3) 右键冷却夹套/泵 → 只看状态屏（温度/流量、储罐/转速）；
+  4) 8 条样板反应（中和、酯化、沉淀、燃烧、H2O2 分解等）跑 ODE 曲线无 NaN。

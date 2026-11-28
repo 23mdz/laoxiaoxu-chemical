@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.29.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.30.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -595,7 +595,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**342 项检查 + 27 条流程 + 17 项渲染 + 12 项 JUnit**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**348 项检查 + 27 条流程 + 17 项渲染 + 18 项 JUnit**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
 **本架构新增的 89 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 13，同步/兼容 10）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
@@ -1007,9 +1007,9 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 
 | 仪器 | 状态 |
 | --- | --- |
-| 加热套功率 | ✅ `power_watts` 作为 `P_heater` 进入 dT/dt；`/chemistry machine power <W>` |
-| 冷却水网络 | ✅ 夹套进液（泵/管道，RPM 预算）记录流量/温度作为冷却边界；夹套 >60% 充满后把温水送回管网，形成闭环 |
-| 滴加漏斗 | ✅ 倒入带 `drop_funnel` 的容器进入 500 mL 储液器，按 `/chemistry vessel dose <mL/tick>` 逐 tick 注入；过快加料在 ODE 中表现为浓度/放热上升 |
+| 加热套功率 | ✅ `power_watts` 作为 `P_heater` 进入 dT/dt；（P1 收尾已移除，改用配置手杖 GUI） |
+| 冷却水网络 | ✅ 进液（泵/管道 RPM 预算）→ 夹套换热 → >60% 回水；流量/温度进入 ODE 边界（P1 收尾） |
+| 滴加漏斗 | ✅ 储液器 + 面板滑块（0–10 mL/tick）→ `SimulationInput.injection[]` 源项（含注入显热），ODE 激活时 `doseTick` 休眠 |
 | 温度计红石 | ✅ 带 `thermometer` 附件的容器按 ODE 温度输出 0–15 红石信号 |
 
 ### 23.6 下一步（P1 收尾 / P2）
@@ -1029,5 +1029,87 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 加热功率 | ✅ `power_watts` → `P_heater` |
 | 温度计红石 | ✅ 0–15 映射 |
 
+---
 
+## 24. P1 收尾（1.30.0）
+
+### 24.1 滴加漏斗 = 连续源项
+
+- 适配器读取储液器（500 mL，NBT）与速率 `doseMlPerTick`，换算为 **mol/s**：
+  `q_i = (dose_mL/tick × 20 / 1000) × 体积分数_i × ρ_i / M_i`，
+  按储液器剩余量封顶（`q_i ≤ n_i / dt`），写入 `SimulationInput.injection[i]` 与
+  `injectionTemperatureK[i]`。
+- `Derivatives` 每个 RK4 子步：
+  - `dn_i/dt = Σ_j ν_ji r_j + q_i`
+  - `dT/dt += Σ_i q_i·Cp_i,molar·(T_inject − T) / C`
+- 内核 step 后按实际注入量从储液器扣除（质量守恒）；**ODE 激活时 `VesselBlockEntity.doseTick()` 直接返回**，
+  不再“滴进容器再由引擎读取”，彻底消除双算。
+
+### 24.2 自适应 RK4（拒绝/重试、零分配）
+
+参数：`MAX_H=0.05 s`、`MIN_H=1e-4 s`、`MAX_RETRIES=40`、判据 `|Δn_i| ≤ max(0.5·|n_i|, 1e-12)`、
+`|ΔT| ≤ 50 K`。
+
+```text
+while t < dt:
+  h = min(h, dt-t); accepted=false
+  while !accepted:
+     compute RK4 candidate (k1..k4, preallocated)
+     if !finite(delta) or !finite(dT): nanGuards++; h/=2; continue
+     if |dT|>50 or any |delta_i| > max(0.5|n_i|,1e-12): rejectedSteps++; h/=2
+     else accepted=true
+     if h < MIN_H: minStepHits++; accepted=true   // clamp 兜底
+  n += delta; clamp(0,+inf); T = clamp(T+dT,0,1500)
+  t += h; h = min(MAX_H, max(MIN_H, h*1.5))
+```
+
+- 所有数组（`n/trial/delta/k1..k4`）在构造期分配；拒绝/重试路径**零分配**。
+- JUnit：剧烈放热 + 1000 mol/s 注入下无 NaN/负数，且 2,000 次重试步骤分配 **0 B**。
+- 实测：10,000 步 **0.58 µs/step、0.01 B/step**（128 B 总计）。
+
+### 24.3 多反应 ODE 网络与可逆反应
+
+- 适配器收集所有 `solver:"ode"` 且通过门控（vessel flags、温度、requires_*、pH/压力、纯度和催化剂）的反应，
+  组装成一个 `ReactionNetwork`，一次 RK4 同时推进；`rates[]` 映射回 reaction id 发给面板。
+- 可逆反应展开为正向 + 逆向两条 `ReactionSpec`：
+  `A_reverse = A_forward / Keq(298)`、`Ea_reverse = Ea_forward − ΔH`、`ΔH_reverse = −ΔH`。
+- 主反应（匹配优先级最高者）驱动进度条/转化率；网络中的其余反应作为副反应显示速率。
+
+### 24.4 仪表盘（配置手杖；命令已删除）
+
+- **加热套/磁力搅拌器**：温度、RPM、**功率 0–2000 W** 三个滑块（`MachineSettingsC2S` 增加 power 字段）。
+- **反应釜 `ReactorScreen`**：
+  - 温度 + **dT/dt (K/tick)**；
+  - 主反应与副反应的实时速率（mol/tick，来自 ODE `rates[]`）；
+  - 每种物质的 **mol**（前 12 种）；
+  - 滴加漏斗滑块 0–10 mL/tick 与余量显示；
+  - 冷却水温度/流量。
+- **冷却夹套 / 泵**：`StatusScreen` 只读仪表盘（冷却液温度/体积/流量；泵储罐/转速/流量预算）。
+- 网络：`getUpdateTag` 增加 `simMoles / simRates / simDTdt / simFunnel / simCoolant`；客户端只存快照字段，
+  渲染线程不做化学计算/网络请求；沿用 20 tick 签名节流。
+- **移除** `/chemistry machine power`、`/chemistry vessel dose`；保留只读诊断命令。
+
+### 24.5 旧反应迁移样板（8 条，solver:"ode"）
+
+| id | 类型 | Ea | k(298) | ΔH |
+| --- | --- | --- | --- | --- |
+| `neutralization_hcl_naoh` | 强酸强碱中和 | 15 kJ | 0.5 L/mol/s | −57.3 kJ/mol |
+| `esterification` | 可逆酯化（正/逆） | 50 kJ | 2e-3 L/mol/s | −5 kJ/mol |
+| `barium_sulfate_precipitation`（round14） | 复分解沉淀 | 10 kJ | 5 L/mol/s | −100 kJ/mol |
+| `silver_nitrate_chloride` | 沉淀 | 12 kJ | 3 L/mol/s | −65 kJ/mol |
+| `methane_combustion` | 强放热燃烧 | 80 kJ | 1e-6（以 1000K 标定） | −890.3 kJ/mol |
+| `hydrogen_peroxide_decomposition`（round13） | 一级分解 | 75 kJ | 1e-3 /s | −98 kJ/mol |
+| `copper_silver_nitrate` | 置换 | 30 kJ | 0.05 L/mol/s | −150 kJ/mol |
+| `fuming_nitric_acid` | 复分解 | 60 kJ | 5e-3 L/mol/s | 0（避免纯 ODE 自冷却低于 min_temperature） |
+
+- 去重：删除 `inorganic.json` 里的 `hydrogen_peroxide_decomposition` 与
+  `barium_sulfate_precipitation`，保留 round13/round14 版本；审计 182 substances / 124 reactions / 0 problems。
+- 验证：以上 8 条各自在游戏自测中跑 ODE，产物/速率/温度有限；JUnit 覆盖注入显热、质量守恒、自适应稳定性。
+
+### 24.6 已知限制
+
+- 其余 116 条旧反应仍走 legacy；迁移需要补 `A0/Ea/ΔH` 数据。
+- 可逆对采用两条正向/逆向基元反应近似；极端刚性网络仍靠 RK4 自适应子步（隐式积分器未做）。
+- 漏斗 GUI 的滑杆只发送速率；储液器加料仍通过“倒入带漏斗的容器”完成。
+- 冷却水闭环为简化混合模型（无独立水箱/散热器）。
 

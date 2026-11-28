@@ -178,3 +178,11 @@
 `com.chemical.sim` 为纯 Java（禁止 import `net.minecraft`）：数组化状态与化学计量矩阵、RK4 子步、
 零分配热路径、边界条件（加热功率/冷却水/滴加注入）。反应 JSON 用 `kinetics.solver: "ode"` 选择内核；
 缺省 `legacy` 保持旧的一次性结算，迁移按反应逐步进行。
+
+## 11. P1 收尾（1.30.0）
+
+- `kinetics.solver: "ode"` 的反应走多反应 ODE 网络；可逆反应自动展开为正/逆两条基元反应。
+- 已迁移 8 条样板反应（见 IMPLEMENTATION §24.5）；重复的 `hydrogen_peroxide_decomposition` /
+  `barium_sulfate_precipitation` 已去重（保留 round13/round14）。
+- 命令 `/chemistry machine power`、`/chemistry vessel dose` 已移除；改用配置手杖 GUI。
+- 新增状态菜单 `StatusMenu`（夹套/泵）与反应釜面板字段（mol、dT/dt、主/副反应速率、漏斗）。
