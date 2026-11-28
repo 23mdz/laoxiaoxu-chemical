@@ -10,6 +10,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -60,6 +61,10 @@ public class ReactionEngine
     private String activeReaction;
     /** Set once so a full receiver is reported, not spammed every tick. */
     private boolean overflowLogged;
+    /** Current step of a serial reaction (0 when single-shot). */
+    private int stepIndex;
+    /** Last matched reaction id; step state survives the per-tick reset. */
+    private String lastReactionId;
     private int progress;
     private int totalDuration;
     /** Cached match: re-evaluated only on content/temperature changes. */
@@ -99,14 +104,23 @@ public class ReactionEngine
         if (reaction == null)
         {
             reset();
+            lastReactionId = null;
+            stepIndex = 0;
             return Optional.empty();
         }
-        if (!reaction.id().equals(activeReaction))
+        if (!reaction.id().equals(lastReactionId))
         {
-            activeReaction = reaction.id();
+            lastReactionId = reaction.id();
             progress = 0;
+            stepIndex = 0;
         }
-        if (reaction.kinetics() != null)
+        activeReaction = reaction.id();
+        if (reaction.isMultiStep())
+        {
+            stepIndex = Math.min(stepIndex, reaction.steps().size() - 1);
+            totalDuration = Math.max(1, reaction.steps().get(stepIndex).durationTicks());
+        }
+        else if (reaction.kinetics() != null)
         {
             boolean catalyst = reaction.catalysts().stream().allMatch(a ->
                     container.getMass(a.id()) >= a.grams() - Math.max(1e-6, a.grams() * 1e-3));
@@ -121,9 +135,27 @@ public class ReactionEngine
         if (progress < totalDuration)
             return Optional.empty();
 
-        boolean ok = execute(reaction);
+        if (!reaction.isMultiStep())
+        {
+            boolean ok = execute(reaction);
+            reset();
+            return ok ? Optional.of(reaction) : Optional.empty();
+        }
+
+        // serial reaction: run the current step, then continue with the next one
+        boolean stepOk = executeStep(reaction, stepIndex);
+        progress = 0;
+        if (!stepOk)
+        {
+            reset();
+            return Optional.empty();
+        }
+        stepIndex++;
+        if (stepIndex < reaction.steps().size())
+            return Optional.empty();
+        stepIndex = 0;
         reset();
-        return ok ? Optional.of(reaction) : Optional.empty();
+        return Optional.of(reaction);
     }
 
     /**
@@ -171,6 +203,21 @@ public class ReactionEngine
             ticksSinceMatch = 0;
         }
         return matched;
+    }
+
+    /** Runs one step of a serial reaction (no enthalpy/selectivity in this stage). */
+    private boolean executeStep(Reaction reaction, int index)
+    {
+        if (index < 0 || index >= reaction.steps().size()) return false;
+        Reaction.Step step = reaction.steps().get(index);
+        IChemicalContainer container = host.getContainer();
+        for (Reaction.Amount input : step.inputs())
+            if (!hasInput(container, input)) return false;
+        for (Reaction.Amount input : step.inputs())
+            container.extract(input.id(), input.grams());
+        for (Reaction.Amount output : step.outputs())
+            applyOutput(container, output, 1.0);
+        return true;
     }
 
     private boolean execute(Reaction reaction)
@@ -808,7 +855,10 @@ public class ReactionEngine
             }
 
             boolean inputsOk = true;
-            for (Reaction.Amount input : r.inputs())
+            List<Reaction.Amount> required = r.isMultiStep()
+                    ? r.steps().get(Math.min(stepIndex, r.steps().size() - 1)).inputs()
+                    : r.inputs();
+            for (Reaction.Amount input : required)
                 if (!hasInput(container, input)) inputsOk = false;
             for (Reaction.Amount catalyst : r.catalysts())
                 if (!hasInput(container, catalyst)) inputsOk = false;

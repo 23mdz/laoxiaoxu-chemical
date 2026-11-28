@@ -58,6 +58,50 @@ public final class ReactionRegistry
                 .thenComparing(Reaction::id));
     }
 
+    /** Reactions that produce the substance (direct outputs or step outputs). */
+    public static List<Reaction> reactionsProducing(String substanceId)
+    {
+        List<Reaction> result = new java.util.ArrayList<>();
+        for (Reaction reaction : PRIORITY)
+        {
+            if (produces(reaction, substanceId)) result.add(reaction);
+        }
+        return result;
+    }
+
+    /** Reactions that consume the substance (direct inputs, catalysts or step inputs). */
+    public static List<Reaction> reactionsConsuming(String substanceId)
+    {
+        List<Reaction> result = new java.util.ArrayList<>();
+        for (Reaction reaction : PRIORITY)
+        {
+            if (consumes(reaction, substanceId)) result.add(reaction);
+        }
+        return result;
+    }
+
+    private static boolean produces(Reaction reaction, String id)
+    {
+        for (Reaction.Amount output : reaction.outputs())
+            if (output.id().equals(id)) return true;
+        for (Reaction.Step step : reaction.steps())
+            for (Reaction.Amount output : step.outputs())
+                if (output.id().equals(id)) return true;
+        return false;
+    }
+
+    private static boolean consumes(Reaction reaction, String id)
+    {
+        for (Reaction.Amount input : reaction.inputs())
+            if (input.id().equals(id)) return true;
+        for (Reaction.Amount catalyst : reaction.catalysts())
+            if (catalyst.id().equals(id)) return true;
+        for (Reaction.Step step : reaction.steps())
+            for (Reaction.Amount input : step.inputs())
+                if (input.id().equals(id)) return true;
+        return false;
+    }
+
     public static Optional<Reaction> get(String id)
     {
         return Optional.ofNullable(REACTIONS.get(id));
@@ -196,8 +240,25 @@ public final class ReactionRegistry
         List<Reaction.Amount> sideProducts = o.has("side_products")
                 ? parseAmounts(o.getAsJsonArray("side_products"), false) : List.of();
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
+        List<Reaction.Step> steps = List.of();
+        if (o.has("steps") && o.get("steps").isJsonArray())
+        {
+            List<Reaction.Step> parsed = new java.util.ArrayList<>();
+            for (var element : o.getAsJsonArray("steps"))
+            {
+                var step = element.getAsJsonObject();
+                List<Reaction.Amount> stepInputs = step.has("inputs")
+                        ? parseAmounts(step.getAsJsonArray("inputs"), true) : List.of();
+                List<Reaction.Amount> stepOutputs = step.has("outputs")
+                        ? parseAmounts(step.getAsJsonArray("outputs"), false) : List.of();
+                int stepDuration = step.has("duration_ticks") ? step.get("duration_ticks").getAsInt() : 100;
+                parsed.add(new Reaction.Step(stepInputs, stepOutputs, stepDuration));
+            }
+            steps = List.copyOf(parsed);
+        }
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
-                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, conditions, selectivity, sideProducts, outputs);
+                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, conditions, selectivity,
+                sideProducts, outputs, steps);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)

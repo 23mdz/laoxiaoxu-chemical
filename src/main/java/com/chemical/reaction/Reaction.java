@@ -53,7 +53,8 @@ public record Reaction(
         Condition conditions,
         double selectivity,
         List<Amount> sideProducts,
-        List<Amount> outputs
+        List<Amount> outputs,
+        List<Step> steps
 )
 {
     /**
@@ -96,6 +97,21 @@ public record Reaction(
      */
     public record Condition(double minPh, double maxPh, double minPressureKpa, double maxPressureKpa)
     {
+    }
+
+    /**
+     * One step of a serial reaction: consumed inputs, produced outputs and the
+     * duration of this step. Steps run in order inside the same vessel; the
+     * products of step N are simply available for step N+1.
+     */
+    public record Step(List<Amount> inputs, List<Amount> outputs, int durationTicks)
+    {
+    }
+
+    /** True when this reaction advances through {@link #steps()} instead of one shot. */
+    public boolean isMultiStep()
+    {
+        return steps != null && !steps.isEmpty();
     }
 
     /** {@code purity} = required minimum assay for inputs/catalysts, result assay for outputs; {@code maxPurity} bounds inputs. */

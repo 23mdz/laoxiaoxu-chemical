@@ -60,6 +60,8 @@ public final class ChemistrySelfTest
         receiverOverflow();
         compressorBoost();
         solverDepth();
+        serialReactions();
+        solventSystem();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -835,7 +837,7 @@ public final class ChemistrySelfTest
                 false, false, false, 100, 0, 0,
                 com.chemical.reaction.Reaction.Kinetics.simple(1, 0.1, 0, true, 0.5, 1.0, 1.0),
                 null, 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")));
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")), java.util.List.of());
         com.chemical.reaction.ReactionRegistry.register(reversible);
         var vessel = new SimpleChemicalContainer(400000);
         vessel.setSealed(true);
@@ -859,7 +861,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of(), java.util.List.of(),
                 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
                 com.chemical.reaction.Reaction.Kinetics.simple(1, k0, ea, reversible, keq, cat, stir),
-                null, 1.0, java.util.List.of(), java.util.List.of());
+                null, 1.0, java.util.List.of(), java.util.List.of(), java.util.List.of());
     }
 
     /** 压力模型与安全：超压泄气、暴沸判定。 */
@@ -947,7 +949,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("carbon_dioxide", 44, 1, 1, "container"),
                         new com.chemical.reaction.Reaction.Amount("water", 20, 1, 1, "container")),
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("acetic_acid", 60, 1, 1, "container"),
-                        new com.chemical.reaction.Reaction.Amount("water", 4, 1, 1, "container")));
+                        new com.chemical.reaction.Reaction.Amount("water", 4, 1, 1, "container")), java.util.List.of());
         com.chemical.reaction.ReactionRegistry.register(r);
 
         var vessel = new SimpleChemicalContainer(400000);
@@ -981,7 +983,7 @@ public final class ChemistrySelfTest
                 false, false, false, 100, 0, 0, null,
                 new com.chemical.reaction.Reaction.Condition(0, 2, 0, Double.MAX_VALUE),
                 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_hydroxide", 106, 1, 1, "container")));
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_hydroxide", 106, 1, 1, "container")), java.util.List.of());
         com.chemical.reaction.ReactionRegistry.register(gate);
 
         // neutral: carbonate in water has pH ~7 -> gate blocks the reaction
@@ -1113,7 +1115,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 0, 1, "container")),
                 java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
                 false, false, false, 100, 0, 0, kinetics, null, 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")));
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")), java.util.List.of());
 
         var dilute = new SimpleChemicalContainer(2000);
         dilute.insert("water", 1000.0);
@@ -1134,7 +1136,7 @@ public final class ChemistrySelfTest
                 new com.chemical.reaction.Reaction.Kinetics(1, 1.0, 0.0, false, 1.0, 1.0, 1.0,
                         java.util.Map.of(), 0.5),
                 null, 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")));
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")), java.util.List.of());
         com.chemical.reaction.ReactionRegistry.register(lossy);
         var vessel = new SimpleChemicalContainer(1000);
         vessel.insert("water", 18.0);
@@ -1144,6 +1146,83 @@ public final class ChemistrySelfTest
         for (int i = 0; i < 200; i++) engine.tick();
         check("catalyst deactivates after use (" + String.format("%.2f", vessel.getMass("sulfuric_acid")) + " g left)",
                 vessel.getMass("sulfuric_acid") < 0.9 && vessel.getMass("sulfuric_acid") > 0.1);
+    }
+
+    /** 阶段 5：两步串联反应 + 反应图查询。 */
+    private static void serialReactions()
+    {
+        var step1 = new com.chemical.reaction.Reaction.Step(
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("calcium_carbonate", 100, 1, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("calcium_oxide", 56, 1, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("carbon_dioxide", 44, 1, 1, "container")),
+                50);
+        var step2 = new com.chemical.reaction.Reaction.Step(
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("calcium_oxide", 56, 1, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("calcium_hydroxide", 74, 1, 1, "container")),
+                50);
+        // reaction-level inputs/catalysts only raise the match priority; only the
+        // current step is consumed by the engine
+        var serial = new com.chemical.reaction.Reaction("test_serial_lime", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("calcium_carbonate", 100, 1, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("sodium_chloride", 1, 1, 1, "container")),
+                java.util.List.of("REACTOR"), 20.0, 100.0, false, false, true, 100, 0, 0,
+                null, null, 1.0, java.util.List.of(), java.util.List.of(), java.util.List.of(step1, step2));
+        com.chemical.reaction.ReactionRegistry.register(serial);
+
+        var vessel = new SimpleChemicalContainer(400000);
+        vessel.setSealed(true);
+        vessel.setTemperature(20.0);
+        vessel.insert("calcium_carbonate", 100.0);
+        vessel.insert("water", 18.0);
+        vessel.insert("sodium_chloride", 1.0);
+        var host = new StubHost(vessel, Set.of("REACTOR"));
+        var engine = engine(host);
+        for (int i = 0; i < 400; i++) engine.tick();
+
+        check("serial reaction consumes both steps (carbonate " + String.format("%.1f", vessel.getMass("calcium_carbonate"))
+                        + " g, lime " + String.format("%.1f", vessel.getMass("calcium_oxide")) + " g)",
+                vessel.getMass("calcium_carbonate") < 1e-3 && vessel.getMass("calcium_oxide") < 1e-3);
+        check("serial reaction ends in calcium hydroxide ("
+                        + String.format("%.1f", vessel.getMass("calcium_hydroxide")) + " g)",
+                Math.abs(vessel.getMass("calcium_hydroxide") - 74.0) < 1.0);
+        check("graph query finds producers of calcium hydroxide",
+                com.chemical.reaction.ReactionRegistry.reactionsProducing("calcium_hydroxide").stream()
+                        .anyMatch(r -> r.id().equals("test_serial_lime")));
+        check("graph query finds consumers of calcium carbonate",
+                com.chemical.reaction.ReactionRegistry.reactionsConsuming("calcium_carbonate").stream()
+                        .anyMatch(r -> r.id().equals("test_serial_lime")));
+    }
+
+    /** 阶段 5：溶剂系统（水相 pH / 非水酸碱性等级）。 */
+    private static void solventSystem()
+    {
+        var aqueous = new SimpleChemicalContainer(2000);
+        aqueous.insert("water", 1000.0);
+        aqueous.insert("hydrochloric_acid", 3.65);
+        check("aqueous system reports a numeric pH",
+                com.chemical.chemistry.SolventSystem.kindOf(aqueous) == com.chemical.chemistry.SolventSystem.Kind.AQUEOUS
+                        && com.chemical.chemistry.SolventSystem.ph(aqueous).isPresent());
+        check("aqueous acid is labelled strongly acidic",
+                com.chemical.chemistry.SolventSystem.acidity(aqueous)
+                        == com.chemical.chemistry.SolventSystem.Acidity.STRONGLY_ACIDIC);
+
+        var organic = new SimpleChemicalContainer(2000);
+        organic.insert("ethanol", 100.0);
+        organic.insert("hydrochloric_acid", 3.65);
+        check("non-aqueous system reports no pH",
+                com.chemical.chemistry.SolventSystem.kindOf(organic) == com.chemical.chemistry.SolventSystem.Kind.NON_AQUEOUS
+                        && com.chemical.chemistry.SolventSystem.ph(organic).isEmpty());
+        check("non-aqueous acid is labelled strongly acidic",
+                com.chemical.chemistry.SolventSystem.acidity(organic)
+                        == com.chemical.chemistry.SolventSystem.Acidity.STRONGLY_ACIDIC);
+
+        var neutral = new SimpleChemicalContainer(2000);
+        neutral.insert("ethanol", 100.0);
+        check("plain organic solvent is neutral",
+                com.chemical.chemistry.SolventSystem.acidity(neutral)
+                        == com.chemical.chemistry.SolventSystem.Acidity.NEUTRAL);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
