@@ -478,5 +478,6 @@
   "chemical.reactor.missing_content": "警告：内容已删除（/chemistry vessel clear）",
   "block.chemical.cooling_jacket": "冷却夹套",
   "item.chemical.cooling_jacket": "冷却夹套",
-  "item.chemical.config_wand": "配置手杖"
+  "item.chemical.config_wand": "配置手杖",
+  "chemical.msg.funnel_charged": "滴加漏斗已加料：%.1f mL（速率 %.1f mL/tick）"
 }

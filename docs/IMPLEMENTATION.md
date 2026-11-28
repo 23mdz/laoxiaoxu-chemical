@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.28.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.29.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -595,7 +595,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**338 项检查 + 27 条流程 + 17 项渲染 + 10 项 JUnit**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**342 项检查 + 27 条流程 + 17 项渲染 + 12 项 JUnit**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
 **本架构新增的 89 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 13，同步/兼容 10）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
@@ -1008,15 +1008,26 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 仪器 | 状态 |
 | --- | --- |
 | 加热套功率 | ✅ `power_watts` 作为 `P_heater` 进入 dT/dt；`/chemistry machine power <W>` |
-| 冷却水网络 | ⚠️ 部分：夹套进液记录流量/温度并作为冷却边界，冷却水温度随进液混合；**闭环回水/出水口、泵 RPM 直接映射流量仍待做** |
-| 滴加漏斗 | ⚠️ 内核已支持 `injectionMolPerS`（dN_in/dt），游戏侧还没有加料速率 UI/物品 |
+| 冷却水网络 | ✅ 夹套进液（泵/管道，RPM 预算）记录流量/温度作为冷却边界；夹套 >60% 充满后把温水送回管网，形成闭环 |
+| 滴加漏斗 | ✅ 倒入带 `drop_funnel` 的容器进入 500 mL 储液器，按 `/chemistry vessel dose <mL/tick>` 逐 tick 注入；过快加料在 ODE 中表现为浓度/放热上升 |
 | 温度计红石 | ✅ 带 `thermometer` 附件的容器按 ODE 温度输出 0–15 红石信号 |
 
 ### 23.6 下一步（P1 收尾 / P2）
 
-- 滴加漏斗游戏侧：附件库存 + 加料速率设置（`/chemistry vessel dose` 或界面），走 `SimulationInput.injection`；
-- 闭环冷却：夹套出水口把热水送回水箱/管道，泵 RPM→流量映射进 `SimulationInput.coolantFlowLPerS`；
+- 滴加漏斗的注入目前经容器逐步加料再由 ODE 读取（不是直接写 `SimulationInput.injection` 数组）；若要严格“注入流率”可以进一步改成适配器直接设 `injection`；
+- 闭环冷却的出水温度混合是简化模型（无独立水箱/散热器）；
 - 把 125 条旧反应的动力学数据迁移到 ODE（`solver:"ode"`）；
 - 隐式/自适应积分器（BDF/Radau/LSODA 风格）接入 `OdeSolver`，处理极刚性网络；
 - World 级乌洛托品切片自动化测试（用户已同意后续做）。
+
+### 23.7 P1 完成情况（1.29.0）
+
+| 仪器 | 状态 |
+| --- | --- |
+| 冷却水闭环 | ✅ 进液（泵/管道 RPM 预算）→ 夹套换热 → >60% 回水；流量/温度进入 ODE 边界 |
+| 滴加漏斗 | ✅ 倒入储液器 + 速率注入 + 持久化；过快导致浓度/放热上升 |
+| 加热功率 | ✅ `power_watts` → `P_heater` |
+| 温度计红石 | ✅ 0–15 映射 |
+
+
 

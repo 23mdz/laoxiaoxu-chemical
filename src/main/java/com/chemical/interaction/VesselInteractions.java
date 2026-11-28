@@ -257,6 +257,19 @@ public final class VesselInteractions
             boolean dangerous = incoming != null && com.chemical.chemistry.DilutionSafety
                     .waterIntoConcentratedAcid(incoming, incomingPurity, vesselContainer);
 
+            if (vessel.hasDosingFunnel() && vessel.getDosingBuffer().getFreeVolume() > 1e-6)
+            {
+                double charged = ContainerTransfer.move(heldContainer, vessel.getDosingBuffer(), false);
+                if (charged > 0)
+                {
+                    syncVessel(level, pos, vessel);
+                    syncInventory(player);
+                    player.displayClientMessage(Component.translatable("chemical.msg.funnel_charged",
+                            String.format("%.1f", charged), String.format("%.1f", vessel.getDoseMlPerTick())), false);
+                    level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.6f, 1.4f);
+                    return InteractionResult.SUCCESS;
+                }
+            }
             double moved = ContainerTransfer.move(heldContainer, vesselContainer, false);
             if (moved > 0)
             {

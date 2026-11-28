@@ -109,6 +109,15 @@ public final class ApparatusNetwork
     private static void feedJacket(NetworkNode jacketNode, com.chemical.container.IChemicalContainer source,
                                    com.chemical.container.IChemicalContainer jacket, double budget)
     {
+        // closed loop: once the jacket is mostly full, return warm coolant to the pipe
+        double fill = jacket.getTotalVolume() / Math.max(1.0, jacket.getCapacity());
+        if (fill > 0.6)
+        {
+            double drained = com.chemical.chemistry.FluidTransport.transferLiquid(jacket, source, budget);
+            if (drained > 1e-9 && jacketNode instanceof com.chemical.blockentity.CoolingJacketBlockEntity be)
+                source.setTemperature((source.getTemperature() + jacket.getTemperature()) * 0.5);
+            return;
+        }
         double moved = com.chemical.chemistry.FluidTransport.transferLiquid(source, jacket, budget);
         if (moved > 1e-9 && jacketNode instanceof com.chemical.blockentity.CoolingJacketBlockEntity be)
             be.noteInflow(moved, source.getTemperature());

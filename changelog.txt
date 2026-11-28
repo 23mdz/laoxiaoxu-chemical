@@ -3,6 +3,21 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.29.0 (P1 boundaries: dropping funnel dosing, closed cooling jacket loop)
+
+- Dropping funnel is now a real boundary condition: pouring into a vessel with a
+  `drop_funnel` / `pressure_equalizing_funnel` attachment charges a 500 mL reservoir instead of
+  pouring instantly; the vessel doles it out at a configurable rate (default 5 mL/tick,
+  `/chemistry vessel dose <mL/tick>`), so a fast dose raises concentration and heat faster than the
+  ODE cooling can remove it. Dosing state is persisted in NBT.
+- Closed cooling loop: the jacket returns warm coolant to the pipe network once it is more than 60 %
+  full, mixing its temperature back into the loop; coolant inflow (pump/RPM controlled) remains the
+  boundary condition for the ODE energy balance.
+- 4 new checks (342 total): funnel detection, dose rate, dose=0 stop, plus the thermometer redstone
+  test from the previous round.
+- Remaining: migrate the 125 legacy reactions to `solver:"ode"` (kinetic data), implicit/adaptive
+  integrators for extreme stiffness, world-level urotropine slice automation.
+
 ## 1.28.0 (pure ODE kernel: ChemSolver, RK4, zero-allocation, adapter)
 
 - New fully decoupled module `com.chemical.sim` (no `net.minecraft` imports anywhere):

@@ -81,4 +81,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient
 - `./gradlew test`：纯 Java JUnit 10 项（RK4 精度、负值截断、质量作用、能量平衡、边界条件、零分配/性能）。
 - 实测：RK4 1.274 µs/step、0.04 bytes/step（10,000 步 448 B）；游戏内 338 项检查 + 27 流程全过。
 - 边界条件：机器 `power_watts` → `P_heater`；夹套冷却水温度/流量；`thermometer` 附件输出 0–15 红石。
-- 待办：滴加漏斗游戏侧速率、闭环冷却回水、旧反应动力学数据迁移（详见 IMPLEMENTATION §23.5/23.6）。
+- 已接入：滴加漏斗储液器+速率（`/chemistry vessel dose`）、夹套 >60% 回水闭环、加热功率、温度计红石。
+- 待办：旧反应动力学数据迁移到 `solver:"ode"`、隐式/自适应积分器、World 级切片自动化。

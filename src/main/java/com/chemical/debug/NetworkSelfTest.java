@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            droppingFunnel();
             thermometerRedstone();
             coolingJacket();
             syncBounded();
@@ -261,6 +262,35 @@ public final class NetworkSelfTest
         check("same apparatus without cooling yields the oligomer ("
                         + String.format("%.1f", oligomer[1]) + " g)",
                 oligomer[1] > 1.0 && urotropine[1] < 1.0);
+    }
+
+    private static void droppingFunnel()
+    {
+        BlockPos pos = clearArea(4);
+        level.setBlock(pos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            check("funnel vessel placed", false);
+            return;
+        }
+        check("no funnel means no dosing", !vessel.hasDosingFunnel());
+        vessel.addAttachment("drop_funnel");
+        check("funnel is detected", vessel.hasDosingFunnel());
+        vessel.getDosingBuffer().insert("water", 100.0);
+        vessel.setDoseMlPerTick(5.0);
+        for (int i = 0; i < 10; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), vessel);
+        double poured = vessel.getContainer().getMass("water");
+        double left = vessel.getDosingBuffer().getMass("water");
+        check("dropping funnel doses at the configured rate ("
+                        + String.format("%.1f", poured) + " mL in, " + String.format("%.1f", left) + " mL left)",
+                poured > 30.0 && poured < 70.0 && left > 30.0 && left < 70.0);
+
+        vessel.setDoseMlPerTick(0.0);
+        double before = vessel.getContainer().getMass("water");
+        for (int i = 0; i < 5; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), vessel);
+        check("dose 0 stops the flow", Math.abs(vessel.getContainer().getMass("water") - before) < 1e-6);
     }
 
     private static void thermometerRedstone()

@@ -478,5 +478,6 @@
   "chemical.reactor.missing_content": "WARNING: content deleted (use /chemistry vessel clear)",
   "block.chemical.cooling_jacket": "Cooling Jacket",
   "item.chemical.cooling_jacket": "Cooling Jacket",
-  "item.chemical.config_wand": "Config Wand"
+  "item.chemical.config_wand": "Config Wand",
+  "chemical.msg.funnel_charged": "Dropping funnel charged: %.1f mL (dose %.1f mL/tick)"
 }

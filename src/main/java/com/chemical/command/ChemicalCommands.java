@@ -49,7 +49,12 @@ public final class ChemicalCommands
                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "watts"))))))
                 .then(Commands.literal("vessel")
                         .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
-                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource()))))
+                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource())))
+                        .then(Commands.literal("dose")
+                                .then(Commands.argument("ml_per_tick",
+                                                com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0, 50))
+                                        .executes(ctx -> vesselDose(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "ml_per_tick"))))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
@@ -142,6 +147,22 @@ public final class ChemicalCommands
         }
         machine.setPowerWatts(watts);
         source.sendSuccess(() -> Component.literal("heater power set to " + watts + " W"), true);
+        return 1;
+    }
+
+    private static int vesselDose(CommandSourceStack source, double mlPerTick)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        VesselBlockEntity vessel = lookedAtVessel(source);
+        if (vessel == null)
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        vessel.setDoseMlPerTick(mlPerTick);
+        source.sendSuccess(() -> Component.literal(String.format(
+                "dropping funnel dose: %.1f mL/tick (reservoir %.0f mL)", mlPerTick,
+                vessel.getDosingBuffer().getTotalVolume())), true);
         return 1;
     }
 

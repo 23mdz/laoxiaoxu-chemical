@@ -45,6 +45,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     public static final double HEATING_TEMPERATURE = 250.0;
 
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
+    private final SimpleChemicalContainer dosingBuffer = new SimpleChemicalContainer(500);
+    private double doseMlPerTick = 5.0;
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
     /** Set once if the engine throws, so the log is not spammed every tick. */
     private boolean engineFaultLogged;
@@ -78,6 +80,52 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     }
 
     // ------------------------------------------------------------- access ----
+
+    public IChemicalContainer getDosingBuffer()
+    {
+        return dosingBuffer;
+    }
+
+    /** True when a dropping / pressure-equalising funnel is mounted. */
+    public boolean hasDosingFunnel()
+    {
+        for (String attachment : attachments)
+            if ("drop_funnel".equals(attachment) || "pressure_equalizing_funnel".equals(attachment))
+                return true;
+        return false;
+    }
+
+    public double getDoseMlPerTick()
+    {
+        return doseMlPerTick;
+    }
+
+    public void setDoseMlPerTick(double value)
+    {
+        doseMlPerTick = Math.max(0.0, Math.min(50.0, value));
+        setChanged();
+    }
+
+    /** Moves up to the configured rate from the funnel reservoir into the vessel. */
+    private void doseTick()
+    {
+        if (doseMlPerTick <= 0 || dosingBuffer.isEmpty() || !hasDosingFunnel()) return;
+        double budget = doseMlPerTick;
+        boolean moved = false;
+        for (String id : new ArrayList<>(dosingBuffer.getContents().keySet()))
+        {
+            if (budget <= 1e-9) break;
+            double grams = Math.min(budget, dosingBuffer.getMass(id));
+            if (grams <= 1e-9) continue;
+            double got = com.chemical.chemistry.FluidTransport.move(dosingBuffer, container, id, grams);
+            if (got > 1e-9)
+            {
+                budget -= got;
+                moved = true;
+            }
+        }
+        if (moved) markForSync();
+    }
 
     public IChemicalContainer getContainer()
     {
@@ -219,6 +267,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         if (be.tickCounter % 5 == 0) be.conductHeat();
         be.updatePressureBoost();
         be.updatePortSeal();
+        be.doseTick();
         if (be.isAlcoholLamp() && be.lampLit)
             be.burnFuel();
         if (be.tickCounter % 10 == 0)
@@ -583,6 +632,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
         if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
+        if (tag.contains("dosing")) dosingBuffer.deserializeNBT(tag.getCompound("dosing"));
+        if (tag.contains("dose")) doseMlPerTick = tag.getDouble("dose");
         attachments.clear();
         if (tag.contains("attachments"))
         {
@@ -599,6 +650,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         tag.putString("apparatus", apparatusId);
         tag.putBoolean("lampLit", lampLit);
         tag.put("engine", engine.save());
+        tag.put("dosing", dosingBuffer.serializeNBT());
+        tag.putDouble("dose", doseMlPerTick);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
