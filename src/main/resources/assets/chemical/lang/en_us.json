@@ -493,5 +493,9 @@
   "chemical.status.mode_extract": "Mode: EXTRACT (pull)",
   "chemical.status.mode_insert": "Mode: INSERT (push)",
   "chemical.status.water_only": "Water only (place next to water or use a water bucket)",
+  "chemical.status.bucket_slot": "Water bucket -> 1000 mL",
+  "chemical.msg.pump_filled": "Filled the pump with %s mL",
+  "chemical.msg.pump_full": "The pump tank is full",
+  "chemical.msg.pump_drained": "Drained %s mL from the pump",
   "chemical.msg.pump_water_only": "This pump only accepts water"
 }

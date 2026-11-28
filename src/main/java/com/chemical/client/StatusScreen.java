@@ -20,7 +20,8 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
     public StatusScreen(StatusMenu menu, Inventory inventory, Component title)
     {
         super(menu, inventory, title);
-        imageWidth = 200;
+        // the pump dashboard carries the bucket slot on its right side
+        imageWidth = menu.hasBucketSlot() ? 240 : 200;
         imageHeight = 160;
         inventoryLabelY = 1000;
     }
@@ -128,6 +129,17 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
             y += 14;
             graphics.drawString(font, Component.translatable("chemical.status.water_only"),
                     x, y, 0x70A0C0, false);
+            if (menu.hasBucketSlot())
+            {
+                // bucket fill slot on the right, with a wrapped caption below it
+                int labelX = leftPos + 164;
+                int labelY = topPos + 42;
+                for (var line : font.split(Component.translatable("chemical.status.bucket_slot"), 72))
+                {
+                    graphics.drawString(font, line, labelX, labelY, 0x90D0E0, false);
+                    labelY += 10;
+                }
+            }
         }
         else
         {
@@ -141,6 +153,13 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
     {
         graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFF101018);
         graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, 0xFF30303C);
+        if (menu.hasBucketSlot())
+        {
+            int slotX = leftPos + StatusMenu.BUCKET_SLOT_X;
+            int slotY = topPos + StatusMenu.BUCKET_SLOT_Y;
+            graphics.fill(slotX - 1, slotY - 1, slotX + 17, slotY + 17, 0xFF3A3A48);
+            graphics.fill(slotX, slotY, slotX + 16, slotY + 16, 0xFF1C1C26);
+        }
     }
 
     @Override

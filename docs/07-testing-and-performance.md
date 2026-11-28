@@ -11,7 +11,7 @@
 | JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配 | **18/18** |
 | 数据审计 | `python tools/audit_data.py` | JSON、引用、原子守恒、op | 182 substances / 122 reactions / 0 problems |
 | 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过 |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | 354 项检查 + 27 流程 | 全过 |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | 364 项检查 + 27 流程 | 全过 |
 | 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 17 项渲染 | 全过 |
 | 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线 | 人工 |
 
@@ -63,7 +63,7 @@ python tools/jar_audit.py
 ## 7.6 回归策略
 
 - 每次改动跑完整 `verify.ps1`；旧检查不得删除，只能新增。
-- 数据迁移（如 `solver:"ode"`）要同时跑：JUnit、审计、354 项自测；若旧测试依赖 legacy 行为，调整测试或数据并说明。
+- 数据迁移（如 `solver:"ode"`）要同时跑：JUnit、审计、364 项自测；若旧测试依赖 legacy 行为，调整测试或数据并说明。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模、同步包量、渲染。
 
 ## 7.7 可观察诊断

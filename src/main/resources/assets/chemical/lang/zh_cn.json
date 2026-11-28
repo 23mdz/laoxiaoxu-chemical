@@ -493,5 +493,9 @@
   "chemical.status.mode_extract": "模式：抽取（EXTRACT）",
   "chemical.status.mode_insert": "模式：注入（INSERT）",
   "chemical.status.water_only": "只接受水（放在水源旁或用桶加水）",
+  "chemical.status.bucket_slot": "水桶 → 1000 mL",
+  "chemical.msg.pump_filled": "已向泵注入 %s mL",
+  "chemical.msg.pump_full": "泵储罐已满",
+  "chemical.msg.pump_drained": "已从泵取出 %s mL",
   "chemical.msg.pump_water_only": "泵只接受水"
 }

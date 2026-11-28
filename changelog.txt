@@ -3,6 +3,24 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.32.3 (pump status screen water bucket slot)
+
+- **The pump dashboard has a water bucket slot**: the status screen the config wand
+  opens for a pump now carries one slot on its right side (`170, 20`, panel widened
+  to 240 px) with a "Water bucket -> 1000 mL" caption. Putting a water bucket in
+  the slot calls `PumpBlockEntity.fillFromWaterBucket()`: exactly 1000 mL goes into
+  the 1 L tank and the slot returns an empty bucket. When less than 999 mL are free
+  the bucket stays in the slot untouched (and is handed back when the GUI closes),
+  so a full tank never eats the bucket. Only `minecraft:water_bucket` may be placed
+  in the slot; the jacket dashboard stays slotless and unchanged.
+  Self-priming from adjacent water, the water-only tank and the direct right-click
+  bucket fill/drain are unchanged.
+- Headless test: empty pump accepts one bucket (exactly 1000 mL), a second bucket is
+  rejected without overflow, a bucket needs 999 mL of free space, and the dashboard
+  slot performs the same fill/return through its own container.
+- Lang: new `chemical.status.bucket_slot`; the previously missing pump messages
+  `chemical.msg.pump_filled/pump_full/pump_drained` are now translated.
+
 ## 1.32.2 (water-only cooling jacket loop; 122 unique reactions)
 
 - **Cooling jacket only exchanges water through pipe/pump neighbours**: the through-flow

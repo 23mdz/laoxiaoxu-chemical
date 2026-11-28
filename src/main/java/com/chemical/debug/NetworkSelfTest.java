@@ -52,6 +52,7 @@ public final class NetworkSelfTest
             droppingFunnel();
             thermometerRedstone();
             pumpWaterOnly();
+            pumpBucketSlot();
             coolantLoop();
             coolingJacket();
             jacketWaterOnly();
@@ -361,6 +362,67 @@ public final class NetworkSelfTest
         double rejected = pump.getTank().insert("lava", 100.0);
         check("pump rejects non-water fluids", rejected >= 99.9 && pump.getTank().getMass("lava") <= 1e-9);
         level.removeBlock(waterPos, false);
+    }
+
+    /**
+     * One water bucket must fill the 1 L pump tank exactly once; the pump
+     * dashboard exposes the same fill through its single slot.
+     */
+    private static void pumpBucketSlot()
+    {
+        BlockPos pos = clearArea(6);
+        level.setBlock(pos, blockOf("pump").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof com.chemical.blockentity.PumpBlockEntity pump))
+        {
+            check("bucket fill pump placed", false);
+            return;
+        }
+        check("an empty pump accepts a water bucket", pump.fillFromWaterBucket());
+        check("one water bucket fills the 1000 mL tank exactly ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " g / "
+                        + String.format("%.1f", pump.getTank().getTotalVolume()) + " mL)",
+                Math.abs(pump.getTank().getMass("water") - 1000.0) < 1e-6
+                        && Math.abs(pump.getTank().getTotalVolume() - 1000.0) < 1e-6);
+        check("a full pump rejects a second bucket without overflowing ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                !pump.fillFromWaterBucket() && pump.getTank().getMass("water") <= 1000.0 + 1e-9);
+        pump.getTank().extract("water", 1.0);
+        check("a bucket needs 999 mL of free space (free "
+                        + String.format("%.1f", pump.getTank().getFreeVolume()) + " mL)",
+                !pump.fillFromWaterBucket() && pump.getTank().getMass("water") < 1000.0);
+
+        // the dashboard slot performs the same fill from one water bucket
+        pump.getTank().clear();
+        var fake = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var menu = new com.chemical.menu.StatusMenu(0, fake.getInventory(), pos);
+        check("pump dashboard exposes the bucket slot",
+                menu.hasBucketSlot() && menu.slots.size() == 1);
+        if (!menu.hasBucketSlot() || menu.slots.size() != 1) return;
+        var slot = menu.slots.get(0);
+        check("bucket slot accepts a water bucket only",
+                slot.mayPlace(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET))
+                        && !slot.mayPlace(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET))
+                        && !slot.mayPlace(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LAVA_BUCKET)));
+        slot.set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        check("water bucket in the dashboard slot turns into an empty bucket",
+                slot.getItem().is(net.minecraft.world.item.Items.BUCKET));
+        check("dashboard slot filled the tank to exactly 1000 mL ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                Math.abs(pump.getTank().getMass("water") - 1000.0) < 1e-6);
+        slot.set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        check("a full tank leaves the bucket in the slot (not consumed)",
+                slot.getItem().is(net.minecraft.world.item.Items.WATER_BUCKET)
+                        && pump.getTank().getMass("water") <= 1000.0 + 1e-9);
+        menu.removed(fake);
+
+        // the jacket dashboard must stay slotless
+        BlockPos jacketPos = clearArea(4);
+        level.setBlock(jacketPos,
+                com.chemical.ChemicalRegistries.COOLING_JACKET_BLOCK.get().defaultBlockState(), 3);
+        var jacketMenu = new com.chemical.menu.StatusMenu(1, fake.getInventory(), jacketPos);
+        check("jacket dashboard has no bucket slot",
+                !jacketMenu.hasBucketSlot() && jacketMenu.slots.isEmpty());
+        jacketMenu.removed(fake);
     }
 
     private static void coolantLoop()

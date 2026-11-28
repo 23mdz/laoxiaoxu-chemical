@@ -50,6 +50,19 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         return tank;
     }
 
+    /**
+     * Fills the tank from one water bucket: exactly 1000 mL when the tank is
+     * empty. Returns false when less than 999 mL are free, so the caller can
+     * keep the bucket instead of wasting it.
+     */
+    public boolean fillFromWaterBucket()
+    {
+        if (tank.getFreeVolume() < 999.0) return false;
+        tank.insert("water", 1000.0);
+        setChanged();
+        return true;
+    }
+
     /** Speed in RPM: a machine below overrides the built-in setting. */
     public int getSpeedRpm()
     {
