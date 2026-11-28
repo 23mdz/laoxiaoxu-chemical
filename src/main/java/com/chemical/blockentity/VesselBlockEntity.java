@@ -158,11 +158,49 @@ public class VesselBlockEntity extends BlockEntity
             be.burnFuel();
         if (be.tickCounter % 10 == 0)
             be.runReactionTick(level);
+        if (be.tickCounter % 6 == 0)
+            be.emitVisualEffects(level);
         if (be.needsSync && be.tickCounter % 20 == 0)
         {
             be.needsSync = false;
             be.setChanged();
         }
+    }
+
+    /** Turns {@link com.chemical.chemistry.VisualState} effects into particles (server only). */
+    private void emitVisualEffects(Level level)
+    {
+        if (level == null || level.isClientSide) return;
+        var effects = com.chemical.chemistry.VisualState.effects(
+                container, engine.getActiveReaction(), hasCondenser());
+        if (effects.isEmpty()) return;
+        BlockPos pos = worldPosition;
+        var rand = level.random;
+        for (var effect : effects)
+        {
+            switch (effect)
+            {
+                case BUBBLING -> level.addParticle(ParticleTypes.BUBBLE,
+                        pos.getX() + 0.3 + rand.nextDouble() * 0.4, pos.getY() + 0.55,
+                        pos.getZ() + 0.3 + rand.nextDouble() * 0.4, 0, 0.08, 0);
+                case REFLUX -> level.addParticle(ParticleTypes.DRIPPING_WATER,
+                        pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5, 0, -0.05, 0);
+                case PRECIPITATE -> level.addParticle(ParticleTypes.SNOWFLAKE,
+                        pos.getX() + 0.2 + rand.nextDouble() * 0.6, pos.getY() + 0.6,
+                        pos.getZ() + 0.2 + rand.nextDouble() * 0.6, 0, -0.03, 0);
+            }
+        }
+    }
+
+    /** True when a condenser or column is mounted (reflux / condensation). */
+    private boolean hasCondenser()
+    {
+        for (String id : attachments)
+        {
+            String shape = com.chemical.apparatus.ApparatusRegistry.getOrFallback(id).shape();
+            if ("condenser".equals(shape) || "column".equals(shape)) return true;
+        }
+        return false;
     }
 
     /** Drives the temperature towards the current heat target. */

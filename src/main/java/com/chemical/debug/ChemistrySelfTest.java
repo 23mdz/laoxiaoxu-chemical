@@ -55,6 +55,7 @@ public final class ChemistrySelfTest
         kineticsAndEquilibrium();
         sideReactions();
         conditionGates();
+        visualEffects();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -1001,6 +1002,34 @@ public final class ChemistrySelfTest
         for (int i = 0; i < 300; i++) engine2.tick();
         check("acidic pH opens the gate (carbonate " + String.format("%.1f", acidic.getMass("sodium_carbonate")) + " g)",
                 acidic.getMass("sodium_carbonate") < 106.0);
+    }
+
+    /** 可视化状态分类：反应气泡、回流、沉淀。 */
+    private static void visualEffects()
+    {
+
+        // idle water: nothing
+        var idle = new SimpleChemicalContainer(1000);
+        idle.insert("water", 100.0);
+        check("idle water shows no effects", com.chemical.chemistry.VisualState.effects(idle, null, false).isEmpty());
+
+        // active reaction -> bubbling
+        var reacting = new SimpleChemicalContainer(1000);
+        reacting.insert("water", 100.0);
+        check("active reaction bubbles", com.chemical.chemistry.VisualState.effects(reacting, "neutralization_hcl_naoh", false).contains(com.chemical.chemistry.VisualState.Effect.BUBBLING));
+
+        // boiling liquid under a condenser -> reflux
+        var boil = new SimpleChemicalContainer(1000);
+        boil.setTemperature(105);
+        boil.insert("water", 100.0);
+        check("boiling liquid under condenser refluxes", com.chemical.chemistry.VisualState.effects(boil, null, true).contains(com.chemical.chemistry.VisualState.Effect.REFLUX));
+        check("no condenser means no reflux", !com.chemical.chemistry.VisualState.effects(boil, null, false).contains(com.chemical.chemistry.VisualState.Effect.REFLUX));
+
+        // solid suspended in liquid -> precipitate
+        var precip = new SimpleChemicalContainer(1000);
+        precip.insert("water", 100.0);
+        precip.insert("sodium_chloride", 10.0);
+        check("solid in liquid shows precipitate", com.chemical.chemistry.VisualState.effects(precip, null, false).contains(com.chemical.chemistry.VisualState.Effect.PRECIPITATE));
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

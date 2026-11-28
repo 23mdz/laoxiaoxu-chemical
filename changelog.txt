@@ -3,6 +3,15 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.14.0 (visible reaction state)
+
+- New `chemistry/VisualState`: a pure classifier that decides which in-world effects a vessel shows -
+  rising bubbles while a reaction progresses, reflux drips when a condenser/column sits above a
+  boiling liquid, and falling precipitate crystals when a solid is suspended in a liquid
+- The vessel block entity turns those effects into particles (server-authoritative), so players can
+  "see" that a reaction is running and roughly what state it is in
+- 5 new regression checks (idle, bubbling, reflux with/without condenser, precipitate). 236 checks + 27 walkthroughs
+
 ## 1.13.0 (pH / pressure conditions)
 
 - Reactions accept an optional `ph_range` [min, max] and/or `pressure_range_kpa` [min, max]; the

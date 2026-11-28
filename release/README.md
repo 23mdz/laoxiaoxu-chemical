@@ -7,6 +7,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - 125 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: optional rate constant / activation energy / catalyst / stir factors drive duration; reversible reactions reach a partial equilibrium
+- Visible reaction state: bubbling / reflux drips / precipitate crystals as particles
 - Reaction conditions: pH and pressure windows gate whether a reaction can run
 - Side reactions and selectivity: reactions declare a selectivity and side products, engine splits the yield
 - Differentiated glassware: cylindrical/pear/pressure-equalising funnels and a thermometer-port distillation head
@@ -30,7 +31,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - Create-style modular equipment: mounted apparatus are 3D models that depend on their vessel and drop when it is dismantled
 - Create-style plumbing: pipes carry **pressure**, not fluid — one pump pushes up to 16 blocks, longer lines need booster pumps, dead ends leak
 - Creative-only **Formula Dispenser**: type a molecular formula, get a bottle of that substance
-- Everything is data-driven and replaceable — see [docs/EXTENDING.md](docs/EXTENDING.md)
+- Everything is data-driven and replaceable — see [docs/EXTENDING.md](docs/EXTENDING.md); JSON field reference in [docs/SCHEMA.md](docs/SCHEMA.md); acceptance/test checklist in [docs/TESTING.md](docs/TESTING.md)
 
 ## Play loop (creative)
 
