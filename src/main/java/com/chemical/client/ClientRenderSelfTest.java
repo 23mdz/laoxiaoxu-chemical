@@ -68,6 +68,36 @@ public final class ClientRenderSelfTest
                         apparatusId, entry.getKey(), sink.vertices, height, !sink.invalid);
             }
         }
+        // differentiate variant geometry: same shape, different apparatus id
+        String[] variants = {"pressure_equalizing_funnel", "drop_funnel",
+                "cylindrical_sep_funnel", "pear_sep_funnel", "distilling_head"};
+        for (String variantId : variants)
+        {
+            AttachmentShape.Kind kind = AttachmentModels.kindOf(variantId);
+            CountingConsumer sink = new CountingConsumer();
+            float height;
+            try
+            {
+                height = AttachmentModels.render(variantId, kind, new PoseStack(), sink, 0xF000F0, 0, 9f);
+            }
+            catch (RuntimeException e)
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] variant {} threw while building geometry", variantId, e);
+                continue;
+            }
+            vertices += sink.vertices;
+            boolean ok = height > 0.5f && sink.vertices >= 8 && !sink.invalid;
+            if (ok)
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] attachment variant {} - {} vertices, height {} px",
+                        variantId, sink.vertices, String.format("%.1f", height));
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] attachment variant {} - {} vertices, height {}, valid={}",
+                        variantId, sink.vertices, height, !sink.invalid);
+            }
+        }
         ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s)",
                 attachable, representatives.size(), vertices, failures);
     }

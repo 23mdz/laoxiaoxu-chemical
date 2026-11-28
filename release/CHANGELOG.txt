@@ -1,5 +1,14 @@
 # Chemical Changelog
 
+## 1.11.0 (differentiated glassware)
+
+- Separating funnels now look different by type: cylindrical bodies, pear bulbs, and dropping /
+  pressure-equalising funnels carry the characteristic side arm that runs from above the stopcock
+  back to the top neck
+- A distillation head (distilling_head) gains a thermometer port rising from the top, so it reads
+  as a three-way distillation head instead of a plain y-connector
+- 5 new client render smoke checks (17 total). 225 checks + 27 walkthroughs
+
 ## 1.10.0 (performance budget)
 
 - New `debug/PerfSelfTest`: runs 20 active reactors for 100 ticks and asserts the average server

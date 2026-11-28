@@ -147,10 +147,21 @@ public final class AttachmentModels
             }
             case Y_TUBE ->
             {
+                boolean head = apparatusId.contains("distilling");
                 GlassGeometry.frustum(pose, vc, x, y, z, x, y + 7.2f, z, 1.7f, 1.7f, 8,
                         GLASS, 130, light, overlay);
                 GlassGeometry.frustum(pose, vc, x, y + 4.8f, z, x + 3.6f, y + 1.8f, z, 1.2f, 0.9f, 8,
                         GLASS, 130, light, overlay);
+                if (head)
+                {
+                    // distillation head: a thermometer port rises from the top
+                    GlassGeometry.frustum(pose, vc, x, y + 7.2f, z, x, y + 8.8f, z, 1.1f, 1.1f, 8,
+                            GLASS, 130, light, overlay);
+                    GlassGeometry.sphere(pose, vc, x, y + 8.8f, z, 1.1f, 3, 6, GLASS, A_GLASS, light, overlay);
+                    GlassGeometry.ring(pose, vc, x, y + 8.8f, z, 1.4f, 0.4f, 8, EDGE, A_EDGE, light, overlay);
+                    GlassGeometry.ring(pose, vc, x, y, z, 2.0f, 0.4f, 8, EDGE, A_EDGE, light, overlay);
+                    return 9.4f;
+                }
                 GlassGeometry.ring(pose, vc, x, y + 7.0f, z, 2.0f, 0.4f, 8, EDGE, A_EDGE, light, overlay);
                 GlassGeometry.ring(pose, vc, x, y, z, 2.0f, 0.4f, 8, EDGE, A_EDGE, light, overlay);
                 return 7.8f;
@@ -191,15 +202,45 @@ public final class AttachmentModels
             }
             case SEP_FUNNEL ->
             {
-                GlassGeometry.sphere(pose, vc, x, y + 3.2f, z, 3.1f, 5, 10, GLASS, A_GLASS, light, overlay);
+                boolean cylindrical = apparatusId.contains("cylindrical");
+                boolean pear = apparatusId.contains("pear");
+                // dropping / pressure-equalising funnels carry the side arm back to the top
+                boolean equalising = apparatusId.contains("drop") || apparatusId.contains("pressure_equalizing");
+                float topY;
+                if (cylindrical)
+                {
+                    GlassGeometry.frustum(pose, vc, x, y + 1.0f, z, x, y + 4.6f, z, 2.6f, 2.6f, 10,
+                            GLASS, A_GLASS, light, overlay);
+                    topY = y + 4.6f;
+                }
+                else if (pear)
+                {
+                    GlassGeometry.sphere(pose, vc, x, y + 3.4f, z, 3.0f, 5, 10, GLASS, A_GLASS, light, overlay);
+                    GlassGeometry.frustum(pose, vc, x, y + 5.0f, z, x, y + 6.4f, z, 1.7f, 0.9f, 8,
+                            GLASS, 160, light, overlay);
+                    topY = y + 6.4f;
+                }
+                else
+                {
+                    GlassGeometry.sphere(pose, vc, x, y + 3.2f, z, 3.1f, 5, 10, GLASS, A_GLASS, light, overlay);
+                    topY = y + 5.8f;
+                }
                 GlassGeometry.frustum(pose, vc, x, y - 0.4f, z, x, y + 1.4f, z, 0.7f, 0.7f, 8,
                         GLASS, 160, light, overlay);
-                GlassGeometry.frustum(pose, vc, x, y + 5.8f, z, x, y + 7.6f, z, 0.9f, 0.9f, 8,
+                GlassGeometry.frustum(pose, vc, x, topY, z, x, topY + 1.8f, z, 0.9f, 0.9f, 8,
                         EDGE, 170, light, overlay);
+                if (equalising)
+                {
+                    // pressure-equalising side arm: from just above the stopcock up to the neck
+                    GlassGeometry.frustum(pose, vc, x - 2.8f, y + 2.0f, z, x - 2.8f, topY + 0.4f, z, 0.4f, 0.4f, 6,
+                            EDGE, 170, light, overlay);
+                    GlassGeometry.frustum(pose, vc, x - 2.8f, topY + 0.4f, z, x, topY + 0.4f, z, 0.4f, 0.4f, 6,
+                            EDGE, 170, light, overlay);
+                }
                 GlassGeometry.box(pose, vc, x - 3.0f, y + 1.6f, z - 0.5f, x + 3.0f, y + 2.3f, z + 0.5f,
                         BRASS, A_SOLID, light, overlay);
                 GlassGeometry.sphere(pose, vc, x + 3.0f, y + 1.95f, z, 1.1f, 3, 6, BRASS, A_SOLID, light, overlay);
-                return 7.9f;
+                return topY + 2.1f;
             }
             case CONNECTOR ->
             {
