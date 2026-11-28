@@ -105,6 +105,13 @@ public final class ApparatusNetwork
         tickCount++;
     }
 
+    /** Pump flow budget, scaled by RPM (stage 2 requirement). */
+    private static double pumpBudget(NetworkNode node)
+    {
+        return node instanceof com.chemical.blockentity.PumpBlockEntity pump
+                ? pump.transferBudgetMl() : FLOW_LIQUID_ML;
+    }
+
     /** True when {@code vessel} holds less liquid than {@code pipe} (no backflow). */
     private static boolean lessLiquid(com.chemical.container.IChemicalContainer vessel,
                                       com.chemical.container.IChemicalContainer pipe)
@@ -129,9 +136,9 @@ public final class ApparatusNetwork
             if (pipeA && pipeB)
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(ca, cb, FLOW_LIQUID_ML);
             else if (pipeA && "pump".equals(b.getNodeKind()))
-                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
+                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, pumpBudget(b));
             else if (pipeB && "pump".equals(a.getNodeKind()))
-                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
+                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, pumpBudget(a));
             else if (pipeA && lessLiquid(cb, ca))
                 com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
             else if (pipeB && lessLiquid(ca, cb))

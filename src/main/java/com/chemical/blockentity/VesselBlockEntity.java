@@ -361,9 +361,26 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     {
         double target = heatTarget();
         double temp = container.getTemperature();
-        double next = temp + (target - temp) * 0.05;
+        double next = temp + (target - temp) * coolingRate();
         if (Math.abs(next - temp) > 0.05) markForSync();
         container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
+    }
+
+    /**
+     * Convergence rate towards the heat target; condensers add cooling that
+     * scales with their condensing efficiency (stage 5 condenser cooling).
+     */
+    private double coolingRate()
+    {
+        double rate = 0.05;
+        for (String attachment : attachments)
+        {
+            var type = com.chemical.apparatus.ApparatusRegistry.get(attachment);
+            if (type.isEmpty()) continue;
+            var t = type.get();
+            if (t.hasFlag("CONDENSES")) rate += 0.02 * Math.max(0.0, t.condensingEfficiency());
+        }
+        return Math.min(0.2, rate);
     }
 
     /** Target temperature: machine setting below, alcohol lamp, or ambient. */

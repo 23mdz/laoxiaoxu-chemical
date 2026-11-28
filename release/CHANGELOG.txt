@@ -3,6 +3,21 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.26.0 (pump flow from RPM, condenser cooling, final polish)
+
+- `PumpBlockEntity` now pushes volume instead of only pressure: its network flow budget is
+  `50 mL/tick * RPM / 300` (capped at 400), and its tank exchange is rate limited by the same budget.
+  RPM comes from a machine below (machine screen) or the pump's own NBT setting (`speed_rpm`,
+  default 300); `/chemistry reload` does not affect it.
+- Condenser cooling: a vessel with a condensing attachment converges towards its heat target faster
+  (`0.05 + 0.02 * condensing_efficiency` per condenser, capped at 0.2), so a liebig condenser visibly
+  cools the flask - the "cooling water" stand-in.
+- 4 new checks (314): pump budget at 1200/150 RPM, condenser cooling vs plain vessel, and a bounded
+  snapshot test (8 reactors over 200 ticks send 8 snapshots total, worst 1 per reactor).
+- Performance: 20 networks / 100 nodes avg 77.27 us/tick, worst 832 us (budget 2000 us).
+- Remaining known deviation: built-in apparatus keep per-id blocks (visual models); the runtime
+  apparatus path and reload/deletion semantics are complete.
+
 ## 1.25.0 (incremental sync + optional JEI/Create, stage 6)
 
 - Vessel sync is incremental: a cheap signature (contents, temperature to 0.5 C, seal, active

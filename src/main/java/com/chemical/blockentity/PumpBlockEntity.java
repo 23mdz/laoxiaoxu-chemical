@@ -29,8 +29,15 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class PumpBlockEntity extends BlockEntity implements NetworkNode
 {
+    /** Default pump speed when no machine below sets one. */
+    public static final int DEFAULT_RPM = 300;
+    /** Flow budget at {@link #DEFAULT_RPM}, in mL per network tick. */
+    public static final double BASE_ML_PER_TICK = 50.0;
+
     private final SimpleChemicalContainer tank = new SimpleChemicalContainer(1000);
     private int tickCounter;
+    /** Speed used when no machine below provides one (NBT persisted). */
+    private int speedRpm = DEFAULT_RPM;
 
     public PumpBlockEntity(BlockPos pos, BlockState state)
     {
@@ -40,6 +47,31 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
     public IChemicalContainer getTank()
     {
         return tank;
+    }
+
+    /** Speed in RPM: a machine below overrides the built-in setting. */
+    public int getSpeedRpm()
+    {
+        if (level != null)
+        {
+            var machine = MachineSettingsBlockEntity.below(level, worldPosition);
+            if (machine.isPresent() && machine.get().getRpm() > 0) return machine.get().getRpm();
+        }
+        return speedRpm;
+    }
+
+    public void setSpeedRpm(int rpm)
+    {
+        int clamped = Math.max(0, Math.min(1200, rpm));
+        if (clamped == speedRpm) return;
+        speedRpm = clamped;
+        setChanged();
+    }
+
+    /** Liquid budget for the network flow pass, scaled by RPM. */
+    public double transferBudgetMl()
+    {
+        return Math.min(400.0, BASE_ML_PER_TICK * getSpeedRpm() / (double) DEFAULT_RPM);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, PumpBlockEntity pump)
@@ -54,10 +86,11 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
         {
             IChemicalContainer v = vessel.getContainer();
             double moved;
+            double budget = pump.transferBudgetMl() * 2.0; // 10-tick step
             if (extract)
-                moved = ContainerTransfer.move(v, pump.tank, true);
+                moved = moveLimited(v, pump.tank, budget);
             else
-                moved = ContainerTransfer.move(pump.tank, v, true);
+                moved = moveLimited(pump.tank, v, budget);
             if (moved > 0) vessel.setChanged();
         }
 
@@ -92,6 +125,23 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
                 }
             }
         }
+    }
+
+    /** Moves any substance up to {@code maxGrams}, mass conserving. */
+    private static double moveLimited(IChemicalContainer from, IChemicalContainer to, double maxGrams)
+    {
+        double moved = 0;
+        for (String id : new ArrayList<>(from.getContents().keySet()))
+        {
+            if (moved >= maxGrams) break;
+            double budget = Math.min(maxGrams - moved, from.getMass(id));
+            if (budget <= 1e-9) continue;
+            double taken = from.extract(id, budget);
+            double leftover = to.insert(id, taken);
+            if (leftover > 1e-9) from.insert(id, leftover);
+            moved += taken - leftover;
+        }
+        return moved;
     }
 
     // ------------------------------------------------------- network node ----
@@ -172,6 +222,7 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
     {
         super.load(tag);
         if (tag.contains("tank")) tank.deserializeNBT(tag.getCompound("tank"));
+        if (tag.contains("speed_rpm")) speedRpm = tag.getInt("speed_rpm");
     }
 
     @Override
@@ -179,5 +230,6 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
     {
         super.saveAdditional(tag);
         tag.put("tank", tank.serializeNBT());
+        tag.putInt("speed_rpm", speedRpm);
     }
 }

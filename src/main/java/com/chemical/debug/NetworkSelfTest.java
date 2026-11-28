@@ -48,6 +48,8 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            syncBounded();
+            pumpFlowAndCooling();
             incrementalSync();
             heatConduction();
             contentIntegrity();
@@ -183,6 +185,80 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(
                         new com.chemical.container.SimpleChemicalContainer(100),
                         new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
+    }
+
+    private static void syncBounded()
+    {
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(24);
+        int vessels = 8;
+        var list = new java.util.ArrayList<com.chemical.blockentity.VesselBlockEntity>();
+        for (int i = 0; i < vessels; i++)
+        {
+            BlockPos pos = base.offset(i * 2, 0, 0);
+            level.setBlock(pos, blockOf("beaker").defaultBlockState(), 3);
+            if (level.getBlockEntity(pos) instanceof VesselBlockEntity be)
+            {
+                be.getContainer().insert("water", 100.0);
+                be.getContainer().insert("carbon_dioxide", 5.0);
+                be.requestSync();
+                list.add(be);
+            }
+        }
+        for (int tick = 0; tick < 200; tick++)
+            for (var be : list)
+                VesselBlockEntity.tick(level, be.getBlockPos(), be.getBlockState(), be);
+        int worst = 0;
+        int total = 0;
+        for (var be : list)
+        {
+            worst = Math.max(worst, be.syncCount());
+            total += be.syncCount();
+        }
+        check("many reactors send bounded snapshots (" + total + " total, worst " + worst
+                        + " for 200 ticks over " + list.size() + " vessels)",
+                !list.isEmpty() && total > 0 && worst <= 12);
+    }
+
+    private static void pumpFlowAndCooling()
+    {
+        var pumpBlock = (com.chemical.block.PumpBlock) blockOf("pump");
+        var pump = new com.chemical.blockentity.PumpBlockEntity(BlockPos.ZERO, pumpBlock.defaultBlockState());
+        pump.setSpeedRpm(1200);
+        check("pump flow scales with RPM (" + String.format("%.1f", pump.transferBudgetMl()) + " mL/tick)",
+                Math.abs(pump.transferBudgetMl() - 200.0) < 1e-6);
+        pump.setSpeedRpm(150);
+        check("pump stops above zero RPM (" + String.format("%.1f", pump.transferBudgetMl()) + " mL/tick)",
+                Math.abs(pump.transferBudgetMl() - 25.0) < 1e-6);
+
+        // condenser cooling: same start temperature, one with a liebig condenser
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(6);
+        BlockPos plainPos = base;
+        BlockPos cooledPos = base.east();
+        level.setBlock(plainPos, blockOf("beaker").defaultBlockState(), 3);
+        level.setBlock(cooledPos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(plainPos) instanceof VesselBlockEntity plain)
+                || !(level.getBlockEntity(cooledPos) instanceof VesselBlockEntity cooled))
+        {
+            check("cooling vessels placed", false);
+            return;
+        }
+        plain.getContainer().insert("water", 200.0);
+        cooled.getContainer().insert("water", 200.0);
+        plain.getContainer().setTemperature(150.0);
+        cooled.getContainer().setTemperature(150.0);
+        cooled.addAttachment("liebig_condenser");
+        for (int i = 0; i < 20; i++)
+        {
+            VesselBlockEntity.tick(level, plainPos, level.getBlockState(plainPos), plain);
+            VesselBlockEntity.tick(level, cooledPos, level.getBlockState(cooledPos), cooled);
+        }
+        double plainT = plain.getContainer().getTemperature();
+        double cooledT = cooled.getContainer().getTemperature();
+        check("condenser cools the vessel faster (" + String.format("%.1f", plainT) + " vs "
+                        + String.format("%.1f", cooledT) + " C)",
+                cooledT < plainT - 0.5);
     }
 
     private static void incrementalSync()
