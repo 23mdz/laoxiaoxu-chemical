@@ -58,6 +58,8 @@ public class ReactionEngine
 
     private final Host host;
     private String activeReaction;
+    /** Set once so a full receiver is reported, not spammed every tick. */
+    private boolean overflowLogged;
     private int progress;
     private int totalDuration;
     /** Cached match: re-evaluated only on content/temperature changes. */
@@ -458,7 +460,8 @@ public class ReactionEngine
             double got = container.extract(candidate, take);
             if (got > 0)
             {
-                neighbor.insert(candidate, got * efficiency);
+                double leftover = neighbor.insert(candidate, got * efficiency);
+                if (leftover > 1e-6) reportOverflow(candidate, leftover);
                 neighbor.setPurity(candidate, f);
             }
             double water = container.extract("water", waterTake);
@@ -468,7 +471,8 @@ public class ReactionEngine
 
         double got = container.extract(candidate, take);
         if (got <= 0) return false;
-        neighbor.insert(candidate, got * efficiency);
+        double leftover = neighbor.insert(candidate, got * efficiency);
+        if (leftover > 1e-6) reportOverflow(candidate, leftover);
         neighbor.setPurity(candidate, sourcePurity);
 
         if (closeBoiling)
@@ -542,6 +546,21 @@ public class ReactionEngine
         return got - leftover;
     }
 
+    /** Reports a full receiver once, then shows a spill particle on later ticks. */
+    private void reportOverflow(String id, double grams)
+    {
+        if (!overflowLogged)
+        {
+            overflowLogged = true;
+            com.chemical.ChemicalMod.LOGGER.warn(
+                    "Receiver overflow: {} g of {} spilled (receiver full)", String.format("%.2f", grams), id);
+        }
+        Level level = host.getLevel();
+        BlockPos pos = host.getBlockPos();
+        if (level != null && !level.isClientSide)
+            level.addParticle(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 0, 0.06, 0);
+    }
+
     private void applyOutput(IChemicalContainer container, Reaction.Amount output)
     {
         applyOutput(container, output, 1.0);
@@ -573,6 +592,10 @@ public class ReactionEngine
                 {
                     leak(s, grams);
                     return;
+                }
+                else if (neighbor != null)
+                {
+                    reportOverflow(output.id(), grams);
                 }
             }
             default ->

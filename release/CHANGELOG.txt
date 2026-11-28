@@ -3,6 +3,15 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.16.0 (receiver overflow)
+
+- Distillation and neighbour-routed outputs now detect a full receiver: the amount that cannot fit
+  spills out, logs a once-only warning and shows a cloud particle, so a full collection flask is
+  diagnosable instead of silently losing material
+- New `chemistry/Overflow.amount` pure helper (grams that do not fit), unit-tested
+- 3 new regression checks (roomy holds all, nearly-full overflows, completely full overflows all).
+  241 checks + 27 walkthroughs
+
 ## 1.15.0 (condenser efficiency)
 
 - Apparatus accept a `condensing_efficiency` (0..1) field; distillation now scales the recovered

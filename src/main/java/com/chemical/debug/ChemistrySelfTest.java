@@ -57,6 +57,7 @@ public final class ChemistrySelfTest
         conditionGates();
         visualEffects();
         condenserEfficiency();
+        receiverOverflow();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -1055,6 +1056,25 @@ public final class ChemistrySelfTest
         for (int i = 0; i < 105; i++) engine2.tick();
         double half = receiver2.getMass("ethanol");
         check("50% condenser recovers about half (" + String.format("%.1f", half) + " g)", half > 5 && half < full - 5);
+    }
+
+    /** 接收瓶溢出：超出自由体积的液体被判定为溢出。 */
+    private static void receiverOverflow()
+    {
+        var roomy = new SimpleChemicalContainer(2000);
+        check("roomy receiver holds it all (overflow " + String.format("%.1f",
+                        com.chemical.chemistry.Overflow.amount(roomy, "water", 100.0)) + " g)",
+                com.chemical.chemistry.Overflow.amount(roomy, "water", 100.0) < 1e-6);
+
+        var full = new SimpleChemicalContainer(500);
+        full.insert("water", 480.0);
+        double spill = com.chemical.chemistry.Overflow.amount(full, "water", 100.0);
+        check("nearly-full receiver overflows (" + String.format("%.1f", spill) + " g)", spill > 70 && spill < 100);
+
+        var totallyFull = new SimpleChemicalContainer(500);
+        totallyFull.insert("water", 500.0);
+        check("completely full receiver overflows everything",
+                Math.abs(com.chemical.chemistry.Overflow.amount(totallyFull, "water", 50.0) - 50.0) < 1e-6);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
