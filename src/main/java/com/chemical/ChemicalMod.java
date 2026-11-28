@@ -66,6 +66,7 @@ public class ChemicalMod
         ApparatusRegistry.loadBuiltin();
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
         com.chemical.apparatus.network.behavior.BuiltinBehaviors.registerAll();
+        com.chemical.compat.CreateCompat.init();
         ReactionRegistry.loadBuiltin();
         com.chemical.chemistry.AzeotropeRegistry.loadBuiltin();
         com.chemical.chemistry.PassivationRegistry.loadBuiltin();

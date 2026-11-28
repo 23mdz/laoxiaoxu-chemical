@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            incrementalSync();
             heatConduction();
             contentIntegrity();
             behaviorRegistry();
@@ -182,6 +183,36 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(
                         new com.chemical.container.SimpleChemicalContainer(100),
                         new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
+    }
+
+    private static void incrementalSync()
+    {
+        BlockPos pos = clearArea(4);
+        level.setBlock(pos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+        {
+            check("sync vessel placed", false);
+            return;
+        }
+        be.getContainer().insert("water", 100.0);
+        be.requestSync();
+        for (int i = 0; i < 21; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), be);
+        int afterChange = be.syncCount();
+        check("changed vessel sends a snapshot (" + afterChange + ")", afterChange > 0);
+
+        be.requestSync();
+        for (int i = 0; i < 60; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), be);
+        int idle = be.syncCount();
+        check("unchanged vessel stops sending snapshots (" + idle + ", " + afterChange + ")",
+                idle == afterChange);
+
+        be.getContainer().setTemperature(70.0);
+        be.requestSync();
+        for (int i = 0; i < 21; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), be);
+        check("temperature change sends a snapshot again", be.syncCount() > idle);
     }
 
     private static void heatConduction()

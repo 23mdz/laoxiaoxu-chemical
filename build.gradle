@@ -155,6 +155,9 @@ dependencies {
     // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-common-api:${jei_version}")
     // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-forge-api:${jei_version}")
     // runtimeOnly fg.deobf("mezz.jei:jei-${mc_version}-forge:${jei_version}")
+    // Optional JEI integration: compiled against a local jar, never packaged. The plugin class is
+    // only loaded when JEI is present (JEI scans @JeiPlugin), so the mod still runs without it.
+    compileOnly fg.deobf(files("libs/jei-1.20.1-forge-15.20.0.129.jar"))
 
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar

@@ -62,6 +62,7 @@ public final class ChemistrySelfTest
         solverDepth();
         serialReactions();
         solventSystem();
+        compatMapping();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -1193,6 +1194,19 @@ public final class ChemistrySelfTest
         check("graph query finds consumers of calcium carbonate",
                 com.chemical.reaction.ReactionRegistry.reactionsConsuming("calcium_carbonate").stream()
                         .anyMatch(r -> r.id().equals("test_serial_lime")));
+    }
+
+    /** 阶段 6：Create 映射（无 Create 时保持默认，不崩）。 */
+    private static void compatMapping()
+    {
+        check("Create compat reports presence without crashing",
+                com.chemical.compat.CreateCompat.present() == net.minecraftforge.fml.ModList.get().isLoaded("create"));
+        check("Create compat maps rotation to rpm",
+                Math.abs(com.chemical.compat.CreateCompat.stirringRpm(64.0)
+                        - 64.0 * com.chemical.compat.CreateCompat.rpmPerRotation()) < 1e-6);
+        check("Create compat maps rotation to pump flow",
+                com.chemical.compat.CreateCompat.pumpMlPerTick(64.0) >= 0.0
+                        && com.chemical.compat.CreateCompat.pumpMlPerTick(0.0) == 0.0);
     }
 
     /** 阶段 5：溶剂系统（水相 pH / 非水酸碱性等级）。 */

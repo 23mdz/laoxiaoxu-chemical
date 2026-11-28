@@ -48,6 +48,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
     /** Set once if the engine throws, so the log is not spammed every tick. */
     private boolean engineFaultLogged;
+    /** Signature of the last snapshot sent to clients (incremental sync, stage 6). */
+    private int lastSyncSignature;
+    /** Number of snapshots sent (self-test/diagnostics). */
+    private int syncCount;
     private final List<String> attachments = new ArrayList<>();
     private String apparatusId = "";
     private int tickCounter;
@@ -56,6 +60,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     private boolean needsSync;
 
     /** Requests a chunk save/packet, throttled by the ticker. */
+    /** Marks the vessel for the next incremental snapshot (commands/self-tests). */
+    public void requestSync()
+    {
+        markForSync();
+    }
+
     private void markForSync()
     {
         needsSync = true;
@@ -219,6 +229,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         {
             be.needsSync = false;
             be.setChanged();
+            be.sendIncrementalSync(level);
         }
     }
 
@@ -295,6 +306,37 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
             other.getContainer().setTemperature(tb + (mean - tb) * 0.1);
             markForSync();
         }
+    }
+
+    /**
+     * Sends a block update only when the synced snapshot actually changed
+     * (stage 6 incremental sync): idle or unchanged vessels do not spam packets.
+     */
+    private void sendIncrementalSync(Level level)
+    {
+        int signature = syncSignature();
+        if (signature == lastSyncSignature) return;
+        lastSyncSignature = signature;
+        syncCount++;
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    /** Cheap signature of everything {@link #getUpdateTag()} carries. */
+    private int syncSignature()
+    {
+        int result = container.serializeNBT().hashCode();
+        result = 31 * result + Long.hashCode(Math.round(container.getTemperature() * 2.0));
+        result = 31 * result + Boolean.hashCode(container.isSealed());
+        result = 31 * result + (engine.getActiveReaction() == null ? 0 : engine.getActiveReaction().hashCode());
+        result = 31 * result + Long.hashCode(Math.round(engine.getProgress() * 100.0f));
+        result = 31 * result + attachments.size();
+        return result;
+    }
+
+    /** Snapshots sent so far (diagnostics / self-test). */
+    public int syncCount()
+    {
+        return syncCount;
     }
 
     /** Applies the compressor below as a pressure boost (sealed vessels only). */
