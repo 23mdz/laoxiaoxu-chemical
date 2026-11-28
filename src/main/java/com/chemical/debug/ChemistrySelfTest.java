@@ -54,6 +54,7 @@ public final class ChemistrySelfTest
         energyBalance();
         kineticsAndEquilibrium();
         pressureSafety();
+        titrationEndpoint();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -897,6 +898,16 @@ public final class ChemistrySelfTest
         boil.setTemperature(105);
         boil.setSealed(true);
         check("sealed vessel no bumping", !com.chemical.chemistry.Safety.isBumping(boil, false));
+    }
+
+    /** 滴定终点：数值 pH 越过目标即到达终点。 */
+    private static void titrationEndpoint()
+    {
+        java.util.function.DoubleFunction<java.util.OptionalDouble> of = java.util.OptionalDouble::of;
+        check("pH rising across 7 marks the endpoint", com.chemical.chemistry.Titration.endpointCrossing(of.apply(1.5), of.apply(8.0), 7.0).isPresent());
+        check("still below target is not the endpoint", com.chemical.chemistry.Titration.endpointCrossing(of.apply(1.0), of.apply(5.0), 7.0).isEmpty());
+        check("acid into base also endpoints (downward)", com.chemical.chemistry.Titration.endpointCrossing(of.apply(9.0), of.apply(4.0), 7.0).isPresent());
+        check("non-aqueous never endpoints", com.chemical.chemistry.Titration.endpointCrossing(java.util.OptionalDouble.empty(), of.apply(8.0), 7.0).isEmpty());
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

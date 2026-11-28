@@ -1,5 +1,13 @@
 # Chemical Changelog
 
+## 1.7.0 (numeric titration)
+
+- Burette additions now report the numeric pH (or "--" for non-aqueous) and mark the endpoint when
+  the pH crosses 7.0, using the pH model from 1.4.0 instead of a coarse acid/base flag flip
+- New `chemistry/Titration.endpointCrossing(before, after, target)` pure helper (indicator-specific
+  targets can be passed later)
+- 4 new regression checks (upward/downward crossing, below-target, non-aqueous). 217 checks + 27 walkthroughs
+
 ## 1.6.0 (gas pressure + safety)
 
 - New ideal-gas pressure model (`chemistry/PressureModel`): sealed vessels report a pressure in kPa

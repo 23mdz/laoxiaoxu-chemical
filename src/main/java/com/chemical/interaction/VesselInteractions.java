@@ -228,18 +228,20 @@ public final class VesselInteractions
             }
             double perGram = SubstanceManager.getOrFallback(first).volumeOf(1.0);
             double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
-            pHResult before = estimatePh(vesselContainer);
+            var before = com.chemical.chemistry.PhCalculator.estimate(vesselContainer);
             double got = heldContainer.extract(first, take);
             vesselContainer.insert(first, got);
             syncVessel(level, pos, vessel);
             syncInventory(player);
-            pHResult ph = estimatePh(vesselContainer);
-            if (!before.key().equals(ph.key()))
+            var after = com.chemical.chemistry.PhCalculator.estimate(vesselContainer);
+            String phText = after.isPresent() ? String.format("%.2f", after.getAsDouble()) : "--";
+            var crossed = com.chemical.chemistry.Titration.endpointCrossing(
+                    before, after, com.chemical.chemistry.Titration.STRONG_ACID_BASE_TARGET);
+            if (crossed.isPresent())
                 player.displayClientMessage(Component.translatable("chemical.msg.endpoint",
-                        Component.translatable(ph.key())), false);
+                        String.format("%.2f", crossed.getAsDouble())), false);
             player.displayClientMessage(Component.translatable("chemical.msg.titrate",
-                            String.format("%.3f", got * perGram),
-                            Component.translatable(ph.key())),
+                            String.format("%.3f", got * perGram), phText),
                     true);
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.6f, 1.6f);
             return InteractionResult.SUCCESS;
