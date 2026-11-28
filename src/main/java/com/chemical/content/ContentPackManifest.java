@@ -4,29 +4,55 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Manifest of a content pack: {@code config/chemical/content_pack.json}.
+ * Manifest of a content pack: {@code data/chemical/content_pack.json} (mods /
+ * data packs) or {@code config/chemical/content_pack.json}.
  *
  * <pre>
- * {"disabled": ["water"], "removed": ["some_reaction"]}
+ * {"schema_version": 1, "disabled": ["water"], "removed": ["some_reaction"]}
  * </pre>
  *
- * Both lists delete built-in entries; {@code disabled} is the soft name, the
- * effect is the same (lookups fall back to a placeholder). Later packs may
- * re-add an id by providing it again.
+ * Both lists delete built-in entries; {@code override} is file-based (a later
+ * same-id JSON replaces an earlier one). Manifests from several packs are
+ * merged; a manifest with a newer {@code schema_version} is rejected so a
+ * future format cannot silently corrupt the registry.
  */
-public record ContentPackManifest(List<String> disabled, List<String> removed)
+public record ContentPackManifest(int schemaVersion, List<String> disabled, List<String> removed)
 {
+    /** Current manifest format version. */
+    public static final int CURRENT_SCHEMA = 1;
+
     public static ContentPackManifest empty()
     {
-        return new ContentPackManifest(List.of(), List.of());
+        return new ContentPackManifest(CURRENT_SCHEMA, List.of(), List.of());
     }
 
     public static ContentPackManifest parse(JsonObject o)
     {
-        return new ContentPackManifest(list(o, "disabled"), list(o, "removed"));
+        int version = o.has("schema_version") ? o.get("schema_version").getAsInt() : CURRENT_SCHEMA;
+        return new ContentPackManifest(version, list(o, "disabled"), list(o, "removed"));
+    }
+
+    /** Merges two manifests (ids are unioned, order preserved). */
+    public static ContentPackManifest merge(ContentPackManifest a, ContentPackManifest b)
+    {
+        if (a == null) return b == null ? empty() : b;
+        if (b == null) return a;
+        Set<String> disabled = new LinkedHashSet<>(a.disabled);
+        disabled.addAll(b.disabled);
+        Set<String> removed = new LinkedHashSet<>(a.removed);
+        removed.addAll(b.removed);
+        return new ContentPackManifest(Math.min(a.schemaVersion, b.schemaVersion),
+                List.copyOf(disabled), List.copyOf(removed));
+    }
+
+    public boolean isSupported()
+    {
+        return schemaVersion <= CURRENT_SCHEMA;
     }
 
     private static List<String> list(JsonObject o, String key)

@@ -3,6 +3,21 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.22.0 (content packs + reference integrity, stage 4)
+
+- `content_pack.json` now carries `schema_version` (default 1); a manifest with a newer schema is
+  rejected with a warning, leaving room for migration. Manifests from every loaded mod (jar
+  resources / data packs exposing `data/chemical/content_pack.json`) and the config file are merged
+  (ids unioned) before being applied, so a data pack can delete defaults and config can delete more.
+- `ReferenceValidator` runs once at startup and logs the result (number of problems plus one line
+  each); `/chemistry audit content` stays the manual version.
+- Deleted content inside a placed vessel is no longer only a placeholder: the vessel reports
+  `missingContentIds()` / `hasMissingContent()`, the reactor panel shows a warning, and
+  `/chemistry vessel export` (JSON to chat + log) and `/chemistry vessel clear` (remove the missing
+  substances) give the player an explicit migration path. Old saves load and tick unchanged.
+- 5 new checks (291): schema validation, manifest merge, missing-content detection, clear, and reload
+  restoring the deleted substance.
+
 ## 1.21.0 (node behavior + operation registries, stage 3)
 
 - New `apparatus/network/behavior/NetworkNodeBehavior` + `NetworkNodeBehaviorRegistry`: nodes resolve

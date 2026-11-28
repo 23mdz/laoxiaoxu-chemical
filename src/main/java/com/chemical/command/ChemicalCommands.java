@@ -41,6 +41,9 @@ public final class ChemicalCommands
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> giveApparatus(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"))))))
+                .then(Commands.literal("vessel")
+                        .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
+                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource()))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
@@ -117,6 +120,45 @@ public final class ChemicalCommands
                         + " exotherm=" + reaction.exotherm()
                         + " enthalpy=" + reaction.enthalpyKj()
                         + " kinetics=" + (reaction.kinetics() == null ? "none" : reaction.kinetics())), false);
+        return 1;
+    }
+
+    private static int vesselExport(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        VesselBlockEntity vessel = lookedAtVessel(source);
+        if (vessel == null)
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        String json = vessel.getContainer().getContents().entrySet().stream()
+                .map(e -> String.format("{\"id\":\"%s\",\"mass\":%.3f,\"purity\":%.3f}",
+                        e.getKey(), e.getValue(), vessel.getContainer().getPurity(e.getKey())))
+                .reduce((a, b) -> a + "," + b).orElse("");
+        String line = "{\"apparatus\":\"" + vessel.getApparatusId() + "\",\"temperature\":"
+                + String.format("%.1f", vessel.getContainer().getTemperature())
+                + ",\"sealed\":" + vessel.getContainer().isSealed()
+                + ",\"contents\":[" + json + "]}";
+        source.sendSuccess(() -> Component.literal(line), false);
+        ChemicalMod.LOGGER.info("Vessel export at {}: {}", vessel.getBlockPos().toShortString(), line);
+        return 1;
+    }
+
+    private static int vesselClear(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        VesselBlockEntity vessel = lookedAtVessel(source);
+        if (vessel == null)
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        int removed = vessel.clearMissingContent();
+        if (removed == 0)
+            source.sendSuccess(() -> Component.literal("no missing content in the vessel"), false);
+        else
+            source.sendSuccess(() -> Component.literal("cleared " + removed + " missing substance(s)"), false);
         return 1;
     }
 

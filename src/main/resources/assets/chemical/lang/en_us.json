@@ -474,5 +474,6 @@
   "chemical.reactor.warn_leak": "WARNING: joint leak (port mismatch)",
   "block.chemical.apparatus": "Apparatus",
   "item.chemical.apparatus": "Apparatus",
-  "chemical.reactor.unknown_apparatus": "WARNING: unknown apparatus (definition deleted)"
+  "chemical.reactor.unknown_apparatus": "WARNING: unknown apparatus (definition deleted)",
+  "chemical.reactor.missing_content": "WARNING: content deleted (use /chemistry vessel clear)"
 }

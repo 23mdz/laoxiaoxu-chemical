@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            contentIntegrity();
             behaviorRegistry();
             portMating();
             dynamicApparatus();
@@ -180,6 +181,42 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(
                         new com.chemical.container.SimpleChemicalContainer(100),
                         new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
+    }
+
+    private static void contentIntegrity()
+    {
+        var good = com.chemical.content.ContentPackManifest.parse(
+                com.google.gson.JsonParser.parseString("{\"schema_version\":1,\"disabled\":[\"a\"]}").getAsJsonObject());
+        var future = com.chemical.content.ContentPackManifest.parse(
+                com.google.gson.JsonParser.parseString("{\"schema_version\":99,\"disabled\":[\"b\"]}").getAsJsonObject());
+        var extra = com.chemical.content.ContentPackManifest.parse(
+                com.google.gson.JsonParser.parseString("{\"removed\":[\"c\"]}").getAsJsonObject());
+        check("manifest schema version is validated", good.isSupported() && !future.isSupported());
+        check("manifests merge (union)",
+                com.chemical.content.ContentPackManifest.merge(good, extra).allIds().size() == 2);
+
+        BlockPos pos = clearArea(4);
+        level.setBlock(pos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+        {
+            check("content integrity vessel placed", false);
+            return;
+        }
+        be.getContainer().insert("water", 100.0);
+        com.chemical.chemistry.SubstanceManager.remove("water");
+        try
+        {
+            check("vessel reports missing content", be.hasMissingContent()
+                    && be.missingContentIds().contains("water"));
+            check("missing content can be cleared", be.clearMissingContent() == 1
+                    && be.getContainer().getContents().isEmpty());
+        }
+        finally
+        {
+            com.chemical.ChemicalMod.reloadData();
+        }
+        check("reload restores the removed substance",
+                com.chemical.chemistry.SubstanceManager.get("water").isPresent());
     }
 
     private static void behaviorRegistry()

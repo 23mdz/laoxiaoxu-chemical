@@ -77,6 +77,7 @@ public class ChemicalMod
         com.chemical.chemistry.ThermoRegistry.loadBuiltin();
         com.chemical.chemistry.SafetyRegistry.loadBuiltin();
         com.chemical.content.ContentPackLoader.loadAndApply();
+        logContentProblems();
 
         for (ApparatusType t : ApparatusRegistry.sorted())
             ChemicalRegistries.registerApparatus(t);
@@ -189,6 +190,19 @@ public class ChemicalMod
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                         block.get(), net.minecraft.client.renderer.RenderType.cutout());
         });
+    }
+
+    /** Runs the reference validator once after loading and logs the result. */
+    private static void logContentProblems()
+    {
+        var problems = com.chemical.content.ReferenceValidator.validate();
+        if (problems.isEmpty())
+        {
+            LOGGER.info("Content reference check: ok");
+            return;
+        }
+        LOGGER.warn("Content reference check: {} problem(s)", problems.size());
+        for (String problem : problems) LOGGER.warn("  {}", problem);
     }
 
     /** Drives the apparatus-network scheduler once per server level tick. */

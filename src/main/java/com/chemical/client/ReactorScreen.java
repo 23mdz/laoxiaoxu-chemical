@@ -133,6 +133,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             wy = drawWarning(graphics, wy, Component.translatable("chemical.reactor.warn_leak"));
         if (!vessel.isTypeKnown())
             wy = drawWarning(graphics, wy, Component.translatable("chemical.reactor.unknown_apparatus"));
+        if (vessel.hasMissingContent())
+            wy = drawWarning(graphics, wy, Component.translatable("chemical.reactor.missing_content"));
     }
 
     private int drawWarning(GuiGraphics graphics, int y, Component message)

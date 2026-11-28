@@ -92,6 +92,34 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         return apparatusId;
     }
 
+    /** Substance ids currently held that no longer exist in the registry. */
+    public List<String> missingContentIds()
+    {
+        List<String> missing = new ArrayList<>();
+        for (String id : container.getContents().keySet())
+            if (com.chemical.chemistry.SubstanceManager.get(id).isEmpty()) missing.add(id);
+        return missing;
+    }
+
+    public boolean hasMissingContent()
+    {
+        return !missingContentIds().isEmpty();
+    }
+
+    /** Removes substances whose definition was deleted; returns how many ids were cleared. */
+    public int clearMissingContent()
+    {
+        List<String> missing = missingContentIds();
+        for (String id : missing)
+            container.extract(id, container.getMass(id));
+        if (!missing.isEmpty())
+        {
+            setChanged();
+            markForSync();
+        }
+        return missing.size();
+    }
+
     /** True when the apparatus definition still exists (content pack may delete it). */
     public boolean isTypeKnown()
     {
