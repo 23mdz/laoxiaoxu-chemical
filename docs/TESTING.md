@@ -52,3 +52,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient
 
 - 扩展物质/反应：把 JSON 放入 `config/chemical/<kind>/`（或数据包），`/chemistry reload` 生效（器材需重启）。
 - 完整字段见 [docs/SCHEMA.md](SCHEMA.md)；实验手册见 [docs/EXPERIMENTS.md](EXPERIMENTS.md)。
+
+
+## 增量同步 / 可选兼容（1.25.0）
+
+- 容器签名每 20 tick 比对，只有变化才发包；自测覆盖“变化→发包、空闲→不发、再变化→发包”。
+- JEI 插件用本地 `libs/jei-*.jar` 做 compileOnly；无 JEI 的实例（ch-test）启动不崩即为通过。
+- Create 兼容是条件加载的映射层，配置见 `config/chemical/compat/create.json`。
