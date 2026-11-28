@@ -14,12 +14,74 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public class StatusScreen extends AbstractContainerScreen<StatusMenu>
 {
+    private int pumpRpm = 300;
+    private boolean pumpExtract = true;
+
     public StatusScreen(StatusMenu menu, Inventory inventory, Component title)
     {
         super(menu, inventory, title);
         imageWidth = 200;
-        imageHeight = 110;
+        imageHeight = 160;
         inventoryLabelY = 1000;
+    }
+
+    @Override
+    protected void init()
+    {
+        super.init();
+        if (minecraft == null || minecraft.level == null) return;
+        if (!(minecraft.level.getBlockEntity(menu.blockPos) instanceof PumpBlockEntity pump)) return;
+        pumpRpm = pump.getSpeedRpm();
+        var state = minecraft.level.getBlockState(menu.blockPos);
+        pumpExtract = !state.hasProperty(com.chemical.block.PumpBlock.EXTRACT)
+                || state.getValue(com.chemical.block.PumpBlock.EXTRACT);
+        addRenderableWidget(new PumpRpmSlider(leftPos + 10, topPos + 108, 180, 20, pumpRpm));
+        addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                        Component.translatable(pumpExtract
+                                ? "chemical.status.mode_extract" : "chemical.status.mode_insert"),
+                        b ->
+                        {
+                            pumpExtract = !pumpExtract;
+                            b.setMessage(Component.translatable(pumpExtract
+                                    ? "chemical.status.mode_extract" : "chemical.status.mode_insert"));
+                            sendPump();
+                        })
+                .bounds(leftPos + 10, topPos + 132, 180, 20).build());
+    }
+
+    private void sendPump()
+    {
+        com.chemical.network.ChemicalNetwork.sendPumpSettings(menu.blockPos, pumpRpm, pumpExtract);
+    }
+
+    private final class PumpRpmSlider extends net.minecraft.client.gui.components.AbstractSliderButton
+    {
+        PumpRpmSlider(int x, int y, int width, int height, int initial)
+        {
+            super(x, y, width, height, Component.empty(),
+                    Math.max(0, Math.min(1200, initial)) / 1200.0);
+            updateMessage();
+        }
+
+        @Override
+        protected void updateMessage()
+        {
+            int rpm = (int) Math.round(value * 1200);
+            setMessage(Component.translatable("chemical.status.rpm_slider", String.valueOf(rpm)));
+        }
+
+        @Override
+        protected void applyValue()
+        {
+            pumpRpm = (int) Math.round(value * 1200 / 50) * 50;
+        }
+
+        @Override
+        public void onRelease(double mouseX, double mouseY)
+        {
+            super.onRelease(mouseX, mouseY);
+            sendPump();
+        }
     }
 
     @Override

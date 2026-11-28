@@ -3,6 +3,14 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.30.3 (pump controls on the status screen)
+
+- The pump status screen is no longer read-only: it now has a **0-1200 RPM slider** and an
+  **EXTRACT / INSERT mode toggle**, both sent to the server (`PumpSettingsC2S`). When the pump sits
+  on a machine, the machine RPM is updated too so the slider always takes effect. The pipe network is
+  invalidated on a mode change.
+- No data/save changes.
+
 ## 1.30.2 (fix status screen crash)
 
 - Fix `IllegalFormatConversionException: f != java.lang.Integer` when opening the cooling-jacket or

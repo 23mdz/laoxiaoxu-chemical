@@ -495,5 +495,8 @@
   "chemical.status.tank": "储罐 %s / %s mL",
   "chemical.status.rpm": "转速 %s RPM",
   "chemical.status.budget": "流量预算 %s mL/tick",
-  "chemical.status.unavailable": "该仪器没有状态面板"
+  "chemical.status.unavailable": "该仪器没有状态面板",
+  "chemical.status.rpm_slider": "转速 %s RPM",
+  "chemical.status.mode_extract": "模式：抽取（EXTRACT）",
+  "chemical.status.mode_insert": "模式：注入（INSERT）"
 }

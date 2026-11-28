@@ -495,5 +495,8 @@
   "chemical.status.tank": "Tank %s / %s mL",
   "chemical.status.rpm": "Speed %s RPM",
   "chemical.status.budget": "Flow budget %s mL/tick",
-  "chemical.status.unavailable": "No instrument status available"
+  "chemical.status.unavailable": "No instrument status available",
+  "chemical.status.rpm_slider": "Speed %s RPM",
+  "chemical.status.mode_extract": "Mode: EXTRACT (pull)",
+  "chemical.status.mode_insert": "Mode: INSERT (push)"
 }

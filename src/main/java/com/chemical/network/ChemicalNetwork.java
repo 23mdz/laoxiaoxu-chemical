@@ -33,6 +33,8 @@ public final class ChemicalNetwork
                 MachineSettingsC2S::decode, MachineSettingsC2S::handle);
         CHANNEL.registerMessage(2, FunnelDoseC2S.class, FunnelDoseC2S::encode,
                 FunnelDoseC2S::decode, FunnelDoseC2S::handle);
+        CHANNEL.registerMessage(3, PumpSettingsC2S.class, PumpSettingsC2S::encode,
+                PumpSettingsC2S::decode, PumpSettingsC2S::handle);
     }
 
     public static void sendMachineSettings(BlockPos pos, double temperature, int rpm, int powerWatts)
@@ -44,6 +46,11 @@ public final class ChemicalNetwork
     public static void sendFunnelDose(BlockPos pos, double mlPerTick)
     {
         CHANNEL.send(PacketDistributor.SERVER.noArg(), new FunnelDoseC2S(pos, mlPerTick));
+    }
+
+    public static void sendPumpSettings(BlockPos pos, int rpm, boolean extract)
+    {
+        CHANNEL.send(PacketDistributor.SERVER.noArg(), new PumpSettingsC2S(pos, rpm, extract));
     }
 
     public static void sendFormula(BlockPos pos, String formula, double purityPercent)
@@ -139,6 +146,50 @@ public final class ChemicalNetwork
                         instanceof com.chemical.blockentity.VesselBlockEntity vessel
                         && vessel.hasDosingFunnel())
                     vessel.setDoseMlPerTick(msg.mlPerTick);
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: pump speed and extract/insert mode. */
+    public record PumpSettingsC2S(BlockPos pos, int rpm, boolean extract)
+    {
+        public static void encode(PumpSettingsC2S msg, FriendlyByteBuf buf)
+        {
+            buf.writeBlockPos(msg.pos);
+            buf.writeInt(msg.rpm);
+            buf.writeBoolean(msg.extract);
+        }
+
+        public static PumpSettingsC2S decode(FriendlyByteBuf buf)
+        {
+            return new PumpSettingsC2S(buf.readBlockPos(), buf.readInt(), buf.readBoolean());
+        }
+
+        public static void handle(PumpSettingsC2S msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() ->
+            {
+                var player = context.getSender();
+                if (player == null) return;
+                if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 0.5, msg.pos.getZ() + 0.5) > 64)
+                    return;
+                if (!(player.level().getBlockEntity(msg.pos)
+                        instanceof com.chemical.blockentity.PumpBlockEntity pump)) return;
+                // a machine below owns the effective RPM; keep both in sync so the
+                // slider works whether or not the pump sits on a machine
+                var machine = com.chemical.blockentity.MachineSettingsBlockEntity.below(
+                        player.level(), msg.pos);
+                if (machine.isPresent()) machine.get().setRpm(msg.rpm);
+                else pump.setSpeedRpm(msg.rpm);
+                var state = player.level().getBlockState(msg.pos);
+                if (state.hasProperty(com.chemical.block.PumpBlock.EXTRACT)
+                        && state.getValue(com.chemical.block.PumpBlock.EXTRACT) != msg.extract)
+                {
+                    player.level().setBlock(msg.pos, state.setValue(com.chemical.block.PumpBlock.EXTRACT, msg.extract), 3);
+                    com.chemical.apparatus.network.NetworkScheduler.invalidate(player.level(), msg.pos);
+                }
             });
             context.setPacketHandled(true);
         }
