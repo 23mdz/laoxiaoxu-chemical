@@ -147,6 +147,7 @@ public class ChemicalMod
         ChemicalRegistries.BLOCK_ENTITIES.register(bus);
         ChemicalRegistries.MENUS.register(bus);
         ChemicalRegistries.TABS.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ChemicalMod::onMissingMappings);
 
         LOGGER.info("Chemical ready: {} substances, {} apparatus pieces, {} reactions",
                 SubstanceManager.all().size(), ApparatusRegistry.all().size(), ReactionRegistry.all().size());
@@ -223,6 +224,17 @@ public class ChemicalMod
     {
         if (System.getenv("CHEMICAL_SELFTEST") != null)
             com.chemical.debug.ContainerSelfTest.run(event.getServer());
+    }
+
+    /** Drops the removed formula generator from old saves instead of leaving missing registry ids. */
+    private static void onMissingMappings(net.minecraftforge.registries.MissingMappingsEvent event)
+    {
+        for (var mapping : event.getMappings(net.minecraft.core.registries.Registries.BLOCK, MODID))
+            if (mapping.getKey().getPath().equals("formula_block"))
+                mapping.remap(net.minecraft.world.level.block.Blocks.AIR);
+        for (var mapping : event.getMappings(net.minecraft.core.registries.Registries.ITEM, MODID))
+            if (mapping.getKey().getPath().equals("formula_block"))
+                mapping.remap(net.minecraft.world.item.Items.AIR);
     }
 
     private void registerCreativeTab()

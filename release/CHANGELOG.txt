@@ -3,6 +3,13 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.32.1 (clean old formula-block references)
+
+- Added a Forge `MissingMappingsEvent` handler: saves that still contain `chemical:formula_block`
+  now remap both the block and the item to air on load instead of spamming missing registry
+  mappings / invalid statistic warnings.
+- No new blocks or items; existing saves are cleaned in place.
+
 ## 1.32.0 (remove formula dispenser; water-only pump)
 
 - **Formula Dispenser removed**: the creative-only `formula_block` block, its item, menu, screen,
