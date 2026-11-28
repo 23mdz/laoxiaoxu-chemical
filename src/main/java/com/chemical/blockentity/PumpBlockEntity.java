@@ -5,6 +5,14 @@ import com.chemical.block.PumpBlock;
 import com.chemical.container.ContainerTransfer;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
+import com.chemical.apparatus.network.ApparatusNetwork;
+import com.chemical.apparatus.network.NetworkNode;
+import com.chemical.apparatus.network.NetworkPort;
+import com.chemical.apparatus.network.NetworkScheduler;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -17,7 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * from the vessel it faces and pushes them through the pipe network into any
  * INSERT-mode pump on the same network.
  */
-public class PumpBlockEntity extends BlockEntity
+public class PumpBlockEntity extends BlockEntity implements NetworkNode
 {
     private final SimpleChemicalContainer tank = new SimpleChemicalContainer(1000);
     private int tickCounter;
@@ -82,6 +90,73 @@ public class PumpBlockEntity extends BlockEntity
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------- network node ----
+
+    @Override
+    public BlockPos getNodePos()
+    {
+        return worldPosition;
+    }
+
+    @Override
+    public Level getNodeLevel()
+    {
+        return level;
+    }
+
+    @Override
+    public String getNodeKind()
+    {
+        return "pump";
+    }
+
+    @Override
+    public List<NetworkPort> getPorts()
+    {
+        List<NetworkPort> ports = new ArrayList<>(6);
+        if (level == null) return ports;
+        for (Direction dir : Direction.values())
+        {
+            var next = level.getBlockState(worldPosition.relative(dir));
+            boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
+                    || next.getBlock() instanceof com.chemical.block.PumpBlock
+                    || next.getBlock() instanceof com.chemical.block.VesselBlock;
+            ports.add(NetworkPort.face(dir, false, connects));
+        }
+        return ports;
+    }
+
+    @Override
+    public void onNetworkTick(ApparatusNetwork network)
+    {
+        // stage 1 keeps the existing pump tick untouched
+    }
+
+    @Override
+    public Map<String, String> getNodeState()
+    {
+        Map<String, String> state = new LinkedHashMap<>();
+        state.put("tank", tank.getContents().isEmpty() ? "empty" : tank.getContents().toString());
+        state.put("extract", Boolean.toString(level != null && level.getBlockState(worldPosition)
+                .getValue(PumpBlock.EXTRACT)));
+        return state;
+    }
+
+    @Override
+    public boolean isNetworkActive()
+    {
+        return !tank.isEmpty()
+                || (level != null && level.getBlockState(worldPosition).getValue(PumpBlock.EXTRACT));
+    }
+
+    @Override
+    public void onLoad()
+    {
+        super.onLoad();
+        if (level != null && !level.isClientSide)
+            NetworkScheduler.invalidate(level, worldPosition);
     }
 
     @Override

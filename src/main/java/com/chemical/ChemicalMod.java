@@ -120,6 +120,7 @@ public class ChemicalMod
 
         bus.addListener(this::clientSetup);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelTick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
 
         ChemicalRegistries.ITEMS.register(bus);
@@ -170,6 +171,14 @@ public class ChemicalMod
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                         block.get(), net.minecraft.client.renderer.RenderType.cutout());
         });
+    }
+
+    /** Drives the apparatus-network scheduler once per server level tick. */
+    private void onLevelTick(net.minecraftforge.event.TickEvent.LevelTickEvent event)
+    {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+        if (event.level.isClientSide) return;
+        com.chemical.apparatus.network.NetworkScheduler.tick(event.level);
     }
 
     private void registerCommands(net.minecraftforge.event.RegisterCommandsEvent event)

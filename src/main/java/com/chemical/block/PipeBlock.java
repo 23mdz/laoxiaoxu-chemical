@@ -116,6 +116,23 @@ public class PipeBlock extends Block
     {
         if (level.isClientSide) return;
         refreshConnections(level, pos);
+        com.chemical.apparatus.network.NetworkScheduler.invalidate(level, pos);
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving)
+    {
+        super.onPlace(state, level, pos, oldState, moving);
+        if (!level.isClientSide)
+            com.chemical.apparatus.network.NetworkScheduler.invalidate(level, pos);
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving)
+    {
+        if (!level.isClientSide && !state.is(newState.getBlock()))
+            com.chemical.apparatus.network.NetworkScheduler.invalidate(level, pos);
+        super.onRemove(state, level, pos, newState, moving);
     }
 
     /** Recomputes all six arms of the pipe at {@code pos}. */

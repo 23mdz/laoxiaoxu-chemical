@@ -5,6 +5,13 @@ import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
 import com.chemical.reaction.VesselReactionHost;
+import com.chemical.apparatus.network.ApparatusNetwork;
+import com.chemical.apparatus.network.NetworkNode;
+import com.chemical.apparatus.network.NetworkPort;
+import com.chemical.apparatus.network.NetworkScheduler;
+import net.minecraft.core.Direction;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.chemical.ChemicalRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -29,7 +36,7 @@ import java.util.Optional;
  * acting as a lit alcohol lamp) and cools back to 20 C otherwise. An
  * alcohol-lamp vessel burns ethanol as fuel while lit.</p>
  */
-public class VesselBlockEntity extends BlockEntity
+public class VesselBlockEntity extends BlockEntity implements NetworkNode
 {
     public static final double ROOM_TEMPERATURE = 20.0;
     public static final double HEATING_TEMPERATURE = 250.0;
@@ -431,6 +438,76 @@ public class VesselBlockEntity extends BlockEntity
         tag.putFloat("reactionProgress", engine.getProgress());
         tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
         return tag;
+    }
+
+    // ------------------------------------------------------- network node ----
+
+    @Override
+    public BlockPos getNodePos()
+    {
+        return worldPosition;
+    }
+
+    @Override
+    public Level getNodeLevel()
+    {
+        return level;
+    }
+
+    @Override
+    public String getNodeKind()
+    {
+        return "vessel";
+    }
+
+    @Override
+    public List<NetworkPort> getPorts()
+    {
+        List<NetworkPort> ports = new ArrayList<>(6);
+        if (level == null) return ports;
+        boolean sealed = container.isSealed();
+        for (Direction dir : Direction.values())
+        {
+            var next = level.getBlockState(worldPosition.relative(dir));
+            boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
+                    || next.getBlock() instanceof com.chemical.block.PumpBlock
+                    || next.getBlock() instanceof com.chemical.block.VesselBlock;
+            ports.add(NetworkPort.face(dir, sealed, connects));
+        }
+        return ports;
+    }
+
+    @Override
+    public void onNetworkTick(ApparatusNetwork network)
+    {
+        // stage 1 keeps the existing ReactionEngine tick untouched
+    }
+
+    @Override
+    public Map<String, String> getNodeState()
+    {
+        Map<String, String> state = new LinkedHashMap<>();
+        state.put("apparatus", apparatusId);
+        state.put("temp", String.format("%.1f", container.getTemperature()));
+        state.put("sealed", Boolean.toString(container.isSealed()));
+        state.put("contents", Integer.toString(container.getContents().size()));
+        state.put("attachments", Integer.toString(attachments.size()));
+        return state;
+    }
+
+    @Override
+    public boolean isNetworkActive()
+    {
+        return !container.isEmpty() || isHeatedByMachine() || hasHeatSource()
+                || container.getTemperature() > ROOM_TEMPERATURE + 0.5;
+    }
+
+    @Override
+    public void onLoad()
+    {
+        super.onLoad();
+        if (level != null && !level.isClientSide)
+            NetworkScheduler.invalidate(level, worldPosition);
     }
 
     @Override

@@ -35,7 +35,8 @@ public final class ChemicalCommands
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> dumpReaction(ctx.getSource(), StringArgumentType.getString(ctx, "id"))))))
                 .then(Commands.literal("debug")
-                        .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource()))))
+                        .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
+                        .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource()))));
     }
@@ -109,6 +110,34 @@ public final class ChemicalCommands
                         + " exotherm=" + reaction.exotherm()
                         + " enthalpy=" + reaction.enthalpyKj()
                         + " kinetics=" + (reaction.kinetics() == null ? "none" : reaction.kinetics())), false);
+        return 1;
+    }
+
+    private static int debugNetwork(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        ServerPlayer player = source.getPlayerOrException();
+        HitResult hit = player.pick(8.0, 0.0f, false);
+        if (!(hit instanceof BlockHitResult bhr))
+        {
+            source.sendFailure(Component.literal("look at a pipe / vessel / pump"));
+            return 0;
+        }
+        var network = com.chemical.apparatus.network.NetworkScheduler.networkAt(player.level(), bhr.getBlockPos());
+        if (network == null)
+        {
+            source.sendSuccess(() -> Component.literal(
+                    "no apparatus network at " + bhr.getBlockPos().toShortString()), false);
+            return 1;
+        }
+        source.sendSuccess(() -> Component.literal(String.format(
+                "network @%s: %d nodes, %d edges, %s, tick %d us, %d ticks",
+                network.seed().toShortString(), network.nodeCount(), network.edgeCount(),
+                network.active() ? "ACTIVE" : "idle", network.lastTickCostNs() / 1000,
+                network.tickCount())), false);
+        for (var node : network.nodes())
+            source.sendSuccess(() -> Component.literal("  " + node.getNodeKind() + " "
+                    + node.getNodePos().toShortString() + " " + node.getNodeState()), false);
         return 1;
     }
 

@@ -83,6 +83,7 @@ public class VesselBlock extends BaseEntityBlock
                 level.addFreshEntity(drop);
             }
             vessel.getAttachments().clear();
+            com.chemical.apparatus.network.NetworkScheduler.invalidate(level, pos);
         }
         super.onRemove(state, level, pos, newState, moving);
     }
