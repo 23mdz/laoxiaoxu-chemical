@@ -71,3 +71,13 @@ python tools/jar_audit.py
 - 面板：`phase`（cold/warm/optimal/hot/over/side/ode）、dT/dt、主/副速率、mol、漏斗/冷却。
 - 命令：`/chemistry debug reactor|network`，`dump`；服务端日志中 `[PASS]/[FAIL]/[PERF]`。
 - 内核统计：`rejectedSteps/minStepHits/nanGuards/lastH`（调试/异常时）。
+
+## 7.8 1.32.2 实机验证（ch-test）
+
+2026-11-28 用 HMCL 的 ch-test 实例直接进入存档验证：
+
+- 世界加载无 `chemical:formula_block` 的 missing registry mapping（1.32.1 的 MissingMappings 重映射生效）。
+- `Chemical ready: 182 substances, 99 apparatus pieces, 122 reactions`。
+- `/give @p chemical:formula_block` 返回“未知的物品”，确认生成器已移除。
+- 在水边放置 `chemical:pump` 后等待约 5 秒，`/data get block` 读出 `tank.contents` 为 `water, mass: 500.0`，确认仅水自动吸水机制生效。
+- 同一会话中未复现启动/进世界崩溃。
