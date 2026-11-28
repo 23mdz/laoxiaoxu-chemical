@@ -105,6 +105,15 @@ public final class ApparatusNetwork
         tickCount++;
     }
 
+    /** Feeds coolant into a jacket and records the flow (closed cooling network). */
+    private static void feedJacket(NetworkNode jacketNode, com.chemical.container.IChemicalContainer source,
+                                   com.chemical.container.IChemicalContainer jacket, double budget)
+    {
+        double moved = com.chemical.chemistry.FluidTransport.transferLiquid(source, jacket, budget);
+        if (moved > 1e-9 && jacketNode instanceof com.chemical.blockentity.CoolingJacketBlockEntity be)
+            be.noteInflow(moved, source.getTemperature());
+    }
+
     /** Pump flow budget, scaled by RPM (stage 2 requirement). */
     private static double pumpBudget(NetworkNode node)
     {
@@ -140,9 +149,9 @@ public final class ApparatusNetwork
             else if (pipeB && "pump".equals(a.getNodeKind()))
                 com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, pumpBudget(a));
             else if (pipeA && "jacket".equals(b.getNodeKind()))
-                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
+                feedJacket(b, ca, cb, FLOW_LIQUID_ML);
             else if (pipeB && "jacket".equals(a.getNodeKind()))
-                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
+                feedJacket(a, cb, ca, FLOW_LIQUID_ML);
             else if ("pump".equals(a.getNodeKind()) && "jacket".equals(b.getNodeKind()))
                 com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, pumpBudget(a));
             else if ("pump".equals(b.getNodeKind()) && "jacket".equals(a.getNodeKind()))

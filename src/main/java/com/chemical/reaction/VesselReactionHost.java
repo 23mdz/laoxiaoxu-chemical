@@ -90,6 +90,39 @@ public final class VesselReactionHost implements ReactionEngine.Host
         return vessel.isStirredByMachine();
     }
 
+    @Override
+    public double heaterPowerWatts()
+    {
+        Level level = getLevel();
+        if (level == null) return 0;
+        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, getBlockPos())
+                .map(machine -> (double) machine.getPowerWatts()).orElse(0.0);
+    }
+
+    @Override
+    public double coolantTemperatureK()
+    {
+        var jacket = adjacentJacket();
+        return jacket == null ? 293.15 : jacket.getCoolant().getTemperature() + 273.15;
+    }
+
+    @Override
+    public double coolantFlowLPerS()
+    {
+        var jacket = adjacentJacket();
+        return jacket == null ? 0.0 : jacket.getCoolantFlowLPerS();
+    }
+
+    private com.chemical.blockentity.CoolingJacketBlockEntity adjacentJacket()
+    {
+        Level level = getLevel();
+        if (level == null) return null;
+        for (var dir : net.minecraft.core.Direction.values())
+            if (level.getBlockEntity(getBlockPos().relative(dir))
+                    instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket) return jacket;
+        return null;
+    }
+
     /** Highest condenser efficiency among mounted condenser/column attachments (0 = none). */
     @Override
     public double condenserEfficiency()

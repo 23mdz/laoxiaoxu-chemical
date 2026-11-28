@@ -159,6 +159,10 @@ dependencies {
     // only loaded when JEI is present (JEI scans @JeiPlugin), so the mod still runs without it.
     compileOnly fg.deobf(files("libs/jei-1.20.1-forge-15.20.0.129.jar"))
 
+    // Pure-Java simulation kernel tests (no Minecraft bootstrap)
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
     // The group id is ignored when searching -- in this case, it is "blank"
@@ -227,4 +231,9 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+
+test {
+    useJUnitPlatform()
 }

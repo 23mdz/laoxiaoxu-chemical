@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            thermometerRedstone();
             coolingJacket();
             syncBounded();
             pumpFlowAndCooling();
@@ -260,6 +261,28 @@ public final class NetworkSelfTest
         check("same apparatus without cooling yields the oligomer ("
                         + String.format("%.1f", oligomer[1]) + " g)",
                 oligomer[1] > 1.0 && urotropine[1] < 1.0);
+    }
+
+    private static void thermometerRedstone()
+    {
+        BlockPos pos = clearArea(4);
+        level.setBlock(pos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            check("thermometer vessel placed", false);
+            return;
+        }
+        vessel.getContainer().insert("water", 100.0);
+        vessel.getContainer().setTemperature(210.0);
+        int withoutProbe = level.getBlockState(pos).getAnalogOutputSignal(level, pos);
+        check("no thermometer means no redstone output", withoutProbe == 0);
+        vessel.addAttachment("thermometer");
+        int withProbe = level.getBlockState(pos).getAnalogOutputSignal(level, pos);
+        check("thermometer maps temperature to redstone (" + withProbe + "/15 for 210 C)",
+                withProbe > 0 && withProbe <= 15);
+        vessel.getContainer().setTemperature(400.0);
+        int hot = level.getBlockState(pos).getAnalogOutputSignal(level, pos);
+        check("hotter vessel gives a stronger signal (" + hot + ")", hot > withProbe);
     }
 
     private static void coolingJacket()

@@ -76,16 +76,23 @@ public record Reaction(
      * reversible reaction stops at a partial conversion instead of running to
      * completion.
      */
+    /** Integration family: the legacy one-shot engine or the continuous ODE kernel. */
+    public enum Solver
+    {
+        LEGACY,
+        ODE
+    }
+
     public record Kinetics(int order, double k0, double eaKj, boolean reversible,
                            double keq, double catalystFactor, double stirFactor,
-                           Map<String, Integer> orders, double catalystLoss)
+                           Map<String, Integer> orders, double catalystLoss, Solver solver)
     {
         /** Convenience for legacy content: no per-substance orders, no catalyst loss. */
         public static Kinetics simple(int order, double k0, double eaKj, boolean reversible,
                                       double keq, double catalystFactor, double stirFactor)
         {
             return new Kinetics(order, k0, eaKj, reversible, keq, catalystFactor, stirFactor,
-                    Map.of(), 0.0);
+                    Map.of(), 0.0, Solver.LEGACY);
         }
 
     }

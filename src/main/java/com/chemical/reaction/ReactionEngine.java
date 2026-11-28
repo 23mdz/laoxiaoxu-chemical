@@ -55,6 +55,24 @@ public class ReactionEngine
         {
             return 0.0;
         }
+
+        /** Explicit heater power for the ODE kernel, W (0 = none). */
+        default double heaterPowerWatts()
+        {
+            return 0.0;
+        }
+
+        /** Coolant inlet temperature, K. */
+        default double coolantTemperatureK()
+        {
+            return 293.15;
+        }
+
+        /** Coolant flow, L/s (pump RPM decides it on the game side). */
+        default double coolantFlowLPerS()
+        {
+            return 0.0;
+        }
     }
 
     private final Host host;
@@ -65,6 +83,8 @@ public class ReactionEngine
     private int stepIndex;
     /** Last matched reaction id; step state survives the per-tick reset. */
     private String lastReactionId;
+    /** Initial limiting-reactant moles for the ODE conversion diagnostic. */
+    private double odeLimitingInitial;
     /** Ticks this reaction instance has been running (state machine / over-reaction). */
     private int elapsed;
     /** Current phase for the status screen: cold / warm / optimal / over / side:<type> / "". */
@@ -115,6 +135,7 @@ public class ReactionEngine
             stepIndex = 0;
             elapsed = 0;
             phase = "";
+            odeLimitingInitial = 0;
             return Optional.empty();
         }
         if (!reaction.id().equals(lastReactionId))
@@ -124,6 +145,26 @@ public class ReactionEngine
             stepIndex = 0;
             elapsed = 0;
             phase = "";
+        }
+        if (OdeReactionAdapter.supports(reaction))
+        {
+            activeReaction = reaction.id();
+            lastReactionId = reaction.id();
+            double[] reference = {odeLimitingInitial};
+            double conversion = OdeReactionAdapter.step(container, reaction,
+                    host.heaterPowerWatts(), host.coolantTemperatureK(),
+                    host.coolantFlowLPerS(), reference);
+            odeLimitingInitial = reference[0];
+            totalDuration = 100;
+            progress = (int) Math.round(Math.max(0.0, conversion) * 100);
+            phase = conversion >= 0.999 ? "finished" : "ode";
+            if (conversion >= 0.999)
+            {
+                odeLimitingInitial = 0;
+                reset();
+                return Optional.of(reaction);
+            }
+            return Optional.empty();
         }
         if (cooldown > 0 && reaction.id().equals(cooldownId))
         {
@@ -954,11 +995,19 @@ public class ReactionEngine
             }
 
             boolean inputsOk = true;
-            List<Reaction.Amount> required = r.isMultiStep()
-                    ? r.steps().get(Math.min(stepIndex, r.steps().size() - 1)).inputs()
-                    : r.inputs();
-            for (Reaction.Amount input : required)
-                if (!hasInput(container, input)) inputsOk = false;
+            if (OdeReactionAdapter.supports(r))
+            {
+                for (Reaction.Amount input : r.inputs())
+                    if (container.getMass(input.id()) <= 1e-12) inputsOk = false;
+            }
+            else
+            {
+                List<Reaction.Amount> required = r.isMultiStep()
+                        ? r.steps().get(Math.min(stepIndex, r.steps().size() - 1)).inputs()
+                        : r.inputs();
+                for (Reaction.Amount input : required)
+                    if (!hasInput(container, input)) inputsOk = false;
+            }
             for (Reaction.Amount catalyst : r.catalysts())
                 if (!hasInput(container, catalyst)) inputsOk = false;
             if (inputsOk) return r;

@@ -1156,7 +1156,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of("REACTOR"),
                 20, 200, false, false, true, 10, 0, 0, null, null, 1.0,
                 java.util.List.of(), java.util.List.of(new com.chemical.reaction.Reaction.Amount("urotropine", 140.19, 1, 1, "container")),
-                java.util.List.of(), 0,
+                java.util.List.of(), 100,
                 new com.chemical.reaction.Reaction.ThermalWindow(60, 65, 50, 70, 0.4),
                 new com.chemical.reaction.Reaction.TimeBehavior(0, 30, 100),
                 new com.chemical.reaction.Reaction.OverReaction(
@@ -1238,22 +1238,32 @@ public final class ChemistrySelfTest
         if (urotropine.isPresent())
         {
             var r = urotropine.get();
-            check("urotropine parses window/time/over/side/curve",
-                    r.thermalWindow() != null && r.timeBehavior() != null && r.overReaction() != null
-                            && r.sideReactions().size() == 2 && r.conversionCurve() != null
+            check("urotropine uses the continuous ODE solver",
+                    r.kinetics() != null
+                            && r.kinetics().solver() == com.chemical.reaction.Reaction.Solver.ODE
                             && r.priority() == 10);
             var vessel = new SimpleChemicalContainer(5000);
             vessel.setSealed(true);
             vessel.insert("water", 3000.0);
-            vessel.insert("paraformaldehyde", 180.2);
-            vessel.insert("ammonium_hydroxide", 140.2);
+            vessel.insert("paraformaldehyde", 1.8);
+            vessel.insert("ammonium_hydroxide", 1.4);
             vessel.setTemperature(62);
+            double massBefore = vessel.getMass("paraformaldehyde") + vessel.getMass("ammonium_hydroxide")
+                    + vessel.getMass("water");
             var engine = engine(new StubHost(vessel, Set.of("REACTOR")));
-            for (int i = 0; i < 130; i++) { engine.tick(); vessel.setTemperature(62); }
-            check("urotropine synthesis yields product at 62 C ("
-                            + String.format("%.1f", vessel.getMass("urotropine")) + " g)",
-                    vessel.getMass("urotropine") > 50.0);
-            check("urotropine synthesis stays in its window", !"over".equals(engine.getPhase()));
+            for (int i = 0; i < 130; i++) engine.tick();
+            check("urotropine ODE yields product from sub-batch amounts ("
+                            + String.format("%.3f", vessel.getMass("urotropine")) + " g)",
+                    vessel.getMass("urotropine") > 0.05);
+            check("urotropine ODE consumes reagent continuously",
+                    vessel.getMass("paraformaldehyde") < 1.8);
+            check("urotropine ODE reports a conversion phase",
+                    "ode".equals(engine.getPhase()) || "finished".equals(engine.getPhase()));
+            double massAfter = vessel.getMass("paraformaldehyde") + vessel.getMass("ammonium_hydroxide")
+                    + vessel.getMass("water") + vessel.getMass("urotropine");
+            check("urotropine ODE conserves mass (" + String.format("%.2f", massBefore) + " -> "
+                            + String.format("%.2f", massAfter) + " g)",
+                    Math.abs(massBefore - massAfter) < 0.5);
         }
     }
 
@@ -1262,7 +1272,7 @@ public final class ChemistrySelfTest
     {
         var orders = java.util.Map.of("sodium_chloride", 1);
         var kinetics = new com.chemical.reaction.Reaction.Kinetics(1, 0.1, 0.0, false, 1.0, 1.0, 1.0,
-                orders, 0.0);
+                orders, 0.0, com.chemical.reaction.Reaction.Solver.LEGACY);
         var reaction = new com.chemical.reaction.Reaction("test_conc", "", "", "none",
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 0, 1, "container")),
                 java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
@@ -1286,7 +1296,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("sulfuric_acid", 1.0, 0, 1, "container")),
                 java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
                 new com.chemical.reaction.Reaction.Kinetics(1, 1.0, 0.0, false, 1.0, 1.0, 1.0,
-                        java.util.Map.of(), 0.5),
+                        java.util.Map.of(), 0.5, com.chemical.reaction.Reaction.Solver.LEGACY),
                 null, 1.0, java.util.List.of(),
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
         com.chemical.reaction.ReactionRegistry.register(lossy);

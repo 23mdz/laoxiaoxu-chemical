@@ -40,6 +40,18 @@ public class VesselBlock extends BaseEntityBlock
     // ------------------------------------------------------------ blockstate ----
 
     @Override
+    public int getAnalogOutputSignal(BlockState state, net.minecraft.world.level.Level level,
+                                     BlockPos pos)
+    {
+        if (!(level.getBlockEntity(pos) instanceof com.chemical.blockentity.VesselBlockEntity vessel))
+            return 0;
+        if (!vessel.getAttachments().contains("thermometer")) return 0;
+        double temperature = vessel.getContainer().getTemperature();
+        double fraction = Math.max(0.0, Math.min(1.0, (temperature - 20.0) / 380.0));
+        return (int) Math.round(fraction * 15.0);
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder)
     {
         builder.add(SIZE);

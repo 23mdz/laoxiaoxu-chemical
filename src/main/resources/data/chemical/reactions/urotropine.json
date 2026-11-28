@@ -14,11 +14,6 @@
           "id": "ammonium_hydroxide",
           "grams": 140.2,
           "min_purity": 0.0
-        },
-        {
-          "id": "water",
-          "grams": 3000.0,
-          "min_purity": 0.0
         }
       ],
       "catalysts": [],
@@ -30,7 +25,7 @@
         },
         {
           "id": "water",
-          "grams": 3180.2
+          "grams": 180.2
         }
       ],
       "vessel_flags": [
@@ -40,74 +35,17 @@
       "max_temperature": 200.0,
       "duration_ticks": 100,
       "enthalpy_kj_per_mol": -745.0,
-      "thermal_window": {
-        "optimal_min": 60,
-        "optimal_max": 65,
-        "safe_min": 50,
-        "safe_max": 70,
-        "edge_factor": 0.4
-      },
-      "time_behavior": {
-        "under_reaction_ticks": 0,
-        "optimal_ticks": 100,
-        "over_reaction_ticks": 600
-      },
-      "conversion_curve": {
-        "incomplete_below_ticks": 0,
-        "full_at_ticks": 100
-      },
-      "over_reaction": {
-        "outputs": [
-          {
-            "id": "hexamine_oligomer",
-            "grams": 140.2
-          }
-        ],
-        "selectivity_loss": 0.7,
-        "side_products": [
-          {
-            "id": "water",
-            "grams": 20.0
-          }
-        ]
-      },
-      "side_reactions": [
-        {
-          "trigger": "temperature_above",
-          "threshold": 70,
-          "outputs": [
-            {
-              "id": "hexamine_oligomer",
-              "grams": 70.1
-            }
-          ],
-          "priority": 10
+      "priority": 10,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.01,
+        "activation_energy_kj_per_mol": 60.0,
+        "orders": {
+          "paraformaldehyde": 1,
+          "ammonium_hydroxide": 1
         },
-        {
-          "trigger": "excess",
-          "substance": "paraformaldehyde",
-          "threshold": 1.2,
-          "outputs": [
-            {
-              "id": "hexamine_oligomer",
-              "grams": 35.0
-            }
-          ],
-          "priority": 5
-        }
-      ],
-      "excess_reactant_behavior": {
-        "substance": "paraformaldehyde",
-        "max_molar_ratio": 1.05,
-        "over_excess_side_products": [
-          {
-            "id": "hexamine_oligomer",
-            "grams": 20.0
-          }
-        ],
-        "main_rate_factor": 0.5
-      },
-      "priority": 10
+        "solver": "ode"
+      }
     }
   ]
 }

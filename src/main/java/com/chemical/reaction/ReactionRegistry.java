@@ -217,7 +217,9 @@ public final class ReactionRegistry
                     k.has("catalyst_factor") ? k.get("catalyst_factor").getAsDouble() : 1.0,
                     k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0,
                     java.util.Map.copyOf(orders),
-                    k.has("catalyst_loss") ? k.get("catalyst_loss").getAsDouble() : 0.0);
+                    k.has("catalyst_loss") ? k.get("catalyst_loss").getAsDouble() : 0.0,
+                    "ode".equalsIgnoreCase(k.has("solver") ? k.get("solver").getAsString() : "legacy")
+                            ? Reaction.Solver.ODE : Reaction.Solver.LEGACY);
         }
         Reaction.Condition conditions = null;
         if (o.has("ph_range") || o.has("pressure_range_kpa"))

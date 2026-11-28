@@ -43,6 +43,8 @@ public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode
 
     private final SimpleChemicalContainer coolant = new SimpleChemicalContainer(COOLANT_ML);
     private int tickCounter;
+    /** Recent coolant inflow in L/s (set by the network when it feeds this jacket). */
+    private double coolantFlowLPerS;
 
     public CoolingJacketBlockEntity(BlockPos pos, BlockState state)
     {
@@ -54,10 +56,27 @@ public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode
         return coolant;
     }
 
+    public double getCoolantFlowLPerS()
+    {
+        return coolantFlowLPerS;
+    }
+
+    /** Called by the flow pass when coolant enters; keeps the loop boundary fresh. */
+    public void noteInflow(double millilitres, double sourceTemperatureC)
+    {
+        if (millilitres <= 0) return;
+        coolantFlowLPerS = millilitres * 0.02; // mL per 50 ms tick -> L/s
+        double mass = coolant.getMass("water");
+        if (mass > 1e-9)
+            coolant.setTemperature((coolant.getTemperature() * mass + sourceTemperatureC * millilitres)
+                    / (mass + millilitres));
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, CoolingJacketBlockEntity jacket)
     {
         if (level.isClientSide) return;
         jacket.tickCounter++;
+        jacket.coolantFlowLPerS *= 0.9;
         if (jacket.tickCounter % 2 == 0) jacket.exchangeHeat(level);
     }
 
