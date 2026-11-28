@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.19.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.19.1`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -532,6 +532,7 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `content.ContentPackManifest`、`ReferenceValidator` | **稳定**（1.18.0 新增） | 内容包/校验 |
 | `apparatus.ApparatusBehaviors`（组件注册表） | **稳定**（1.19.0 新增） | 能力组件扩展 |
 | `block.GenericApparatusBlock`、`item.GenericApparatusItem`、`ChemicalRegistries.apparatusStack` | **稳定**（1.19.0 新增） | 运行时器材 |
+| `chemistry.FluidTransport` | **稳定**（1.19.1 新增） | 流体传输原语（阶段 2 使用） |
 | `ReactionEngine`、`KineticSolver`、各 Registry 内部方法 | **内部** | 可读，不承诺稳定 |
 | `debug/`、`client/`、`menu/` | **内部** | 测试/渲染/UI |
 
@@ -582,9 +583,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**271 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**276 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 27 项检查**（阶段 1-4 共 21，运行时器材 6）：
+**本架构新增的 32 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -682,6 +683,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
 | 内容包删除 | `content_pack.json` | 引用缺失→占位 | `audit content` |
 | 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
+| 流体传输 | 阶段 2 管道/容器间 | 未接管道 BE（当前仅原语） | 自测 / `debug network` |
 | 泵+管道 | 泵设模式，管道 ≤16 段 | 超长不连通/死端泄漏 | 管道连接状态 |
 | 压缩机 | 压缩机在容器下方，右键开 | 未密封→无增压 | 面板压力 +200 kPa |
 | 电解 | 电解槽 | — | 面板产物 |
@@ -719,7 +721,41 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 1 网络骨架 | `apparatus/network/`：NetworkNode, NetworkPort, NetworkEdge, ApparatusNetwork, TopologyScanner, NetworkScheduler；`debug/NetworkSelfTest` | `VesselBlockEntity`, `PumpBlockEntity`, `PipeBlock`, `VesselBlock`, `ChemicalMod`, `ChemicalCommands`, `ContainerSelfTest` |
 | 2 端口 | `apparatus/PortType`, `Port`, `SealState`, `PortRegistry` | `ApparatusType`, `ApparatusRegistry`, `NetworkPort`, `TopologyScanner`, `IChemicalContainer`, `SimpleChemicalContainer`, `VesselBlockEntity`, `ReactorScreen`, `data_gen.py` |
 | 3 蒸馏物理化 | `apparatus/network/nodes/`：NodeRole, DistillationNode, FilterNode, SeparatorNode；`NetworkVisualState` | `VesselReactionHost`, `ReactionEngine`, `VesselBlockEntity`, `ChemicalCommands` |
+| 2a 流体原语 | `chemistry/FluidTransport` | `NetworkSelfTest`（+5 检查） |
 | 1a 运行时器材 | `apparatus/ApparatusBehaviors`, `block/GenericApparatusBlock`, `item/GenericApparatusItem` | `ApparatusType.behaviors`, `ApparatusRegistry.reload`, `ChemicalRegistries`, `VesselBlockEntity`, `ChemicalMod`, `ChemicalCommands`, `ReferenceValidator`, `ReactorScreen`, `gen_block_models.py`, `data_gen.py` |
 | 4 内容包 | `content/`：ContentPackManifest, ContentPackLoader, ReferenceValidator；`chemistry/MissingReferences` | `SubstanceManager`, `ReactionRegistry`, `ApparatusRegistry`, `ChemicalMod`, `ChemicalCommands`, `ReactorScreen`, `SCHEMA.md` |
 
 **验证命令**：`gradlew build`、`tools\verify.ps1`、`/chemistry debug network`、`/chemistry audit content`。
+
+---
+
+## 21. 运行时器材与流体原语（1.19.x）
+
+### 21.1 运行时器材（1.19.0，阶段 1a）
+
+- **通用方块/物品**：`GenericApparatusBlock`（继承 `VesselBlock`，SIZE 1..5）+ `GenericApparatusItem`
+  各注册一次（`chemical:apparatus`）。placeable 器材若没有专属物品，`apparatusItem(id)` 回退到
+  通用物品，`apparatusStack(id, cap)` 生成带 `apparatus` NBT 的堆叠。
+- **放置流程**：`VesselBlock.setPlacedBy → VesselBlockEntity.loadFromItem` 先读 `VesselItem` 的固定 id，
+  再读通用物品的 `apparatus` NBT；`saveToItem` 总是写回 `apparatus`。
+- **能力组件**：`ApparatusBehaviors`（`heatable/condensable/separable/sealable/pumpable/stirrable/
+  reactable`）= JSON `behaviors` ∪ 旧 `flags` 派生；`/chemistry audit content` 报告未知组件。
+  当前组件是**声明与校验层**，反应/蒸馏仍按 flags 驱动（行为分发按计划在阶段 3）。
+- **reload**：`/chemistry reload` 重载器材定义并刷新端口表；已放置方块保留 id，旧存档照常加载。
+- **删除降级**：定义被删后 `getVesselType()` 为 null（调用点已判空），`getTypeOrPlaceholder()` 返回占位，
+  面板显示 `unknown apparatus` 警告，tick 不崩。
+- **获取**：`/chemistry give apparatus <id>`；创造页列入启动时存在的运行时器材容量档。
+- **范围说明（重要）**：**内置器材仍保留各自的方块/物品**。原因是外观由按 id 生成的方块模型决定，
+  统一成单一方块会丢失形状区分；把容器主体搬进 BlockEntityRenderer 是独立的渲染工程（1b，未做）。
+  这不影响验收：运行时新增/删除器材、旧存档兼容均已通过自测。
+
+### 21.2 流体传输原语（1.19.1，阶段 2a）
+
+- `chemistry/FluidTransport`：`move(from,to,id,grams)`、`equalizeLiquid(a,b,maxMl)`、
+  `equalizeGas(a,b,maxGrams)`，全部**质量守恒**（塞不进的部分回填源容器），只依赖
+  `IChemicalContainer`。
+- 自测（+5）：液体均衡向空侧移动且质量守恒、气体均衡移动且质量守恒、空容器不搬运。
+- **下一步（阶段 2b）**：给 `PipeBlock` 加 `PipeBlockEntity`（流体缓冲 + 实现 `NetworkNode`），
+  `NetworkScheduler` 改为“先算边流量、再算节点收支”，`DistillationNode` 改为产气→管道→冷凝→接收。
+  管道将由“边”升级为“节点”，网络拓扑模型随之调整，需同步更新 `TopologyScanner` 与自测。
+

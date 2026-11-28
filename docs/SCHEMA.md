@@ -140,3 +140,9 @@
 内置 → 数据包 → config 依序加载，该清单最后应用，可删除/禁用一个内置 id（三种注册表都会尝试移除）。
 被删物质在容器中仍保留 id+质量，查找回退为占位并记录到 `MissingReferences`；
 `/chemistry audit content` 报告引用缺失，`/chemistry reload` 后重新应用清单。
+
+
+## 7. 流体原语（1.19.1）
+
+`chemistry/FluidTransport` 提供 `move`、`equalizeLiquid`、`equalizeGas`，
+全部质量守恒，供阶段 2 的管道/容器传输使用（当前未接入管道方块）。
