@@ -45,6 +45,15 @@ public class ReactionEngine
         {
             return null;
         }
+
+        /**
+         * Distillate recovery fraction of the condenser/column mounted on the
+         * vessel (0 = none, so the legacy full-recovery behaviour applies).
+         */
+        default double condenserEfficiency()
+        {
+            return 0.0;
+        }
     }
 
     private final Host host;
@@ -426,6 +435,9 @@ public class ReactionEngine
         if (container.getTemperature() < bestBoiling) return false;
 
         double take = Math.min(container.getMass(candidate), 20.0);
+        double efficiency = host.condenserEfficiency();
+        if (efficiency <= 0) efficiency = 1.0;
+        efficiency = Math.max(0.0, Math.min(1.0, efficiency));
         double sourcePurity = container.getPurity(candidate); // read before extraction
         var azeotrope = com.chemical.chemistry.AzeotropeRegistry.get(candidate);
         double waterMass = container.getMass("water");
@@ -446,7 +458,7 @@ public class ReactionEngine
             double got = container.extract(candidate, take);
             if (got > 0)
             {
-                neighbor.insert(candidate, got);
+                neighbor.insert(candidate, got * efficiency);
                 neighbor.setPurity(candidate, f);
             }
             double water = container.extract("water", waterTake);
@@ -456,7 +468,7 @@ public class ReactionEngine
 
         double got = container.extract(candidate, take);
         if (got <= 0) return false;
-        neighbor.insert(candidate, got);
+        neighbor.insert(candidate, got * efficiency);
         neighbor.setPurity(candidate, sourcePurity);
 
         if (closeBoiling)

@@ -28,7 +28,8 @@ public record ApparatusType(
         List<Integer> capacities,
         List<String> flags,
         int color,
-        String prompt
+        String prompt,
+        double condensingEfficiency
 )
 {
     public boolean hasFlag(String flag)

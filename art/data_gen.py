@@ -400,6 +400,14 @@ def write_apparatus() -> None:
     # ground. Attachments, machines and pipes keep their dedicated handling.
     MACHINE_FLAGS = ("PLACEABLE", "ATTACH", "MANTLE", "STIRRER", "PUMP", "PIPE")
     DEVICES = {"balance", "mortar", "watch_glass", "petri_dish"}
+    # distillate recovery per condenser/column (air condensers are far less
+    # efficient than water-cooled Liebig / coil condensers)
+    CONDENSER_EFFICIENCY = {
+        "air_condenser": 0.5, "condenser": 0.9,
+        "liebig_condenser": 0.95, "allihn_condenser": 0.95, "coil_condenser": 0.98,
+        "fractionating_column": 0.85, "rectifying_column": 0.85,
+        "fractionating_tube": 0.7,
+    }
     for (aid, en, zh, shape, cap, caps, flags, color, prompt) in APPARATUS:
         flags = list(flags)
         if aid in DEVICES or (cap > 0 and not any(f in flags for f in MACHINE_FLAGS)):
@@ -408,6 +416,7 @@ def write_apparatus() -> None:
             "id": aid, "name_en": en, "name_zh": zh, "shape": shape,
             "capacity": cap, "capacities": caps, "flags": flags,
             "color": color, "prompt": prompt,
+            "condensing_efficiency": CONDENSER_EFFICIENCY.get(aid, 1.0),
         })
     p = RES / "assets" / "chemical" / "apparatus" / "builtin.json"
     p.parent.mkdir(parents=True, exist_ok=True)

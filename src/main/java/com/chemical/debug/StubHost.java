@@ -19,6 +19,7 @@ public final class StubHost implements ReactionEngine.Host
     public IChemicalContainer neighbor;
     public boolean heated = true;
     public boolean stirring = false;
+    public double condenserEfficiency = 0.0;
 
     public StubHost(SimpleChemicalContainer container, Set<String> flags)
     {
@@ -41,6 +42,12 @@ public final class StubHost implements ReactionEngine.Host
     public StubHost withNeighbor(IChemicalContainer container)
     {
         this.neighbor = container;
+        return this;
+    }
+
+    public StubHost withCondenserEfficiency(double value)
+    {
+        this.condenserEfficiency = value;
         return this;
     }
 
@@ -95,5 +102,11 @@ public final class StubHost implements ReactionEngine.Host
     public IChemicalContainer neighborContainer()
     {
         return neighbor;
+    }
+
+    @Override
+    public double condenserEfficiency()
+    {
+        return condenserEfficiency;
     }
 }

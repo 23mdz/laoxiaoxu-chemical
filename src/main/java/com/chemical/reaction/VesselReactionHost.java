@@ -79,4 +79,20 @@ public final class VesselReactionHost implements ReactionEngine.Host
     {
         return vessel.isStirredByMachine();
     }
+
+    /** Highest condenser efficiency among mounted condenser/column attachments (0 = none). */
+    @Override
+    public double condenserEfficiency()
+    {
+        double best = 0.0;
+        for (String id : vessel.getAttachments())
+        {
+            var type = ApparatusRegistry.get(id).orElse(null);
+            if (type == null) continue;
+            String shape = type.shape();
+            if ("condenser".equals(shape) || "column".equals(shape))
+                best = Math.max(best, type.condensingEfficiency());
+        }
+        return best;
+    }
 }

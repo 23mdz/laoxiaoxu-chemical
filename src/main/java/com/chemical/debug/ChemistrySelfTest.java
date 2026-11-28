@@ -56,6 +56,7 @@ public final class ChemistrySelfTest
         sideReactions();
         conditionGates();
         visualEffects();
+        condenserEfficiency();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -1030,6 +1031,30 @@ public final class ChemistrySelfTest
         precip.insert("water", 100.0);
         precip.insert("sodium_chloride", 10.0);
         check("solid in liquid shows precipitate", com.chemical.chemistry.VisualState.effects(precip, null, false).contains(com.chemical.chemistry.VisualState.Effect.PRECIPITATE));
+    }
+
+    /** 冷凝效率：蒸馏回收率按冷凝管效率缩放（无冷凝管=全额，空气冷凝管=半额）。 */
+    private static void condenserEfficiency()
+    {
+        var flags = Set.of("REACTOR", "DISTILLS", "CONDENSES");
+
+        var still = new SimpleChemicalContainer(2000);
+        still.setTemperature(90);
+        still.insert("ethanol", 40.0);
+        var receiver = new SimpleChemicalContainer(2000);
+        var engine = new StubHost(still, flags).withNeighbor(receiver).engine();
+        for (int i = 0; i < 105; i++) engine.tick();
+        double full = receiver.getMass("ethanol");
+        check("distillation without condenser keeps full recovery (" + String.format("%.1f", full) + " g)", full > 15);
+
+        var still2 = new SimpleChemicalContainer(2000);
+        still2.setTemperature(90);
+        still2.insert("ethanol", 40.0);
+        var receiver2 = new SimpleChemicalContainer(2000);
+        var engine2 = new StubHost(still2, flags).withNeighbor(receiver2).withCondenserEfficiency(0.5).engine();
+        for (int i = 0; i < 105; i++) engine2.tick();
+        double half = receiver2.getMass("ethanol");
+        check("50% condenser recovers about half (" + String.format("%.1f", half) + " g)", half > 5 && half < full - 5);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

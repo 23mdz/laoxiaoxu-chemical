@@ -3,6 +3,16 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.15.0 (condenser efficiency)
+
+- Apparatus accept a `condensing_efficiency` (0..1) field; distillation now scales the recovered
+  distillate by the mounted condenser - air condensers (no water jacket) 0.5, Liebig/Allihn 0.95,
+  coil 0.98, fractionating columns 0.7-0.85. A vessel without a condenser keeps the legacy full
+  recovery, so existing setups are unchanged
+- New `ReactionEngine.Host.condenserEfficiency()` (0 = none) resolved by `VesselReactionHost` from
+  the mounted condenser/column attachments
+- 2 new regression checks (full recovery vs a 50 % condenser). 238 checks + 27 walkthroughs
+
 ## 1.14.0 (visible reaction state)
 
 - New `chemistry/VisualState`: a pure classifier that decides which in-world effects a vessel shows -

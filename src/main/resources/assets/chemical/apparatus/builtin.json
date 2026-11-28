@@ -15,7 +15,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass test tube"
+    "prompt": "glass test tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "graduated_tube",
@@ -33,7 +34,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass test tube with measurement marks"
+    "prompt": "glass test tube with measurement marks",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "stoppered_tube",
@@ -51,7 +53,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass test tube with cork stopper"
+    "prompt": "glass test tube with cork stopper",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "centrifuge_tube",
@@ -68,7 +71,8 @@
       "PLACEABLE"
     ],
     "color": "#d8eef8",
-    "prompt": "small centrifuge tube"
+    "prompt": "small centrifuge tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "beaker",
@@ -91,7 +95,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass beaker"
+    "prompt": "glass beaker",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "tall_beaker",
@@ -113,7 +118,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "tall narrow glass beaker"
+    "prompt": "tall narrow glass beaker",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "round_flask",
@@ -133,7 +139,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "round bottom boiling flask"
+    "prompt": "round bottom boiling flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "multi_neck_flask",
@@ -152,7 +159,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "three neck round bottom flask"
+    "prompt": "three neck round bottom flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "flat_flask",
@@ -172,7 +180,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "flat bottom flask"
+    "prompt": "flat bottom flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "erlenmeyer",
@@ -193,7 +202,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "erlenmeyer conical flask"
+    "prompt": "erlenmeyer conical flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "iodine_flask",
@@ -213,7 +223,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "stoppered iodine flask"
+    "prompt": "stoppered iodine flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "kjeldahl_flask",
@@ -232,7 +243,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "long neck pear shaped kjeldahl flask"
+    "prompt": "long neck pear shaped kjeldahl flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "distillation_flask",
@@ -253,7 +265,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "distillation flask with side arm"
+    "prompt": "distillation flask with side arm",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "pear_flask",
@@ -272,7 +285,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "pear shaped flask"
+    "prompt": "pear shaped flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "evaporating_dish",
@@ -291,7 +305,8 @@
       "PLACEABLE"
     ],
     "color": "#e8e0d0",
-    "prompt": "porcelain evaporating dish"
+    "prompt": "porcelain evaporating dish",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "retort",
@@ -311,7 +326,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass retort with curved neck"
+    "prompt": "glass retort with curved neck",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "measuring_cylinder",
@@ -331,7 +347,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass measuring cylinder with scale"
+    "prompt": "glass measuring cylinder with scale",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "measuring_cup",
@@ -349,7 +366,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass measuring cup"
+    "prompt": "glass measuring cup",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "volumetric_flask",
@@ -369,7 +387,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "volumetric flask with long thin neck"
+    "prompt": "volumetric flask with long thin neck",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "pipette",
@@ -388,7 +407,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "volumetric glass pipette"
+    "prompt": "volumetric glass pipette",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "graduated_pipette",
@@ -406,7 +426,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "graduated glass pipette"
+    "prompt": "graduated glass pipette",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "one_mark_pipette",
@@ -425,7 +446,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "single mark volumetric pipette"
+    "prompt": "single mark volumetric pipette",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "burette",
@@ -442,7 +464,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass burette with stopcock"
+    "prompt": "glass burette with stopcock",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "acid_burette",
@@ -459,7 +482,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "acid burette with glass stopcock"
+    "prompt": "acid burette with glass stopcock",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "alkali_burette",
@@ -476,7 +500,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "alkali burette with rubber pinch valve"
+    "prompt": "alkali burette with rubber pinch valve",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "micro_burette",
@@ -494,7 +519,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "micro burette"
+    "prompt": "micro burette",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "semimicro_burette",
@@ -511,7 +537,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "semimicro burette"
+    "prompt": "semimicro burette",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "dropper",
@@ -528,7 +555,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass dropper with rubber bulb"
+    "prompt": "glass dropper with rubber bulb",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "thermometer",
@@ -542,7 +570,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass thermometer"
+    "prompt": "glass thermometer",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "hydrometer",
@@ -555,7 +584,8 @@
       "MEASURES"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass hydrometer"
+    "prompt": "glass hydrometer",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "saccharimeter",
@@ -568,7 +598,8 @@
       "MEASURES"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass saccharimeter"
+    "prompt": "glass saccharimeter",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "balance",
@@ -582,7 +613,8 @@
       "PLACEABLE"
     ],
     "color": "#c0c8d0",
-    "prompt": "laboratory balance scale"
+    "prompt": "laboratory balance scale",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "reagent_bottle",
@@ -603,7 +635,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass reagent bottle"
+    "prompt": "glass reagent bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "fine_mouth_bottle",
@@ -624,7 +657,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "narrow neck reagent bottle"
+    "prompt": "narrow neck reagent bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "wide_mouth_bottle",
@@ -645,7 +679,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "wide mouth glass jar"
+    "prompt": "wide mouth glass jar",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "bottom_drain_bottle",
@@ -666,7 +701,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "bottle with bottom drain outlet"
+    "prompt": "bottle with bottom drain outlet",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "brown_bottle",
@@ -687,7 +723,8 @@
       "PLACEABLE"
     ],
     "color": "#b98a5a",
-    "prompt": "brown amber glass bottle"
+    "prompt": "brown amber glass bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "drop_bottle",
@@ -708,7 +745,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "dropping bottle"
+    "prompt": "dropping bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "wash_bottle",
@@ -728,7 +766,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "plastic wash bottle"
+    "prompt": "plastic wash bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "weighing_bottle",
@@ -746,7 +785,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "low wide weighing bottle"
+    "prompt": "low wide weighing bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "gas_bottle",
@@ -767,7 +807,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "wide gas collecting bottle"
+    "prompt": "wide gas collecting bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "dewar_flask",
@@ -786,7 +827,8 @@
       "PLACEABLE"
     ],
     "color": "#9aa3ad",
-    "prompt": "silvered vacuum dewar flask"
+    "prompt": "silvered vacuum dewar flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "petri_dish",
@@ -802,7 +844,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass petri dish"
+    "prompt": "glass petri dish",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "watch_glass",
@@ -818,7 +861,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "round watch glass"
+    "prompt": "round watch glass",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "crystallizing_dish",
@@ -837,7 +881,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass crystallizing dish"
+    "prompt": "glass crystallizing dish",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "colorimetric_tube",
@@ -854,7 +899,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "colorimetric comparison tube"
+    "prompt": "colorimetric comparison tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "condenser",
@@ -868,7 +914,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "liebig condenser tube"
+    "prompt": "liebig condenser tube",
+    "condensing_efficiency": 0.9
   },
   {
     "id": "liebig_condenser",
@@ -882,7 +929,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "straight liebig condenser"
+    "prompt": "straight liebig condenser",
+    "condensing_efficiency": 0.95
   },
   {
     "id": "allihn_condenser",
@@ -897,7 +945,8 @@
       "REFLUX"
     ],
     "color": "#d8ecf8",
-    "prompt": "allihn bulb condenser"
+    "prompt": "allihn bulb condenser",
+    "condensing_efficiency": 0.95
   },
   {
     "id": "coil_condenser",
@@ -912,7 +961,8 @@
       "REFLUX"
     ],
     "color": "#d8ecf8",
-    "prompt": "coil condenser"
+    "prompt": "coil condenser",
+    "condensing_efficiency": 0.98
   },
   {
     "id": "air_condenser",
@@ -926,7 +976,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "air cooled condenser tube"
+    "prompt": "air cooled condenser tube",
+    "condensing_efficiency": 0.5
   },
   {
     "id": "fractionating_tube",
@@ -942,7 +993,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "fractionating tube"
+    "prompt": "fractionating tube",
+    "condensing_efficiency": 0.7
   },
   {
     "id": "fractionating_column",
@@ -957,7 +1009,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "fractionating column with packing"
+    "prompt": "fractionating column with packing",
+    "condensing_efficiency": 0.85
   },
   {
     "id": "rectifying_column",
@@ -972,7 +1025,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "rectifying distillation column"
+    "prompt": "rectifying distillation column",
+    "condensing_efficiency": 0.85
   },
   {
     "id": "stir_rod",
@@ -986,7 +1040,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass stirring rod"
+    "prompt": "glass stirring rod",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "connecting_tube",
@@ -999,7 +1054,8 @@
       "PIPE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass connecting tube"
+    "prompt": "glass connecting tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "connector",
@@ -1012,7 +1068,8 @@
       "PIPE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass tube connector joint"
+    "prompt": "glass tube connector joint",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "stopper",
@@ -1026,7 +1083,8 @@
       "ATTACH"
     ],
     "color": "#8a5a2b",
-    "prompt": "rubber stopper"
+    "prompt": "rubber stopper",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "valve",
@@ -1040,7 +1098,8 @@
       "ATTACH"
     ],
     "color": "#9aa3ad",
-    "prompt": "glass stopcock valve"
+    "prompt": "glass stopcock valve",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "y_tube",
@@ -1054,7 +1113,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass y shaped tube"
+    "prompt": "glass y shaped tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "t_tube",
@@ -1068,7 +1128,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass t shaped tube"
+    "prompt": "glass t shaped tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "siphon",
@@ -1082,7 +1143,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass siphon u tube"
+    "prompt": "glass siphon u tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "glass_stopper",
@@ -1096,7 +1158,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "ground glass stopper"
+    "prompt": "ground glass stopper",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "distilling_head",
@@ -1111,7 +1174,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass distilling head"
+    "prompt": "glass distilling head",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "fractionating_head",
@@ -1126,7 +1190,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass fractionating head"
+    "prompt": "glass fractionating head",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "thermometer_adapter",
@@ -1140,7 +1205,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "thermometer adapter tube"
+    "prompt": "thermometer adapter tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "receiver_adapter",
@@ -1155,7 +1221,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass receiver adapter"
+    "prompt": "glass receiver adapter",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "funnel",
@@ -1169,7 +1236,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "glass funnel"
+    "prompt": "glass funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "glass_funnel",
@@ -1183,7 +1251,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "plain glass funnel"
+    "prompt": "plain glass funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "separating_funnel",
@@ -1201,7 +1270,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "separating funnel with stopcock"
+    "prompt": "separating funnel with stopcock",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "globe_sep_funnel",
@@ -1219,7 +1289,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "globe shaped separating funnel"
+    "prompt": "globe shaped separating funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "pear_sep_funnel",
@@ -1237,7 +1308,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "pear shaped separating funnel"
+    "prompt": "pear shaped separating funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "cylindrical_sep_funnel",
@@ -1255,7 +1327,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "cylindrical separating funnel"
+    "prompt": "cylindrical separating funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "drop_funnel",
@@ -1273,7 +1346,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "dropping funnel"
+    "prompt": "dropping funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "pressure_equalizing_funnel",
@@ -1291,7 +1365,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "pressure equalizing dropping funnel"
+    "prompt": "pressure equalizing dropping funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "fritted_funnel",
@@ -1305,7 +1380,8 @@
       "ATTACH"
     ],
     "color": "#d8ecf8",
-    "prompt": "funnel with fritted glass disc"
+    "prompt": "funnel with fritted glass disc",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "buchner_funnel",
@@ -1319,7 +1395,8 @@
       "ATTACH"
     ],
     "color": "#e8e0d0",
-    "prompt": "porcelain buchner funnel"
+    "prompt": "porcelain buchner funnel",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "filter_flask",
@@ -1339,7 +1416,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "thick wall filter flask with side arm"
+    "prompt": "thick wall filter flask with side arm",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "suction_flask",
@@ -1359,7 +1437,8 @@
       "PLACEABLE"
     ],
     "color": "#d8ecf8",
-    "prompt": "suction filter flask"
+    "prompt": "suction filter flask",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "fritted_filter_ball",
@@ -1372,7 +1451,8 @@
       "FILTERS"
     ],
     "color": "#d8ecf8",
-    "prompt": "fritted glass filter ball"
+    "prompt": "fritted glass filter ball",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "fritted_filter",
@@ -1385,7 +1465,8 @@
       "FILTERS"
     ],
     "color": "#d8ecf8",
-    "prompt": "fritted glass filter"
+    "prompt": "fritted glass filter",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "gas_wash_bottle",
@@ -1405,7 +1486,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "gas washing bottle"
+    "prompt": "gas washing bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "gas_generator",
@@ -1426,7 +1508,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "gas generator apparatus"
+    "prompt": "gas generator apparatus",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "kipp_generator",
@@ -1447,7 +1530,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "kipp gas generator"
+    "prompt": "kipp gas generator",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "gas_drying_bottle",
@@ -1468,7 +1552,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "gas drying bottle"
+    "prompt": "gas drying bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "drying_tube",
@@ -1483,7 +1568,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "u shaped drying tube"
+    "prompt": "u shaped drying tube",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "drying_tower",
@@ -1497,7 +1583,8 @@
       "ATTACH"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass drying tower"
+    "prompt": "glass drying tower",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "desiccator",
@@ -1516,7 +1603,8 @@
       "PLACEABLE"
     ],
     "color": "#e8e0d0",
-    "prompt": "glass desiccator"
+    "prompt": "glass desiccator",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "vacuum_desiccator",
@@ -1535,7 +1623,8 @@
       "PLACEABLE"
     ],
     "color": "#e8e0d0",
-    "prompt": "vacuum desiccator"
+    "prompt": "vacuum desiccator",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "litmus_paper",
@@ -1548,7 +1637,8 @@
       "MEASURES"
     ],
     "color": "#e08080",
-    "prompt": "red and blue litmus test paper"
+    "prompt": "red and blue litmus test paper",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "phenolphthalein",
@@ -1565,7 +1655,8 @@
       "PLACEABLE"
     ],
     "color": "#f4e8f0",
-    "prompt": "phenolphthalein indicator dropper bottle"
+    "prompt": "phenolphthalein indicator dropper bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "methyl_orange",
@@ -1582,7 +1673,8 @@
       "PLACEABLE"
     ],
     "color": "#f0c860",
-    "prompt": "methyl orange indicator dropper bottle"
+    "prompt": "methyl orange indicator dropper bottle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "alcohol_lamp",
@@ -1596,7 +1688,8 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "alcohol lamp with wick"
+    "prompt": "alcohol lamp with wick",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "mortar",
@@ -1613,7 +1706,8 @@
       "PLACEABLE"
     ],
     "color": "#e8e0d0",
-    "prompt": "porcelain mortar and pestle"
+    "prompt": "porcelain mortar and pestle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "heating_mantle",
@@ -1630,7 +1724,8 @@
       "MANTLE"
     ],
     "color": "#7a5a4a",
-    "prompt": "electric heating mantle"
+    "prompt": "electric heating mantle",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "magnetic_stirrer",
@@ -1647,7 +1742,8 @@
       "STIRRER"
     ],
     "color": "#9aa3ad",
-    "prompt": "magnetic stirring hotplate"
+    "prompt": "magnetic stirring hotplate",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "pump",
@@ -1660,7 +1756,8 @@
       "PUMP"
     ],
     "color": "#9aa3ad",
-    "prompt": "laboratory vacuum pump"
+    "prompt": "laboratory vacuum pump",
+    "condensing_efficiency": 1.0
   },
   {
     "id": "electrolysis_cell",
@@ -1682,6 +1779,7 @@
       "PLACEABLE"
     ],
     "color": "#cfe9f5",
-    "prompt": "glass electrolysis cell with two electrode plates"
+    "prompt": "glass electrolysis cell with two electrode plates",
+    "condensing_efficiency": 1.0
   }
 ]
