@@ -88,6 +88,13 @@
 | `selectivity` | 0..1，主产物收率；`1-selectivity` 进入 `side_products` |
 | `kinetics.orders` | 物质→浓度指数，缺省空；非空时速率乘 `Π(c_i^order_i)`（mol/L） |
 | `kinetics.catalyst_loss` | 0..1，每次执行消耗的催化剂比例，缺省 0（1.23.0） |
+| `priority` | 匹配排序权重，整数，缺省 0（大者先匹配） |
+| `thermal_window` | `{optimal_min,optimal_max,safe_min,safe_max,edge_factor}`，缺省无（旧行为） |
+| `time_behavior` | `{under_reaction_ticks,optimal_ticks,over_reaction_ticks}`，缺省无 |
+| `over_reaction` | `{outputs,selectivity_loss,side_products}`，缺省无 |
+| `side_reactions` | `[{trigger,substance,threshold,outputs,priority}]`，缺省空 |
+| `conversion_curve` | `{incomplete_below_ticks,full_at_ticks}`，缺省无 |
+| `excess_reactant_behavior` | `{substance,max_molar_ratio,over_excess_side_products,main_rate_factor}`，缺省无 |
 | `steps` | 多步串联反应：`[{"inputs":[...],"outputs":[...],"duration_ticks":50}]`，缺省空（1.24.0） |
 | `ph_range` / `pressure_range_kpa` | 反应允许的 pH / 压力区间（缺省=任意） |
 
@@ -157,3 +164,10 @@
 
 管道方块实体 NBT：`buffer`（`SimpleChemicalContainer`，容量 250 mL，含 contents/temperature/sealed）。
 管道参与网络流动，液体按 `FluidTransport` 在管道↔管道、管道→容器、泵→管道间转移，全部质量守恒。
+
+## 9. P0 通用反应引擎（1.27.0）
+
+- 反应新增字段见上表；全部有缺省值，旧内容行为不变。
+- 新物质文件：`data/chemical/substances/urotropine.json`（乌洛托品、氨水、多聚甲醛、低聚物）。
+- 新方块 `cooling_jacket`（六面 TUBE 端口，500 mL 冷却液）、新物品 `config_wand`。
+- `priority` 参与匹配：priority 降序 → 输入/催化剂数量降序 → min_temperature 降序 → max_temperature 升序 → id。

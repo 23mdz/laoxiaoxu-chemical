@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.26.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.27.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -538,6 +538,10 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `chemistry.SolventSystem` | **稳定**（1.24.0 新增） | 水相 pH / 非水酸碱性等级 |
 | `compat.CreateCompat` | **实验**（1.25.0） | 可选 Create 映射（JSON） |
 | `compat.jei.ChemicalJeiPlugin` | **实验**（1.25.0） | 可选 JEI 信息分类（compileOnly） |
+| `reaction.Stoichiometry` | **稳定**（1.27.0） | 摩尔/极限试剂/extent |
+| `chemistry.ThermalModel` | **稳定**（1.27.0） | 功率/散热连续热模型 |
+| `apparatus.IApparatusConfigurable`、`item.ConfigWandItem` | **实验**（1.27.0） | 配置手杖接口 |
+| `blockentity.CoolingJacketBlockEntity` | **实验**（1.27.0） | 冷却夹套（一次通过式） |
 | `blockentity.PipeBlockEntity`、`NetworkNode.flowContainer` | **稳定**（1.20.0 新增） | 管道缓冲/网络流体 |
 | `apparatus.network.behavior.NetworkNodeBehavior` 及注册表 | **稳定**（1.21.0 新增） | 第三方节点行为 |
 | `reaction.ReactionOperation`、`OperationRegistry` | **稳定**（1.21.0 新增） | 第三方 op |
@@ -591,9 +595,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**314 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**333 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 70 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 13，同步/兼容 10）：
+**本架构新增的 89 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7，行为/op 注册 3，内容完整性 5，求解器深度 13，同步/兼容 10）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -739,6 +743,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 3 行为注册 | `apparatus/network/behavior/`（`NetworkNodeBehavior`, `NetworkNodeBehaviorRegistry`, `BuiltinBehaviors`）、`reaction/ReactionOperation`, `reaction/OperationRegistry` | `NetworkNode.behaviorIds`、`VesselBlockEntity`(注册表分发)、`ReactionEngine`(op 分发)、`ChemicalMod`、`NetworkSelfTest` |
 | 2b 管道流体 | `blockentity/PipeBlockEntity`、`TopologyScanner`(节点化)、`ApparatusNetwork.flow`、`DistillationNode`(管道沉积) | `PipeBlock`(BE)、`ChemicalRegistries`/`ChemicalMod`(pipe BE 类型)、`FluidTransport`(+transferLiquid)、`NetworkSelfTest` |
 | 2a 流体原语 | `chemistry/FluidTransport` | `NetworkSelfTest`（+5 检查） |
+| P0 通用引擎 | `reaction/Stoichiometry`, `chemistry/ThermalModel`, `apparatus/IApparatusConfigurable`, `item/ConfigWandItem`, `block/CoolingJacketBlock`, `blockentity/CoolingJacketBlockEntity` | `Reaction`(7 新字段), `ReactionRegistry`, `ReactionEngine`(extent/状态机/持久化), `VesselBlockEntity`(engine NBT/热模型), `MachineSettingsBlockEntity`(power), `ApparatusNetwork`(夹套进液), `ChemicalRegistries`/`ChemicalMod`, 测试与数据 |
 | 1a 运行时器材 | `apparatus/ApparatusBehaviors`, `block/GenericApparatusBlock`, `item/GenericApparatusItem` | `ApparatusType.behaviors`, `ApparatusRegistry.reload`, `ChemicalRegistries`, `VesselBlockEntity`, `ChemicalMod`, `ChemicalCommands`, `ReferenceValidator`, `ReactorScreen`, `gen_block_models.py`, `data_gen.py` |
 | 4 内容包补全 | `content/ContentPackManifest`（schema_version/merge）、`ContentPackLoader`（多来源合并）、`VesselBlockEntity`（missing 标记/清除）、`ChemicalCommands`（vessel export/clear）、`ChemicalMod`（启动校验日志）、`ReactorScreen` |
 | 4 内容包 | `content/`：ContentPackManifest, ContentPackLoader, ReferenceValidator；`chemistry/MissingReferences` | `SubstanceManager`, `ReactionRegistry`, `ApparatusRegistry`, `ChemicalMod`, `ChemicalCommands`, `ReactorScreen`, `SCHEMA.md` |
@@ -884,4 +889,64 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
   装 `liebig_condenser` 等附件后明显更快降温（“冷却水”的等效实现）。
 - 自测（+4）：1200/150 RPM 流量预算、冷凝 vs 无冷凝降温、8 反应器 200 tick 快照总量有界（8 次）。
 - 性能：20 网络 / 100 节点 avg 77.27 µs/tick、worst 832 µs（预算 2000 µs）。
+
+---
+
+## 22. P0 通用反应引擎（1.27.0）
+
+### 22.1 N 元反应物与 extent
+
+- `reaction/Stoichiometry` 在加载时把 `inputs` 的克数换算成摩尔（`Substance.molarMass`），得到每种反应物的计量比、极限试剂与“一份反应”的 extent（mol）；**JSON 克数格式不变**，125 条旧内容零改动。
+- 引擎按 extent 结算：`extent = min(极限试剂可用摩尔, 一份) × 转化率`，输入按 `ratio × M × extent` 扣除，输出按同比例生成；投料恰为计量比时数值与 tick 与旧实现**完全一致**（314 项旧检查全部通过）。
+- `priority`（JSON `priority`，默认 0）加入匹配排序：`priority` 降序 → 输入+催化剂数降序 → min_temperature 降序 → max_temperature 升序 → id。
+- `excess_reactant_behavior` 用摩尔比触发过量惩罚与过量副产物。
+
+### 22.2 通用状态机
+
+| 字段 | 语义 |
+| --- | --- |
+| `thermal_window` | `optimal_min/max`、`safe_min/max`、`edge_factor`；optimal 内速率 1.0，safe 边带 `edge_factor`，低于 safe 极慢，高于 safe 由 over-reaction 接管；面板 phase 显示 `cold/warm/optimal/hot` |
+| `time_behavior` | `under_reaction_ticks` 诱导期、`optimal_ticks` 进入 over 的耗时、`over_reaction_ticks` over 窗口长度 |
+| `over_reaction` | over 期间消耗主反应输入、产出 over 产物与副产物，主产物按 `selectivity_loss` 损失 |
+| `side_reactions` | `temperature_above/below`、`time_over`、`excess`、`ph_above/below` 触发，`priority` 高者接管；只结算一个反应（主/over/side 三选一） |
+| `conversion_curve` | 时间→转化率线性插值（`incomplete_below_ticks`、`full_at_ticks`） |
+| `excess_reactant_behavior` | 超过 `max_molar_ratio` 后产出 `over_excess_side_products`，主速率乘 `main_rate_factor` |
+
+- 带 `thermal_window` 的反应焓改为**逐 tick 释放**（`-ΔH·extent/ duration / C`），无窗口的反应保持旧的一次性 ΔT（零回归）。
+- `ReactionEngine` 新增 `getPhase()/getWindowState()/getElapsedTicks()/getStepIndex()`，面板可读 `reactionPhase`。
+
+### 22.3 串联状态持久化（已修复）
+
+- `ReactionEngine.save/load` 写读 `engine{data_version, reaction, step, progress, elapsed, phase, cooldown}`；`VesselBlockEntity.saveAdditional/load` 落盘恢复；客户端只同步 progress/phase，服务端状态不被客户端覆盖。
+- 串联反应完成后有 20 tick 冷却，避免“最后一步产物又触发第一步”的无限循环。
+- 内容删除/步数变化时状态被忽略并从 0 开始；旧存档没有 `engine` 时同样从 0 开始。
+
+### 22.4 ThermalModel 与功率加热
+
+- `chemistry/ThermalModel`：`C dT/dt = P_heater - 1.5 W/K·(T-20) - P_coolant`，`C` 取 `EnergyBalance.heatCapacity`。
+- 有显式机器功率（`MachineSettingsBlockEntity.powerWatts`，0–2000 W）或相邻冷却夹套时启用连续模型；否则保留旧的“目标温度 5%/tick 收敛”（回归保命符）。
+- 机器功率：`/chemistry machine power <watts>`（看向机器设置，玩家权限）。
+
+### 22.5 冷却夹套（一次通过式）
+
+- 新方块 `cooling_jacket`：六面 TUBE 端口接入现有管网，500 mL 冷却液缓冲，与相邻容器换热（`UA = 180 W/K`）；冷却液按换热量蒸发消耗，因此需要泵持续补水。
+- 网络流动新增“管道/泵 → 夹套”补水规则；夹套无冷却液时完全不冷却。
+- 已知限制：冷却液温度不会随流入的新水复位（P1 做闭环/换热器），当前“流量”由补水速率与玩家供水体现。
+
+### 22.6 配置手杖
+
+- 新接口 `apparatus/IApparatusConfigurable`（`configure(...)`）与物品 `config_wand`：右键机器打开设备界面、右键夹套输出冷却液状态；不强制空手右键。P0 仅接入机器与夹套，更多设备 P1。
+
+### 22.7 乌洛托品垂直切片
+
+- 新物质：`urotropine`、`ammonium_hydroxide`、`paraformaldehyde`、`hexamine_oligomer`（数据文件 `substances/urotropine.json`）。
+- 新反应 `urotropine_synthesis`（`6 CH2O + 4 NH4OH → C6H12N4 + 10 H2O`，以多聚甲醛 + 氨水 + 水为输入，`-745 kJ/mol`，窗口 60–65°C / 安全 50–70°C，>70°C 低聚物，超时过度缩合，过量甲醛惩罚）。
+- 自测覆盖：62°C 主产物、80°C 低聚物、40°C 几乎不反应、窗口 phase、串联持久化、夹套吸热/耗水。**整机“同装置只改冷却水”的 world 级测试仍待 P1 热参数标定**（当前以引擎级窗口测试 + 夹套测试覆盖，避免把未标定的数值写死进验收）。
+
+### 22.8 已知限制与下一步（P1）
+
+- 冷却水闭环/温度复位、精确热平衡标定、world 级乌洛托品切片测试；
+- 夹套/冷凝器的流体端口可视化与红石温度计；
+- `excess_reactant_behavior` 完整 UI、`priority` 竞争调优、多反应并存（extent 向量）；
+- 配置手杖扩展到更多设备；`power_watts` 的机器界面滑块（P0 用命令）。
 

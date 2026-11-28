@@ -61,3 +61,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient
 - Create 兼容是条件加载的映射层，配置见 `config/chemical/compat/create.json`。
 - 泵流量随 RPM 线性缩放（1200→200 mL/tick、150→25 mL/tick）；冷凝附件让容器降温更快；
   8 个反应器 200 tick 的快照总量有界（每容器 ≤ 12 次）。
+
+
+## P0 通用反应引擎（1.27.0）
+
+- 新增自测：extent/极限试剂、priority、热窗口（62/80/40°C）、over/side、串联持久化、夹套吸热/耗水、乌洛托品数据解析与 62°C 收率。
+- 回归：314 项旧检查全部通过（333 项总计）。
+- 进游戏验证：
+  1) 反应瓶（1000 mL 以上）下方放加热套，侧面贴冷却夹套；
+  2) 夹套用泵/管道灌水 500 mL；
+  3) `/chemistry machine power 600`；
+  4) 投入多聚甲醛 180.2 g + 氨水 140.2 g + 水 3000 mL；
+  5) 面板温度应稳定在 60–65°C，产物为乌洛托品；断开水/清空夹套后温度冲高、产物变乌洛托品低聚物。
+- 已知限制：world 级“同装置只改冷却水”的自动化切片测试待 P1 热参数标定；夹套为一次通过式，冷却液温度不随补水复位。
