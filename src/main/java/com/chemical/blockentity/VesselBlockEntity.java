@@ -499,7 +499,9 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     @Override
     public void onNetworkTick(ApparatusNetwork network)
     {
-        // stage 1 keeps the existing ReactionEngine tick untouched
+        com.chemical.apparatus.network.nodes.DistillationNode.tick(level, this);
+        com.chemical.apparatus.network.nodes.FilterNode.tick(level, this);
+        com.chemical.apparatus.network.nodes.SeparatorNode.tick(level, this);
     }
 
     @Override

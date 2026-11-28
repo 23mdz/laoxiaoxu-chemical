@@ -47,6 +47,8 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             portMating();
             chainAndSplit();
+            networkDistillation();
+            contentDeletion();
             idleNetwork();
             activeTickBudget();
         }
@@ -96,6 +98,68 @@ public final class NetworkSelfTest
         VesselBlockEntity.tick(level, base, level.getBlockState(base), be);
         check("matched joint is sealed",
                 be.getPortSeal() == com.chemical.apparatus.SealState.SEALED && be.getContainer().isSealed());
+    }
+
+    private static void contentDeletion()
+    {
+        // a content pack can delete a built-in id; lookups fall back, validator reports
+        com.chemical.chemistry.SubstanceManager.remove("water");
+        check("deleted substance is gone", com.chemical.chemistry.SubstanceManager.get("water").isEmpty());
+        com.chemical.chemistry.SubstanceManager.getOrFallback("water");
+        check("missing lookup is recorded",
+                com.chemical.chemistry.MissingReferences.contains("water"));
+        var problems = com.chemical.content.ReferenceValidator.validate();
+        check("validator flags references to the deleted substance (" + problems.size() + ")",
+                problems.stream().anyMatch(s -> s.contains("water")));
+
+        // an old save / vessel holding the deleted id still ticks without crashing
+        var vessel = new com.chemical.container.SimpleChemicalContainer(1000);
+        vessel.insert("water", 100.0);
+        var host = new StubHost(vessel, java.util.Set.of("REACTOR"));
+        var engine = host.engine();
+        for (int i = 0; i < 20; i++) engine.tick();
+        check("vessel with a deleted substance keeps ticking", true);
+
+        // reload restores the default content (and clears the manifest effect)
+        com.chemical.ChemicalMod.reloadData();
+        check("reload restores the deleted substance",
+                com.chemical.chemistry.SubstanceManager.get("water").isPresent());
+    }
+
+    private static void networkDistillation()
+    {
+        com.chemical.apparatus.network.nodes.DistillationNode.resetForTests();
+        BlockPos base = clearArea(8);
+        level.setBlock(base, blockOf("round_flask").defaultBlockState(), 3);
+        level.setBlock(base.east(), blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(base) instanceof VesselBlockEntity flask)
+                || !(level.getBlockEntity(base.east()) instanceof VesselBlockEntity receiver))
+        {
+            check("distillation setup placed", false);
+            return;
+        }
+        flask.addAttachment("distilling_head");
+        flask.addAttachment("liebig_condenser");
+        flask.getContainer().insert("ethanol", 100.0);
+        flask.getContainer().insert("water", 50.0);
+        flask.getContainer().setTemperature(90.0);
+
+        check("network distillation path is detected",
+                com.chemical.apparatus.network.nodes.DistillationNode.isNetworkDistilling(flask));
+        for (int i = 0; i < 10; i++) com.chemical.apparatus.network.nodes.DistillationNode.step(level, flask);
+        check("receiver collects the light fraction ("
+                        + String.format("%.1f", receiver.getContainer().getMass("ethanol")) + " g)",
+                receiver.getContainer().getMass("ethanol") > 1.0);
+
+        receiver.getContainer().insert("water", receiver.getContainer().getFreeVolume() - 0.5);
+        int before = com.chemical.apparatus.network.nodes.DistillationNode.overflowEvents();
+        com.chemical.apparatus.network.nodes.DistillationNode.step(level, flask);
+        check("receiver overflow is diagnosed",
+                com.chemical.apparatus.network.nodes.DistillationNode.overflowEvents() > before);
+
+        var standalone = new StubHost(new com.chemical.container.SimpleChemicalContainer(1000),
+                java.util.Set.of("DISTILLS", "CONDENSES"));
+        check("standalone op:distill stays available", !standalone.supports("NETWORK_DISTILL"));
     }
 
     private static void chainAndSplit()

@@ -34,6 +34,8 @@ public final class ChemicalCommands
                         .then(Commands.literal("reaction")
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> dumpReaction(ctx.getSource(), StringArgumentType.getString(ctx, "id"))))))
+                .then(Commands.literal("audit")
+                        .then(Commands.literal("content").executes(ctx -> auditContent(ctx.getSource()))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
@@ -113,6 +115,20 @@ public final class ChemicalCommands
         return 1;
     }
 
+    private static int auditContent(CommandSourceStack source)
+    {
+        var problems = com.chemical.content.ReferenceValidator.validate();
+        if (problems.isEmpty())
+        {
+            source.sendSuccess(() -> Component.literal("content audit: ok"), false);
+            return 1;
+        }
+        source.sendSuccess(() -> Component.literal("content audit: " + problems.size() + " problem(s)"), false);
+        for (String problem : problems)
+            source.sendSuccess(() -> Component.literal("  " + problem), false);
+        return 1;
+    }
+
     private static int debugNetwork(CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException
     {
@@ -135,9 +151,8 @@ public final class ChemicalCommands
                 network.seed().toShortString(), network.nodeCount(), network.edgeCount(),
                 network.active() ? "ACTIVE" : "idle", network.lastTickCostNs() / 1000,
                 network.tickCount())), false);
-        for (var node : network.nodes())
-            source.sendSuccess(() -> Component.literal("  " + node.getNodeKind() + " "
-                    + node.getNodePos().toShortString() + " " + node.getNodeState()), false);
+        for (String line : com.chemical.apparatus.network.NetworkVisualState.describe(network, player.level()))
+            source.sendSuccess(() -> Component.literal("  " + line), false);
         return 1;
     }
 

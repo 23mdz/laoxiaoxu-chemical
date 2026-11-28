@@ -732,6 +732,7 @@ public class ReactionEngine
 
             if ("filter".equals(r.op()))
             {
+                if (host.supports("NETWORK_FILTER")) continue;
                 boolean hasSolid = container.getContents().keySet().stream()
                         .map(SubstanceManager::getOrFallback)
                         .anyMatch(s -> s.state() == SubstanceState.SOLID);
@@ -743,6 +744,7 @@ public class ReactionEngine
             }
             if ("extract".equals(r.op()))
             {
+                if (host.supports("NETWORK_SEPARATE")) continue;
                 boolean hasWater = container.getContents().containsKey("water");
                 boolean hasOther = container.getContents().keySet().stream()
                         .filter(id -> !"water".equals(id))
@@ -753,6 +755,8 @@ public class ReactionEngine
             }
             if ("distill".equals(r.op()))
             {
+                // stage 3: the network node path handles distillation continuously
+                if (host.supports("NETWORK_DISTILL")) continue;
                 // a reflux condenser returns the condensate: nothing is collected
                 if (host.supports("REFLUX")) continue;
                 boolean hasLiquid = container.getContents().keySet().stream()

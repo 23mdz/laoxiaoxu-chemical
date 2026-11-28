@@ -41,6 +41,13 @@ public final class ApparatusRegistry
         TYPES.put(t.id(), t);
     }
 
+    /** Deletes a registered apparatus (content pack / disable list). */
+    public static synchronized void remove(String id)
+    {
+        TYPES.remove(id);
+        com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
+    }
+
     public static Optional<ApparatusType> get(String id)
     {
         return Optional.ofNullable(TYPES.get(id));

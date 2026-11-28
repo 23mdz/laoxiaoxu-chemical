@@ -110,7 +110,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             if (shown++ >= 8) break;
             var substance = SubstanceManager.get(entry.getKey());
             Component name = substance.isEmpty() || substance.get().hasFlag("placeholder")
-                    ? Component.literal(entry.getKey())
+                    ? Component.literal(entry.getKey() + " (missing)")
                     : Component.translatable("chemical.substance." + entry.getKey());
             graphics.drawString(font, name.copy()
                             .append("  " + String.format("%.1f g / %.0f mL, %.0f%%",

@@ -48,9 +48,20 @@ public final class SubstanceManager
         BY_FORMULA.put(normalizeFormula(s.formula()), s);
     }
 
+    /** Ids deleted by a content pack; they resolve to a placeholder again. */
+    private static final Set<String> DELETED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public static Optional<Substance> get(String id)
     {
         return Optional.ofNullable(BY_ID.get(id));
+    }
+
+    /** Deletes a registered substance (content pack / disable list). */
+    public static synchronized void remove(String id)
+    {
+        Substance removed = BY_ID.remove(id);
+        if (removed != null) BY_FORMULA.remove(normalizeFormula(removed.formula()));
+        if (id != null) DELETED.add(id);
     }
 
     public static Substance getOrThrow(String id)
@@ -72,6 +83,7 @@ public final class SubstanceManager
     {
         Substance known = BY_ID.get(id);
         if (known != null) return known;
+        com.chemical.chemistry.MissingReferences.record(id);
         if (WARNED_UNKNOWN.add(id))
             ChemicalMod.LOGGER.warn("Unknown substance '{}' in a container - using a placeholder", id);
         return FALLBACKS.computeIfAbsent(id, key -> new Substance(
@@ -271,6 +283,8 @@ public final class SubstanceManager
     public static synchronized void reload()
     {
         BY_ID.clear();
+        DELETED.clear();
+        com.chemical.chemistry.MissingReferences.clear();
         BY_FORMULA.clear();
         FALLBACKS.clear();
         builtinLoaded = false;

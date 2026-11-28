@@ -50,6 +50,7 @@ public class ChemicalMod
         com.chemical.chemistry.AcidityRegistry.reload();
         com.chemical.chemistry.ThermoRegistry.reload();
         com.chemical.chemistry.SafetyRegistry.reload();
+        com.chemical.content.ContentPackLoader.loadAndApply();
         LOGGER.info("Chemical data tables reloaded: {} substances, {} reactions",
                 com.chemical.chemistry.SubstanceManager.all().size(),
                 com.chemical.reaction.ReactionRegistry.all().size());
@@ -72,6 +73,7 @@ public class ChemicalMod
         com.chemical.chemistry.AcidityRegistry.loadBuiltin();
         com.chemical.chemistry.ThermoRegistry.loadBuiltin();
         com.chemical.chemistry.SafetyRegistry.loadBuiltin();
+        com.chemical.content.ContentPackLoader.loadAndApply();
 
         for (ApparatusType t : ApparatusRegistry.sorted())
             ChemicalRegistries.registerApparatus(t);

@@ -121,3 +121,14 @@
 
 `config/chemical/` 下同名目录/文件覆盖内置数据（`substances/generated.json` 记录运行时猜出的物质；
 `safety.json` 覆盖安全开关）。`/chemistry reload` 重读这些目录。
+
+
+## 6. 内容包清单 `config/chemical/content_pack.json`
+
+```json
+{"disabled": ["water", "some_reaction"], "removed": ["some_apparatus"]}
+```
+
+内置 → 数据包 → config 依序加载，该清单最后应用，可删除/禁用一个内置 id（三种注册表都会尝试移除）。
+被删物质在容器中仍保留 id+质量，查找回退为占位并记录到 `MissingReferences`；
+`/chemistry audit content` 报告引用缺失，`/chemistry reload` 后重新应用清单。

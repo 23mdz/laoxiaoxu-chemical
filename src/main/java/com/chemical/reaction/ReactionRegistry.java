@@ -41,6 +41,12 @@ public final class ReactionRegistry
         rebuildPriority();
     }
 
+    /** Deletes a registered reaction (content pack / disable list). */
+    public static synchronized void remove(String id)
+    {
+        if (REACTIONS.remove(id) != null) rebuildPriority();
+    }
+
     private static void rebuildPriority()
     {
         PRIORITY.clear();

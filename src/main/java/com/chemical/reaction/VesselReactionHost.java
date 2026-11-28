@@ -46,6 +46,16 @@ public final class VesselReactionHost implements ReactionEngine.Host
     {
         Level level = getLevel();
         if (level == null) return false;
+
+        // stage 3: a vessel with a condenser/column + adjacent receiver uses the
+        // continuous network path instead of the one-shot unit-operation reaction
+        if (flag.equals("NETWORK_DISTILL"))
+            return com.chemical.apparatus.network.nodes.DistillationNode.isNetworkDistilling(vessel);
+        if (flag.equals("NETWORK_FILTER"))
+            return com.chemical.apparatus.network.nodes.FilterNode.isNetworkFiltering(vessel);
+        if (flag.equals("NETWORK_SEPARATE"))
+            return com.chemical.apparatus.network.nodes.SeparatorNode.isNetworkSeparating(vessel);
+
         BlockState below = level.getBlockState(getBlockPos().below());
 
         if (flag.equals("HEATER"))
