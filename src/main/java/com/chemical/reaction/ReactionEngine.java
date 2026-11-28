@@ -65,6 +65,13 @@ public class ReactionEngine
     private int stepIndex;
     /** Last matched reaction id; step state survives the per-tick reset. */
     private String lastReactionId;
+    /** Ticks this reaction instance has been running (state machine / over-reaction). */
+    private int elapsed;
+    /** Current phase for the status screen: cold / warm / optimal / over / side:<type> / "". */
+    private String phase = "";
+    /** After a completed serial reaction the same id is ignored for this many ticks. */
+    private int cooldown;
+    private String cooldownId = "";
     private int progress;
     private int totalDuration;
     /** Cached match: re-evaluated only on content/temperature changes. */
@@ -106,6 +113,8 @@ public class ReactionEngine
             reset();
             lastReactionId = null;
             stepIndex = 0;
+            elapsed = 0;
+            phase = "";
             return Optional.empty();
         }
         if (!reaction.id().equals(lastReactionId))
@@ -113,8 +122,27 @@ public class ReactionEngine
             lastReactionId = reaction.id();
             progress = 0;
             stepIndex = 0;
+            elapsed = 0;
+            phase = "";
         }
+        if (cooldown > 0 && reaction.id().equals(cooldownId))
+        {
+            cooldown--;
+            progress = 0;
+            return Optional.empty();
+        }
+        if (cooldown > 0) cooldown--;
         activeReaction = reaction.id();
+        elapsed++;
+        // live phase for the status screen (refined again at execution time)
+        phase = "";
+        if (reaction.thermalWindow() != null) phase = windowState(reaction, container);
+        if (reaction.overReaction() != null && isOverReaction(reaction, container, elapsed)) phase = "over";
+        if (!reaction.sideReactions().isEmpty())
+        {
+            var earlySide = triggeredSide(reaction, container);
+            if (earlySide != null) phase = "side:" + earlySide.trigger();
+        }
         if (reaction.isMultiStep())
         {
             stepIndex = Math.min(stepIndex, reaction.steps().size() - 1);
@@ -131,9 +159,60 @@ public class ReactionEngine
         {
             totalDuration = Math.max(1, reaction.durationTicks());
         }
+        double windowRate = windowRateFactor(reaction, container);
+        if (windowRate < 1.0)
+            totalDuration = Math.max(1, (int) Math.round(totalDuration / Math.max(0.01, windowRate)));
+
+        // windowed reactions release their enthalpy gradually, so heating,
+        // cooling water and ambient loss can reach a steady state
+        if (reaction.thermalWindow() != null && reaction.enthalpyKj() != 0 && reaction.durationTicks() > 0)
+        {
+            double batch = com.chemical.reaction.Stoichiometry.of(reaction).batchExtentMol();
+            double capacity = com.chemical.chemistry.EnergyBalance.heatCapacity(container);
+            if (batch > 0 && capacity > 0)
+            {
+                double perTick = -reaction.enthalpyKj() * 1000.0 * batch
+                        / reaction.durationTicks() / capacity;
+                double next = Math.max(0.0, Math.min(1500.0, container.getTemperature() + perTick));
+                container.setTemperature(next);
+            }
+        }
+
+        // induction time: no product before under_reaction_ticks
+        Reaction.TimeBehavior timing = reaction.timeBehavior();
+        if (timing != null && timing.underTicks() > 0 && elapsed <= timing.underTicks())
+        {
+            progress = 0;
+            phase = "under";
+            return Optional.empty();
+        }
+
         progress++;
         if (progress < totalDuration)
             return Optional.empty();
+
+        phase = "";
+        if (reaction.thermalWindow() != null)
+            phase = windowState(reaction, container);
+
+        // side reactions pre-empt the main reaction (highest priority trigger)
+        Reaction.SideReaction side = triggeredSide(reaction, container);
+        if (side != null)
+        {
+            executeSide(reaction, side);
+            progress = 0;
+            phase = "side:" + side.trigger();
+            return Optional.empty();
+        }
+
+        // over-reaction while overheated or past the optimal time
+        if (reaction.overReaction() != null && isOverReaction(reaction, container, elapsed))
+        {
+            executeOver(reaction);
+            progress = 0;
+            phase = "over";
+            return Optional.empty();
+        }
 
         if (!reaction.isMultiStep())
         {
@@ -154,6 +233,8 @@ public class ReactionEngine
         if (stepIndex < reaction.steps().size())
             return Optional.empty();
         stepIndex = 0;
+        cooldownId = reaction.id();
+        cooldown = 20;
         reset();
         return Optional.of(reaction);
     }
@@ -235,12 +316,27 @@ public class ReactionEngine
             if (!hasInput(container2, catalyst)) ok = false;
         if (!ok) return false;
 
-        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
+        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction)
+                * conversionCurveFactor(reaction, elapsed);
+        conversion = Math.max(0.0, Math.min(1.0, conversion));
+        com.chemical.reaction.Stoichiometry stoich = com.chemical.reaction.Stoichiometry.of(reaction);
+        double excessScale = 0.0;
+        if (reaction.excessBehavior() != null)
+        {
+            var eb = reaction.excessBehavior();
+            double ratio = stoich.molarRatio(container2, eb.substance());
+            if (ratio > eb.maxMolarRatio())
+            {
+                excessScale = Math.min(1.0, ratio - eb.maxMolarRatio());
+                conversion *= Math.max(0.0, Math.min(1.0, eb.mainRateFactor()));
+            }
+        }
         double selectivity = Math.max(0.0, Math.min(1.0, reaction.selectivity()));
         double mainScale = conversion * selectivity;
         double sideScale = conversion * (1.0 - selectivity);
         // temperature change must be computed while the reactants are still there
-        double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction) * conversion;
+        double heatDelta = reaction.thermalWindow() != null ? 0.0
+                : com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction) * conversion;
 
         for (Reaction.Amount input : reaction.inputs())
             container2.extract(input.id(), input.grams() * conversion);
@@ -248,6 +344,9 @@ public class ReactionEngine
             applyOutput(container2, output, mainScale);
         for (Reaction.Amount side : reaction.sideProducts())
             applyOutput(container2, side, sideScale);
+        if (excessScale > 0 && reaction.excessBehavior() != null)
+            for (Reaction.Amount side : reaction.excessBehavior().overExcessSideProducts())
+                applyOutput(container2, side, excessScale);
         // catalyst deactivation (data driven; 0 = unchanged, legacy default)
         double loss = reaction.kinetics() == null ? 0.0 : reaction.kinetics().catalystLoss();
         if (loss > 0)
@@ -872,6 +971,182 @@ public class ReactionEngine
         for (Reaction.Amount input : r.inputs())
             if (input.id().equals(acidId)) return true;
         return false;
+    }
+
+    /** Rate factor of the thermal window (1.0 inside optimal, edgeFactor inside safe, very slow below safe). */
+    private static double windowRateFactor(Reaction reaction, IChemicalContainer container)
+    {
+        Reaction.ThermalWindow window = reaction.thermalWindow();
+        if (window == null) return 1.0;
+        double temperature = container.getTemperature();
+        if (window.inOptimal(temperature)) return 1.0;
+        if (window.inSafe(temperature)) return Math.max(0.05, Math.min(1.0, window.edgeFactor()));
+        if (temperature < window.safeMin()) return Math.max(0.01, window.edgeFactor() * 0.25);
+        return 1.0; // above safe_max: rate is fine, the over-reaction handles the outcome
+    }
+
+    /** cold / warm / optimal / hot for the status screen. */
+    public static String windowState(Reaction reaction, IChemicalContainer container)
+    {
+        Reaction.ThermalWindow window = reaction.thermalWindow();
+        if (window == null) return "";
+        double temperature = container.getTemperature();
+        if (window.inOptimal(temperature)) return "optimal";
+        if (temperature < window.safeMin()) return "cold";
+        if (temperature > window.safeMax()) return "hot";
+        return "warm";
+    }
+
+    private static double conversionCurveFactor(Reaction reaction, int elapsed)
+    {
+        Reaction.ConversionCurve curve = reaction.conversionCurve();
+        if (curve == null) return 1.0;
+        if (elapsed <= curve.incompleteBelowTicks()) return 0.0;
+        if (curve.fullAtTicks() <= curve.incompleteBelowTicks()) return 1.0;
+        if (elapsed >= curve.fullAtTicks()) return 1.0;
+        return (elapsed - curve.incompleteBelowTicks())
+                / (double) (curve.fullAtTicks() - curve.incompleteBelowTicks());
+    }
+
+    private static boolean isOverReaction(Reaction reaction, IChemicalContainer container, int elapsed)
+    {
+        Reaction.ThermalWindow window = reaction.thermalWindow();
+        if (window != null && container.getTemperature() > window.safeMax()) return true;
+        Reaction.TimeBehavior timing = reaction.timeBehavior();
+        return timing != null && timing.optimalTicks() > 0 && elapsed > timing.optimalTicks();
+    }
+
+    /** Highest-priority side reaction whose trigger currently matches, or null. */
+    private Reaction.SideReaction triggeredSide(Reaction reaction, IChemicalContainer container)
+    {
+        if (reaction.sideReactions().isEmpty()) return null;
+        Reaction.SideReaction best = null;
+        for (Reaction.SideReaction side : reaction.sideReactions())
+        {
+            if (side.outputs().isEmpty()) continue;
+            if (!triggerMatches(reaction, side, container)) continue;
+            if (best == null || side.priority() > best.priority()) best = side;
+        }
+        return best;
+    }
+
+    private boolean triggerMatches(Reaction reaction, Reaction.SideReaction side, IChemicalContainer container)
+    {
+        return switch (side.trigger())
+        {
+            case "temperature_above" -> container.getTemperature() > side.threshold();
+            case "temperature_below" -> container.getTemperature() < side.threshold();
+            case "time_over" -> elapsed > side.threshold();
+            case "excess" -> {
+                var stoich = com.chemical.reaction.Stoichiometry.of(reaction);
+                yield stoich.molarRatio(container, side.substance()) > side.threshold();
+            }
+            case "ph_above", "ph_below" -> {
+                var ph = com.chemical.chemistry.PhCalculator.estimate(container);
+                if (ph.isEmpty()) yield false;
+                yield "ph_above".equals(side.trigger())
+                        ? ph.getAsDouble() > side.threshold()
+                        : ph.getAsDouble() < side.threshold();
+            }
+            default -> false;
+        };
+    }
+
+    /** A side reaction consumes the parent inputs and produces its own outputs. */
+    private boolean executeSide(Reaction reaction, Reaction.SideReaction side)
+    {
+        IChemicalContainer container = host.getContainer();
+        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
+        for (Reaction.Amount input : reaction.inputs())
+            if (!hasInput(container, input)) return false;
+        for (Reaction.Amount input : reaction.inputs())
+            container.extract(input.id(), input.grams() * conversion);
+        for (Reaction.Amount output : side.outputs())
+            applyOutput(container, output, 1.0);
+        return true;
+    }
+
+    /** Over-reaction: main product is lost, over products and side products form. */
+    private boolean executeOver(Reaction reaction)
+    {
+        IChemicalContainer container = host.getContainer();
+        Reaction.OverReaction over = reaction.overReaction();
+        if (over == null) return false;
+        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
+        for (Reaction.Amount input : reaction.inputs())
+            if (!hasInput(container, input)) return false;
+        double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container, reaction) * conversion;
+        for (Reaction.Amount input : reaction.inputs())
+            container.extract(input.id(), input.grams() * conversion);
+        for (Reaction.Amount output : over.outputs())
+            applyOutput(container, output, 1.0);
+        for (Reaction.Amount side : over.sideProducts())
+            applyOutput(container, side, 1.0);
+        if (heatDelta != 0)
+            container.setTemperature(Math.max(0.0, Math.min(1500.0, container.getTemperature() + heatDelta)));
+        return true;
+    }
+
+    /** Persists the state machine so serial reactions survive a chunk unload / restart. */
+    public net.minecraft.nbt.CompoundTag save()
+    {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("data_version", 1);
+        tag.putString("reaction", lastReactionId == null ? "" : lastReactionId);
+        tag.putInt("step", stepIndex);
+        tag.putInt("progress", progress);
+        tag.putInt("elapsed", elapsed);
+        tag.putString("phase", phase);
+        tag.putInt("cooldown", cooldown);
+        tag.putString("cooldown_id", cooldownId);
+        return tag;
+    }
+
+    public void load(net.minecraft.nbt.CompoundTag tag)
+    {
+        if (tag == null) return;
+        String id = tag.getString("reaction");
+        if (!id.isEmpty() && ReactionRegistry.get(id).isEmpty()) return;
+        lastReactionId = id.isEmpty() ? null : id;
+        stepIndex = Math.max(0, tag.getInt("step"));
+        progress = Math.max(0, tag.getInt("progress"));
+        elapsed = Math.max(0, tag.getInt("elapsed"));
+        phase = tag.getString("phase");
+        cooldown = tag.getInt("cooldown");
+        cooldownId = tag.getString("cooldown_id");
+        activeReaction = lastReactionId;
+        matched = null;
+        matchedAtTemp = Double.NaN;
+    }
+
+    /** Phase for the status screen. */
+    public String getPhase()
+    {
+        return phase;
+    }
+
+    /** Ticks the current reaction instance has been running. */
+    public int getElapsedTicks()
+    {
+        return elapsed;
+    }
+
+    /** Current serial step (diagnostics / self-test). */
+    public int getStepIndex()
+    {
+        return stepIndex;
+    }
+
+    /** Raw progress ticks (diagnostics / self-test). */
+    public int getProgressTicks()
+    {
+        return progress;
+    }
+
+    /** Conversion estimate 0..1 (progress within the current execution). */
+    public float getConversion()
+    {
+        return getProgress();
     }
 
     private void reset()

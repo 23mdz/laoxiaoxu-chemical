@@ -20,6 +20,7 @@ import java.util.Optional;
  * the machine screen immediately changes the heating / stirring behaviour.</p>
  */
 public class MachineSettingsBlockEntity extends BlockEntity
+        implements com.chemical.apparatus.IApparatusConfigurable
 {
     public static final double MIN_TEMPERATURE = 20.0;
     public static final double MAX_TEMPERATURE = 400.0;
@@ -30,6 +31,8 @@ public class MachineSettingsBlockEntity extends BlockEntity
     private double targetTemperature = 250.0;
     /** Stirring speed in RPM; 0 = standby. */
     private int rpm = 0;
+    /** Explicit heater power in W; 0 = legacy target-temperature controller. */
+    private int powerWatts = 0;
 
     public MachineSettingsBlockEntity(BlockPos pos, BlockState state)
     {
@@ -80,6 +83,35 @@ public class MachineSettingsBlockEntity extends BlockEntity
         return rpm > 0;
     }
 
+    /** Explicit heater power in W (0 = legacy target-temperature mode). */
+    public int getPowerWatts()
+    {
+        return powerWatts;
+    }
+
+    public void setPowerWatts(int watts)
+    {
+        int clamped = Math.max(0, Math.min(2000, watts));
+        if (clamped == powerWatts) return;
+        powerWatts = clamped;
+        commit();
+    }
+
+    @Override
+    public net.minecraft.world.InteractionResult configure(net.minecraft.world.level.Level level,
+                                                          BlockPos pos,
+                                                          net.minecraft.world.entity.player.Player player,
+                                                          net.minecraft.world.InteractionHand hand)
+    {
+        if (level.isClientSide) return net.minecraft.world.InteractionResult.SUCCESS;
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+            net.minecraftforge.network.NetworkHooks.openScreen(serverPlayer, new net.minecraft.world.SimpleMenuProvider(
+                    (id, inv, p) -> new com.chemical.menu.MachineSettingsMenu(id, inv, pos),
+                    net.minecraft.network.chat.Component.translatable("chemical.machine.title")),
+                    buf -> buf.writeBlockPos(pos));
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
+
     private void commit()
     {
         setChanged();
@@ -125,6 +157,7 @@ public class MachineSettingsBlockEntity extends BlockEntity
         super.load(tag);
         if (tag.contains("targetTemperature")) targetTemperature = tag.getDouble("targetTemperature");
         if (tag.contains("rpm")) rpm = tag.getInt("rpm");
+        if (tag.contains("powerWatts")) powerWatts = tag.getInt("powerWatts");
     }
 
     @Override
@@ -133,6 +166,7 @@ public class MachineSettingsBlockEntity extends BlockEntity
         super.saveAdditional(tag);
         tag.putDouble("targetTemperature", targetTemperature);
         tag.putInt("rpm", rpm);
+        tag.putInt("powerWatts", powerWatts);
     }
 
     @Override
@@ -141,6 +175,7 @@ public class MachineSettingsBlockEntity extends BlockEntity
         CompoundTag tag = super.getUpdateTag();
         tag.putDouble("targetTemperature", targetTemperature);
         tag.putInt("rpm", rpm);
+        tag.putInt("powerWatts", powerWatts);
         return tag;
     }
 

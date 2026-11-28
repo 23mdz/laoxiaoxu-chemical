@@ -1,6 +1,8 @@
 package com.chemical.debug;
 
 import com.chemical.ChemicalMod;
+import com.chemical.reaction.Reaction;
+import com.chemical.reaction.ReactionRegistry;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
@@ -59,6 +61,7 @@ public final class ChemistrySelfTest
         condenserEfficiency();
         receiverOverflow();
         compressorBoost();
+        genericEngineP0();
         solverDepth();
         serialReactions();
         solventSystem();
@@ -838,7 +841,7 @@ public final class ChemistrySelfTest
                 false, false, false, 100, 0, 0,
                 com.chemical.reaction.Reaction.Kinetics.simple(1, 0.1, 0, true, 0.5, 1.0, 1.0),
                 null, 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")), java.util.List.of());
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
         com.chemical.reaction.ReactionRegistry.register(reversible);
         var vessel = new SimpleChemicalContainer(400000);
         vessel.setSealed(true);
@@ -862,7 +865,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of(), java.util.List.of(),
                 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
                 com.chemical.reaction.Reaction.Kinetics.simple(1, k0, ea, reversible, keq, cat, stir),
-                null, 1.0, java.util.List.of(), java.util.List.of(), java.util.List.of());
+                null, 1.0, java.util.List.of(), java.util.List.of(), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
     }
 
     /** 压力模型与安全：超压泄气、暴沸判定。 */
@@ -950,7 +953,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("carbon_dioxide", 44, 1, 1, "container"),
                         new com.chemical.reaction.Reaction.Amount("water", 20, 1, 1, "container")),
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("acetic_acid", 60, 1, 1, "container"),
-                        new com.chemical.reaction.Reaction.Amount("water", 4, 1, 1, "container")), java.util.List.of());
+                        new com.chemical.reaction.Reaction.Amount("water", 4, 1, 1, "container")), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
         com.chemical.reaction.ReactionRegistry.register(r);
 
         var vessel = new SimpleChemicalContainer(400000);
@@ -984,7 +987,7 @@ public final class ChemistrySelfTest
                 false, false, false, 100, 0, 0, null,
                 new com.chemical.reaction.Reaction.Condition(0, 2, 0, Double.MAX_VALUE),
                 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_hydroxide", 106, 1, 1, "container")), java.util.List.of());
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_hydroxide", 106, 1, 1, "container")), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
         com.chemical.reaction.ReactionRegistry.register(gate);
 
         // neutral: carbonate in water has pH ~7 -> gate blocks the reaction
@@ -1106,6 +1109,154 @@ public final class ChemistrySelfTest
                 Math.abs(restored.getPressureBoostKpa() - 200.0) < 1e-6);
     }
 
+    /** 阶段 P0：extent/优先级/状态机/持久化/乌洛托品数据。 */
+    private static void genericEngineP0()
+    {
+        var amount = new com.chemical.reaction.Reaction.Amount("water", 18.0, 0, 1, "container");
+        var nacl = new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 0, 1, "container");
+        var two = new com.chemical.reaction.Reaction("test_stoich", "", "", "none",
+                java.util.List.of(amount, nacl), java.util.List.of(), java.util.List.of("REACTOR"),
+                20, 100, false, false, false, 10, 0, 0, null, null, 1.0,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(), 0,
+                null, null, null, java.util.List.of(), null, null);
+        var stoich = com.chemical.reaction.Stoichiometry.of(two);
+        check("stoichiometry derives one limiting reagent (" + stoich.limiting() + ")",
+                !stoich.limiting().isEmpty() && stoich.moles().size() == 2);
+        check("stoichiometry ratios are near 1:1",
+                Math.abs(stoich.ratio().get("water") - stoich.ratio().get("sodium_chloride")) < 0.05);
+
+        Reaction priorityA = new com.chemical.reaction.Reaction("test_priority_a", "", "", "none",
+                java.util.List.of(amount), java.util.List.of(), java.util.List.of("REACTOR"),
+                20, 100, false, false, false, 100, 0, 0, null, null, 1.0,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(), 50,
+                null, null, null, java.util.List.of(), null, null);
+        Reaction priorityB = new com.chemical.reaction.Reaction("test_priority_b", "", "", "none",
+                java.util.List.of(amount, nacl), java.util.List.of(), java.util.List.of("REACTOR"),
+                20, 100, false, false, false, 100, 0, 0, null, null, 1.0,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(), 0,
+                null, null, null, java.util.List.of(), null, null);
+        ReactionRegistry.register(priorityA);
+        ReactionRegistry.register(priorityB);
+        var priorityVessel = new SimpleChemicalContainer(1000);
+        priorityVessel.insert("water", 18.0);
+        priorityVessel.insert("sodium_chloride", 58.5);
+        priorityVessel.setTemperature(25);
+        var priorityHost = new StubHost(priorityVessel, Set.of("REACTOR"));
+        var priorityEngine = engine(priorityHost);
+        for (int i = 0; i < 5; i++) priorityEngine.tick();
+        check("explicit priority wins over input count",
+                "test_priority_a".equals(priorityEngine.getActiveReaction()));
+        ReactionRegistry.remove("test_priority_a");
+        ReactionRegistry.remove("test_priority_b");
+
+        // state machine: thermal window, over-reaction, side reaction, cold start
+        var windowReaction = new com.chemical.reaction.Reaction("test_window", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("paraformaldehyde", 30.03, 0, 1, "container"),
+                        new com.chemical.reaction.Reaction.Amount("ammonium_hydroxide", 35.05, 0, 1, "container")),
+                java.util.List.of(), java.util.List.of("REACTOR"),
+                20, 200, false, false, true, 10, 0, 0, null, null, 1.0,
+                java.util.List.of(), java.util.List.of(new com.chemical.reaction.Reaction.Amount("urotropine", 140.19, 1, 1, "container")),
+                java.util.List.of(), 0,
+                new com.chemical.reaction.Reaction.ThermalWindow(60, 65, 50, 70, 0.4),
+                new com.chemical.reaction.Reaction.TimeBehavior(0, 30, 100),
+                new com.chemical.reaction.Reaction.OverReaction(
+                        java.util.List.of(new com.chemical.reaction.Reaction.Amount("hexamine_oligomer", 10, 1, 1, "container")),
+                        0.7, java.util.List.of()),
+                java.util.List.of(new com.chemical.reaction.Reaction.SideReaction("temperature_above", "", 75,
+                        java.util.List.of(new com.chemical.reaction.Reaction.Amount("hexamine_oligomer", 5, 1, 1, "container")), 10)),
+                new com.chemical.reaction.Reaction.ConversionCurve(0, 10), null);
+        ReactionRegistry.register(windowReaction);
+
+        var optimal = new SimpleChemicalContainer(2000);
+        optimal.setSealed(true);
+        optimal.insert("paraformaldehyde", 30.03);
+        optimal.insert("ammonium_hydroxide", 35.05);
+        optimal.setTemperature(62);
+        var optimalEngine = engine(new StubHost(optimal, Set.of("REACTOR")));
+        for (int i = 0; i < 5; i++) { optimalEngine.tick(); optimal.setTemperature(62); }
+        check("phase reports optimal while inside the window", "optimal".equals(optimalEngine.getPhase()));
+        for (int i = 0; i < 10; i++) { optimalEngine.tick(); optimal.setTemperature(62); }
+        check("thermal window optimal produces the main product (" + String.format("%.2f", optimal.getMass("urotropine")) + " g)",
+                optimal.getMass("urotropine") > 1.0);
+
+        var hot = new SimpleChemicalContainer(2000);
+        hot.setSealed(true);
+        hot.insert("paraformaldehyde", 30.03);
+        hot.insert("ammonium_hydroxide", 35.05);
+        hot.setTemperature(80);
+        var hotEngine = engine(new StubHost(hot, Set.of("REACTOR")));
+        for (int i = 0; i < 15; i++) { hotEngine.tick(); hot.setTemperature(80); }
+        check("over-temperature runs the side reaction (" + String.format("%.2f", hot.getMass("hexamine_oligomer")) + " g)",
+                hot.getMass("hexamine_oligomer") > 1.0 && hot.getMass("urotropine") < 0.01);
+
+        var cold = new SimpleChemicalContainer(2000);
+        cold.setSealed(true);
+        cold.insert("paraformaldehyde", 30.03);
+        cold.insert("ammonium_hydroxide", 35.05);
+        cold.setTemperature(40);
+        var coldEngine = engine(new StubHost(cold, Set.of("REACTOR")));
+        for (int i = 0; i < 15; i++) { coldEngine.tick(); cold.setTemperature(40); }
+        check("below the safe window the reaction is too slow", cold.getMass("urotropine") < 0.01);
+        check("phase reports cold", "cold".equals(coldEngine.getPhase()));
+        ReactionRegistry.remove("test_window");
+
+        // persistence: a serial reaction resumes at the saved step
+        var step0 = new com.chemical.reaction.Reaction.Step(
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")), 5);
+        var step1 = new com.chemical.reaction.Reaction.Step(
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")), 5);
+        var serial = new com.chemical.reaction.Reaction("test_serial_persist", "", "", "none",
+                java.util.List.of(), java.util.List.of(), java.util.List.of("REACTOR"),
+                20, 100, false, false, false, 5, 0, 0, null, null, 1.0,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(step0, step1), 0,
+                null, null, null, java.util.List.of(), null, null);
+        ReactionRegistry.register(serial);
+        var persistContainer = new SimpleChemicalContainer(1000);
+        persistContainer.insert("water", 18.0);
+        var persistHost = new StubHost(persistContainer, Set.of("REACTOR"));
+        var persistEngine = engine(persistHost);
+        for (int i = 0; i < 8; i++) persistEngine.tick();
+        var saved = persistEngine.save();
+        check("engine state saved with the current step (" + saved.getInt("step") + ", progress "
+                        + saved.getInt("progress") + ", chloride "
+                        + String.format("%.1f", persistContainer.getMass("sodium_chloride")) + " g)",
+                saved.getInt("step") >= 1 && persistContainer.getMass("sodium_chloride") > 50);
+        var resumedEngine = engine(persistHost);
+        resumedEngine.load(saved);
+        check("resumed engine restored the step (" + resumedEngine.getStepIndex() + ")",
+                resumedEngine.getStepIndex() >= 1);
+        for (int i = 0; i < 8; i++) resumedEngine.tick();
+        check("serial reaction resumes after reload (water " + String.format("%.1f", persistContainer.getMass("water")) + " g)",
+                persistContainer.getMass("water") > 17.0 && persistContainer.getMass("sodium_chloride") < 1.0);
+        ReactionRegistry.remove("test_serial_persist");
+
+        // shipped urotropine data
+        var urotropine = ReactionRegistry.get("urotropine_synthesis");
+        check("urotropine reaction is loaded", urotropine.isPresent());
+        if (urotropine.isPresent())
+        {
+            var r = urotropine.get();
+            check("urotropine parses window/time/over/side/curve",
+                    r.thermalWindow() != null && r.timeBehavior() != null && r.overReaction() != null
+                            && r.sideReactions().size() == 2 && r.conversionCurve() != null
+                            && r.priority() == 10);
+            var vessel = new SimpleChemicalContainer(5000);
+            vessel.setSealed(true);
+            vessel.insert("water", 3000.0);
+            vessel.insert("paraformaldehyde", 180.2);
+            vessel.insert("ammonium_hydroxide", 140.2);
+            vessel.setTemperature(62);
+            var engine = engine(new StubHost(vessel, Set.of("REACTOR")));
+            for (int i = 0; i < 130; i++) { engine.tick(); vessel.setTemperature(62); }
+            check("urotropine synthesis yields product at 62 C ("
+                            + String.format("%.1f", vessel.getMass("urotropine")) + " g)",
+                    vessel.getMass("urotropine") > 50.0);
+            check("urotropine synthesis stays in its window", !"over".equals(engine.getPhase()));
+        }
+    }
+
     /** 阶段 5：浓度依赖速率 + 催化剂失活。 */
     private static void solverDepth()
     {
@@ -1116,7 +1267,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 0, 1, "container")),
                 java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
                 false, false, false, 100, 0, 0, kinetics, null, 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")), java.util.List.of());
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
 
         var dilute = new SimpleChemicalContainer(2000);
         dilute.insert("water", 1000.0);
@@ -1137,7 +1288,7 @@ public final class ChemistrySelfTest
                 new com.chemical.reaction.Reaction.Kinetics(1, 1.0, 0.0, false, 1.0, 1.0, 1.0,
                         java.util.Map.of(), 0.5),
                 null, 1.0, java.util.List.of(),
-                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")), java.util.List.of());
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")), java.util.List.of(), 0, null, null, null, java.util.List.of(), null, null);
         com.chemical.reaction.ReactionRegistry.register(lossy);
         var vessel = new SimpleChemicalContainer(1000);
         vessel.insert("water", 18.0);
@@ -1169,7 +1320,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container"),
                         new com.chemical.reaction.Reaction.Amount("sodium_chloride", 1, 1, 1, "container")),
                 java.util.List.of("REACTOR"), 20.0, 100.0, false, false, true, 100, 0, 0,
-                null, null, 1.0, java.util.List.of(), java.util.List.of(), java.util.List.of(step1, step2));
+                null, null, 1.0, java.util.List.of(), java.util.List.of(), java.util.List.of(step1, step2), 0, null, null, null, java.util.List.of(), null, null);
         com.chemical.reaction.ReactionRegistry.register(serial);
 
         var vessel = new SimpleChemicalContainer(400000);

@@ -139,6 +139,14 @@ public final class ApparatusNetwork
                 com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, pumpBudget(b));
             else if (pipeB && "pump".equals(a.getNodeKind()))
                 com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, pumpBudget(a));
+            else if (pipeA && "jacket".equals(b.getNodeKind()))
+                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
+            else if (pipeB && "jacket".equals(a.getNodeKind()))
+                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
+            else if ("pump".equals(a.getNodeKind()) && "jacket".equals(b.getNodeKind()))
+                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, pumpBudget(a));
+            else if ("pump".equals(b.getNodeKind()) && "jacket".equals(a.getNodeKind()))
+                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, pumpBudget(b));
             else if (pipeA && lessLiquid(cb, ca))
                 com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
             else if (pipeB && lessLiquid(ca, cb))

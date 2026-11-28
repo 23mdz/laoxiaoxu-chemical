@@ -475,5 +475,8 @@
   "block.chemical.apparatus": "通用器材",
   "item.chemical.apparatus": "通用器材",
   "chemical.reactor.unknown_apparatus": "警告：未知器材（定义已删除）",
-  "chemical.reactor.missing_content": "警告：内容已删除（/chemistry vessel clear）"
+  "chemical.reactor.missing_content": "警告：内容已删除（/chemistry vessel clear）",
+  "block.chemical.cooling_jacket": "冷却夹套",
+  "item.chemical.cooling_jacket": "冷却夹套",
+  "item.chemical.config_wand": "配置手杖"
 }

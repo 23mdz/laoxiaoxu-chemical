@@ -83,6 +83,7 @@ public class ChemicalMod
         for (ApparatusType t : ApparatusRegistry.sorted())
             ChemicalRegistries.registerApparatus(t);
         ChemicalRegistries.registerGenericApparatus();
+        ChemicalRegistries.registerMachines();
 
         // creative-only formula dispenser
         {
@@ -120,6 +121,10 @@ public class ChemicalMod
             () -> BlockEntityType.Builder.of(com.chemical.blockentity.MachineSettingsBlockEntity::new,
                     ChemicalRegistries.MACHINE_BLOCKS.stream()
                             .map(RegistryObject::get).toArray(Block[]::new)).build(null));
+
+        ChemicalRegistries.COOLING_JACKET_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("cooling_jacket",
+                () -> BlockEntityType.Builder.of(com.chemical.blockentity.CoolingJacketBlockEntity::new,
+                        ChemicalRegistries.COOLING_JACKET_BLOCK.get()).build(null));
 
         ChemicalRegistries.PIPE_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pipe",
                 () -> BlockEntityType.Builder.of(com.chemical.blockentity.PipeBlockEntity::new,
@@ -263,7 +268,9 @@ public class ChemicalMod
                     }
                     ChemicalRegistries.ITEMS.getEntries().forEach(entry ->
                     {
-                        if (entry.getId().getPath().equals("formula_block"))
+                        String path = entry.getId().getPath();
+                        if (path.equals("formula_block") || path.equals("cooling_jacket")
+                                || path.equals("config_wand"))
                             output.accept(new ItemStack(entry.get()));
                     });
                 })

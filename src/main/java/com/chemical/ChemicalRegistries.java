@@ -72,6 +72,12 @@ public final class ChemicalRegistries
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.CompressorBlockEntity>> COMPRESSOR_BLOCK_ENTITY;
     /** Pipe block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.PipeBlockEntity>> PIPE_BLOCK_ENTITY;
+    /** Cooling jacket block/item/entity (stage P0). */
+    public static RegistryObject<Block> COOLING_JACKET_BLOCK;
+    public static RegistryObject<Item> COOLING_JACKET_ITEM;
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.CoolingJacketBlockEntity>> COOLING_JACKET_BLOCK_ENTITY;
+    /** Config wand item (stage P0). */
+    public static RegistryObject<Item> CONFIG_WAND_ITEM;
     /** Compressor blocks. */
     public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
 
@@ -158,6 +164,18 @@ public final class ChemicalRegistries
     }
 
     /** Simple block + block item helper. */
+    /** Registers the P0 machines/additions that are not apparatus-defined. */
+    public static void registerMachines()
+    {
+        COOLING_JACKET_BLOCK = BLOCKS.register("cooling_jacket", com.chemical.block.CoolingJacketBlock::new);
+        COOLING_JACKET_ITEM = ITEMS.register("cooling_jacket",
+                () -> new net.minecraft.world.item.BlockItem(COOLING_JACKET_BLOCK.get(),
+                        new net.minecraft.world.item.Item.Properties()));
+        CONFIG_WAND_ITEM = ITEMS.register("config_wand",
+                () -> new com.chemical.item.ConfigWandItem(new net.minecraft.world.item.Item.Properties()
+                        .stacksTo(1)));
+    }
+
     public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)
     {
         RegistryObject<Block> ro = BLOCKS.register(id, block);

@@ -1,0 +1,67 @@
+{
+  "substances": [
+    {
+      "id": "urotropine",
+      "formula": "C6H12N4",
+      "name_en": "Urotropine",
+      "name_zh": "乌洛托品",
+      "state": "solid",
+      "color": "#EDEDE6",
+      "density": 1.33,
+      "molar_mass": 140.19,
+      "melting_c": 280,
+      "boiling_c": 280,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "ammonium_hydroxide",
+      "formula": "NH5O",
+      "name_en": "Ammonium Hydroxide",
+      "name_zh": "氨水",
+      "state": "liquid",
+      "color": "#DCEBE6",
+      "density": 0.9,
+      "molar_mass": 35.05,
+      "melting_c": -58,
+      "boiling_c": 38,
+      "flags": [
+        "toxic",
+        "base",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "paraformaldehyde",
+      "formula": "CH2O",
+      "name_en": "Paraformaldehyde",
+      "name_zh": "多聚甲醛",
+      "state": "solid",
+      "color": "#F2EEE9",
+      "density": 1.4,
+      "molar_mass": 30.03,
+      "melting_c": 120,
+      "boiling_c": 165,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "hexamine_oligomer",
+      "formula": "C12H24N8",
+      "name_en": "Hexamine Oligomer",
+      "name_zh": "乌洛托品低聚物",
+      "state": "liquid",
+      "color": "#8A6A3A",
+      "density": 1.1,
+      "molar_mass": 280.38,
+      "melting_c": 15,
+      "boiling_c": 320,
+      "flags": [
+        "toxic"
+      ]
+    }
+  ]
+}

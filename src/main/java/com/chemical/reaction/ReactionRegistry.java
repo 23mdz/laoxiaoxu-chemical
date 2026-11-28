@@ -52,7 +52,8 @@ public final class ReactionRegistry
         PRIORITY.clear();
         PRIORITY.addAll(REACTIONS.values());
         PRIORITY.sort(Comparator
-                .comparingInt((Reaction r) -> r.inputs().size() + r.catalysts().size()).reversed()
+                .comparingInt(Reaction::priority).reversed()
+                .thenComparing(Comparator.comparingInt((Reaction r) -> r.inputs().size() + r.catalysts().size()).reversed())
                 .thenComparing(Comparator.comparingDouble(Reaction::minTemperature).reversed())
                 .thenComparing(Comparator.comparingDouble(Reaction::maxTemperature))
                 .thenComparing(Reaction::id));
@@ -256,9 +257,75 @@ public final class ReactionRegistry
             }
             steps = List.copyOf(parsed);
         }
+        int priority = o.has("priority") ? o.get("priority").getAsInt() : 0;
+        Reaction.ThermalWindow thermalWindow = null;
+        if (o.has("thermal_window") && o.get("thermal_window").isJsonObject())
+        {
+            var w = o.getAsJsonObject("thermal_window");
+            thermalWindow = new Reaction.ThermalWindow(
+                    w.has("optimal_min") ? w.get("optimal_min").getAsDouble() : minTemp,
+                    w.has("optimal_max") ? w.get("optimal_max").getAsDouble() : maxTemp,
+                    w.has("safe_min") ? w.get("safe_min").getAsDouble() : minTemp,
+                    w.has("safe_max") ? w.get("safe_max").getAsDouble() : maxTemp,
+                    w.has("edge_factor") ? w.get("edge_factor").getAsDouble() : 0.4);
+        }
+        Reaction.TimeBehavior timeBehavior = null;
+        if (o.has("time_behavior") && o.get("time_behavior").isJsonObject())
+        {
+            var tb = o.getAsJsonObject("time_behavior");
+            timeBehavior = new Reaction.TimeBehavior(
+                    tb.has("under_reaction_ticks") ? tb.get("under_reaction_ticks").getAsInt() : 0,
+                    tb.has("optimal_ticks") ? tb.get("optimal_ticks").getAsInt() : 0,
+                    tb.has("over_reaction_ticks") ? tb.get("over_reaction_ticks").getAsInt() : 0);
+        }
+        Reaction.OverReaction overReaction = null;
+        if (o.has("over_reaction") && o.get("over_reaction").isJsonObject())
+        {
+            var or = o.getAsJsonObject("over_reaction");
+            overReaction = new Reaction.OverReaction(
+                    or.has("outputs") ? parseAmounts(or.getAsJsonArray("outputs"), false) : List.of(),
+                    or.has("selectivity_loss") ? or.get("selectivity_loss").getAsDouble() : 0.0,
+                    or.has("side_products") ? parseAmounts(or.getAsJsonArray("side_products"), false) : List.of());
+        }
+        List<Reaction.SideReaction> sideReactions = List.of();
+        if (o.has("side_reactions") && o.get("side_reactions").isJsonArray())
+        {
+            List<Reaction.SideReaction> parsed = new ArrayList<>();
+            for (var element : o.getAsJsonArray("side_reactions"))
+            {
+                var sr = element.getAsJsonObject();
+                parsed.add(new Reaction.SideReaction(
+                        sr.has("trigger") ? sr.get("trigger").getAsString() : "",
+                        sr.has("substance") ? sr.get("substance").getAsString() : "",
+                        sr.has("threshold") ? sr.get("threshold").getAsDouble() : 0.0,
+                        sr.has("outputs") ? parseAmounts(sr.getAsJsonArray("outputs"), false) : List.of(),
+                        sr.has("priority") ? sr.get("priority").getAsInt() : 0));
+            }
+            sideReactions = List.copyOf(parsed);
+        }
+        Reaction.ConversionCurve conversionCurve = null;
+        if (o.has("conversion_curve") && o.get("conversion_curve").isJsonObject())
+        {
+            var cc = o.getAsJsonObject("conversion_curve");
+            conversionCurve = new Reaction.ConversionCurve(
+                    cc.has("incomplete_below_ticks") ? cc.get("incomplete_below_ticks").getAsInt() : 0,
+                    cc.has("full_at_ticks") ? cc.get("full_at_ticks").getAsInt() : 0);
+        }
+        Reaction.ExcessBehavior excessBehavior = null;
+        if (o.has("excess_reactant_behavior") && o.get("excess_reactant_behavior").isJsonObject())
+        {
+            var eb = o.getAsJsonObject("excess_reactant_behavior");
+            excessBehavior = new Reaction.ExcessBehavior(
+                    eb.has("substance") ? eb.get("substance").getAsString() : "",
+                    eb.has("max_molar_ratio") ? eb.get("max_molar_ratio").getAsDouble() : Double.MAX_VALUE,
+                    eb.has("over_excess_side_products")
+                            ? parseAmounts(eb.getAsJsonArray("over_excess_side_products"), false) : List.of(),
+                    eb.has("main_rate_factor") ? eb.get("main_rate_factor").getAsDouble() : 0.5);
+        }
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
                 heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, conditions, selectivity,
-                sideProducts, outputs, steps);
+                sideProducts, outputs, steps, priority, thermalWindow, timeBehavior, overReaction,
+                sideReactions, conversionCurve, excessBehavior);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)

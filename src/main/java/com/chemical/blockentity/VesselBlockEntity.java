@@ -356,14 +356,43 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         }
     }
 
-    /** Drives the temperature towards the current heat target. */
+    /** Drives the temperature towards the current heat target (legacy or thermal model). */
     private void updateTemperature()
     {
+        if (useThermalModel())
+        {
+            double before = container.getTemperature();
+            double target = heatTarget();
+            double power = machinePowerWatts();
+            double next = com.chemical.chemistry.ThermalModel.step(container, target, power, 0.05);
+            if (Math.abs(next - before) > 0.05) markForSync();
+            container.setTemperature(next);
+            return;
+        }
         double target = heatTarget();
         double temp = container.getTemperature();
         double next = temp + (target - temp) * coolingRate();
         if (Math.abs(next - temp) > 0.05) markForSync();
         container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
+    }
+
+    /** True when an explicit power or a cooling jacket makes the continuous model meaningful. */
+    private boolean useThermalModel()
+    {
+        if (machinePowerWatts() > 0) return true;
+        if (level == null) return false;
+        for (Direction dir : Direction.values())
+            if (level.getBlockEntity(worldPosition.relative(dir))
+                    instanceof com.chemical.blockentity.CoolingJacketBlockEntity) return true;
+        return false;
+    }
+
+    /** Explicit heater power from the machine below (0 = legacy target mode). */
+    private double machinePowerWatts()
+    {
+        if (level == null) return 0;
+        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition)
+                .map(m -> (double) m.getPowerWatts()).orElse(0.0);
     }
 
     /**
@@ -553,6 +582,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
+        if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
         attachments.clear();
         if (tag.contains("attachments"))
         {
@@ -568,6 +598,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         tag.put("container", container.serializeNBT());
         tag.putString("apparatus", apparatusId);
         tag.putBoolean("lampLit", lampLit);
+        tag.put("engine", engine.save());
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
@@ -585,6 +616,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         tag.put("attachments", list);
         tag.putFloat("reactionProgress", engine.getProgress());
         tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
+        tag.putString("reactionPhase", engine.getPhase());
         return tag;
     }
 

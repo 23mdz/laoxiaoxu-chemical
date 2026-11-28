@@ -41,6 +41,12 @@ public final class ChemicalCommands
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> giveApparatus(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"))))))
+                .then(Commands.literal("machine")
+                        .then(Commands.literal("power")
+                                .then(Commands.argument("watts",
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 2000))
+                                        .executes(ctx -> setMachinePower(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "watts"))))))
                 .then(Commands.literal("vessel")
                         .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
                         .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource()))))
@@ -120,6 +126,22 @@ public final class ChemicalCommands
                         + " exotherm=" + reaction.exotherm()
                         + " enthalpy=" + reaction.enthalpyKj()
                         + " kinetics=" + (reaction.kinetics() == null ? "none" : reaction.kinetics())), false);
+        return 1;
+    }
+
+    private static int setMachinePower(CommandSourceStack source, int watts)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        var hit = source.getPlayerOrException().pick(6.0, 0.0f, false);
+        var pos = net.minecraft.core.BlockPos.containing(hit.getLocation());
+        if (!(source.getLevel().getBlockEntity(pos)
+                instanceof com.chemical.blockentity.MachineSettingsBlockEntity machine))
+        {
+            source.sendFailure(Component.literal("look at a machine"));
+            return 0;
+        }
+        machine.setPowerWatts(watts);
+        source.sendSuccess(() -> Component.literal("heater power set to " + watts + " W"), true);
         return 1;
     }
 

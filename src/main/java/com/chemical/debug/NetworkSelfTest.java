@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            coolingJacket();
             syncBounded();
             pumpFlowAndCooling();
             incrementalSync();
@@ -185,6 +186,130 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(
                         new com.chemical.container.SimpleChemicalContainer(100),
                         new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
+    }
+
+    private static void urotropineWindowSlice()
+    {
+        NetworkScheduler.resetForTests(level);
+        double[] urotropine = new double[2];
+        double[] oligomer = new double[2];
+        double[] temperature = new double[2];
+        for (int run = 0; run < 2; run++)
+        {
+            BlockPos base = clearArea(16);
+            level.setBlock(base, blockOf("heating_mantle").defaultBlockState(), 3);
+            BlockPos vesselPos = base.above();
+            level.setBlock(vesselPos, blockOf("round_flask").defaultBlockState(), 3);
+            BlockPos jacketPos = vesselPos.east();
+            level.setBlock(jacketPos,
+                    com.chemical.ChemicalRegistries.COOLING_JACKET_BLOCK.get().defaultBlockState(), 3);
+            if (!(level.getBlockEntity(vesselPos) instanceof VesselBlockEntity vessel)
+                    || !(level.getBlockEntity(jacketPos) instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket))
+            {
+                check("urotropine slice placed", false);
+                return;
+            }
+            com.chemical.blockentity.MachineSettingsBlockEntity.ensure(level, base)
+                    .ifPresent(machine -> machine.setPowerWatts(600));
+            vessel.getContainer().setCapacity(5000);
+            vessel.getContainer().insert("water", 3000.0);
+            vessel.getContainer().insert("paraformaldehyde", 180.2);
+            vessel.getContainer().insert("ammonium_hydroxide", 140.2);
+            vessel.getContainer().setTemperature(20.0);
+            boolean cooled = run == 0;
+            check("slice vessel capacity adopted (" + vessel.getContainer().getCapacity() + " mL, water "
+                            + String.format("%.0f", vessel.getContainer().getMass("water")) + " g)",
+                    vessel.getContainer().getCapacity() >= 5000
+                            && vessel.getContainer().getMass("water") > 2999);
+            if (cooled)
+            {
+                jacket.getCoolant().insert("water", 500.0);
+                jacket.getCoolant().setTemperature(20.0);
+            }
+            for (int i = 0; i < 300; i++)
+            {
+                VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
+            }
+            check("slice reaction matched (" + vessel.getActiveReaction() + ", progress "
+                            + String.format("%.2f", vessel.getReactionProgress()) + ", "
+                            + String.format("%.1f", vessel.getContainer().getTemperature()) + " C)",
+                    "urotropine_synthesis".equals(vessel.getActiveReaction()));
+            for (int i = 300; i < 2400; i++)
+            {
+                VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
+                com.chemical.blockentity.CoolingJacketBlockEntity.tick(level, jacketPos,
+                        level.getBlockState(jacketPos), jacket);
+                if (cooled)
+                {
+                    // continuous cooling water: keep the jacket full at 20 C
+                    jacket.getCoolant().setTemperature(20.0);
+                    double missing = 480.0 - jacket.getCoolant().getMass("water");
+                    if (missing > 0) jacket.getCoolant().insert("water", missing);
+                }
+            }
+            urotropine[run] = vessel.getContainer().getMass("urotropine");
+            oligomer[run] = vessel.getContainer().getMass("hexamine_oligomer");
+            temperature[run] = vessel.getContainer().getTemperature();
+        }
+        check("cooling water holds the synthesis in its window ("
+                        + String.format("%.1f", temperature[0]) + " C vs " + String.format("%.1f", temperature[1]) + " C)",
+                temperature[0] > 50 && temperature[0] < 70);
+        check("same apparatus with cooling yields urotropine ("
+                        + String.format("%.1f", urotropine[0]) + " g)",
+                urotropine[0] > 5.0);
+        check("same apparatus without cooling yields the oligomer ("
+                        + String.format("%.1f", oligomer[1]) + " g)",
+                oligomer[1] > 1.0 && urotropine[1] < 1.0);
+    }
+
+    private static void coolingJacket()
+    {
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(8);
+        BlockPos vesselPos = base;
+        BlockPos jacketPos = base.east();
+        level.setBlock(vesselPos, blockOf("beaker").defaultBlockState(), 3);
+        level.setBlock(jacketPos, com.chemical.ChemicalRegistries.COOLING_JACKET_BLOCK.get().defaultBlockState(), 3);
+        if (!(level.getBlockEntity(vesselPos) instanceof VesselBlockEntity vessel)
+                || !(level.getBlockEntity(jacketPos) instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket))
+        {
+            check("cooling jacket placed", false);
+            return;
+        }
+        check("jacket is configurable with the wand",
+                jacket instanceof com.chemical.apparatus.IApparatusConfigurable);
+
+        vessel.getContainer().insert("water", 200.0);
+        vessel.getContainer().setTemperature(150.0);
+        jacket.getCoolant().insert("water", 300.0);
+        jacket.getCoolant().setTemperature(20.0);
+        for (int i = 0; i < 40; i++)
+        {
+            VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
+            com.chemical.blockentity.CoolingJacketBlockEntity.tick(level, jacketPos,
+                    level.getBlockState(jacketPos), jacket);
+        }
+        double cooled = vessel.getContainer().getTemperature();
+        double coolantTemperature = jacket.getCoolant().getTemperature();
+        double coolantMass = jacket.getCoolant().getMass("water");
+        check("coolant absorbs heat (" + String.format("%.1f", coolantTemperature) + " C)",
+                coolantTemperature > 20.5);
+        check("coolant is consumed as it evaporates (" + String.format("%.1f", coolantMass) + " mL)",
+                coolantMass < 299.5);
+
+        // control: same vessel, jacket present but empty (no heat removal)
+        jacket.getCoolant().extract("water", jacket.getCoolant().getMass("water"));
+        vessel.getContainer().setTemperature(150.0);
+        for (int i = 0; i < 40; i++)
+        {
+            VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
+            com.chemical.blockentity.CoolingJacketBlockEntity.tick(level, jacketPos,
+                    level.getBlockState(jacketPos), jacket);
+        }
+        double dry = vessel.getContainer().getTemperature();
+        check("jacket cools faster with coolant (" + String.format("%.1f", cooled) + " vs "
+                        + String.format("%.1f", dry) + " C)",
+                cooled < dry - 0.5);
     }
 
     private static void syncBounded()

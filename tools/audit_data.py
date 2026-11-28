@@ -90,7 +90,18 @@ def check_balance(fname, r, substances):
 
 
 def main() -> int:
-    substances = {s["id"]: s for s in load_json(DATA / "substances" / "builtin.json") or []}
+    substances = {}
+    for f in sorted((DATA / "substances").glob("*.json")):
+        doc = load_json(f)
+        if isinstance(doc, dict):
+            items = doc.get("substances", [])
+        elif isinstance(doc, list):
+            items = doc
+        else:
+            continue
+        for s in items:
+            if isinstance(s, dict) and s.get("id"):
+                substances[s["id"]] = s
     if not substances:
         problems.append("no substances loaded")
         return 1
