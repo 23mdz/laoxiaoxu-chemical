@@ -3,6 +3,24 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.32.2 (water-only cooling jacket loop; 122 unique reactions)
+
+- **Cooling jacket only exchanges water through pipe/pump neighbours**: the through-flow
+  pass takes coolant exclusively from adjacent `pipe`/`pump` nodes and returns the same
+  volume to another one. The reaction vessel the jacket is attached to is never a coolant
+  source or sink, so its acid/product liquid can no longer be pumped through the jacket or
+  mixed into the pipes. A jacket without a valid pipe/pump inlet and outlet stays buffered.
+  Jacket edges also no longer take part in the generic buffer equalisation, and no coolant
+  is consumed (no evaporation). New headless check: a jacket next to a vessel containing a
+  process liquid plus a water pipe/pump circuit moves water only and leaves the vessel's
+  contents and the loop water mass unchanged.
+- **Duplicate reaction ids removed**: `isopropanol_oxidation` and `ethene_bromination`
+  existed in both `organic.json` and `round15.json`; the newer round15 variants (copper
+  catalyst + 250 C heat requirement for isopropanol, newer stoichiometric amounts for the
+  bromination) are kept and the duplicates are removed from `organic.json`. The reaction
+  registry and the data audit now agree at 122 unique reactions.
+- Data audit: 182 substances / 122 reactions / 0 problems.
+
 ## 1.32.1 (clean old formula-block references)
 
 - Added a Forge `MissingMappingsEvent` handler: saves that still contain `chemical:formula_block`

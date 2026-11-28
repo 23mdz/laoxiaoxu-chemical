@@ -255,47 +255,6 @@
       ]
     },
     {
-      "id": "isopropanol_oxidation",
-      "name_en": "Oxidation of Isopropanol",
-      "name_zh": "异丙醇氧化成丙酮",
-      "inputs": [
-        {
-          "id": "isopropanol",
-          "grams": 60,
-          "min_purity": 0.9
-        },
-        {
-          "id": "oxygen",
-          "grams": 16
-        }
-      ],
-      "catalysts": [
-        {
-          "id": "potassium_permanganate",
-          "grams": 5
-        }
-      ],
-      "vessel_flags": [
-        "REACTOR",
-        "MIXES"
-      ],
-      "min_temperature": 20,
-      "max_temperature": 120,
-      "duration_ticks": 400,
-      "outputs": [
-        {
-          "id": "acetone",
-          "grams": 58,
-          "purity": 0.85
-        },
-        {
-          "id": "water",
-          "grams": 18,
-          "purity": 1.0
-        }
-      ]
-    },
-    {
       "id": "toluene_oxidation",
       "name_en": "Oxidation of Toluene",
       "name_zh": "甲苯氧化成苯甲酸",
@@ -542,35 +501,6 @@
           "id": "bromoethane",
           "grams": 109,
           "purity": 0.9
-        }
-      ]
-    },
-    {
-      "id": "ethene_bromination",
-      "name_en": "Bromination of Ethene",
-      "name_zh": "乙烯加成溴",
-      "inputs": [
-        {
-          "id": "ethene",
-          "grams": 28
-        },
-        {
-          "id": "bromine",
-          "grams": 160,
-          "min_purity": 0.9
-        }
-      ],
-      "vessel_flags": [
-        "REACTOR"
-      ],
-      "min_temperature": 20,
-      "max_temperature": 80,
-      "duration_ticks": 200,
-      "outputs": [
-        {
-          "id": "dibromoethane",
-          "grams": 188,
-          "purity": 0.95
         }
       ]
     },

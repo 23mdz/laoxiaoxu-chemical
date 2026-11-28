@@ -138,7 +138,7 @@ python tools/audit_data.py
 ```
 
 检查：JSON 可解析、id 唯一、原子守恒（`BALANCE_WHITELIST` 例外）、引用存在、op 合法。
-当前结果：**182 substances / 124 reactions / 0 problems / 0 warnings**。
+当前结果：**182 substances / 122 reactions / 0 problems / 0 warnings**。
 
 ## 5.10 交叉阅读
 

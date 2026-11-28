@@ -131,23 +131,29 @@ public final class ApparatusNetwork
             var ca = a.flowContainer();
             var cb = b.flowContainer();
             if (ca == null || cb == null) continue;
-            boolean pipeA = "pipe".equals(a.getNodeKind());
-            boolean pipeB = "pipe".equals(b.getNodeKind());
-            if (pipeA && pipeB)
-                com.chemical.chemistry.FluidTransport.equalizeLiquid(ca, cb, FLOW_LIQUID_ML);
-            else if (pipeA && "pump".equals(b.getNodeKind()))
-                pumpEdge(cb, ca, pumpBudget(b));
-            else if (pipeB && "pump".equals(a.getNodeKind()))
-                pumpEdge(ca, cb, pumpBudget(a));
-            else if ("pump".equals(a.getNodeKind()) && "vessel".equals(b.getNodeKind()))
-                pumpEdge(ca, cb, pumpBudget(a));
-            else if ("pump".equals(b.getNodeKind()) && "vessel".equals(a.getNodeKind()))
-                pumpEdge(cb, ca, pumpBudget(b));
-            else if (pipeA && lessLiquid(cb, ca))
-                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
-            else if (pipeB && lessLiquid(ca, cb))
-                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
-            com.chemical.chemistry.FluidTransport.equalizeGas(ca, cb, FLOW_GAS_GRAMS);
+            // a jacket is a cooling-loop boundary, not a buffer that equalises with
+            // its neighbours: its water-only exchange is handled by flowJackets()
+            boolean jacketEdge = "jacket".equals(a.getNodeKind()) || "jacket".equals(b.getNodeKind());
+            if (!jacketEdge)
+            {
+                boolean pipeA = "pipe".equals(a.getNodeKind());
+                boolean pipeB = "pipe".equals(b.getNodeKind());
+                if (pipeA && pipeB)
+                    com.chemical.chemistry.FluidTransport.equalizeLiquid(ca, cb, FLOW_LIQUID_ML);
+                else if (pipeA && "pump".equals(b.getNodeKind()))
+                    pumpEdge(cb, ca, pumpBudget(b));
+                else if (pipeB && "pump".equals(a.getNodeKind()))
+                    pumpEdge(ca, cb, pumpBudget(a));
+                else if ("pump".equals(a.getNodeKind()) && "vessel".equals(b.getNodeKind()))
+                    pumpEdge(ca, cb, pumpBudget(a));
+                else if ("pump".equals(b.getNodeKind()) && "vessel".equals(a.getNodeKind()))
+                    pumpEdge(cb, ca, pumpBudget(b));
+                else if (pipeA && lessLiquid(cb, ca))
+                    com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
+                else if (pipeB && lessLiquid(ca, cb))
+                    com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
+                com.chemical.chemistry.FluidTransport.equalizeGas(ca, cb, FLOW_GAS_GRAMS);
+            }
         }
         flowJackets();
     }
@@ -163,7 +169,43 @@ public final class ApparatusNetwork
             com.chemical.chemistry.FluidTransport.transferLiquid(pump, other, budget);
     }
 
-    /** Through-flow heat exchanger: coolant enters one side and the same volume leaves another. */
+    /** Cooling water is the only fluid a jacket may exchange with the loop. */
+    private static final String WATER = "water";
+
+    /** Jackets exchange coolant with pipes and pumps only - never with vessels or jackets. */
+    private static boolean isCoolantNeighbour(NetworkNode node)
+    {
+        if (node == null) return false;
+        String kind = node.getNodeKind();
+        return "pipe".equals(kind) || "pump".equals(kind);
+    }
+
+    /**
+     * Moves up to {@code maxMl} of water and nothing else (mass-conserving:
+     * whatever does not fit in the target is returned to the source). Returns
+     * the millilitres actually moved.
+     */
+    private static double transferWater(com.chemical.container.IChemicalContainer from,
+                                        com.chemical.container.IChemicalContainer to, double maxMl)
+    {
+        if (from == null || to == null || maxMl <= 0) return 0;
+        var water = com.chemical.chemistry.SubstanceManager.getOrFallback(WATER);
+        double availableMl = water.volumeOf(from.getMass(WATER));
+        double wantedMl = Math.min(maxMl, availableMl);
+        if (wantedMl <= 1e-9) return 0;
+        double taken = from.extract(WATER, wantedMl * water.density());
+        if (taken <= 1e-9) return 0;
+        double leftover = to.insert(WATER, taken);
+        if (leftover > 1e-9) from.insert(WATER, leftover);
+        return water.volumeOf(taken - leftover);
+    }
+
+    /**
+     * Through-flow heat exchanger: water enters from a connected pipe/pump and
+     * the same volume leaves through another connected pipe/pump. The vessel the
+     * jacket sits on is never part of the coolant loop, so its process liquid
+     * can never be pumped through the jacket or the pipes.
+     */
     private void flowJackets()
     {
         java.util.Set<NetworkNode> jackets = new java.util.LinkedHashSet<>();
@@ -181,38 +223,43 @@ public final class ApparatusNetwork
             java.util.List<NetworkNode> neighbours = new java.util.ArrayList<>();
             for (NetworkEdge edge : edges)
             {
-                if (edge.a().equals(jacket.getNodePos())) neighbours.add(nodes.get(edge.b()));
-                else if (edge.b().equals(jacket.getNodePos())) neighbours.add(nodes.get(edge.a()));
+                NetworkNode other = null;
+                if (edge.a().equals(jacket.getNodePos())) other = nodes.get(edge.b());
+                else if (edge.b().equals(jacket.getNodePos())) other = nodes.get(edge.a());
+                if (isCoolantNeighbour(other)) neighbours.add(other);
             }
             NetworkNode inlet = null;
             for (NetworkNode neighbour : neighbours)
-                if (neighbour != null && neighbour.flowContainer() != null
-                        && com.chemical.chemistry.FluidTransport.liquidVolume(neighbour.flowContainer()) > 1e-6)
+            {
+                var container = neighbour.flowContainer();
+                if (container != null && container.getMass(WATER) > 1e-6)
                 {
                     inlet = neighbour;
                     break;
                 }
+            }
             if (inlet == null) continue;
             NetworkNode outlet = null;
             for (NetworkNode neighbour : neighbours)
-                if (neighbour != null && neighbour != inlet && neighbour.flowContainer() != null
-                        && neighbour.flowContainer().getFreeVolume() > 1e-6)
+            {
+                if (neighbour == inlet) continue;
+                var container = neighbour.flowContainer();
+                if (container != null && container.getFreeVolume() > 1e-6)
                 {
                     outlet = neighbour;
                     break;
                 }
+            }
             if (outlet == null) continue;
             var inletContainer = inlet.flowContainer();
             var outletContainer = outlet.flowContainer();
-            double moved = com.chemical.chemistry.FluidTransport.transferLiquid(
-                    inletContainer, jacketContainer, FLOW_LIQUID_ML);
+            double moved = transferWater(inletContainer, jacketContainer, FLOW_LIQUID_ML);
             if (moved <= 1e-9) continue;
             jacketContainer.setTemperature((jacketContainer.getTemperature() * 0.7
                     + inletContainer.getTemperature() * 0.3));
             if (jacket instanceof com.chemical.blockentity.CoolingJacketBlockEntity be)
                 be.noteInflow(moved, inletContainer.getTemperature());
-            double out = com.chemical.chemistry.FluidTransport.transferLiquid(
-                    jacketContainer, outletContainer, moved);
+            double out = transferWater(jacketContainer, outletContainer, moved);
             if (out > 1e-9)
                 outletContainer.setTemperature((outletContainer.getTemperature() * 0.7
                         + jacketContainer.getTemperature() * 0.3));

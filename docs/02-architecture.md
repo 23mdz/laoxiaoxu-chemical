@@ -46,7 +46,7 @@ data/*.json  ──►  registries (Substance/Reaction/Apparatus/Rules/ContentPa
 
 1. **服务端 Level tick** → `NetworkScheduler.tick(level)`：只处理脏网络；重建 ≤64/网络 tick，休眠中的网络跳过。
 2. 每个活跃网络：
-   - `ApparatusNetwork.flow()`：先算边流量（管↔管均衡、泵→管、管→容器、泵/管→夹套、夹套回水）。
+   - `ApparatusNetwork.flow()`：先算边流量（管↔管均衡、泵→管、管→容器、管/泵↔夹套仅交换水并等量回水）。
    - 节点 tick：容器跑 `ReactionEngine`（legacy 或 ODE 适配器）；蒸馏/过滤/分离节点按 10 tick 节流。
 3. `VesselBlockEntity.tick`（每 tick）：
    - `updateTemperature()`：legacy 收敛或 `ThermalModel`（有功率/夹套时）。

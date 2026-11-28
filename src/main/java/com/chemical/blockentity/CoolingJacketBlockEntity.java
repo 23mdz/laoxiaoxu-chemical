@@ -29,9 +29,10 @@ import java.util.Map;
 /**
  * Cooling jacket (stage P0). A placeable block with six TUBE ports and a
  * 500 mL coolant buffer: a pump pushes water through it, and it continuously
- * removes heat from adjacent vessels while coolant remains. Water is consumed
- * (evaporated) proportionally to the removed heat, which makes coolant flow the
- * limiting factor for keeping a reaction inside its thermal window.
+ * removes heat from adjacent vessels while coolant remains. Water is not
+ * consumed; the warm coolant leaves through the same through-flow that feeds
+ * the jacket, so coolant circulation is the limiting factor for keeping a
+ * reaction inside its thermal window.
  */
 public class CoolingJacketBlockEntity extends BlockEntity implements NetworkNode, IApparatusConfigurable
 {

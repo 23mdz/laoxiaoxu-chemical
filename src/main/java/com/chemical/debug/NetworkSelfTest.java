@@ -54,6 +54,7 @@ public final class NetworkSelfTest
             pumpWaterOnly();
             coolantLoop();
             coolingJacket();
+            jacketWaterOnly();
             syncBounded();
             pumpFlowAndCooling();
             incrementalSync();
@@ -466,6 +467,70 @@ public final class NetworkSelfTest
         check("jacket cools faster with coolant (" + String.format("%.1f", cooled) + " vs "
                         + String.format("%.1f", dry) + " C)",
                 cooled < dry - 0.5);
+    }
+
+    /**
+     * A cooling jacket sits next to the vessel it cools and next to a water-filled
+     * pipe/pump circuit. The vessel's process liquid must never be used as coolant,
+     * and the jacket/loop may only ever contain water.
+     */
+    private static void jacketWaterOnly()
+    {
+        BlockPos base = clearArea(16);
+        BlockPos vesselPos = base;
+        BlockPos jacketPos = base.east();
+        BlockPos pipePos = base.east(2);
+        BlockPos pumpPos = base.east().north();
+        level.setBlock(vesselPos, blockOf("beaker").defaultBlockState(), 3);
+        level.setBlock(jacketPos, com.chemical.ChemicalRegistries.COOLING_JACKET_BLOCK.get().defaultBlockState(), 3);
+        level.setBlock(pipePos, blockOf("connecting_tube").defaultBlockState(), 3);
+        level.setBlock(pumpPos, blockOf("pump").defaultBlockState(), 3);
+        PipeBlock.refreshConnections(level, pipePos);
+        if (!(level.getBlockEntity(vesselPos) instanceof VesselBlockEntity vessel)
+                || !(level.getBlockEntity(jacketPos)
+                        instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket)
+                || !(level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipe)
+                || !(level.getBlockEntity(pumpPos) instanceof com.chemical.blockentity.PumpBlockEntity pump))
+        {
+            check("water-only jacket loop placed", false);
+            return;
+        }
+        vessel.getContainer().insert("ethanol", 100.0);
+        vessel.getContainer().setTemperature(120.0);
+        jacket.getCoolant().insert("water", 100.0);
+        jacket.getCoolant().setTemperature(25.0);
+        pipe.getBuffer().insert("water", 150.0);
+
+        // reset after placing the blocks, then scan from the vessel so the jacket's
+        // first edge is the vessel-jacket one (deterministic neighbour order)
+        NetworkScheduler.resetForTests(level);
+        NetworkScheduler.networkAt(level, vesselPos);
+        double maxPumpWater = 0.0;
+        for (int i = 0; i < 100; i++)
+        {
+            NetworkScheduler.tick(level);
+            maxPumpWater = Math.max(maxPumpWater, pump.getTank().getMass("water"));
+        }
+
+        double ethanolInVessel = vessel.getContainer().getMass("ethanol");
+        double ethanolOutside = jacket.getCoolant().getMass("ethanol")
+                + pipe.getBuffer().getMass("ethanol") + pump.getTank().getMass("ethanol");
+        double waterInVessel = vessel.getContainer().getMass("water");
+        double loopWater = jacket.getCoolant().getMass("water") + pipe.getBuffer().getMass("water")
+                + pump.getTank().getMass("water");
+        check("jacket never uses the vessel's process liquid as coolant ("
+                        + String.format("%.1f", ethanolInVessel) + " g ethanol left, "
+                        + String.format("%.2f", ethanolOutside) + " g outside)",
+                Math.abs(ethanolInVessel - 100.0) < 1e-6 && ethanolOutside < 1e-6);
+        check("jacket exchanges water only with pipe/pump neighbours ("
+                        + String.format("%.1f", maxPumpWater) + " mL through the pump, "
+                        + String.format("%.2f", waterInVessel) + " mL into the vessel)",
+                maxPumpWater > 1.0 && waterInVessel < 1e-6
+                        && jacket.getCoolant().getContents().keySet().stream().allMatch("water"::equals)
+                        && pipe.getBuffer().getContents().keySet().stream().allMatch("water"::equals)
+                        && pump.getTank().getContents().keySet().stream().allMatch("water"::equals));
+        check("water-only cooling loop conserves water (" + String.format("%.1f", loopWater) + " mL)",
+                Math.abs(loopWater - 250.0) < 1e-3);
     }
 
     private static void syncBounded()

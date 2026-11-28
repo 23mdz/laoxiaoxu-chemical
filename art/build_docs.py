@@ -25,8 +25,8 @@ FILES["README.md"] = f"""# Chemical 文档库
 > 不再保留一次性计划、实验记录或历史草稿。历史版本要点见 [09-changelog-and-roadmap.md](09-changelog-and-roadmap.md)。
 
 - 当前版本：`{VERSION}`
-- 内容规模：**182 种物质、124 条反应、99 件器材（60 件可放置）**
-- 验证状态：**348 项游戏内检查 + 27 条流程 + 17 项渲染 + 18 项 JUnit** 全通过
+- 内容规模：**182 种物质、122 条反应、99 件器材（60 件可放置）**
+- 验证状态：**354 项游戏内检查 + 27 条流程 + 17 项渲染 + 18 项 JUnit** 全通过
 - 性能：RK4 `0.58 µs/step`（0.01 B/step）；20 反应器 `20.87 µs/tick/reactor`；20 网络/100 节点 `82.21 µs/tick`
 
 ## 阅读路线
@@ -92,7 +92,7 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 ## 1.3 当前能力
 
 - 178→**182 种物质**（含乌洛托品、氨水、多聚甲醛、低聚物等），熔沸点/密度/摩尔质量/热容/颜色/状态。
-- **124 条反应**：中和、沉淀、氧化还原、燃烧、酯化（可逆）、分解、电解精炼、蒸馏/过滤/萃取/结晶等。
+- **122 条反应**：中和、沉淀、氧化还原、燃烧、酯化（可逆）、分解、电解精炼、蒸馏/过滤/萃取/结晶等。
   - 其中 **8 条**已迁移到 ODE（见 [05 §5.6](05-content-schema.md)），其余为 legacy 兼容路径。
 - **99 件器材**（60 件可放置）：烧杯/烧瓶/冷凝管/分馏柱/滴加漏斗/分液漏斗/布氏漏斗/抽滤瓶/加热套/搅拌器/泵/管道/夹套等。
 - **管网**：管道是节点（250 mL 缓冲），泵按 RPM 推流量，夹套换热，蒸馏经管道送到接收瓶。
@@ -562,7 +562,7 @@ python tools/audit_data.py
 ```
 
 检查：JSON 可解析、id 唯一、原子守恒（`BALANCE_WHITELIST` 例外）、引用存在、op 合法。
-当前结果：**182 substances / 124 reactions / 0 problems / 0 warnings**。
+当前结果：**182 substances / 122 reactions / 0 problems / 0 warnings**。
 
 ## 5.10 交叉阅读
 
@@ -667,9 +667,9 @@ FILES["07-testing-and-performance.md"] = page("07 测试与性能", ("06 玩法�
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
 | JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配 | **18/18** |
-| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子守恒、op | 182 substances / 124 reactions / 0 problems |
+| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子守恒、op | 182 substances / 122 reactions / 0 problems |
 | 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过 |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | 348 项检查 + 27 流程 | 全过 |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | 354 项检查 + 27 流程 | 全过 |
 | 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 17 项渲染 | 全过 |
 | 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线 | 人工 |
 
@@ -721,7 +721,7 @@ python tools/jar_audit.py
 ## 7.6 回归策略
 
 - 每次改动跑完整 `verify.ps1`；旧检查不得删除，只能新增。
-- 数据迁移（如 `solver:"ode"`）要同时跑：JUnit、审计、348 项自测；若旧测试依赖 legacy 行为，调整测试或数据并说明。
+- 数据迁移（如 `solver:"ode"`）要同时跑：JUnit、审计、354 项自测；若旧测试依赖 legacy 行为，调整测试或数据并说明。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模、同步包量、渲染。
 
 ## 7.7 可观察诊断
@@ -869,7 +869,7 @@ FILES["09-changelog-and-roadmap.md"] = page("09 版本与路线", ("08 扩展指
 
 | 限制 | 影响 | 计划 |
 | --- | --- | --- |
-| 124 条反应中仅 8 条 ODE | 其余仍是 legacy 一次性结算，面板无连续速率 | 逐条补 A0/Ea/ΔH 迁移 |
+| 122 条反应中仅 8 条 ODE | 其余仍是 legacy 一次性结算，面板无连续速率 | 逐条补 A0/Ea/ΔH 迁移 |
 | RK4 显式 + 自适应 | 极端刚性网络频繁 MIN_H，性能/精度受限 | P2 隐式 BDF/Radau |
 | 漏斗储液靠“倒入” | 没有独立漏斗方块/容量等级 | P2 专用漏斗设备 |
 | 冷却水闭环简化 | 无独立水箱/散热器；温度混合近似 | P2 换热器/水箱 |
