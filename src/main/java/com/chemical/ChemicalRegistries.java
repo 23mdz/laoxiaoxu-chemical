@@ -59,6 +59,8 @@ public final class ChemicalRegistries
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.ReactorMenu>> REACTOR_MENU;
     /** Pump block positions for the block entity type. */
     public static final java.util.List<RegistryObject<Block>> PUMP_BLOCKS = new java.util.ArrayList<>();
+    /** Pipe blocks (one block entity type for all of them). */
+    public static final java.util.List<RegistryObject<Block>> PIPE_BLOCKS = new java.util.ArrayList<>();
 
     /** Vessel block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<VesselBlockEntity>> VESSEL_BLOCK_ENTITY;
@@ -68,6 +70,8 @@ public final class ChemicalRegistries
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.PumpBlockEntity>> PUMP_BLOCK_ENTITY;
     /** Compressor block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.CompressorBlockEntity>> COMPRESSOR_BLOCK_ENTITY;
+    /** Pipe block entity type; assigned during mod construction. */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.PipeBlockEntity>> PIPE_BLOCK_ENTITY;
     /** Compressor blocks. */
     public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
 
@@ -134,7 +138,10 @@ public final class ChemicalRegistries
         }
         else if (t.hasFlag("PIPE"))
         {
-            RegistryObject<Item> item = registerBlockWithItem(t.id(), () -> new com.chemical.block.PipeBlock());
+            RegistryObject<Block> block = BLOCKS.register(t.id(), com.chemical.block.PipeBlock::new);
+            PIPE_BLOCKS.add(block);
+            RegistryObject<Item> item = ITEMS.register(t.id(),
+                    () -> new BlockItem(block.get(), new Item.Properties()));
             BLOCK_APPARATUS_ITEMS.put(t.id(), item);
         }
         else if (t.hasFlag("PUMP"))

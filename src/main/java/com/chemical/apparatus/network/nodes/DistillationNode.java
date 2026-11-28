@@ -48,7 +48,7 @@ public final class DistillationNode
     {
         Set<NodeRole> roles = NodeRole.rolesOf(vessel.getAttachments());
         if (!roles.contains(NodeRole.CONDENSER) && !roles.contains(NodeRole.COLUMN)) return false;
-        return receiver(vessel) != null;
+        return receiver(vessel) != null || adjacentPipe(vessel) != null;
     }
 
     /** Receiver next to the vessel (first adjacent vessel with capacity). */
@@ -62,6 +62,20 @@ public final class DistillationNode
             if (level.getBlockEntity(pos) instanceof VesselBlockEntity other
                     && other != vessel && other.getContainer().getCapacity() > 0)
                 return other;
+        }
+        return null;
+    }
+
+    /** Adjacent pipe buffer that can receive the distillate. */
+    public static com.chemical.blockentity.PipeBlockEntity adjacentPipe(VesselBlockEntity vessel)
+    {
+        Level level = vessel.getLevel();
+        if (level == null) return null;
+        for (var dir : net.minecraft.core.Direction.values())
+        {
+            var pos = vessel.getBlockPos().relative(dir);
+            if (level.getBlockEntity(pos) instanceof com.chemical.blockentity.PipeBlockEntity pipe)
+                return pipe;
         }
         return null;
     }
@@ -81,7 +95,16 @@ public final class DistillationNode
         Set<NodeRole> roles = NodeRole.rolesOf(vessel.getAttachments());
         if (!roles.contains(NodeRole.CONDENSER) && !roles.contains(NodeRole.COLUMN)) return 0;
         VesselBlockEntity receiver = receiver(vessel);
-        if (receiver == null || receiver.getContainer().getFreeVolume() <= 1e-6) return 0;
+        IChemicalContainer target = null;
+        if (receiver != null && receiver.getContainer().getFreeVolume() > 1e-6)
+            target = receiver.getContainer();
+        else
+        {
+            var pipe = adjacentPipe(vessel);
+            if (pipe != null && pipe.getBuffer().getFreeVolume() > 1e-6)
+                target = pipe.getBuffer();
+        }
+        if (target == null) return 0;
 
         IChemicalContainer source = vessel.getContainer();
         String candidate = lowestBoilingLiquid(source);
@@ -110,9 +133,9 @@ public final class DistillationNode
         if (take <= 0) return 0;
 
         double got = source.extract(candidate, take);
-        double leftover = receiver.getContainer().insert(candidate, got);
+        double leftover = target.insert(candidate, got);
         if (waterTake > 0)
-            leftover += receiver.getContainer().insert("water", source.extract("water", waterTake));
+            leftover += target.insert("water", source.extract("water", waterTake));
         if (leftover > 1e-6)
         {
             overflowEvents++;
@@ -123,11 +146,10 @@ public final class DistillationNode
                         String.format("%.2f", leftover));
             }
             level.addParticle(ParticleTypes.CLOUD,
-                    receiver.getBlockPos().getX() + 0.5, receiver.getBlockPos().getY() + 0.9,
-                    receiver.getBlockPos().getZ() + 0.5, 0, 0.06, 0);
+                    vessel.getBlockPos().getX() + 0.5, vessel.getBlockPos().getY() + 0.9,
+                    vessel.getBlockPos().getZ() + 0.5, 0, 0.06, 0);
         }
         vessel.setChanged();
-        receiver.setChanged();
         return (int) Math.round(got);
     }
 

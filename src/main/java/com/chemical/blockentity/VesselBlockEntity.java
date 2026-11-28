@@ -533,6 +533,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     }
 
     @Override
+    public com.chemical.container.IChemicalContainer flowContainer()
+    {
+        return container;
+    }
+
+    @Override
     public boolean isNetworkActive()
     {
         return !container.isEmpty() || isHeatedByMachine() || hasHeatSource()

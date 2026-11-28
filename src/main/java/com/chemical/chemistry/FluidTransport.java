@@ -60,6 +60,25 @@ public final class FluidTransport
     }
 
     /**
+     * Moves up to {@code maxMl} of liquid from {@code from} to {@code to}
+     * (one-way, mass-conserving). Returns millilitres moved.
+     */
+    public static double transferLiquid(IChemicalContainer from, IChemicalContainer to, double maxMl)
+    {
+        if (from == null || to == null || maxMl <= 0) return 0;
+        double moved = 0;
+        for (String id : liquids(from))
+        {
+            if (maxMl - moved <= 1e-6) break;
+            double grams = Math.min(gramsForMl(from, id, maxMl - moved), from.getMass(id));
+            if (grams <= 1e-9) continue;
+            double got = move(from, to, id, grams);
+            moved += volumeOf(from, id, got);
+        }
+        return moved;
+    }
+
+    /**
      * Balances the gas phase between two containers by mass (approximating
      * partial-pressure equalisation). Returns grams moved.
      */

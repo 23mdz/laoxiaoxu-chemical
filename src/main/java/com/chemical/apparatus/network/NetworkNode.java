@@ -34,4 +34,14 @@ public interface NetworkNode
 
     /** True when the node has work to do (contents, heat, pump mode, ...). */
     boolean isNetworkActive();
+
+    /**
+     * Optional fluid buffer for the network flow pass (stage 2). Vessels return
+     * their contents, pipes their pipe buffer, pumps their tank; nodes without
+     * a buffer (e.g. machines) return null.
+     */
+    default com.chemical.container.IChemicalContainer flowContainer()
+    {
+        return null;
+    }
 }

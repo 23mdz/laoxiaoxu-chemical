@@ -77,10 +77,19 @@ public final class ApparatusNetwork
         active = nodes.values().stream().anyMatch(NetworkNode::isNetworkActive);
     }
 
-    /** Ticks every node once and records the cost for the debug command. */
-    public void tick()
+    /** Liquid transfer budget per edge per tick, in mL. */
+    private static final double FLOW_LIQUID_ML = 50.0;
+    /** Gas transfer budget per edge per tick, in grams. */
+    private static final double FLOW_GAS_GRAMS = 2.0;
+
+    /**
+     * Stage 2 network tick: first move fluid along every edge (so the player's
+     * pipe layout drives the flow), then tick the nodes.
+     */
+    public void tick(Level level)
     {
         long start = System.nanoTime();
+        flow();
         for (NetworkNode node : nodes.values())
         {
             try
@@ -94,6 +103,41 @@ public final class ApparatusNetwork
         }
         lastTickCostNs = System.nanoTime() - start;
         tickCount++;
+    }
+
+    /** True when {@code vessel} holds less liquid than {@code pipe} (no backflow). */
+    private static boolean lessLiquid(com.chemical.container.IChemicalContainer vessel,
+                                      com.chemical.container.IChemicalContainer pipe)
+    {
+        return com.chemical.chemistry.FluidTransport.liquidVolume(vessel)
+                < com.chemical.chemistry.FluidTransport.liquidVolume(pipe);
+    }
+
+    /** Equalises fluid between adjacent node buffers (mass-conserving). */
+    private void flow()
+    {
+        for (NetworkEdge edge : edges)
+        {
+            NetworkNode a = nodes.get(edge.a());
+            NetworkNode b = nodes.get(edge.b());
+            if (a == null || b == null) continue;
+            var ca = a.flowContainer();
+            var cb = b.flowContainer();
+            if (ca == null || cb == null) continue;
+            boolean pipeA = "pipe".equals(a.getNodeKind());
+            boolean pipeB = "pipe".equals(b.getNodeKind());
+            if (pipeA && pipeB)
+                com.chemical.chemistry.FluidTransport.equalizeLiquid(ca, cb, FLOW_LIQUID_ML);
+            else if (pipeA && "pump".equals(b.getNodeKind()))
+                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
+            else if (pipeB && "pump".equals(a.getNodeKind()))
+                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
+            else if (pipeA && lessLiquid(cb, ca))
+                com.chemical.chemistry.FluidTransport.transferLiquid(ca, cb, FLOW_LIQUID_ML);
+            else if (pipeB && lessLiquid(ca, cb))
+                com.chemical.chemistry.FluidTransport.transferLiquid(cb, ca, FLOW_LIQUID_ML);
+            com.chemical.chemistry.FluidTransport.equalizeGas(ca, cb, FLOW_GAS_GRAMS);
+        }
     }
 
     public void notifyTopologyChanged()

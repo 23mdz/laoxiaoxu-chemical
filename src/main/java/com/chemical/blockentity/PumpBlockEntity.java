@@ -147,6 +147,12 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
     }
 
     @Override
+    public com.chemical.container.IChemicalContainer flowContainer()
+    {
+        return tank;
+    }
+
+    @Override
     public boolean isNetworkActive()
     {
         return !tank.isEmpty()

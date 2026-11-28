@@ -82,7 +82,7 @@ public final class NetworkScheduler
             network.recomputeActive();
             if (network.active())
             {
-                network.tick();
+                network.tick(level);
                 active++;
             }
             nodes += network.nodeCount();

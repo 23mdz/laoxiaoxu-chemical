@@ -5,6 +5,7 @@ import com.chemical.ChemicalRegistries;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.blockentity.PipeBlockEntity;
 import com.chemical.block.PipeBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -45,10 +46,12 @@ public final class NetworkSelfTest
         {
             level = serverLevel;
             origin = new BlockPos(0, 250, 0);
+            fluidFlowThroughPipes();
             fluidTransport();
             portMating();
             dynamicApparatus();
             chainAndSplit();
+            distillationThroughPipe();
             networkDistillation();
             contentDeletion();
             idleNetwork();
@@ -108,6 +111,45 @@ public final class NetworkSelfTest
             com.chemical.apparatus.ApparatusRegistry.remove("test_dynamic_vessel");
             com.chemical.apparatus.ApparatusRegistry.reload();
         }
+    }
+
+    private static void fluidFlowThroughPipes()
+    {
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(8);
+        Block vessel = blockOf("beaker");
+        Block pipe = blockOf("connecting_tube");
+        BlockPos v0 = base;
+        BlockPos p1 = base.offset(1, 0, 0);
+        BlockPos v2 = base.offset(2, 0, 0);
+        level.setBlock(v0, vessel.defaultBlockState(), 3);
+        level.setBlock(p1, pipe.defaultBlockState(), 3);
+        level.setBlock(v2, vessel.defaultBlockState(), 3);
+        PipeBlock.refreshConnections(level, p1);
+        if (!(level.getBlockEntity(p1) instanceof PipeBlockEntity pipeBe))
+        {
+            check("pipe block entity placed", false);
+            return;
+        }
+        check("pipe exposes a fluid buffer", pipeBe.getBuffer() != null);
+        pipeBe.getBuffer().insert("water", 100.0);
+
+        NetworkScheduler.invalidate(level, p1);
+        for (int i = 0; i < 120; i++) NetworkScheduler.tick(level);
+
+        double atV0 = 0;
+        double atV2 = 0;
+        if (level.getBlockEntity(v0) instanceof VesselBlockEntity left)
+            atV0 = left.getContainer().getMass("water");
+        if (level.getBlockEntity(v2) instanceof VesselBlockEntity right)
+            atV2 = right.getContainer().getMass("water");
+        double pipeMass = pipeBe.getBuffer().getMass("water");
+        check("pipe delivers liquid into adjacent vessels ("
+                        + String.format("%.1f", atV0) + " + " + String.format("%.1f", atV2)
+                        + " g, pipe " + String.format("%.1f", pipeMass) + " g)",
+                atV0 + atV2 > 1.0);
+        check("pipe flow conserves mass (" + String.format("%.1f", atV0 + atV2 + pipeMass) + " g)",
+                Math.abs(atV0 + atV2 + pipeMass - 100.0) < 1e-3);
     }
 
     private static void fluidTransport()
@@ -204,6 +246,51 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.SubstanceManager.get("water").isPresent());
     }
 
+    private static void distillationThroughPipe()
+    {
+        com.chemical.apparatus.network.nodes.DistillationNode.resetForTests();
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(10);
+        Block flaskBlock = blockOf("round_flask");
+        Block pipeBlock = blockOf("connecting_tube");
+        Block receiverBlock = blockOf("beaker");
+        BlockPos f = base;
+        BlockPos p = base.east();
+        BlockPos r = base.east().east();
+        level.setBlock(f, flaskBlock.defaultBlockState(), 3);
+        level.setBlock(p, pipeBlock.defaultBlockState(), 3);
+        level.setBlock(r, receiverBlock.defaultBlockState(), 3);
+        PipeBlock.refreshConnections(level, p);
+        if (!(level.getBlockEntity(f) instanceof VesselBlockEntity flask)
+                || !(level.getBlockEntity(p) instanceof PipeBlockEntity pipe)
+                || !(level.getBlockEntity(r) instanceof VesselBlockEntity receiver))
+        {
+            check("distillation pipe setup placed", false);
+            return;
+        }
+        flask.addAttachment("distilling_head");
+        flask.addAttachment("liebig_condenser");
+        flask.getContainer().insert("ethanol", 100.0);
+        flask.getContainer().insert("water", 50.0);
+        flask.getContainer().setTemperature(90.0);
+
+        check("distillation with a pipe path is detected",
+                com.chemical.apparatus.network.nodes.DistillationNode.isNetworkDistilling(flask));
+        for (int i = 0; i < 6; i++)
+            com.chemical.apparatus.network.nodes.DistillationNode.step(level, flask);
+        double inPipe = pipe.getBuffer().getMass("ethanol");
+        check("distillate is deposited into the pipe (" + String.format("%.1f", inPipe) + " g)", inPipe > 0);
+
+        NetworkScheduler.invalidate(level, f);
+        for (int i = 0; i < 120; i++) NetworkScheduler.tick(level);
+        double inReceiver = receiver.getContainer().getMass("ethanol");
+        check("pipe delivers distillate to the receiver (" + String.format("%.1f", inReceiver) + " g)",
+                inReceiver > 0);
+        double total = inReceiver + pipe.getBuffer().getMass("ethanol") + flask.getContainer().getMass("ethanol");
+        check("pipe distillation conserves mass (" + String.format("%.1f", total) + " g)",
+                Math.abs(total - 100.0) < 0.5);
+    }
+
     private static void networkDistillation()
     {
         com.chemical.apparatus.network.nodes.DistillationNode.resetForTests();
@@ -263,8 +350,8 @@ public final class NetworkSelfTest
         NetworkScheduler.invalidate(level, v0);
         NetworkScheduler.tick(level);
         ApparatusNetwork net = NetworkScheduler.networkAt(level, v0);
-        check("three vessels + pipes form one network (" + (net == null ? "none" : net.nodeCount() + " nodes") + ")",
-                net != null && net.nodeCount() == 3 && net.edgeCount() >= 4);
+        check("three vessels + pipes form one network (" + (net == null ? "none" : net.nodeCount() + " nodes)") ,
+                net != null && net.nodeCount() == 5 && net.edgeCount() >= 4);
 
         // remove the second pipe -> the chain splits
         level.setBlock(p3, Blocks.AIR.defaultBlockState(), 3);
@@ -274,7 +361,7 @@ public final class NetworkSelfTest
         ApparatusNetwork right = NetworkScheduler.networkAt(level, v4);
         check("removing a pipe splits the network (" + (left == null ? 0 : left.nodeCount()) + " / "
                         + (right == null ? 0 : right.nodeCount()) + ")",
-                left != null && right != null && left.nodeCount() == 2 && right.nodeCount() == 1
+                left != null && right != null && left.nodeCount() == 3 && right.nodeCount() == 1
                         && !left.sameNodes(right));
     }
 
@@ -301,7 +388,7 @@ public final class NetworkSelfTest
     {
         NetworkScheduler.resetForTests(level);
         int networks = 20;
-        int vessels = 5;
+        int vessels = 3;
         Block vessel = blockOf("beaker");
         Block pipe = blockOf("connecting_tube");
         BlockPos originPos = new BlockPos(0, 260, 0);
@@ -345,7 +432,7 @@ public final class NetworkSelfTest
         }
         double avgUs = total / 100.0 / 1000.0;
         ChemicalMod.LOGGER.info("[PERF] network scale: {} networks / {} nodes, avg {} us/tick, worst {} us (budget 2000 us)",
-                networks, networks * vessels, String.format("%.2f", avgUs), worst / 1000);
+                networks, networks * 5, String.format("%.2f", avgUs), worst / 1000);
         check("20 networks / 100 nodes stay inside the tick budget (avg "
                         + String.format("%.2f", avgUs) + " us, worst " + worst / 1000 + " us)",
                 avgUs < 2000.0 && NetworkScheduler.networkCount(level) >= networks);

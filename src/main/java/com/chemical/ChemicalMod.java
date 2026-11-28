@@ -118,6 +118,11 @@ public class ChemicalMod
                     ChemicalRegistries.MACHINE_BLOCKS.stream()
                             .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
+        ChemicalRegistries.PIPE_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pipe",
+                () -> BlockEntityType.Builder.of(com.chemical.blockentity.PipeBlockEntity::new,
+                        ChemicalRegistries.PIPE_BLOCKS.stream()
+                                .map(RegistryObject::get).toArray(Block[]::new)).build(null));
+
     ChemicalRegistries.PUMP_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pump",
                 () -> BlockEntityType.Builder.of(com.chemical.blockentity.PumpBlockEntity::new,
                         ChemicalRegistries.PUMP_BLOCKS.stream()

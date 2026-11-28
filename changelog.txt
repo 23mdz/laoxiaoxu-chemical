@@ -3,6 +3,23 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.20.0 (pipe block entity + fluid transport, stage 2b)
+
+- `PipeBlock` is now a `BaseEntityBlock`; every pipe has a `PipeBlockEntity` with a 250 mL buffer
+  (NBT persisted) and implements `NetworkNode`. Pipes are therefore **nodes** with fluid buffers,
+  not just edges; the topology scanner was rewritten to a node-only BFS.
+- `ApparatusNetwork.tick` now runs a flow pass before node ticks: pipe <-> pipe equalises liquid,
+  a pipe delivers liquid into an adjacent vessel that holds less, a pump pushes its tank into an
+  adjacent pipe, and gases equalise on every edge. All transfers go through
+  `chemistry/FluidTransport` (mass-conserving).
+- `DistillationNode` deposits the distillate into an adjacent pipe when no receiver vessel is
+  adjacent; the pipe network then delivers it to the receiver. A receiver connected through pipes is
+  now reachable (layout matters).
+- 7 new checks (283): pipe buffer, pipe -> vessel delivery with mass conservation, distillation via
+  pipe (deposit / deliver / conserve), and the network tests were updated for pipes being nodes
+  (3 vessels + 2 pipes = 5 nodes; 20 networks = 100 nodes).
+- Network budget still holds (see [PERF] network scale in the verify log).
+
 ## 1.19.1 (fluid transport primitives, stage 2a)
 
 - New `chemistry/FluidTransport`: mass-conserving transfer primitives for the apparatus network -
