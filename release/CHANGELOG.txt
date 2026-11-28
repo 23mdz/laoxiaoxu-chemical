@@ -3,6 +3,13 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.30.2 (fix status screen crash)
+
+- Fix `IllegalFormatConversionException: f != java.lang.Integer` when opening the cooling-jacket or
+  pump status screen: `IChemicalContainer.getCapacity()` returns an int and was passed to `%.0f`.
+  The capacity is now formatted with `%d`.
+- No data/save changes.
+
 ## 1.30.1 (fix pump placement crash)
 
 - Fix `IllegalArgumentException: Cannot set property facing to up on Block{chemical:pump}` when

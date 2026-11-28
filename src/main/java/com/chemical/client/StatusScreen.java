@@ -38,7 +38,7 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
             graphics.drawString(font, Component.translatable("chemical.status.coolant",
                             String.format("%.1f", jacket.getCoolant().getTemperature()),
                             String.format("%.0f", jacket.getCoolant().getTotalVolume()),
-                            String.format("%.0f", jacket.getCoolant().getCapacity())),
+                            String.format("%d", jacket.getCoolant().getCapacity())),
                     x, y, 0xD0D0D0, false);
             y += 14;
             graphics.drawString(font, Component.translatable("chemical.status.flow",
@@ -54,7 +54,7 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
                     x, y - 12, 0xE8E8F8, false);
             graphics.drawString(font, Component.translatable("chemical.status.tank",
                             String.format("%.0f", pump.getTank().getTotalVolume()),
-                            String.format("%.0f", pump.getTank().getCapacity())),
+                            String.format("%d", pump.getTank().getCapacity())),
                     x, y, 0xD0D0D0, false);
             y += 14;
             graphics.drawString(font, Component.translatable("chemical.status.rpm",
