@@ -29,6 +29,13 @@ public final class ChemicalNetwork
     public static void init()
     {
         CHANNEL.registerMessage(0, FormulaC2S.class, FormulaC2S::encode, FormulaC2S::decode, FormulaC2S::handle);
+        CHANNEL.registerMessage(1, MachineSettingsC2S.class, MachineSettingsC2S::encode,
+                MachineSettingsC2S::decode, MachineSettingsC2S::handle);
+    }
+
+    public static void sendMachineSettings(BlockPos pos, double temperature, int rpm)
+    {
+        CHANNEL.send(PacketDistributor.SERVER.noArg(), new MachineSettingsC2S(pos, temperature, rpm));
     }
 
     public static void sendFormula(BlockPos pos, String formula, double purityPercent)
@@ -55,6 +62,41 @@ public final class ChemicalNetwork
             NetworkEvent.Context context = ctx.get();
             context.enqueueWork(() -> com.chemical.block.FormulaBlock.handleFormula(
                     context.getSender(), msg.pos, msg.formula, msg.purityPercent));
+            context.setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: new temperature / RPM for a bench machine. */
+    public record MachineSettingsC2S(BlockPos pos, double temperature, int rpm)
+    {
+        public static void encode(MachineSettingsC2S msg, FriendlyByteBuf buf)
+        {
+            buf.writeBlockPos(msg.pos);
+            buf.writeDouble(msg.temperature);
+            buf.writeInt(msg.rpm);
+        }
+
+        public static MachineSettingsC2S decode(FriendlyByteBuf buf)
+        {
+            return new MachineSettingsC2S(buf.readBlockPos(), buf.readDouble(), buf.readInt());
+        }
+
+        public static void handle(MachineSettingsC2S msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() ->
+            {
+                var player = context.getSender();
+                if (player == null) return;
+                if (player.distanceToSqr(msg.pos.getX() + 0.5, msg.pos.getY() + 0.5, msg.pos.getZ() + 0.5) > 64)
+                    return;
+                if (player.level().getBlockEntity(msg.pos)
+                        instanceof com.chemical.blockentity.MachineSettingsBlockEntity machine)
+                {
+                    machine.setTargetTemperature(msg.temperature);
+                    machine.setRpm(msg.rpm);
+                }
+            });
             context.setPacketHandled(true);
         }
     }

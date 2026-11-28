@@ -374,6 +374,15 @@ def gui_texture() -> None:
     dr.rectangle((19, 59, 67, 77), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
     img.save(d / "formula.png")
 
+    # machine settings screen (176 x 120): panel + slider wells
+    machine = Image.new("RGBA", (176, 120), (30, 30, 38, 255))
+    md = ImageDraw.Draw(machine)
+    md.rectangle((0, 0, 175, 119), outline=(90, 90, 110, 255))
+    md.rectangle((3, 3, 172, 116), outline=(50, 50, 62, 255))
+    md.rectangle((7, 30, 169, 53), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
+    md.rectangle((7, 60, 169, 83), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
+    machine.save(d / "machine.png")
+
 
 LANG_EXTRA = {
     "en_us": {

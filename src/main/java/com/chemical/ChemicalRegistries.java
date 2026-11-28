@@ -47,11 +47,17 @@ public final class ChemicalRegistries
     public static final Map<String, RegistryObject<Block>> VESSEL_BLOCKS = new LinkedHashMap<>();
     /** Apparatus id -> plain machine/pipe block items (PIPE/PUMP/MANTLE/STIRRER). */
     public static final Map<String, RegistryObject<Item>> BLOCK_APPARATUS_ITEMS = new LinkedHashMap<>();
+    /** Heating mantle / magnetic stirrer blocks (one shared settings BE). */
+    public static final java.util.List<RegistryObject<Block>> MACHINE_BLOCKS = new java.util.ArrayList<>();
+    /** Settings menu of the bench machines. */
+    public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.MachineSettingsMenu>> MACHINE_SETTINGS_MENU;
     /** Pump block positions for the block entity type. */
     public static final java.util.List<RegistryObject<Block>> PUMP_BLOCKS = new java.util.ArrayList<>();
 
     /** Vessel block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<VesselBlockEntity>> VESSEL_BLOCK_ENTITY;
+    /** Settings block entity of the mantle / stirring hotplate. */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.MachineSettingsBlockEntity>> MACHINE_SETTINGS_BLOCK_ENTITY;
     /** Pump block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.PumpBlockEntity>> PUMP_BLOCK_ENTITY;
 
@@ -91,17 +97,21 @@ public final class ChemicalRegistries
         }
         else if (t.hasFlag("MANTLE"))
         {
-            RegistryObject<Item> item = registerBlockWithItem(t.id(), () -> new com.chemical.block.HeatingMantleBlock(
+            RegistryObject<Block> block = BLOCKS.register(t.id(), () -> new com.chemical.block.HeatingMantleBlock(
                     net.minecraft.world.level.block.Block.Properties.of()
                             .strength(2f).sound(net.minecraft.world.level.block.SoundType.STONE).noOcclusion()));
-            BLOCK_APPARATUS_ITEMS.put(t.id(), item);
+            MACHINE_BLOCKS.add(block);
+            BLOCK_APPARATUS_ITEMS.put(t.id(), ITEMS.register(t.id(),
+                    () -> new BlockItem(block.get(), new Item.Properties())));
         }
         else if (t.hasFlag("STIRRER"))
         {
-            RegistryObject<Item> item = registerBlockWithItem(t.id(), () -> new com.chemical.block.MagneticStirrerBlock(
+            RegistryObject<Block> block = BLOCKS.register(t.id(), () -> new com.chemical.block.MagneticStirrerBlock(
                     net.minecraft.world.level.block.Block.Properties.of()
                             .strength(2f).sound(net.minecraft.world.level.block.SoundType.STONE).noOcclusion()));
-            BLOCK_APPARATUS_ITEMS.put(t.id(), item);
+            MACHINE_BLOCKS.add(block);
+            BLOCK_APPARATUS_ITEMS.put(t.id(), ITEMS.register(t.id(),
+                    () -> new BlockItem(block.get(), new Item.Properties())));
         }
         else if (t.hasFlag("PIPE"))
         {

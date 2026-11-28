@@ -454,5 +454,8 @@
   "chemical.substance.crotonaldehyde": "Crotonaldehyde",
   "chemical.substance.phenyl_acetate": "Phenyl Acetate",
   "chemical.substance.acetylsalicylic_acid": "Acetylsalicylic Acid (Aspirin)",
-  "chemical.tooltip.attachments": "Attachments: %s"
+  "chemical.tooltip.attachments": "Attachments: %s",
+  "chemical.machine.title": "Machine Settings",
+  "chemical.machine.temperature": "Temperature: %s C",
+  "chemical.machine.rpm": "Stirring: %s RPM"
 }

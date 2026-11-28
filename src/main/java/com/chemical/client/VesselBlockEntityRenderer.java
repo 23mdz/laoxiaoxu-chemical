@@ -122,16 +122,19 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         GlassGeometry.ring(pose, vc, 8f, y - 0.6f, 8f, 2.6f, 0.5f, 10, GLASS_COLOUR, 170, light, overlay);
 
         float time = be.getLevel() == null ? 0f : be.getLevel().getGameTime() + partialTick;
+        int stirRpm = be.getStirRpm();
+        float spinSpeed = stirRpm > 0 ? 6f + stirRpm * 0.03f : 0f;
         for (String apparatusId : be.getAttachments())
         {
             com.chemical.apparatus.AttachmentShape.Kind kind = AttachmentModels.kindOf(apparatusId);
-            boolean spinning = kind == com.chemical.apparatus.AttachmentShape.Kind.STIR_ROD;
+            boolean spinning = kind == com.chemical.apparatus.AttachmentShape.Kind.STIR_ROD
+                    && spinSpeed > 0f;
             if (spinning)
             {
                 // the stir rod and its paddle turn around the vessel axis
                 pose.pushPose();
                 pose.translate(0.5f, 0f, 0.5f);
-                pose.mulPose(Axis.YP.rotationDegrees(time * 22f));
+                pose.mulPose(Axis.YP.rotationDegrees(time * spinSpeed));
                 pose.translate(-0.5f, 0f, -0.5f);
             }
             float used = AttachmentModels.render(apparatusId, kind, pose, vc, light, overlay, y);

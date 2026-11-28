@@ -50,7 +50,9 @@ public final class VesselReactionHost implements ReactionEngine.Host
 
         if (flag.equals("HEATER"))
         {
-            if (below.getBlock() instanceof HeatingMantleBlock) return true;
+            if (below.getBlock() instanceof HeatingMantleBlock)
+                return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, getBlockPos())
+                        .map(com.chemical.blockentity.MachineSettingsBlockEntity::isHeating).orElse(true);
             if (level.getBlockEntity(getBlockPos().below()) instanceof VesselBlockEntity heater)
                 return heater.isAlcoholLamp() && heater.isLampHeated() && heater.hasFuel();
             return vessel.isLampHeated();
@@ -75,8 +77,6 @@ public final class VesselReactionHost implements ReactionEngine.Host
     @Override
     public boolean isStirring()
     {
-        Level level = getLevel();
-        return level != null
-                && level.getBlockState(getBlockPos().below()).getBlock() instanceof MagneticStirrerBlock;
+        return vessel.isStirredByMachine();
     }
 }

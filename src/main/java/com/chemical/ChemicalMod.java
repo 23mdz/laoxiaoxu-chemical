@@ -60,7 +60,11 @@ public class ChemicalMod
                     () -> new com.chemical.item.FormulaBlockItem(block.get()));
         }
 
-        ChemicalRegistries.FORMULA_MENU = ChemicalRegistries.MENUS.register("formula",
+        ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
+            () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                    com.chemical.menu.MachineSettingsMenu::fromBuffer));
+
+    ChemicalRegistries.FORMULA_MENU = ChemicalRegistries.MENUS.register("formula",
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(com.chemical.menu.FormulaMenu::fromBuffer));
 
         com.chemical.network.ChemicalNetwork.init();
@@ -71,7 +75,12 @@ public class ChemicalMod
                         ChemicalRegistries.VESSEL_BLOCKS.values().stream()
                                 .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
-        ChemicalRegistries.PUMP_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pump",
+        ChemicalRegistries.MACHINE_SETTINGS_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("machine_settings",
+            () -> BlockEntityType.Builder.of(com.chemical.blockentity.MachineSettingsBlockEntity::new,
+                    ChemicalRegistries.MACHINE_BLOCKS.stream()
+                            .map(RegistryObject::get).toArray(Block[]::new)).build(null));
+
+    ChemicalRegistries.PUMP_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("pump",
                 () -> BlockEntityType.Builder.of(com.chemical.blockentity.PumpBlockEntity::new,
                         ChemicalRegistries.PUMP_BLOCKS.stream()
                                 .map(RegistryObject::get).toArray(Block[]::new)).build(null));
@@ -110,6 +119,9 @@ public class ChemicalMod
         {
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.FORMULA_MENU.get(), com.chemical.client.FormulaScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.MACHINE_SETTINGS_MENU.get(),
+                    com.chemical.client.MachineSettingsScreen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);

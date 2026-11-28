@@ -49,6 +49,7 @@ public final class ChemistrySelfTest
         roundTenReactions();
         pipeBranching();
         placementPriority();
+        machineSettings();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -632,6 +633,53 @@ public final class ChemistrySelfTest
             check("empty vessel item yields to placement",
                     com.chemical.interaction.VesselInteractions.yieldsToPlacement(vesselStack, capability));
         }
+    }
+
+    /** 电加热套 / 磁搅拌电加热套的设置与钳位。 */
+    private static void machineSettings()
+    {
+        var mantleItem = com.chemical.ChemicalRegistries.BLOCK_APPARATUS_ITEMS.get("heating_mantle");
+        var stirrerItem = com.chemical.ChemicalRegistries.BLOCK_APPARATUS_ITEMS.get("magnetic_stirrer");
+        check("mantle and stirrer blocks are registered",
+                mantleItem != null && mantleItem.isPresent() && stirrerItem != null && stirrerItem.isPresent());
+        if (mantleItem == null || !mantleItem.isPresent() || stirrerItem == null || !stirrerItem.isPresent())
+            return;
+
+        var mantleBlock = ((net.minecraft.world.item.BlockItem) mantleItem.get()).getBlock();
+        var stirrerBlock = ((net.minecraft.world.item.BlockItem) stirrerItem.get()).getBlock();
+        var mantle = new com.chemical.blockentity.MachineSettingsBlockEntity(
+                net.minecraft.core.BlockPos.ZERO, mantleBlock.defaultBlockState());
+        var stirrer = new com.chemical.blockentity.MachineSettingsBlockEntity(
+                net.minecraft.core.BlockPos.ZERO, stirrerBlock.defaultBlockState());
+
+        check("mantle defaults to 250 C and no stirring (" + mantle.getTargetTemperature() + ")",
+                Math.abs(mantle.getTargetTemperature() - 250.0) < 1e-6 && mantle.getRpm() == 0);
+        check("stirring hotplate defaults to 120 C and 300 RPM ("
+                        + stirrer.getTargetTemperature() + " C, " + stirrer.getRpm() + ")",
+                Math.abs(stirrer.getTargetTemperature() - 120.0) < 1e-6 && stirrer.getRpm() == 300);
+
+        mantle.setTargetTemperature(999);
+        check("temperature clamps at 400 C", Math.abs(mantle.getTargetTemperature() - 400.0) < 1e-6);
+        mantle.setTargetTemperature(-50);
+        check("temperature clamps at 20 C", Math.abs(mantle.getTargetTemperature() - 20.0) < 1e-6);
+        mantle.setTargetTemperature(20);
+        check("20 C means not heating", !mantle.isHeating());
+        mantle.setTargetTemperature(180);
+        check("180 C means heating", mantle.isHeating());
+
+        stirrer.setRpm(5000);
+        check("RPM clamps at 1200", stirrer.getRpm() == 1200);
+        stirrer.setRpm(-10);
+        check("negative RPM clamps to 0", stirrer.getRpm() == 0 && !stirrer.isStirring());
+        stirrer.setRpm(450);
+        check("positive RPM means stirring", stirrer.isStirring());
+
+        var tag = mantle.serializeNBT();
+        var copy = new com.chemical.blockentity.MachineSettingsBlockEntity(
+                net.minecraft.core.BlockPos.ZERO, mantleBlock.defaultBlockState());
+        copy.load(tag);
+        check("machine settings survive NBT roundtrip ("
+                        + copy.getTargetTemperature() + " C)", Math.abs(copy.getTargetTemperature() - 180.0) < 1e-6);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

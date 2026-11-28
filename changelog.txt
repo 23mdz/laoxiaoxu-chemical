@@ -1,5 +1,13 @@
 # Chemical Changelog
 
+## 1.3.0 (settable machines)
+
+- Heating mantle is now a block entity with a settings screen: target temperature 20-400 C (set 20 to switch it off), the vessel above converges to that temperature instead of a fixed 250 C
+- Magnetic stirring hotplate has a settings screen with target temperature (20-400 C) AND stirring speed (0-1200 RPM); stirring reactions only match while RPM > 0, and the mounted stir rod turns at the configured speed
+- Both machines open their screen on bare-hand right click, and yield to held block items so pipes/vessels can still be placed against them
+- New MachineSettings menu/screen/packet and a generated GUI texture
+- 161 checks + 27 walkthroughs
+
 ## 1.2.1 (connection & placement fix)
 
 - Fixed "cannot attach new parts to the pump": PumpBlock consumed every right click to toggle its

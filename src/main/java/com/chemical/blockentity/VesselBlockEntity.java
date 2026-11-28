@@ -168,11 +168,40 @@ public class VesselBlockEntity extends BlockEntity
     /** Drives the temperature towards the current heat target. */
     private void updateTemperature()
     {
-        boolean heated = hasHeatSource();
-        double target = heated ? HEATING_TEMPERATURE : ROOM_TEMPERATURE;
+        double target = heatTarget();
         double temp = container.getTemperature();
         double next = temp + (target - temp) * 0.05;
         container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
+    }
+
+    /** Target temperature: machine setting below, alcohol lamp, or ambient. */
+    private double heatTarget()
+    {
+        if (level != null)
+        {
+            var machine = com.chemical.blockentity.MachineSettingsBlockEntity
+                    .below(level, worldPosition);
+            if (machine.isPresent() && machine.get().isHeating())
+                return machine.get().getTargetTemperature();
+        }
+        return hasHeatSource() ? HEATING_TEMPERATURE : ROOM_TEMPERATURE;
+    }
+
+    /** Stirring speed from the magnetic hotplate below, in RPM (0 = idle). */
+    public int getStirRpm()
+    {
+        if (level == null) return 0;
+        var machine = com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition);
+        if (machine.isEmpty()) return 0;
+        if (!(level.getBlockState(worldPosition.below()).getBlock()
+                instanceof com.chemical.block.MagneticStirrerBlock)) return 0;
+        return machine.get().getRpm();
+    }
+
+    /** True when the machine below actually stirs. */
+    public boolean isStirredByMachine()
+    {
+        return getStirRpm() > 0;
     }
 
     /** Mantle below, lit alcohol lamp below, or self as a lit lamp. */
@@ -180,7 +209,10 @@ public class VesselBlockEntity extends BlockEntity
     {
         if (level == null) return false;
         if (level.getBlockState(worldPosition.below()).getBlock() instanceof com.chemical.block.HeatingMantleBlock)
-            return true;
+        {
+            var machine = com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition);
+            return machine.isEmpty() || machine.get().isHeating();
+        }
         if (level.getBlockEntity(worldPosition.below()) instanceof VesselBlockEntity below)
             return below.isAlcoholLamp() && below.lampLit && below.hasFuel();
         return lampLit;
