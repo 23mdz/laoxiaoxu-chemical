@@ -3,6 +3,21 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.21.0 (node behavior + operation registries, stage 3)
+
+- New `apparatus/network/behavior/NetworkNodeBehavior` + `NetworkNodeBehaviorRegistry`: nodes resolve
+  behaviors by name (apparatus JSON `behaviors` plus legacy attachment flags), and the vessel
+  dispatches its network tick through the registry instead of calling Distillation/Filter/Separator
+  directly. Built-in behaviors (distillation/filtration/separation) are registered at startup;
+  third-party mods can register their own and data packs can reference them by name.
+- New `reaction/ReactionOperation` + `OperationRegistry`: the engine's `op` dispatch (filter, extract,
+  distill, recrystallize, dissolve, cool_crystallize, refine) now goes through a registry instead of
+  an if-chain; third-party operations can be registered. `op:distill` remains the shortcut/compat
+  path for standalone apparatus.
+- 3 new checks (286): a custom behavior resolves for a runtime apparatus and ticks on the node, and a
+  custom reaction operation registers through the registry.
+- Built-in behaviors keep their existing throttling (10-tick distillation/filtration/separation).
+
 ## 1.20.0 (pipe block entity + fluid transport, stage 2b)
 
 - `PipeBlock` is now a `BaseEntityBlock`; every pipe has a `PipeBlockEntity` with a 250 mL buffer

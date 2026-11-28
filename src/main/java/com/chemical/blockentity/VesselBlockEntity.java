@@ -514,9 +514,20 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     @Override
     public void onNetworkTick(ApparatusNetwork network)
     {
-        com.chemical.apparatus.network.nodes.DistillationNode.tick(level, this);
-        com.chemical.apparatus.network.nodes.FilterNode.tick(level, this);
-        com.chemical.apparatus.network.nodes.SeparatorNode.tick(level, this);
+        com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry.tick(this, network);
+    }
+
+    @Override
+    public List<String> behaviorIds()
+    {
+        List<String> ids = new ArrayList<>(getTypeOrPlaceholder().behaviors());
+        for (String attachment : attachments)
+        {
+            var type = com.chemical.apparatus.ApparatusRegistry.get(attachment);
+            if (type.isPresent())
+                ids.addAll(com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry.idsFromFlags(type.get()));
+        }
+        return new ArrayList<>(new java.util.LinkedHashSet<>(ids));
     }
 
     @Override

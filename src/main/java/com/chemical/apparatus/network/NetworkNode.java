@@ -44,4 +44,10 @@ public interface NetworkNode
     {
         return null;
     }
+
+    /** Behavior ids declared by this node (apparatus behaviors + attachment flags). */
+    default java.util.List<String> behaviorIds()
+    {
+        return java.util.List.of();
+    }
 }

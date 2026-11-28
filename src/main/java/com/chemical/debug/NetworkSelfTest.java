@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            behaviorRegistry();
             portMating();
             dynamicApparatus();
             chainAndSplit();
@@ -179,6 +180,63 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(
                         new com.chemical.container.SimpleChemicalContainer(100),
                         new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
+    }
+
+    private static void behaviorRegistry()
+    {
+        final int[] ticks = {0};
+        var counting = new com.chemical.apparatus.network.behavior.NetworkNodeBehavior()
+        {
+            @Override
+            public String id()
+            {
+                return "test_count";
+            }
+
+            @Override
+            public void onNetworkTick(com.chemical.apparatus.network.NetworkNode node,
+                                      com.chemical.apparatus.network.ApparatusNetwork network)
+            {
+                if (node instanceof VesselBlockEntity) ticks[0]++;
+            }
+        };
+        com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry.register(counting);
+        var type = new com.chemical.apparatus.ApparatusType("test_behavior_vessel", "Test", "Test",
+                "beaker", 500, java.util.List.of(500), java.util.List.of("PLACEABLE", "REACTOR"),
+                0xFFCFE9F5, "test", 1.0, com.chemical.apparatus.PortType.GROUND_JOINT,
+                java.util.List.of("test_count"));
+        com.chemical.apparatus.ApparatusRegistry.register(type);
+        try
+        {
+            var stack = ChemicalRegistries.apparatusStack("test_behavior_vessel", 500);
+            BlockPos pos = clearArea(4);
+            level.setBlock(pos, ChemicalRegistries.GENERIC_APPARATUS_BLOCK.get().defaultBlockState(), 3);
+            if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+            {
+                check("behavior vessel placed", false);
+                return;
+            }
+            be.loadFromItem(stack);
+            be.getContainer().insert("water", 100.0);
+            check("node resolves the registered behavior",
+                    com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry
+                            .behaviorsFor(be).stream().anyMatch(b -> b.id().equals("test_count")));
+
+            NetworkScheduler.resetForTests(level);
+            NetworkScheduler.invalidate(level, pos);
+            for (int i = 0; i < 10; i++) NetworkScheduler.tick(level);
+            check("custom network behavior runs on the node (" + ticks[0] + " ticks)", ticks[0] > 0);
+
+            com.chemical.reaction.OperationRegistry.register("test_noop", (engine, reaction) -> true);
+            check("custom reaction operation is registered",
+                    com.chemical.reaction.OperationRegistry.get("test_noop") != null);
+        }
+        finally
+        {
+            com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry.unregister("test_count");
+            com.chemical.apparatus.ApparatusRegistry.remove("test_behavior_vessel");
+            com.chemical.apparatus.ApparatusRegistry.reload();
+        }
     }
 
     private static void portMating()

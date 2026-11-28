@@ -176,20 +176,9 @@ public class ReactionEngine
     private boolean execute(Reaction reaction)
     {
         IChemicalContainer container = host.getContainer();
-        if ("filter".equals(reaction.op()))
-            return runFiltration();
-        if ("extract".equals(reaction.op()))
-            return runExtraction();
-        if ("distill".equals(reaction.op()))
-            return runDistillation();
-        if ("recrystallize".equals(reaction.op()))
-            return runRecrystallisation();
-        if ("dissolve".equals(reaction.op()))
-            return runDissolution();
-        if ("cool_crystallize".equals(reaction.op()))
-            return runCoolingCrystallisation();
-        if ("refine".equals(reaction.op()))
-            return runRefining();
+        ReactionOperation operation = OperationRegistry.get(reaction.op());
+        if (operation != null)
+            return operation.run(this, reaction);
 
         IChemicalContainer container2 = host.getContainer();
         boolean ok = true;
@@ -293,7 +282,7 @@ public class ReactionEngine
      * Hot dissolution: a soluble solid below the saturation point of the hot
      * solvent dissolves completely (flagged as dissolved for cooling later).
      */
-    private boolean runDissolution()
+    boolean runDissolution()
     {
         IChemicalContainer container = host.getContainer();
         double water = container.getMass("water");
@@ -321,7 +310,7 @@ public class ReactionEngine
      * cold saturation point crystallises out and the crystal becomes purer
      * (impurities stay dissolved in the mother liquor).
      */
-    private boolean runCoolingCrystallisation()
+    boolean runCoolingCrystallisation()
     {
         IChemicalContainer container = host.getContainer();
         double water = container.getMass("water");
@@ -349,7 +338,7 @@ public class ReactionEngine
      * Electrolytic refining: in an electrolysis cell, impure copper in a
      * copper salt solution is refined towards 99 % purity.
      */
-    private boolean runRefining()
+    boolean runRefining()
     {
         IChemicalContainer container = host.getContainer();
         if (container.getMass("copper") <= 0) return false;
@@ -364,7 +353,7 @@ public class ReactionEngine
      * becomes purer at low temperature (impurities stay in the mother liquor).
      * Gated by the solubility table so only supersaturated systems purify.
      */
-    private boolean runRecrystallisation()
+    boolean runRecrystallisation()
     {
         IChemicalContainer container = host.getContainer();
         if (container.getTemperature() > 25) return false;
@@ -406,7 +395,7 @@ public class ReactionEngine
      * <p>When two liquids have close boiling points the distillate is a
      * mixture unless a fractionating column is mounted (FRACTIONATES).</p>
      */
-    private boolean runDistillation()
+    boolean runDistillation()
     {
         IChemicalContainer container = host.getContainer();
         IChemicalContainer neighbor = findNeighborVessel();
@@ -490,7 +479,7 @@ public class ReactionEngine
     }
 
     /** Moves every liquid into an adjacent vessel; solids stay behind. */
-    private boolean runFiltration()
+    boolean runFiltration()
     {
         IChemicalContainer container = host.getContainer();
         IChemicalContainer neighbor = findNeighborVessel();
@@ -509,7 +498,7 @@ public class ReactionEngine
     }
 
     /** Moves every non-water liquid into an adjacent vessel (extraction). */
-    private boolean runExtraction()
+    boolean runExtraction()
     {
         IChemicalContainer container = host.getContainer();
         IChemicalContainer neighbor = findNeighborVessel();
