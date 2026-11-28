@@ -1,7 +1,15 @@
 # Chemical Changelog
 
-- Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
-  criteria -> test evidence, playtest checklist, performance method)
+- Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
+  data schema in 05, testing in 07, extending in 08
+
+## 1.30.1 (fix pump placement crash)
+
+- Fix `IllegalArgumentException: Cannot set property facing to up on Block{chemical:pump}` when
+  placing a pump against the top or bottom face of a block. `PumpBlock.getStateForPlacement` now
+  resolves a horizontal facing from the player's look direction instead of using the nearest
+  looking direction (which can be UP/DOWN).
+- No data or save changes; existing saves and pipes are unaffected.
 
 ## 1.30.0 (P1 final: continuous boundaries, adaptive RK4, instrument dashboards, sample migration)
 

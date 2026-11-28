@@ -49,7 +49,10 @@ public class PumpBlock extends BaseEntityBlock
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context)
     {
-        return defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite());
+        // FACING is HORIZONTAL_FACING: placing against the top/bottom face must
+        // still resolve to a horizontal direction instead of UP/DOWN.
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        return defaultBlockState().setValue(FACING, facing);
     }
 
     @Nullable
