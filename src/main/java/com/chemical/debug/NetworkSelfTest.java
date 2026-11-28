@@ -45,6 +45,7 @@ public final class NetworkSelfTest
         {
             level = serverLevel;
             origin = new BlockPos(0, 250, 0);
+            portMating();
             chainAndSplit();
             idleNetwork();
             activeTickBudget();
@@ -56,6 +57,45 @@ public final class NetworkSelfTest
         }
         ChemicalMod.LOGGER.info("=== network tests done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    private static void portMating()
+    {
+        var t = com.chemical.apparatus.PortType.class;
+        check("ground joint mates with a ground joint",
+                com.chemical.apparatus.PortType.canMate(
+                        com.chemical.apparatus.PortType.GROUND_JOINT, com.chemical.apparatus.PortType.GROUND_JOINT));
+        check("thermometer fits a ground joint",
+                com.chemical.apparatus.PortType.canMate(
+                        com.chemical.apparatus.PortType.THERMOMETER, com.chemical.apparatus.PortType.GROUND_JOINT));
+        check("flange does not mate with a ground joint",
+                !com.chemical.apparatus.PortType.canMate(
+                        com.chemical.apparatus.PortType.FLANGE, com.chemical.apparatus.PortType.GROUND_JOINT));
+
+        BlockPos base = clearArea(6);
+        Block vessel = blockOf("beaker");
+        level.setBlock(base, vessel.defaultBlockState(), 3);
+        if (!(level.getBlockEntity(base) instanceof VesselBlockEntity be))
+        {
+            check("port test vessel placed", false);
+            return;
+        }
+        com.chemical.apparatus.PortRegistry.register("test_flange_piece",
+                com.chemical.apparatus.PortType.FLANGE);
+        be.addAttachment("test_flange_piece");
+        be.getContainer().setSealed(true);
+        be.setChanged();
+        check("mismatched joint reports LEAK", be.getPortSeal() == com.chemical.apparatus.SealState.LEAK);
+        VesselBlockEntity.tick(level, base, level.getBlockState(base), be);
+        check("leaking joint is treated as unsealed", !be.getContainer().isSealed());
+
+        be.detachLast();
+        be.addAttachment("liebig_condenser");
+        be.getContainer().setSealed(true);
+        be.setChanged();
+        VesselBlockEntity.tick(level, base, level.getBlockState(base), be);
+        check("matched joint is sealed",
+                be.getPortSeal() == com.chemical.apparatus.SealState.SEALED && be.getContainer().isSealed());
     }
 
     private static void chainAndSplit()

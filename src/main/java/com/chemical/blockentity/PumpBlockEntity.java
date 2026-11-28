@@ -7,6 +7,8 @@ import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkNode;
+import com.chemical.apparatus.PortType;
+import com.chemical.apparatus.SealState;
 import com.chemical.apparatus.network.NetworkPort;
 import com.chemical.apparatus.network.NetworkScheduler;
 import java.util.ArrayList;
@@ -123,7 +125,7 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode
             boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
                     || next.getBlock() instanceof com.chemical.block.PumpBlock
                     || next.getBlock() instanceof com.chemical.block.VesselBlock;
-            ports.add(NetworkPort.face(dir, false, connects));
+            ports.add(NetworkPort.of(dir, PortType.TUBE, SealState.OPEN, connects));
         }
         return ports;
     }

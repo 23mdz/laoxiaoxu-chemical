@@ -100,4 +100,14 @@ public interface IChemicalContainer
     default void setPressureBoostKpa(double boostKpa)
     {
     }
+
+    /** True when a mismatched joint makes the vessel leak (seal overridden). */
+    default boolean isSealLeaking()
+    {
+        return false;
+    }
+
+    default void setSealLeaking(boolean leaking)
+    {
+    }
 }

@@ -470,5 +470,6 @@
   "chemical.reactor.warn_overpressure": "警告：超压",
   "chemical.reactor.warn_bumping": "警告：暴沸（过热）",
   "item.chemical.compressor": "气体压缩机",
-  "block.chemical.compressor": "气体压缩机"
+  "block.chemical.compressor": "气体压缩机",
+  "chemical.reactor.warn_leak": "警告：接口漏气（口径不匹配）"
 }

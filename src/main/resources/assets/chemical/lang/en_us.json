@@ -470,5 +470,6 @@
   "chemical.reactor.warn_overpressure": "WARNING: overpressure",
   "chemical.reactor.warn_bumping": "WARNING: bumping (superheated)",
   "item.chemical.compressor": "Gas Compressor",
-  "block.chemical.compressor": "Gas Compressor"
+  "block.chemical.compressor": "Gas Compressor",
+  "chemical.reactor.warn_leak": "WARNING: joint leak (port mismatch)"
 }

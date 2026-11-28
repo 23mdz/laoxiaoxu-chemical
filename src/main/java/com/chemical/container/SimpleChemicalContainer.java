@@ -20,6 +20,8 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     private double temperature = 20.0;
     private double pressureBoostKpa = 0.0;
     private boolean sealed;
+    /** Transient: set when a mounted piece does not match the neck port. */
+    private boolean sealLeaking;
     private final Map<String, Double> contents = new LinkedHashMap<>();
     /** Purity per substance (0..1); missing entries count as pure. */
     private final Map<String, Double> purities = new LinkedHashMap<>();
@@ -236,7 +238,19 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     @Override
     public boolean isSealed()
     {
-        return sealed;
+        return sealed && !sealLeaking;
+    }
+
+    @Override
+    public boolean isSealLeaking()
+    {
+        return sealLeaking;
+    }
+
+    @Override
+    public void setSealLeaking(boolean leaking)
+    {
+        this.sealLeaking = leaking;
     }
 
     @Override

@@ -1,28 +1,19 @@
 package com.chemical.apparatus.network;
 
+import com.chemical.apparatus.Port;
+import com.chemical.apparatus.PortType;
+import com.chemical.apparatus.SealState;
 import net.minecraft.core.Direction;
 
 /**
- * One connection point exposed by a {@link NetworkNode}. Stage 1 only models a
- * plain face port; stage 2 replaces the {@link PortKind} vocabulary with
- * ground joints, flanges, tube stubs and thermometer ports.
+ * A port exposed by a network node. Stage 1 exposed only the six faces; stage 2
+ * gives every port a real connection standard and seal state so the scanner can
+ * refuse mismatched pairs.
  */
-public record NetworkPort(Direction face, PortKind kind, SealState seal, boolean connects)
+public record NetworkPort(Direction face, PortType type, SealState seal, boolean connects) implements Port
 {
-    public enum PortKind
+    public static NetworkPort of(Direction face, PortType type, SealState seal, boolean connects)
     {
-        FACE
-    }
-
-    public enum SealState
-    {
-        SEALED,
-        OPEN,
-        LEAK
-    }
-
-    public static NetworkPort face(Direction face, boolean sealed, boolean connects)
-    {
-        return new NetworkPort(face, PortKind.FACE, sealed ? SealState.SEALED : SealState.OPEN, connects);
+        return new NetworkPort(face, type, seal, connects);
     }
 }

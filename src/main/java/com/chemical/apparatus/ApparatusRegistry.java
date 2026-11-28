@@ -169,6 +169,9 @@ public final class ApparatusRegistry
             color = (int) Long.parseLong(o.get("color").getAsString().replace("#", ""), 16) | 0xFF000000;
         String prompt = o.has("prompt") ? o.get("prompt").getAsString() : id.replace('_', ' ');
         double condensingEfficiency = o.has("condensing_efficiency") ? o.get("condensing_efficiency").getAsDouble() : 1.0;
-        return new ApparatusType(id, nameEn, nameZh, shape, capacity, capacities, flags, color, prompt, condensingEfficiency);
+        PortType portType = o.has("port_type") ? PortType.parse(o.get("port_type").getAsString())
+                : PortType.defaultFor(shape);
+        return new ApparatusType(id, nameEn, nameZh, shape, capacity, capacities, flags, color, prompt,
+                condensingEfficiency, portType);
     }
 }

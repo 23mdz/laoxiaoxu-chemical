@@ -5,6 +5,9 @@ import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
 import com.chemical.reaction.VesselReactionHost;
+import com.chemical.apparatus.PortRegistry;
+import com.chemical.apparatus.PortType;
+import com.chemical.apparatus.SealState;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkNode;
 import com.chemical.apparatus.network.NetworkPort;
@@ -129,6 +132,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     public void addAttachment(String attachmentId)
     {
         attachments.add(attachmentId);
+        updatePortSeal();
         if (com.chemical.apparatus.ApparatusRegistry.get(attachmentId)
                 .map(t -> t.hasFlag("SEALED")).orElse(false))
             container.setSealed(true);
@@ -141,6 +145,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     {
         if (attachments.isEmpty()) return null;
         String id = attachments.remove(attachments.size() - 1);
+        updatePortSeal();
         if (com.chemical.apparatus.ApparatusRegistry.get(id)
                 .map(t -> t.hasFlag("SEALED")).orElse(false))
             container.setSealed(false);
@@ -162,6 +167,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         be.tickCounter++;
         be.updateTemperature();
         be.updatePressureBoost();
+        be.updatePortSeal();
         if (be.isAlcoholLamp() && be.lampLit)
             be.burnFuel();
         if (be.tickCounter % 10 == 0)
@@ -209,6 +215,18 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
             if ("condenser".equals(shape) || "column".equals(shape)) return true;
         }
         return false;
+    }
+
+    /** Recomputes whether the neck assembly leaks and mirrors it into the container. */
+    public void updatePortSeal()
+    {
+        container.setSealLeaking(getPortSeal() == SealState.LEAK);
+    }
+
+    /** Current seal state of the mounted pieces against this vessel's neck. */
+    public SealState getPortSeal()
+    {
+        return PortRegistry.sealOf(apparatusId, attachments);
     }
 
     /** Applies the compressor below as a pressure boost (sealed vessels only). */
@@ -472,7 +490,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
             boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
                     || next.getBlock() instanceof com.chemical.block.PumpBlock
                     || next.getBlock() instanceof com.chemical.block.VesselBlock;
-            ports.add(NetworkPort.face(dir, sealed, connects));
+            ports.add(NetworkPort.of(dir, PortType.TUBE,
+                    sealed ? SealState.SEALED : SealState.OPEN, connects));
         }
         return ports;
     }
@@ -492,6 +511,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         state.put("sealed", Boolean.toString(container.isSealed()));
         state.put("contents", Integer.toString(container.getContents().size()));
         state.put("attachments", Integer.toString(attachments.size()));
+        state.put("seal", getPortSeal().name());
         return state;
     }
 
@@ -508,6 +528,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
         super.onLoad();
         if (level != null && !level.isClientSide)
             NetworkScheduler.invalidate(level, worldPosition);
+        updatePortSeal();
     }
 
     @Override

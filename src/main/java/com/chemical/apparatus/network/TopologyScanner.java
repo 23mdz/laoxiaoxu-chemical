@@ -100,7 +100,9 @@ public final class TopologyScanner
     private static boolean portConnects(NetworkNode node, Direction face)
     {
         for (NetworkPort port : node.getPorts())
-            if (port.face() == face && port.connects()) return true;
+            if (port.face() == face && port.connects()
+                    && com.chemical.apparatus.PortType.canMate(port.type(), com.chemical.apparatus.PortType.TUBE))
+                return true;
         return false;
     }
 }

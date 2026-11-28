@@ -29,7 +29,8 @@ public record ApparatusType(
         List<String> flags,
         int color,
         String prompt,
-        double condensingEfficiency
+        double condensingEfficiency,
+        PortType portType
 )
 {
     public boolean hasFlag(String flag)
