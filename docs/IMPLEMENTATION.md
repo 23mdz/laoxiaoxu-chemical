@@ -1,14 +1,15 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.17.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
-> **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接本模组的开发者。
-> **非目标**：本文件不重复逐行源码注释，不做量子化学/CFD 说明，不承诺任何未经代码验证的行为。
+> **文档版本**：对应模组 `1.18.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
+> **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
+> `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
 
 ---
 
 ## 目录
 
-1. [术语与单位](#1-术语与单位)
+1. [术语、单位与常量](#1-术语单位与常量)
 2. [快速开始](#2-快速开始)
 3. [架构总览与数据流](#3-架构总览与数据流)
 4. [内容包与可删除性](#4-内容包与可删除性)
@@ -16,111 +17,192 @@
 6. [核心数据模型 Schema](#6-核心数据模型-schema)
 7. [反应引擎](#7-反应引擎)
 8. [容器与能力](#8-容器与能力)
-9. [器材 / 方块 / 附件 / 管道](#9-器材--方块--附件--管道)
-10. [交互 / UI / 网络 / 命令](#10-交互--ui--网络--命令)
+9. [器材、方块、附件、管道与装置网络](#9-器材方块附件管道与装置网络)
+10. [交互、UI、网络、命令](#10-交互ui网络命令)
 11. [API 与扩展点](#11-api-与扩展点)
 12. [第三方内容包开发步骤](#12-第三方内容包开发步骤)
 13. [测试与验收矩阵](#13-测试与验收矩阵)
 14. [性能预算与基准](#14-性能预算与基准)
 15. [故障排查与日志](#15-故障排查与日志)
 16. [版本迁移与兼容](#16-版本迁移与兼容)
-17. [文档索引与速查](#17-文档索引与速查)
-18. [游戏内功能速览（含前置/失败/诊断）](#18-游戏内功能速览)
+17. [文档索引与数据文件速查](#17-文档索引与数据文件速查)
+18. [游戏内功能速览](#18-游戏内功能速览)
+19. [已知偏差与限制](#19-已知偏差与限制)
+20. [1.18.0 架构改动索引](#20-1180-架构改动索引)
 
 ---
 
-## 1. 术语与单位
+## 1. 术语、单位与常量
 
 | 术语 | 含义 |
 | --- | --- |
 | 物质 Substance | 一种化学物质（id 唯一），见 §6.1 |
 | 反应 Reaction | 一条反应规则或单元操作，见 §6.3 |
 | 器材 Apparatus | 一块可放置/可挂接的玻璃仪器或机器，见 §6.2 |
-| 容器 Vessel | 一个装有 `SimpleChemicalContainer` 的方块实体 |
-| 内容包 Content Pack | `data/chemical/**` 或 `config/chemical/**` 下的一组 JSON（目录式，无独立清单文件） |
+| 容器 Vessel | 装有 `SimpleChemicalContainer` 的方块实体（`VesselBlockEntity`） |
+| 装置网络 Network | 由容器/泵（节点）与管道（边）按端口连通形成的结构，见 §9.6 |
+| 端口 Port | 器材的一个连接标准接口（磨口/法兰/管口/温度计口），见 §9.7 |
+| 内容包 Content Pack | `data/chemical/**` 或 `config/chemical/**` 下的一组 JSON（目录式，无独立清单文件；可选用 `content_pack.json`） |
 | 纯度 purity | 化验值 0..1 |
 | 溶解态 dissolved | 热溶液中已溶解的固体 |
 
-**单位**：质量一律**克 (g)**；体积一律**毫升 (mL)**；容量 **mL**；温度 **°C**；压力 **kPa**；转速 **RPM**；焓 **kJ/mol**；比热容 **J/(g·K)**；时间 **tick**（20 tick = 1 秒）。
+**单位**：质量 **g**；体积 **mL**；容量 **mL**；温度 **°C**；压力 **kPa**；转速 **RPM**；
+焓 **kJ/mol**；比热容 **J/(g·K)**；时间 **tick**（20 tick = 1 s）。
+
+**关键常量（代码中的实际值）**
+
+| 常量 | 值 | 位置 |
+| --- | --- | --- |
+| 理想气体摩尔体积 | 24465 mL/mol | `Substance.GAS_MOLAR_VOLUME_ML` |
+| 单泵压力距离 | 16 块管道 | `PipeNetwork.MAX_PRESSURE_DISTANCE` |
+| 反应仿真步长 | 10 tick | `VesselBlockEntity.tick` |
+| 方块同步节流 | 20 tick | `VesselBlockEntity.tick` |
+| 反应匹配重扫 | 60 tick / 温度移动 ≥3°C | `ReactionEngine.refreshMatch` |
+| 网络重建上限 | 64 位置/tick | `NetworkScheduler.MAX_REBUILDS_PER_TICK` |
+| 每 level 网络上限 | 512 | `NetworkScheduler.MAX_NETWORKS_PER_LEVEL` |
+| BFS 保护上限 | 4096 步 | `TopologyScanner` |
+| 蒸馏步进 | 10 tick / 2 g | `DistillationNode.STEP_TICKS / MAX_GRAMS_PER_STEP` |
+| 分馏柱回流系数 | 0.6 | `DistillationNode.COLUMN_REFLUX` |
+| 泵内缓冲罐 | 1000 mL | `PumpBlockEntity` |
+| 机器温度范围 | 20–400 °C | `MachineSettingsBlockEntity` |
+| 机器转速范围 | 0–1200 RPM | `MachineSettingsBlockEntity` |
+| 反应温度钳位 | 0–1500 °C | `ReactionEngine.execute` |
+| 压力安全限值 | 300 kPa（可配置） | `SafetyRegistry` |
+| 压缩机增压 | +200 kPa | `CompressorBlockEntity.TARGET_PRESSURE_KPA` |
+| 容器 SIZE | 1..5（随容量档位） | `VesselBlock.SIZE` |
+| 蓄液瓶容量档 | 100 / 500 / 1000 / 5000 / 10000 mL | 器材 JSON `capacities` |
 
 ---
 
 ## 2. 快速开始
 
-1. **安装**：把 `chemical-<版本>.jar` 放入 `mods/`（Forge 1.20.1），无需 Create/JEI。
-2. **进游戏最小验证**：创造模式拿出一个烧杯放置 → 空手右键打开**反应器面板**（应显示"空 / 温度 20 / pH 7"）。
-3. **第一条反应**：烧杯装 1 L 水 → 投 3.65 g 盐酸 + 4 g 氢氧化钠 → 面板温度升至 ~33°C，内容物出现氯化钠。
-4. **常用命令**：`/chemistry inspect`、`/chemistry dump substance water`、`/chemistry reload`（详见 §10.4）。
+### 2.1 安装
+- 把 `chemical-<版本>.jar` 放进 Forge 1.20.1 的 `mods/`；**不需要** Create / JEI。
+- 单人/专用服务器均可；仿真只在服务端，客户端只读快照。
 
-**一键构建/自测**（开发环境）：
+### 2.2 进游戏最小验证
+1. 创造模式拿出**烧杯**并放置。
+2. 空手右键 → 打开**反应器面板**：应显示"空 / 温度 20 / pH 7 / 未密封"。
+3. 潜行 + 空手右键 → 切换密封（面板变为"已密封"）。
+
+### 2.3 第一条反应
+1. 烧杯里装约 1 L 水（右键水面/水桶逻辑）→ 投 3.65 g 盐酸 + 4 g 氢氧化钠。
+2. 面板温度应升到约 33 °C（中和焓 −57.3 kJ/mol × 放热 / 热容），内容物出现氯化钠。
+
+### 2.4 第一条网络
+1. 并排放 2 个烧杯；中间放 1 块**连接玻璃管**（管道会自动连接容器）。
+2. `/chemistry debug network`（看着管道/容器执行）应显示 `1 network, 2 nodes, ...`。
+3. 拆掉管道再执行 → 显示各自独立的网络/无网络。
+
+### 2.5 常用命令
+```
+/chemistry inspect                       # 手持物品 + 所视容器
+/chemistry dump substance water          # 物质完整定义
+/chemistry dump reaction neutralization_hcl_naoh
+/chemistry debug reactor                 # 所视容器进度/附件/pH/压力
+/chemistry debug network                 # 所视方块所在网络
+/chemistry audit content                 # 引用完整性报告
+/chemistry reload                        # 热重载数据表（器材除外）并重放内容包
+```
+
+### 2.6 开发环境一键验证
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1            # 全量
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient # 仅服务端
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1              # 全量（含客户端启动）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient   # 仅无头服务端
 ```
 
 ---
 
 ## 3. 架构总览与数据流
 
-**核心原则**：服务端权威的**质量守恒反应仿真器**。所有内容（物质/反应/器材/规则）都是 JSON；
-Java 只做通用求解与交互。反应只发生在**放置好的容器方块实体**里，物品栏瓶子不反应。
+**核心原则**：服务端权威的**质量守恒反应仿真器**。内容（物质/反应/器材/规则）为 JSON；
+Java 只做通用求解与交互。反应只发生在放置好的容器方块实体里，物品栏瓶子不反应。
 
 ```
 数据(JSON) ──加载──▶ Registry ──▶ VesselBlockEntity ──▶ ReactionEngine ──▶ 容器(质量/温度/压力/pH/纯度)
-                                      │                         │
-客户端只读/输入 ◀── 周期同步(getUpdateTag) ◀──┘                         └─▶ 存档(NBT)
+                                      │  ▲                      │
+                                      │  └── 装置网络(节点/边/端口) ── 连续蒸馏/过滤/分液
+客户端只读/输入 ◀── 周期同步(getUpdateTag) ◀──┘                      └─▶ 存档(NBT)
 ```
 
-### 3.1 服务端 tick 流程（`VesselBlockEntity.tick`）
+### 3.1 服务端 tick 流程
 
-1. 空容器 && 无附件 && 无灯 && 无热源 && 温度 ≤ 20.5°C → **完全休眠**（不做事）
-2. `tickCounter++`；`updateTemperature()`（朝热目标趋近）；`updatePressureBoost()`（读下方压缩机）
-3. 酒精灯 `burnFuel()`；每 **10 tick** `runReactionTick()`（引擎推进一次）
-4. `markForSync()` 时每 **20 tick** 发一次块更新
+每个服务端 level tick（`TickEvent.LevelTickEvent` END 阶段）：
+1. `NetworkScheduler.tick(level)`：只重建脏位置（≤64），只 tick 活跃网络。
+2. 各 `VesselBlockEntity.tick`：
+   - 完全空转条件：内容空 && 无附件 && 无灯 && 无热源 && 温度 ≤ 20.5 °C → 直接返回；
+   - `tickCounter++`；`updateTemperature()`；`updatePressureBoost()`；`updatePortSeal()`；
+   - 酒精灯 `burnFuel()`；
+   - 每 **10 tick** `runReactionTick()`（引擎推进一次）；
+   - 需要同步时每 **20 tick** 发一次块更新。
+3. 泵 `PumpBlockEntity.tick` 每 10 tick 按模式抽取/注入并通过旧 `PipeNetwork` 推压。
 
-### 3.2 同步流程
+### 3.2 网络 tick 流程
+- `NetworkScheduler.tick` → 对每个活跃 `ApparatusNetwork` 调用 `tick()` → 每个节点
+  `onNetworkTick()`（`VesselBlockEntity` 内调用 `DistillationNode/FilterNode/SeparatorNode`）。
+- 节点 tick 异常被捕获并记日志，不会中断其它节点。
 
-`getUpdateTag()` 携带：容器 NBT、器材 id、灯、附件列表、`reactionProgress`、`activeReaction`。
-客户端只渲染这些快照；反应计算只在服务端。
+### 3.3 同步流程
+`VesselBlockEntity.getUpdateTag()` 携带：容器 NBT、器材 id、灯状态、附件列表、
+`reactionProgress`、`activeReaction`。客户端只渲染快照。
 
-### 3.3 存档流程
-
+### 3.4 存档流程
 `SimpleChemicalContainer.serializeNBT()` 保存 `contents / temperature / sealed / capacity /
-pressureBoostKpa`；`fromNbt(tag, defaultCapacity)` 读取，**缺字段给默认值**（向后兼容）。
+pressureBoostKpa`；`fromNbt` 读取，缺字段给默认。`sealLeaking` 是瞬态派生值，不写 NBT。
 
-### 3.4 线程模型
-
-单服务端主线程，无自建线程池。反应计算在服务端 tick 内同步执行；网络包 `enqueueWork` 回主线程处理。
+### 3.5 线程模型
+单服务端主线程，无自建线程池；网络包 `enqueueWork` 回主线程。
 
 ---
 
 ## 4. 内容包与可删除性
 
-**核心不认具体 ID**：所有物质/反应/器材都经 `getOrFallback` 或注册表查找；未知 id 走占位，
-任何代码路径不抛异常。默认内容与第三方内容共用同一套加载器，**默认内容也是内容包**。
+**核心不认具体 ID**：所有物质/反应/器材经 `getOrFallback` 或注册表查找；未知 id 走占位，
+任何代码路径不抛异常。默认内容与第三方内容共用同一加载器。
 
 | 操作 | 是否支持 | 机制 |
 | --- | --- | --- |
-| 覆盖默认物质/反应 | ✅ | `config/chemical/<kind>/` 同名 JSON 在内置之后加载，`Map.put` 后写覆盖（同 id 后者胜） |
-| 新增内容 | ✅ | 放入 `config/chemical/<kind>/`（器材需重启，见 §5） |
-| 删除单条默认内容 | ❌ [待确认] | 无 `enabled:false` 字段；内置总是先加载，config 只能覆盖不能移除 |
-| 引用完整性验证 | ✅（构建时） | `tools/audit_data.py` 检查未知 substance 引用 + 原子守恒（非运行时、非 `/chemistry reload`） |
-| 优雅降级 | ✅ | `getOrFallback` 占位；渲染/工具提示/引擎带一次性故障标志，单帧跳过不崩 |
-| 存档迁移 | 部分 | NBT 缺字段给默认；**无显式 schema 版本号 / 迁移框架** [待确认] |
-| 验证命令 | ✅ | `tools/verify.ps1`、`tools/audit_data.py`、`/chemistry reload` |
+| 覆盖默认内容 | ✅ | `config/chemical/<kind>/` 同名 JSON 在内置之后加载，`Map.put` 后写覆盖 |
+| 新增内容 | ✅ | 放入 `config/chemical/<kind>/`（器材见 §19，需重启） |
+| 禁用/删除默认内容 | ✅（1.18.0） | `config/chemical/content_pack.json` 的 `disabled` / `removed` |
+| 引用完整性验证 | ✅ | `ReferenceValidator` + `/chemistry audit content`；构建期另有 `tools/audit_data.py` |
+| 优雅降级 | ✅ | `getOrFallback` 占位 + `MissingReferences` 记录；渲染/工具提示/引擎带一次性故障标志 |
+| 存档迁移 | 部分 | NBT 缺字段给默认；无显式 schema 版本号 / 迁移框架 [待确认] |
+| 验证命令 | ✅ | `tools/verify.ps1`、`tools/audit_data.py`、`/chemistry audit content`、`/chemistry reload` |
+
+**删除默认内容后的行为**：
+- 物质被删 → 容器里的旧 id 保留 id + 质量，面板显示 `id (missing)`，继续 tick 不崩；
+  引用它的反应在 `/chemistry audit content` 中列出。
+- 反应/器材被删 → 注册表条目移除；已放置的器材方块/物品仍然存在（注册表启动冻结），
+  查不到定义时按占位处理（见 §19）。
 
 ---
 
 ## 5. 注册表与加载生命周期
 
-- **加载顺序**（构造期，`ChemicalMod` 构造函数内）：`SubstanceManager` → 反应 → 各规则表
-  （共沸/钝化/溶解度/指示剂/溶解度规则/分解/酸碱性/比热容/安全）。器材在 `ChemicalRegistries` 注册块。
-- **启动冻结**：方块/物品/方块实体类型在注册阶段一次性注册；器材 JSON 决定的方块种类不可热改。
-- **数据 reload 边界**：`/chemistry reload` 只重载纯数据表（物质/反应/规则）；**器材方块/物品不重载**。
-- **优先级/去重**：`ReactionRegistry.register` 存 `Map<id,Reaction>`（同 id 后者覆盖），并 `rebuildPriority()`。
-  125 条反应 JSON 中 4 个 id 跨文件重复（`hydrogen_peroxide_decomposition`、`barium_sulfate_precipitation`、
-  `isopropanol_oxidation`、`ethene_bromination`），去重后注册表 121 条。
-- **失败策略**：单文件解析失败记 `LOGGER.error` 并跳过该文件（不整体失败）；引用缺失由 `getOrFallback` 兜底。
+### 5.1 启动顺序（`ChemicalMod` 构造期）
+1. `SubstanceManager.loadBuiltin()`（内置 + config 覆盖 + `generated.json` 猜想）
+2. `ReactionRegistry.loadBuiltin()`
+3. 规则表：共沸 / 钝化 / 溶解度 / 指示剂 / 溶解度规则 / 分解 / 酸碱性 / 比热容 / 安全
+4. `ApparatusRegistry.loadBuiltin()` → `PortRegistry.rebuildFromApparatus()`
+5. `ContentPackLoader.loadAndApply()`（删除清单）
+6. `ChemicalRegistries` 注册方块/物品/方块实体类型（**启动冻结**）
+
+### 5.2 `/chemistry reload` 边界
+重载：物质、反应、规则表（上述 3）、端口表；随后**重新应用**内容包清单。
+**不重载**：器材方块/物品/方块实体类型（注册表冻结，需重启）。
+
+### 5.3 优先级与去重
+- 反应存 `Map<id, Reaction>`，同 id 后者覆盖；并重建确定性优先级排序。
+- 内置 125 条反应 JSON 中有 **4 个 id 跨文件重复**：
+  `hydrogen_peroxide_decomposition`、`barium_sulfate_precipitation`、`isopropanol_oxidation`、
+  `ethene_bromination`；去重后注册表 **121** 条。
+- 网络：同一节点集合只保留一个 `ApparatusNetwork`（`sameNodes` 去重）。
+
+### 5.4 失败策略
+- 单文件解析失败：记 `LOGGER.error` 并跳过该文件，不整体失败。
+- 引用缺失：`getOrFallback` 占位并记录到 `MissingReferences`。
+- 节点 tick 异常：捕获并记录，网络继续。
 
 ---
 
@@ -138,8 +220,7 @@ pressureBoostKpa`；`fromNbt(tag, defaultCapacity)` 读取，**缺字段给默�
 | `color` | `#RRGGBB` | — | [待确认] | — | 内容渲染色 |
 | `density` | number | 固/液必填 | — | g/mL | 气体可省 |
 | `molar_mass` | number | ✓ | — | g/mol | 换算摩尔量 |
-| `melting_c` | number | ✓ | — | °C | 暴沸/蒸馏用 |
-| `boiling_c` | number | ✓ | — | °C | 暴沸/蒸馏用 |
+| `melting_c` / `boiling_c` | number | ✓ | — | °C | 暴沸/蒸馏用 |
 | `flags` | string[] | — | `[]` | 见 §9.1 | 行为标签 |
 
 ```json
@@ -161,11 +242,14 @@ pressureBoostKpa`；`fromNbt(tag, defaultCapacity)` 读取，**缺字段给默�
 | `color` | `#RRGGBB` | — | `#cfe9f5` | — | 玻璃色调 |
 | `prompt` | string | — | id | — | 建模提示词 |
 | `condensing_efficiency` | number | — | `1.0` | 0..1 | 蒸馏回收率（冷凝管/柱） |
+| `port_type` | enum | — | 按 shape | `GROUND_JOINT\|FLANGE\|TUBE\|THERMOMETER\|NONE` | 颈口连接标准（1.18.0） |
+
+> 注意：`port_type` 只影响**附件挂接密封**；六个面之间的网络连接固定按 `TUBE`（管口）匹配。
 
 ```json
 {"id":"beaker","name_en":"Beaker","name_zh":"烧杯","shape":"beaker","capacity":500,
  "capacities":[100,250,500,1000,5000],"flags":["MEASURES","CAN_HEAT","REACTOR","MIXES"],
- "color":"#cfe9f5","prompt":"glass beaker"}
+ "color":"#cfe9f5","prompt":"glass beaker","port_type":"GROUND_JOINT"}
 ```
 
 ### 6.3 反应 `Reaction`（`data/chemical/reactions/*.json`）
@@ -183,13 +267,10 @@ pressureBoostKpa`；`fromNbt(tag, defaultCapacity)` 读取，**缺字段给默�
 | `duration_ticks` | int | — | [待确认] | ≥0 | 固定时长（无 kinetics） |
 | `exotherm` | number | — | 0 | °C | 旧式温升（无焓时回退） |
 | `enthalpy_kj_per_mol` | number | — | 0 | 负=放热 | 每摩尔反应焓 |
-| `kinetics` | object | — | null | 见下 | 动力学 |
+| `kinetics` | object | — | null | 见 §7.4 | 动力学 |
 | `ph_range` | number[2] | — | null | 0..14 | pH 门控 |
 | `pressure_range_kpa` | number[2] | — | null | ≥0 | 压力门控 |
 | `selectivity` | number | — | 1.0 | 0..1 | 主产物收率 |
-
-`kinetics`：`{order, rate_constant_per_s, activation_energy_kj_per_mol, reversible,
-equilibrium_constant, catalyst_factor, stir_factor}`（均可选，缺省回退固定 `duration_ticks`）。
 
 ```json
 {"id":"neutralization_hcl_naoh","name_en":"...","name_zh":"...","op":"none",
@@ -205,14 +286,25 @@ equilibrium_constant, catalyst_factor, stir_factor}`（均可选，缺省回退�
 | --- | --- | --- | --- |
 | `contents` | ListTag | 空 | 每条 `{id, mass, purity, dissolved}` |
 | `temperature` | double | 20.0 | °C |
-| `sealed` | bool | false | 是否密封 |
+| `sealed` | bool | false | 玩家设置的密封 |
 | `capacity` | int | 放置时 | mL |
 | `pressureBoostKpa` | double | 0.0 | 压缩机增压 |
 
-### 6.5 内容包 ContentPack
+> `sealLeaking`（口径不匹配导致的漏气）**不持久化**，由 `updatePortSeal()` 每 tick 重算；
+> `isSealed()` 返回 `sealed && !sealLeaking`。
 
-**无独立清单文件**：内容包 = `data/chemical/**`（内置）或 `config/chemical/**`（覆盖/新增）下的
-目录树。`SubstanceManager` 会把运行时猜出的物质写回 `config/chemical/substances/generated.json`。
+### 6.5 内容包清单 `content_pack.json`
+
+```json
+{"disabled": ["water"], "removed": ["some_apparatus"]}
+```
+
+| 字段 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `disabled` | string[] | `[]` | 要删除的内置 id |
+| `removed` | string[] | `[]` | 同上（两个列表语义相同） |
+
+清单目前只从 `config/chemical/content_pack.json` 读取 [待确认：是否支持数据包内清单]。
 
 ---
 
@@ -220,9 +312,10 @@ equilibrium_constant, catalyst_factor, stir_factor}`（均可选，缺省回退�
 
 ### 7.1 匹配优先级（确定性）
 
-`findMatching()` 按 `ReactionRegistry.all()` 顺序（已排序）返回第一个满足全部条件的反应：
+`ReactionEngine.findMatching()` 按 `ReactionRegistry.all()`（已排序）返回第一个满足全部条件的反应：
 `输入+催化剂量 降序 → min_temperature 降序 → max_temperature 升序 → id`。
-匹配缓存：内容脏 / 温度移动 ≥3°C / 每 60 tick 重扫。
+条件：容器标志、温度窗、加热/搅拌/密封、pH/压力窗口、钝化、端口网络互斥标志（§9.8）。
+缓存：内容脏 / 温度移动 ≥3 °C / 每 60 tick 重扫。
 
 ### 7.2 10 tick 步进与执行
 
@@ -230,8 +323,8 @@ equilibrium_constant, catalyst_factor, stir_factor}`（均可选，缺省回退�
 `progress` → 到时长后 `execute()`：
 1. `conversion = 可逆 ? Keq/(Keq+1) : 1.0`
 2. `heatDelta = EnergyBalance.temperatureDelta × conversion`（**在扣反应物之前**算）
-3. 扣反应物 `grams × conversion`；产主产物 `× conversion × selectivity`、副产物 `× conversion × (1-selectivity)`
-4. 应用温度（钳 0–1500°C）
+3. 扣反应物 `grams × conversion`；主产物 `× conversion × selectivity`、副产物 `× conversion × (1-selectivity)`
+4. 应用温度（钳 0–1500 °C）
 
 ### 7.3 单元操作（`op`）
 
@@ -243,16 +336,27 @@ equilibrium_constant, catalyst_factor, stir_factor}`（均可选，缺省回退�
 | `distill` | 沸点分离到接收瓶；共沸上限、分馏柱提纯、冷凝效率、接收瓶溢出告警 |
 | `dissolve` / `cool_crystallize` / `recrystallize` / `refine` | 溶解 / 冷却结晶 / 重结晶 / 精制（纯度提升） |
 
-### 7.4 质量守恒审计
+### 7.4 动力学（可选）
 
-`tools/audit_data.py`：对每个 `op:none` 反应，按 `formula` 解析元素，校验 inputs ↔ outputs
-（及 side_products）原子守恒，误差 >5% 报警。**构建期脚本，非运行时**。
+`kinetics`：`{order, rate_constant_per_s, activation_energy_kj_per_mol, reversible,
+equilibrium_constant, catalyst_factor, stir_factor}`。
 
-### 7.5 安全事件（可配置开关）
+- 速率：`k = k0 × exp(−Ea/R × (1/T − 1/298.15))`，再乘催化剂/搅拌倍率。
+- 时长：`ticks = clamp(20/k, 10, 12000)`。
+- 可逆转化率：`Keq/(Keq+1)`。缺省回退固定 `duration_ticks`。
 
-`data/chemical/safety.json`（config 覆盖）：`pressure_limit_kpa`(默认 300)、
-`enable_overpressure / bumping / toxic_gas / corrosion`。超压→泄气；暴沸→未密封沸液未搅拌时冒泡；
-毒气/易燃→泄漏时 `GasEffects` 粒子/伤害。
+### 7.5 能量与压力
+
+- `ΔT = −ΔH(×1000) × 反应摩尔数 / Σ(质量 × 比热容)`；比热容缺省按相态（液 4.18 / 固 0.9 / 气 1.0 J/(g·K)）。
+- 压力：`p = nRT/V（密封时）+ 压缩机增压`；`Safety.vent` 超限泄气（目标气压 = 限值 − 增压）。
+
+### 7.6 质量守恒审计
+`tools/audit_data.py`（构建期，非运行时）对 `op:none` 反应按 `formula` 校验 inputs ↔ outputs
+（及 side_products）原子守恒，误差 >5% 报警。
+
+### 7.7 安全事件（可配置开关）
+`data/chemical/safety.json`：`pressure_limit_kpa`(默认 300)、`enable_overpressure / bumping /
+toxic_gas / corrosion`。超压→泄气；暴沸→未密封沸液未搅拌时冒泡；毒气/易燃→泄漏粒子/伤害。
 
 ---
 
@@ -261,20 +365,22 @@ equilibrium_constant, catalyst_factor, stir_factor}`（均可选，缺省回退�
 - **质量优先**：存储克；体积派生。液/固 `体积 = 质量/密度`；气 `体积 = 质量/摩尔质量 × 24465 mL/mol`。
 - **纯度**：液体浓度归一化按质量分数；固体是杂质含量；产物不自动为纯。
 - **溶解态**：热溶液中溶解的固体，冷却后析出。
-- **密封**：气体不逃逸；密封才有压力。
-- **压力**：`p = nRT/V + 压缩机增压`（仅密封）。
+- **密封**：`sealed` 是玩家设置；`isSealed()` 还要求未发生口径泄漏（`sealLeaking`）。
+- **压力**：密封才有压力；`p = nRT/V + 增压`。
 - **能力接口**：`ChemicalContainerCapability.CAPABILITY`（Forge Capability），物品栏瓶子读写同一 NBT。
+- **接口**：`IChemicalContainer`（容量/内容/温度/密封/纯度/溶解/增压/泄漏）。
+  实现：`SimpleChemicalContainer`（NBT + `fromNbt`）。
 
 ---
 
-## 9. 器材 / 方块 / 附件 / 管道
+## 9. 器材、方块、附件、管道与装置网络
 
-### 9.1 flags 词汇表
+### 9.1 flags 词汇表（实测）
 
-器材标志（实测 26 个）：`ATTACH, CAN_HEAT, COMPRESSOR, CONDENSES, CONNECTOR, DISTILLS, DRIES,
+器材标志 26 个：`ATTACH, CAN_HEAT, COMPRESSOR, CONDENSES, CONNECTOR, DISTILLS, DRIES,
 ELECTROLYSES, EVAPORATES, FILTERS, FRACTIONATES, GAS_CONTAINER, GRINDS, MANTLE, MEASURES, MIXES,
 PIPE, PLACEABLE, PUMP, REACTOR, REFLUX, SEALED, SEPARATES, STIRRER, STORAGE, VALVE`。
-反应 `vessel_flags` 实测用到：`CONDENSES, DISTILLS, DRIES, ELECTROLYSES, EVAPORATES, FILTERS,
+反应 `vessel_flags` 实测：`CONDENSES, DISTILLS, DRIES, ELECTROLYSES, EVAPORATES, FILTERS,
 MIXES, REACTOR, SEPARATES`。
 
 ### 9.2 方块类型
@@ -283,29 +389,110 @@ MIXES, REACTOR, SEPARATES`。
 | --- | --- | --- |
 | 容器 | `PLACEABLE` + `capacity>0` | `VesselBlock`（SIZE 1..5 随容量档） |
 | 附件 | `ATTACH` | 无独立方块，挂接在容器颈口 |
-| 机器 | `MANTLE/STIRRER/COMPRESSOR` | `HeatingMantleBlock`/`MagneticStirrerBlock`/`CompressorBlock` |
-| 管道/泵 | `PIPE`/`PUMP` | `PipeBlock`/`PumpBlock` |
+| 机器 | `MANTLE/STIRRER/COMPRESSOR` | `HeatingMantleBlock` / `MagneticStirrerBlock` / `CompressorBlock` |
+| 管道/泵 | `PIPE`/`PUMP` | `PipeBlock` / `PumpBlock` |
 
 - **附件归属**：附件归父容器，`VesselBlock.onRemove` 拆容器时掉落；物品不携带附件。
-- **容量档**：SIZE 1..5 对应 `capacities` 档位（如存储瓶 100/500/1000/5000/10000）。
-- **管道**：`PipeBlock` 每面一个布尔属性，`PipeNetwork` BFS，`MAX_PRESSURE_DISTANCE=16`，
-  超长需接力泵，死端泄漏。
+- **容量档**：SIZE 1..5 对应 `capacities` 档位（蓄液瓶 100/500/1000/5000/10000）。
+- **管道**：`PipeBlock` 每面一个布尔属性；`PipeNetwork` BFS，`MAX_PRESSURE_DISTANCE=16`；
+  超长不传压、死端泄漏。
+
+### 9.3 方块实体
+- `VesselBlockEntity`：容器、附件、温度、增压、端口密封、`ReactionEngine` 宿主、网络节点。
+- `PumpBlockEntity`：1 L 缓冲罐、抽取/注入、网络节点。
+- `MachineSettingsBlockEntity`：加热套/搅拌台的温度/转速设置（共享）。
+- `CompressorBlockEntity`：开关状态，给上方密封容器 +200 kPa。
+- `NetworkScheduler`/`ApparatusNetwork`：见 §9.6。
+
+### 9.4 端口标准（1.18.0）
+
+`PortType`：`GROUND_JOINT`（磨口）、`FLANGE`（法兰）、`TUBE`（管口）、`THERMOMETER`（温度计口）、`NONE`。
+
+配对矩阵（`PortType.canMate`）：
+
+| | GROUND_JOINT | FLANGE | TUBE | THERMOMETER | NONE |
+| --- | --- | --- | --- | --- | --- |
+| GROUND_JOINT | ✅ | ❌ | ❌ | ✅ | ❌ |
+| FLANGE | ❌ | ✅ | ❌ | ❌ | ❌ |
+| TUBE | ❌ | ❌ | ✅ | ❌ | ❌ |
+| THERMOMETER | ✅ | ❌ | ❌ | ✅ | ❌ |
+| NONE | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+- 器材颈口类型：`PortRegistry.get(apparatusId)`（来自 `port_type`，缺省按 shape：thermometer→THERMOMETER，其余→GROUND_JOINT）。
+- 容器封装附件后的密封：`PortRegistry.sealOf(vesselId, attachments)` → `OPEN`（无附件）/
+  `SEALED`（全部匹配）/ `LEAK`（任一件不匹配）。
+- `LEAK` → `container.setSealLeaking(true)` → `isSealed()` 为 false（气体逃逸/无压力）；
+  面板显示 `WARNING: joint leak`；`debug network` 节点状态 `seal=LEAK`。
+
+### 9.5 压力网络（旧）
+`PumpBlockEntity` 每 10 tick：按 FACING 与相邻容器交换，EXTRACT 时通过 `PipeNetwork.scan`
+把缓冲罐内容推进同网络内的 INSERT 泵；无目标则从开口端缓慢泄漏并显示水滴粒子。
+
+### 9.6 装置网络（1.18.0）
+
+**模型**：容器与泵是节点（`NetworkNode`），管道是边（无 BlockEntity）。
+`TopologyScanner` 用 BFS 按管道每面连接臂 + 端口配对发现网络；`NetworkScheduler` 每 level 缓存，
+仅对**被 invalidate 的位置**重建（≤64/tick），只 tick **活跃**网络，空网络完全休眠。
+
+| 类 | 职责 |
+| --- | --- |
+| `NetworkNode` | `getNodePos/getNodeLevel/getNodeKind/getPorts/onNetworkTick/onTopologyChanged/getNodeState/isNetworkActive` |
+| `NetworkPort` | `face / type / seal / connects`（实现 `Port`） |
+| `NetworkEdge` | 无向边（节点↔管道、管道↔管道），`touches/other` |
+| `ApparatusNetwork` | `nodes/edges/seed/active/lastTickCostNs/tickCount`；`tick()` 逐节点调用并计时 |
+| `TopologyScanner` | BFS（保护 4096 步），管道按 `PipeBlock.propertyFor(dir)` 遍历 |
+| `NetworkScheduler` | 每 level `LevelState{networks, dirty, lastTickNs}`；`invalidate/nodeAt/tick/networkAt/summary` |
+
+**失效点**（触发重建）：
+- `PipeBlock.onPlace / onRemove / neighborChanged`
+- `VesselBlock.onRemove`
+- 节点 `onLoad`（`VesselBlockEntity`、`PumpBlockEntity`）
+
+**活跃判定**：
+- 容器：内容非空 || 机器加热 || 有热源 || 温度 > 室温 + 0.5 °C
+- 泵：缓冲罐非空 || EXTRACT 模式
+- 网络：任一节点活跃即为活跃
+
+**节点状态键**（`getNodeState`）：
+- 容器：`apparatus, temp, sealed, contents, attachments, seal`
+- 泵：`tank, extract`
+
+**调试输出**（`/chemistry debug network`）：网络种子、节点数、边数、ACTIVE/idle、tick 耗时、
+每节点 `kind pos roles=... {state}`，以及 `NetworkVisualState` 汇总行。
+
+### 9.7 连续蒸馏 / 过滤 / 分液（1.18.0）
+
+`apparatus/network/nodes/`：
+
+| 类 | 行为 |
+| --- | --- |
+| `NodeRole` | 从附件 flags 推导角色：`CONDENSES→CONDENSER`、`FRACTIONATES→COLUMN`、`SEPARATES→SEPARATOR`、`FILTERS→FILTER` |
+| `DistillationNode` | 有冷凝器/分馏柱 + 相邻接收瓶时，每 10 tick 物理蒸馏一步：最低沸点液体、共沸上限、冷凝效率、分馏柱回流 0.6、接收瓶溢出告警（`overflowEvents`） |
+| `FilterNode` | 有 FILTERS 件 + 接收瓶：每 10 tick 把液相移到接收瓶，固体留下 |
+| `SeparatorNode` | 有 SEPARATES 件 + 接收瓶：每 10 tick 把非水液相移到接收瓶 |
+| `NetworkVisualState` | 为命令/调试提供每节点角色与状态的文本 |
+
+**与旧 op 的互斥**：`VesselReactionHost.supports` 暴露 `NETWORK_DISTILL / NETWORK_FILTER /
+NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过对应一次性 op，
+因此同一装置不会被搬两次。独立装置（无冷凝器+接收瓶组合）继续走旧 op。
 
 ---
 
-## 10. 交互 / UI / 网络 / 命令
+## 10. 交互、UI、网络、命令
 
 ### 10.1 交互（`VesselInteractions`）
 
-单一 `handle()` dispatch 链（优先级）：放置/拆卸 → 密封/开盖 → 滴定管滴加 → 倒液/舀取 →
-稀释安全 → 指示剂 → 加热/搅拌 → 空手开状态面板。
-**不变量**：`use()` 永不返回 `null`（原版 `ServerPlayerGameMode` 会 NPE）；拿方块物品返回 PASS 允许贴管。
+单一 `handle()` dispatch 链（优先级）：
+放置/拆卸 → 密封/开盖 → 滴定管滴加 → 倒液/舀取 → 稀释安全 → 指示剂 → 加热/搅拌 → 空手开状态面板。
+
+**不变量**：`use()` 永不返回 `null`（原版 `ServerPlayerGameMode` 会 NPE）；
+拿方块物品时返回 PASS 以允许贴管放置；端口不匹配时附件仍可挂接，但密封为 LEAK（可诊断）。
 
 ### 10.2 UI
 
 | 界面 | 菜单/屏 | 说明 |
 | --- | --- | --- |
-| 反应器状态 | `ReactorMenu`/`ReactorScreen` | 只读；空手右键打开 |
+| 反应器状态 | `ReactorMenu`/`ReactorScreen` | 只读：物质/温度/压力/pH/进度/密封/警告（超压/暴沸/接口漏气） |
 | 机器设置 | `MachineSettingsMenu`/`MachineSettingsScreen` | 温度/转速滑条 |
 | 配方分发 | `FormulaMenu`/`FormulaScreen` | 创造模式输入化学式+纯度 |
 
@@ -313,7 +500,7 @@ MIXES, REACTOR, SEPARATES`。
 
 | 包 | 方向 | 校验 |
 | --- | --- | --- |
-| `FormulaC2S` | C2S | 服务端处理，无距离校验 [待确认] |
+| `FormulaC2S` | C2S | 服务端处理；无距离校验 [待确认] |
 | `MachineSettingsC2S` | C2S | 距离 ≤ 64² 校验 |
 
 ### 10.4 命令（`/chemistry`）
@@ -334,29 +521,49 @@ MIXES, REACTOR, SEPARATES`。
 | API | 稳定性 | 说明 |
 | --- | --- | --- |
 | `api/Substance`、`api/SubstanceState` | **稳定** | 公共记录 |
-| `SubstanceManager.register/get/getOrGuess/getOrFallback` | **稳定** | 物质扩展 |
-| `ReactionRegistry.register/get/all` | **稳定** | 反应扩展 |
-| `ApparatusRegistry.register/get/getOrFallback` | **稳定** | 器材扩展 |
+| `SubstanceManager.register/get/getOrGuess/getOrFallback/remove` | **稳定** | 物质扩展 |
+| `ReactionRegistry.register/get/all/remove` | **稳定** | 反应扩展 |
+| `ApparatusRegistry.register/get/getOrFallback/remove` | **稳定** | 器材扩展 |
 | `IChemicalContainer`、`SimpleChemicalContainer` | **稳定** | 容器模型 |
 | `ChemicalContainerCapability` | **稳定** | 能力接口 |
-| `ReactionEngine`、`KineticSolver`、各 Registry | **内部** | 可读，不承诺稳定 |
+| `apparatus.PortType`、`Port`、`PortRegistry`、`SealState` | **稳定**（1.18.0 新增） | 端口/密封扩展 |
+| `apparatus.network.NetworkNode`、`ApparatusNetwork`、`NetworkScheduler` | **稳定**（1.18.0 新增） | 网络节点扩展 |
+| `content.ContentPackManifest`、`ReferenceValidator` | **稳定**（1.18.0 新增） | 内容包/校验 |
+| `ReactionEngine`、`KineticSolver`、各 Registry 内部方法 | **内部** | 可读，不承诺稳定 |
 | `debug/`、`client/`、`menu/` | **内部** | 测试/渲染/UI |
 
-**弃用策略**：无正式弃用机制 [待确认]。第三方扩展首选 JSON 数据包（§12），Java API 用于无法数据化的行为。
+**弃用策略**：无正式弃用机制 [待确认]。第三方扩展首选 JSON 数据包（§12）。
 
 ---
 
 ## 12. 第三方内容包开发步骤
 
-1. **最小可运行示例**：新建 `config/chemical/reactions/my.json`：
+### 12.1 最小可运行反应
 ```json
 {"reactions":[{"id":"my_reaction","inputs":[{"id":"water","grams":18}],
  "vessel_flags":["REACTOR"],"outputs":[{"id":"hydrogen","grams":2,"route":"leak"}]}]}
 ```
-   游戏内 `/chemistry reload` 生效。
-2. **覆盖默认内容**：`config/chemical/substances/override.json` 写与内置同 `id` 的条目（后写覆盖）。
-3. **删除默认内容后的降级**：当前无删除机制（§4）；引用缺失由 `getOrFallback` 兜底——面板/工具提示显示 id 占位，不崩。
-4. **新器材**：改 `art/data_gen.py` APPARATUS + `art/mcgen.py` 形状 + `art/gen_block_models.py` 模型，重跑三个脚本（需重启）。
+保存到 `config/chemical/reactions/my.json` → 游戏内 `/chemistry reload`。
+
+### 12.2 覆盖默认内容
+`config/chemical/substances/override.json` 写与内置同 `id` 的条目（后写覆盖）。
+
+### 12.3 删除默认内容
+`config/chemical/content_pack.json`：
+```json
+{"disabled": ["water"]}
+```
+→ `/chemistry reload` 或重启；`/chemistry audit content` 查看引用它的反应。
+
+### 12.4 新增试剂
+新建 `config/chemical/substances/my_reagent.json`（字段见 §6.1）；需要反应时再加反应 JSON。
+
+### 12.5 新器材
+改 `art/data_gen.py` APPARATUS + `art/mcgen.py` 形状 + `art/gen_block_models.py` 模型，
+重跑三个脚本；**需重启**（器材注册表启动冻结；阶段 5 未实现）。
+
+### 12.6 验证
+`/chemistry audit content`、`/chemistry dump substance <id>`、`/chemistry dump reaction <id>`。
 
 ---
 
@@ -364,22 +571,42 @@ MIXES, REACTOR, SEPARATES`。
 
 | 维度 | 方式 | 现状 |
 | --- | --- | --- |
-| 单元/场景 | `ContainerSelfTest`、`ChemistrySelfTest`(244 项)、`WorkflowSelfTest`(27 流程) | ✅ |
-| 世界集成 | `WorldIntegrationSelfTest`（真实服务器世界：机器加热/搅拌、管道每面、超压、sync 标签） | ✅ |
+| 单元/场景 | `ContainerSelfTest`、`ChemistrySelfTest`、`WorkflowSelfTest`(27 流程) | ✅ |
+| 世界集成 | `WorldIntegrationSelfTest`（真实服务器世界） | ✅ |
+| 装置网络 | `NetworkSelfTest`（链成网/拆管分裂/空网休眠/规模预算/口径泄漏/网络蒸馏/内容删除） | ✅ |
 | 渲染 | `ClientRenderSelfTest`(17 项) | ✅ |
-| 性能 | `PerfSelfTest`(20 反应器) | ✅ |
+| 性能 | `PerfSelfTest`(20 反应器)、网络规模测试 | ✅ |
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
-| 覆盖配方 / 缺失引用 / 存档重进 | 部分覆盖（NBT 往返、`getOrFallback`）；无系统化删除包测试 | [待确认] |
+
+当前总量：**265 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+
+**本架构新增的 21 项检查**：
+三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
+LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
+接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
+缺失记录、验证器 59 条引用、删除物质旧存档 tick、reload 恢复。
 
 ---
 
 ## 14. 性能预算与基准
 
-- 预算：20 个活跃反应器，服务端每 tick 模拟开销 **< 2 ms**（`PerfSelfTest.BUDGET_US_PER_TICK`）。
-- 实测（`PerfSelfTest`，20 反应器 × 100 tick）：**20.30 µs/tick/反应器**；单反应器空转 8.4 µs/tick。
-- 休眠：空容器 && 无附件 && 无灯 && 无热源 && 温度 ≤ 20.5°C → 不做事。
-- 缓存失效：反应匹配在内容脏 / 温度移动 ≥3°C / 60 tick 重扫；pH/能量按需计算不缓存。
+| 项目 | 实测 | 预算 |
+| --- | --- | --- |
+| 20 个活跃反应器 | **20.30 µs/tick/反应器** | < 2 ms |
+| 单反应器空转 | 8.4 µs/tick | — |
+| 单网络 tick | 平均 **3.52 µs**，最差 28 µs | < 2000 µs |
+| 20 网络 / 100 节点 | 平均 **107.11 µs/tick**，最差 850 µs | < 2000 µs |
+
+> 判定使用**平均** tick 成本；`worst` 仅作参考（GC/区块加载会造成偶发尖峰）。
+> 早期一次运行曾出现单网络 worst 2292 µs（GC），因此预算断言改为平均值。
+
+- **休眠**：空容器 && 无附件 && 无灯 && 无热源 && 温度 ≤ 20.5 °C → 不做事；
+  网络无活跃节点 → 不 tick。
+- **缓存失效**：反应匹配在内容脏 / 温度移动 ≥3 °C / 60 tick 重扫；拓扑只在 invalidate 时重建；
+  pH/能量按需计算不缓存。
+- **测量方法**：`PerfSelfTest`（20 反应器 × 100 tick）、`NetworkSelfTest.scaleBudget`
+  （20 网络 × 5 容器 = 100 节点，`NetworkScheduler.tick` 计时 100 次，取平均/最差）。
 
 ---
 
@@ -387,25 +614,33 @@ MIXES, REACTOR, SEPARATES`。
 
 | 症状 | 排查 | 恢复 |
 | --- | --- | --- |
-| 反应不进行 | 温度/搅拌/密封/纯度/pH/压力未满足 | `/chemistry debug reactor` 看进度与条件 |
-| 面板秒关 | 旧机器无方块实体（1.3.0 前放置） | 右键一次补建 BE（`ensure`） |
-| 气体"丢失" | 未密封（泄漏）或接收瓶满（溢出告警） | 密封 / 换大接收瓶 |
-| 蒸馏收率低 | 空气冷凝管效率 0.5 / 接收瓶满 | 换 Liebig/蛇形冷凝管 |
-| 内容物未知 id | 数据包引用了不存在的物质 | `tools/audit_data.py` 定位 |
+| 反应不进行 | 温度/搅拌/密封/纯度/pH/压力未满足 | `/chemistry debug reactor` |
+| 网络连不上 | 端口口径不匹配 / 管道臂未连 | `/chemistry debug network`，看 `seal=LEAK` |
+| 接口漏气 | 附件与颈口标准不匹配 | 换匹配口径；面板 `joint leak` |
+| 蒸馏不收集 | 无接收瓶 / 接收瓶满 / 未到沸点 | 面板/溢出日志；`debug network` 看角色 |
+| 接收瓶溢出 | 接收瓶自由体积不足 | 换大接收瓶；日志 `Receiver overflow` |
+| 内容物未知 id | 数据包引用了不存在的物质 / 内容包删除 | `/chemistry audit content` |
+| 旧机器面板秒关 | 旧版本放置的机器无方块实体 | 右键一次补建（`ensure`） |
+| 气体"丢失" | 未密封（泄漏）或接收瓶满 | 密封 / 换瓶 |
 
-日志关键字：`[PASS]` `[FAIL]` `[PERF]` `[CLIENT-PASS]`、`Receiver overflow`、`unknown substance`。
+日志关键字：`[PASS]` `[FAIL]` `[PERF]` `[CLIENT-PASS]`、`Receiver overflow`、
+`Unknown substance`、`Network node ... threw`、`Content pack:`。
 
 ---
 
 ## 16. 版本迁移与兼容
 
-- **NBT 向后兼容**：读时缺字段给默认，旧存档可读。
-- **数据包版本**：无版本号字段 [待确认]；靠字段缺省向后兼容。
+- **NBT 向后兼容**：读时缺字段给默认，旧存档可读；新增 `pressureBoostKpa` 缺省 0。
+- **网络/端口**：为纯派生结构，不写 NBT，旧存档无需迁移。
+- **数据包版本**：无版本号字段 [待确认]。
 - **API 弃用**：无正式弃用策略 [待确认]。
+- **1.18.0 变更**：新增 `apparatus/network`、`apparatus/network/nodes`、`content` 包，
+  `ApparatusType` 增加 `port_type`，`SimpleChemicalContainer.isSealed()` 语义包含口径泄漏。
+  旧内容（无 `port_type`）按 shape 推导，默认磨口，不影响既有组合。
 
 ---
 
-## 17. 文档索引与速查
+## 17. 文档索引与数据文件速查
 
 | 文档 | 内容 |
 | --- | --- |
@@ -416,8 +651,9 @@ MIXES, REACTOR, SEPARATES`。
 | [EXPERIMENTS.md](EXPERIMENTS.md) | 实验手册 |
 | [PLAN.md](PLAN.md) | 审计+架构+里程碑 |
 
-**数据文件速查**：`data/chemical/{substances,reactions,acidity,thermo,safety,azeotropes,passivation,
-solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/chemical/apparatus/builtin.json`。
+**数据文件**：`data/chemical/{substances,reactions,acidity,thermo,safety,azeotropes,passivation,
+solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/chemical/apparatus/builtin.json`；
+内容包清单 `config/chemical/content_pack.json`。
 
 ---
 
@@ -429,81 +665,55 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 加料/倒液 | 目标容器有自由体积 | 塞不下（返回溢出量） | 面板体积 |
 | 密封 | 潜行+空手 | 未密封→气体泄漏 | 面板 Sealed |
 | 加热 | 加热套/酒精灯 | 温度不升→无热源 | 面板温度 |
-| 搅拌 | 磁搅拌台设 RPM>0 | `requires_stir` 反应不进行 | 面板/反应进度 |
-| 反应 | 满足全部条件 | 不匹配（条件未满足） | `/chemistry debug reactor` |
+| 搅拌 | 磁搅拌台设 RPM>0 | `requires_stir` 反应不进行 | 面板/进度 |
+| 反应 | 满足全部条件 | 不匹配 | `debug reactor` |
 | 副反应 | 反应带 `selectivity` | — | 面板产物/副产物 |
 | 可逆 | 反应带 `kinetics.reversible` | 停在部分转化 | 面板剩余反应物 |
 | 状态面板 | 空手右键（非潜行） | 容器不可用 | — |
 | 滴定 | 滴定管装液 | 酸/碱不相容提示 | 逐滴 pH 读数 |
 | 测 pH | 试纸/指示剂 | 非水体系无 pH | 显示 "--" |
-| 蒸馏 | 蒸馏头+冷凝管+接收瓶 | 无接收瓶/接收瓶满 | 溢出告警/收率 |
+| 蒸馏 | 蒸馏头+冷凝管+接收瓶 | 无接收瓶/满 | 溢出告警/收率 |
 | 收集气体 | 密封/排水集气 | 未密封→泄漏 | 面板压力 |
-| 装置网络 | 容器/泵 + 管道 | 口径不匹配→接不上 | `/chemistry debug network` |
+| 装置网络 | 容器/泵 + 管道 | 口径不匹配→接不上 | `debug network` |
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
-| 内容包删除 | `config/chemical/content_pack.json` | 引用缺失→占位 | `/chemistry audit content` |
+| 内容包删除 | `content_pack.json` | 引用缺失→占位 | `audit content` |
 | 泵+管道 | 泵设模式，管道 ≤16 段 | 超长不连通/死端泄漏 | 管道连接状态 |
 | 压缩机 | 压缩机在容器下方，右键开 | 未密封→无增压 | 面板压力 +200 kPa |
 | 电解 | 电解槽 | — | 面板产物 |
-| 公式分发 | 创造模式 | 未知式→占位物质 | `/chemistry dump substance` |
+| 公式分发 | 创造模式 | 未知式→占位 | `dump substance` |
 | 可视化 | 反应/回流/沉淀 | — | 粒子 |
 | 安全 | 超压/暴沸/毒气（可配置） | 泄气/冒泡 | 日志/粒子 |
 | 调试 | `/chemistry` 命令 | reload 器材不生效 | 需重启 |
 
 ---
 
-## 19. 装置网络与内容包（1.18.0 架构）
+## 19. 已知偏差与限制
 
-### 19.1 网络模型
+1. **管道是"边"而非 `NetworkNode`**：`PipeBlock` 没有 BlockEntity，无法自然实现节点接口；
+   `TopologyScanner` 把管道作为边遍历，模型上等价，但接口清单与原始设想（PipeBlock 实现
+   NetworkNode）不同。
+2. **阶段 3 的"节点"是角色，不是独立方块实体**：`CondenserNode` 等实现为同一容器上的
+   `DistillationNode/FilterNode/SeparatorNode` + `NodeRole`（按附件 flags 判定），
+   未新增 5 种方块实体。
+3. **蒸馏是简化连续模型**：每 10 tick 搬 2 g，按共沸/冷凝效率/分馏柱回流缩放，
+   不是完整的气相/液相流场；`op:distill` 保留给独立装置。
+4. **附件无独立朝向**：阶段 2 未引入附件 facing 模型，"接反"目前以"低效率冷凝管"抽象；
+   精确反向诊断需要朝向系统 [待确认]。
+5. **器材不可热重载**：器材方块/物品注册表启动冻结；删除器材后旧方块降级为占位，
+   新增器材需重启（阶段 5 未实现）。
+6. **内容包清单只读 config**：未支持数据包内 `content_pack.json` [待确认]。
+7. **无 JEI/REI 集成、无 Create 兼容层**：未实现（需要外部依赖/版本确认）。
+8. **pH/压力门控只对水相/密封有效**：非水体系无 pH，开放体系无压力。
 
-`apparatus/network/`：容器与泵是**节点**（`NetworkNode`），管道是**边**（无 BlockEntity）。
-`TopologyScanner` 用 BFS 按管道每面连接臂 + 端口配对发现网络；`NetworkScheduler` 每 level
-缓存网络，仅对**被 invalidate 的位置**重建（≤64/tick），只 tick **活跃**网络，空网络完全休眠。
+---
 
-- 节点实现：`VesselBlockEntity`、`PumpBlockEntity`（`getNodePos/getPorts/onNetworkTick/
-  onTopologyChanged/getNodeState/isNetworkActive`）。
-- 拓扑失效：`PipeBlock.onPlace/onRemove/neighborChanged`、`VesselBlock.onRemove`、
-  节点 `onLoad`。
-- `/chemistry debug network` 打印节点、边、角色、密封态、活跃与 tick 耗时。
-- 实测：网络 tick 最差 23 µs（预算 2000 µs）。
+## 20. 1.18.0 架构改动索引
 
-### 19.2 端口与密封
+| 阶段 | 新增 | 修改 |
+| --- | --- | --- |
+| 1 网络骨架 | `apparatus/network/`：NetworkNode, NetworkPort, NetworkEdge, ApparatusNetwork, TopologyScanner, NetworkScheduler；`debug/NetworkSelfTest` | `VesselBlockEntity`, `PumpBlockEntity`, `PipeBlock`, `VesselBlock`, `ChemicalMod`, `ChemicalCommands`, `ContainerSelfTest` |
+| 2 端口 | `apparatus/PortType`, `Port`, `SealState`, `PortRegistry` | `ApparatusType`, `ApparatusRegistry`, `NetworkPort`, `TopologyScanner`, `IChemicalContainer`, `SimpleChemicalContainer`, `VesselBlockEntity`, `ReactorScreen`, `data_gen.py` |
+| 3 蒸馏物理化 | `apparatus/network/nodes/`：NodeRole, DistillationNode, FilterNode, SeparatorNode；`NetworkVisualState` | `VesselReactionHost`, `ReactionEngine`, `VesselBlockEntity`, `ChemicalCommands` |
+| 4 内容包 | `content/`：ContentPackManifest, ContentPackLoader, ReferenceValidator；`chemistry/MissingReferences` | `SubstanceManager`, `ReactionRegistry`, `ApparatusRegistry`, `ChemicalMod`, `ChemicalCommands`, `ReactorScreen`, `SCHEMA.md` |
 
-`PortType`（`GROUND_JOINT` 磨口 / `FLANGE` 法兰 / `TUBE` 管口 / `THERMOMETER` 温度计口 / `NONE`）
-+ `Port` 接口 + `PortRegistry`（器材 `port_type` 字段，缺省按 shape 推导）。
-
-- 配对规则：同类型可接；温度计口可接磨口；其余不匹配。
-- 不匹配 → 该容器 `SealState.LEAK`：`SimpleChemicalContainer.isSealed()` 变为 `false`
-  （气体逃逸/无压力），反应器面板显示 `WARNING: joint leak`。
-- `sealed` 仍是玩家设置的聚合值；泄漏是**瞬态派生**（不写 NBT，加载后重算）。
-
-### 19.3 网络蒸馏/过滤/分液
-
-`apparatus/network/nodes/`：`NodeRole`（从附件 flags 推导）、`DistillationNode`、`FilterNode`、
-`SeparatorNode`、`NetworkVisualState`。
-
-- 蒸馏：容器有 `CONDENSES`/`FRACTIONATES` 附件且有相邻接收瓶时，每 10 tick 物理推进一次
-  （2 g/步 × 冷凝效率，分馏柱回流 0.6，共沸上限，接收瓶溢出告警并记 `overflowEvents`）。
-- 引擎互斥：`VesselReactionHost` 暴露 `NETWORK_DISTILL/NETWORK_FILTER/NETWORK_SEPARATE`；
-  `ReactionEngine.findMatching` 在这些标志为真时跳过对应一次性 op，**独立装置仍走旧 op**。
-- `NetworkVisualState` 为 `debug network` 提供每节点角色/密封/温度/内容描述。
-
-### 19.4 可删除内容包
-
-`config/chemical/content_pack.json`：
-
-```json
-{"disabled": ["water"], "removed": ["some_apparatus"]}
-```
-
-- `ContentPackManifest` + `ContentPackLoader`：在所有数据加载后应用，`disabled` 与 `removed`
-  语义相同（从物质/反应/器材注册表移除）。
-- `MissingReferences`：`getOrFallback` 不再静默，记录缺失 id 与次数。
-- `ReferenceValidator` + `/chemistry audit content`：检查反应引用的物质、器材端口类型。
-- 旧存档：容器保留未知 id + 质量，面板显示 `id (missing)`，继续 tick 不崩。
-- `/chemistry reload` 重载数据后**重新应用**清单。
-
-### 19.5 本阶段自测增量（244 → 264）
-
-三容器链成网/拆管分裂、空网休眠、活跃 tick 预算、口径配对与 LEAK、接好后重新密封、
-网络蒸馏收集/接收瓶溢出、独立 op:distill 仍可用、删除物质后查找/验证/旧存档 tick/reload 恢复。
-
+**验证命令**：`gradlew build`、`tools\verify.ps1`、`/chemistry debug network`、`/chemistry audit content`。

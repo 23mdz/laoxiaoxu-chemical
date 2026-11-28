@@ -3,6 +3,17 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.18.1 (network scale budget + expanded docs)
+
+- New self-test for the network performance budget: 20 independent networks / 100 active nodes,
+  measured avg 84.01 us/tick, worst 882 us (budget 2000 us) - the "20 networks / 100 nodes" target
+  is now checked on every build
+- IMPLEMENTATION.md rewritten and expanded to 20 sections: constants table, per-schema field tables
+  (Substance/Apparatus with port_type/Reaction/Vessel/content_pack), detailed apparatus-network
+  reference (node/port/edge/API, BFS, scheduler limits, invalidation points, port mating matrix),
+  continuous distillation/limits, API stability, test matrix, troubleshooting, known deviations
+- 265 checks + 27 walkthroughs
+
 ## 1.18.0 (apparatus networks + content deletion)
 
 Architecture overhaul in four stages.

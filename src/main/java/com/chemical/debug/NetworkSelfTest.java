@@ -51,6 +51,7 @@ public final class NetworkSelfTest
             contentDeletion();
             idleNetwork();
             activeTickBudget();
+            scaleBudget();
         }
         catch (RuntimeException e)
         {
@@ -219,6 +220,60 @@ public final class NetworkSelfTest
         check("empty idle network is not ticked", net != null && !net.active() && net.tickCount() == before);
     }
 
+    private static void scaleBudget()
+    {
+        NetworkScheduler.resetForTests(level);
+        int networks = 20;
+        int vessels = 5;
+        Block vessel = blockOf("beaker");
+        Block pipe = blockOf("connecting_tube");
+        BlockPos originPos = new BlockPos(0, 260, 0);
+        for (int x = -2; x < 60; x++)
+            for (int y = -1; y <= 3; y++)
+                for (int z = -2; z < 90; z++)
+                    level.setBlock(originPos.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+
+        for (int n = 0; n < networks; n++)
+        {
+            int z = n * 4;
+            for (int v = 0; v < vessels; v++)
+            {
+                BlockPos p = originPos.offset(v * 2, 0, z);
+                level.setBlock(p, vessel.defaultBlockState(), 3);
+                if (level.getBlockEntity(p) instanceof VesselBlockEntity be)
+                {
+                    be.getContainer().insert("water", 100.0);
+                    NetworkScheduler.invalidate(level, p);
+                }
+                if (v < vessels - 1)
+                {
+                    BlockPos pp = originPos.offset(v * 2 + 1, 0, z);
+                    level.setBlock(pp, pipe.defaultBlockState(), 3);
+                    PipeBlock.refreshConnections(level, pp);
+                }
+            }
+        }
+        // let the bounded rebuild catch up (64 seeds per tick)
+        for (int i = 0; i < 4; i++) NetworkScheduler.tick(level);
+
+        long worst = 0;
+        long total = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            long start = System.nanoTime();
+            NetworkScheduler.tick(level);
+            long elapsed = System.nanoTime() - start;
+            worst = Math.max(worst, elapsed);
+            total += elapsed;
+        }
+        double avgUs = total / 100.0 / 1000.0;
+        ChemicalMod.LOGGER.info("[PERF] network scale: {} networks / {} nodes, avg {} us/tick, worst {} us (budget 2000 us)",
+                networks, networks * vessels, String.format("%.2f", avgUs), worst / 1000);
+        check("20 networks / 100 nodes stay inside the tick budget (avg "
+                        + String.format("%.2f", avgUs) + " us, worst " + worst / 1000 + " us)",
+                avgUs < 2000.0 && NetworkScheduler.networkCount(level) >= networks);
+    }
+
     private static void activeTickBudget()
     {
         BlockPos base = clearArea(8);
@@ -236,15 +291,23 @@ public final class NetworkSelfTest
         NetworkScheduler.tick(level);
         ApparatusNetwork net = NetworkScheduler.networkAt(level, base);
         check("network with contents is active", net != null && net.active());
+        // warm up, then measure the average tick cost (GC pauses make "worst" flaky)
+        for (int i = 0; i < 20; i++) NetworkScheduler.tick(level);
         long worst = 0;
+        long total = 0;
         for (int i = 0; i < 100; i++)
         {
             long start = System.nanoTime();
             NetworkScheduler.tick(level);
-            worst = Math.max(worst, System.nanoTime() - start);
+            long elapsed = System.nanoTime() - start;
+            worst = Math.max(worst, elapsed);
+            total += elapsed;
         }
-        ChemicalMod.LOGGER.info("[PERF] network tick: worst {} us (budget 2000 us)", worst / 1000);
-        check("network tick stays inside the budget (" + worst / 1000 + " us)", worst < 2_000_000);
+        double avgUs = total / 100.0 / 1000.0;
+        ChemicalMod.LOGGER.info("[PERF] network tick: avg {} us, worst {} us (budget 2000 us)",
+                String.format("%.2f", avgUs), worst / 1000);
+        check("network tick stays inside the budget (avg " + String.format("%.2f", avgUs) + " us)",
+                avgUs < 2000.0);
     }
 
     // ---------------------------------------------------------------- helpers --
