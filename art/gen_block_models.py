@@ -197,19 +197,22 @@ def machine_block(bid: str, top_texture: str) -> None:
 
 
 def pipe_model(aid: str) -> None:
-    """Multipart copper pipe: core + a stub per connected face (brass collars)."""
+    """Multipart copper pipe: thin core + small brass collars only at connections."""
     tex = {"particle": COPPER, "copper": COPPER, "brass": BRASS}
+    # 3 px tube (6.5..9.5) instead of the previous 4 px slab
     core = {"parent": "block/block", "textures": tex,
-            "elements": [cube_element(6, 6, 6, 10, 10, 10, "copper")]}
+            "elements": [cube_element(6.5, 6.5, 6.5, 9.5, 9.5, 9.5, "copper")]}
     write_json(RES / "models" / "block" / "pipe_core.json", core)
 
+    # a 5 px collar that protrudes only 1 px, so joints read as couplings rather
+    # than big blocks; the thin copper tube ends at the block boundary
     stubs = {
-        "north": [cube_element(6, 6, 0, 10, 10, 6, "copper"), cube_element(4, 4, 0, 12, 12, 2, "brass")],
-        "south": [cube_element(6, 6, 10, 10, 10, 16, "copper"), cube_element(4, 4, 14, 12, 12, 16, "brass")],
-        "west": [cube_element(0, 6, 6, 6, 10, 10, "copper"), cube_element(0, 4, 4, 2, 12, 12, "brass")],
-        "east": [cube_element(10, 6, 6, 16, 10, 10, "copper"), cube_element(14, 4, 4, 16, 12, 12, "brass")],
-        "down": [cube_element(6, 0, 6, 10, 6, 10, "copper"), cube_element(4, 0, 4, 12, 2, 12, "brass")],
-        "up": [cube_element(6, 10, 6, 10, 16, 10, "copper"), cube_element(4, 14, 4, 12, 16, 12, "brass")],
+        "north": [cube_element(6.5, 6.5, 0, 9.5, 9.5, 6.5, "copper"), cube_element(5.5, 5.5, 0, 10.5, 10.5, 1, "brass")],
+        "south": [cube_element(6.5, 6.5, 9.5, 9.5, 9.5, 16, "copper"), cube_element(5.5, 5.5, 15, 10.5, 10.5, 16, "brass")],
+        "west": [cube_element(0, 6.5, 6.5, 6.5, 9.5, 9.5, "copper"), cube_element(0, 5.5, 5.5, 1, 10.5, 10.5, "brass")],
+        "east": [cube_element(9.5, 6.5, 6.5, 16, 9.5, 9.5, "copper"), cube_element(15, 5.5, 5.5, 16, 10.5, 10.5, "brass")],
+        "down": [cube_element(6.5, 0, 6.5, 9.5, 6.5, 9.5, "copper"), cube_element(5.5, 0, 5.5, 10.5, 1, 10.5, "brass")],
+        "up": [cube_element(6.5, 9.5, 6.5, 9.5, 16, 9.5, "copper"), cube_element(5.5, 15, 5.5, 10.5, 16, 10.5, "brass")],
     }
     for name, elements in stubs.items():
         write_json(RES / "models" / "block" / f"pipe_stub_{name}.json",
@@ -221,7 +224,7 @@ def pipe_model(aid: str) -> None:
     write_json(RES / "blockstates" / f"{aid}.json", {"multipart": multipart})
 
     # item form shows a full cross so it reads as a pipe in the inventory
-    full = [cube_element(6, 6, 6, 10, 10, 10, "copper")] + [e for es in stubs.values() for e in es]
+    full = [cube_element(6.5, 6.5, 6.5, 9.5, 9.5, 9.5, "copper")] + [e for es in stubs.values() for e in es]
     write_json(RES / "models" / "item" / f"{aid}.json",
                {"parent": "block/block", "textures": tex, "elements": full})
 

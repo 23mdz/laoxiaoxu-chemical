@@ -3,6 +3,13 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
   data schema in 05, testing in 07, extending in 08
 
+## 1.31.1 (slimmer pipes)
+
+- Pipe models regenerated: the copper tube is now 3 px instead of 4 px, and the brass collar at a
+  connection is 5 px wide and protrudes only 1 px (previously 8 px wide, 2 px deep). Unconnected faces
+  have no collar at all, so only actual joints show a coupling. The item form uses the same thin cross.
+- No blockstate/gameplay change.
+
 ## 1.31.0 (cooling loop: any-face connections, through-flow jacket, pump filling)
 
 - **Pipes now connect to the cooling jacket** (and the jacket/pipes/vessels know each other): the pipe
