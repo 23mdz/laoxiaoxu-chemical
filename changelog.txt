@@ -3,6 +3,18 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.23.0 (solver depth: concentration, catalyst loss, heat conduction, stage 5a)
+
+- `kinetics.orders` (map substance -> exponent) makes the rate concentration dependent:
+  `rate = k(T) * prod(concentration_i ^ order_i)` (mol/L). Reactions without `orders` keep the old
+  behaviour, so all existing content is unchanged.
+- `kinetics.catalyst_loss` (0..1) consumes that fraction of each catalyst per execution, making
+  deactivation observable; default 0 keeps legacy behaviour.
+- Adjacent vessels now conduct heat toward the heat-capacity weighted mean temperature (every 5
+  ticks, symmetric, energy conserving, one pair handled once). Ambient cooling still applies.
+- 4 new checks (295): dilute vs concentrated rate, catalyst loss, hot/cold neighbour, no heat created.
+- Stage 5 remaining: multi-step (serial) reactions, non-aqueous solvent pH, condenser cooling water.
+
 ## 1.22.0 (content packs + reference integrity, stage 4)
 
 - `content_pack.json` now carries `schema_version` (default 1); a manifest with a newer schema is

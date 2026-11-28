@@ -1,6 +1,7 @@
 package com.chemical.reaction;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A data-driven chemical reaction or operation.
@@ -71,8 +72,17 @@ public record Reaction(
      * @param stirFactor       rate multiplier when the vessel is stirred
      */
     public record Kinetics(int order, double k0, double eaKj, boolean reversible,
-                           double keq, double catalystFactor, double stirFactor)
+                           double keq, double catalystFactor, double stirFactor,
+                           Map<String, Integer> orders, double catalystLoss)
     {
+        /** Convenience for legacy content: no per-substance orders, no catalyst loss. */
+        public static Kinetics simple(int order, double k0, double eaKj, boolean reversible,
+                                      double keq, double catalystFactor, double stirFactor)
+        {
+            return new Kinetics(order, k0, eaKj, reversible, keq, catalystFactor, stirFactor,
+                    Map.of(), 0.0);
+        }
+
     }
 
     /**

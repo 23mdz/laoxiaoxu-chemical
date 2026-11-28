@@ -111,7 +111,7 @@ public class ReactionEngine
             boolean catalyst = reaction.catalysts().stream().allMatch(a ->
                     container.getMass(a.id()) >= a.grams() - Math.max(1e-6, a.grams() * 1e-3));
             totalDuration = com.chemical.reaction.KineticSolver.durationTicks(
-                    reaction, container.getTemperature(), catalyst, host.isStirring());
+                    reaction, container, container.getTemperature(), catalyst, host.isStirring());
         }
         else
         {
@@ -201,6 +201,11 @@ public class ReactionEngine
             applyOutput(container2, output, mainScale);
         for (Reaction.Amount side : reaction.sideProducts())
             applyOutput(container2, side, sideScale);
+        // catalyst deactivation (data driven; 0 = unchanged, legacy default)
+        double loss = reaction.kinetics() == null ? 0.0 : reaction.kinetics().catalystLoss();
+        if (loss > 0)
+            for (Reaction.Amount catalyst : reaction.catalysts())
+                container2.extract(catalyst.id(), catalyst.grams() * Math.min(1.0, loss));
         if (heatDelta != 0)
             container2.setTemperature(Math.max(0.0, Math.min(1500.0, container2.getTemperature() + heatDelta)));
         return true;

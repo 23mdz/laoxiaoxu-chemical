@@ -59,6 +59,7 @@ public final class ChemistrySelfTest
         condenserEfficiency();
         receiverOverflow();
         compressorBoost();
+        solverDepth();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -832,7 +833,7 @@ public final class ChemistrySelfTest
                         new com.chemical.reaction.Reaction.Amount("chlorine", 71.0, 0, 1, "container")),
                 java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
                 false, false, false, 100, 0, 0,
-                new com.chemical.reaction.Reaction.Kinetics(1, 0.1, 0, true, 0.5, 1.0, 1.0),
+                com.chemical.reaction.Reaction.Kinetics.simple(1, 0.1, 0, true, 0.5, 1.0, 1.0),
                 null, 1.0, java.util.List.of(),
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")));
         com.chemical.reaction.ReactionRegistry.register(reversible);
@@ -857,7 +858,7 @@ public final class ChemistrySelfTest
         return new com.chemical.reaction.Reaction("kin_test", "", "", "none",
                 java.util.List.of(), java.util.List.of(), java.util.List.of(),
                 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
-                new com.chemical.reaction.Reaction.Kinetics(1, k0, ea, reversible, keq, cat, stir),
+                com.chemical.reaction.Reaction.Kinetics.simple(1, k0, ea, reversible, keq, cat, stir),
                 null, 1.0, java.util.List.of(), java.util.List.of());
     }
 
@@ -1100,6 +1101,49 @@ public final class ChemistrySelfTest
         var restored = SimpleChemicalContainer.fromNbt(tag, 500);
         check("pressure boost survives NBT round-trip",
                 Math.abs(restored.getPressureBoostKpa() - 200.0) < 1e-6);
+    }
+
+    /** 阶段 5：浓度依赖速率 + 催化剂失活。 */
+    private static void solverDepth()
+    {
+        var orders = java.util.Map.of("sodium_chloride", 1);
+        var kinetics = new com.chemical.reaction.Reaction.Kinetics(1, 0.1, 0.0, false, 1.0, 1.0, 1.0,
+                orders, 0.0);
+        var reaction = new com.chemical.reaction.Reaction("test_conc", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 0, 1, "container")),
+                java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
+                false, false, false, 100, 0, 0, kinetics, null, 1.0, java.util.List.of(),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_chloride", 58.5, 1, 1, "container")));
+
+        var dilute = new SimpleChemicalContainer(2000);
+        dilute.insert("water", 1000.0);
+        dilute.insert("sodium_chloride", 5.85);
+        var concentrated = new SimpleChemicalContainer(2000);
+        concentrated.insert("water", 1000.0);
+        concentrated.insert("sodium_chloride", 58.5);
+        int diluteTicks = com.chemical.reaction.KineticSolver.durationTicks(reaction, dilute, 25.0, false, false);
+        int concentratedTicks = com.chemical.reaction.KineticSolver.durationTicks(reaction, concentrated, 25.0, false, false);
+        check("higher concentration is faster (" + concentratedTicks + " vs " + diluteTicks + " ticks)",
+                concentratedTicks < diluteTicks / 3);
+
+        // catalyst deactivation: 50% loss per execution
+        var lossy = new com.chemical.reaction.Reaction("test_catalyst_loss", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 0, 1, "container")),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sulfuric_acid", 1.0, 0, 1, "container")),
+                java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
+                new com.chemical.reaction.Reaction.Kinetics(1, 1.0, 0.0, false, 1.0, 1.0, 1.0,
+                        java.util.Map.of(), 0.5),
+                null, 1.0, java.util.List.of(),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 1, 1, "container")));
+        com.chemical.reaction.ReactionRegistry.register(lossy);
+        var vessel = new SimpleChemicalContainer(1000);
+        vessel.insert("water", 18.0);
+        vessel.insert("sulfuric_acid", 1.0);
+        var host = new StubHost(vessel, Set.of("REACTOR"));
+        var engine = engine(host);
+        for (int i = 0; i < 200; i++) engine.tick();
+        check("catalyst deactivates after use (" + String.format("%.2f", vessel.getMass("sulfuric_acid")) + " g left)",
+                vessel.getMass("sulfuric_acid") < 0.9 && vessel.getMass("sulfuric_acid") > 0.1);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

@@ -48,6 +48,7 @@ public final class NetworkSelfTest
             origin = new BlockPos(0, 250, 0);
             fluidFlowThroughPipes();
             fluidTransport();
+            heatConduction();
             contentIntegrity();
             behaviorRegistry();
             portMating();
@@ -181,6 +182,39 @@ public final class NetworkSelfTest
                 com.chemical.chemistry.FluidTransport.equalizeLiquid(
                         new com.chemical.container.SimpleChemicalContainer(100),
                         new com.chemical.container.SimpleChemicalContainer(100), 10.0) == 0);
+    }
+
+    private static void heatConduction()
+    {
+        NetworkScheduler.resetForTests(level);
+        BlockPos base = clearArea(6);
+        BlockPos hotPos = base;
+        BlockPos coldPos = base.east();
+        level.setBlock(hotPos, blockOf("beaker").defaultBlockState(), 3);
+        level.setBlock(coldPos, blockOf("beaker").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(hotPos) instanceof VesselBlockEntity hot)
+                || !(level.getBlockEntity(coldPos) instanceof VesselBlockEntity cold))
+        {
+            check("conduction vessels placed", false);
+            return;
+        }
+        hot.getContainer().insert("water", 200.0);
+        cold.getContainer().insert("water", 200.0);
+        hot.getContainer().setTemperature(200.0);
+        cold.getContainer().setTemperature(20.0);
+        // measure early: ambient cooling eventually pulls both vessels to room
+        for (int i = 0; i < 10; i++)
+        {
+            VesselBlockEntity.tick(level, hotPos, level.getBlockState(hotPos), hot);
+            VesselBlockEntity.tick(level, coldPos, level.getBlockState(coldPos), cold);
+        }
+        double hotT = hot.getContainer().getTemperature();
+        double coldT = cold.getContainer().getTemperature();
+        check("hot vessel warms the cold neighbour (" + String.format("%.1f", hotT) + " / "
+                        + String.format("%.1f", coldT) + " C)",
+                hotT < 200.0 && coldT > 25.0);
+        check("conduction never creates heat (sum <= initial " + String.format("%.1f", hotT + coldT) + " C)",
+                hotT + coldT <= 220.5 && coldT > 20.0);
     }
 
     private static void contentIntegrity()

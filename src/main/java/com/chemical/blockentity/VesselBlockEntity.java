@@ -206,6 +206,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
 
         be.tickCounter++;
         be.updateTemperature();
+        if (be.tickCounter % 5 == 0) be.conductHeat();
         be.updatePressureBoost();
         be.updatePortSeal();
         if (be.isAlcoholLamp() && be.lampLit)
@@ -267,6 +268,33 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode
     public SealState getPortSeal()
     {
         return PortRegistry.sealOf(apparatusId, attachments);
+    }
+
+    /**
+     * Heat conduction to adjacent vessels (stage 5): energy flows towards the
+     * heat-capacity weighted mean temperature. Symmetric and energy conserving;
+     * the pair is handled once (lower position acts).
+     */
+    private void conductHeat()
+    {
+        if (level == null || level.isClientSide) return;
+        double ca = com.chemical.chemistry.EnergyBalance.heatCapacity(container);
+        if (ca <= 0) return;
+        for (Direction dir : Direction.values())
+        {
+            BlockPos np = worldPosition.relative(dir);
+            if (!(level.getBlockEntity(np) instanceof VesselBlockEntity other)) continue;
+            if (worldPosition.compareTo(np) > 0) continue;
+            double cb = com.chemical.chemistry.EnergyBalance.heatCapacity(other.getContainer());
+            if (cb <= 0) continue;
+            double ta = container.getTemperature();
+            double tb = other.getContainer().getTemperature();
+            if (Math.abs(ta - tb) < 0.5) continue;
+            double mean = (ta * ca + tb * cb) / (ca + cb);
+            container.setTemperature(ta + (mean - ta) * 0.1);
+            other.getContainer().setTemperature(tb + (mean - tb) * 0.1);
+            markForSync();
+        }
     }
 
     /** Applies the compressor below as a pressure boost (sealed vessels only). */

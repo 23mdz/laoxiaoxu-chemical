@@ -159,6 +159,10 @@ public final class ReactionRegistry
         if (o.has("kinetics"))
         {
             JsonObject k = o.getAsJsonObject("kinetics");
+            java.util.Map<String, Integer> orders = new java.util.LinkedHashMap<>();
+            if (k.has("orders") && k.get("orders").isJsonObject())
+                for (var entry : k.getAsJsonObject("orders").entrySet())
+                    orders.put(entry.getKey(), entry.getValue().getAsInt());
             kinetics = new Reaction.Kinetics(
                     k.has("order") ? k.get("order").getAsInt() : 1,
                     k.has("rate_constant_per_s") ? k.get("rate_constant_per_s").getAsDouble() : 0.01,
@@ -166,7 +170,9 @@ public final class ReactionRegistry
                     k.has("reversible") && k.get("reversible").getAsBoolean(),
                     k.has("equilibrium_constant") ? k.get("equilibrium_constant").getAsDouble() : 1.0,
                     k.has("catalyst_factor") ? k.get("catalyst_factor").getAsDouble() : 1.0,
-                    k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0);
+                    k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0,
+                    java.util.Map.copyOf(orders),
+                    k.has("catalyst_loss") ? k.get("catalyst_loss").getAsDouble() : 0.0);
         }
         Reaction.Condition conditions = null;
         if (o.has("ph_range") || o.has("pressure_range_kpa"))
