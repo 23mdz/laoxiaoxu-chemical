@@ -102,6 +102,14 @@
 | `capacity` / `capacities` | 容量 mL / 可选容量档位 |
 | `flags` | `PLACEABLE`(可放置) `ATTACH`(可挂接) `MEASURES` `CAN_HEAT` + 反应器标志 `REACTOR` `MIXES` 等 |
 | `prompt` | 建模提示词（工具用） |
+| `port_type` | 颈口连接标准：`GROUND_JOINT`/`FLANGE`/`TUBE`/`THERMOMETER`/`NONE`，缺省按 shape（thermometer→THERMOMETER，其余→GROUND_JOINT） |
+| `condensing_efficiency` | 0..1，缺省 1.0；蒸馏回收率（冷凝管/分馏柱） |
+| `behaviors` | 能力组件名数组，缺省 `[]`：`heatable` `condensable` `separable` `sealable` `pumpable` `stirrable` `reactable`；旧内容未声明时由 `flags` 自动派生 |
+
+**运行时器材**：数据包/配置里新加的 `PLACEABLE` 器材如果启动时没有专属方块/物品，
+`/chemistry reload` 后可通过通用器材（`chemical:apparatus`，id 存在 NBT）获得并放置，
+无需重启；删除定义后已放置方块降级为占位并显示 `unknown apparatus`。
+
 
 ## 4. 规则表（均 `data/chemical/<kind>/*.json`，可热重载）
 

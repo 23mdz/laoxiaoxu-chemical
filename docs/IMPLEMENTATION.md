@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.18.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.19.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -189,7 +189,7 @@ pressureBoostKpa`；`fromNbt` 读取，缺字段给默认。`sealLeaking` 是瞬
 6. `ChemicalRegistries` 注册方块/物品/方块实体类型（**启动冻结**）
 
 ### 5.2 `/chemistry reload` 边界
-重载：物质、反应、规则表（上述 3）、端口表；随后**重新应用**内容包清单。
+重载：物质、反应、规则表（上述 3）、端口表、**器材定义**；随后**重新应用**内容包清单。
 **不重载**：器材方块/物品/方块实体类型（注册表冻结，需重启）。
 
 ### 5.3 优先级与去重
@@ -243,6 +243,7 @@ pressureBoostKpa`；`fromNbt` 读取，缺字段给默认。`sealLeaking` 是瞬
 | `prompt` | string | — | id | — | 建模提示词 |
 | `condensing_efficiency` | number | — | `1.0` | 0..1 | 蒸馏回收率（冷凝管/柱） |
 | `port_type` | enum | — | 按 shape | `GROUND_JOINT\|FLANGE\|TUBE\|THERMOMETER\|NONE` | 颈口连接标准（1.18.0） |
+| `behaviors` | string[] | — | `[]` | `heatable/condensable/separable/sealable/pumpable/stirrable/reactable` | 能力组件（1.19.0，legacy flags 自动派生） |
 
 > 注意：`port_type` 只影响**附件挂接密封**；六个面之间的网络连接固定按 `TUBE`（管口）匹配。
 
@@ -529,6 +530,8 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `apparatus.PortType`、`Port`、`PortRegistry`、`SealState` | **稳定**（1.18.0 新增） | 端口/密封扩展 |
 | `apparatus.network.NetworkNode`、`ApparatusNetwork`、`NetworkScheduler` | **稳定**（1.18.0 新增） | 网络节点扩展 |
 | `content.ContentPackManifest`、`ReferenceValidator` | **稳定**（1.18.0 新增） | 内容包/校验 |
+| `apparatus.ApparatusBehaviors`（组件注册表） | **稳定**（1.19.0 新增） | 能力组件扩展 |
+| `block.GenericApparatusBlock`、`item.GenericApparatusItem`、`ChemicalRegistries.apparatusStack` | **稳定**（1.19.0 新增） | 运行时器材 |
 | `ReactionEngine`、`KineticSolver`、各 Registry 内部方法 | **内部** | 可读，不承诺稳定 |
 | `debug/`、`client/`、`menu/` | **内部** | 测试/渲染/UI |
 
@@ -579,9 +582,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**265 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**271 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 21 项检查**：
+**本架构新增的 27 项检查**（阶段 1-4 共 21，运行时器材 6）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -620,6 +623,7 @@ LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模
 | 蒸馏不收集 | 无接收瓶 / 接收瓶满 / 未到沸点 | 面板/溢出日志；`debug network` 看角色 |
 | 接收瓶溢出 | 接收瓶自由体积不足 | 换大接收瓶；日志 `Receiver overflow` |
 | 内容物未知 id | 数据包引用了不存在的物质 / 内容包删除 | `/chemistry audit content` |
+| 未知器材 | 器材定义被删除，旧方块保留 id | 面板 `unknown apparatus` 警告；重建定义或清空方块 |
 | 旧机器面板秒关 | 旧版本放置的机器无方块实体 | 右键一次补建（`ensure`） |
 | 气体"丢失" | 未密封（泄漏）或接收瓶满 | 密封 / 换瓶 |
 
@@ -677,6 +681,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 装置网络 | 容器/泵 + 管道 | 口径不匹配→接不上 | `debug network` |
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
 | 内容包删除 | `content_pack.json` | 引用缺失→占位 | `audit content` |
+| 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
 | 泵+管道 | 泵设模式，管道 ≤16 段 | 超长不连通/死端泄漏 | 管道连接状态 |
 | 压缩机 | 压缩机在容器下方，右键开 | 未密封→无增压 | 面板压力 +200 kPa |
 | 电解 | 电解槽 | — | 面板产物 |
@@ -714,6 +719,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 1 网络骨架 | `apparatus/network/`：NetworkNode, NetworkPort, NetworkEdge, ApparatusNetwork, TopologyScanner, NetworkScheduler；`debug/NetworkSelfTest` | `VesselBlockEntity`, `PumpBlockEntity`, `PipeBlock`, `VesselBlock`, `ChemicalMod`, `ChemicalCommands`, `ContainerSelfTest` |
 | 2 端口 | `apparatus/PortType`, `Port`, `SealState`, `PortRegistry` | `ApparatusType`, `ApparatusRegistry`, `NetworkPort`, `TopologyScanner`, `IChemicalContainer`, `SimpleChemicalContainer`, `VesselBlockEntity`, `ReactorScreen`, `data_gen.py` |
 | 3 蒸馏物理化 | `apparatus/network/nodes/`：NodeRole, DistillationNode, FilterNode, SeparatorNode；`NetworkVisualState` | `VesselReactionHost`, `ReactionEngine`, `VesselBlockEntity`, `ChemicalCommands` |
+| 1a 运行时器材 | `apparatus/ApparatusBehaviors`, `block/GenericApparatusBlock`, `item/GenericApparatusItem` | `ApparatusType.behaviors`, `ApparatusRegistry.reload`, `ChemicalRegistries`, `VesselBlockEntity`, `ChemicalMod`, `ChemicalCommands`, `ReferenceValidator`, `ReactorScreen`, `gen_block_models.py`, `data_gen.py` |
 | 4 内容包 | `content/`：ContentPackManifest, ContentPackLoader, ReferenceValidator；`chemistry/MissingReferences` | `SubstanceManager`, `ReactionRegistry`, `ApparatusRegistry`, `ChemicalMod`, `ChemicalCommands`, `ReactorScreen`, `SCHEMA.md` |
 
 **验证命令**：`gradlew build`、`tools\verify.ps1`、`/chemistry debug network`、`/chemistry audit content`。
