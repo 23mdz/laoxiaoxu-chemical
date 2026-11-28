@@ -85,13 +85,6 @@ public class ChemicalMod
         ChemicalRegistries.registerGenericApparatus();
         ChemicalRegistries.registerMachines();
 
-        // creative-only formula dispenser
-        {
-            var block = ChemicalRegistries.BLOCKS.register("formula_block", com.chemical.block.FormulaBlock::new);
-            ChemicalRegistries.ITEMS.register("formula_block",
-                    () -> new com.chemical.item.FormulaBlockItem(block.get()));
-        }
-
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                     com.chemical.menu.MachineSettingsMenu::fromBuffer));
@@ -103,9 +96,6 @@ public class ChemicalMod
     ChemicalRegistries.STATUS_MENU = ChemicalRegistries.MENUS.register("status",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                     com.chemical.menu.StatusMenu::fromBuffer));
-
-    ChemicalRegistries.FORMULA_MENU = ChemicalRegistries.MENUS.register("formula",
-                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(com.chemical.menu.FormulaMenu::fromBuffer));
 
         com.chemical.network.ChemicalNetwork.init();
 
@@ -181,8 +171,6 @@ public class ChemicalMod
 
         event.enqueueWork(() ->
         {
-            net.minecraft.client.gui.screens.MenuScreens.register(
-                    ChemicalRegistries.FORMULA_MENU.get(), com.chemical.client.FormulaScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.MACHINE_SETTINGS_MENU.get(),
                     com.chemical.client.MachineSettingsScreen::new);
@@ -276,8 +264,7 @@ public class ChemicalMod
                     ChemicalRegistries.ITEMS.getEntries().forEach(entry ->
                     {
                         String path = entry.getId().getPath();
-                        if (path.equals("formula_block") || path.equals("cooling_jacket")
-                                || path.equals("config_wand"))
+                        if (path.equals("cooling_jacket") || path.equals("config_wand"))
                             output.accept(new ItemStack(entry.get()));
                     });
                 })

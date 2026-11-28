@@ -36,8 +36,6 @@ public final class ChemicalRegistries
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
             DeferredRegister.create(ForgeRegistries.MENU_TYPES, ChemicalMod.MODID);
 
-    /** Formula dispenser menu; assigned during mod construction. */
-    public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.FormulaMenu>> FORMULA_MENU;
 
     /** Apparatus id -> handheld glassware item (non-placeable). */
     public static final Map<String, RegistryObject<Item>> GLASSWARE = new LinkedHashMap<>();

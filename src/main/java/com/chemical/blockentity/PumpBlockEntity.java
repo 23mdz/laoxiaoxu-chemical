@@ -35,7 +35,7 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
     /** Flow budget at {@link #DEFAULT_RPM}, in mL per network tick. */
     public static final double BASE_ML_PER_TICK = 50.0;
 
-    private final SimpleChemicalContainer tank = new SimpleChemicalContainer(1000);
+    private final com.chemical.container.WaterTank tank = new com.chemical.container.WaterTank(1000);
     private int tickCounter;
     /** Speed used when no machine below provides one (NBT persisted). */
     private int speedRpm = DEFAULT_RPM;
@@ -82,6 +82,20 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
 
         boolean extract = state.getValue(PumpBlock.EXTRACT);
         double budget = pump.transferBudgetMl() * 2.0;
+        // water-only self-priming: standing next to water slowly fills the tank
+        if (pump.tank.getFreeVolume() > 1e-6)
+        {
+            for (Direction dir : Direction.values())
+            {
+                var fluid = level.getBlockState(pos.relative(dir)).getFluidState();
+                if (fluid.is(net.minecraft.tags.FluidTags.WATER))
+                {
+                    pump.tank.insert("water", Math.min(20.0, pump.tank.getFreeVolume()));
+                    pump.setChanged();
+                    break;
+                }
+            }
+        }
         for (Direction dir : Direction.values())
         {
             if (budget <= 1e-9) break;

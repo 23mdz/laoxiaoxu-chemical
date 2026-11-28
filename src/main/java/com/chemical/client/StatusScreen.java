@@ -125,6 +125,9 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
             graphics.drawString(font, Component.translatable("chemical.status.budget",
                             String.format("%.1f", pump.transferBudgetMl())),
                     x, y, 0x90D0E0, false);
+            y += 14;
+            graphics.drawString(font, Component.translatable("chemical.status.water_only"),
+                    x, y, 0x70A0C0, false);
         }
         else
         {

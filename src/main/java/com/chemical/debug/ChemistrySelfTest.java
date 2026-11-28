@@ -636,14 +636,11 @@ public final class ChemistrySelfTest
         {
             var stack = new net.minecraft.world.item.ItemStack(pipeItem.get());
             check("pump yields to a held pipe", !com.chemical.block.PumpBlock.shouldToggle(stack));
-            check("dispenser yields to a held pipe", !com.chemical.block.FormulaBlock.shouldOpen(stack));
             check("vessel yields to a held pipe",
                     com.chemical.interaction.VesselInteractions.yieldsToPlacement(stack, null));
         }
         check("pump toggles with a bare hand",
                 com.chemical.block.PumpBlock.shouldToggle(net.minecraft.world.item.ItemStack.EMPTY));
-        check("dispenser opens with a bare hand",
-                com.chemical.block.FormulaBlock.shouldOpen(net.minecraft.world.item.ItemStack.EMPTY));
 
         if (vesselItem != null)
         {

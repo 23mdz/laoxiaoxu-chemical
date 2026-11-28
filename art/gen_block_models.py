@@ -348,30 +348,6 @@ def fill_texture() -> None:
     img.save(d / "fill.png")
 
 
-def formula_block() -> None:
-    """Brass bezel with a dark purple screen - Create-ish control panel."""
-    tex = RES / "textures" / "block" / "formula_block.png"
-    img = Image.new("RGBA", (16, 16), (198, 158, 78, 255))
-    d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 15, 15), outline=(112, 84, 34, 255))
-    d.rectangle((2, 2, 13, 13), fill=(40, 34, 58, 255), outline=(84, 62, 26, 255))
-    d.rectangle((3, 3, 12, 12), outline=(120, 96, 200, 255))
-    d.text((4, 5), "H2O", fill=(206, 196, 255, 255))
-    for (x, y) in ((1, 1), (14, 1), (1, 14), (14, 14)):
-        d.point((x, y), fill=(246, 222, 160, 255))
-    img.save(tex)
-
-    model = {
-        "parent": "block/cube_all",
-        "textures": {"all": "chemical:block/formula_block"},
-    }
-    write_json(RES / "models" / "block" / "formula_block.json", model)
-    write_json(RES / "blockstates" / "formula_block.json",
-               {"variants": {"": {"model": "chemical:block/formula_block"}}})
-    write_json(RES / "models" / "item" / "formula_block.json",
-               {"parent": "chemical:block/formula_block"})
-
-
 def gui_texture() -> None:
     d = RES / "textures" / "gui"
     d.mkdir(parents=True, exist_ok=True)
@@ -379,12 +355,6 @@ def gui_texture() -> None:
     dr = ImageDraw.Draw(img)
     dr.rectangle((0, 0, 175, 99), outline=(90, 90, 110, 255))
     dr.rectangle((3, 3, 172, 96), outline=(50, 50, 62, 255))
-    # formula input
-    dr.rectangle((19, 29, 156, 47), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
-    # purity input
-    dr.rectangle((19, 59, 67, 77), fill=(14, 14, 18, 255), outline=(120, 96, 200, 255))
-    img.save(d / "formula.png")
-
     # machine settings screen (176 x 120): panel + slider wells
     machine = Image.new("RGBA", (176, 120), (30, 30, 38, 255))
     md = ImageDraw.Draw(machine)
@@ -405,8 +375,6 @@ def gui_texture() -> None:
 
 LANG_EXTRA = {
     "en_us": {
-        "chemical.formula.title": "Formula Dispenser",
-        "chemical.formula.hint": "Formula or name, e.g. H2O or ethanol",
         "chemical.msg.guessed_substance": "Unknown name/formula - guessed the substance",
         "chemical.msg.dilution_heat": "Dilution heat released - vessel is now %s C",
         "chemical.msg.dilution_danger": "Wrong order! Never pour water into concentrated acid - it boils and splatters",
@@ -422,9 +390,6 @@ LANG_EXTRA = {
         "chemical.indicator.violet": "violet",
         "chemical.indicator.green": "green",
         "chemical.msg.burette_incompatible": "Wrong burette: glass stopcocks cannot hold alkali, rubber tubes cannot hold acid",
-        "chemical.formula.formula_label": "Formula",
-        "chemical.formula.purity_label": "Purity % (0-100)",
-        "chemical.formula.purity_hint": "100",
         "chemical.msg.gave_purity": "Purity %s%%",
         "chemical.msg.creative_only": "Creative mode only",
         "chemical.msg.bad_formula": "Could not understand that formula",
@@ -474,12 +439,8 @@ LANG_EXTRA = {
         "advancements.chemical.salicylic.description": "Make salicylic acid from phenol",
         "advancements.chemical.fraction.title": "Fractional Distillation",
         "advancements.chemical.fraction.description": "Separate two liquids that boil close together",
-        "item.chemical.formula_block": "Formula Dispenser",
-        "block.chemical.formula_block": "Formula Dispenser",
     },
     "zh_cn": {
-        "chemical.formula.title": "分子式生成器",
-        "chemical.formula.hint": "分子式或名称，如 H2O、乙醇",
         "chemical.msg.guessed_substance": "未匹配到名称/分子式，已按分子式猜测",
         "chemical.msg.dilution_heat": "稀释放热，容器温度升到 %s °C",
         "chemical.msg.dilution_danger": "错误操作！不能把水倒进浓酸，会沸腾飞溅",
@@ -495,9 +456,6 @@ LANG_EXTRA = {
         "chemical.indicator.violet": "紫罗兰色",
         "chemical.indicator.green": "绿色",
         "chemical.msg.burette_incompatible": "滴定管用错：酸式管不能装碱液，碱式管不能装酸液",
-        "chemical.formula.formula_label": "分子式",
-        "chemical.formula.purity_label": "纯度 %（0-100）",
-        "chemical.formula.purity_hint": "100",
         "chemical.msg.gave_purity": "纯度 %s%%",
         "chemical.msg.creative_only": "仅创造模式可用",
         "chemical.msg.bad_formula": "无法理解这个分子式",
@@ -547,8 +505,6 @@ LANG_EXTRA = {
         "advancements.chemical.salicylic.description": "从苯酚制出水杨酸",
         "advancements.chemical.fraction.title": "分馏",
         "advancements.chemical.fraction.description": "把沸点相近的两种液体分开",
-        "item.chemical.formula_block": "分子式生成器",
-        "block.chemical.formula_block": "分子式生成器",
     },
 }
 
@@ -609,7 +565,6 @@ def main() -> None:
             n_pump += 1
     # generic runtime apparatus block: neutral beaker silhouette, size variants
     vessel_models("apparatus", "chemical:item/beaker", "beaker")
-    formula_block()
     fill_texture()
     gui_texture()
     merge_lang()

@@ -51,6 +51,7 @@ public final class NetworkSelfTest
             odeSnapshot();
             droppingFunnel();
             thermometerRedstone();
+            pumpWaterOnly();
             coolantLoop();
             coolingJacket();
             syncBounded();
@@ -338,6 +339,27 @@ public final class NetworkSelfTest
         vessel.getContainer().setTemperature(400.0);
         int hot = level.getBlockState(pos).getAnalogOutputSignal(level, pos);
         check("hotter vessel gives a stronger signal (" + hot + ")", hot > withProbe);
+    }
+
+    private static void pumpWaterOnly()
+    {
+        BlockPos base = clearArea(8);
+        BlockPos pumpPos = base;
+        BlockPos waterPos = pumpPos.west();
+        level.setBlock(pumpPos, blockOf("pump").defaultBlockState(), 3);
+        level.setBlock(waterPos, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pumpPos) instanceof com.chemical.blockentity.PumpBlockEntity pump))
+        {
+            check("pump water-only vessel placed", false);
+            return;
+        }
+        for (int i = 0; i < 100; i++)
+            com.chemical.blockentity.PumpBlockEntity.tick(level, pumpPos, level.getBlockState(pumpPos), pump);
+        check("pump primes itself from adjacent water (" + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                pump.getTank().getMass("water") > 150.0);
+        double rejected = pump.getTank().insert("lava", 100.0);
+        check("pump rejects non-water fluids", rejected >= 99.9 && pump.getTank().getMass("lava") <= 1e-9);
+        level.removeBlock(waterPos, false);
     }
 
     private static void coolantLoop()

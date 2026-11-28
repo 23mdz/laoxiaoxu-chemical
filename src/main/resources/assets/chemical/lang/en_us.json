@@ -103,8 +103,6 @@
   "item.chemical.watch_glass": "Watch Glass",
   "item.chemical.evaporating_dish": "Evaporating Dish",
   "item.chemical.gas_bottle": "Gas Collecting Bottle",
-  "chemical.formula.title": "Formula Dispenser",
-  "chemical.formula.hint": "Formula or name, e.g. H2O or ethanol",
   "chemical.msg.creative_only": "Creative mode only",
   "chemical.msg.bad_formula": "Could not understand that formula",
   "chemical.msg.gave_substance": "Gave you a bottle of %s (%s)",
@@ -114,7 +112,6 @@
   "chemical.msg.scooped": "Scooped %.1f mL",
   "chemical.msg.no_transfer": "Nothing to transfer (held %s mL, target free %s mL)",
   "chemical.msg.measure": "Volume %.1f / %s mL, temperature %s C, %s",
-  "item.chemical.formula_block": "Formula Dispenser",
   "item.chemical.iodine_flask": "Iodine Flask",
   "item.chemical.retort": "Retort",
   "item.chemical.one_mark_pipette": "One-Mark Pipette",
@@ -301,7 +298,6 @@
   "block.chemical.heating_mantle": "Heating Mantle",
   "block.chemical.magnetic_stirrer": "Magnetic Stirring Hotplate",
   "block.chemical.pump": "Pump",
-  "block.chemical.formula_block": "Formula Dispenser",
   "chemical.msg.no_capacity": "This apparatus cannot hold chemicals",
   "chemical.msg.target_full": "Target container is full",
   "chemical.tooltip.concentration": "%s g/L, purity %s%%",
@@ -353,9 +349,6 @@
   "chemical.substance.sodium": "Sodium",
   "chemical.substance.potassium": "Potassium",
   "chemical.substance.calcium": "Calcium",
-  "chemical.formula.formula_label": "Formula",
-  "chemical.formula.purity_label": "Purity % (0-100)",
-  "chemical.formula.purity_hint": "100",
   "chemical.msg.gave_purity": "Purity %s%%",
   "chemical.msg.guessed_substance": "Unknown name/formula - guessed the substance",
   "chemical.substance.hydrogen_bromide": "Hydrogen Bromide",
@@ -498,5 +491,7 @@
   "chemical.status.unavailable": "No instrument status available",
   "chemical.status.rpm_slider": "Speed %s RPM",
   "chemical.status.mode_extract": "Mode: EXTRACT (pull)",
-  "chemical.status.mode_insert": "Mode: INSERT (push)"
+  "chemical.status.mode_insert": "Mode: INSERT (push)",
+  "chemical.status.water_only": "Water only (place next to water or use a water bucket)",
+  "chemical.msg.pump_water_only": "This pump only accepts water"
 }

@@ -41,7 +41,7 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
   - 管↔管：液体按体积均衡；
   - 管→容器：仅当容器液体更少（防回流）；
   - 泵→管：`50 mL/tick × RPM/300`（上限 400）；
-  - 泵↔管/容器：泵 <40% 容量时吸液，否则推液（迟滞，避免同 tick 往返）；
+  - 泵↔管/容器：泵 <40% 容量时吸液，否则推液（迟滞，避免同 tick 往返）；泵只接受水；
   - 管/泵/容器→夹套：任意面进液，夹套把**等量**冷却液从另一面推出（through-flow）；
   - 任意边：气体按质量均衡。
 - 所有传输走 `FluidTransport`，质量守恒；`PipeBlockEntity` 无流体时不活跃。
@@ -61,7 +61,7 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 | 冷却夹套 | 六面 TUBE；**通过式**换热：任意面进、另一面出等量；冷却液不蒸发，热量随回水带走；进液流量/温度作为 ODE 冷却边界 |
 | 滴加漏斗 | `drop_funnel`/`pressure_equalizing_funnel` 附件；倒入储液（500 mL）；面板滑块 0–10 mL/tick → `injection[]` 源项（含显热） |
 | 温度计 | `thermometer` 附件；容器方块按温度输出 0–15 红石 |
-| 泵 | 储罐 + RPM→流量预算；任意面可进/出；状态屏可调转速与 EXTRACT/INSERT；水桶/容器物品可加/放水 |
+| 泵 | **只装水**的 1 L 储罐；放在任意水面旁自动补水 20 mL/tick；水桶/仅水容器可加放；任意面可进/出；状态屏可调转速与模式 |
 
 ## 4.7 配置手杖与面板
 

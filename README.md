@@ -50,13 +50,12 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - Gases must be sealed in — otherwise they **leak with particle effects and hazards**
 - Create-style modular equipment: mounted apparatus are 3D models that depend on their vessel and drop when it is dismantled
 - Create-style plumbing: pipes carry **pressure**, not fluid — one pump pushes up to 16 blocks, longer lines need booster pumps, dead ends leak
-- Creative-only **Formula Dispenser**: type a molecular formula, get a bottle of that substance
 - Full documentation index: [docs/README.md](docs/README.md)
 - Everything is data-driven and replaceable — see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); acceptance/test checklist in [docs/TESTING.md](docs/TESTING.md); full implementation & API details in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)
 
 ## Play loop (creative)
 
-1. Take a `Formula Dispenser` (creative tab), place it, type `H2O`, `C2H5OH`, `NaCl`, `CH3COOH`... and receive a reagent bottle (purity buttons 98 / 68 / 36 / 95 %).
+1. Use `/chemistry give` or the apparatus items to obtain reagents bottle (purity buttons 98 / 68 / 36 / 95 %).
 2. Place a beaker, right-click with the bottle to pour in, bare-hand right-click to measure, sneak-right-click to seal/unseal.
 3. Put a heating mantle below and combine substances for reactions, e.g. ethanol + acetic acid + a bit of sulfuric acid at 70 C = ethyl acetate.
 4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects; collect it by water displacement in a gas bottle.
@@ -119,9 +118,9 @@ com.chemical
   apparatus     ApparatusType, ApparatusRegistry (data-driven)
   container     IChemicalContainer, SimpleChemicalContainer, capability
   reaction      Reaction, ReactionRegistry, ReactionEngine (+ gas leak effects)
-  block         VesselBlock, PipeBlock, PumpBlock, HeatingMantleBlock, MagneticStirrerBlock, FormulaBlock
+  block         VesselBlock, PipeBlock, PumpBlock, HeatingMantleBlock, MagneticStirrerBlock
   blockentity   VesselBlockEntity, PumpBlockEntity, PipeNetwork
   item          GlasswareItem, VesselItem
-  menu/client   FormulaMenu / FormulaScreen
+  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu
   network       ChemicalNetwork
 ```

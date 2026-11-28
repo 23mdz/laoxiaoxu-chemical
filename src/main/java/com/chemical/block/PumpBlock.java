@@ -141,6 +141,13 @@ public class PumpBlock extends BaseEntityBlock
             if (capability.isPresent())
             {
                 var heldContainer = capability.get();
+                boolean onlyWater = heldContainer.getContents().keySet().stream().allMatch("water"::equals);
+                if (!heldContainer.isEmpty() && !onlyWater)
+                {
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                            "chemical.msg.pump_water_only"), true);
+                    return InteractionResult.SUCCESS;
+                }
                 if (!heldContainer.isEmpty() && pump.getTank().getFreeVolume() > 1e-6)
                 {
                     double moved = com.chemical.container.ContainerTransfer.move(
