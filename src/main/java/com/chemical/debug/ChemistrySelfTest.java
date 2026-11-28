@@ -50,6 +50,7 @@ public final class ChemistrySelfTest
         pipeBranching();
         placementPriority();
         machineSettings();
+        phMeasurement();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -680,6 +681,58 @@ public final class ChemistrySelfTest
         copy.load(tag);
         check("machine settings survive NBT roundtrip ("
                         + copy.getTargetTemperature() + " C)", Math.abs(copy.getTargetTemperature() - 180.0) < 1e-6);
+    }
+
+    /** 数值 pH：强酸/强碱/弱酸/非水体系。 */
+    private static void phMeasurement()
+    {
+        java.util.function.Function<IChemicalContainer, java.util.OptionalDouble> ph =
+                com.chemical.chemistry.PhCalculator::estimate;
+        check("acidity data loaded", !com.chemical.chemistry.AcidityRegistry.isEmpty());
+
+        // 0.1 M HCl in ~1 L water -> pH ~ 1
+        var c1 = new SimpleChemicalContainer(2000);
+        c1.insert("water", 1000.0);
+        c1.insert("hydrochloric_acid", 3.65);
+        var p1 = ph.apply(c1);
+        check("0.1 M HCl is strongly acidic (pH " + fmt(p1) + ")", p1.isPresent() && Math.abs(p1.getAsDouble() - 1.0) < 0.2);
+
+        // 0.1 M NaOH -> pH ~ 13
+        var c2 = new SimpleChemicalContainer(2000);
+        c2.insert("water", 1000.0);
+        c2.insert("sodium_hydroxide", 4.0);
+        var p2 = ph.apply(c2);
+        check("0.1 M NaOH is strongly basic (pH " + fmt(p2) + ")", p2.isPresent() && Math.abs(p2.getAsDouble() - 13.0) < 0.3);
+
+        // 0.1 M acetic -> pH ~ 2.9 (Henderson-Hasselbalch)
+        var c3 = new SimpleChemicalContainer(2000);
+        c3.insert("water", 1000.0);
+        c3.insert("acetic_acid", 6.0);
+        var p3 = ph.apply(c3);
+        check("0.1 M acetic is weakly acidic (pH " + fmt(p3) + ")", p3.isPresent() && Math.abs(p3.getAsDouble() - 2.9) < 0.2);
+
+        // pure water -> 7
+        var c4 = new SimpleChemicalContainer(1000);
+        c4.insert("water", 100.0);
+        var p4 = ph.apply(c4);
+        check("pure water is neutral (pH " + fmt(p4) + ")", p4.isPresent() && Math.abs(p4.getAsDouble() - 7.0) < 0.01);
+
+        // no water -> undefined
+        var c5 = new SimpleChemicalContainer(1000);
+        c5.insert("acetic_acid", 60.0);
+        check("non-aqueous system has no pH", ph.apply(c5).isEmpty());
+
+        // concentrated acid is more acidic than dilute
+        var c6 = new SimpleChemicalContainer(2000);
+        c6.insert("water", 100.0);
+        c6.insert("hydrochloric_acid", 36.5);
+        var p6 = ph.apply(c6);
+        check("concentrated acid has lower pH (" + fmt(p6) + ")", p6.isPresent() && p6.getAsDouble() < p1.getAsDouble());
+    }
+
+    private static String fmt(java.util.OptionalDouble value)
+    {
+        return value.isPresent() ? String.format("%.2f", value.getAsDouble()) : "n/a";
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

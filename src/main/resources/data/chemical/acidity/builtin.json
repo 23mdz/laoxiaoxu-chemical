@@ -1,0 +1,96 @@
+{
+  "note": "Acid/base strengths used to estimate the numeric pH of a container. pKa for bases is the conjugate acid pKa; strength is strong (fully dissociated) or weak (Henderson-Hasselbalch).",
+  "acidity": [
+    {
+      "substance": "hydrochloric_acid",
+      "type": "acid",
+      "strength": "strong"
+    },
+    {
+      "substance": "nitric_acid",
+      "type": "acid",
+      "strength": "strong"
+    },
+    {
+      "substance": "sulfuric_acid",
+      "type": "acid",
+      "strength": "strong"
+    },
+    {
+      "substance": "sodium_hydroxide",
+      "type": "base",
+      "strength": "strong"
+    },
+    {
+      "substance": "calcium_hydroxide",
+      "type": "base",
+      "strength": "strong"
+    },
+    {
+      "substance": "acetic_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 4.76
+    },
+    {
+      "substance": "formic_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 3.75
+    },
+    {
+      "substance": "benzoic_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 4.2
+    },
+    {
+      "substance": "salicylic_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 2.97
+    },
+    {
+      "substance": "oxalic_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 1.25
+    },
+    {
+      "substance": "sulfurous_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 1.85
+    },
+    {
+      "substance": "carbonic_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 6.35
+    },
+    {
+      "substance": "phosphoric_acid",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 2.15
+    },
+    {
+      "substance": "ammonia",
+      "type": "base",
+      "strength": "weak",
+      "pka": 9.25
+    },
+    {
+      "substance": "ethylamine",
+      "type": "base",
+      "strength": "weak",
+      "pka": 10.7
+    },
+    {
+      "substance": "aniline",
+      "type": "base",
+      "strength": "weak",
+      "pka": 4.6
+    }
+  ]
+}

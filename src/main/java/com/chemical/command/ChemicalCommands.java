@@ -44,6 +44,7 @@ public final class ChemicalCommands
                     {
                         var pos = bhr.getBlockPos();
                         if (player.level().getBlockEntity(pos) instanceof VesselBlockEntity vessel)
+                        {
                             ctx.getSource().sendSuccess(() -> Component.literal(
                                     "vessel at " + pos.toShortString()
                                             + ": apparatus=" + vessel.getApparatusId()
@@ -52,6 +53,10 @@ public final class ChemicalCommands
                                             + ", occupied=" + String.format("%.2f", vessel.getContainer().getTotalVolume()) + " mL"
                                             + ", sealed=" + vessel.getContainer().isSealed()
                                             + ", temp=" + String.format("%.1f", vessel.getContainer().getTemperature())), false);
+                            com.chemical.chemistry.PhCalculator.estimate(vessel.getContainer()).ifPresent(pH ->
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "  pH=" + String.format("%.2f", pH)), false));
+                        }
                         else
                             ctx.getSource().sendSuccess(() -> Component.literal(
                                     "looked-at block has no vessel: " + player.level().getBlockState(pos)), false);

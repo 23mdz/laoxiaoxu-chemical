@@ -132,6 +132,13 @@ def main() -> int:
         for a in doc.get("solubility", []):
             need([a.get("substance")], f"{f.name}:solubility")
 
+    for f in sorted(DATA.glob("acidity/*.json")):
+        doc = load_json(f)
+        if not doc:
+            continue
+        for a in doc.get("acidity", []):
+            need([a.get("substance")], f"{f.name}:acidity")
+
     for f in sorted(DATA.glob("activity/*.json")):
         doc = load_json(f)
         if not doc:

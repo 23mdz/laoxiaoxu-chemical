@@ -151,6 +151,9 @@ public final class VesselInteractions
                             Component.translatable("item.chemical." + glass.getApparatusId()),
                             Component.translatable("chemical.indicator." + colour)),
                     false);
+            com.chemical.chemistry.PhCalculator.estimate(vessel.getContainer()).ifPresent(pH ->
+                    player.displayClientMessage(Component.translatable("chemical.msg.ph",
+                            String.format("%.2f", pH)), false));
             level.playSound(null, vessel.getBlockPos(), SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.5f, 1.6f);
             return InteractionResult.SUCCESS;
         }
@@ -351,6 +354,9 @@ public final class VesselInteractions
         if (!vessel.getAttachments().isEmpty())
             player.displayClientMessage(Component.translatable("chemical.msg.ports",
                     vessel.getAttachments().size(), vessel.ports()), false);
+        com.chemical.chemistry.PhCalculator.estimate(c).ifPresent(pH ->
+                player.displayClientMessage(Component.translatable("chemical.msg.ph",
+                        String.format("%.2f", pH)), false));
         return InteractionResult.SUCCESS;
     }
 
