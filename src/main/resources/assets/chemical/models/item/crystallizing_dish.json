@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/crystallizing_dish_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/crystallizing_dish"
+  }
 }

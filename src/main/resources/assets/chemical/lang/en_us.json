@@ -468,5 +468,7 @@
   "chemical.reactor.no_reaction": "No reaction running",
   "chemical.reactor.unavailable": "Vessel unavailable",
   "chemical.reactor.warn_overpressure": "WARNING: overpressure",
-  "chemical.reactor.warn_bumping": "WARNING: bumping (superheated)"
+  "chemical.reactor.warn_bumping": "WARNING: bumping (superheated)",
+  "item.chemical.compressor": "Gas Compressor",
+  "block.chemical.compressor": "Gas Compressor"
 }

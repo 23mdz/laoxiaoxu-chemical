@@ -18,6 +18,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
 {
     private int capacity;
     private double temperature = 20.0;
+    private double pressureBoostKpa = 0.0;
     private boolean sealed;
     private final Map<String, Double> contents = new LinkedHashMap<>();
     /** Purity per substance (0..1); missing entries count as pure. */
@@ -37,6 +38,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         int cap = tag.contains("capacity") ? tag.getInt("capacity") : defaultCapacity;
         SimpleChemicalContainer c = new SimpleChemicalContainer(cap);
         if (tag.contains("temperature")) c.temperature = tag.getDouble("temperature");
+        if (tag.contains("pressureBoostKpa")) c.pressureBoostKpa = tag.getDouble("pressureBoostKpa");
         if (tag.contains("sealed")) c.sealed = tag.getBoolean("sealed");
         ListTag list = tag.getList("contents", CompoundTag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++)
@@ -55,6 +57,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         CompoundTag tag = new CompoundTag();
         tag.putInt("capacity", capacity);
         tag.putDouble("temperature", temperature);
+        tag.putDouble("pressureBoostKpa", pressureBoostKpa);
         tag.putBoolean("sealed", sealed);
         ListTag list = new ListTag();
         contents.forEach((id, mass) ->
@@ -165,6 +168,18 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     public boolean isDissolved(String substanceId)
     {
         return dissolved.contains(substanceId);
+    }
+
+    @Override
+    public double getPressureBoostKpa()
+    {
+        return pressureBoostKpa;
+    }
+
+    @Override
+    public void setPressureBoostKpa(double boostKpa)
+    {
+        this.pressureBoostKpa = boostKpa;
     }
 
     @Override

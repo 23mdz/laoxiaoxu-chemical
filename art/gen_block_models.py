@@ -318,6 +318,14 @@ def make_textures() -> None:
     ds.ellipse((6, 6, 9, 9), fill=(40, 44, 48, 255))
     save(s, "magnetic_stirrer_top.png")
 
+    # compressor top: brass plate with a pressure port
+    comp = Image.new("RGBA", (16, 16), (176, 154, 106, 255))
+    cd = ImageDraw.Draw(comp)
+    cd.rectangle((2, 2, 13, 13), outline=(80, 64, 40, 255))
+    cd.rectangle((5, 5, 10, 10), fill=(200, 178, 130, 255))
+    cd.ellipse((6, 6, 9, 9), fill=(70, 55, 35, 255))
+    save(comp, "compressor_top.png")
+
     # thin laboratory glass: transparent body, light rim + highlight (cutout layer)
     g = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     dg = ImageDraw.Draw(g)
@@ -586,6 +594,9 @@ def main() -> None:
             n_machine += 1
         elif "STIRRER" in flags:
             machine_block(aid, "chemical:block/magnetic_stirrer_top")
+            n_machine += 1
+        elif "COMPRESSOR" in flags:
+            machine_block(aid, "chemical:block/compressor_top")
             n_machine += 1
         elif "PIPE" in flags:
             pipe_model(aid)

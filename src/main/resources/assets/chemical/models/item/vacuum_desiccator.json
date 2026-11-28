@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/vacuum_desiccator_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/vacuum_desiccator"
+  }
 }

@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/one_mark_pipette_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/one_mark_pipette"
+  }
 }

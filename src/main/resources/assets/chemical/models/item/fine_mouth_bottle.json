@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/fine_mouth_bottle_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/fine_mouth_bottle"
+  }
 }

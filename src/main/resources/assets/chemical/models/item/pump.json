@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/pump_extract"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/pump"
+  }
 }

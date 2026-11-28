@@ -90,4 +90,14 @@ public interface IChemicalContainer
     default void setDissolved(String substanceId, boolean dissolved)
     {
     }
+
+    /** Extra pressure applied by a compressor (kPa), added only when sealed. */
+    default double getPressureBoostKpa()
+    {
+        return 0.0;
+    }
+
+    default void setPressureBoostKpa(double boostKpa)
+    {
+    }
 }

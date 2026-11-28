@@ -111,6 +111,11 @@ public class ChemicalMod
                         ChemicalRegistries.PUMP_BLOCKS.stream()
                                 .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
+        ChemicalRegistries.COMPRESSOR_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("compressor",
+                () -> BlockEntityType.Builder.of(com.chemical.blockentity.CompressorBlockEntity::new,
+                        ChemicalRegistries.COMPRESSOR_BLOCKS.stream()
+                                .map(RegistryObject::get).toArray(Block[]::new)).build(null));
+
         registerCreativeTab();
 
         bus.addListener(this::clientSetup);

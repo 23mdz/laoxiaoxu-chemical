@@ -3,6 +3,17 @@
 - Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
   criteria -> test evidence, playtest checklist, performance method)
 
+## 1.17.0 (gas compressor)
+
+- New compressor machine: right-click toggles it, and it pressurises the sealed vessel directly above
+  by a fixed +200 kPa. The boost is a persisted container field, so it survives save/load and shows up
+  in the pressure readout, the reactor screen and the overpressure venting
+- Overpressure venting now subtracts the compressor boost, so a vessel whose boost alone exceeds the
+  limit vents all of its gas
+- New `CompressorBlock` / `CompressorBlockEntity`, apparatus entry, block model and item texture
+- 3 new regression checks (boost raises pressure, boosted vessel vents, boost survives NBT round-trip).
+  244 checks + 27 walkthroughs
+
 ## 1.16.0 (receiver overflow)
 
 - Distillation and neighbour-routed outputs now detect a full receiver: the amount that cannot fit

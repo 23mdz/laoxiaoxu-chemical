@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/centrifuge_tube_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/centrifuge_tube"
+  }
 }

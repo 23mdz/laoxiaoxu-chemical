@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/watch_glass_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/watch_glass"
+  }
 }

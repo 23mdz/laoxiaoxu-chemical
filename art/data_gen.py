@@ -371,6 +371,8 @@ APPARATUS = [
      "electric heating mantle"),
     ("magnetic_stirrer", "Magnetic Stirring Hotplate", "磁搅拌电加热套", "stirrer", 500, [250, 500, 1000], ["STIRRER"], "#9aa3ad",
      "magnetic stirring hotplate"),
+    ("compressor", "Gas Compressor", "气体压缩机", "machine", 0, [], ["COMPRESSOR"], "#b09a6a",
+     "brass laboratory gas compressor"),
     ("pump", "Pump", "充入抽出泵", "pump", 0, [], ["PUMP"], "#9aa3ad",
      "laboratory vacuum pump"),
 
@@ -398,7 +400,7 @@ def write_apparatus() -> None:
     out = []
     # Create-style rule: anything that can hold chemicals is placeable on the
     # ground. Attachments, machines and pipes keep their dedicated handling.
-    MACHINE_FLAGS = ("PLACEABLE", "ATTACH", "MANTLE", "STIRRER", "PUMP", "PIPE")
+    MACHINE_FLAGS = ("PLACEABLE", "ATTACH", "MANTLE", "STIRRER", "PUMP", "PIPE", "COMPRESSOR")
     DEVICES = {"balance", "mortar", "watch_glass", "petri_dish"}
     # distillate recovery per condenser/column (air condensers are far less
     # efficient than water-cooled Liebig / coil condensers)

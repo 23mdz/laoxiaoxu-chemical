@@ -58,6 +58,7 @@ public final class ChemistrySelfTest
         visualEffects();
         condenserEfficiency();
         receiverOverflow();
+        compressorBoost();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -1075,6 +1076,30 @@ public final class ChemistrySelfTest
         totallyFull.insert("water", 500.0);
         check("completely full receiver overflows everything",
                 Math.abs(com.chemical.chemistry.Overflow.amount(totallyFull, "water", 50.0) - 50.0) < 1e-6);
+    }
+
+    /** 压缩机压力增压：密封容器在压缩机下方获得固定 kPa 增压，且可存档。 */
+    private static void compressorBoost()
+    {
+        var c = new SimpleChemicalContainer(500);
+        c.setSealed(true);
+        c.setPressureBoostKpa(200);
+        c.insert("carbon_dioxide", 0.5);
+        double p = com.chemical.chemistry.PressureModel.pressureKpa(c);
+        check("compressor boost raises pressure (" + String.format("%.1f", p) + " kPa)", p > 200 && p < 270);
+
+        var hot = new SimpleChemicalContainer(500);
+        hot.setSealed(true);
+        hot.setPressureBoostKpa(400);
+        hot.setTemperature(400);
+        hot.insert("carbon_dioxide", 5.0);
+        double vented = com.chemical.chemistry.Safety.vent(hot);
+        check("boosted sealed vessel vents (" + String.format("%.2f", vented) + " g)", vented > 0);
+
+        var tag = c.serializeNBT();
+        var restored = SimpleChemicalContainer.fromNbt(tag, 500);
+        check("pressure boost survives NBT round-trip",
+                Math.abs(restored.getPressureBoostKpa() - 200.0) < 1e-6);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

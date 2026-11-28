@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/cylindrical_sep_funnel_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/cylindrical_sep_funnel"
+  }
 }

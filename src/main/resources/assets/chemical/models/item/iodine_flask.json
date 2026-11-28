@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/iodine_flask_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/iodine_flask"
+  }
 }

@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/separating_funnel_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/separating_funnel"
+  }
 }

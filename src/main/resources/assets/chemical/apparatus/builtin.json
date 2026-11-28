@@ -1746,6 +1746,20 @@
     "condensing_efficiency": 1.0
   },
   {
+    "id": "compressor",
+    "name_en": "Gas Compressor",
+    "name_zh": "气体压缩机",
+    "shape": "machine",
+    "capacity": 0,
+    "capacities": [],
+    "flags": [
+      "COMPRESSOR"
+    ],
+    "color": "#b09a6a",
+    "prompt": "brass laboratory gas compressor",
+    "condensing_efficiency": 1.0
+  },
+  {
     "id": "pump",
     "name_en": "Pump",
     "name_zh": "充入抽出泵",

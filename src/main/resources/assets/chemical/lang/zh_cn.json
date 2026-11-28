@@ -468,5 +468,7 @@
   "chemical.reactor.no_reaction": "无进行中的反应",
   "chemical.reactor.unavailable": "容器不可用",
   "chemical.reactor.warn_overpressure": "警告：超压",
-  "chemical.reactor.warn_bumping": "警告：暴沸（过热）"
+  "chemical.reactor.warn_bumping": "警告：暴沸（过热）",
+  "item.chemical.compressor": "气体压缩机",
+  "block.chemical.compressor": "气体压缩机"
 }

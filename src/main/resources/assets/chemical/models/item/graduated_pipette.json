@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/graduated_pipette_s3"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/graduated_pipette"
+  }
 }

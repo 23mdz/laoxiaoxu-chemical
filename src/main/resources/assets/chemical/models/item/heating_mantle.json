@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/heating_mantle"
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "chemical:item/heating_mantle"
+  }
 }

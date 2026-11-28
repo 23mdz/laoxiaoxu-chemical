@@ -62,6 +62,10 @@ public final class ChemicalRegistries
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.MachineSettingsBlockEntity>> MACHINE_SETTINGS_BLOCK_ENTITY;
     /** Pump block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.PumpBlockEntity>> PUMP_BLOCK_ENTITY;
+    /** Compressor block entity type; assigned during mod construction. */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.CompressorBlockEntity>> COMPRESSOR_BLOCK_ENTITY;
+    /** Compressor blocks. */
+    public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
 
     private ChemicalRegistries()
     {
@@ -112,6 +116,15 @@ public final class ChemicalRegistries
                     net.minecraft.world.level.block.Block.Properties.of()
                             .strength(2f).sound(net.minecraft.world.level.block.SoundType.STONE).noOcclusion()));
             MACHINE_BLOCKS.add(block);
+            BLOCK_APPARATUS_ITEMS.put(t.id(), ITEMS.register(t.id(),
+                    () -> new BlockItem(block.get(), new Item.Properties())));
+        }
+        else if (t.hasFlag("COMPRESSOR"))
+        {
+            RegistryObject<Block> block = BLOCKS.register(t.id(), () -> new com.chemical.block.CompressorBlock(
+                    net.minecraft.world.level.block.Block.Properties.of()
+                            .strength(2f).sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion()));
+            COMPRESSOR_BLOCKS.add(block);
             BLOCK_APPARATUS_ITEMS.put(t.id(), ITEMS.register(t.id(),
                     () -> new BlockItem(block.get(), new Item.Properties())));
         }

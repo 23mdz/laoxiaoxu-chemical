@@ -29,8 +29,11 @@ public final class Safety
         double kelvin = container.getTemperature() + 273.15;
         if (volumeLitres <= 1e-9 || kelvin <= 0) return 0.0;
 
-        // moles that keep the pressure exactly at the limit
-        double targetMoles = limit * 1000.0 * (volumeLitres / 1000.0) / (8.314 * kelvin);
+        // moles of gas that keep the total pressure exactly at the limit,
+        // after subtracting the compressor boost (which venting cannot remove)
+        double boost = container.getPressureBoostKpa();
+        double targetGasKpa = Math.max(0.0, limit - boost);
+        double targetMoles = targetGasKpa * 1000.0 * (volumeLitres / 1000.0) / (8.314 * kelvin);
         double excessMoles = PressureModel.gasMoles(container) - targetMoles;
         if (excessMoles <= 0) return 0.0;
 

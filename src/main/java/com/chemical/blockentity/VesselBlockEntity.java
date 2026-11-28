@@ -154,6 +154,7 @@ public class VesselBlockEntity extends BlockEntity
 
         be.tickCounter++;
         be.updateTemperature();
+        be.updatePressureBoost();
         if (be.isAlcoholLamp() && be.lampLit)
             be.burnFuel();
         if (be.tickCounter % 10 == 0)
@@ -201,6 +202,23 @@ public class VesselBlockEntity extends BlockEntity
             if ("condenser".equals(shape) || "column".equals(shape)) return true;
         }
         return false;
+    }
+
+    /** Applies the compressor below as a pressure boost (sealed vessels only). */
+    private void updatePressureBoost()
+    {
+        double boost = 0.0;
+        if (level != null && container.isSealed())
+        {
+            if (level.getBlockEntity(worldPosition.below()) instanceof com.chemical.blockentity.CompressorBlockEntity c
+                    && c.isActive())
+                boost = com.chemical.blockentity.CompressorBlockEntity.TARGET_PRESSURE_KPA;
+        }
+        if (Math.abs(container.getPressureBoostKpa() - boost) > 0.5)
+        {
+            container.setPressureBoostKpa(boost);
+            markForSync();
+        }
     }
 
     /** Drives the temperature towards the current heat target. */

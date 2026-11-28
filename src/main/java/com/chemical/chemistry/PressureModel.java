@@ -52,7 +52,8 @@ public final class PressureModel
         double kelvin = container.getTemperature() + 273.15;
         if (kelvin <= 0) kelvin = 1.0;
         double moles = gasMoles(container);
-        // P(Pa) = n R T / V(m3); V(m3) = litres / 1000
-        return moles * GAS_CONSTANT * kelvin / (volumeLitres / 1000.0) / 1000.0;
+        // P(Pa) = n R T / V(m3); V(m3) = litres / 1000, plus any compressor boost
+        return moles * GAS_CONSTANT * kelvin / (volumeLitres / 1000.0) / 1000.0
+                + container.getPressureBoostKpa();
     }
 }
