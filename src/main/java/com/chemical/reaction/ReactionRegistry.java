@@ -162,12 +162,30 @@ public final class ReactionRegistry
                     k.has("catalyst_factor") ? k.get("catalyst_factor").getAsDouble() : 1.0,
                     k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0);
         }
+        Reaction.Condition conditions = null;
+        if (o.has("ph_range") || o.has("pressure_range_kpa"))
+        {
+            double minPh = 0, maxPh = 14, minP = 0, maxP = Double.MAX_VALUE;
+            if (o.has("ph_range"))
+            {
+                var ph = o.getAsJsonArray("ph_range");
+                minPh = ph.get(0).getAsDouble();
+                maxPh = ph.size() > 1 ? ph.get(1).getAsDouble() : 14.0;
+            }
+            if (o.has("pressure_range_kpa"))
+            {
+                var pr = o.getAsJsonArray("pressure_range_kpa");
+                minP = pr.get(0).getAsDouble();
+                maxP = pr.size() > 1 ? pr.get(1).getAsDouble() : Double.MAX_VALUE;
+            }
+            conditions = new Reaction.Condition(minPh, maxPh, minP, maxP);
+        }
         double selectivity = o.has("selectivity") ? o.get("selectivity").getAsDouble() : 1.0;
         List<Reaction.Amount> sideProducts = o.has("side_products")
                 ? parseAmounts(o.getAsJsonArray("side_products"), false) : List.of();
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
-                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, selectivity, sideProducts, outputs);
+                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, conditions, selectivity, sideProducts, outputs);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)

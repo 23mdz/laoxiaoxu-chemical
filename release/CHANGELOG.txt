@@ -1,5 +1,14 @@
 # Chemical Changelog
 
+## 1.13.0 (pH / pressure conditions)
+
+- Reactions accept an optional `ph_range` [min, max] and/or `pressure_range_kpa` [min, max]; the
+  engine now computes the vessel pH (PhCalculator) and pressure (PressureModel) and skips any
+  reaction whose window does not match
+- Absent conditions mean "any pH / any pressure", so the 125 shipped reactions are unchanged
+- 2 new regression checks (a pH-gated reaction stays blocked at neutral pH and runs at acidic pH).
+  231 checks + 27 walkthroughs
+
 ## 1.12.0 (side reactions + selectivity)
 
 - Reactions accept an optional `selectivity` (0..1) and a `side_products` list: the engine splits the

@@ -675,6 +675,23 @@ public class ReactionEngine
             if (r.requiresStir() && !host.isStirring()) continue;
             if (r.requiresSealed() && !container.isSealed()) continue;
 
+            if (r.conditions() != null)
+            {
+                var cond = r.conditions();
+                if (cond.minPh() > 0 || cond.maxPh() < 14)
+                {
+                    var ph = com.chemical.chemistry.PhCalculator.estimate(container);
+                    if (ph.isEmpty() || ph.getAsDouble() < cond.minPh() || ph.getAsDouble() > cond.maxPh())
+                        continue;
+                }
+                if (cond.minPressureKpa() > 0)
+                {
+                    double pressure = com.chemical.chemistry.PressureModel.pressureKpa(container);
+                    if (pressure < cond.minPressureKpa() || pressure > cond.maxPressureKpa())
+                        continue;
+                }
+            }
+
             // passivated metal: the concentrated acid does not react
             if (passivatingAcid != null && consumesAcid(r, passivatingAcid)) continue;
 

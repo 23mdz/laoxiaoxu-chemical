@@ -49,6 +49,7 @@ public record Reaction(
         double exotherm,
         double enthalpyKj,
         Kinetics kinetics,
+        Condition conditions,
         double selectivity,
         List<Amount> sideProducts,
         List<Amount> outputs
@@ -71,6 +72,19 @@ public record Reaction(
      */
     public record Kinetics(int order, double k0, double eaKj, boolean reversible,
                            double keq, double catalystFactor, double stirFactor)
+    {
+    }
+
+    /**
+     * Optional pH / pressure window in which the reaction can run. Absent means
+     * "any pH / any pressure".
+     *
+     * @param minPh          inclusive lower pH bound (default 0)
+     * @param maxPh          inclusive upper pH bound (default 14)
+     * @param minPressureKpa inclusive lower pressure bound (default 0)
+     * @param maxPressureKpa inclusive upper pressure bound (default unbounded)
+     */
+    public record Condition(double minPh, double maxPh, double minPressureKpa, double maxPressureKpa)
     {
     }
 

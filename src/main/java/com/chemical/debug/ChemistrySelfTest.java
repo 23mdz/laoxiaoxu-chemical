@@ -54,6 +54,7 @@ public final class ChemistrySelfTest
         energyBalance();
         kineticsAndEquilibrium();
         sideReactions();
+        conditionGates();
         pressureSafety();
         titrationEndpoint();
         dataReload();
@@ -828,7 +829,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of("REACTOR"), 20.0, Double.MAX_VALUE,
                 false, false, false, 100, 0, 0,
                 new com.chemical.reaction.Reaction.Kinetics(1, 0.1, 0, true, 0.5, 1.0, 1.0),
-                1.0, java.util.List.of(),
+                null, 1.0, java.util.List.of(),
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("hydrogen_chloride", 73.0, 0.9, 1, "container")));
         com.chemical.reaction.ReactionRegistry.register(reversible);
         var vessel = new SimpleChemicalContainer(400000);
@@ -853,7 +854,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(), java.util.List.of(), java.util.List.of(),
                 20.0, Double.MAX_VALUE, false, false, false, 100, 0, 0,
                 new com.chemical.reaction.Reaction.Kinetics(1, k0, ea, reversible, keq, cat, stir),
-                1.0, java.util.List.of(), java.util.List.of());
+                null, 1.0, java.util.List.of(), java.util.List.of());
     }
 
     /** 压力模型与安全：超压泄气、暴沸判定。 */
@@ -936,7 +937,7 @@ public final class ChemistrySelfTest
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("water", 18, 0, 1, "container"),
                         new com.chemical.reaction.Reaction.Amount("ethanol", 46, 0, 1, "container")),
                 java.util.List.of(), java.util.List.of("REACTOR", "MIXES"), 20.0, Double.MAX_VALUE,
-                false, false, false, 100, 0, 0, null,
+                false, false, false, 100, 0, 0, null, null,
                 0.7,
                 java.util.List.of(new com.chemical.reaction.Reaction.Amount("carbon_dioxide", 44, 1, 1, "container"),
                         new com.chemical.reaction.Reaction.Amount("water", 20, 1, 1, "container")),
@@ -964,6 +965,42 @@ public final class ChemistrySelfTest
         check("total produced mass equals consumed (acetic+CO2+water " + String.format("%.1f",
                         main + side + vessel.getMass("water")) + " g)",
                 Math.abs((main + side + vessel.getMass("water")) - 64.0) < 1.0);
+    }
+
+    /** pH 条件门控：反应只在指定 pH 区间内发生。 */
+    private static void conditionGates()
+    {
+        var gate = new com.chemical.reaction.Reaction("test_ph_gated", "", "", "none",
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_carbonate", 106, 0, 1, "container")),
+                java.util.List.of(), java.util.List.of("REACTOR", "MIXES"), 20.0, Double.MAX_VALUE,
+                false, false, false, 100, 0, 0, null,
+                new com.chemical.reaction.Reaction.Condition(0, 2, 0, Double.MAX_VALUE),
+                1.0, java.util.List.of(),
+                java.util.List.of(new com.chemical.reaction.Reaction.Amount("sodium_hydroxide", 106, 1, 1, "container")));
+        com.chemical.reaction.ReactionRegistry.register(gate);
+
+        // neutral: carbonate in water has pH ~7 -> gate blocks the reaction
+        var neutral = new SimpleChemicalContainer(2000);
+        neutral.setTemperature(20);
+        neutral.insert("water", 1000.0);
+        neutral.insert("sodium_carbonate", 106.0);
+        var host1 = new StubHost(neutral, Set.of("REACTOR", "MIXES"));
+        var engine1 = engine(host1);
+        for (int i = 0; i < 300; i++) engine1.tick();
+        check("neutral pH blocks the pH-gated reaction (carbonate " + String.format("%.1f", neutral.getMass("sodium_carbonate")) + " g)",
+                Math.abs(neutral.getMass("sodium_carbonate") - 106.0) < 1.0);
+
+        // acidic: add HCl -> pH ~1 -> gate opens
+        var acidic = new SimpleChemicalContainer(2000);
+        acidic.setTemperature(20);
+        acidic.insert("water", 1000.0);
+        acidic.insert("sodium_carbonate", 106.0);
+        acidic.insert("hydrochloric_acid", 36.5);
+        var host2 = new StubHost(acidic, Set.of("REACTOR", "MIXES"));
+        var engine2 = engine(host2);
+        for (int i = 0; i < 300; i++) engine2.tick();
+        check("acidic pH opens the gate (carbonate " + String.format("%.1f", acidic.getMass("sodium_carbonate")) + " g)",
+                acidic.getMass("sodium_carbonate") < 106.0);
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */
