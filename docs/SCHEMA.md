@@ -146,3 +146,9 @@
 
 `chemistry/FluidTransport` 提供 `move`、`equalizeLiquid`、`equalizeGas`，
 全部质量守恒，供阶段 2 的管道/容器传输使用（当前未接入管道方块）。
+
+
+## 8. 管道缓冲（1.20.0）
+
+管道方块实体 NBT：`buffer`（`SimpleChemicalContainer`，容量 250 mL，含 contents/temperature/sealed）。
+管道参与网络流动，液体按 `FluidTransport` 在管道↔管道、管道→容器、泵→管道间转移，全部质量守恒。

@@ -1,6 +1,6 @@
 # 化学（Chemistry）模组 —— 实现细节与设计接口
 
-> **文档版本**：对应模组 `1.19.1`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
+> **文档版本**：对应模组 `1.20.0`（Forge `1.20.1-47.4.28`，Java 17，纯 Forge，无 Create / JEI 硬依赖）。
 > **读者**：想读懂实现、二次开发、编写数据包、或从其他模组对接的开发者。
 > **非目标**：不做逐行源码注释；不做量子化学 / CFD 说明；不承诺任何未经代码或自测验证的行为。
 > `[待确认]` 标记表示当前代码无法确认或尚未实现的部分。
@@ -532,7 +532,8 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | `content.ContentPackManifest`、`ReferenceValidator` | **稳定**（1.18.0 新增） | 内容包/校验 |
 | `apparatus.ApparatusBehaviors`（组件注册表） | **稳定**（1.19.0 新增） | 能力组件扩展 |
 | `block.GenericApparatusBlock`、`item.GenericApparatusItem`、`ChemicalRegistries.apparatusStack` | **稳定**（1.19.0 新增） | 运行时器材 |
-| `chemistry.FluidTransport` | **稳定**（1.19.1 新增） | 流体传输原语（阶段 2 使用） |
+| `chemistry.FluidTransport` | **稳定**（1.19.1 新增） | 流体传输原语 |
+| `blockentity.PipeBlockEntity`、`NetworkNode.flowContainer` | **稳定**（1.20.0 新增） | 管道缓冲/网络流体 |
 | `ReactionEngine`、`KineticSolver`、各 Registry 内部方法 | **内部** | 可读，不承诺稳定 |
 | `debug/`、`client/`、`menu/` | **内部** | 测试/渲染/UI |
 
@@ -583,9 +584,9 @@ NETWORK_SEPARATE`；`ReactionEngine.findMatching` 在这些标志为真时跳过
 | 专用服务器 | `verify.ps1` 无头自测 | ✅ |
 | GameTest | **无原版 GameTest**，用无头专用服务器自测替代 | [待确认] |
 
-当前总量：**276 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
+当前总量：**283 项检查 + 27 条流程 + 17 项渲染**，AUDIT/JAR/BUILD/CLIENT 全通过。
 
-**本架构新增的 32 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5）：
+**本架构新增的 39 项检查**（阶段 1-4 共 21，运行时器材 6，流体原语 5，管道流体 7）：
 三容器链成网（3 节点）、拆管分裂（2/1）、空网不 tick、活跃 tick 预算、口径配对 ×3、
 LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模预算、网络蒸馏路径检测、
 接收瓶收集 20.0 g、接收瓶溢出 1.70 g 告警、独立 `op:distill` 仍可用、删除物质查找、
@@ -600,7 +601,7 @@ LEAK 判定、泄漏=未密封、接好重新密封、20 网络/100 节点规模
 | 20 个活跃反应器 | **20.30 µs/tick/反应器** | < 2 ms |
 | 单反应器空转 | 8.4 µs/tick | — |
 | 单网络 tick | 平均 **3.52 µs**，最差 28 µs | < 2000 µs |
-| 20 网络 / 100 节点 | 平均 **107.11 µs/tick**，最差 850 µs | < 2000 µs |
+| 20 网络 / 100 节点（管道为节点后） | 平均 **73.96 µs/tick**，最差 789 µs | < 2000 µs |
 
 > 判定使用**平均** tick 成本；`worst` 仅作参考（GC/区块加载会造成偶发尖峰）。
 > 早期一次运行曾出现单网络 worst 2292 µs（GC），因此预算断言改为平均值。
@@ -683,7 +684,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
 | 内容包删除 | `content_pack.json` | 引用缺失→占位 | `audit content` |
 | 运行时器材 | 数据包/配置新增 PLACEABLE 器材 | 无物品→用通用物品 | `give apparatus <id>` |
-| 流体传输 | 阶段 2 管道/容器间 | 未接管道 BE（当前仅原语） | 自测 / `debug network` |
+| 管道流体 | 管道 BE 缓冲 + 网络流动 | 无流体→不活跃；接收容器满→溢出告警 | `debug network` 看 buffer |
 | 泵+管道 | 泵设模式，管道 ≤16 段 | 超长不连通/死端泄漏 | 管道连接状态 |
 | 压缩机 | 压缩机在容器下方，右键开 | 未密封→无增压 | 面板压力 +200 kPa |
 | 电解 | 电解槽 | — | 面板产物 |
@@ -721,6 +722,7 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 1 网络骨架 | `apparatus/network/`：NetworkNode, NetworkPort, NetworkEdge, ApparatusNetwork, TopologyScanner, NetworkScheduler；`debug/NetworkSelfTest` | `VesselBlockEntity`, `PumpBlockEntity`, `PipeBlock`, `VesselBlock`, `ChemicalMod`, `ChemicalCommands`, `ContainerSelfTest` |
 | 2 端口 | `apparatus/PortType`, `Port`, `SealState`, `PortRegistry` | `ApparatusType`, `ApparatusRegistry`, `NetworkPort`, `TopologyScanner`, `IChemicalContainer`, `SimpleChemicalContainer`, `VesselBlockEntity`, `ReactorScreen`, `data_gen.py` |
 | 3 蒸馏物理化 | `apparatus/network/nodes/`：NodeRole, DistillationNode, FilterNode, SeparatorNode；`NetworkVisualState` | `VesselReactionHost`, `ReactionEngine`, `VesselBlockEntity`, `ChemicalCommands` |
+| 2b 管道流体 | `blockentity/PipeBlockEntity`、`TopologyScanner`(节点化)、`ApparatusNetwork.flow`、`DistillationNode`(管道沉积) | `PipeBlock`(BE)、`ChemicalRegistries`/`ChemicalMod`(pipe BE 类型)、`FluidTransport`(+transferLiquid)、`NetworkSelfTest` |
 | 2a 流体原语 | `chemistry/FluidTransport` | `NetworkSelfTest`（+5 检查） |
 | 1a 运行时器材 | `apparatus/ApparatusBehaviors`, `block/GenericApparatusBlock`, `item/GenericApparatusItem` | `ApparatusType.behaviors`, `ApparatusRegistry.reload`, `ChemicalRegistries`, `VesselBlockEntity`, `ChemicalMod`, `ChemicalCommands`, `ReferenceValidator`, `ReactorScreen`, `gen_block_models.py`, `data_gen.py` |
 | 4 内容包 | `content/`：ContentPackManifest, ContentPackLoader, ReferenceValidator；`chemistry/MissingReferences` | `SubstanceManager`, `ReactionRegistry`, `ApparatusRegistry`, `ChemicalMod`, `ChemicalCommands`, `ReactorScreen`, `SCHEMA.md` |
@@ -758,4 +760,21 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 - **下一步（阶段 2b）**：给 `PipeBlock` 加 `PipeBlockEntity`（流体缓冲 + 实现 `NetworkNode`），
   `NetworkScheduler` 改为“先算边流量、再算节点收支”，`DistillationNode` 改为产气→管道→冷凝→接收。
   管道将由“边”升级为“节点”，网络拓扑模型随之调整，需同步更新 `TopologyScanner` 与自测。
+
+### 21.3 管道流体传输（1.20.0，阶段 2b）
+
+- **管道是节点**：`PipeBlock` 改为 `BaseEntityBlock`，每根管道一个 `PipeBlockEntity`，内含
+  250 mL 缓冲（NBT `buffer`），实现 `NetworkNode`（`getPorts` 按六面连接臂，`flowContainer` 暴露缓冲）。
+  `TopologyScanner` 已重写为**纯节点 BFS**（不再单独遍历管道）。
+- **流动规则**（`ApparatusNetwork.tick`：先 `flow()` 再节点 tick，每条边每 tick 预算 50 mL 液体 / 2 g 气体）：
+  - 管道 ↔ 管道：液体按体积均衡；
+  - 管道 → 相邻容器：仅当该容器液体体积小于管道（避免回流到蒸馏源）；
+  - 泵 → 相邻管道：泵罐液体推入管道（“推流量”）；
+  - 任意边：气体按质量均衡。
+  全部经 `FluidTransport`，质量守恒。
+- **蒸馏走管道**：`DistillationNode` 在没有相邻接收瓶时把馏出物沉积到相邻管道缓冲，
+  再由网络流动送到接收瓶；`isNetworkDistilling` 同时接受“相邻接收瓶”或“相邻管道”。
+- **休眠与缓存不变**：网络仍只在脏位置重建、只 tick 活跃网络；管道无流体时其节点不活跃。
+- 自测（+7）：管道缓冲存在、管道向两侧容器各送 50 g 且守恒、蒸馏沉积入管道 12 g、
+  经管道送达接收瓶 54 g、全链路守恒 100 g；网络节点数断言更新为“3 容器 + 2 管道 = 5 节点”。
 
