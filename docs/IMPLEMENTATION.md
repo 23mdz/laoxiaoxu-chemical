@@ -323,7 +323,9 @@ MIXES, REACTOR, SEPARATES`。
 | `inspect` | 手持物品 + 所视容器 | 玩家 |
 | `dump substance <id>` / `dump reaction <id>` | 打印完整定义 | 玩家 |
 | `debug reactor` | 所视容器进度/附件/pH/压力 | 玩家 |
-| `reload` | 热重载数据表（器材除外） | 等级 2 |
+| `debug network` | 所视方块所在网络的节点/边/角色/密封态/tick 开销 | 玩家 |
+| `audit content` | 引用完整性报告（缺失物质/端口） | 玩家 |
+| `reload` | 热重载数据表（器材除外），并重新应用内容包清单 | 等级 2 |
 
 ---
 
@@ -436,6 +438,9 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 测 pH | 试纸/指示剂 | 非水体系无 pH | 显示 "--" |
 | 蒸馏 | 蒸馏头+冷凝管+接收瓶 | 无接收瓶/接收瓶满 | 溢出告警/收率 |
 | 收集气体 | 密封/排水集气 | 未密封→泄漏 | 面板压力 |
+| 装置网络 | 容器/泵 + 管道 | 口径不匹配→接不上 | `/chemistry debug network` |
+| 网络蒸馏 | 冷凝管/分馏柱 + 相邻接收瓶，加热到沸点 | 无接收瓶/满 | 面板/溢出日志 |
+| 内容包删除 | `config/chemical/content_pack.json` | 引用缺失→占位 | `/chemistry audit content` |
 | 泵+管道 | 泵设模式，管道 ≤16 段 | 超长不连通/死端泄漏 | 管道连接状态 |
 | 压缩机 | 压缩机在容器下方，右键开 | 未密封→无增压 | 面板压力 +200 kPa |
 | 电解 | 电解槽 | — | 面板产物 |
@@ -443,3 +448,62 @@ solubility,solubility_rules,indicators,decomposition}/*.json`；器材 `assets/c
 | 可视化 | 反应/回流/沉淀 | — | 粒子 |
 | 安全 | 超压/暴沸/毒气（可配置） | 泄气/冒泡 | 日志/粒子 |
 | 调试 | `/chemistry` 命令 | reload 器材不生效 | 需重启 |
+
+---
+
+## 19. 装置网络与内容包（1.18.0 架构）
+
+### 19.1 网络模型
+
+`apparatus/network/`：容器与泵是**节点**（`NetworkNode`），管道是**边**（无 BlockEntity）。
+`TopologyScanner` 用 BFS 按管道每面连接臂 + 端口配对发现网络；`NetworkScheduler` 每 level
+缓存网络，仅对**被 invalidate 的位置**重建（≤64/tick），只 tick **活跃**网络，空网络完全休眠。
+
+- 节点实现：`VesselBlockEntity`、`PumpBlockEntity`（`getNodePos/getPorts/onNetworkTick/
+  onTopologyChanged/getNodeState/isNetworkActive`）。
+- 拓扑失效：`PipeBlock.onPlace/onRemove/neighborChanged`、`VesselBlock.onRemove`、
+  节点 `onLoad`。
+- `/chemistry debug network` 打印节点、边、角色、密封态、活跃与 tick 耗时。
+- 实测：网络 tick 最差 23 µs（预算 2000 µs）。
+
+### 19.2 端口与密封
+
+`PortType`（`GROUND_JOINT` 磨口 / `FLANGE` 法兰 / `TUBE` 管口 / `THERMOMETER` 温度计口 / `NONE`）
++ `Port` 接口 + `PortRegistry`（器材 `port_type` 字段，缺省按 shape 推导）。
+
+- 配对规则：同类型可接；温度计口可接磨口；其余不匹配。
+- 不匹配 → 该容器 `SealState.LEAK`：`SimpleChemicalContainer.isSealed()` 变为 `false`
+  （气体逃逸/无压力），反应器面板显示 `WARNING: joint leak`。
+- `sealed` 仍是玩家设置的聚合值；泄漏是**瞬态派生**（不写 NBT，加载后重算）。
+
+### 19.3 网络蒸馏/过滤/分液
+
+`apparatus/network/nodes/`：`NodeRole`（从附件 flags 推导）、`DistillationNode`、`FilterNode`、
+`SeparatorNode`、`NetworkVisualState`。
+
+- 蒸馏：容器有 `CONDENSES`/`FRACTIONATES` 附件且有相邻接收瓶时，每 10 tick 物理推进一次
+  （2 g/步 × 冷凝效率，分馏柱回流 0.6，共沸上限，接收瓶溢出告警并记 `overflowEvents`）。
+- 引擎互斥：`VesselReactionHost` 暴露 `NETWORK_DISTILL/NETWORK_FILTER/NETWORK_SEPARATE`；
+  `ReactionEngine.findMatching` 在这些标志为真时跳过对应一次性 op，**独立装置仍走旧 op**。
+- `NetworkVisualState` 为 `debug network` 提供每节点角色/密封/温度/内容描述。
+
+### 19.4 可删除内容包
+
+`config/chemical/content_pack.json`：
+
+```json
+{"disabled": ["water"], "removed": ["some_apparatus"]}
+```
+
+- `ContentPackManifest` + `ContentPackLoader`：在所有数据加载后应用，`disabled` 与 `removed`
+  语义相同（从物质/反应/器材注册表移除）。
+- `MissingReferences`：`getOrFallback` 不再静默，记录缺失 id 与次数。
+- `ReferenceValidator` + `/chemistry audit content`：检查反应引用的物质、器材端口类型。
+- 旧存档：容器保留未知 id + 质量，面板显示 `id (missing)`，继续 tick 不崩。
+- `/chemistry reload` 重载数据后**重新应用**清单。
+
+### 19.5 本阶段自测增量（244 → 264）
+
+三容器链成网/拆管分裂、空网休眠、活跃 tick 预算、口径配对与 LEAK、接好后重新密封、
+网络蒸馏收集/接收瓶溢出、独立 op:distill 仍可用、删除物质后查找/验证/旧存档 tick/reload 恢复。
+
