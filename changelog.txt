@@ -1,7 +1,7 @@
 # Chemical Changelog
 
-- Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
-  criteria -> test evidence, playtest checklist, performance method)
+- Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
+  data schema in 05, testing in 07, extending in 08
 
 ## 1.30.0 (P1 final: continuous boundaries, adaptive RK4, instrument dashboards, sample migration)
 

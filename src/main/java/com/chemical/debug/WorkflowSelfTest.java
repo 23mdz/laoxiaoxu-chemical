@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * End-to-end walkthrough of the experiments documented in
- * docs/EXPERIMENTS.md, executed headlessly through the real reaction engine.
+ * docs/06-gameplay-and-instruments.md, executed headlessly through the real reaction engine.
  * This is the "can a player actually finish the experiment in creative mode"
  * check.
  */
