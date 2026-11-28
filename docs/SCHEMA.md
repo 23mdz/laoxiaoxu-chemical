@@ -1,0 +1,123 @@
+# 数据包 Schema 参考（Chemistry）
+
+所有游戏内容都是 JSON，无需改 Java。内置数据在 `src/main/resources/`（`data/chemical/**` 与
+`assets/chemical/apparatus/**`），打包后数据包/配置可覆盖 `data/chemical/**` 目录。
+`/chemistry reload` 可热重载除**器材**外的所有表（器材方块/物品注册表在启动时冻结，需重启）。
+
+## 1. 物质 `data/chemical/substances/*.json`
+
+```json
+{
+  "id": "water",
+  "formula": "H2O",
+  "name_en": "Water",
+  "name_zh": "水",
+  "state": "liquid",
+  "color": "#3F76E4",
+  "density": 1.0,
+  "molar_mass": 18.02,
+  "melting_c": 0,
+  "boiling_c": 100,
+  "flags": ["solvent"]
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | ✓ | 唯一 id，被反应/规则引用 |
+| `formula` | string | ✓ | 化学式，audit 用其做原子守恒 |
+| `name_en` / `name_zh` | string | ✓ | 显示名 |
+| `state` | `solid`/`liquid`/`gas` | ✓ | 相态；气体按理想气体摩尔体积折算体积 |
+| `color` | `#RRGGBB` | — | 内容渲染色 |
+| `density` | number | ✓ | g/mL（固/液）；气体可省略 |
+| `molar_mass` | number | ✓ | g/mol |
+| `melting_c` / `boiling_c` | number | ✓ | 熔点/沸点 °C（暴沸/蒸馏用） |
+| `flags` | string[] | — | 标签：`acid` `base` `toxic` `flammable` `corrosive` `solvent` `catalyst` `oxidizer` `reducer` `organic` 等 |
+
+## 2. 反应 `data/chemical/reactions/*.json`
+
+```json
+{
+  "id": "neutralization_hcl_naoh",
+  "name_en": "Hydrochloric acid + sodium hydroxide",
+  "name_zh": "盐酸与氢氧化钠中和",
+  "op": "none",
+  "inputs":  [{"id": "hydrochloric_acid", "grams": 36.5}],
+  "catalysts": [{"id": "sulfuric_acid", "grams": 1.0, "min_purity": 0.9}],
+  "vessel_flags": ["REACTOR", "MIXES"],
+  "min_temperature": 20, "max_temperature": 1200,
+  "requires_heat": false, "requires_stir": false, "requires_sealed": false,
+  "duration_ticks": 100,
+  "exotherm": 0, "enthalpy_kj_per_mol": -57.3,
+  "kinetics": {
+    "order": 1, "rate_constant_per_s": 0.05,
+    "activation_energy_kj_per_mol": 5.0,
+    "reversible": true, "equilibrium_constant": 0.5,
+    "catalyst_factor": 3.0, "stir_factor": 1.5
+  },
+  "ph_range": [0, 2],
+  "pressure_range_kpa": [0, 300],
+  "selectivity": 0.7,
+  "outputs": [{"id": "sodium_chloride", "grams": 58.5, "purity": 1.0}],
+  "side_products": [{"id": "carbon_dioxide", "grams": 44, "purity": 1.0}]
+}
+```
+
+### 2.1 通用字段
+
+| 字段 | 说明 |
+| --- | --- |
+| `op` | 单元操作：`none`(化学计量) / `filter` / `extract` / `distill` / `recrystallize` / `dissolve` / `cool_crystallize` / `refine` |
+| `inputs` / `catalysts` | `Amount` 列表：`id` `grams` `min_purity` `max_purity` |
+| `outputs` / `side_products` | `Amount` 列表：`id` `grams` `purity` `route`(`container`/`neighbor`/`leak`) |
+| `vessel_flags` | 反应所需容器标志（`REACTOR` `MIXES` `ELECTROLYZER`…，由器材 flags 提供） |
+| `min/max_temperature` | 温度窗 °C |
+| `requires_heat/stir/sealed` | 加热/搅拌/密封条件 |
+
+### 2.2 能量与动力学（可选，缺省回退固定时长）
+
+| 字段 | 说明 |
+| --- | --- |
+| `enthalpy_kj_per_mol` | 每摩尔"按克数书写的反应"焓变，负=放热；取代 `exotherm` |
+| `exotherm` | 旧式固定温升（仅当无焓时生效） |
+| `kinetics.order` | 反应级数（schema 完整性） |
+| `kinetics.rate_constant_per_s` | 298 K 速率常数 |
+| `kinetics.activation_energy_kj_per_mol` | 活化能（Arrhenius 温度依赖） |
+| `kinetics.reversible` + `equilibrium_constant` | 可逆平衡，转化率 = Keq/(Keq+1) |
+| `kinetics.catalyst_factor` / `stir_factor` | 催化剂/搅拌速率倍率 |
+| `selectivity` | 0..1，主产物收率；`1-selectivity` 进入 `side_products` |
+| `ph_range` / `pressure_range_kpa` | 反应允许的 pH / 压力区间（缺省=任意） |
+
+## 3. 器材 `assets/chemical/apparatus/*.json`
+
+```json
+{"id": "test_tube", "name_en": "Test Tube", "name_zh": "试管", "shape": "tube",
+ "capacity": 25, "capacities": [10, 25],
+ "flags": ["MEASURES", "CAN_HEAT", "PLACEABLE"], "color": "#cfe9f5", "prompt": "glass test tube"}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `shape` | 几何族（`beaker` `flask` `condenser` `column` `funnel` `sep_funnel` `y_tube`…），决定 3D 模型 |
+| `capacity` / `capacities` | 容量 mL / 可选容量档位 |
+| `flags` | `PLACEABLE`(可放置) `ATTACH`(可挂接) `MEASURES` `CAN_HEAT` + 反应器标志 `REACTOR` `MIXES` 等 |
+| `prompt` | 建模提示词（工具用） |
+
+## 4. 规则表（均 `data/chemical/<kind>/*.json`，可热重载）
+
+| 文件 | 用途 |
+| --- | --- |
+| `acidity/*.json` | 酸碱性：`{"substance","type":"acid|base","strength":"strong|weak","pka"}` |
+| `thermo/*.json` | 比热容：`{"substance","specific_heat_j_per_g_K"}` |
+| `safety.json` | `pressure_limit_kpa` + `enable_overpressure/bumping/toxic_gas/corrosion` |
+| `azeotropes/*.json` | 共沸物（蒸馏） |
+| `passivation/*.json` | 金属钝化 |
+| `solubility/*.json` | 溶解度（20/100 °C） |
+| `solubility_rules/*.json` | Ksp 沉淀规则 |
+| `indicators/*.json` | 指示剂变色点 |
+| `decomposition/*.json` | 热分解规则 |
+
+## 5. 配置覆盖
+
+`config/chemical/` 下同名目录/文件覆盖内置数据（`substances/generated.json` 记录运行时猜出的物质；
+`safety.json` 覆盖安全开关）。`/chemistry reload` 重读这些目录。

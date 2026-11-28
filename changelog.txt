@@ -1,5 +1,8 @@
 # Chemical Changelog
 
+- Documentation: new docs/SCHEMA.md (data-pack JSON field reference) and docs/TESTING.md (acceptance
+  criteria -> test evidence, playtest checklist, performance method)
+
 ## 1.13.0 (pH / pressure conditions)
 
 - Reactions accept an optional `ph_range` [min, max] and/or `pressure_range_kpa` [min, max]; the
