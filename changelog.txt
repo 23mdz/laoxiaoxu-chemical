@@ -1,5 +1,19 @@
 # Chemical Changelog
 
+## 1.2.1 (connection & placement fix)
+
+- Fixed "cannot attach new parts to the pump": PumpBlock consumed every right click to toggle its
+  mode, so a held block item (pipe, vessel, mantle, ...) was never placed. It now returns PASS when
+  the hand holds a block item and only toggles with a bare hand / tool.
+- Same class of bug in the Formula Dispenser (it opened its menu instead of letting you place a pipe
+  next to it) - now it only opens for non-block items.
+- Vessel: holding an empty vessel item used to be caught by the pour/scoop code ("no transferable
+  content") and blocked placement; empty block items now fall through to vanilla placement.
+- Pump model: brass pipe sockets were added on every casing face, so pipes that connect on any side
+  also look connected (the front nozzle still shows the extract/insert mode).
+- New regression tests: placement priority (pump / dispenser / vessel yield to block items) and the
+  per-face pipe connection predicate. 154 checks + 27 walkthroughs.
+
 ## 1.2.0 (modular equipment, Create-inspired)
 
 - Equipment is now modular and dependent on its parent vessel (Create-style):

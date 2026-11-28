@@ -32,9 +32,17 @@ public class FormulaBlock extends Block
         super(Properties.of().strength(-1.0f, 3600000.0f).sound(SoundType.AMETHYST).noOcclusion());
     }
 
+    /** Block items (pipes, vessels, ...) must be placeable against the dispenser. */
+    public static boolean shouldOpen(net.minecraft.world.item.ItemStack held)
+    {
+        return !(held.getItem() instanceof net.minecraft.world.item.BlockItem);
+    }
+
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit)
     {
+        if (!shouldOpen(player.getItemInHand(hand)))
+            return InteractionResult.PASS;
         if (!player.getAbilities().instabuild)
         {
             if (!level.isClientSide)

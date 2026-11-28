@@ -238,8 +238,14 @@ def pump_models(aid: str) -> None:
             },
             "elements": [
                 cube_element(2, 2, 2, 14, 14, 14, "casing"),
+                # front nozzle (FACE-oriented): brass plate + mode-coloured tip
                 cube_element(3, 3, 0, 13, 13, 2, "brass"),
                 cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
+                # pipe sockets on every other casing face (pump_socket)
+                cube_element(3, 3, 14, 13, 13, 16, "brass"),
+                cube_element(0, 3, 3, 2, 13, 13, "brass"),
+                cube_element(14, 3, 3, 16, 13, 13, "brass"),
+                cube_element(3, 0, 3, 13, 2, 13, "brass"),
                 cube_element(6, 14, 6, 10, 16, 10, "brass"),
             ],
         }

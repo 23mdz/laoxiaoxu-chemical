@@ -48,6 +48,7 @@ public final class ChemistrySelfTest
         roundSevenReactions();
         roundTenReactions();
         pipeBranching();
+        placementPriority();
         metalActivity();
         electrolysisAndIndicators();
         roundThirteenReactions();
@@ -596,6 +597,41 @@ public final class ChemistrySelfTest
         check("pipe does not connect to air",
                 !com.chemical.block.PipeBlock.canConnectTo(
                         net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()));
+    }
+
+    /**
+     * Placement priority: interactive blocks must not swallow right clicks
+     * while the player holds a block item (pipe, vessel, ...), otherwise new
+     * parts can never be attached next to them.
+     */
+    private static void placementPriority()
+    {
+        var pipeItem = com.chemical.ChemicalRegistries.BLOCK_APPARATUS_ITEMS.get("connecting_tube");
+        var vesselItem = com.chemical.ChemicalRegistries.apparatusItem("beaker");
+        check("pipe and vessel items are block items",
+                pipeItem != null && pipeItem.isPresent() && vesselItem != null);
+
+        if (pipeItem != null && pipeItem.isPresent())
+        {
+            var stack = new net.minecraft.world.item.ItemStack(pipeItem.get());
+            check("pump yields to a held pipe", !com.chemical.block.PumpBlock.shouldToggle(stack));
+            check("dispenser yields to a held pipe", !com.chemical.block.FormulaBlock.shouldOpen(stack));
+            check("vessel yields to a held pipe",
+                    com.chemical.interaction.VesselInteractions.yieldsToPlacement(stack, null));
+        }
+        check("pump toggles with a bare hand",
+                com.chemical.block.PumpBlock.shouldToggle(net.minecraft.world.item.ItemStack.EMPTY));
+        check("dispenser opens with a bare hand",
+                com.chemical.block.FormulaBlock.shouldOpen(net.minecraft.world.item.ItemStack.EMPTY));
+
+        if (vesselItem != null)
+        {
+            var vesselStack = new net.minecraft.world.item.ItemStack(vesselItem);
+            var capability = vesselStack.getCapability(
+                    com.chemical.container.ChemicalContainerCapability.CAPABILITY).orElse(null);
+            check("empty vessel item yields to placement",
+                    com.chemical.interaction.VesselInteractions.yieldsToPlacement(vesselStack, capability));
+        }
     }
 
     /** 分段蒸馏、回流冷凝、Claisen 缩合、成肽、酰基化、酯的酸水解 */

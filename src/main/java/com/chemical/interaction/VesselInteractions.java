@@ -34,6 +34,16 @@ public final class VesselInteractions
     {
     }
 
+    /**
+     * A held empty block item (vessel, pipe, machine) must fall through to
+     * vanilla placement instead of being swallowed by the pour/scoop code.
+     */
+    public static boolean yieldsToPlacement(ItemStack held, IChemicalContainer heldContainer)
+    {
+        return held.getItem() instanceof net.minecraft.world.item.BlockItem
+                && (heldContainer == null || heldContainer.isEmpty());
+    }
+
     public static InteractionResult handle(Level level, BlockPos pos, Player player, InteractionHand hand)
     {
         if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel))
@@ -41,6 +51,9 @@ public final class VesselInteractions
         ItemStack held = player.getItemInHand(hand);
         LazyOptional<IChemicalContainer> heldCap = held.getCapability(ChemicalContainerCapability.CAPABILITY);
         IChemicalContainer heldContainer = heldCap.orElse(null);
+
+        if (yieldsToPlacement(held, heldContainer))
+            return InteractionResult.PASS;
 
         if (level.isClientSide)
             return (heldContainer != null || isIndicator(held) || held.getItem() instanceof GlasswareItem)
