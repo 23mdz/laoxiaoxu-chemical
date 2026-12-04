@@ -118,15 +118,22 @@ public class StatusScreen extends AbstractContainerScreen<StatusMenu>
         @Override
         protected void updateMessage()
         {
-            // show the value that is actually sent (50 RPM steps)
-            int rpm = (int) Math.round(value * 1200 / 50) * 50;
-            setMessage(Component.translatable("chemical.status.rpm_slider", String.valueOf(rpm)));
+            // show the value that is actually sent: the slider has 1200 integer
+            // RPM positions, so 20 RPM must read 20 (it used to quantise to
+            // 50 RPM steps and showed "Speed 0 RPM" for a 20 RPM pump)
+            setMessage(Component.translatable("chemical.status.rpm_slider",
+                    String.valueOf(currentRpm())));
         }
 
         @Override
         protected void applyValue()
         {
-            pumpRpm = (int) Math.round(value * 1200 / 50) * 50;
+            pumpRpm = currentRpm();
+        }
+
+        private int currentRpm()
+        {
+            return (int) Math.max(0, Math.min(1200, Math.round(value * 1200.0)));
         }
 
         @Override

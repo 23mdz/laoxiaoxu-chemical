@@ -29,12 +29,67 @@ import net.minecraft.world.item.ItemStack;
  */
 public class ProcessMenu extends AbstractContainerMenu
 {
+    /** Parameter ids shared with {@code ProcessScreen} (pairs are id*2 / id*2+1). */
+    public static final int PARAMETER_TEMPERATURE = 0;
+    public static final int PARAMETER_PRESSURE = 1;
+    public static final int PARAMETER_DUTY = 2;
+    public static final int PARAMETER_COOLANT = 3;
+    public static final int PARAMETER_COOLANT_FLOW = 4;
+    public static final int PARAMETER_UA = 5;
+
     public final BlockPos blockPos;
 
     public ProcessMenu(int containerId, Inventory inventory, BlockPos pos)
     {
         super(ChemicalRegistries.PROCESS_MENU.get(), containerId);
         this.blockPos = pos;
+        // the client may have loaded the block entity from the save file (no
+        // transient panel): push the live update tag as soon as the menu opens
+        if (inventory.player != null && inventory.player.level() != null
+                && !inventory.player.level().isClientSide)
+        {
+            var level = inventory.player.level();
+            level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
+        }
+    }
+
+    /** Current value of one parameter as shown on the screen. */
+    public static double parameterValue(ContinuousProcessBlockEntity be, int parameter)
+    {
+        return switch (parameter)
+        {
+            case PARAMETER_TEMPERATURE -> be.targetTemperatureC();
+            case PARAMETER_PRESSURE -> be.pressurePa() / 1000.0;
+            case PARAMETER_DUTY -> be.heatDutyW();
+            case PARAMETER_COOLANT -> be.setting(ContinuousProcessBlockEntity.COOLANT_C);
+            case PARAMETER_COOLANT_FLOW -> be.coolantFlowLps();
+            case PARAMETER_UA -> be.uaWPerK();
+            default -> 0.0;
+        };
+    }
+
+    /** Formatted unit text of one parameter, e.g. {@code 80 C} or {@code 45.0 kPa}. */
+    public static String formatParameter(int parameter, double value)
+    {
+        if (!Double.isFinite(value)) return "?";
+        return switch (parameter)
+        {
+            case PARAMETER_TEMPERATURE -> String.format(java.util.Locale.ROOT, "%.0f C", value);
+            case PARAMETER_PRESSURE -> String.format(java.util.Locale.ROOT, "%.1f kPa", value);
+            case PARAMETER_DUTY -> String.format(java.util.Locale.ROOT, "%.0f W", value);
+            case PARAMETER_COOLANT -> String.format(java.util.Locale.ROOT, "%.1f C", value);
+            case PARAMETER_COOLANT_FLOW -> String.format(java.util.Locale.ROOT, "%.2f L/s", value);
+            case PARAMETER_UA -> String.format(java.util.Locale.ROOT, "%.0f W/K", value);
+            default -> String.format(java.util.Locale.ROOT, "%.2f", value);
+        };
+    }
+
+    /** Label text of one parameter button, including the current value. */
+    public static net.minecraft.network.chat.Component parameterLabel(int parameter, String labelKey,
+                                                                     double value)
+    {
+        return net.minecraft.network.chat.Component.translatable(labelKey)
+                .append(net.minecraft.network.chat.Component.literal(": " + formatParameter(parameter, value)));
     }
 
     public static ProcessMenu fromBuffer(int containerId, Inventory inventory, FriendlyByteBuf buf)

@@ -10,6 +10,7 @@ import com.chemical.blockentity.PumpBlockEntity;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.core.flowsheet.FlowsheetApi.Diagnostic;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveStatus;
+import com.chemical.menu.ProcessMenu;
 import com.chemical.reaction.OdeReactionAdapter;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
@@ -117,6 +118,7 @@ public final class ContinuousUnitSelfTest
             buildHeaterLine();
             tickNetwork(TICKS_PER_STEP * 30);
             heaterEnergy();
+            processPanelSync();
         }
         catch (RuntimeException exception)
         {
@@ -745,5 +747,100 @@ public final class ContinuousUnitSelfTest
         check("inline heater outlet is 24..28 C (out="
                 + String.format(java.util.Locale.ROOT, "%.2f", out) + " C)", out > 24.0 && out < 28.0);
         check("inline heater reports no diagnostics", heater.diagnostics().isEmpty());
+    }
+
+    // ------------------------------------------------ process screen sync ----
+
+    /**
+     * GUI defect regression (P3.4-D): the update tag must carry the transient
+     * metrics/diagnostics panel and a client-side {@code load()} must restore it,
+     * while a save-game tag must not persist that transient panel. The parameter
+     * buttons must render their current value (the ProcessScreen uses
+     * {@link ProcessMenu#parameterLabel}).
+     */
+    private static void processPanelSync()
+    {
+        BlockPos pos = base.offset(8, 12, 20);
+        ContinuousProcessBlockEntity source = new ContinuousProcessBlockEntity(pos,
+                processBlock("cstr_reactor").defaultBlockState());
+        source.setTargetTemperatureC(80.0);
+        source.getContainer().insert("water", 100.0);
+        source.getContainer().setTemperature(42.0);
+
+        LinkedHashMap<String, String> metrics = new LinkedHashMap<>();
+        metrics.put("temperature_k", "353.15");
+        metrics.put("holdup_mol", "17.3300");
+        metrics.put("feed_mol_s", "3.4675");
+        metrics.put("reactions", "1");
+        source.publish("running", metrics, List.of(
+                "SUBSTEPPED: 0.5 s step split into 2 numerical substeps",
+                "FLOW_THROTTLED: pump 'pump@1,2,3' throttled 200.0 -> 120.0 mL/s"));
+
+        CompoundTag update = source.getUpdateTag();
+        check("update tag carries the metrics panel ("
+                        + update.getCompound("metrics").size() + " entries)",
+                update.getCompound("metrics").size() == metrics.size());
+        ContinuousProcessBlockEntity client = new ContinuousProcessBlockEntity(pos.east(),
+                processBlock("cstr_reactor").defaultBlockState());
+        client.load(update);
+        check("client load restores the metrics panel", metrics.equals(client.metrics()));
+        check("client load restores the diagnostics panel ("
+                        + client.diagnostics().size() + " lines)",
+                client.diagnostics().size() == 2
+                        && client.diagnostics().get(0).startsWith("SUBSTEPPED"));
+        check("client load restores the status and settings",
+                "running".equals(client.status())
+                        && Math.abs(client.targetTemperatureC() - 80.0) < 1.0e-9
+                        && Math.abs(client.getContainer().getMass("water") - 100.0) < 1.0e-9
+                        && Math.abs(client.getContainer().getTemperature() - 42.0) < 1.0e-9);
+
+        CompoundTag persisted = source.saveWithoutMetadata();
+        check("transient panel is not persisted to disk",
+                !persisted.contains("metrics") && !persisted.contains("diagnostics"));
+        check("settings and holdup are still persisted", persisted.contains("settings")
+                && persisted.contains("container"));
+
+        ContinuousProcessBlockEntity live = processAt(cstrPos(cstrLineBase()));
+        check("live CSTR update tag carries a non-empty metrics panel",
+                live != null && live.getUpdateTag().getCompound("metrics").size() > 0);
+
+        ContinuousProcessBlockEntity flash = new ContinuousProcessBlockEntity(pos.south(),
+                processBlock("flash_drum").defaultBlockState());
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 45_000.0);
+        ContinuousProcessBlockEntity heater = new ContinuousProcessBlockEntity(pos.south().east(),
+                processBlock("process_heater").defaultBlockState());
+        heater.setSetting(ContinuousProcessBlockEntity.HEAT_DUTY_W, 5_000.0);
+        ContinuousProcessBlockEntity exchanger = new ContinuousProcessBlockEntity(pos.south().east(2),
+                processBlock("heat_exchanger").defaultBlockState());
+        exchanger.setSetting(ContinuousProcessBlockEntity.COOLANT_C, 20.0);
+        exchanger.setSetting(ContinuousProcessBlockEntity.COOLANT_FLOW_LPS, 0.5);
+        exchanger.setSetting(ContinuousProcessBlockEntity.UA_W_PER_K, 200.0);
+
+        String temperatureLabel = label(source, ProcessMenu.PARAMETER_TEMPERATURE,
+                "chemical.process.temperature");
+        String pressureLabel = label(flash, ProcessMenu.PARAMETER_PRESSURE,
+                "chemical.process.pressure");
+        String dutyLabel = label(heater, ProcessMenu.PARAMETER_DUTY, "chemical.process.duty");
+        String coolantLabel = label(exchanger, ProcessMenu.PARAMETER_COOLANT,
+                "chemical.process.coolant");
+        String flowLabel = label(exchanger, ProcessMenu.PARAMETER_COOLANT_FLOW,
+                "chemical.process.coolant_flow");
+        String uaLabel = label(exchanger, ProcessMenu.PARAMETER_UA, "chemical.process.ua");
+        check("temperature button label contains the current value (" + temperatureLabel + ")",
+                temperatureLabel.contains("80 C"));
+        check("pressure button label contains the current value (" + pressureLabel + ")",
+                pressureLabel.contains("45.0 kPa"));
+        check("duty button label contains the current value (" + dutyLabel + ")",
+                dutyLabel.contains("5000 W"));
+        check("coolant/flow/UA button labels contain the current values ("
+                        + coolantLabel + " / " + flowLabel + " / " + uaLabel + ")",
+                coolantLabel.contains("20.0 C") && flowLabel.contains("0.50 L/s")
+                        && uaLabel.contains("200 W/K"));
+    }
+
+    private static String label(ContinuousProcessBlockEntity be, int parameter, String labelKey)
+    {
+        return ProcessMenu.parameterLabel(parameter, labelKey,
+                ProcessMenu.parameterValue(be, parameter)).getString();
     }
 }

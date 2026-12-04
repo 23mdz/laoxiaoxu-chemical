@@ -270,6 +270,8 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             for (String key : settingTag.getAllKeys())
                 if (Double.isFinite(settingTag.getDouble(key))) settings.put(key, settingTag.getDouble(key));
         }
+        if (tag.contains("status")) status = tag.getString("status");
+        readPanel(tag);
         setChanged();
     }
 
@@ -385,6 +387,32 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
                 if (Double.isFinite(settingTag.getDouble(key))) settings.put(key, settingTag.getDouble(key));
         }
         if (tag.contains("status")) status = tag.getString("status");
+        // the update tag (and only the update tag) carries the transient panel;
+        // a save-game tag never does, so a client receives the live metrics and
+        // diagnostics here while the disk format stays clean
+        readPanel(tag);
+    }
+
+    /** Restores the transient display panel (metrics/diagnostics) from a tag. */
+    private void readPanel(CompoundTag tag)
+    {
+        metrics.clear();
+        if (tag.contains("metrics"))
+        {
+            CompoundTag metricTag = tag.getCompound("metrics");
+            for (String key : metricTag.getAllKeys()) metrics.put(key, metricTag.getString(key));
+        }
+        diagnostics.clear();
+        if (tag.contains("diagnostics"))
+        {
+            ListTag lines = tag.getList("diagnostics", CompoundTag.TAG_COMPOUND);
+            for (int index = 0; index < lines.size(); index++)
+            {
+                CompoundTag entry = lines.getCompound(index);
+                String line = entry.getString("line");
+                if (!line.isEmpty()) diagnostics.add(line);
+            }
+        }
     }
 
     @Override
