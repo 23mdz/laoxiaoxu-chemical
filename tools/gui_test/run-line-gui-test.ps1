@@ -22,6 +22,16 @@
 #
 # Evidence: tools/gui_test/evidence/line/ (screenshots, latest.log, run.json).
 # `Stop-Client` is always called in the finally block.
+#
+# IMPORTANT (P3.4-D / task-30): the §13 evidence of this script was recorded
+# with the pre-P3.4-D jar, where the ProcessScreen was 220x166 GUI units and the
+# pump slider was 50-RPM quantised. The current jar has a 300x176 panel
+# (parameter button centres x=570/614, row centres y=226/270/314) and a 1-RPM
+# slider, so the PROCESS_*_X / PROCESS_*_Y / SLIDER constants below are stale
+# for a full re-run against the current jar. Use
+# tools/gui_test/run-line-panel-reverify.ps1 for the P3.4-E panel check, or
+# update those constants (and the intended pump target) before re-running this
+# full acceptance from scratch.
 
 param(
     [string]$InstanceDir = "D:\hmcl\.minecraft\versions\ch-test",

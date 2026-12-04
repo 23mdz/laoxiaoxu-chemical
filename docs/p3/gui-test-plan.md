@@ -1,6 +1,7 @@
 # P3.3 GUI 与专用服务器测试计划及记录
 
 > **P3.4-C 补充（2026-12-05）**：第一条乙酸乙酯产线（8 个方块、6 种连续设备）的真实 GUI 验收记录见 **§13**；
+> **P3.4-E 补充（2026-12-05）**：ProcessScreen metrics/diagnostics 同步、参数值标签与泵 1 RPM 滑条的修复复测见 **§14**。
 > §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
 > 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
 
@@ -42,6 +43,7 @@
 | `scenario/datapack/` | 场景数据包：P3.4-C 产线（原料罐→泵→加热器→CSTR→闪蒸→HX→产品罐＋回收泵，8 方块）与 `data merge` 装料；`/function p3_gui_test:reset_line` 一条命令复位内容/参数（不重建方块）；P3.3 旧装置 `build_rig` 函数保留 |
 | `run-line-gui-test.ps1` | P3.4-C 产线真实 GUI 验收主脚本（§13）：进入世界→逐设备 GUI 改参数→flowsheet/commit→观察输运→改参数观察→保存退出重进；输出 `evidence/line/` |
 | `run-line-conversion-check.ps1` | 补充测量脚本（§13.5）：同一产线复位后 10/25/40 s 成对采样进料罐与 CSTR 组成，算单程转化率 |
+| `run-line-panel-reverify.ps1` | P3.4-E 复测脚本（§14）：用 ch-test 已部署的修复 jar 进入 `p3-gui-line`，截图 CSTR/闪蒸/HX 面板与泵 20 RPM 仪表盘，触发并恢复闪蒸 `FLASH_SINGLE_PHASE` 诊断，保存重进后再截面板；输出 `evidence/line/reverify/` |
 | `scenario/read_line_save.py` | 直接读 Anvil region 文件，把产线 8 个 block entity 的容器/参数/泵速存成 `world-state.json`（不经截图） |
 | `scenario/measure.py` | 由 `world-state.json` + `data get`/`chemical stream` 截图转录值生成 `measurements.json`（单程转化率、闪蒸 β、纯度） |
 | `scenario/line_charge.py` | 产线装料计算（与 `ProductionLineSelfTest` 同基准：8000 mL 新鲜液 + 3000 mL 80 ℃ 平衡液） |
@@ -348,6 +350,10 @@ Xov=0.4255、产品 488.8 g/纯度 88.58 wt%**，与自检的 0.7329/0.4143/88.7
 
 ### 13.7 未验证项、限制与观察到的缺陷（不伪造）
 
+> **P3.4-D 修复与 §14 复测**：下列第 1–3 项（客户端 metrics/diagnostics 为空、参数行无当前值、泵滑条 50 RPM 量化）
+> 已由 task-30（commit `e66a583`）修复，并在 §14 用真实客户端复测通过；本节保留 §13 当时的观测记录，
+> 供对照“修复前 → 修复后”。第 4–8 项仍然有效。
+
 1. **`ProcessScreen` 的实时 metrics/diagnostics 面板在客户端为空**（真实 GUI 缺陷）：
    截图 `12-cstr-gui.png`、`19-flash-gui.png`、`22-hx-gui.png` 只有标题和 `Status: running/flashed/cooling`，
    没有温度/压力/转化等 metrics。代码依据：`ContinuousProcessBlockEntity.getUpdateTag()` 把 `metrics`/
@@ -430,3 +436,108 @@ python tools/gui_test/scenario/measure.py --evidence tools/gui_test/evidence/lin
 - **仅自动化**：`ProductionLineSelfTest` 的 Xsp=0.7329、纯度 88.74 wt% 等作为同量级对照，不声称在 GUI 中逐位复现。
 - **未验证/缺陷**：ProcessScreen 客户端 metrics 面板为空（代码缺陷，超出改动范围）、参数按钮无读数、泵滑条显示量化、
   专用服务器未重跑产线、双客户端/涂层配方未验证——均在上文列明原因，未把未观测到的结果写成通过。
+
+## 14 P3.4-E ProcessScreen / 泵滑条 GUI 复测（2026-12-05）
+
+本节复测 task-30（P3.4-D，commit `e66a583`）修复的三项客户端 GUI 缺陷：§13.7 第 1–3 项
+（metrics/diagnostics 不同步、参数行不显示当前值、泵 RPM 滑条 50 RPM 量化）。结论：**三项均 GUI 实测通过**。
+
+### 14.1 复测环境与修复内容
+
+| 项 | 值 |
+| --- | --- |
+| 修复提交 | `e66a583` P3.4-D: client panel sync, parameter value labels, 1-RPM pump slider quantization |
+| 修复 1 | `ContinuousProcessBlockEntity.load()` 从同步 tag 恢复 `metrics`/`diagnostics`，客户端 `ProcessScreen` 右栏不再空白 |
+| 修复 2 | `ProcessScreen` 参数行按钮文本带当前值（`ProcessMenu.parameterLabel`），面板改为 300×176 GUI、每 `containerTick` 刷新 |
+| 修复 3 | 泵 RPM 滑条改为 1 RPM 量化（`round(value * 1200)`），20 RPM 时图标与标签都显示 20（原按 50 RPM 量化、20 显示 0） |
+| 部署 jar | `ch-test/mods/chemical-1.34.0.jar`，**1 387 068 B**，SHA-256 `F07E524525FD052D0019A542939B8EF7ED39698121D253E50A1AA03B47EC61A7`（与 `build/libs` 同一文件；脚本 `-SkipJarUpdate`，不再替换部署 jar） |
+| 测试客户端 | HMCL `ch-test`，Forge 47.4.29，窗口 1280×720（客户区 1258×664，`guiScale=2`） |
+| 测试世界 | `p3-gui-line`（§13 的产线世界）。任务描述中的“p3-gui-test 产线”指 ch-test 实例里的产线测试世界；现存 `p3-gui-test` 存档仍是 P3.3 的容器→泵→容器旧装置，没有 ProcessScreen 设备，因此实际进入 `p3-gui-line`（世界列表见 `r02-world-list.png`） |
+| 复测脚本 | `tools/gui_test/run-line-panel-reverify.ps1`：11 步、218.1 s、退出码 0、`error=null` |
+| 证据 | `tools/gui_test/evidence/line/reverify/`：**27 张截图** + `latest.log` + `run.json` |
+
+说明：客户端语言为中文（还原后的 `options.txt` 为 `lang:zh_cn`；`launch-client.ps1` 里写的 `language:en_us`
+并不是 Minecraft 实际使用的 `lang` 键，所以本次标签显示为中文）。数值与单位不受影响，下文同时给出面板原文与数值。
+
+### 14.2 复测操作与截图
+
+所有操作均为真实客户端窗口的鼠标/键盘：右键设备打开面板、左键点面板上的 `-`/`+`；聊天仅用于 `/tp`。
+新面板（300×176 GUI）在 1258×664 物理客户区下的按钮坐标为：行中心 y=226/270/314，`-` 中心 x=570，
+`+` 中心 x=614（脚本内已注明）。
+
+| 步骤 | 证据 | 实测 |
+| --- | --- | --- |
+| 启动、世界列表、进入产线世界 | `r01`–`r04` | 世界列表第一项为 `p3-gui-line`；进入后置于产线观察位 |
+| CSTR 面板 | `r05-cstr-panel.png` | 标题“连续搅拌反应釜”；参数行 **`温度: 80 C`**；右栏 `状态: running` + **11 行 metrics**（`outlet_mol_s 1.0814`、`temperature_k 353.15`、`feed_mol_s 1.0818`、`target_k 353.15`、`catalyst_g 137.10`、`heat_capacity_j_k 8775.2`、`duty_w 5708.8`、`feed_k 324.84`、`reactions 1`、`holdup_mol 52.2583`、`pressure_kpa 101.3`）；诊断区“无诊断信息”（健康设备按设计为空） |
+| CSTR 参数 `+` 一次 | `r06-cstr-label-85.png` | 参数行实时变为 **`温度: 85 C`**；`target_k` 变 358.15、`temperature_k` 从 353.15 向 354.40 上升、`duty_w` 变 3891.3 —— 标签与 metrics 同时刷新 |
+| CSTR 参数 `-` 一次 | `r07-cstr-label-80.png` | 恢复 `温度: 80 C`，metrics 回到 353.15 |
+| 闪蒸面板 | `r09-flash-panel.png` | 标题“闪蒸罐”；两行参数 **`温度: 20 C`**、**`压力: 5.7 kPa`**；`状态: flashed`；**11 行 metrics**（`vapour_fraction 0.0492`、`feed_mol_s 1.08136`、`liquid_mol_s 1.02820`、`vapour_mol_s 0.05317`、`pressure_kpa 5.7`、`z_ethanol 0.1466`、`y_ethanol 0.2863`、`x_ethanol 0.1378`、`x_ester 0.1666`、`nonvolatile_mol_s 0.61061`、`temperature_k 293.15`）；诊断区“无诊断信息” |
+| 闪蒸压力 `+` 一次（10.7 kPa 超压） | `r10-flash-diagnostic.png` | 参数行变 **`压力: 10.7 kPa`**；`状态: error`；诊断区出现 **2 行非空诊断**：`FLASH_SINGLE_PHASE: isothermal flash at T = 293.1500 K, P = 10700.0 Pa is subcooled liquid` 与 `feed: T=353.15 K, z(ethanol)=0.1466, flow=1.0814 mol/s, non-volatile=0.6106 mol/s` |
+| 闪蒸压力 `-` 一次 | `r11-flash-recovered.png` | 恢复 `压力: 5.7 kPa`、`状态: flashed`、11 行 metrics、诊断区回到“无诊断信息”（可恢复，不是永久错误态） |
+| HX 面板 | `r13-hx-panel.png` | 标题“管壳式换热器”；三行参数 **`冷却水温度: 5.0 C`**、**`冷却水流量: 1.00 L/s`**、**`传热系数 UA: 150 W/K`**；`状态: cooling`；7 行 metrics（`duty_w 15.4`、`hot_in_k 293.15`、`hot_out_k 289.83`、`cold_in_k 278.15`、`cold_out_k 278.15`、`ua_w_per_k 1.2`、`coolant_l_s 1.00` 等） |
+| 进料泵仪表盘（20 RPM） | `r15-pump-20rpm.png` | 状态行 **`转速: 20 RPM`**（`/ 3.3 mL/tick`、`有效 20 RPM`）与滑条标签 **`转速: 20 RPM`** 一致（修复前滑条标签会显示 0 RPM） |
+| Esc→Save and Quit to Title→重进 | `r17`–`r20` | 正常保存并重新进入同一世界 |
+| 重进后 CSTR 面板 | `r21-cstr-panel-after-reentry.png` | 立即打开：`温度: 80 C`、`状态: running`、**metrics 仍为 11 行**（与保存前一致）、诊断区“无诊断信息”——保存重进后面板同步仍有效 |
+| 重进后 CSTR `+`/`-` | `r22`、`r23` | 温度标签 80→85→80 C、metrics 刷新；截图与保存前 r06/r07 逐字节一致（固定步长 + 相同 2 s 采样时刻的确定性结果） |
+| 重进后泵仪表盘 | `r25-pump-20rpm-after-reentry.png` | 状态行与滑条标签仍均为 **20 RPM**（泵速持久化） |
+| 退出 | `r27` | 回到标题画面，客户端由脚本关闭 |
+
+### 14.3 三项修复的实测结论
+
+| 修复项 | 修复前（§13.7） | 本次实测 | 证据 | 结论 |
+| --- | --- | --- | --- | --- |
+| metrics/diagnostics 客户端同步 | 面板右栏只有 `Status`，无任何指标/诊断 | CSTR 11 行、闪蒸 11 行、HX 7 行 metrics 全部非空；闪蒸超压时诊断区 2 行 `FLASH_SINGLE_PHASE…`；恢复后回到“无诊断信息”；保存重进后 CSTR 仍有 11 行 | `r05`、`r09`、`r10`、`r13`、`r21` | **通过** |
+| 参数行显示当前值 | 只有参数名（Temperature/Pressure/…），数值要看 `/data get` | `温度: 80 C`→`85 C`→`80 C`；`压力: 5.7 kPa`→`10.7 kPa`→`5.7 kPa`；HX `5.0 C / 1.00 L/s / 150 W/K`；点击后即时刷新 | `r05`–`r07`、`r09`–`r11`、`r13` | **通过** |
+| 泵滑条 20 RPM 显示 | 实际 20 RPM 时滑条标签 `Speed 0 RPM` | 状态行 `转速: 20 RPM` 与滑条标签 `转速: 20 RPM` 一致；重进后仍一致 | `r15`、`r25` | **通过** |
+
+补充验证（保存重进）：CSTR 面板在重进后仍有完整 metrics/参数值（`r21`），泵 20 RPM 两处显示仍一致（`r25`），
+且重进后的 CSTR `+`/`-` 面板与保存前同一时刻逐字节一致（`r22/r23` vs `r06/r07`）——固定步长模拟的确定性副作用，
+不是截图复用。
+
+### 14.4 限制与未验证项（不伪造）
+
+1. **健康设备的诊断区按设计为空**：显示“无诊断信息”；本次用真实错误路径（闪蒸压力 +5 kPa→10.7 kPa，高于泡点）
+   触发非空诊断，随后 `-` 恢复 5.7 kPa 并确认设备恢复。未把健康状态伪装成错误。
+2. **泵 20 RPM 是场景复位值**，本次没有用滑条改速再改回：合成鼠标在 `guiScale=2` 下每个物理像素约 3.49 RPM
+   （滑条 172 GUI px 对应 1200 RPM），无法精确点在 20 RPM（只会落到 17 或 21），因此“设为 20”以产线泵的实际
+   设置值 20 RPM 与状态行/滑条标签一致为准；没有做 20→x→20 的像素级 GUI 往返。
+3. **面板高度上限**：`ProcessScreen` 最多绘制 `imageHeight-38` 以上的 metrics 行（本次 CSTR/闪蒸各 11 行、HX 7 行，
+   都完整显示）；未来 metrics 条目更多时会被截断，这是当前布局限制。
+4. **客户端语言为 zh_cn**：还原后的 `options.txt` 是 `lang:zh_cn`，而 `launch-client.ps1` 固定的是 `language:en_us`
+   （不是 MC 的 `lang` 键），所以本次截图是中文标签。数值/单位/功能不受影响；若需要英文截图需先修正该键。
+5. **旧脚本坐标**：`run-line-gui-test.ps1` 的 ProcessScreen 点击坐标是按 P3.4-D 前的 220×166 面板录制的；用修复后的
+   jar 复跑完整 §13 流程前需要更新面板坐标（新面板为 300×176，`-`/`+` 中心 x=570/614，行中心 y=226/270/314）和
+   泵的目标值（1 RPM 量化后合成点击无法精确给 50 RPM）。本次新增的 `run-line-panel-reverify.ps1` 已使用新坐标。
+6. 专用服务器、双客户端、`protective_coating` 配方仍未验证（同 §13.7 第 5–8 项），本任务只做 GUI 复测。
+
+### 14.5 证据索引
+
+```
+tools/gui_test/evidence/line/reverify/
+  r01-main-menu.png                     r02-world-list.png（p3-gui-line 第一项）
+  r03-world-loaded.png                  r04-line-vantage.png
+  r05-cstr-panel.png                    r06-cstr-label-85.png       r07-cstr-label-80.png
+  r08-cstr-closed.png
+  r09-flash-panel.png                   r10-flash-diagnostic.png    r11-flash-recovered.png
+  r12-flash-closed.png
+  r13-hx-panel.png                      r14-hx-closed.png
+  r15-pump-20rpm.png                    r16-pump-closed.png
+  r17-pause-menu.png                    r18-title-screen.png
+  r19-world-list-reentry.png            r20-reentered.png
+  r21-cstr-panel-after-reentry.png      r22-cstr-panel-85-after-reentry.png
+  r23-cstr-panel-80-after-reentry.png   r24-cstr-closed-after-reentry.png
+  r25-pump-20rpm-after-reentry.png      r26-pump-closed-after-reentry.png
+  r27-title-screen-final.png
+  latest.log / run.json（11 步、218.1 s、error=null、jar SHA-256）
+```
+
+复现：`powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-panel-reverify.ps1`
+（脚本使用已部署的 jar，不覆盖 `mods/`；结束时关闭客户端并还原 `options.txt`/`servers.dat`）。
+
+### 14.6 结论
+
+- **三项修复均 GUI 实测通过**：面板 metrics/diagnostics 非空且可触发/恢复真实诊断；参数行显示并实时刷新当前值；
+  泵 20 RPM 时状态行与滑条标签都显示 20。
+- **保存重进通过**：重进后 CSTR 面板仍有完整 metrics/标签，泵 20 RPM 两处显示一致。
+- **证据**：`evidence/line/reverify/` 27 张截图 + 日志 + `run.json`（jar B=1 387 068、SHA-256 `F07E…61A7`）；
+  无残留 java；`options.txt`/`servers.dat` 已还原；未改 Java/数据/资源。

@@ -1,9 +1,9 @@
 # tools/gui_test - Chemical P3 GUI / dedicated-server acceptance tooling
 
-Repeatable harness for the P3.3 flowsheet work and the P3.4-C ethyl-acetate
-production line: a real Minecraft client driven by synthetic mouse/keyboard
-input, plus an isolated dedicated server driven over RCON. Nothing here changes
-game code, data or the player's survival save.
+Repeatable harness for the P3.3 flowsheet work, the P3.4-C ethyl-acetate
+production line and the P3.4-E GUI re-checks: a real Minecraft client driven by
+synthetic mouse/keyboard input, plus an isolated dedicated server driven over
+RCON. Nothing here changes game code, data or the player's survival save.
 
 The current scenario (P3.4-C, 2026-12-05) is the **first complete production
 line**: feed tank -> pump -> heater -> CSTR -> flash drum -> condenser/HX ->
@@ -25,6 +25,7 @@ but is no longer built by the world load function.
 | `run-gui-test.ps1` | scripted real-client GUI run for the P3.3 leg: enter world, read flowsheet, `commit true`, reset rig, watch 400 g water move, open pump dashboard, save & quit, re-enter and verify persistence. Screenshots in `evidence/client/scripted/` |
 | `run-line-gui-test.ps1` | **P3.4-C line acceptance**: enter the line world, set every device parameter in its real GUI, read the flowsheet, `commit true`, watch material move/CSTR react/flash split/product tank gain, change parameters (CSTR 80→85 ℃, pump 20→50 RPM), save/quit/re-enter and verify persistence. Writes `evidence/line/` |
 | `run-line-conversion-check.ps1` | supplementary line run: resets the charge, commits, then samples the feed tank and CSTR holdup at the same instants (10/25/40 s) for the single-pass conversion. Writes `evidence/line/conversion/` |
+| `run-line-panel-reverify.ps1` | **P3.4-E GUI re-check** with the deployed fixed jar (does not replace `mods/`): enters `p3-gui-line`, screenshots the CSTR/flash/HX panels (metrics, diagnostics, value labels) and the pump 20 RPM dashboard, provokes and restores the flash `FLASH_SINGLE_PHASE` diagnostic, saves/quits/re-enters and screenshots a panel again. Writes `evidence/line/reverify/` |
 | `scenario/read_line_save.py` | reads the line block entities directly from the Anvil region files into `world-state.json` (independent of screenshots) |
 | `scenario/measure.py` | combines `world-state.json` with the values transcribed from the `/data get` and `/chemical stream` screenshots into `measurements.json` |
 | `scenario/line_charge.py` | charge calculation for the line (same basis as `ProductionLineSelfTest`) |
@@ -58,6 +59,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-gui-
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-conversion-check.ps1
 python tools/gui_test/scenario/read_line_save.py --save "D:\hmcl\.minecraft\versions\ch-test\saves\p3-gui-line" --out tools/gui_test/evidence/line/world-state.json
 python tools/gui_test/scenario/measure.py --evidence tools/gui_test/evidence/line
+
+# 5. P3.4-E panel / pump-slider re-check with the deployed fixed jar
+#    (uses the jar already installed in ch-test/mods, does not replace it)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-panel-reverify.ps1
 ```
 
 The line run takes about 10.5 minutes of real client time (25 steps, 630 s in
@@ -95,10 +100,12 @@ window): CSTR from the east `10.5 200 -2.5 90 -40`; flash from the south
 `9.5 200 0.5 180 -20`; HX (stacked above the flash) from the south
 `9.5 200 0.5 180 -48`; feed pump from the north `8.5 200 -4.5 0 5`; recycle pump
 from the west `7.5 200 -1.5 270 -42`; product tank from the south
-`10.5 200 0.5 180 -50`. The device screens are 220x166 GUI units, the pump
-dashboard 240x250; the `-`/`+` buttons are at client pixels (650/694, 236/280/324)
-for parameter rows 0/1/2 and the pump RPM slider maps client x=430 to 50 RPM
-(180 px wide, `guiScale=2`).
+`10.5 200 0.5 180 -50`. Since P3.4-D the device screen is 300x176 GUI units
+(it was 220x166 before); at 1258x664 its `-`/`+` button centres are client
+pixels x=570/614 and the parameter row centres y=226/270/314. The pump
+dashboard stays 240x250; its RPM slider is 1-RPM quantised since P3.4-D, and a
+synthetic click moves it in ~3.5 RPM steps (client x=430 is about 49 RPM, not
+exactly 50).
 
 ### P3.3 vessel -> pump -> vessel rig (legacy)
 
@@ -139,20 +146,28 @@ the planner gates the design flow to zero and reports `INSUFFICIENT_HEAD`.
 - A real second graphical client is not available (one offline account, one
   window); `ping-server.ps1` performs two protocol handshakes and
   `manual-two-clients.md` lists the manual steps.
-- **The process-device screen (`ProcessScreen`) metrics/diagnostics panel is
-  empty on the client** even though the block entity publishes them: the sync
-  tag carries `metrics`/`diagnostics` but `ContinuousProcessBlockEntity.load()`
-  only restores `container`/`settings`/`status`. The GUI therefore shows the
-  title and `Status: ...` only; every reading in the line acceptance comes from
-  `/data get`, `/chemical stream` or the saved region NBT. Fixing this needs a
-  Java change and is out of scope for the harness.
-- The `-`/`+` parameter rows do not render the current value; a click is
-  verified with `data get block <pos> settings` afterwards.
-- The pump dashboard RPM slider quantises to 50 RPM steps. A pump actually
-  running at 20 RPM opens with the slider label `Speed 0 RPM` (the status line
-  above it still shows `Speed 20 RPM`); a slider click sends the quantised value
-  (50 RPM at client x=430 on the 1280x720/guiScale=2 window).
+- **P3.4-D (task-30, commit `e66a583`) fixed and §14 re-verified** the three
+  client-GUI defects found in the P3.4-C run:
+  1. the `ProcessScreen` metrics/diagnostics panel is restored from the update
+     tag and is non-empty (CSTR 11 rows, flash 11 rows, HX 8 rows; healthy
+     devices deliberately show "no diagnostics", the re-check provokes
+     `FLASH_SINGLE_PHASE` by raising the flash pressure and restores it);
+  2. parameter rows render their current value (`温度: 80 C`, `压力: 5.7 kPa`,
+     `UA: 150 W/K`, ...) and refresh after a `+`/`-` click;
+  3. the pump RPM slider is 1-RPM quantised; a pump running at 20 RPM shows
+     `Speed 20 RPM` (status line) and `20 RPM` in the slider label.
+  Evidence: `evidence/line/reverify/` (27 screenshots + `run.json`), plan §14.
+- The harness' synthetic mouse has only 0.5 GUI-pixel resolution at
+  `guiScale=2`: the 172-GUI-px slider covers 1200 RPM, i.e. ~3.49 RPM per
+  physical pixel, so exactly 20 RPM cannot be hit by a synthetic click (17 or
+  21). The 20 RPM re-check therefore uses the scenario-set value and verifies
+  both displays; it does not try a 20 -> x -> 20 GUI round trip.
+- The client language follows `ch-test/options.txt` (`lang:zh_cn` after the
+  harness restores the user's options); `launch-client.ps1` pins a
+  `language:en_us` key, but Minecraft reads `lang`, so screenshots can be
+  Chinese. Values and units are unaffected.
 - All GUI coordinates assume the 1280x720 outer window / 1258x664 client area
   with `guiScale=2` pinned by `launch-client.ps1`; re-measure them if that
-  changes. Only one client may run at a time; the line script always closes it
-  in `finally`.
+  changes. Only one client may run at a time; the line scripts always close it
+  in `finally` and restore `options.txt` / `servers.dat` from their
+  `*.p3-gui-backup` files.
