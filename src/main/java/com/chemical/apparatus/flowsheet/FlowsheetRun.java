@@ -1,5 +1,6 @@
 package com.chemical.apparatus.flowsheet;
 
+import com.chemical.ChemicalMod;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.core.flowsheet.FlowsheetApi.Diagnostic;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceException;
@@ -367,6 +368,7 @@ public final class FlowsheetRun
             {
                 converged = false;
                 status = SolveStatus.DEVICE_FAILED;
+                ChemicalMod.LOGGER.error("flowsheet device runtime error", exception);
                 String message = exception.getClass().getSimpleName()
                         + (exception.getMessage() == null ? "" : ": " + exception.getMessage());
                 diagnostics.add(new Diagnostic("DEVICE_RUNTIME_ERROR", message, null));

@@ -161,7 +161,10 @@ public final class ArrayMaterialStream implements MutableMaterialStream
             if (index >= 0) molarFlow[index] = 0.0;
             return;
         }
-        molarFlow[indexOrAdd(id)] = molPerSecond;
+        // resolve the slot first: indexOrAdd grows the arrays, and reading the
+        // molarFlow field before the call would keep pointing at the old array
+        int index = indexOrAdd(id);
+        molarFlow[index] = molPerSecond;
     }
 
     @Override

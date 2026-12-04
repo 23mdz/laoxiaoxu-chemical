@@ -37,6 +37,7 @@ public class ChemicalMod
     public static void reloadData()
     {
         com.chemical.reaction.OdeReactionAdapter.clearCache();
+        com.chemical.apparatus.flowsheet.ThermoAdapters.clearCache();
         com.chemical.chemistry.SubstanceManager.reload();
         com.chemical.reaction.ReactionRegistry.reload();
         com.chemical.chemistry.AzeotropeRegistry.reload();
@@ -82,6 +83,7 @@ public class ChemicalMod
             ChemicalRegistries.registerApparatus(t);
         ChemicalRegistries.registerGenericApparatus();
         ChemicalRegistries.registerMachines();
+        ChemicalRegistries.registerContinuousProcess();
 
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -98,6 +100,10 @@ public class ChemicalMod
         ChemicalRegistries.POUR_MENU = ChemicalRegistries.MENUS.register("pour",
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                         com.chemical.menu.PourMenu::fromBuffer));
+
+        ChemicalRegistries.PROCESS_MENU = ChemicalRegistries.MENUS.register("process",
+                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                        com.chemical.menu.ProcessMenu::fromBuffer));
 
         com.chemical.network.ChemicalNetwork.init();
 
@@ -136,6 +142,13 @@ public class ChemicalMod
                 () -> BlockEntityType.Builder.of(com.chemical.blockentity.CompressorBlockEntity::new,
                         ChemicalRegistries.COMPRESSOR_BLOCKS.stream()
                                 .map(RegistryObject::get).toArray(Block[]::new)).build(null));
+
+        ChemicalRegistries.CONTINUOUS_PROCESS_BLOCK_ENTITY =
+                ChemicalRegistries.BLOCK_ENTITIES.register("continuous_process",
+                        () -> BlockEntityType.Builder.of(
+                                com.chemical.blockentity.ContinuousProcessBlockEntity::new,
+                                ChemicalRegistries.PROCESS_BLOCKS.stream()
+                                        .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
         registerCreativeTab();
 
@@ -187,6 +200,9 @@ public class ChemicalMod
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.POUR_MENU.get(),
                     com.chemical.client.PourScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.PROCESS_MENU.get(),
+                    com.chemical.client.ProcessScreen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);
@@ -305,6 +321,9 @@ public class ChemicalMod
                                 || path.equals("lab_manual"))
                             output.accept(new ItemStack(entry.get()));
                     });
+            // P3.4 continuous process blocks (CSTR / flash / HX / tank / heater)
+            for (var entry : ChemicalRegistries.PROCESS_ITEMS.values())
+                if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
                 })
                 .build());
     }

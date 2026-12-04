@@ -11,6 +11,7 @@ import com.chemical.core.flowsheet.FlowsheetApi.PortDirection;
 import com.chemical.core.flowsheet.FlowsheetApi.PortEdge;
 import com.chemical.core.flowsheet.FlowsheetApi.PortSpec;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
+import com.chemical.core.species.SpeciesApi.Phase;
 import com.chemical.core.stream.StreamApi.MaterialStream;
 import com.chemical.core.stream.StreamApi.MutableMaterialStream;
 import com.chemical.core.stream.impl.ArrayInventory;
@@ -53,6 +54,8 @@ public final class WorldFlowDevice implements FlowDevice
     private final BlockEntity blockEntity;
     private final PumpBlockEntity pump;
     private final Runnable markChanged;
+    /** Unit operation of a continuous process block; null for the generic storage behaviour. */
+    private final ProcessUnit processUnit;
 
     private final Map<String, Double> startGrams = new LinkedHashMap<>();
     private double startFreeMl;
@@ -72,6 +75,23 @@ public final class WorldFlowDevice implements FlowDevice
                     PumpBlockEntity pump,
                     Runnable markChanged)
     {
+        this(id, pos, kind, ports, inputEdges, outputEdges, holdup, container, blockEntity,
+                pump, markChanged, null);
+    }
+
+    WorldFlowDevice(String id,
+                    BlockPos pos,
+                    NodeKind kind,
+                    List<PortSpec> ports,
+                    Map<String, PortEdge> inputEdges,
+                    Map<String, PortEdge> outputEdges,
+                    ArrayInventory holdup,
+                    IChemicalContainer container,
+                    BlockEntity blockEntity,
+                    PumpBlockEntity pump,
+                    Runnable markChanged,
+                    ProcessUnit processUnit)
+    {
         this.id = id;
         this.pos = pos;
         this.kind = kind;
@@ -83,6 +103,7 @@ public final class WorldFlowDevice implements FlowDevice
         this.blockEntity = blockEntity;
         this.pump = pump;
         this.markChanged = markChanged;
+        this.processUnit = processUnit;
     }
 
     // ------------------------------------------------------------ identity ----
@@ -162,6 +183,17 @@ public final class WorldFlowDevice implements FlowDevice
         return List.copyOf(stepDiagnostics);
     }
 
+    /** Unit operation of a continuous process block, or null for generic storage. */
+    public ProcessUnit processUnit()
+    {
+        return processUnit;
+    }
+
+    public boolean isProcessDevice()
+    {
+        return processUnit != null;
+    }
+
     // --------------------------------------------------------------- step ----
 
     /**
@@ -218,7 +250,30 @@ public final class WorldFlowDevice implements FlowDevice
             stream.setPressurePa(pressurePa);
             stream.setPhase(holdup.phase());
         }
+        if (processUnit != null)
+        {
+            // continuous unit operation: the core device owns the mass/energy
+            // balance; the world container is only the persisted holdup
+            try
+            {
+                processUnit.evaluate(this, context);
+            }
+            catch (RuntimeException exception)
+            {
+                com.chemical.ChemicalMod.LOGGER.error("process unit of '{}' threw", id, exception);
+                throw exception;
+            }
+            return;
+        }
         absorb(context);
+        // the absorb step may have blended a hotter/colder feed into the holdup;
+        // downstream pipes/devices must see the mixed temperature, not the stale
+        // pre-absorb container temperature
+        for (Map.Entry<String, PortEdge> entry : outputEdges.entrySet())
+        {
+            MutableMaterialStream stream = context.outputStreams().get(entry.getKey());
+            if (stream != null) stream.setTemperatureK(temperatureK);
+        }
         emit(context);
     }
 
@@ -226,12 +281,17 @@ public final class WorldFlowDevice implements FlowDevice
     private void absorb(DeviceContext context) throws DeviceException
     {
         double freeMl = startFreeMl;
+        double holdupBefore = holdup.totalAmount();
+        double incomingMoles = 0.0;
+        double incomingTemperatureMoles = 0.0;
+        Phase incomingPhase = null;
         for (Map.Entry<String, PortEdge> entry : inputEdges.entrySet())
         {
             MaterialStream stream = context.inputStreams().get(entry.getKey());
             if (stream == null) continue;
             Map<SpeciesId, Double> moles = new LinkedHashMap<>();
             double inflowMl = 0.0;
+            double streamMoles = 0.0;
             for (int index = 0; index < stream.componentCount(); index++)
             {
                 SpeciesId species = stream.speciesAt(index);
@@ -239,6 +299,7 @@ public final class WorldFlowDevice implements FlowDevice
                 if (!(flow > 0.0) || !Double.isFinite(flow)) continue;
                 double mol = flow * context.dtSeconds();
                 moles.put(species, mol);
+                streamMoles += mol;
                 inflowMl += HoldupSync.volumeMl(species, mol);
             }
             if (moles.isEmpty()) continue;
@@ -252,7 +313,16 @@ public final class WorldFlowDevice implements FlowDevice
             {
                 holdup.add(entryMol.getKey(), entryMol.getValue());
             }
+            incomingMoles += streamMoles;
+            incomingTemperatureMoles += streamMoles * stream.temperatureK();
+            if (incomingPhase == null) incomingPhase = stream.phase();
             freeMl -= inflowMl;
+        }
+        if (incomingMoles > 0.0)
+        {
+            double mixed = holdupBefore * temperatureK + incomingTemperatureMoles;
+            temperatureK = mixed / Math.max(1.0e-12, holdupBefore + incomingMoles);
+            if (holdupBefore <= 1.0e-12 && incomingPhase != null) holdup.setPhase(incomingPhase);
         }
     }
 
@@ -305,20 +375,87 @@ public final class WorldFlowDevice implements FlowDevice
     public void commit() throws DeviceException
     {
         if (container == null) return;
-        if (!HoldupSync.changed(startGrams, currentGrams(), 1.0e-9)) return;
-        double leftover = HoldupSync.applyDelta(container, startGrams, holdup);
-        if (leftover > 1.0e-6)
+        // the legacy pump tank is water-only by design; a process line can pump
+        // any liquid. Water is persisted normally (legacy water loops keep their
+        // exact behaviour); other species are transient through-flow in the
+        // pump: they are absorbed and emitted in the same step, so not writing
+        // them back into the water-only tank is what makes the pump a pump.
+        boolean waterOnlyTank = pump != null;
+        boolean changed;
+        if (waterOnlyTank)
         {
-            throw new DeviceException(id, "COMMIT_OVERFLOW",
-                    String.format("device '%s' could not take %.3f g back", id, leftover));
+            changed = commitWaterOnlyTank();
         }
+        else
+        {
+            changed = HoldupSync.changed(startGrams, currentGrams(), 1.0e-9);
+            if (changed)
+            {
+                double leftover = HoldupSync.applyDelta(container, startGrams, holdup);
+                if (leftover > 1.0e-6)
+                {
+                    throw new DeviceException(id, "COMMIT_OVERFLOW",
+                            String.format("device '%s' could not take %.3f g back", id, leftover));
+                }
+            }
+        }
+        if (processUnit != null)
+        {
+            // temperature/pressure and the diagnostics panel are unit state, not
+            // part of the mol holdup diff
+            try
+            {
+                processUnit.commit(this);
+            }
+            catch (RuntimeException exception)
+            {
+                throw new DeviceException(id, "COMMIT_FAILED",
+                        "device '" + id + "' could not commit its unit state: " + exception);
+            }
+        }
+        else if (!(blockEntity instanceof VesselBlockEntity))
+        {
+            // pipes, pumps and storage tanks must carry the temperature of the
+            // material they just absorbed, otherwise a downstream unit sees the
+            // stale container temperature (a pump tank started at 20 C would
+            // cool a 90 C feed on its first step)
+            container.setTemperature(Math.max(0.0, temperatureK - 273.15));
+        }
+        if (!changed && processUnit == null) return;
         if (markChanged != null) markChanged.run();
         if (blockEntity != null) blockEntity.setChanged();
         if (blockEntity instanceof VesselBlockEntity vessel) vessel.requestSync();
     }
 
-    private Map<String, Double> currentGrams()
+    /**
+     * Persists the water part of the holdup into the legacy water-only pump
+     * tank; non-water species are through-flow and deliberately not written
+     * back. Returns true when the water content changed.
+     */
+    private boolean commitWaterOnlyTank() throws DeviceException
     {
+        SpeciesId water = new SpeciesId("water");
+        double before = startGrams.getOrDefault("water", 0.0);
+        double after = HoldupSync.molToGrams("water", holdup.amount(water));
+        double diff = after - before;
+        if (!Double.isFinite(diff) || Math.abs(diff) <= 1.0e-9) return false;
+        if (diff > 0.0)
+        {
+            double leftover = container.insert("water", diff);
+            if (leftover > 1.0e-6)
+            {
+                throw new DeviceException(id, "COMMIT_OVERFLOW",
+                        String.format("device '%s' could not take %.3f g back", id, leftover));
+            }
+        }
+        else
+        {
+            container.extract("water", -diff);
+        }
+        return true;
+    }
+
+    private Map<String, Double> currentGrams()    {
         Map<String, Double> grams = new LinkedHashMap<>();
         for (SpeciesId species : holdup.components())
         {
@@ -381,6 +518,11 @@ public final class WorldFlowDevice implements FlowDevice
         {
             builder.append(" rpm=").append(pumpRpm()).append(" mode=")
                     .append(pump.isExtractMode() ? "EXTRACT" : "INSERT");
+        }
+        if (processUnit != null)
+        {
+            String unitLine = processUnit.describe();
+            if (unitLine != null && !unitLine.isBlank()) builder.append(" [").append(unitLine).append(']');
         }
         return builder.toString();
     }

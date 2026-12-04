@@ -129,7 +129,9 @@ public class PipeBlock extends BaseEntityBlock
         return neighbour.getBlock() instanceof PipeBlock
                 || neighbour.getBlock() instanceof PumpBlock
                 || neighbour.getBlock() instanceof VesselBlock
-                || neighbour.getBlock() instanceof com.chemical.block.CoolingJacketBlock;
+                || neighbour.getBlock() instanceof com.chemical.block.CoolingJacketBlock
+                // P3.4 continuous process blocks use the same tube standard
+                || neighbour.getBlock() instanceof ContinuousProcessBlock;
     }
 
     public static boolean isPipe(Level level, BlockPos pos)

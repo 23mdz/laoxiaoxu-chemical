@@ -6,6 +6,7 @@ import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.ThermoRegistry;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.sim.ChemSolver;
+import com.chemical.sim.Derivatives;
 import com.chemical.sim.RateModel;
 import com.chemical.sim.ReactionNetwork;
 import com.chemical.sim.ReactionSpec;
@@ -63,6 +64,11 @@ public final class OdeReactionAdapter
         SimState state;
         SimulationInput input;
         ChemSolver solver;
+        /** Compiled network/solver scratch for the derivative-only rate API. */
+        ReactionNetwork network;
+        Derivatives derivatives;
+        double[] rateMoles;
+        double[] rateDerivatives;
     }
 
     /** Bumped by {@link #clearCache()} so a data reload invalidates every kernel. */
@@ -238,6 +244,89 @@ public final class OdeReactionAdapter
                 primary.id(), rates, rk.rejectedSteps(), rk.minStepHits());
     }
 
+    /**
+     * Derivative-only evaluation of the same compiled ODE network: returns the
+     * <strong>net species production rates in mol/s</strong> at the given
+     * temperature and pressure, without advancing any state.
+     *
+     * <p>This is the hook the continuous unit operations (CSTR) use to obtain
+     * reaction rates at a substep state without duplicating the kernel: the
+     * eligible reaction list is compiled exactly like
+     * {@link #step(IChemicalContainer, List, Reaction, double, double, double,
+     * IChemicalContainer, double, double[], KernelCache)} (reversible pairs,
+     * catalysts, deactivation and gas-activity pressure coupling all included).
+     * Nothing is written back into {@code container}; the caller owns the
+     * integration.</p>
+     *
+     * <p>The container supplies the molar amounts (through mass) and the liquid
+     * volume used for concentrations. The catalyst deactivation terms are part
+     * of the returned rate, so a CSTR holdup ages its catalyst too.</p>
+     *
+     * @param container         current composition source (read-only here)
+     * @param reactions         eligible ODE reactions, already gated by the caller
+     * @param temperatureK      evaluation temperature, K
+     * @param pressureBoostKpa  extra pressure from a compressor, kPa (>= 0)
+     * @param cache             caller-owned compiled kernel (may be null)
+     * @return species id -&gt; net production rate, mol/s (empty when nothing runs)
+     */
+    public static Map<String, Double> ratesMolPerSecond(IChemicalContainer container,
+                                                        List<Reaction> reactions,
+                                                        double temperatureK,
+                                                        double pressureBoostKpa,
+                                                        KernelCache cache)
+    {
+        if (container == null || reactions == null || reactions.isEmpty()) return Map.of();
+        if (!Double.isFinite(temperatureK) || temperatureK <= 0.0) return Map.of();
+
+        Set<String> ids = new LinkedHashSet<>(container.getContents().keySet());
+        for (Reaction reaction : reactions)
+        {
+            for (Reaction.Amount input : reaction.inputs()) ids.add(input.id());
+            for (Reaction.Amount output : reaction.outputs()) ids.add(output.id());
+            for (Reaction.Catalyst catalyst : reaction.catalystSpecs()) ids.add(catalyst.id());
+        }
+        ids.removeIf(id -> SubstanceManager.get(id).isEmpty());
+        if (ids.isEmpty()) return Map.of();
+
+        KernelCache kernel = cache == null ? new KernelCache() : cache;
+        String key = kernelKey(ids, reactions);
+        if (!key.equals(kernel.key)) rebuild(kernel, key, ids, reactions);
+        if (kernel.solver == null || kernel.network == null) return Map.of();
+
+        double volumeL = Math.max(0.001, container.getTotalVolume() / 1000.0);
+        double[] moles = kernel.rateMoles;
+        java.util.Arrays.fill(moles, 0.0);
+        for (var entry : kernel.index.entrySet())
+        {
+            double grams = container.getMass(entry.getKey());
+            Substance substance = SubstanceManager.getOrFallback(entry.getKey());
+            moles[entry.getValue()] = substance.molarMass() > 0 ? grams / substance.molarMass() : 0.0;
+        }
+
+        SimulationInput input = kernel.input;
+        input.clear();
+        input.setHeaterPowerW(0.0);
+        input.setAmbientTemperatureK(AMBIENT_K);
+        input.setHeatLossWPerK(0.0);
+        input.setCoolantInletTemperatureK(AMBIENT_K);
+        input.setCoolantFlowLPerS(0.0);
+        input.setHeatExchangerUAWPerK(0.0);
+        input.setPressureBoostKpa(Math.max(0.0, pressureBoostKpa));
+
+        double[] dMoles = kernel.rateDerivatives;
+        kernel.derivatives.evaluate(kernel.network, moles, temperatureK, volumeL, input, dMoles);
+
+        String[] speciesIds = kernel.network.speciesIds();
+        Map<String, Double> rates = new LinkedHashMap<>();
+        for (int index = 0; index < speciesIds.length && index < dMoles.length; index++)
+        {
+            double rate = dMoles[index];
+            if (!Double.isFinite(rate) || rate == 0.0) continue;
+            rates.put(speciesIds[index], rate);
+        }
+        return rates;
+    }
+
     /** Identity of a compiled kernel: species set + reaction set + data version. */
     private static String kernelKey(Set<String> ids, List<Reaction> reactions)
     {
@@ -305,6 +394,11 @@ public final class OdeReactionAdapter
         kernel.solver = solver;
         kernel.state = solver.newState(1.0);
         kernel.input = solver.newInput();
+        // derivative-only scratch (rates API); never used by the integrator path
+        kernel.network = network;
+        kernel.derivatives = new Derivatives(network.speciesCount(), network.reactionCount());
+        kernel.rateMoles = new double[network.speciesCount()];
+        kernel.rateDerivatives = new double[network.speciesCount()];
     }
 
     /**

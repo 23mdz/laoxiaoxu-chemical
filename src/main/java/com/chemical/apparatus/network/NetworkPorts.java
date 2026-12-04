@@ -40,7 +40,10 @@ public final class NetworkPorts
             boolean connects = next.getBlock() instanceof PipeBlock
                     || next.getBlock() instanceof PumpBlock
                     || next.getBlock() instanceof VesselBlock
-                    || next.getBlock() instanceof CoolingJacketBlock;
+                    || next.getBlock() instanceof CoolingJacketBlock
+                    // P3.4 continuous process blocks participate in the same
+                    // six-face tube topology as the vessels
+                    || next.getBlock() instanceof com.chemical.block.ContinuousProcessBlock;
             ports.add(NetworkPort.of(dir, PortType.TUBE, seal, connects));
         }
         return ports;

@@ -147,6 +147,7 @@ public final class ContainerSelfTest
             NetworkSelfTest.run(server.overworld());
             RedstoneControlTest.run(server.overworld());
             FlowsheetSelfTest.run(server.overworld());
+            ContinuousUnitSelfTest.run(server.overworld());
             PerfSelfTest.run();
             LegacyRemovalTest.run();
             server.halt(false);

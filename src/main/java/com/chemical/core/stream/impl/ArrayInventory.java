@@ -135,7 +135,10 @@ public final class ArrayInventory implements Inventory
             if (index >= 0) amount[index] = 0.0;
             return;
         }
-        amount[indexOrAdd(id)] = mol;
+        // resolve the slot first: indexOrAdd grows the arrays, and reading the
+        // amount field before the call would keep pointing at the old array
+        int index = indexOrAdd(id);
+        amount[index] = mol;
     }
 
     @Override

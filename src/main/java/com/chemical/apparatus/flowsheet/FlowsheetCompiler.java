@@ -230,20 +230,32 @@ public final class FlowsheetCompiler
         String id = deviceId(build.kind, build.pos);
         IChemicalContainer container;
         PumpBlockEntity pump = null;
+        ProcessUnit processUnit = null;
         try
         {
             switch (build.kind)
             {
                 case VESSEL ->
                 {
-                    if (!(blockEntity instanceof VesselBlockEntity vessel))
+                    if (blockEntity instanceof com.chemical.blockentity.ContinuousProcessBlockEntity process)
+                    {
+                        // P3.4: a continuous process block is a vessel-like node
+                        // whose core unit operation replaces the generic storage
+                        // behaviour
+                        container = process.getContainer();
+                        processUnit = ProcessUnits.create(process);
+                    }
+                    else if (blockEntity instanceof VesselBlockEntity vessel)
+                    {
+                        container = vessel.getContainer();
+                    }
+                    else
                     {
                         diagnostics.add(new Diagnostic("WRONG_BLOCK_ENTITY",
                                 "vessel at " + build.pos.toShortString() + " has no vessel block entity",
                                 id));
                         return null;
                     }
-                    container = vessel.getContainer();
                 }
                 case PUMP ->
                 {
@@ -299,7 +311,7 @@ public final class FlowsheetCompiler
             if (changedEntity instanceof VesselBlockEntity vessel) vessel.requestSync();
         };
         return new WorldFlowDevice(id, build.pos, build.kind, ports, build.in, build.out,
-                holder, container, blockEntity, pump, changed);
+                holder, container, blockEntity, pump, changed, processUnit);
     }
 
     private static String deviceId(NodeKind kind, BlockPos pos)

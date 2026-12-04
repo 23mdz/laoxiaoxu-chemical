@@ -84,6 +84,15 @@ public final class ChemicalRegistries
     public static RegistryObject<Item> LAB_MANUAL_ITEM;
     /** Compressor blocks. */
     public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
+    /** P3.4 continuous process blocks (CSTR / flash / HX / tank / heater). */
+    public static final java.util.List<RegistryObject<Block>> PROCESS_BLOCKS = new java.util.ArrayList<>();
+    /** Continuous process items by block id. */
+    public static final Map<String, RegistryObject<Item>> PROCESS_ITEMS = new LinkedHashMap<>();
+    /** One block entity type for all continuous process blocks. */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.ContinuousProcessBlockEntity>>
+            CONTINUOUS_PROCESS_BLOCK_ENTITY;
+    /** Parameter/diagnostics menu of the continuous process blocks. */
+    public static RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.ProcessMenu>> PROCESS_MENU;
 
     private ChemicalRegistries()
     {
@@ -191,6 +200,21 @@ public final class ChemicalRegistries
     {
         RegistryObject<Block> ro = BLOCKS.register(id, block);
         return ITEMS.register(id, () -> new BlockItem(ro.get(), new Item.Properties()));
+    }
+
+    /** Registers the five P3.4 continuous process blocks and their items. */
+    public static void registerContinuousProcess()
+    {
+        for (com.chemical.blockentity.ContinuousProcessBlockEntity.Kind kind
+                : com.chemical.blockentity.ContinuousProcessBlockEntity.Kind.values())
+        {
+            String id = kind.blockId();
+            RegistryObject<Block> block = BLOCKS.register(id,
+                    () -> new com.chemical.block.ContinuousProcessBlock(kind));
+            PROCESS_BLOCKS.add(block);
+            PROCESS_ITEMS.put(id, ITEMS.register(id,
+                    () -> new BlockItem(block.get(), new Item.Properties())));
+        }
     }
 
     /** Look up the item for an apparatus id regardless of kind. */
