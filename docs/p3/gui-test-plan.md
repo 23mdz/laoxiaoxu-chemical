@@ -1,5 +1,9 @@
 # P3.3 GUI 与专用服务器测试计划及记录
 
+> **P3.4-C 补充（2026-12-05）**：第一条乙酸乙酯产线（8 个方块、6 种连续设备）的真实 GUI 验收记录见 **§13**；
+> §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
+> 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
+
 - 仓库：`F:\mod\Chemical`，基线提交 `6c8e9e3`（P3.3-MC：世界图→flowsheet 编译、固定步长调度、Holdup 同步、`/chemical flowsheet|stream`）
 - 版本/环境：1.34.0，Forge 1.20.1-47.4.28（Gradle dev server）、1.20.1-47.4.29（HMCL `ch-test` 客户端实例），Java 17
 - 测试日期：2026-12-05
@@ -35,7 +39,12 @@
 | `stop-client.ps1` | `WM_CLOSE` 优雅退出，超时强杀 |
 | `ping-server.ps1` | 协议级模拟客户端（Server List Ping，协议 763） |
 | `manual-two-clients.md` | 双真实客户端手动验收清单 |
-| `scenario/datapack/` | 场景数据包：400 g 水进料烧杯 → 泵（60 RPM，EXTRACT）→ 连接管 → 接收烧杯；`/function p3_gui_test:reset` 一条命令复位 |
+| `scenario/datapack/` | 场景数据包：P3.4-C 产线（原料罐→泵→加热器→CSTR→闪蒸→HX→产品罐＋回收泵，8 方块）与 `data merge` 装料；`/function p3_gui_test:reset_line` 一条命令复位内容/参数（不重建方块）；P3.3 旧装置 `build_rig` 函数保留 |
+| `run-line-gui-test.ps1` | P3.4-C 产线真实 GUI 验收主脚本（§13）：进入世界→逐设备 GUI 改参数→flowsheet/commit→观察输运→改参数观察→保存退出重进；输出 `evidence/line/` |
+| `run-line-conversion-check.ps1` | 补充测量脚本（§13.5）：同一产线复位后 10/25/40 s 成对采样进料罐与 CSTR 组成，算单程转化率 |
+| `scenario/read_line_save.py` | 直接读 Anvil region 文件，把产线 8 个 block entity 的容器/参数/泵速存成 `world-state.json`（不经截图） |
+| `scenario/measure.py` | 由 `world-state.json` + `data get`/`chemical stream` 截图转录值生成 `measurements.json`（单程转化率、闪蒸 β、纯度） |
+| `scenario/line_charge.py` | 产线装料计算（与 `ProductionLineSelfTest` 同基准：8000 mL 新鲜液 + 3000 mL 80 ℃ 平衡液） |
 
 场景坐标（世界坐标）：地板顶面 y=200，机器行 y=201，玩家站位 `(-0.5, 200, 1.5)` 面朝北（yaw 180）看向泵：
 
@@ -214,3 +223,210 @@ powershell -File tools/gui_test/run-gui-test.ps1
 - **GUI 实机通过**：真实客户端窗口内完成启动、进入世界、鼠标右键泵面板、键盘聊天命令、flowsheet 三种视图、commit 模式输运 400 g 物料、保存重进持久化；截图与客户端日志齐全；脚本化复跑同样通过。
 - **专用服务器自动化通过**：无客户端时服务端独立输运物料、保存/重启持久化、`/chemical flowsheet` 玩家源限制被如实记录；两次模拟客户端握手成功。
 - **未验证项已明确列出原因**（§8），未将失败伪装为通过；其中生产客户端 ↔ dev 专用服务器的 FML 握手超时是唯一阻塞真实“服务器+客户端”组合的环境问题，需要在本任务范围外的 Forge 版本统一后补测。
+
+## 13 P3.4-C 第一条产线真实 GUI 验收（2026-12-05）
+
+本节是 P3.4-C（task-27 完成的 8 设备乙酸乙酯产线）的**真实客户端 GUI 实测**记录；§1–§12 仍为 P3.3 历史记录。
+结论：**GUI 实测通过**（产线编译/求解、逐设备 GUI 改参数、commit 输运、参数变化响应、保存重进持久化）；另有
+**仅自动化**的对照读数（`ProductionLineSelfTest`）和 **未验证项**（§13.7），失败/限制如实列出。
+
+### 13.1 环境与产物
+
+| 项 | 值 |
+| --- | --- |
+| 仓库/版本 | `F:\mod\Chemical`，`chemical-1.34.0.jar`（1 379 660 B，含 P3.4-C 产线代码） |
+| 客户端 | HMCL `ch-test` 实例，Forge 47.4.29，真实窗口 1280×720（客户区 1258×664，`guiScale=2`） |
+| 测试世界 | 独立单机世界 `p3-gui-line`（由 `run/p3_gui_server` 复制；`prepare-server.ps1` + `prepare-client-world.ps1 -Force -SaveName p3-gui-line`） |
+| 主脚本 | `run-line-gui-test.ps1`：25 步，630.5 s，退出码 0，`error = null` |
+| 主证据 | `tools/gui_test/evidence/line/`：**79 张截图**、`latest.log`、`client-stdout.log`、`run.json`、`world-state.json`、`measurements.json` |
+| 补充测量 | `run-line-conversion-check.ps1`：同一产线复位后成对采样单程转化率；`evidence/line/conversion/` 16 张截图 + `run.json` + `world-state-at-quit.json` |
+| 清理 | 脚本 `finally` 中关闭客户端并还原 `ch-test/options.txt`、`servers.dat`；实测无残留 java/javaw 进程（§13.9） |
+
+> 读数来源分三类：**GUI 面板本身**（标题/status，参数按钮）、**服务端权威命令**（`/chemical flowsheet|stream`、`/data get`），
+> **保存的世界 NBT**（`read_line_save.py` 直接读 region 文件得到 `world-state.json`）。截图是 GUI 操作证据；
+> 数值以命令输出和存档提取为准，避免从截图臆读。
+> 说明：主运行的 `world-state.json` 是在主运行客户端退出后立即提取的；随后同一个世界被补充测量复用，所以
+> 再次对现存 `saves/p3-gui-line` 运行 `read_line_save.py` 会得到补充运行的末期状态（`conversion/world-state-at-quit.json`），
+> 两份 JSON 分别对应各自的运行，不会互相覆盖。
+
+### 13.2 产线布景（8 方块 / 8 条边）
+
+场景由 `tools/gui_test/scenario/datapack/` 的 `build_line.mcfunction` 搭建（在世界加载时一次性调用），
+装料/参数由 `reset_line.mcfunction` 用 **`data merge block`** 写入——**不重建方块**，因此已编译 flowsheet
+的设备引用不会失效（P3.3 §9.2 的教训）。
+
+| 位置（x y z） | 方块 | 作用 | 关键设置 |
+| --- | --- | --- | --- |
+| 8 201 -2 | `chemical:process_tank` | 原料罐（10000 mL） | 8000 mL 新鲜液，20 ℃ |
+| 8 201 -3 | `chemical:pump[facing=south,extract=true]` | 进料泵 | 20 RPM（GUI 后改 50） |
+| 9 201 -3 | `chemical:process_heater` | 进料加热器 | 5000 W |
+| 9 202 -3 | `chemical:cstr_reactor` | CSTR（4000 mL） | 目标 80 ℃、控制器 50 kW |
+| 9 202 -2 | `chemical:flash_drum` | 真空闪蒸（2000 mL） | 20 ℃、5.7 kPa（GUI 后 5.0 kPa） |
+| 8 202 -2 | `chemical:pump[facing=east,extract=true]` | 回收泵（闪蒸液→原料罐） | 60 RPM |
+| 9 203 -2 | `chemical:heat_exchanger` | 部分冷凝器（HX） | 冷却剂 5 ℃、1.0 L/s、UA 150→200 W/K |
+| 10 203 -2 | `chemical:process_tank` | 产品罐（10000 mL） | 空 |
+
+边（编译器实际报告，`28-flowsheet-devices.png`、`30-flowsheet-report.png`）：
+原料罐→进料泵→加热器→CSTR→闪蒸；闪蒸 up（气相）→HX→产品罐；闪蒸 west（液相）→回收泵→原料罐。
+`/chemical flowsheet report`：`devices=8 (6 vessel, 2 pump, 0 pipe, 0 jacket) edges=8`、`status=CONVERGED`。
+
+装料基准与 `ProductionLineSelfTest` 相同（`line_charge.py`）：原料罐 8000 mL、乙醇:乙酸摩尔比 1:3、
+H₂SO₄ 5 g/46 g 乙醇；CSTR 3000 mL **80 ℃ 平衡液**（x_ethanol=0.92475，产线可从平衡态直接启动，闪蒸不会单相）。
+合计乙醇 34.8905 mol、酯 11.7619 mol（含催化剂 11051.17 g；不含催化剂 10553.8 g，与自检日志一致）。
+
+### 13.3 GUI 操作与实测结果
+
+所有“打开设备界面”都是真实鼠标右键（手持配置手杖/空手），参数修改是真实左键点击界面上的 `-`/`+`/滑条；
+聊天仅用于 `/tp`、`/data get`、`/chemical`、`/function` 这些模组/原版命令。设备视点/按钮坐标见
+`run-line-gui-test.ps1` 顶部常量（1280×720、guiScale=2 下实测）。
+
+| 步骤 | 证据 | 实测 |
+| --- | --- | --- |
+| 启动客户端→主菜单→世界列表→进入 `p3-gui-line` | `01`–`03` | 正常进入，世界加载后数据包搭出产线并置玩家于观察位 `05-line-vantage.png` |
+| 打开原料罐/产品罐（`Process Tank`，只读） | `06`、`23` 系 | 界面打开，`Status: idle`（罐无参数） |
+| 打开进料泵/回收泵仪表盘 | `08`、`10` | 真实仪表盘：`Tank 0/2000 mL`、`Speed 20 RPM`（进料）/`60 RPM`（回收）、`Flow budget 3.3 / 10.0 mL/tick`、`EXTRACT` |
+| CSTR `Temperature` `+` 一次 | `12`→`13`→`15` | `/data get` 确认 `target_temperature_c: 85.0d`（80→85 ℃） |
+| CSTR `-` 一次 | `16`→`17`→`18` | `/data get` 确认 `target_temperature_c: 80.0d` |
+| 闪蒸 `Pressure` `-` 一次 | `19`→`20`→`21` | `/data get` 确认 `pressure_pa: 5000.0d`（5.7→5.0 kPa） |
+| HX `UA` `+` 一次 | `22`→`23`→`24` | `/data get` 确认 `ua_w_per_k: 200.0d` |
+| 打开加热器界面 | `25` | `Process Heater`、`Heat duty` 行、`Status: heating` |
+| `/chemical flowsheet` 四种视图 + `/chemical stream` | `27`–`32` | 8 设备/8 边、`CONVERGED iterations=1 residual=0.00`；observe 模式设计流量可见 |
+| `/chemical flowsheet commit true` | `33` | 聊天返回 `commit mode ON: device models move material, legacy flow pass suspended` |
+| 输运观察（commit 后 ~10/55/100 s） | `34`–`45` | 进料设计 61.2 mL/s；闪蒸气相/液相边分别为 30.6/30.6 mL/s 设计；产品罐逐次增重（§13.4） |
+| 改参数观察：CSTR 80→85 ℃（GUI） | `46`–`49` | 8 s 后 `/data get` 实测 `84.9999 ℃`，`chemical stream` 重新求解；先改回 80 ℃ |
+| 改参数观察：进料泵 20→50 RPM（GUI 滑条） | `52`–`56` | 界面显示并 `/data get` 确认 `speed_rpm: 50`；设计流量 61.2→**166.7 mL/s**，闪蒸设计 30.6→83.3 mL/s |
+| Esc→Save and Quit to Title→重进 | `68`–`71` | 正常保存并重新进入 |
+| 重进后持久化 | `72`–`78` | `/chemical flowsheet` 重新编译 `CONVERGED`；产品/CSTR/原料罐内容与保存前一致；泵 50 RPM、闪蒸 5000 Pa、HX 200 W/K 均在 |
+| 退出 | `79` | 回到标题画面，随后关闭客户端；无残留 java 进程 |
+
+### 13.4 关键读数（GUI 运行）
+
+“GUI 实测”= 上述真实客户端运行 + `/data get`/`/chemical` 输出 + 存档提取；“仅自动化”= 自检日志，未在 GUI 上观测。
+
+| 指标 | 数值 | 来源/证据 |
+| --- | --- | --- |
+| 设备/边/求解 | **8 设备（6 vessel、2 pump）、8 边、CONVERGED，iterations=1，residual=0.00** | GUI：`30-flowsheet-report.png` |
+| CSTR 温度（运行中） | **79.9999 ℃**（目标 80；`38/42/45` 均为 79.9999） | `/data get block 9 202 -3 container(.temperature)`，证据 `38/42/45/64` |
+| CSTR 温度（GUI 改 85 ℃ 后） | **84.9999 ℃**（8 s 内到位）；改回 80 ℃ 后保存为 80.0 | `47`→`48`，`50`→`51`；`world-state.json` |
+| 单程转化率 Xsp（GUI 成对采样，全混近似） | **0.803（t+10 s）/ 0.779（t+25 s）/ 0.752（t+40 s）** | 补充运行 `conversion/c05,c06 / c08,c09 / c11,c12`；`measurements.json` |
+| 单程转化率（仅自动化对照） | 0.7329 | `ProductionLineSelfTest`，`tools/logs/selftest.log` |
+| 补充运行退出存档（GUI 运行，存档提取） | **Xsp=0.7321、Xov=0.4255、产品 488.8 g、纯度 88.58 wt%** | `conversion/world-state-at-quit.json` |
+| 全流程总转化率 Xov（GUI 期终库存法） | **0.8412**（酯生成 29.349 mol / 初始乙醇 34.891 mol，选择性 0.9993） | `world-state.json`（region NBT） |
+| 闪蒸分流 β（气相摩尔分率） | **0.203（commit 后）/ 0.191（约 15 s）/ 0.130（约 96 s）**，5.0 kPa、20 RPM；改泵速 50 RPM 后 **0.047** | `/chemical stream` 边流量：`34/36/43/55`；`measurements.json` |
+| 闪蒸 β（补充运行） | 0.047（约 40 s，5.7 kPa、20 RPM） | `conversion/c14-stream-40s.png` |
+| 产品罐质量（累计） | **2530.18 g**（酯 2180.76 g，水 199.20 g，乙醇 150.22 g） | 存档提取 `world-state.json`；进度截图 `35/37/44/57` 依次 139.6→557.0→1445.5→2347.0 g |
+| 产品纯度（质量） | **86.19 wt%**（酯/总质量）；截图 `57` 当时 86.0 wt% | `world-state.json` / `measurements.json` |
+| 参数持久化 | 进料泵 50 RPM、闪蒸 5000 Pa、HX UA 200 W/K、加热器 5000 W、CSTR 目标 80 ℃ | 重进后 `76/77/78` + `world-state.json` |
+
+说明：β 随时间/压力/组成变化，不是常数；上表把每个观测点及条件分开列，便于复核。
+
+### 13.5 单程转化率的成对采样（补充运行）
+
+主运行末期的 `feed x_ethanol=1.61 mol%`、`CSTR x_ethanol=1.24 mol%` 按 `1-x_out/x_in` 只给出 0.226——那时刻
+批式原料罐已被回流液稀释（进料泵又改到 50 RPM），**不代表产线设计点**，因此另跑了一次 40 s 的补充测量
+（`run-line-conversion-check.ps1`，同样真实客户端 + 复位 + commit）：
+
+```
+Xsp ≈ 1 - x_ethanol(CSTR holdup) / x_ethanol(feed tank)     （CSTR 全混，出口=持留组成）
+t+10 s: 0.22099 / 0.04351 -> 0.803
+t+25 s: 0.18037 / 0.03990 -> 0.779
+t+40 s: 0.14724 / 0.03657 -> 0.752
+```
+
+三次成对采样都是 GUI 运行中的 `/data get` 截图（见 13.8），趋势（随原料罐稀释而下降）与自检的 0.733 同量级。
+补充运行退出时再从存档提取（`conversion/world-state-at-quit.json`，比 40 s 采样稍晚）：**Xsp=0.7321、
+Xov=0.4255、产品 488.8 g/纯度 88.58 wt%**，与自检的 0.7329/0.4143/88.74 wt% 基本一致——这同时交叉验证了
+“截图转录 + 全混近似”和自检两条独立路径。
+（主运行 0.226 的数值也保留在 `world-state.json` 的 `single_pass_conversion_estimate`，仅作末期记录，不作验收读数。）
+
+### 13.6 与自动化自检的对照（仅自动化，不是 GUI）
+
+`tools/logs/selftest.log`（`ProductionLineSelfTest.run`，6 条线并行自检）的主线读数：
+`Xsp=0.7329、Xov=0.4143、S=1.0002、P=88.74 wt%、product=435.5 g、flashP=5.67 kPa、β=0.058、T=80.00 ℃`
+（100 s 窗口、20 RPM、自检装料）。本次 GUI 运行窗口更长且中途改过参数（5.0 kPa、UA 200、末段 50 RPM），
+因此不要求数值相等，只作同量级对照：Xsp 0.75–0.80 vs 0.733、纯度 86.2 vs 88.7 wt%、总转化 84.1%（更长时间）。
+
+### 13.7 未验证项、限制与观察到的缺陷（不伪造）
+
+1. **`ProcessScreen` 的实时 metrics/diagnostics 面板在客户端为空**（真实 GUI 缺陷）：
+   截图 `12-cstr-gui.png`、`19-flash-gui.png`、`22-hx-gui.png` 只有标题和 `Status: running/flashed/cooling`，
+   没有温度/压力/转化等 metrics。代码依据：`ContinuousProcessBlockEntity.getUpdateTag()` 把 `metrics`/
+   `diagnostics` 放进同步 tag，但 `load()` 只恢复 `container`/`settings`/`status`，不恢复这两个字段，所以
+   `ProcessScreen.render()` 的 metrics 循环在客户端总是空。**本任务范围不允许改 Java**，因此没有修复；
+   所有数值改用 `/data get`、`/chemical stream` 与存档提取，GUI 只证明真实操作路径。
+2. **参数按钮不显示当前值**：ProcessScreen 的参数行只有参数名与 `-`/`+`，数值只能通过点击后的
+   `/data get block ... settings` 确认（本节所有改动均如此验证）。
+3. **泵仪表盘滑条显示量化**：进料泵实际 20 RPM 时，滑条自身标签显示 `Speed 0 RPM`（滑条按 50 RPM 步进量化），
+   同屏状态行为 `Speed 20 RPM`；用滑条改到 50 RPM 后两者一致。见 `52-feed-pump-dashboard-20rpm.png`。
+   这是 GUI 显示 quirk，不影响实际生效值（`/data get speed_rpm` 验证）。
+4. **主运行末期单程转化率 0.226 不代表设计点**（见 §13.5）；验收用的是补充运行的 0.752–0.803。
+5. **专用服务器未在本次重跑 P3.4-C 产线**：本次是 GUI 单机验收，世界虽然来自 `run/p3_gui_server` 的复制，
+   但没有重新启动 dedicated server 验证产线在无客户端下的行为。P3.3 的专用服务器结论（§4）不能直接外推到产线，
+   标记为**未验证**。
+6. **两个真实客户端同时在线**仍受 `ch-test` 单实例限制（§7 同结论），未验证。
+7. zh-CN 键盘输入法问题不变：仍通过 `WM_INPUTLANGCHANGEREQUEST` 切 en-US 后输入命令（§8.3）。
+8. 产线的 `protective_coating` 内容注册由 task-27/P3.4-C 完成；本次 GUI 验收只到产品罐里的乙酸乙酯，
+   **没有**在 GUI 里制作 protective_coating 或验证其配方（未验证）。
+
+### 13.8 证据索引
+
+```
+tools/gui_test/evidence/line/
+  01..03          启动/世界列表/进入世界
+  04..05          reset_line 后、产线观察位
+  06..11          原料罐、进料泵(20 RPM)、回收泵(60 RPM) 界面；关闭后回到世界
+  12..18          CSTR 界面 → +5 ℃ (15 显示 target 85.0) → -5 ℃ (18 显示 80.0)
+  19..21          闪蒸界面 → 压力 - (21 显示 5000 Pa)
+  22..24          HX 界面 → UA + (24 显示 200 W/K)
+  25..26          加热器界面
+  27..32          flowsheet 概览/设备/边/report/diagnostics、stream（observe）
+  33..35          commit ON、commit 后 stream、产品罐 t0（已 139.6 g）
+  36..45          commit 后 ~15/55/100 s 的 stream、产品罐、原料罐、CSTR 温度/持液
+  46..51          CSTR GUI 改 85 ℃ → 实测 84.9999 ℃ → 改回 80 ℃
+  52..56          进料泵 GUI 20→50 RPM、stream/report（设计 166.7 mL/s）
+  57..67          末期产品/ CSTR / 原料罐 / 闪蒸 / HX / 泵罐 / 温度 / 参数（/data get）
+  68..79          暂停、保存退出、重进、重进后 flowsheet 与持久化、最终退出
+  latest.log / client-stdout.log / run.json / world-state.json / measurements.json
+  conversion/
+    c01..c04        启动、进入、reset、commit
+    c05..c07        t+10 s 原料罐/CSTR 组成 + 温度
+    c08..c10        t+25 s 同上
+    c11..c14        t+40 s 同上 + stream
+    c15..c16        暂停/保存退出
+    latest.log / run.json / world-state-at-quit.json
+```
+
+`run.json` 记录 25 步时间轴（630.5 s，`error=null`）；`world-state.json` 是主运行**最终保存**的 8 个 block entity
+（容器/温度/settings/speed_rpm，来自 region 文件而不是截图）；`measurements.json` 汇总 §13.4/§13.5 的派生数值与来源截图。
+
+### 13.9 复现与清理
+
+```powershell
+# 1. 用当前场景数据包刷新测试世界（复用已生成的 p3_gui_server 世界，不启动服务器）
+powershell -File tools/gui_test/prepare-server.ps1
+powershell -File tools/gui_test/prepare-client-world.ps1 -Force -SaveName p3-gui-line
+
+# 2. 真实 GUI 验收主运行（约 10.5 min，结束时自动关闭客户端并写 run.json）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-gui-test.ps1
+
+# 3. 单程转化率补充测量（可选，约 3.5 min）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-conversion-check.ps1
+
+# 4. 从存档提取世界状态 / 汇总读数（客户端必须已退出）
+python tools/gui_test/scenario/read_line_save.py --save "D:\hmcl\.minecraft\versions\ch-test\saves\p3-gui-line" --out tools/gui_test/evidence/line/world-state.json
+python tools/gui_test/scenario/measure.py --evidence tools/gui_test/evidence/line
+```
+
+清理：主运行/补充运行结束均由脚本 `stop-client.ps1` 关闭客户端，并在 `finally` 中把 `ch-test/options.txt`
+与 `servers.dat` 从各自的 `*.p3-gui-backup`（`launch-client.ps1` 首次修改前的原始文件）还原；本次验收结束后
+另行确认两个文件哈希与备份一致、无残留 `java` 进程，备份文件保留在原处。`launch-client.ps1` 每次启动会重新
+固定测试用 options（guiScale=2 等），下一次运行不受还原影响。
+
+### 13.10 结论
+
+- **GUI 实测通过**：真实客户端内完成 8 设备产线的 flowsheet 编译/求解、逐设备 GUI 参数修改（CSTR 温度、泵 RPM、
+  闪蒸压力、HX UA、加热器界面）、commit 输运、产品罐增重、参数变化响应（CSTR 85 ℃、泵 50 RPM）以及保存退出重进
+  的持久化；截图/日志/run.json/存档提取齐全。
+- **仅自动化**：`ProductionLineSelfTest` 的 Xsp=0.7329、纯度 88.74 wt% 等作为同量级对照，不声称在 GUI 中逐位复现。
+- **未验证/缺陷**：ProcessScreen 客户端 metrics 面板为空（代码缺陷，超出改动范围）、参数按钮无读数、泵滑条显示量化、
+  专用服务器未重跑产线、双客户端/涂层配方未验证——均在上文列明原因，未把未观测到的结果写成通过。

@@ -5,6 +5,7 @@ import com.chemical.ChemicalRegistries;
 import com.chemical.apparatus.flowsheet.FlowsheetRun;
 import com.chemical.apparatus.flowsheet.FlowsheetScheduler;
 import com.chemical.apparatus.flowsheet.ThermoAdapters;
+import com.chemical.apparatus.flowsheet.WorldFlowDevice;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.block.PumpBlock;
 import com.chemical.blockentity.ContinuousProcessBlockEntity;
@@ -14,6 +15,7 @@ import com.chemical.chemistry.SubstanceManager;
 import com.chemical.container.ChemicalContainerCapability;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.core.flowsheet.FlowsheetApi.Diagnostic;
+import com.chemical.core.flowsheet.FlowsheetApi.PortEdge;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveStatus;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
 import com.chemical.core.stream.StreamApi.MaterialStream;
@@ -51,11 +53,23 @@ import java.util.TreeMap;
  * {@link FlowsheetScheduler} on a {@link ServerLevel}:</p>
  *
  * <pre>
- *  feed tank --pump--&gt; heater --&gt; CSTR (80 C) --&gt; simple flash --&gt; partial condenser --&gt; product tank
- *                                            |                       (HX)
- *                                            +-- liquid --&gt; recycle pump --&gt; feed tank
- *                                                        (or waste tank in the recycle-off control)
+ *  feed tank --pump--&gt; heater --&gt; CSTR (80 C) --&gt; flash 1 --&gt; flash 2 --&gt; condenser --&gt; product tank
+ *                                            |     |          |           (HX)
+ *                                            |     |          +-- liquid --&gt; reflux pump --&gt; CSTR
+ *                                            |     +-- liquid --&gt; recycle pump --&gt; feed tank
+ *                                            |                    (or waste tank in the recycle-off control)
+ *                                            +-- CSTR feed/outlet
  * </pre>
+ *
+ * <p>The separation section has <b>two equilibrium stages</b>. Flash 1 is the
+ * original 20 C vacuum flash of the reactor liquid; its vapour is fed to a
+ * second flash drum which runs at the same 20 C with its own vacuum controller
+ * (90 % of the bubble pressure of the stage-1 vapour, computed from the solved
+ * stage-1 vapour stream - never a hard-coded product composition). The stage-2
+ * vapour is the product (the HX only cools it); the stage-2 liquid is the
+ * reflux and is pumped back into the CSTR. The second stage is an equilibrium
+ * stage of the same tier-1 Raoult/Antoine VLE model, so the purity gain follows
+ * from the relative volatilities and is not imposed.</p>
  *
  * <p>Reaction parameters are never invented here: the CSTR runs the shipped
  * {@code esterification} reaction through the real ODE kernel (k0, Ea, K,
@@ -91,7 +105,7 @@ import java.util.TreeMap;
 public final class ProductionLineSelfTest
 {
     private static final int TICKS_PER_STEP = FlowsheetScheduler.STEP_TICKS;
-    /** Fixed steps each line runs before the indicators are read (40 s). */
+    /** Fixed steps each line runs before the indicators are read (100 s). */
     private static final int STEPS = 200;
 
     private static final double ETHANOL_M = 46.07;
@@ -108,6 +122,15 @@ public final class ProductionLineSelfTest
     private static final String CATALYST_SINK = "sulfuric_acid";
     /** Flash pressure as a fraction of the bubble pressure (two-phase safety). */
     private static final double FLASH_PRESSURE_FRACTION = 0.95;
+    /**
+     * Stage-2 vacuum controller: 90 % of the bubble pressure of the stage-1
+     * vapour. A lower fraction leaves more vapour (a larger product stream but a
+     * weaker enrichment); 0.90 is the trade-off that keeps the second-stage
+     * vapour fraction two-phase and the product above the 90 wt% target.
+     */
+    private static final double SECOND_STAGE_PRESSURE_FRACTION = 0.90;
+    /** Stage-2 pressure before the first solved vapour stream is available, Pa. */
+    private static final double SECOND_STAGE_INITIAL_PRESSURE_PA = 7_000.0;
     private static final double FLASH_TEMPERATURE_C = 20.0;
 
     private static int FAILURES;
@@ -163,11 +186,13 @@ public final class ProductionLineSelfTest
         ContinuousProcessBlockEntity feedTank;
         ContinuousProcessBlockEntity cstr;
         ContinuousProcessBlockEntity flash;
+        ContinuousProcessBlockEntity flash2;
         ContinuousProcessBlockEntity condenser;
         ContinuousProcessBlockEntity productTank;
         ContinuousProcessBlockEntity wasteTank;
         PumpBlockEntity feedPump;
         PumpBlockEntity recyclePump;
+        PumpBlockEntity refluxPump;
 
         final Map<String, Double> initialAtoms = new LinkedHashMap<>();
         final Map<String, Double> initialSpeciesMol = new LinkedHashMap<>();
@@ -193,8 +218,22 @@ public final class ProductionLineSelfTest
         double catalystLostG;
         double cstrTemperatureC;
         double flashPressurePa;
+        double flash2PressurePa;
         double vaporFraction;
+        double secondStageVaporFraction;
+        double stage1VaporPurityWt;
+        double stage2VaporPurityWt;
+        double stage1LiquidPurityWt;
+        double stage2LiquidPurityWt;
+        final Map<String, Double> stage1FeedMol = new LinkedHashMap<>();
+        final Map<String, Double> stage1VapourMol = new LinkedHashMap<>();
+        final Map<String, Double> stage1LiquidMol = new LinkedHashMap<>();
+        final Map<String, Double> stage2FeedMol = new LinkedHashMap<>();
+        final Map<String, Double> stage2VapourMol = new LinkedHashMap<>();
+        final Map<String, Double> stage2LiquidMol = new LinkedHashMap<>();
         double productEthanolMol;
+        double productWaterG;
+        double productAcidG;
 
         Line(Config config, BlockPos origin)
         {
@@ -207,10 +246,12 @@ public final class ProductionLineSelfTest
         BlockPos heaterPos() { return origin.north().east(); }
         BlockPos cstrPos() { return origin.north().east().above(); }
         BlockPos flashPos() { return origin.east().above(); }
+        BlockPos flash2Pos() { return origin.east().above(2); }
+        BlockPos refluxPumpPos() { return origin.east().above(2).north(); }
         BlockPos recyclePumpPos() { return origin.above(); }
-        BlockPos condenserPos() { return origin.east().above(2); }
-        BlockPos productPos() { return origin.east(2).above(2); }
-        BlockPos wastePos() { return origin.east().above().south(); }
+        BlockPos condenserPos() { return origin.east().above(3); }
+        BlockPos productPos() { return origin.east(2).above(3); }
+        BlockPos wastePos() { return origin.east(2).above(); }
 
         List<IChemicalContainer> containers()
         {
@@ -218,11 +259,13 @@ public final class ProductionLineSelfTest
             if (feedTank != null) all.add(feedTank.getContainer());
             if (cstr != null) all.add(cstr.getContainer());
             if (flash != null) all.add(flash.getContainer());
+            if (flash2 != null) all.add(flash2.getContainer());
             if (condenser != null) all.add(condenser.getContainer());
             if (productTank != null) all.add(productTank.getContainer());
             if (wasteTank != null) all.add(wasteTank.getContainer());
             if (feedPump != null) all.add(feedPump.getTank());
             if (recyclePump != null) all.add(recyclePump.getTank());
+            if (refluxPump != null) all.add(refluxPump.getTank());
             return all;
         }
     }
@@ -352,6 +395,8 @@ public final class ProductionLineSelfTest
         place(processBlock("process_heater"), line.heaterPos());
         place(processBlock("cstr_reactor"), line.cstrPos());
         place(processBlock("flash_drum"), line.flashPos());
+        place(processBlock("flash_drum"), line.flash2Pos());
+        placePump(line.refluxPumpPos(), Direction.SOUTH);
         place(processBlock("heat_exchanger"), line.condenserPos());
         place(processBlock("process_tank"), line.productPos());
         if (config.recycle())
@@ -366,14 +411,17 @@ public final class ProductionLineSelfTest
         line.feedTank = processAt(line.feedPos());
         line.cstr = processAt(line.cstrPos());
         line.flash = processAt(line.flashPos());
+        line.flash2 = processAt(line.flash2Pos());
         line.condenser = processAt(line.condenserPos());
         line.productTank = processAt(line.productPos());
         line.wasteTank = processAt(line.wastePos());
         line.feedPump = pumpAt(line.feedPumpPos());
         line.recyclePump = pumpAt(line.recyclePumpPos());
+        line.refluxPump = pumpAt(line.refluxPumpPos());
         if (line.feedTank == null || line.cstr == null || line.flash == null
-                || line.condenser == null || line.productTank == null
-                || line.feedPump == null || (config.recycle() && line.recyclePump == null))
+                || line.flash2 == null || line.condenser == null || line.productTank == null
+                || line.feedPump == null || line.refluxPump == null
+                || (config.recycle() && line.recyclePump == null))
             throw new IllegalStateException("line " + config.label() + " was not built completely");
 
         // process feed: fresh ethanol/acetic acid mixture in the storage tank
@@ -386,11 +434,15 @@ public final class ProductionLineSelfTest
         line.cstr.setSetting(ContinuousProcessBlockEntity.CONTROLLER_MAX_W, 50_000.0);
         line.cstr.setTargetTemperatureC(config.cstrC());
         line.flash.setTargetTemperatureC(FLASH_TEMPERATURE_C);
+        line.flash2.setTargetTemperatureC(FLASH_TEMPERATURE_C);
+        line.flash2.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA,
+                SECOND_STAGE_INITIAL_PRESSURE_PA);
         line.condenser.setSetting(ContinuousProcessBlockEntity.UA_W_PER_K, 150.0);
         line.condenser.setSetting(ContinuousProcessBlockEntity.COOLANT_C, 5.0);
         line.condenser.setSetting(ContinuousProcessBlockEntity.COOLANT_FLOW_LPS, 1.0);
         line.feedPump.setSpeedRpm(config.feedRpm());
         if (line.recyclePump != null) line.recyclePump.setSpeedRpm(60);
+        line.refluxPump.setSpeedRpm(60);
         updateFlashPressure(line);
         return line;
     }
@@ -504,8 +556,15 @@ public final class ProductionLineSelfTest
         return pressure;
     }
 
-    /** Vacuum controller: keep the flash just below the current bubble point. */
+    /** Runs both vacuum controllers (one per equilibrium stage). */
     private static void updateFlashPressure(Line line)
+    {
+        updateFirstStagePressure(line);
+        updateSecondStagePressure(line);
+    }
+
+    /** Vacuum controller: keep stage 1 just below the current bubble point. */
+    private static void updateFirstStagePressure(Line line)
     {
         if (line.flash == null || line.cstr == null) return;
         double bubble;
@@ -523,6 +582,60 @@ public final class ProductionLineSelfTest
         if (Math.abs(target - line.flash.setting(ContinuousProcessBlockEntity.PRESSURE_PA)) > 20.0)
             line.flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, target);
         line.flashPressurePa = line.flash.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
+    }
+
+    /**
+     * Stage-2 vacuum controller. The stage-2 feed is the stage-1 vapour, whose
+     * composition is read from the last solved flowsheet edge (never a
+     * hard-coded composition). The drum is set to 90 % of that vapour's bubble
+     * pressure, which guarantees a two-phase split and the highest ester
+     * enrichment for that stage.
+     */
+    private static void updateSecondStagePressure(Line line)
+    {
+        if (line.flash2 == null) return;
+        FlowsheetRun run = runAt(line);
+        if (run == null) return;
+        WorldFlowDevice stage1 = deviceAt(run, line.flashPos());
+        if (stage1 == null) return;
+        PortEdge vapourEdge = stage1.outputEdges().get("up");
+        if (vapourEdge == null) return;
+        MaterialStream vapour = FlowsheetScheduler.streamTable(level, run)
+                .stream(vapourEdge.edgeId()).orElse(null);
+        if (vapour == null) return;
+        double total = vapour.totalMolarFlow();
+        if (!(total > 0.0)) return;
+        double bubble = 0.0;
+        for (SpeciesId species : vapour.components())
+        {
+            double flow = vapour.molarFlow(species);
+            if (!(flow > 0.0) || !ThermoAdapters.hasVleData(species.value())) continue;
+            try
+            {
+                bubble += flow / total
+                        * ANTOINE.requireSaturationPressurePa(species, flashTemperatureK());
+            }
+            catch (RuntimeException exception)
+            {
+                // out of the Antoine validity window: keep the previous setting
+                return;
+            }
+        }
+        if (!(bubble > 0.0)) return;
+        double target = Math.max(1_000.0, Math.min(101_325.0,
+                SECOND_STAGE_PRESSURE_FRACTION * bubble));
+        if (Math.abs(target - line.flash2.setting(ContinuousProcessBlockEntity.PRESSURE_PA)) > 20.0)
+            line.flash2.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, target);
+        line.flash2PressurePa = line.flash2.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
+    }
+
+    private static WorldFlowDevice deviceAt(FlowsheetRun run, BlockPos pos)
+    {
+        for (WorldFlowDevice device : run.devices())
+        {
+            if (device.pos().equals(pos)) return device;
+        }
+        return null;
     }
 
     // -------------------------------------------------------- survival ----
@@ -745,12 +858,20 @@ public final class ProductionLineSelfTest
                 f(mainRecovery * 100.0, 2) + " mol%");
         check("main line product recovery above 10 mol% ("
                 + f(mainRecovery * 100.0, 2) + " mol%)", mainRecovery > 0.10);
-        ChemicalMod.LOGGER.info("[LINE] main product purity {} wt% vs the 90 wt% single-stage target "
-                        + "(a second equilibrium stage would be needed to close the gap)",
-                f(mainLine.purityWt * 100.0, 2));
-        check("main line product purity above 85 wt% (P="
+        ChemicalMod.LOGGER.info("[LINE] main product purity {} wt% (90 wt% target, two equilibrium "
+                        + "stages); stage-1 vapour {} wt%, stage-2 vapour {} wt%",
+                f(mainLine.purityWt * 100.0, 2), f(mainLine.stage1VaporPurityWt * 100.0, 2),
+                f(mainLine.stage2VaporPurityWt * 100.0, 2));
+        check("main line product purity at or above 90 wt% (P="
                         + f(mainLine.purityWt * 100.0, 2) + " wt%)",
-                mainLine.purityWt >= 0.85);
+                mainLine.purityWt >= 0.90);
+        check("second equilibrium stage enriches the vapour above the first stage ("
+                        + f(mainLine.stage1VaporPurityWt * 100.0, 2) + " -> "
+                        + f(mainLine.stage2VaporPurityWt * 100.0, 2) + " wt%)",
+                mainLine.stage2VaporPurityWt > mainLine.stage1VaporPurityWt + 0.01);
+        check("stage-2 flash stays in the two-phase window (beta2="
+                        + f(mainLine.secondStageVaporFraction, 3) + ")",
+                mainLine.secondStageVaporFraction > 0.0 && mainLine.secondStageVaporFraction < 1.0);
 
         // recycle on/off comparison at identical conditions
         ChemicalMod.LOGGER.info("[LINE] recycle comparison: on product={} g ethanolLeave={} g | "
@@ -815,6 +936,9 @@ public final class ProductionLineSelfTest
         line.productEsterG = line.productTank.getContainer().getMass("ethyl_acetate");
         line.purityWt = line.productMassG > 0.0 ? line.productEsterG / line.productMassG : 0.0;
         line.productEthanolMol = line.productTank.getContainer().getMass("ethanol") / ETHANOL_M;
+        line.productWaterG = line.productTank.getContainer().getMass("water");
+        line.productAcidG = line.productTank.getContainer().getMass("acetic_acid")
+                + line.productTank.getContainer().getMass("sulfuric_acid");
 
         double currentEthanol = molOf(line.containers(), "ethanol");
         line.xOverall = line.initialEthanolMol > 0.0
@@ -833,27 +957,104 @@ public final class ProductionLineSelfTest
             line.wasteEsterG = line.wasteTank.getContainer().getMass("ethyl_acetate");
         }
         line.cstrTemperatureC = line.cstr.getContainer().getTemperature();
-        String fraction = line.flash.metrics().get("vapour_fraction");
-        line.vaporFraction = parseDouble(fraction, Double.NaN);
+        line.vaporFraction = parseDouble(line.flash.metrics().get("vapour_fraction"), Double.NaN);
+        line.secondStageVaporFraction = parseDouble(line.flash2.metrics().get("vapour_fraction"),
+                Double.NaN);
+        line.flashPressurePa = line.flash.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
+        line.flash2PressurePa = line.flash2.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
 
-        // single-pass conversion from the solved CSTR feed/outlet streams
+        SimpleStreamTable table = FlowsheetScheduler.streamTable(level, run);
+        // single-pass conversion from every solved CSTR feed (process feed plus
+        // the stage-2 reflux) to the CSTR outlet
         String cstrId = "vessel@" + line.cstrPos().getX() + ","
                 + line.cstrPos().getY() + "," + line.cstrPos().getZ();
-        var device = run.device(cstrId).orElse(null);
-        if (device != null && !device.inputEdges().isEmpty() && !device.outputEdges().isEmpty())
+        WorldFlowDevice cstrDevice = run.device(cstrId).orElse(null);
+        if (cstrDevice != null && !cstrDevice.inputEdges().isEmpty()
+                && !cstrDevice.outputEdges().isEmpty())
         {
-            String inEdge = device.inputEdges().values().iterator().next().edgeId();
-            String outEdge = device.outputEdges().values().iterator().next().edgeId();
-            SimpleStreamTable table = FlowsheetScheduler.streamTable(level, run);
-            MaterialStream in = table.stream(inEdge).orElse(null);
-            MaterialStream out = table.stream(outEdge).orElse(null);
-            if (in != null && out != null)
-            {
-                double inEthanol = in.molarFlow(new SpeciesId("ethanol"));
-                double outEthanol = out.molarFlow(new SpeciesId("ethanol"));
-                line.xPass = inEthanol > 1.0e-12 ? 1.0 - outEthanol / inEthanol : 0.0;
-            }
+            double inEthanol = 0.0;
+            for (PortEdge edge : cstrDevice.inputEdges().values())
+                inEthanol += ethanolFlow(table, edge);
+            double outEthanol = 0.0;
+            for (PortEdge edge : cstrDevice.outputEdges().values())
+                outEthanol += ethanolFlow(table, edge);
+            line.xPass = inEthanol > 1.0e-12 ? 1.0 - outEthanol / inEthanol : 0.0;
         }
+        measureStages(line, run, table);
+    }
+
+    private static double ethanolFlow(SimpleStreamTable table, PortEdge edge)
+    {
+        MaterialStream stream = edge == null ? null : table.stream(edge.edgeId()).orElse(null);
+        return stream == null ? 0.0 : stream.molarFlow(new SpeciesId("ethanol"));
+    }
+
+    /** Final-step composition of both equilibrium stages (mol/s per species). */
+    private static void measureStages(Line line, FlowsheetRun run, SimpleStreamTable table)
+    {
+        WorldFlowDevice stage1 = deviceAt(run, line.flashPos());
+        WorldFlowDevice stage2 = deviceAt(run, line.flash2Pos());
+        if (stage1 == null || stage2 == null) return;
+        fillMoles(line.stage1FeedMol, table, stage1.inputEdges().get("north"));
+        fillMoles(line.stage1VapourMol, table, stage1.outputEdges().get("up"));
+        PortEdge stage1Liquid = stage1.outputEdges().get("west");
+        if (stage1Liquid == null) stage1Liquid = stage1.outputEdges().get("east");
+        fillMoles(line.stage1LiquidMol, table, stage1Liquid);
+        fillMoles(line.stage2FeedMol, table, stage2.inputEdges().get("down"));
+        fillMoles(line.stage2VapourMol, table, stage2.outputEdges().get("up"));
+        PortEdge stage2Liquid = stage2.outputEdges().get("north");
+        if (stage2Liquid == null) stage2Liquid = stage2.outputEdges().get("south");
+        fillMoles(line.stage2LiquidMol, table, stage2Liquid);
+        line.stage1VaporPurityWt = massPurity(line.stage1VapourMol);
+        line.stage2VaporPurityWt = massPurity(line.stage2VapourMol);
+        line.stage1LiquidPurityWt = massPurity(line.stage1LiquidMol);
+        line.stage2LiquidPurityWt = massPurity(line.stage2LiquidMol);
+    }
+
+    private static void fillMoles(Map<String, Double> target, SimpleStreamTable table, PortEdge edge)
+    {
+        target.clear();
+        if (edge == null) return;
+        MaterialStream stream = table.stream(edge.edgeId()).orElse(null);
+        if (stream == null) return;
+        for (SpeciesId species : stream.components())
+        {
+            double flow = stream.molarFlow(species);
+            if (flow > 0.0 && Double.isFinite(flow)) target.put(species.value(), flow);
+        }
+    }
+
+    /** Mass fraction of ethyl acetate in a mol/s composition map. */
+    private static double massPurity(Map<String, Double> moles)
+    {
+        double ester = 0.0;
+        double total = 0.0;
+        for (Map.Entry<String, Double> entry : moles.entrySet())
+        {
+            double grams = entry.getValue()
+                    * SubstanceManager.getOrFallback(entry.getKey()).molarMass();
+            total += grams;
+            if ("ethyl_acetate".equals(entry.getKey())) ester += grams;
+        }
+        return total > 0.0 ? ester / total : 0.0;
+    }
+
+    private static String composition(Map<String, Double> moles)
+    {
+        if (moles.isEmpty()) return "(no flow)";
+        double total = 0.0;
+        for (double value : moles.values()) total += value;
+        StringBuilder builder = new StringBuilder();
+        List<String> keys = new ArrayList<>(moles.keySet());
+        java.util.Collections.sort(keys);
+        for (String key : keys)
+        {
+            double fraction = moles.get(key) / total;
+            if (fraction < 1.0e-4) continue;
+            if (builder.length() > 0) builder.append(' ');
+            builder.append(key).append('=').append(f(fraction, 4));
+        }
+        return builder.toString();
     }
 
     private static double parseDouble(String text, double fallback)
@@ -882,13 +1083,30 @@ public final class ProductionLineSelfTest
     private static void logIndicators(Line line)
     {
         ChemicalMod.LOGGER.info("[LINE] {} Xsp={} Xov={} Y={} mol% ({} g) S={} P={} wt% "
-                        + "product={} g ester={} g flashP={} kPa beta={} T={} C",
+                        + "product={} g ester={} g flash1P={} kPa beta1={} flash2P={} kPa beta2={} "
+                        + "T={} C",
                 line.config.label(), f(line.xPass, 4), f(line.xOverall, 4),
                 f(line.yieldMol * 100.0, 2), f(line.productEsterG, 1),
                 f(line.selectivity, 4), f(line.purityWt * 100.0, 2),
                 f(line.productMassG, 1), f(line.productEsterG, 1),
                 f(line.flashPressurePa / 1000.0, 2), f(line.vaporFraction, 3),
+                f(line.flash2PressurePa / 1000.0, 2), f(line.secondStageVaporFraction, 3),
                 f(line.cstrTemperatureC, 2));
+        ChemicalMod.LOGGER.info("[STAGE] {} flash-1 feed {{{}}} | vapour {{{}}} x={} wt% | "
+                        + "liquid {{{}}} x={} wt%",
+                line.config.label(), composition(line.stage1FeedMol),
+                composition(line.stage1VapourMol), f(line.stage1VaporPurityWt * 100.0, 2),
+                composition(line.stage1LiquidMol), f(line.stage1LiquidPurityWt * 100.0, 2));
+        ChemicalMod.LOGGER.info("[STAGE] {} flash-2 feed {{{}}} | vapour {{{}}} x={} wt% | "
+                        + "liquid (reflux) {{{}}} x={} wt%",
+                line.config.label(), composition(line.stage2FeedMol),
+                composition(line.stage2VapourMol), f(line.stage2VaporPurityWt * 100.0, 2),
+                composition(line.stage2LiquidMol), f(line.stage2LiquidPurityWt * 100.0, 2));
+        ChemicalMod.LOGGER.info("[STAGE] {} product tank: {} g (ester {} g, ethanol {} g, water {} g, "
+                        + "acid+catalyst {} g), purity {} wt%",
+                line.config.label(), f(line.productMassG, 2), f(line.productEsterG, 2),
+                f(line.productEthanolMol * ETHANOL_M, 2), f(line.productWaterG, 2),
+                f(line.productAcidG, 2), f(line.purityWt * 100.0, 2));
     }
 
     private static void checkElementConservation(Line line)
