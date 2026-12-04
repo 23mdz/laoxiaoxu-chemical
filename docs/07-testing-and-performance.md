@@ -2,18 +2,18 @@
 
 [文档库首页](README.md) · 上一章：[06 玩法与仪器](06-gameplay-and-instruments.md) · 下一章：[08 扩展指南](08-extending.md)
 
-> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
+> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 7.1 测试分层
 
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
-| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性 | **38/38** |
-| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子守恒、op、ODE 必填字段 | 182 substances / 123 reactions / 0 problems / 0 warnings |
-| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.34.0：934 entries / 99 apparatus / 60 placeable） |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (655 checks + 29 walkthroughs)** | 全过 |
+| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop | **241/241** |
+| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties | 182 substances / 123 reactions / 0 problems / 0 warnings |
+| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.35.0：1132 entries / 99 apparatus / 60 placeable） |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (822 checks + 29 walkthroughs)** | 全过 |
 | 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 19 项渲染 | 全过 |
-| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环 | 人工 + 脚本辅助 |
+| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线 | 人工 + 脚本辅助 |
 
 ## 7.2 关键命令
 
@@ -28,7 +28,7 @@ python tools/migrate_legacy_ode.py --check
 python tools/tune_catalyst_deactivation.py --check
 ```
 
-## 7.3 内核 JUnit 明细（38 项）
+## 7.3 JUnit 明细（241 项）
 
 | 测试类 | 数量 | 断言 |
 | --- | ---: | --- |
@@ -41,10 +41,18 @@ python tools/tune_catalyst_deactivation.py --check
 | `KernelPerformanceTest` | 1 | 10,000 步性能与分配 |
 | `KernelPhysicsTest` | 14 | 催化剂失活（298.15 K 锚定、半衰期、速率线性）、压力平衡（Δν=±）、气相活度与 K_a 换算、刚性步质量守恒、可逆产物侧、pseudo 空产物、旧 NBT |
 | `ImplicitSolverTest` | 6 | BDF1 刚性衰变/20 个刚性大步/解析对比 1 %/强放热/50 s 大步/RK4 对照 |
+| `SubstanceIngredientTest`（P3.4） | 6 | `protective_coating` 配方谓词：物质/质量/多条目/JSON 往返/非法拒绝 |
+| `ContinuousRatesApiTest`（P3.4） | 2 | `ratesMolPerSecond` 不改变容器；CSTR 耦合从五物种状态生成酯 |
+| `UnitsTest`（P3） | 3 | 单位换算、有限值/开尔文校验 |
+| `core.species`（P3，4 类） | 29 | catalog/未知 id、异构体/官能团、property 范围/置信度、旧 JSON 兼容、守恒正反例 |
+| `core.thermo`（P3，6 类） | 56 | Antoine 有效区间、Cp 表、焓积分/潜热、能量守恒、Raoult 泡露点/闪蒸、缺数据失败 |
+| `core.stream`（P3，4 类） | 19 | 流股/持留非负、T/P 校验、clear、稀疏增长 |
+| `core.flowsheet`（P3，5 类） | 32 | 拓扑校验、顺序求解、Wegstein 单环、多环 Newton、设备失败报告、参数变化 |
+| `core.unitop`（P3，10 类） | 56 | 混合/分流守恒、Tank 容量、泵空转、加热器/换热器能量、CSTR 解析对比、闪蒸物料衡算/单相失败 |
 
 ## 7.4 性能预算与实测
 
-| 场景 | 预算 | 实测（1.34.0） |
+| 场景 | 预算 | 实测（1.34.0；P3.4 未重跑基准） |
 | --- | --- | --- |
 | RK4 单步 | <5 µs | **0.58 µs**（0.01 B/step） |
 | 单网络 tick | <2 ms | avg **1.32 µs** / worst 19 µs |
@@ -78,14 +86,23 @@ python tools/tune_catalyst_deactivation.py --check
 20. **催化剂寿命**：高温反应（如 SO₂ 氧化/硝基苯还原）跑久后速率下降；补加催化剂试剂速率恢复。
 21. **控压平衡**：密封气相可逆反应在常压 vs 压缩机 +200 kPa 下平衡转化率不同（Le Chatelier）；超压仍有排气/暴鸣反馈。
 22. **实验手册**：右键 `chemical:lab_manual` 打开两章 7 页界面，翻页/关闭/“预览”（5 s 粒子全息）都可用。
+23. **连续设备面板**：放 5 个连续设备，右键打开 `ProcessScreen`；参数行显示当前值（温度/压力/热负荷/冷却/UA），
+    右栏 metrics 非空；改参数后数值即时刷新，保存重进后面板仍能恢复（P3.4-E 已 GUI 实测）。
+24. **flowsheet 拓扑**：把原料罐→泵→加热器→CSTR→闪蒸→HX→产品罐连成产线，`/chemical flowsheet`
+    应报 8 设备/8 边、`CONVERGED`；`flowsheet report` 的 iterations/residual 可见。
+25. **产线输运**：`/chemical flowsheet commit true` 后产品罐逐次增重，`/chemical stream` 各边流量可读；
+    改 CSTR 温度/泵 RPM/闪蒸压力/UA 后重解结果变化；保存重进后 Holdup/参数/产品恢复。
+26. **保护涂层（剩余人工项）**：铁锭 + 容器中 10 g 乙酸乙酯合成 2 个 `protective_coating`，
+    再用它合成闪蒸罐/换热器；P3.4 发布只做了数据/自检校验，**GUI 手工合成未验证**。
 
 ## 7.6 回归策略
 
 - 每次改动跑完整 `verify.ps1`；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
-- 数据/内核变更要同时跑：JUnit（38）、`audit_data.py`、`migrate_legacy_ode.py --check`、655 项自测；
+- 数据/内核变更要同时跑：JUnit（241）、`audit_data.py`、`migrate_legacy_ode.py --check`、822 项自测；
   曾依赖 legacy 行为的测试已在 P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。
-- 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染。
-  1.34.0 的 20 反应器数字比 1.33.0 高（21.79 vs 10.89 µs/tick/reactor，含催化剂/压力路径），仍在 2 ms 预算内。
+- 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染、flowsheet 求解/固定步。
+  1.34.0 的 20 反应器数字比 1.33.0 高（21.79 vs 10.89 µs/tick/reactor，含催化剂/压力路径），仍在 2 ms 预算内；
+  P3.4 未重跑基准，新增 flowsheet 自检记录步数/耗时但不作为预算门槛。
 
 ## 7.7 可观察诊断
 
@@ -94,19 +111,22 @@ python tools/tune_catalyst_deactivation.py --check
 - 内核统计：`rejectedSteps/minStepHits/nanGuards/lastH`（调试/异常时）。
 - 压力：`Derivatives.pressureTotalKpa()` 可在调试中读出当前总压（含 boost）。
 
-## 7.8 1.34.0 自动化验证
+## 7.8 1.35.0 自动化验证
 
 `tools/verify.ps1 -SkipClient`（本次发布跑）：
 
 - `AUDIT: OK`（182 substances / 123 reactions / 0 problems / 0 warnings）
-- `JAR: OK`（`chemical-1.34.0.jar` 934 entries，99 apparatus，60 placeable，0 problems）
-- `BUILD: OK` → `chemical-1.34.0.jar` 同时复制到 `release/`
-- `SELFTEST: OK (655 checks + 29 walkthroughs)`，0 FAIL
-- 客户端完整跑（`-ClientSeconds 85`）：`CLIENT: OK (main menu, 19 render checks)`（含新增机器/泵/反应釜控件与手册界面）
-- 性能实测见 §7.4
+- `JAR: OK`（1132 entries，99 apparatus，60 placeable，0 problems）
+- `BUILD: OK` → `build/libs/chemical-1.35.0.jar` 同时复制到 `release/`
+- `SELFTEST: OK (822 checks + 29 walkthroughs)`，0 FAIL
+- `./gradlew test`：**241/241**（P3 新增 203 项：core 195 + `SubstanceIngredientTest` 6 + `ContinuousRatesApiTest` 2；原有 38 项）
+- 客户端完整跑（`-ClientSeconds 85`，历史运行）：`CLIENT: OK (main menu, 19 render checks)`；P3.4 新增的 ProcessScreen/设备注册未纳入 ClientRenderSelfTest，
+  本次发布未重跑客户端
+- 性能：沿用 §7.4 的 P2 实测；P3.4 未重跑 20 反应器/管道基准
 
-P2 新增/替换覆盖：legacy 删除守卫（§7.13）、红石控制（§7.13）、催化剂寿命与压力平衡（§7.13）、
-热工况/可逆平衡场景（§7.11）、有机反应类型（§7.12）、迁移报告与催化剂校准。
+P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制（§7.13）、催化剂寿命与压力平衡（§7.13）、
+热工况/可逆平衡场景（§7.11）、有机反应类型（§7.12）、P3.3 flowsheet 与 P3.4 连续设备/产线（§7.14）、
+迁移报告与催化剂校准、GUI 产线验收（[P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)）。
 
 ## 7.9 1.32.2 实机验证（历史记录）
 
@@ -136,7 +156,7 @@ P2 新增/替换覆盖：legacy 删除守卫（§7.13）、红石控制（§7.13
 
 `tools/verify.ps1 -SkipClient` 在无头服务端的既有检查之后运行场景自测，专门覆盖
 **温度-副反应耦合**与**可逆平衡 + 移走产物**这两类不能只靠单步断言验证的行为。
-它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (655 checks + 29 walkthroughs)`
+它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (822 checks + 29 walkthroughs)`
 中的场景检查。下面的实测数字来自 1.34.0 的最终全绿跑，断言已按实测校准。
 
 ### `ThermalScenarioSelfTest`（`com.chemical.debug`）
@@ -199,7 +219,7 @@ P2 新增/替换覆盖：legacy 删除守卫（§7.13）、红石控制（§7.13
 | 13 | 乙烯聚合 | `polyethylene` | 产物 `polyethylene` **28.1 g**、高温 `requires_heat`、T 有限 |
 | 14 | 肽键缩合 | `peptide_bond` | 产物 `glycylglycine` **132.1 g**、缩合水、T 有限 |
 
-当前实测：**14/14 通过**（112 项检查，全绿 `SELFTEST: OK (655 checks + 29 walkthroughs)`）。
+当前实测：**14/14 通过**（112 项检查，全绿 `SELFTEST: OK (822 checks + 29 walkthroughs)`）。
 酯化反向用例在**过量水 180 g、90 °C**下终态 `ethanol` **37.0 g**（阈值 30）PASS；
 `K(353.15 K)=2.92`，与数据里的 `keq` 一致（修复前的逆反应前因子没有 298.15 K 锚定，
 `K(353.15)` 曾偏到 21.96）。数据里已没有独立的酸水解条目：P2 把它删除，酸水解就是
@@ -242,3 +262,52 @@ P2 新增/替换覆盖：legacy 删除守卫（§7.13）、红石控制（§7.13
   105 条 `--recompute`、逐条旧 duration → 新 k0、34 个催化剂显式参数、47 条人工复核、单元操作清单；
 - [P2 催化剂校准](p2/catalyst-tuning.md)：34 个催化剂条目中 14 条按温度分档（高温 8 + 中温 6），
   723 K 参考 kd≈1.146e-4 /s、半衰期≈100.8 min，最坏点（乙苯脱氢 700 °C）半衰期 42.89 min > 30 min。
+
+## 7.14 P3.3/P3.4 流程与产线测试
+
+P3 的纯 Java 部分已计入 §7.3 的 241 项 JUnit（core 195：species 29、thermo 56、stream 19、flowsheet 32、
+unitop 56、Units 3；再加 `SubstanceIngredientTest` 6 与 `ContinuousRatesApiTest` 2，共 203 项）。
+游戏内适配由三个无头自测覆盖，合计 **48 + 45 + 74 = 167 项检查**，
+是 822 项 SELFTEST 的一部分；完整产线读数与限制见 [11](11-p3-flowsheet.md)。
+
+### `FlowsheetSelfTest`（P3.3-MC，48 项）
+
+- 世界图（2 容器 + 1 泵 + 1 管道）编译成 4 设备/3 边，`CONVERGED`；
+- commit 模式接管输运：容器 A→B 质量守恒，泵/管道 Holdup 排空，旧网络 `flow` pass 暂停；
+- 60 RPM 设计流量 200 mL/s、300 RPM 1000 mL/s（head 覆盖 200899 Pa 设计压降），
+  10 RPM 扬程不足时**降流量**而不是静默停流；
+- 固定步：10 tick 前步数不变，到点恰好 1 步、模拟时间 +0.5 s；
+- 参数变化立即重解、空闲休眠、拓扑错误返回 `INVALID_TOPOLOGY` 诊断；
+- 保存重进后 Holdup/拓扑恢复；forceload 模拟区块卸载 → `PAUSED_UNLOADED` 保留 Holdup、
+  不强制加载，恢复后 `topologyRestored` 并继续求解。
+
+### `ContinuousUnitSelfTest`（P3.4-B，45 项）
+
+- CSTR：X=0.3368（手算 CSTR 设计式 0.3440，差 0.0072），低于批次平衡 0.6312，80.00 °C，
+  持留 250.7 g 乙酸乙酯，质量平衡 6572.49 → 6572.24 g；
+- 闪蒸：50/50 乙醇-水，z=0.500，β=0.832，y=0.534 vs x=0.332，物料平衡差 0.002 g，
+  单相时 `FLASH_SINGLE_PHASE` 且可恢复；
+- 换热器：热出 75.68 °C、冷出 25.73 °C，热侧 Q=11975 W vs UA/LMTD 11974 W，无诊断；
+- 加热器：温升 5.98 K vs 预期 5.98 K，出口 25.98 °C；
+- 设备破坏/重放/保存重进、固定步确定性（delta=0）、ProcessScreen update tag 往返后
+  metrics/diagnostics/参数标签仍非空，瞬时面板不写磁盘。
+
+### `ProductionLineSelfTest`（P3.4-C/C2，74 项）
+
+- 6 条线并行（主回收、回收关闭、重复、等摩尔、72 °C、短停留），8 设备 + 两级闪蒸 + 回流/废液对照；
+- 主回收线：Xsp=0.7069、Xov=0.4076、Y=8.03 mol%（246.8 g）、S=1.0003、P=**92.76 wt%**，
+  产品 266.02 g；闪蒸 1 气相 89.08 wt%、闪蒸 2 气相 93.08 wt%、回流液 84.22 wt%；
+- 回收对照：ON 线内可回收酯 2289.8 g；OFF 废液 5853.6 g（含酯 1547.6 g、乙醇 203.2 g），
+  线内可回收酯 1214.4 g；
+- 非催化剂 C/H/O/S 元素守恒、质量平衡、催化剂失活有界汇（H₂SO₄ 497.35→493.30 g）；
+- 固定步确定性（delta=0）、保存重进（CSTR 持留/温度、产品罐）、单相闪蒸诊断可恢复；
+- 参数响应：72 °C/短停留/等摩尔进料的 Xsp 与纯度单调下降（方向与物理一致）。
+
+### GUI 产线验收（P3.4-C/C3/E）
+
+真实客户端证据在 `tools/gui_test/evidence/line/`（主运行 79 张截图）与
+`tools/gui_test/evidence/line/reverify/`（27 张截图）；操作/读数/未验证项见
+[P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)。要点：8 设备/8 边 `CONVERGED`、CSTR 温度/泵 RPM/
+闪蒸压力/HX UA 经 GUI 修改并 `/data get` 确认、commit 后产品罐增重、保存重进后 Holdup/参数恢复；
+P3.4-E 复测 ProcessScreen metrics/diagnostics、参数当前值与泵 20 RPM 显示三项修复。
+GUI 世界是单级闪蒸（86.19 wt%），**不是** 92.76 wt% 的两级自动化口径。

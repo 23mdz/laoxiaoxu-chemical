@@ -1,8 +1,113 @@
 # Chemical Changelog
 
-- Documentation: unified docs library (docs/README.md index + 01 overview ... 09 roadmap);
+- Documentation: unified docs library (docs/README.md index + 01 overview ... 11 flowsheet);
   data schema in 05, testing in 07, extending in 08
 
+## 1.35.0 (P3.4: flowsheet simulation and the first continuous production line)
+
+### Core contracts (pure Java, no Minecraft imports)
+
+- `com.chemical.core` is a frozen, unit-consistent contract layer: `Units` (mol, mol/s, kg, K, Pa, m3,
+  J, W, J/mol; fixed step 0.5 s = 10 game ticks), `species` (`SpeciesId`, `Phase`, functional groups,
+  molecular graph, property provenance, `SpeciesCatalog`), `thermo` (heat capacity, Antoine vapour
+  pressure, enthalpy/energy balance, activity, Raoult VLE), `stream` (`MaterialStream` mol/s vs
+  `Inventory` mol, `StreamTable`), `flowsheet` (ports, devices, `DeviceContext`, `SolveReport`,
+  `FlowSolver`) and `unitop` (8 pure-Java unit operations).
+- Species v2 is backwards compatible: `functional_groups` (14 substances), optional `structure`
+  (atoms/bonds) and `properties` (value/unit/source/confidence/range/estimate) on 8 substances;
+  `chemistry.DataSpeciesCatalog` maps all 182 substances to `SpeciesDescriptor`s and old JSON still
+  loads. A mass/element/charge conservation gate (`core/species/impl/ConservationValidator`, 2 %
+  tolerance) now rejects unbalanced reactions in `ReactionRegistry`; `audit_data.py` fails them too.
+- Tier-1 thermodynamics data set `data/chemical/properties/` (index + water/ethanol/ethyl acetate/
+  benzene/toluene): liquid Cp, Antoine coefficients, vaporisation enthalpy, formation enthalpy, each
+  with source, unit, validity range, confidence, uncertainty and estimate flag. Out-of-range or
+  missing data fails explicitly; it is never silently clamped or extrapolated.
+
+### Flowsheet engine
+
+- `PortGraphBuilder` validates ports/direction/type/duplicate edges/multiplicity and returns
+  `INVALID_TOPOLOGY` diagnostics instead of throwing. `SequentialSolver` evaluates acyclic sheets in
+  topological order, converges a single recycle with Wegstein (`RecycleSolver`) and several loops with
+  a damped finite-difference Newton; every failure is a `SolveReport`
+  (`CONVERGED/MAX_ITERATIONS/DEVICE_FAILED/INVALID_TOPOLOGY/PAUSED_UNLOADED`).
+- `FlowsheetScheduler` runs one fixed 0.5 s step every 10 game ticks (max 4 catch-up steps), recompiles
+  on topology changes, re-solves on parameter changes, keeps holdup and pauses a whole network as
+  `PAUSED_UNLOADED` without force-loading chunks, and sleeps when idle. Default is **OBSERVE**;
+  `/chemical flowsheet commit true` hands transport to the device models and suspends the legacy flow pass.
+- `/chemical flowsheet [info|devices|edges|report|diagnostics]`, `flowsheet compile`,
+  `flowsheet commit <true|false>` and `/chemical stream` expose players the topology, streams and
+  diagnostics.
+
+### Continuous devices (5 blocks, 8 core unit operations)
+
+- New blocks/items `cstr_reactor` (4000 mL), `flash_drum` (2000 mL), `heat_exchanger` (1000 mL),
+  `process_tank` (10000 mL) and `process_heater` (1000 mL), sharing the six-face TUBE ports and the
+  network discovery with vessels/pipes/pumps. `ProcessMenu`/`ProcessScreen` show current-value
+  parameter rows (temperature, pressure, heat duty, coolant temperature/flow, UA) plus live
+  metrics/diagnostics; a saved/reloaded device restores settings and holdup, not the transient panel.
+- CSTR uses the real reaction registry and ODE kernel (`WorldCstrReactionModel`): it selects eligible
+  reactions exactly like a batch vessel (kinetics, flags, temperature window, heat/stir/seal, catalyst,
+  reversible product side) and asks `OdeReactionAdapter.ratesMolPerSecond` for net mol/s. Core models:
+  `MixerDevice`, `SplitterDevice`, `TankDevice`, `PumpDevice`, `HeaterDevice`, `HeatExchangerDevice`,
+  `CstrDevice`, `FlashDrumDevice`; all conserve mass/energy and report explicit failures
+  (`FLASH_SINGLE_PHASE`, `TANK_OVERFLOW`, `PUMP_DRY_RUN`, `MISSING_INPUT`, ...).
+
+### First complete production line: ethanol + acetic acid -> ethyl acetate
+
+- GUI line (8 blocks / 8 edges): feed tank -> feed pump -> heater -> CSTR (80 C) -> vacuum flash ->
+  flash vapour -> heat exchanger -> product tank, with flash liquid -> recycle pump -> feed tank.
+  Automated acceptance (`ProductionLineSelfTest`) adds a second equilibrium flash stage, a reflux pump
+  and a recycle-off control: 6 lines run in parallel (main, recycle-off, duplicate, equimolar feed,
+  72 C CSTR, short residence).
+- Main line (100 s window): **Xsp 0.7069, Xov 0.4076, yield 8.03 mol% (246.8 g), selectivity 1.0003,
+  purity 92.76 wt%**, product 266.02 g (ester 246.77 g); flash-1 vapour 89.08 wt%, flash-2 vapour
+  93.08 wt%, reflux liquid 84.22 wt%. The pressure of each stage is controlled from its own bubble
+  point (93-95 % / 90 %), never from a hard-coded product composition.
+- Recycle comparison: recycle-on keeps 2289.8 g of recoverable ester inside the plant; recycle-off
+  dumps a 5853.6 g waste stream containing 1547.6 g ester and 203.2 g ethanol (recoverable ester
+  1214.4 g). Non-catalyst C/H/O/S element and mass balances pass; catalyst deactivation is the only
+  bounded sink (H2SO4 497.35 -> 493.30 g); fixed-step determinism is exact (delta = 0); save/reload
+  restores CSTR holdup/temperature and the product tank; sensitivity to equimolar feed (82.57 wt%),
+  72 C (85.91 wt%) and shorter residence time (88.26 wt%) has the physically expected direction.
+- Real-client GUI acceptance (`tools/gui_test/evidence/line/`, 79 screenshots; 8 devices/8 edges,
+  CONVERGED; CSTR 80->85->80 C, pump 20->50 RPM, flash 5.0 kPa, HX UA 200 W/K verified through the
+  GUI; commit transport; save/reload) used the **single-stage** flash version: 2530.18 g product at
+  86.19 wt%, Xsp 0.752-0.803, Xov 0.8412. The 92.76 wt% figure is the automated two-stage line and is
+  not claimed as a GUI measurement. `ProcessScreen` metrics/labels/20 RPM slider were reverified in
+  `tools/gui_test/evidence/line/reverify/` (27 screenshots).
+
+### Survival content
+
+- `chemical:protective_coating`: iron ingot + 10 g ethyl acetate held in a chemical container -> 2
+  coatings; required by the flash drum and heat exchanger recipes; advancement
+  `chemical:protective_coating`. Recipe conditions are data-tested (consumes ester, rejects an empty
+  container, yields 2); the crafting GUI was not manually verified.
+
+### Verification
+
+- `./gradlew test`: **241/241** JUnit (203 new P3 tests: 195 pure-Java core tests - species 29,
+  thermo 56, stream 19, flowsheet 32, unitop 56, Units 3 - plus 6 `SubstanceIngredientTest` and
+  2 `ContinuousRatesApiTest`; 38 pre-P3 tests remain green).
+- `tools/verify.ps1 -SkipClient`: **SELFTEST: OK (822 checks + 29 walkthroughs), 0 FAIL**
+  (FlowsheetSelfTest 48, ContinuousUnitSelfTest 45, ProductionLineSelfTest 74; the remaining suites
+  are the P2 checks). Data audit 182 substances / 123 reactions / 0 problems / 0 warnings.
+- Client smoke test remains at 19 render checks (historical run; P3.4 did not add checks to
+  ClientRenderSelfTest). Performance figures in the docs are the P2 measurements (20 reactors
+  21.79 us/tick/reactor, RK4 0.58 us/step); P3.4 did not rebaseline them.
+- Documentation: new [docs/11-p3-flowsheet.md](docs/11-p3-flowsheet.md) and
+  [docs/p3/p3.4-report.md](docs/p3/p3.4-report.md); GUI records in
+  [docs/p3/gui-test-plan.md](docs/p3/gui-test-plan.md) sections 13/14; all docs bumped to 1.35.0.
+
+### Known limits (honest)
+
+- Dedicated server was not rerun for the P3.4 line; two real clients and the coating recipe GUI were
+  not verified; the pump slider exact 20 -> x -> 20 round trip was not done.
+- The P3.4 GUI world is single-stage flash (86.19 wt%); the two-stage 92.76 wt% line exists only in the
+  automated self-test.
+- Tier-1 ideal thermodynamics (no activity coefficients, no azeotropic distillation, single-stage
+  flashes); continuous CSTR does not evaluate pH windows or input assay gates; gas-volume dilution and
+  pressure-volume work are not modelled.
+- P3.5 scope: PFR, multistage distillation, liquid-liquid extraction, crystalliser.
 ## 1.34.0 (P2: full ODE chemistry, catalyst deactivation, pressure coupling, redstone control, lab manual)
 
 ### Data: every reaction is ODE, legacy removed

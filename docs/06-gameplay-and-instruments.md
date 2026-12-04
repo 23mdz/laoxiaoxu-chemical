@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[05 数据格式](05-content-schema.md) · 下一章：[07 测试与性能](07-testing-and-performance.md)
 
-> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
+> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 6.1 基础操作
 
@@ -17,6 +17,7 @@
 | 密封 | 带密封附件（塞子/冷凝管等）；`sneak + 空手` 切换密封或拆最后附件 |
 | 管道 | 管道自动连接相邻管道/泵/容器；泵对相邻容器按 EXTRACT/INSERT 抽/送，管道网络按液位迟滞自动循环；泵贴冷却夹套旁、RPM>0 且泵储罐有水（或能自吸相邻水源）时，夹套自动按 `flow = min(2 L/s, 有效RPM×2/300)` 循环，**与 EXTRACT/INSERT 模式无关** |
 | 反应面板 | 空手右键容器，或配置手杖右键 |
+| 连续流程设备 | 放置 `cstr_reactor`/`flash_drum`/`heat_exchanger`/`process_tank`/`process_heater`；空手或配置手杖右键打开 `ProcessScreen`，用 `-`/`+` 改温度/压力/热负荷/冷却/UA；默认 OBSERVE 只显示，`/chemical flowsheet commit true` 才真正输运（§6.14） |
 | 温度计 | 装 `thermometer` 附件后输出 0–15 红石：LINEAR（20–400 °C 线性）或 SWITCH（设定值 + 回差锁存，用于闭环控温，§6.8） |
 | 研钵 | 空手右键研钵把其中固体磨成粉末（`ground` 随容器 NBT 保存）；粉末在 ≥20 °C 即可溶解，未研磨固体仍需要 ≥60 °C |
 | 天平 | 手持任意化学容器右键天平：显示总质量 / 体积 / 物质种类 |
@@ -113,6 +114,9 @@
   - `/chemical debug network` 网络节点/边/流量；
   - `/chemical debug panel` 打开看向容器的反应面板；
   - `/chemical debug pour` 对看向的容器打开倒入量界面（需手持已装液容器；用于验证/调试）；
+  - `/chemical flowsheet [info|devices|edges|report|diagnostics]`、`flowsheet compile`、
+    `flowsheet commit <true|false>`（看向连续产线时查看拓扑/求解/诊断、强制重编译、切换输运）；
+  - `/chemical stream`（边流股摘要：mol/s、g/s、T、P、组分数）；
   - `/chemical dump substance <id>` / `dump reaction <id>`；
   - `/chemical give substance <id> [克数] [纯度]` / `/chemical give apparatus <id>`；
   - `/chemical audit content`；
@@ -131,6 +135,9 @@
 | 温度计不翻转 | SWITCH 需要装温度计附件并设好设定值/回差；比较器要贴着容器且读到模拟输出 |
 | 面板无速率 | 该反应不是 ODE（P2 后数据里已不存在；检查是否加载了旧数据包被拒绝） |
 | 面板不显示反应/进度 | 1.33.0 起快照包含反应进度；旧版本客户端需重新打开面板 |
+| 产线不动/流量全 0 | 是否执行了 `/chemical flowsheet commit true`（默认 OBSERVE 只显示）；泵是否运行、是否有 `NO_FLOW`/`INSUFFICIENT_HEAD`；设备是否连在同一个网络 |
+| 闪蒸面板状态 error | 压力高于泡点=单相进料（`FLASH_SINGLE_PHASE`），降低压力或确认进料温度/组成；缺 Antoine 数据的物种按不挥发走液相 |
+| CSTR 面板无反应 | 温度是否在数据窗口、催化剂是否还在、`requires_heat/stir/sealed` 是否满足；连续 CSTR 不评估 pH/输入纯度门槛（§11.10） |
 | 泵不吸水/水桶加不进去 | 泵储罐 2 L、自动补水到 1 L；若手动灌到 >1 L，先用空桶或容器取出一部分；确认泵只接受水 |
 | 比较器不随温度变 | 容器必须装 `thermometer` 附件，且比较器在容器旁 |
 | 旧存档显示 missing | 内容被删除；用 `vessel export/clear` 处理（`/chemical` 或 `/chemistry`） |
@@ -168,3 +175,44 @@
 - **第 2 课（3 页）读面板**：温度与 dT/dt、主/副速率、进度条、什么时候开冷却/停加热；
 - “预览”按钮在玩家面前按结构偏移生成 5 s 的粒子全息（随玩家朝向旋转），关屏后可见；
 - 界面与手册物品不依赖 Create/Ponder 类，服务端永远不加载 `GuideScreen`。
+
+## 6.14 连续产线：乙酸乙酯
+
+P3.4 的第一条完整产线把“批次烧瓶”升级成连续设备；设备模型与指标口径见 [11 §11.6–§11.7](11-p3-flowsheet.md)。
+
+### 设备与连接
+
+| 设备 | 配方要点 | 连接 | 典型参数 |
+| --- | --- | --- | --- |
+| `process_tank` 原料罐 | 铁+玻璃 | 出料面接进料泵 | 装 8000 mL 新鲜液 |
+| `pump` 进料泵 | 原泵配方 | 泵→加热器 | 20–50 RPM（设计流量见 `/chemical stream`） |
+| `process_heater` 加热器 | 铁/铜/玻璃/红石 | 加热器→CSTR | 5000 W |
+| `cstr_reactor` | 铁/玻璃/铜/泵 | 各面皆可进料；其余面溢流 | 目标 80 °C、控制器 50 kW |
+| `flash_drum` | 铁/玻璃/铜/**保护涂层** | 所有入口进料；`up` 面接 HX 气相 | 20 °C、约 5–6 kPa |
+| `heat_exchanger` | 铁/铜/**保护涂层** | 气相进、产品出 | 冷却剂 5 °C、1.0 L/s、UA 150–200 W/K |
+| `process_tank` 产品罐 | 铁+玻璃 | HX 出口 | 空罐 |
+| `pump` 回收泵 | 原泵配方 | 闪蒸液相→原料罐 | 60 RPM |
+
+- 连接用管道/泵/设备的面端口即可；`/chemical flowsheet` 应报 `devices=8 (6 vessel, 2 pump) edges=8`、
+  `status=CONVERGED`。若显示 `INVALID_TOPOLOGY`/`NO_FLOW`，先看 `flowsheet diagnostics`。
+- 装料比例：乙醇:乙酸 = 1:3（摩尔），硫酸 5 g/46 g 乙醇；CSTR 可预充 3 L 80 °C 平衡液，
+  这样闪蒸一开始就在两相区。
+
+### 运行步骤
+
+1. 放好 8 个设备并连管，右键打开每个 `ProcessScreen` 设参数（按钮显示当前值，`-`/`+` 即时生效）。
+2. `/chemical flowsheet` 确认拓扑/设备/边；`/chemical flowsheet report` 确认 `CONVERGED`。
+3. `/chemical flowsheet commit true`：设备模型开始真正输运（此时旧管网 flow pass 暂停）。
+4. 观察：产品罐逐次增重；`/chemical stream` 看各边 mol/s/g/s；CSTR 面板看温度/持留/催化剂；
+   闪蒸面板看 β、y/x；HX 面板看 duty 与两侧温度。
+5. 改参数做对照：CSTR 80→85 °C、进料泵 20→50 RPM、闪蒸压力 ±、HX UA ±；每次改完
+   `/chemical flowsheet` 会看到新解，产品组成/产率随之变化。
+6. 保存退出重进：设备 Holdup/参数/产品保留，`/chemical flowsheet` 重新编译后继续；
+   `commit` 模式在重进后需要重新开启（默认 OBSERVE）。
+
+### 预期与口径
+
+- 单级闪蒸 GUI 运行（8 方块）：产品罐约 2.5 kg、纯度约 **86 wt%**（真实客户端实测）；
+- 两级闪蒸自动化自检：产品 266.0 g、纯度 **92.76 wt%**、Xsp 0.7069、Xov 0.4076、S 1.0003；
+- 回收开/关：回收线把闪蒸液相送回原料罐，线内多保留约 1.08 kg 酯；关闭回收会把未反应物排进废液罐。
+- 以上是模型读数，不是 GUI 逐位复现；GUI 验收记录与未验证项见 [P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)。

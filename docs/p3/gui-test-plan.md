@@ -4,6 +4,10 @@
 > **P3.4-E 补充（2026-12-05）**：ProcessScreen metrics/diagnostics 同步、参数值标签与泵 1 RPM 滑条的修复复测见 **§14**。
 > §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
 > 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
+>
+> **版本号说明（1.35.0）**：本页的 GUI/专用服务器运行使用当时构建的 `chemical-1.34.0.jar`（代码已含 P3.4-C/D/E）；
+> 1.35.0 是同一代码的发布版本号（仅版本号/文档变更），因此下文 `1.34.0.jar` 记录保留为历史证据，数值不变。
+> P3.4 交付/限制汇总见 [p3.4-report.md](p3.4-report.md)。
 
 - 仓库：`F:\mod\Chemical`，基线提交 `6c8e9e3`（P3.3-MC：世界图→flowsheet 编译、固定步长调度、Holdup 同步、`/chemical flowsheet|stream`）
 - 版本/环境：1.34.0，Forge 1.20.1-47.4.28（Gradle dev server）、1.20.1-47.4.29（HMCL `ch-test` 客户端实例），Java 17

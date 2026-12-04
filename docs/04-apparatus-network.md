@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[03 仿真内核](03-simulation-kernel.md) · 下一章：[05 数据格式](05-content-schema.md)
 
-> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
+> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 4.1 容器模型
 
@@ -33,6 +33,7 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 | `PumpBlockEntity` | 泵；2 L 储罐（自动补水到 1 L，留水桶空间）；控制模式 MANUAL/REDSTONE_ANALOG/REDSTONE_SWITCH；有效 RPM 决定流量预算；可作网络节点 |
 | `CoolingJacketBlockEntity` | 冷却夹套；500 mL 冷却液；与相邻容器换热；可倒入/舀出冷却水；进液/回水；泵循环读泵的**有效** RPM |
 | `MachineSettingsBlockEntity` | 加热套/搅拌器设置：目标温度、RPM、功率、控制模式；配置手杖打开 GUI；读档时 clamp |
+| `ContinuousProcessBlockEntity` | **P3.4 连续设备**：CSTR/闪蒸/换热器/储罐/加热器共用；六面 TUBE 端口（`NetworkNode`）；保存 Holdup/settings，同步 metrics/diagnostics 面板；参数按钮显示当前值 |
 
 ## 4.4 管网
 
@@ -141,7 +142,43 @@ MANUAL 忽略信号；`effectiveSpeedRpm()` 同时驱动管道流量、泵↔容
   温度计/滴加配置与机器/泵的控制模式；20 tick 签名节流（容器 revision 比较，不再每次序列化整个容器）；
   泵/夹套每 20 tick 在有变化时推送面板快照；客户端不跑化学。
 
-## 4.9 性能（实测 1.34.0）
+## 4.9 连续流程设备（P3.4）
+
+5 个连续设备与容器/泵/管道共用同一套六面 TUBE 端口和网络发现，区别是物料以 **mol/s 流股**在设备间
+输运，而不是批次容器内容；物理模型在 `core/unitop`，世界侧只保存 Holdup/参数/面板。
+
+| 方块 | 容量 | 端口约定 | 面板参数 | 物理 |
+| --- | ---: | --- | --- | --- |
+| `cstr_reactor` | 4000 mL | 每个连接面都是进料；其余面为溢流出口（出口=持留组成） | 目标温度、控制器上限、压力 | 理想 CSTR，ODE 速率回调，80 °C 等温控制 |
+| `flash_drum` | 2000 mL | `up` 面=气相出口，其余出口=液相；所有入口=进料 | 温度、压力 | Raoult/Antoine 等温闪蒸，单相报 `FLASH_SINGLE_PHASE` |
+| `heat_exchanger` | 1000 mL | 所有入口=工艺流，所有出口=工艺出口；冷却剂走壳程设置 | 冷却剂温度/流量、UA W/K | 逆流 LMTD，`H_out = H_in ± Q`，能量闭合 |
+| `process_tank` | 10000 mL | 六面 TUBE，按液位吸收/排出 | 设计流量 | 有限容量持留罐 |
+| `process_heater` | 1000 mL | 入口→出口 | 热负荷 W | 定热负荷，出口温度由焓服务反解 |
+
+- 端口按方块面命名（`north/south/up/...`）；`ProcessUnits` 把世界面映射到 core 端口并负责
+  流股合并/分配，CSTR 的反应速率来自 `WorldCstrReactionModel`（同一套反应注册表/门槛/ODE 内核）。
+- 打开面板：空手或配置手杖右键设备；`ProcessScreen`（300×176）参数行带当前值（`-`/`+` 即时刷新），
+  右栏显示 `metrics`/`diagnostics`，健康设备显示“无诊断信息”。
+- 破坏方块掉落带 `process` NBT 的自身，内容/参数随物品保留；重放/读档恢复 Holdup。
+- 与旧管网的关系：默认 **OBSERVE** 只求解/显示，旧 `ApparatusNetwork.flow()` 继续搬运批次容器；
+  `/chemical flowsheet commit true` 后由连续设备模型真正输运，旧 flow pass 暂停，避免同一物料被搬两次。
+  完整产线示例见 [11](11-p3-flowsheet.md)。
+
+## 4.10 流程命令与诊断
+
+```powershell
+/chemical flowsheet [info|devices|edges|report|diagnostics]   # 看向产线任一设备
+/chemical flowsheet compile                                   # 强制拓扑重编译
+/chemical flowsheet commit true|false                         # OBSERVE / commit 输运
+/chemical stream                                              # 边流股摘要（mol/s、g/s、T、P、组分数）
+```
+
+- `report` 打印 `SolveReport`：status/iterations/residual/耗时/failedDevices；`diagnostics` 打印
+  `NO_FLOW`、`FLASH_SINGLE_PHASE`、`TANK_OVERFLOW`、`PUMP_DRY_RUN` 等玩家可见诊断。
+- 参数变化（GUI 温度/压力/RPM/UA）会在下个固定步自动重解；拓扑变化（放/拆方块）重编译并保留 Holdup。
+- 设备所在区块卸载时整网络 `PAUSED_UNLOADED`（不强制加载），恢复后校验拓扑继续。
+
+## 4.11 性能（实测 1.34.0；P3.4 未重跑基准）
 
 | 场景 | 结果 |
 | --- | --- |
@@ -151,8 +188,9 @@ MANUAL 忽略信号；`effectiveSpeedRpm()` 同时驱动管道流量、泵↔容
 | 空闲容器 | 3.5 µs/tick |
 | RK4 | 0.58 µs/step，0.01 B/step |
 
-## 4.10 交叉阅读
+## 4.12 交叉阅读
 
 - 反应如何决定速率/温度/压力：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
+- 连续设备/PortGraph/产线：[11](11-p3-flowsheet.md)
 - 仪器操作流程与红石实验：[06](06-gameplay-and-instruments.md)
 - 如何新增器材/节点行为：[08](08-extending.md)

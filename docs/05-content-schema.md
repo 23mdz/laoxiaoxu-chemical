@@ -2,13 +2,14 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
+> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 5.1 目录布局
 
 ```
 src/main/resources/data/chemical/
   substances/*.json        物质（数组或 {"substances":[...]}）
+  properties/*.json        P3 tier-1 热力学（index.json + 每物种 Cp/Antoine/汽化焓/生成焓）
   reactions/*.json         反应（{"reactions":[...]}）
   acidity/ thermo/ safety/ azeotropes/ passivation/ indicators/ rules/
                            规则表；rules/ 内为 decomposition.json 与 solubility_rules.json
@@ -32,6 +33,9 @@ config/chemical/**       用户覆盖（物质/反应/规则/器材）与 conten
 | `molar_mass` | double | g/mol（可省略，由 `formula` 推算；无有效值时整条物质被记录并跳过） |
 | `melting_c` / `boiling_c` | double | °C |
 | `flags` | string[] | `toxic/flammable/corrosive/base/solvent/...` |
+| `functional_groups` | string[] | **P3 可选**：官能团标签（如 `hydroxyl/ester/aromatic/carboxyl`）；缺省为空，旧文件不变 |
+| `structure` | object | **P3 可选**：`atoms:[{element,formal_charge}]` + `bonds:[{first,second,order}]`；用于图/电荷校验，不进入每 tick 热路径 |
+| `properties` | object[] | **P3 可选**：`{name,value,unit,source,confidence,temperature_min_k,temperature_max_k,estimate}`；缺省条目仍加载 |
 
 示例：
 
@@ -40,6 +44,10 @@ config/chemical/**       用户覆盖（物质/反应/规则/器材）与 conten
  "state": "solid", "color": "#EDEDE6", "density": 1.33, "molar_mass": 140.19,
  "melting_c": 280, "boiling_c": 280, "flags": ["flammable"]}
 ```
+
+内置数据里 `functional_groups` 写在 14 种物质上，`structure`/`properties` 各 8 种（water、acetic_acid、
+ethanol、benzene、acetone、methane、ethyl_acetate、phenol）；旧物质文件不带这些字段也能完整加载，
+未知物质仍走 `getOrFallback`。`chemistry.DataSpeciesCatalog` 把它们映射成 P3 `SpeciesDescriptor`。
 
 ## 5.3 反应（reaction）
 
@@ -180,11 +188,37 @@ python tools/audit_data.py
 ```
 
 检查：JSON 可解析、id 唯一、原子守恒（`BALANCE_WHITELIST` 例外）、引用存在、op 合法；
-P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失活参数在安全范围。
+P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失活参数在安全范围。P3 起同时检查
+物质的可选 `functional_groups/structure/properties`（结构原子/键引用有效、property 数值有限/范围合法）
+以及反应的**质量-元素-电荷守恒**（与 `core/species/impl/ConservationValidator` 同一容差 2%）。
 当前结果：**182 substances / 123 reactions / 0 problems / 0 warnings**。
 
-## 5.10 交叉阅读
+## 5.10 P3 热力学数据（properties，schema 1）与守恒门
+
+`data/chemical/properties/` 是 P3 tier-1 热力学数据集（`index.json` 声明 schema/单位/文件列表）。
+P3.1 把物质内容 schema 扩到 v2（新增可选 `functional_groups/structure/properties`），而 properties
+数据文件自身的 `schema: 1` 是**数据集版本**，两者独立演进。
+
+| 字段 | 说明 |
+| --- | --- |
+| `schema` / `dataset` | 数据集版本与名称（当前 1 / `tier1_thermo_properties`） |
+| `properties.liquid_heat_capacity` | `form: constant` + `a`，或 `form: table` + 分段点；单位 `J/(mol*K)` |
+| `properties.antoine` | `form: log10(P_bar) = A - B/(C + T_K)` + A/B/C |
+| `properties.vaporization` | `form: linear_between_anchors` + `anchors:[{temperature_k, delta_h_vap_j_per_mol}]` |
+| `properties.formation_enthalpy` | `phase` + `reference_temperature_k` + `delta_h_f_j_per_mol` |
+
+每一项都必须带 `unit`、`source`、`confidence`（0..1）、`estimate`，可选 `valid_min_k/valid_max_k`、
+`uncertainty`。模型在有效区间外或缺少数据时返回 `Optional.empty`/抛 `MissingThermoDataException`，
+**不静默 clamp、不外推**；当前覆盖 water/ethanol/ethyl_acetate/benzene/toluene 5 个物种。
+
+**守恒门**：`core/species/impl/ConservationValidator` 对反应两侧做总质量、逐元素、形式电荷三项校验
+（默认相对容差 2%），数据加载路径（`ReactionRegistry`）拒绝违反的条目并写 `Rejecting reaction …`；
+`audit_data.py` 用同一容差复算，`BALANCE_WHITELIST` 只保留历史已核对的例外。`op!="none"` 单元操作与
+`evaporate_water`/`dry_contents` 两条纯消耗 pseudo 反应不参与化学计量守恒门。
+
+## 5.11 交叉阅读
 
 - 字段如何进入引擎：[03](03-simulation-kernel.md)
+- P3 契约/热力学/流程：[11](11-p3-flowsheet.md)
 - 如何新增内容与标定 ODE：[08](08-extending.md)
 - 红石/控压等仪器操作：[06](06-gameplay-and-instruments.md)

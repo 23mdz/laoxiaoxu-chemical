@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[07 测试与性能](07-testing-and-performance.md) · 下一章：[09 版本与路线](09-changelog-and-roadmap.md)
 
-> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
+> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 8.1 加物质
 
@@ -16,6 +16,8 @@
 
 **P2 起没有 legacy 路径**：`op` 缺省/`"none"` 的反应必须写 `kinetics.solver = "ode"`，
 否则注册表拒绝该条目（日志 `Rejecting reaction …: op=none requires kinetics.solver=ode`）。
+P3.4 的连续 CSTR 直接复用同一份反应 JSON 与 ODE 速率内核（`WorldCstrReactionModel`），
+因此新反应不需要为连续设备再写一份数据；CSTR 只额外要求 `REACTOR`/`MIXES` 与温度/催化剂门槛（[11 §11.6](11-p3-flowsheet.md)）。
 最小 ODE 样板：
 
 ```json
@@ -130,6 +132,9 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 | `sim.*` 内核（`OdeSolver`、`Rk4Solver`） | 实验（1.28+，接口可能扩展） |
 | `sim.ImplicitEulerSolver` | 实验（1.34 预研，非默认；`-Dchemical.solver=implicit` 入口预留） |
 | `NetworkNodeBehavior`、`ReactionOperation` | 稳定（1.21+） |
+| `core.species` / `core.thermo` / `core.stream` / `core.flowsheet` 契约 | **稳定（P3 冻结）**：`SpeciesCatalog`、`ThermoApi.*`、`MaterialStream/Inventory`、`PortSpec/FlowDevice/SolveReport` |
+| `core.unitop.impl.*` 设备与 `CstrReactionModel` | 实验（1.35 P3.4）：可新增设备/参数，接口扩展会标注 |
+| `apparatus.flowsheet.*`（`FlowsheetScheduler`/`WorldFlowDevice`/`ProcessUnits`） | 实验（1.35 P3.4，MC 适配层可随方块模型演进） |
 | `compat.jei.*`、`compat.CreateCompat` | 实验 |
 
 已发布 API 删除前需标注 `@Deprecated` 并保留至少一个大版本。1.34.0 删除的旧 API：
@@ -139,6 +144,32 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 
 - 纯数据：`audit_data.py`（0 problems / 0 warnings）+ 游戏 `/chemical dump ...`；新增 `op:none` 反应必须 `solver:"ode"`。
 - ODE 参数：JUnit 固定/变温曲线 + 质量/能量守恒；催化剂参数补失活半衰期断言；气相反应补压力平衡断言（参考 `KernelPhysicsTest`）。
+- P3 数据：物质可选 `functional_groups/structure/properties` 必须通过 catalog/守恒校验；热力学数据只能写在有效区间内，
+  缺数据要返回失败而不是 clamp（`core/thermo` 测试）。
+- 新单元操作/设备：在 `core/unitop/impl` 实现 `FlowDevice` 并补纯 Java JUnit（守恒/失败诊断）；MC 侧在
+  `ProcessUnits`/`ContinuousProcessBlockEntity.Kind` 注册，补 `ContinuousUnitSelfTest` 的 ServerLevel 用例。
 - 新器材/行为：自测（无头）暴露最小用例在 `com.chemical.debug`；新控制/红石逻辑参考 `RedstoneControlTest`。
+- 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
-- 发布前：`./gradlew test`（38 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`（655 checks + 29 walkthroughs）全绿。
+- 发布前：`./gradlew test`（241 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
+  （822 checks + 29 walkthroughs）全绿；产线改动再加 GUI/专用服务器验收记录。
+
+## 8.10 P3 流程扩展（unitop / 设备 / 产线）
+
+P3 的 core 是**冻结契约**，扩展点有意留了三层：
+
+1. **纯 Java 设备**（`src/main/java/com/chemical/core/unitop/impl`）：
+   - 继承 `AbstractFlowDevice` 或直接实现 `FlowDevice`，端口用 `PortSpec`（`LIQUID/GAS/SOLID/ENERGY`，
+     `IN/OUT`，容量/阀位）；`evaluate(DeviceContext)` 读进料流/写出口流/更新 `Inventory`。
+   - 失败用 `UnitOpException`（带 `UnitOpDiagnostics` 代码）或 `DeviceException`，不要抛未声明异常；
+     数值问题返回诊断，不静默 clamp。
+   - 有热/能量需求的设备应注入 `ThermoApi.EnthalpyService`/`EnergyBalanceModel`，不要自己写 Cp 表。
+2. **反应耦合**：CSTR 通过 `CstrReactionModel.react(T, inventory, dt)` 注入速率（mol/s）；
+   新连续反应器可复用 `WorldCstrReactionModel` 的注册表/门槛/ODE 缓存逻辑，或实现同一回调。
+   不要在 unitop 里复制反应匹配/Arrhenius；`OdeReactionAdapter.ratesMolPerSecond` 是唯一速率入口。
+3. **世界设备**：新方块用 `ContinuousProcessBlockEntity.Kind` + `ProcessUnits.create` 映射到 core 设备；
+   端口按方块面命名，`FlowsheetCompiler`/`PortGraphBuilder` 自动编译。参数通过
+   `ContinuousProcessBlockEntity` 的 settings/`ProcessMenu` 暴露，面板值走 update tag，持久化只写 settings/holdup。
+4. **测试要求**：新增设备至少覆盖守恒/能量、失败诊断、`ServerLevel` 编译/求解、保存重进；
+   新产线补四指标（单程/总流程转化率、收率、选择性、纯度）与回收开/关对照，并把读数写进文档，
+   不放宽断言糊弄。环境限制（专用服务器/双客户端/GUI）要如实标注“未验证”。

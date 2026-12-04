@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[02 架构](02-architecture.md) · 下一章：[04 装置与管网](04-apparatus-network.md)
 
-> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
+> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 3.1 目标与硬约束
 
@@ -212,10 +212,55 @@ progress/elapsed/cooldown）在加载时被忽略并重置（`LegacyRemovalTest`
 | `KernelPerformanceTest` | 1 | 10,000 步时间与分配断言 |
 | `KernelPhysicsTest` | 14 | 催化剂失活/速率线性、压力平衡、气相活度与 K_a、刚性质量守恒、可逆产物侧、pseudo 空产物、旧字段解析 |
 | `ImplicitSolverTest` | 6 | BDF1 刚性/大步长/解析对比/强放热 |
+| `SubstanceIngredientTest`（P3.4） | 6 | `protective_coating` 配方谓词：物质/质量/多条目/JSON 往返/非法拒绝 |
+| `ContinuousRatesApiTest`（P3.4） | 2 | `ratesMolPerSecond` 不改变容器；CSTR 耦合从五物种状态生成酯 |
+| `UnitsTest` | 3 | 单位换算与有限值/开尔文校验 |
+| `core.species`（4 类） | 29 | catalog/未知 id、异构体与官能团、property range/confidence、旧 JSON 兼容、守恒正反例 |
+| `core.thermo`（6 类） | 56 | Antoine 有效区间、Cp 表/常数、焓积分/潜热、能量守恒、Raoult 泡露点/闪蒸、缺数据失败 |
+| `core.stream`（4 类） | 19 | 流股/持留非负、T/P 校验、clear、稀疏增长 |
+| `core.flowsheet`（5 类） | 32 | 拓扑校验、顺序求解、Wegstein 单环、多环 Newton、设备失败报告、参数变化 |
+| `core.unitop`（10 类） | 56 | 混合/分流守恒、Tank 容量、泵空转、加热器/换热器能量、CSTR 解析对比、闪蒸物料衡算/单相失败 |
 
-运行：`./gradlew test`（**38 项全过**；RK4 实测 0.58 µs/step、0.01 B/step）。
+运行：`./gradlew test`（**241 项全过**；RK4 实测 0.58 µs/step、0.01 B/step）。P3 新增 203 项
+（`core` 下 195 + `SubstanceIngredientTest` 6 + `ContinuousRatesApiTest` 2），不加载 Minecraft；
+原有 38 项；游戏内适配由 §3.15 的 flowsheet 自测覆盖。
 
-## 3.14 已知限制
+## 3.14 P3 分层架构与单位契约
+
+P3 在批次 ODE 内核之外增加了一条**纯 Java 流程仿真层**，两者共用物质/反应数据，但状态对象不同：
+
+| 层 | 入口 | 状态 | 用途 |
+| --- | --- | --- | --- |
+| 批次 ODE | `sim.ChemSolver` / `reaction.OdeReactionAdapter` | `double[] moles`（mol）、K、L；每 0.5 s 积分 | 容器内的连续反应/温度 |
+| 流程 | `core.stream.MaterialStream`（mol/s） + `core.stream.Inventory`（mol） | 设备持留与边流股 | 多设备连续产线（CSTR/闪蒸/换热） |
+| 单元操作 | `core.unitop.*`（8 个 `FlowDevice`） | 各自持留 + 进/出流股 | 混合/分流/储罐/泵/加热/换热/CSTR/闪蒸 |
+| 求解器 | `core.flowsheet.SequentialSolver` | 编译图 + `SolveReport` | 拓扑序/回收环/多环 |
+
+**单位契约**（`com.chemical.core.Units`）：物质量 mol、摩尔流率 mol/s、质量 kg、温度 K、压力 Pa、
+体积 m³、能量 J、功率 W、摩尔焓 J/mol；固定步 10 game tick = 0.5 s。GUI/存档边界转成游戏单位
+（g/mL/°C/kPa）。`Units.requireFinite/requireKelvin` 拒绝 NaN/Inf 与非正温度，core 不把非有限值
+写回世界。完整表与分层图见 [11 §11.1–§11.2](11-p3-flowsheet.md)。
+
+**热力学**：`core.thermo` 提供 tier-1 理想模型（Cp 表、Antoine 蒸气压、`H=H_ref+∫Cp dT`、
+`dU/dt` 能量平衡、Raoult 泡/露点/等温闪蒸）。数据只在声明有效区间内使用，缺数据/超范围返回
+`Optional.empty` 或抛明确异常，不静默 clamp；反应热已包含在物种生成焓中，设备不重复添加。
+热力学数据文件为 `data/chemical/properties/*.json`（water/ethanol/ethyl_acetate/benzene/toluene）。
+
+## 3.15 P3 flowsheet 求解器
+
+- **固定步**：`FlowsheetScheduler` 每 10 game tick（0.5 s）求解一次；模拟时间只随完成的 tick 前进，
+  每 server tick 最多 4 个补算步，超出丢弃并记诊断，因此结果与服务器帧率无关。
+- **PortGraph**：`PortGraphBuilder` 验证端口存在、`OUT→IN` 方向、类型兼容、重复边、同端口多连接策略、
+  自环开关；失败返回 `INVALID_TOPOLOGY` + 逐条 `Diagnostic`，不抛异常。
+- **求解**：无环图按拓扑序一次 evaluate；单回收环用 `RecycleSolver` 的 Wegstein（默认 100 次、
+  1e-10、阻尼 0.5、`q∈[−5,0.99]`）；多环用有限差分 Jacobian + 高斯消元的阻尼 Newton。
+  `SolveReport` 状态：`CONVERGED / MAX_ITERATIONS / DEVICE_FAILED / INVALID_TOPOLOGY / PAUSED_UNLOADED`；
+  公共 API 不抛未捕获异常。
+- **未加载/commit**：任一必需设备所在区块未加载时整网络 `PAUSED_UNLOADED`，保留 Holdup、不强制加载；
+  默认 OBSERVE 只求解/报告，`/chemical flowsheet commit true` 才真正输运并暂停旧管网 flow pass。
+- 设备端口、CSTR ODE 速率注入与产线读数见 [11 §11.4–§11.7](11-p3-flowsheet.md)。
+
+## 3.16 已知限制
 
 - 默认仍是显式 RK4 + 自适应；极端刚性网络会频繁触发 `MIN_H`，隐式 BDF1 只完成预研与 JUnit（§3.11）。
 - 体积固定，不做压力-体积功；多相平衡、活度系数、蒸汽压未建模（气相只用分压活度）。
@@ -223,3 +268,6 @@ progress/elapsed/cooldown）在加载时被忽略并重置（`LegacyRemovalTest`
 - `min_purity`/`max_purity` 是**匹配门槛**（assayer 判据），不进入速率律；速率由 `orders` 浓度/活度表达。
 - ODE 反应激活时，方块侧 `ThermalModel` 与冷却夹套的直接换热让位给内核（加热功率由机器目标温度换算成比例功率），保证能量只应用一次。
 - `OdeReactionAdapter` 按（物种集合+反应集合+数据版本）缓存编译后的内核；`/chemical reload` 清空缓存。
+- P3 流程层是 tier-1 理想热力学：无活度系数/共沸精馏，只有单级等温闪蒸；连续 CSTR 不评估 pH 窗口、
+  不应用输入纯度门槛（mol 基流股无纯度），详见 [11 §11.10](11-p3-flowsheet.md)。
+- P3.4 的 92.76 wt% 纯度来自两级闪蒸自动化自检；GUI 验收世界仍是单级闪蒸（86.19 wt%），两者不能混写。
