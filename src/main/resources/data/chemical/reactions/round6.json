@@ -9,7 +9,7 @@
         "REACTOR",
         "MIXES"
       ],
-      "min_temperature": 60,
+      "min_temperature": 0,
       "max_temperature": 300,
       "duration_ticks": 200
     },

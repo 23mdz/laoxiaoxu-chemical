@@ -19,13 +19,25 @@ public record BoundaryConditions(
         double coolantDensityKgPerL,
         double coolantHeatCapacityJPerKgK,
         double heatExchangerMaxW,
-        Map<String, Double> injectionMolPerS
+        Map<String, Double> injectionMolPerS,
+        double pressureBoostKpa
 )
 {
+    /** Legacy shape: no external pressure boost. */
+    public BoundaryConditions(double heaterPowerW, double ambientTemperatureK, double heatLossWPerK,
+                              double coolantInletTemperatureK, double coolantFlowLPerS,
+                              double coolantDensityKgPerL, double coolantHeatCapacityJPerKgK,
+                              double heatExchangerMaxW, Map<String, Double> injectionMolPerS)
+    {
+        this(heaterPowerW, ambientTemperatureK, heatLossWPerK, coolantInletTemperatureK,
+                coolantFlowLPerS, coolantDensityKgPerL, coolantHeatCapacityJPerKgK,
+                heatExchangerMaxW, injectionMolPerS, 0.0);
+    }
+
     public static BoundaryConditions idle(double ambientTemperatureK)
     {
         return new BoundaryConditions(0, ambientTemperatureK, 0, ambientTemperatureK, 0,
-                1.0, 4180.0, 0.0, Map.of());
+                1.0, 4180.0, 0.0, Map.of(), 0.0);
     }
 
     public BoundaryConditions
@@ -50,6 +62,7 @@ public record BoundaryConditions(
         input.setCoolantDensityKgPerL(coolantDensityKgPerL);
         input.setCoolantHeatCapacityJPerKgK(coolantHeatCapacityJPerKgK);
         input.setHeatExchangerUAWPerK(heatExchangerMaxW);
+        input.setPressureBoostKpa(Math.max(0.0, pressureBoostKpa));
         for (var entry : injectionMolPerS.entrySet())
             if (network.contains(entry.getKey()))
                 input.setInjection(network.indexOf(entry.getKey()), entry.getValue());
@@ -82,6 +95,7 @@ public record BoundaryConditions(
         private double coolantDensityKgPerL = 1.0;
         private double coolantHeatCapacityJPerKgK = 4180.0;
         private double heatExchangerMaxW;
+        private double pressureBoostKpa;
         private final Map<String, Double> injection = new LinkedHashMap<>();
 
         public Builder heaterPowerW(double value) { heaterPowerW = value; return this; }
@@ -92,6 +106,8 @@ public record BoundaryConditions(
         public Builder coolantDensityKgPerL(double value) { coolantDensityKgPerL = value; return this; }
         public Builder coolantHeatCapacityJPerKgK(double value) { coolantHeatCapacityJPerKgK = value; return this; }
         public Builder heatExchangerMaxW(double value) { heatExchangerMaxW = value; return this; }
+        /** Extra pressure on top of the gas pressure itself, kPa (compressor / sealed vessel). */
+        public Builder pressureBoostKpa(double value) { pressureBoostKpa = value; return this; }
 
         /** Reagent injection rate (dropping funnel), mol/s. */
         public Builder inject(String speciesId, double molPerSecond)
@@ -104,7 +120,7 @@ public record BoundaryConditions(
         {
             return new BoundaryConditions(heaterPowerW, ambientTemperatureK, heatLossWPerK,
                     coolantInletTemperatureK, coolantFlowLPerS, coolantDensityKgPerL,
-                    coolantHeatCapacityJPerKgK, heatExchangerMaxW, injection);
+                    coolantHeatCapacityJPerKgK, heatExchangerMaxW, injection, pressureBoostKpa);
         }
     }
 }

@@ -28,7 +28,6 @@ public final class ReferenceValidator
             checkAmounts(problems, reaction.id(), "input", reaction.inputs());
             checkAmounts(problems, reaction.id(), "catalyst", reaction.catalysts());
             checkAmounts(problems, reaction.id(), "output", reaction.outputs());
-            checkAmounts(problems, reaction.id(), "side_product", reaction.sideProducts());
         }
 
         for (var type : ApparatusRegistry.all())

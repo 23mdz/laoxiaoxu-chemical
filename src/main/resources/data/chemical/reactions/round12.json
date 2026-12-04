@@ -27,7 +27,14 @@
           "grams": 32.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.011982929,
+        "activation_energy_kj_per_mol": 80.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 200.0
     },
     {
       "id": "copper_sulfate_electrolysis",
@@ -65,7 +72,14 @@
           "grams": 196.2,
           "purity": 0.5
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.008559235,
+        "activation_energy_kj_per_mol": 80.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 200.0
     },
     {
       "id": "molten_salt_electrolysis",
@@ -95,7 +109,14 @@
           "grams": 71.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.007489331,
+        "activation_energy_kj_per_mol": 80.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 200.0
     },
     {
       "id": "brine_electrolysis",
@@ -133,7 +154,14 @@
           "grams": 71.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.008559235,
+        "activation_energy_kj_per_mol": 80.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 200.0
     }
   ]
 }

@@ -18,9 +18,11 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Placeable laboratory vessel. The SIZE property (1..5) follows the capacity
@@ -40,15 +42,20 @@ public class VesselBlock extends BaseEntityBlock
     // ------------------------------------------------------------ blockstate ----
 
     @Override
+    public boolean hasAnalogOutputSignal(BlockState state)
+    {
+        // without this the game never asks a vessel for its thermometer signal
+        return true;
+    }
+
+    @Override
     public int getAnalogOutputSignal(BlockState state, net.minecraft.world.level.Level level,
                                      BlockPos pos)
     {
-        if (!(level.getBlockEntity(pos) instanceof com.chemical.blockentity.VesselBlockEntity vessel))
-            return 0;
-        if (!vessel.getAttachments().contains("thermometer")) return 0;
-        double temperature = vessel.getContainer().getTemperature();
-        double fraction = Math.max(0.0, Math.min(1.0, (temperature - 20.0) / 380.0));
-        return (int) Math.round(fraction * 15.0);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel)) return 0;
+        // the block entity owns the thermometer configuration (LINEAR / SWITCH
+        // with setpoint, hysteresis and latch), so the comparator must ask it
+        return vessel.thermometerOutput();
     }
 
     @Override
@@ -80,7 +87,7 @@ public class VesselBlock extends BaseEntityBlock
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving)
     {
-        if (!level.isClientSide && !state.is(newState.getBlock())
+        if (!level.isClientSide && !moving && !state.is(newState.getBlock())
                 && level.getBlockEntity(pos) instanceof VesselBlockEntity vessel)
         {
             for (String attachment : vessel.getAttachments())
@@ -127,6 +134,26 @@ public class VesselBlock extends BaseEntityBlock
         if (level.getBlockEntity(pos) instanceof VesselBlockEntity be)
             be.saveToItem(stack);
         return stack;
+    }
+
+    /**
+     * Drops the vessel item together with its contents. There are no loot
+     * tables (runtime apparatus have no static id), so the block entity data is
+     * copied into the dropped stack directly; mounted equipment is dropped
+     * separately by {@link #onRemove}.
+     */
+    @Override
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params)
+    {
+        VesselBlockEntity vessel = BlockDrops.blockEntity(params, VesselBlockEntity.class);
+        if (vessel == null) return BlockDrops.self(state);
+        ItemStack drop = new ItemStack(asItem());
+        if (drop.getItem() instanceof com.chemical.item.GenericApparatusItem
+                && !vessel.getApparatusId().isEmpty())
+            drop = com.chemical.item.GenericApparatusItem.createStack(
+                    vessel.getApparatusId(), vessel.getContainer().getCapacity());
+        vessel.saveToItem(drop);
+        return List.of(drop);
     }
 
     // --------------------------------------------------------- interaction ----

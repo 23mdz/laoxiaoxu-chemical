@@ -15,7 +15,8 @@ import net.minecraft.world.phys.HitResult;
 /**
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
  * dump substance/reaction (full data-driven definitions), debug reactor
- * (rich vessel state) and reload (hot-reload the data tables).
+ * (rich vessel state), network (pump/jacket diagnostics), pour (amount chooser),
+ * panel (reactor status screen) and reload (hot-reload the data tables).
  */
 public final class ChemicalCommands
 {
@@ -25,7 +26,9 @@ public final class ChemicalCommands
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher)
     {
-        dispatcher.register(Commands.literal("chemical")
+        // the whole tree is server/diagnostic tooling: a normal player could
+        // otherwise spawn apparatus or inspect every vessel with it
+        var chemical = Commands.literal("chemical").requires(src -> src.hasPermission(2))
                 .then(Commands.literal("inspect").executes(ctx -> inspect(ctx.getSource())))
                 .then(Commands.literal("dump")
                         .then(Commands.literal("substance")
@@ -38,19 +41,41 @@ public final class ChemicalCommands
                                                 StringArgumentType.getString(ctx, "id"))))))
                 .then(Commands.literal("audit")
                         .then(Commands.literal("content").executes(ctx -> auditContent(ctx.getSource()))))
-                .then(Commands.literal("give")
+                .then(Commands.literal("give").requires(src -> src.hasPermission(2))
                         .then(Commands.literal("apparatus")
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> giveApparatus(ctx.getSource(),
-                                                StringArgumentType.getString(ctx, "id"))))))
+                                                StringArgumentType.getString(ctx, "id")))))
+                        .then(Commands.literal("substance")
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .executes(ctx -> giveSubstance(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"), 100.0, 1.0))
+                                        .then(Commands.argument("grams",
+                                                        com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0.0, 100000.0))
+                                                .executes(ctx -> giveSubstance(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id"),
+                                                        com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "grams"), 1.0))
+                                                .then(Commands.argument("purity",
+                                                                com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0.0, 1.0))
+                                                        .executes(ctx -> giveSubstance(ctx.getSource(),
+                                                                StringArgumentType.getString(ctx, "id"),
+                                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "grams"),
+                                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "purity"))))))))
                 .then(Commands.literal("vessel")
                         .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
                         .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource()))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
-                        .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource()))))
+                        .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource())))
+                        .then(Commands.literal("pour").executes(ctx -> debugPour(ctx.getSource())))
+                        .then(Commands.literal("panel").executes(ctx -> debugPanel(ctx.getSource()))))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
-                        .executes(ctx -> reload(ctx.getSource()))));
+                        .executes(ctx -> reload(ctx.getSource())));
+        dispatcher.register(chemical);
+        // the documentation and the old play loop use /chemistry: keep both
+        // spellings pointing at the same command tree
+        dispatcher.register(Commands.literal("chemistry")
+                .redirect(dispatcher.getRoot().getChild("chemical")));
     }
 
     private static int inspect(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException
@@ -119,7 +144,6 @@ public final class ChemicalCommands
                         + " C, heat=" + reaction.requiresHeat() + " stir=" + reaction.requiresStir()
                         + " sealed=" + reaction.requiresSealed()
                         + " duration=" + reaction.durationTicks()
-                        + " exotherm=" + reaction.exotherm()
                         + " enthalpy=" + reaction.enthalpyKj()
                         + " kinetics=" + (reaction.kinetics() == null ? "none" : reaction.kinetics())), false);
         return 1;
@@ -184,6 +208,51 @@ public final class ChemicalCommands
         }
         player.getInventory().add(stack);
         source.sendSuccess(() -> Component.literal("gave " + id), false);
+        return 1;
+    }
+
+    /**
+     * Fills the held chemical container (or hands out a fresh reagent bottle)
+     * with a substance and an assay. This is the in-game way to obtain the
+     * reagents every experiment starts from: the content is data driven, so
+     * there is no crafting recipe for 182 substances.
+     */
+    private static int giveSubstance(CommandSourceStack source, String id, double grams, double purity)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        ServerPlayer player = source.getPlayerOrException();
+        if (com.chemical.chemistry.SubstanceManager.get(id).isEmpty())
+        {
+            source.sendFailure(Component.literal("unknown substance: " + id));
+            return 0;
+        }
+        double amount = grams <= 0 ? 100.0 : grams;
+        double assay = Math.max(0.0, Math.min(1.0, purity));
+        net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+        var container = held.getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
+        boolean intoHand = container != null && container.getCapacity() > 0;
+        net.minecraft.world.item.ItemStack targetStack = held;
+        if (!intoHand)
+        {
+            targetStack = com.chemical.ChemicalRegistries.apparatusStack("reagent_bottle", 500);
+            container = targetStack.getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
+            if (container == null)
+            {
+                source.sendFailure(Component.literal("cannot create a container for " + id));
+                return 0;
+            }
+        }
+        double leftover = container.insert(id, amount);
+        double added = amount - leftover;
+        if (added > 1e-9) container.setPurity(id, assay);
+        if (!intoHand && !player.getInventory().add(targetStack)) player.drop(targetStack, false);
+        player.containerMenu.broadcastChanges();
+        String text = String.format("gave %.1f g %s at %.0f %%", added, id, assay * 100.0);
+        if (leftover > 1e-6)
+            source.sendFailure(Component.literal(text + " (" + String.format("%.1f", leftover)
+                    + " g did not fit, " + container.getFreeVolume() + " mL free)"));
+        else
+            source.sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
 
@@ -267,6 +336,63 @@ public final class ChemicalCommands
         if (hit instanceof BlockHitResult bhr)
             return player.level().getBlockEntity(bhr.getBlockPos()) instanceof VesselBlockEntity vessel ? vessel : null;
         return null;
+    }
+
+    /**
+     * Opens the pour-amount chooser for the looked-at vessel and whichever hand
+     * holds a filled chemical container. Debug/verification aid for the screen.
+     */
+    private static int debugPour(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        ServerPlayer player = source.getPlayerOrException();
+        HitResult hit = player.pick(8.0, 0.0f, false);
+        if (!(hit instanceof BlockHitResult bhr)
+                || !(player.level().getBlockEntity(bhr.getBlockPos()) instanceof VesselBlockEntity))
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values())
+        {
+            if (com.chemical.interaction.VesselInteractions.openPourChooser(player,
+                    bhr.getBlockPos(), hand))
+            {
+                source.sendSuccess(() -> Component.literal(
+                        "pour chooser opened (" + hand.name().toLowerCase() + ")"), false);
+                return 1;
+            }
+        }
+        source.sendFailure(Component.literal("hold a filled chemical container in a hand"));
+        return 0;
+    }
+
+    /**
+     * Opens the reactor status panel for the looked-at vessel, exactly as an
+     * empty-hand right-click does ({@code VesselInteractions.openStatus}), so
+     * the client screen can be exercised from a command. The extra buffer body
+     * must stay identical to {@code ReactorMenu.fromBuffer}: one block position.
+     */
+    private static int debugPanel(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        ServerPlayer player = source.getPlayerOrException();
+        HitResult hit = player.pick(8.0, 0.0f, false);
+        if (!(hit instanceof BlockHitResult bhr)
+                || !(player.level().getBlockEntity(bhr.getBlockPos()) instanceof VesselBlockEntity))
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        var pos = bhr.getBlockPos();
+        net.minecraftforge.network.NetworkHooks.openScreen(player,
+                new net.minecraft.world.SimpleMenuProvider(
+                        (id, inv, p) -> new com.chemical.menu.ReactorMenu(id, inv, pos),
+                        Component.translatable("chemical.reactor.title")),
+                buf -> buf.writeBlockPos(pos));
+        source.sendSuccess(() -> Component.literal(
+                "reactor panel opened at " + pos.toShortString()), false);
+        return 1;
     }
 
     private static void vesselLines(CommandSourceStack source, VesselBlockEntity vessel)

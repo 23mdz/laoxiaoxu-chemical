@@ -1,9 +1,9 @@
 package com.chemical.blockentity;
 
 import com.chemical.ChemicalRegistries;
-import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkNode;
 import com.chemical.apparatus.network.NetworkPort;
+import com.chemical.apparatus.network.NodeKind;
 import com.chemical.apparatus.PortType;
 import com.chemical.apparatus.SealState;
 import com.chemical.block.PipeBlock;
@@ -44,6 +44,18 @@ public class PipeBlockEntity extends BlockEntity implements NetworkNode
         return buffer;
     }
 
+    /** Buffer NBT for the dropped pipe item. */
+    public CompoundTag saveBuffer()
+    {
+        return buffer.serializeNBT();
+    }
+
+    /** Restores a buffer that was carried by the dropped pipe item. */
+    public void loadFromItem(CompoundTag tag)
+    {
+        if (tag != null) buffer.deserializeNBT(tag);
+    }
+
     @Override
     public IChemicalContainer flowContainer()
     {
@@ -65,7 +77,13 @@ public class PipeBlockEntity extends BlockEntity implements NetworkNode
     @Override
     public String getNodeKind()
     {
-        return "pipe";
+        return NodeKind.PIPE.label();
+    }
+
+    @Override
+    public NodeKind kind()
+    {
+        return NodeKind.PIPE;
     }
 
     @Override
@@ -80,12 +98,6 @@ public class PipeBlockEntity extends BlockEntity implements NetworkNode
             ports.add(NetworkPort.of(dir, PortType.TUBE, SealState.OPEN, connects));
         }
         return ports;
-    }
-
-    @Override
-    public void onNetworkTick(ApparatusNetwork network)
-    {
-        // fluid movement is handled by the network flow pass (ApparatusNetwork.tick)
     }
 
     @Override

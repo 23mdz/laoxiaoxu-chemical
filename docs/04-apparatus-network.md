@@ -2,15 +2,16 @@
 
 [文档库首页](README.md) · 上一章：[03 仿真内核](03-simulation-kernel.md) · 下一章：[05 数据格式](05-content-schema.md)
 
-> 适用版本：`chemical-1.30.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-11-28
+> 适用版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-04
 
 ## 4.1 容器模型
 
 `IChemicalContainer`（`SimpleChemicalContainer`）：
 
 - 内容：`Map<String, Double>` 克数 + 每种纯度；`capacity` mL；`temperature` °C；`sealed`；`pressureBoostKpa`；`dissolved` 集合。
+- 纯度/溶解态/压缩压力**参与序列化并在 `deserializeNBT` 中恢复**（旧版本会丢，导致读档后试剂变 100 %）；`insert` 的混合纯度按质量加权，`ContainerTransfer` 倒液时把源纯度带到目标。
 - 体积：固体/液体按密度，气体按 `24465 mL/mol @25°C`。
-- 密封：`sealed && !sealLeaking`；`sealLeaking` 是瞬态（附件不匹配/缺件），不写 NBT。
+- 密封：`sealed && !sealLeaking`；`sealLeaking` 是瞬态（附件不匹配/缺件），不写 NBT；卸下附件时按剩余密封件重算，多口瓶不会因拆一个塞子而全开。
 - 插入/取出保持质量；塞不下的部分返回源（由调用方回填）。
 
 ## 4.2 器材类型（`ApparatusType`）
@@ -27,62 +28,131 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 
 | BE | 角色 |
 | --- | --- |
-| `VesselBlockEntity` | 容器；跑反应引擎；附件/密封/温度；漏斗储液；同步快照 |
+| `VesselBlockEntity` | 容器；跑 ODE 反应引擎；附件/密封/温度；漏斗储液；滴加速率（MANUAL/REDSTONE）；温度计输出（LINEAR/SWITCH + 设定值/回差）；同步快照（含反应进度，客户端可读） |
 | `PipeBlockEntity` | 管道节点；250 mL 缓冲；六面 TUBE 端口 |
-| `PumpBlockEntity` | 泵；储罐；RPM 决定流量预算；可作网络节点 |
-| `CoolingJacketBlockEntity` | 冷却夹套；500 mL 冷却液；与相邻容器换热；进液/回水 |
-| `MachineSettingsBlockEntity` | 加热套/搅拌器设置：目标温度、RPM、功率；配置手杖打开 GUI |
+| `PumpBlockEntity` | 泵；2 L 储罐（自动补水到 1 L，留水桶空间）；控制模式 MANUAL/REDSTONE_ANALOG/REDSTONE_SWITCH；有效 RPM 决定流量预算；可作网络节点 |
+| `CoolingJacketBlockEntity` | 冷却夹套；500 mL 冷却液；与相邻容器换热；可倒入/舀出冷却水；进液/回水；泵循环读泵的**有效** RPM |
+| `MachineSettingsBlockEntity` | 加热套/搅拌器设置：目标温度、RPM、功率、控制模式；配置手杖打开 GUI；读档时 clamp |
 
 ## 4.4 管网
 
-- **节点**：容器、泵、管道、夹套（`NetworkNode`）。**边**：两个节点端口互相连接且标准相容。
-- 发现：`TopologyScanner` 从脏位置 BFS；`NetworkScheduler` 只重建脏网络（≤64/网络 tick），活跃网络才 tick，空网络休眠。
+- **节点**：容器、泵、管道、夹套（`NetworkNode`，类型用 `NodeKind` 枚举分发）。**边**：两个节点端口互相连接且标准相容。
+- 发现：`TopologyScanner` 从脏位置 BFS（每个节点端口表只解析一次）；`NetworkScheduler` 只重建脏网络（≤64/网络 tick），并**合并重叠网络**（同一节点/边不会再被两个网络同时 tick）；节点存在性每 20 tick 巡检；超过 512 个网络时淘汰最旧的而不是清空。
 - 流量（`ApparatusNetwork.flow`，每条边每 tick 预算）：
   - 管↔管：液体按体积均衡；
-  - 管→容器：仅当容器液体更少（防回流）；
-  - 泵→管：`50 mL/tick × RPM/300`（上限 400）；
-  - 泵↔管/容器：泵 <40% 容量时吸液，否则推液（迟滞，避免同 tick 往返）；泵只接受水；
-  - 管/泵→夹套：只交换**水**，从相邻管/泵进水，夹套把**等量**冷却液从另一个相邻管/泵推出（through-flow）；反应容器不是冷却液来源/去向，无有效进出口时夹套只缓冲；
+  - 管→容器：管道有液体且容器有空间就注入（不再受“容器液体更少”限制，所以 1 L 烧杯能经管道装满）；
+  - 泵→管：`50 mL/tick × 有效RPM/300`（1200 RPM 时 200 mL/tick；红石 ANALOG 信号 8 时 640 RPM → 106.7 mL/tick）；
+  - 泵↔管/容器：泵低于其**工作体积的 40%**（工作体积 = 1 L 补水线，不是 2 L 总容量）时吸液，否则推液（迟滞，闭环单泵即可循环）；泵只接受水；
+  - 泵↔泵：按体积均衡（串联泵可接力）；
+  - 管/泵→夹套：只交换**水**。夹套先由相邻管/泵蓄到工作液位（≥100 mL 才外送），再从另一个相邻管/泵等量通过流；反应容器不是冷却液来源/去向；无有效进出口时夹套只缓冲；
   - 任意边：气体按质量均衡（夹套边除外）。
-- 所有传输走 `FluidTransport`，质量守恒；`PipeBlockEntity` 无流体时不活跃。
+- 泵+夹套自动循环：泵相邻夹套、`effectiveSpeedRpm() > 0` 且泵储罐有水（或能自吸相邻水源）时，夹套按
+  `flow = min(2 L/s, 有效RPM × 2 / 300)` 循环，**与 EXTRACT/INSERT 模式无关**；外部水箱经泵储罐补水即可。
+  红石 ANALOG 把泵调到 160 RPM 时夹套流量 1.067 L/s；300 RPM 及以上被 2.0 L/s 的管道上限饱和。
+- 所有传输走 `FluidTransport`（热路径复用 id 列表，零逐边分配），质量守恒；`PipeBlockEntity` 无流体时不活跃。
+- **设计说明**：泵的 EXTRACT/INSERT 模式决定它与**相邻容器**的直接抽取/送入（每 10 tick 一次），管道网络本身按液位迟滞循环；这样单个泵也能推动闭环冷却水。
+- 冷却夹套可以像容器一样用只装水的容器倒入/舀出冷却水（水桶对 500 mL 夹套会浪费，故不支持）。
 
 ## 4.5 连续节点（节流 10 tick）
 
-- `DistillationNode`：容器有冷凝管/分馏柱 + 相邻接收瓶或管道 → 每 10 tick 转移 ≤2 g；冷凝效率来自附件；无接收/无管道不运行。
+- `DistillationNode`：容器有冷凝管/分馏柱 + 相邻接收瓶或管道 → 每 10 tick 转移 ≤2 g；**冷凝效率按附件缩放**（空气 0.5 < Liebig/Allihn 0.95 < 蛇形 0.98）；未冷凝部分回到烧瓶而不是消失；接收瓶满时蒸馏物回到烧瓶。
 - `FilterNode`：有固体+液体且带过滤附件。
 - `SeparatorNode`：分液漏斗/萃取。
-- 这些节点通过 `NetworkNodeBehaviorRegistry` 分发；`op:distill/filter/extract` 保留为单机兼容模式。
+- 这些节点通过 `NetworkNodeBehaviorRegistry` 分发（行为列表在容器上缓存，附件变化才重建）；`op:distill/filter/extract` 保留为单机兼容模式。器材类型自身的 flags 现在也会映射为行为（例如 filter flask 的 FILTERS）。
 
 ## 4.6 仪器
 
 | 仪器 | 机制 |
 | --- | --- |
-| 加热套/搅拌器 | 目标温度 + RPM + **功率 0–2000 W**；功率进入 ODE `P_heater` |
-| 冷却夹套 | 六面 TUBE；**通过式**换热：只经相邻管道/泵进、另一相邻管道/泵出等量水；不与反应容器交换冷却液；冷却液不蒸发，热量随回水带走；进液流量/温度作为 ODE 冷却边界 |
-| 滴加漏斗 | `drop_funnel`/`pressure_equalizing_funnel` 附件；倒入储液（500 mL）；面板滑块 0–10 mL/tick → `injection[]` 源项（含显热） |
-| 温度计 | `thermometer` 附件；容器方块按温度输出 0–15 红石 |
-| 泵 | **只装水**的 1 L 储罐；放在任意水面旁自动补水 20 mL/tick；水桶/仅水容器可加放；任意面可进/出；状态屏可调转速与模式 |
+| 加热套/搅拌器 | 目标温度 + RPM + **功率 0–2000 W**；功率进入 ODE `P_heater`；读档会 clamp；控制模式 MANUAL/ANALOG/SWITCH（§4.7） |
+| 冷却夹套 | 六面 TUBE；先蓄冷却水到工作液位，再**通过式**换热：只经相邻管道/泵进、另一相邻管道/泵出等量水；不与反应容器交换冷却液；可用只装水的容器倒入/舀出；冷却到 99 °C 上限后不再吸热；进液流量/温度作为 ODE 冷却边界；泵循环使用泵的有效 RPM |
+| 滴加漏斗 | `drop_funnel`/`pressure_equalizing_funnel` 附件；倒入储液（500 mL）；速率 MANUAL 0–10 mL/tick 或 REDSTONE `信号/15 × max` → `injection[]` 源项（含显热，保留试剂纯度）；破坏容器时储液随物品保留，卸下漏斗时倒回漏斗物品 |
+| 温度计 | `thermometer` 附件；LINEAR：20–400 °C → 0–15；SWITCH：带设定值/回差/锁存的阈值开关（默认 65 °C、0.5 °C）；温度变化时推送比较器更新（§4.7） |
+| 阀门 | `valve` 附件；反应面板右上角切换开/关；关闭时该容器六面端口按 `SEALED` 处理（与容器密封等效），网络拓扑重建后不再进/出液；状态随方块 NBT 保存 |
+| 泵 | **只装水**的 2 L 储罐；放在任意水面旁自动吸水 20 mL/tick，**补到 1 L 即停**，因此水桶永远放得进去；水桶/仅水容器可加放；任意面可进/出；状态屏可调转速、EXTRACT/INSERT 与控制模式 |
+| 压缩机 | 开关密封容器上方的压力（+200 kPa）；上方没有密封容器时拒绝启动；比较器读到开启状态；压力参与气相平衡（[03 §3.10](03-simulation-kernel.md#310-压力耦合与-le-chatelierp2)） |
+| 实验手册 | `chemical:lab_manual`（纸 + 书合成）；右键打开 Ponder 式两章教学界面，带粒子全息预览（§6.13） |
 
-## 4.7 配置手杖与面板
+## 4.7 红石控制（P2）
 
-- 配置手杖右键：
-  - 机器 → `MachineSettingsScreen`（温度/RPM/功率滑杆）；
-  - 容器 → `ReactorScreen`（温度、dT/dt、主/副速率、mol 列表、漏斗滑杆、冷却水）；
-  - 夹套/泵 → `StatusScreen`（只读仪表盘）。
-- 命令 `/chemistry machine power`、`/chemistry vessel dose` 已删除；请用 GUI。
-- 同步：`getUpdateTag` 发送 `container + simMoles/simRates/simDTdt/simFunnel/simCoolant`；20 tick 签名节流；客户端不跑化学。
+所有红石输入在服务端每 tick 采样一次（`level.getBestNeighborSignal(pos)`），只在值变化时写 `setChanged`
+并推 `sendBlockUpdated`；信号本身是瞬态，不写进存档 NBT，但会进 `getUpdateTag` 供面板显示。
 
-## 4.8 性能（实测）
+### 机器（加热套/搅拌器）
+
+`MachineSettingsBlockEntity.ControlMode`：
+
+| 模式 | 行为 |
+| --- | --- |
+| `MANUAL` | 永远使用面板设定值（旧行为） |
+| `REDSTONE_ANALOG` | 设定值 × `信号/15`（功率、RPM、目标温度都按比例缩放；目标温度从 20 °C 起算） |
+| `REDSTONE_SWITCH` | `信号 > 0` 时用满设定值，无信号待机（不加热；容器平滑冷却而不是瞬间回到室温） |
+
+模式随方块 NBT 保存（`controlMode`），信号只随 update tag 同步。面板可切换模式并显示当前信号等级。
+
+### 泵
+
+`PumpBlockEntity` 复用同一 `ControlMode`：ANALOG 用 `设定RPM × 信号/15`，SWITCH 有信号时满设定 RPM，
+MANUAL 忽略信号；`effectiveSpeedRpm()` 同时驱动管道流量、泵↔容器传输和冷却夹套循环（§4.4）。
+例：设定 300 RPM、ANALOG 信号 8 → 160 RPM → 夹套 1.067 L/s；信号 15 → 300 RPM → 2.0 L/s 上限饱和。
+
+### 滴加漏斗
+
+`VesselBlockEntity.DoseControlMode`：
+
+- `MANUAL`：面板速率 0–10 mL/tick；
+- `REDSTONE`：`信号/15 × maxDose`（`maxDose` 由 C2S 包设置并 clamp），信号 0 停止滴加。
+
+有效剂量同时供反应宿主（ODE `injection` 源项）和滴加 tick 使用，所以红石控速会真实改变浓度/放热曲线。
+
+### 温度计开关
+
+`VesselBlockEntity.ThermoMode`：
+
+| 模式 | 输出 |
+| --- | --- |
+| `LINEAR` | `20–400 °C` 线性映射到 `0–15`（20 °C→0，400 °C→15） |
+| `SWITCH` | 阈值开关：`T ≥ setpoint + hysteresis/2` 输出 15，`T ≤ setpoint − hysteresis/2` 输出 0，回差带内保持锁存 |
+
+默认 setpoint 65 °C、hysteresis 0.5 °C；配置 clamp 到 0–400 °C / 0–50 °C。配置通过
+`ThermometerConfigC2S`（模式、setpoint、hysteresis）下发，服务端校验距离 ≤8 并 clamp/忽略 NaN。
+
+### 闭环控温示例
+
+把 5 L 烧瓶（3 L 水）放在 400 W 加热套上，装温度计并切到 SWITCH（65 °C / 0.5 °C），
+温度计旁放比较器、比较器输出接红石粉回到加热套（加热套设 `REDSTONE_SWITCH`、功率 400 W）：
+
+- 高于 65.25 °C → 比较器断电 → 加热停止 → 温度回落；
+- 低于 64.75 °C → 比较器上电 → 恢复 400 W；
+- 自测 3600 tick，最后 60 s 每 tick 都在 **64.96–65.25 °C**（最差偏差 0.252 °C，区间跨度 0.293 K 不是死值），
+  从 64.9 °C 起也能拉到 65.0 °C。
+
+机器/泵/温度计/滴加的模式与数值都可以被比较器/红石粉直接驱动，所以不需要命令就能搭自动控温、
+自动滴加或按温度启停冷却泵。
+
+## 4.8 配置手杖与面板
+
+- 配置手杖**直接右键**（先于方块交互执行）：
+  - 机器 → `MachineSettingsScreen`（温度/RPM/功率滑杆、控制模式、当前红石等级）；
+  - 容器 → `ReactorScreen`（温度、dT/dt、主/副速率、mol 列表、漏斗滑杆与模式、冷却水、温度计模式/设定值/回差）；
+  - 夹套/泵 → `StatusScreen`（夹套只读；泵有转速/模式控制和**水桶槽 + 玩家物品栏**）。
+- 命令 `/chemical machine power`、`/chemical vessel dose` 已删除；请用 GUI。
+- 同步：`getUpdateTag` 发送 `container + simMoles/simRates/simDTdt/simFunnel/simCoolant/reactionProgress`、
+  温度计/滴加配置与机器/泵的控制模式；20 tick 签名节流（容器 revision 比较，不再每次序列化整个容器）；
+  泵/夹套每 20 tick 在有变化时推送面板快照；客户端不跑化学。
+
+## 4.9 性能（实测 1.34.0）
 
 | 场景 | 结果 |
 | --- | --- |
-| 单网络 tick | avg 4.33 µs，worst 52 µs |
-| 20 网络 / 100 节点 | avg 82.21 µs/tick，worst 906 µs（预算 2000） |
-| 20 反应器 × 100 tick | 20.87 µs/tick/reactor |
+| 单网络 tick | avg 1.32 µs，worst 19 µs |
+| 20 网络 / 100 节点 | avg 60.68 µs/tick，worst 992 µs（预算 2000） |
+| 20 反应器 × 100 tick | 21.79 µs/tick/reactor |
+| 空闲容器 | 3.5 µs/tick |
 | RK4 | 0.58 µs/step，0.01 B/step |
 
-## 4.9 交叉阅读
+## 4.10 交叉阅读
 
-- 反应如何决定速率/温度：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
-- 仪器操作流程：[06](06-gameplay-and-instruments.md)
+- 反应如何决定速率/温度/压力：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
+- 仪器操作流程与红石实验：[06](06-gameplay-and-instruments.md)
 - 如何新增器材/节点行为：[08](08-extending.md)

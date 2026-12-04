@@ -26,7 +26,14 @@
           "grams": 73.0,
           "purity": 0.95
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "hydrochloric_acid_synthesis",
@@ -59,7 +66,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "bleach_formation",
@@ -98,7 +112,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "sodium_bicarbonate_decomposition",
@@ -132,7 +153,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 100.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 150.0
     },
     {
       "id": "hydrogen_peroxide_decomposition",
@@ -200,7 +228,14 @@
           "grams": 36.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 100.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 150.0
     },
     {
       "id": "copper_refining",

@@ -19,10 +19,18 @@ public interface NetworkNode
 
     String getNodeKind();
 
+    /** Typed role of this node (flow dispatch); derived from {@link #getNodeKind()} by default. */
+    default NodeKind kind()
+    {
+        return NodeKind.fromLabel(getNodeKind());
+    }
+
     List<NetworkPort> getPorts();
 
     /** Called once per network tick while the network is active. */
-    void onNetworkTick(ApparatusNetwork network);
+    default void onNetworkTick(ApparatusNetwork network)
+    {
+    }
 
     /** Called when the topology was rebuilt (placement / removal / link change). */
     default void onTopologyChanged()

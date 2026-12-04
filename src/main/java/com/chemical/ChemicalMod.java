@@ -2,8 +2,6 @@ package com.chemical;
 
 import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.apparatus.ApparatusType;
-import com.chemical.block.HeatingMantleBlock;
-import com.chemical.block.MagneticStirrerBlock;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.item.GlasswareItem;
@@ -16,7 +14,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
@@ -39,6 +36,7 @@ public class ChemicalMod
     /** Hot-reloads every data table (substances, reactions and rule tables). */
     public static void reloadData()
     {
+        com.chemical.reaction.OdeReactionAdapter.clearCache();
         com.chemical.chemistry.SubstanceManager.reload();
         com.chemical.reaction.ReactionRegistry.reload();
         com.chemical.chemistry.AzeotropeRegistry.reload();
@@ -97,6 +95,10 @@ public class ChemicalMod
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                     com.chemical.menu.StatusMenu::fromBuffer));
 
+        ChemicalRegistries.POUR_MENU = ChemicalRegistries.MENUS.register("pour",
+                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                        com.chemical.menu.PourMenu::fromBuffer));
+
         com.chemical.network.ChemicalNetwork.init();
 
         // BE types resolve their block arrays lazily, at registration time
@@ -140,6 +142,7 @@ public class ChemicalMod
         bus.addListener(this::clientSetup);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelTick);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelUnload);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
 
         ChemicalRegistries.ITEMS.register(bus);
@@ -181,6 +184,9 @@ public class ChemicalMod
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.STATUS_MENU.get(),
                     com.chemical.client.StatusScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.POUR_MENU.get(),
+                    com.chemical.client.PourScreen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);
@@ -191,6 +197,18 @@ public class ChemicalMod
             for (var block : ChemicalRegistries.VESSEL_BLOCKS.values())
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                         block.get(), net.minecraft.client.renderer.RenderType.cutout());
+            // the cooling jacket and the generic runtime apparatus also use the
+            // transparent glass texture, otherwise they render as opaque cubes
+            if (ChemicalRegistries.COOLING_JACKET_BLOCK != null)
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                        ChemicalRegistries.COOLING_JACKET_BLOCK.get(),
+                        net.minecraft.client.renderer.RenderType.cutout());
+            if (ChemicalRegistries.GENERIC_APPARATUS_BLOCK != null)
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                        ChemicalRegistries.GENERIC_APPARATUS_BLOCK.get(),
+                        net.minecraft.client.renderer.RenderType.cutout());
+            // P2-F: client tick hook for the lab manual preview hologram
+            com.chemical.client.GuideScreen.installHologramTicker();
         });
     }
 
@@ -213,6 +231,13 @@ public class ChemicalMod
         if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         if (event.level.isClientSide) return;
         com.chemical.apparatus.network.NetworkScheduler.tick(event.level);
+    }
+
+    /** Drops per-level network state on unload so old levels can be collected. */
+    private void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event)
+    {
+        if (event.getLevel() instanceof net.minecraft.world.level.Level level)
+            com.chemical.apparatus.network.NetworkScheduler.unload(level);
     }
 
     private void registerCommands(net.minecraftforge.event.RegisterCommandsEvent event)
@@ -273,10 +298,11 @@ public class ChemicalMod
                             output.accept(new ItemStack(item));
                         }
                     }
-                    ChemicalRegistries.ITEMS.getEntries().forEach(entry ->
+            ChemicalRegistries.ITEMS.getEntries().forEach(entry ->
                     {
                         String path = entry.getId().getPath();
-                        if (path.equals("cooling_jacket") || path.equals("config_wand"))
+                        if (path.equals("cooling_jacket") || path.equals("config_wand")
+                                || path.equals("lab_manual"))
                             output.accept(new ItemStack(entry.get()));
                     });
                 })

@@ -1,22 +1,23 @@
 # Chemical 文档库
 
-> 这里是 **Chemistry（化学）** 模组的唯一文档库。所有设计、数据格式、内核数学、玩法与测试说明都在本目录，
+> 这里是 **Chemical（化学）** 模组的唯一文档库。所有设计、数据格式、内核数学、玩法与测试说明都在本目录，
 > 不再保留一次性计划、实验记录或历史草稿。历史版本要点见 [09-changelog-and-roadmap.md](09-changelog-and-roadmap.md)。
 
-- 当前版本：`chemical-1.32.3（Forge 1.20.1-47.4.28，Java 17）`
-- 内容规模：**182 种物质、122 条反应、99 件器材（60 件可放置）**
-- 验证状态：**364 项游戏内检查 + 27 条流程 + 17 项渲染 + 18 项 JUnit** 全通过
-- 性能：RK4 `0.58 µs/step`（0.01 B/step）；20 反应器 `20.87 µs/tick/reactor`；20 网络/100 节点 `82.21 µs/tick`
+- 当前版本：`chemical-1.34.0（Forge 1.20.1-47.4.28，Java 17）`
+- 内容规模：**182 种物质、123 条反应（116 条 ODE 化学 + 7 条单元操作）、99 件器材（60 件可放置）**
+- 验证状态：**655 项游戏内检查 + 29 条流程 + 19 项渲染 + 38 项 JUnit** 全通过
+- 性能：RK4 `0.58 µs/step`（0.01 B/step）；单网络 tick `1.32 µs`（最差 19 µs）；20 网络/100 节点 `60.68 µs/tick`；20 反应器 `21.79 µs/tick/reactor`
+- 命令：`/chemical ...`（文档中的 `/chemistry ...` 是同一命令树的别名，两种写法都能用）
 
 ## 阅读路线
 
 | 你是 | 建议顺序 |
 | --- | --- |
 | 第一次接触项目 | [01 概览](01-overview.md) → [02 架构](02-architecture.md) |
-| 想玩/做实验 | [01 概览](01-overview.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
-| 要写数据包/加反应 | [05 数据格式](05-content-schema.md) → [08 扩展指南](08-extending.md) |
+| 想玩/做实验 | [01 概览](01-overview.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) → [10 实验剧本](10-thermal-demo.md) |
+| 要写数据包/加反应 | [05 数据格式](05-content-schema.md) → [08 扩展指南](08-extending.md) → [P2 迁移报告](p2/migration-report.md) |
 | 要改内核/调性能 | [03 仿真内核](03-simulation-kernel.md) → [07 测试与性能](07-testing-and-performance.md) |
-| 要改管网/装置 | [04 装置与管网](04-apparatus-network.md) → [03 仿真内核](03-simulation-kernel.md) |
+| 要改管网/装置/红石 | [04 装置与管网](04-apparatus-network.md) → [03 仿真内核](03-simulation-kernel.md) |
 | 排障/验收 | [07 测试与性能](07-testing-and-performance.md) → [09 已知限制](09-changelog-and-roadmap.md) |
 
 ## 文档地图
@@ -25,13 +26,16 @@
 | --- | --- |
 | [01-overview.md](01-overview.md) | 项目定位、设计原则、术语、当前能力与不变量 |
 | [02-architecture.md](02-architecture.md) | 分层、包结构、tick 生命周期、注册/重载/同步边界 |
-| [03-simulation-kernel.md](03-simulation-kernel.md) | `com.chemical.sim`：状态向量、质量作用/Arrhenius、能量方程、RK4 自适应、零分配、JUnit |
-| [04-apparatus-network.md](04-apparatus-network.md) | 容器、器材、端口/密封、管道节点、流量规则、蒸馏/过滤/分离、仪器、同步 |
-| [05-content-schema.md](05-content-schema.md) | 物质/反应/器材/规则/content_pack 的 JSON 字段、示例、ODE 迁移状态 |
-| [06-gameplay-and-instruments.md](06-gameplay-and-instruments.md) | 操作流程、配置手杖、控温/蒸馏/结晶实验、安全与诊断 |
-| [07-testing-and-performance.md](07-testing-and-performance.md) | 测试分层、命令、覆盖、性能预算与实测、进游戏验收清单 |
-| [08-extending.md](08-extending.md) | 加物质/反应/ODE 参数/器材/节点行为/op/内容包；API 稳定性 |
-| [09-changelog-and-roadmap.md](09-changelog-and-roadmap.md) | 版本要点、当前已知限制、下一阶段路线 |
+| [03-simulation-kernel.md](03-simulation-kernel.md) | `com.chemical.sim`：状态向量、质量作用/Arrhenius、能量方程、RK4 自适应、零分配、催化剂失活、压力耦合、隐式求解器预研、JUnit |
+| [04-apparatus-network.md](04-apparatus-network.md) | 容器、器材、端口/密封、管道节点、流量规则、蒸馏/过滤/分离、仪器、红石控制、同步 |
+| [05-content-schema.md](05-content-schema.md) | 物质/反应/器材/规则/content_pack 的 JSON 字段、催化剂失活字段、ODE 迁移状态、审计 |
+| [06-gameplay-and-instruments.md](06-gameplay-and-instruments.md) | 操作流程、配置手杖、控温/蒸馏/结晶实验、红石闭环、控压、安全与诊断、实验手册 |
+| [07-testing-and-performance.md](07-testing-and-performance.md) | 测试分层、命令、38 项 JUnit、性能预算与实测、进游戏验收清单、P2 新测试与校准 |
+| [08-extending.md](08-extending.md) | 加物质/ODE 反应/催化剂/压力/器材/节点行为/op/内容包；API 稳定性与测试要求 |
+| [09-changelog-and-roadmap.md](09-changelog-and-roadmap.md) | 版本要点、当前已知限制、下一阶段路线、1.33→1.34 迁移指南 |
+| [10-thermal-demo.md](10-thermal-demo.md) | 示例剧本：乌洛托品冰火两重天（热工况/低聚副反应）、乙酸乙酯动态平衡（可逆 + 移走产物）；复现命令与坐标 |
+| [p2/migration-report.md](p2/migration-report.md) | P2 数据迁移报告：123/116/7、类别参数表、逐条 duration→k0、催化剂显式参数、人工复核 |
+| [p2/catalyst-tuning.md](p2/catalyst-tuning.md) | P2-G 高温催化剂失活校准：分档规则、14 条受影响反应、半衰期与 723 K 参考 |
 
 ## 维护约定
 

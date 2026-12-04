@@ -75,7 +75,14 @@
           "grams": 202.2,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 30.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -65.0
     },
     {
       "id": "silver_bromide_precipitation",
@@ -108,7 +115,14 @@
           "grams": 85.0,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 30.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -65.0
     },
     {
       "id": "copper_hydroxide_precipitation",
@@ -141,7 +155,14 @@
           "grams": 142.0,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 30.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -65.0
     },
     {
       "id": "iron_hydroxide_precipitation",
@@ -174,7 +195,14 @@
           "grams": 175.3,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 30.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -65.0
     },
     {
       "id": "polyethylene",
@@ -190,7 +218,10 @@
       "catalysts": [
         {
           "id": "iron_trichloride",
-          "grams": 1.0
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 20.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -206,7 +237,14 @@
           "grams": 28.1,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.008559235,
+        "activation_energy_kj_per_mol": 90.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -90.0
     }
   ]
 }

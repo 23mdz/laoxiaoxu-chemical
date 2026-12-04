@@ -14,9 +14,18 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Runs data-driven reactions/operations inside a vessel. One reaction at a
- * time. The host supplies the container, environment facts (heat, stir,
- * flags) and a place where gases escape when the vessel is not sealed.
+ * Runs data-driven chemistry inside a vessel.
+ *
+ * <p>P2 removed the legacy one-shot settlement path (progress/elapsed
+ * conversion, selectivity/side products, thermal windows, over-reactions,
+ * serial steps, priority preemption and cooldowns). Chemistry is now always
+ * integrated continuously by the ODE kernel, which advances every eligible
+ * reaction in the vessel together. Unit operations ({@code op != none}) keep
+ * their own tick path: the engine accumulates {@code duration_ticks} and runs
+ * the operation once per period.</p>
+ *
+ * <p>The host supplies the container, environment facts (heat, stir, flags) and
+ * a place where gases escape when the vessel is not sealed.</p>
  */
 public class ReactionEngine
 {
@@ -49,7 +58,7 @@ public class ReactionEngine
 
         /**
          * Distillate recovery fraction of the condenser/column mounted on the
-         * vessel (0 = none, so the legacy full-recovery behaviour applies).
+         * vessel (0 = none, so full recovery applies).
          */
         default double condenserEfficiency()
         {
@@ -65,7 +74,7 @@ public class ReactionEngine
         /** Coolant inlet temperature, K. */
         default double coolantTemperatureK()
         {
-            return 293.15;
+            return com.chemical.ChemConstants.STANDARD_TEMPERATURE_K;
         }
 
         /** Coolant flow, L/s (pump RPM decides it on the game side). */
@@ -91,22 +100,22 @@ public class ReactionEngine
     private String activeReaction;
     /** Set once so a full receiver is reported, not spammed every tick. */
     private boolean overflowLogged;
-    /** Current step of a serial reaction (0 when single-shot). */
-    private int stepIndex;
-    /** Last matched reaction id; step state survives the per-tick reset. */
+    /** Last matched reaction id (ODE limiting-reactant reference reset / diagnostics). */
     private String lastReactionId;
     /** Initial limiting-reactant moles for the ODE conversion diagnostic. */
     private double odeLimitingInitial;
+    /** Compiled ODE kernel of this reactor (rebuilt only when its content set changes). */
+    private final OdeReactionAdapter.KernelCache odeKernel = new OdeReactionAdapter.KernelCache();
     /** Last ODE network result (rates for the panel). */
     private OdeReactionAdapter.OdeResult lastOde;
     private boolean odeActive;
-    /** Ticks this reaction instance has been running (state machine / over-reaction). */
-    private int elapsed;
-    /** Current phase for the status screen: cold / warm / optimal / over / side:<type> / "". */
+    /** Current phase for the status screen: ode / finished / operating / "". */
     private String phase = "";
-    /** After a completed serial reaction the same id is ignored for this many ticks. */
-    private int cooldown;
-    private String cooldownId = "";
+    /** Ticks accumulated on the current unit operation. */
+    private int opTicks;
+    /** Operation id the accumulated {@link #opTicks} belong to. */
+    private String opReactionId;
+    /** Progress of the current unit operation (ODE conversion is reported separately). */
     private int progress;
     private int totalDuration;
     /** Cached match: re-evaluated only on content/temperature changes. */
@@ -129,7 +138,7 @@ public class ReactionEngine
         return totalDuration <= 0 ? 0 : (float) progress / totalDuration;
     }
 
-    /** Advance one tick. Returns the reaction that finished, if any. */
+    /** Advance one tick. Returns the reaction/operation that finished, if any. */
     public Optional<Reaction> tick()
     {
         IChemicalContainer container = host.getContainer();
@@ -137,6 +146,13 @@ public class ReactionEngine
         {
             reset();
             matched = null;
+            lastReactionId = null;
+            phase = "";
+            odeActive = false;
+            lastOde = null;
+            odeLimitingInitial = 0;
+            opTicks = 0;
+            opReactionId = null;
             return Optional.empty();
         }
 
@@ -147,164 +163,106 @@ public class ReactionEngine
         {
             reset();
             lastReactionId = null;
-            stepIndex = 0;
-            elapsed = 0;
             phase = "";
+            odeActive = false;
+            lastOde = null;
             odeLimitingInitial = 0;
+            opTicks = 0;
+            opReactionId = null;
             return Optional.empty();
         }
-        if (!reaction.id().equals(lastReactionId))
+
+        if (reaction.isOperation()) return tickOperation(reaction);
+        return tickOde(container, reaction);
+    }
+
+    /**
+     * Continuous chemistry: integrate every eligible ODE reaction of the vessel
+     * in one network. The matched reaction only decides whether anything runs
+     * and which conversion drives the progress bar.
+     */
+    private Optional<Reaction> tickOde(IChemicalContainer container, Reaction reaction)
+    {
+        if (!OdeReactionAdapter.supports(reaction))
         {
-            lastReactionId = reaction.id();
-            progress = 0;
-            stepIndex = 0;
-            elapsed = 0;
+            // A programmatically built reaction without ODE kinetics is inert:
+            // the legacy one-shot settlement no longer exists, so there is no
+            // fallback path that could execute it.
+            reset();
+            return Optional.empty();
+        }
+        List<Reaction> odeReactions = eligibleOdeReactions(container);
+        if (odeReactions.isEmpty())
+        {
+            // matched by presence but rejected by an assay/catalyst gate (for
+            // example dilute nitric acid cannot start a nitration): nothing runs
+            reset();
             phase = "";
-        }
-        if (OdeReactionAdapter.supports(reaction))
-        {
-            java.util.List<Reaction> odeReactions = eligibleOdeReactions(container);
-            if (odeReactions.isEmpty()) odeReactions = java.util.List.of(reaction);
-            Reaction primary = OdeReactionAdapter.supports(reaction) ? reaction : odeReactions.get(0);
-            activeReaction = primary.id();
-            lastReactionId = primary.id();
-            odeActive = true;
-            double[] reference = {odeLimitingInitial};
-            lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
-                    host.heaterPowerWatts(), host.coolantTemperatureK(), host.coolantFlowLPerS(),
-                    host.dosingSource(), host.doseMlPerTick(), reference);
-            odeLimitingInitial = reference[0];
-            if (lastOde == null)
-            {
-                odeActive = false;
-                return Optional.empty();
-            }
-            totalDuration = 100;
-            progress = (int) Math.round(Math.max(0.0, lastOde.conversion()) * 100);
-            phase = lastOde.conversion() >= 0.999 ? "finished" : "ode";
-            if (lastOde.conversion() >= 0.999)
-            {
-                odeLimitingInitial = 0;
-                odeActive = false;
-                reset();
-                return Optional.of(primary);
-            }
+            opTicks = 0;
+            opReactionId = null;
             return Optional.empty();
         }
+        Reaction primary = odeReactions.contains(reaction) ? reaction : odeReactions.get(0);
+        activeReaction = primary.id();
+        if (!primary.id().equals(lastReactionId))
+        {
+            lastReactionId = primary.id();
+            odeLimitingInitial = 0;
+        }
+        odeActive = true;
+        double[] reference = {odeLimitingInitial};
+        lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
+                host.heaterPowerWatts(), host.coolantTemperatureK(), host.coolantFlowLPerS(),
+                host.dosingSource(), host.doseMlPerTick(), reference, odeKernel);
+        odeLimitingInitial = reference[0];
+        if (lastOde == null)
+        {
+            odeActive = false;
+            reset();
+            return Optional.empty();
+        }
+        totalDuration = 100;
+        progress = (int) Math.round(Math.max(0.0, lastOde.conversion()) * 100);
+        phase = lastOde.conversion() >= 0.999 ? "finished" : "ode";
+        if (lastOde.conversion() >= 0.999)
+        {
+            odeLimitingInitial = 0;
+            odeActive = false;
+            reset();
+            return Optional.of(primary);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Unit operations (filter/extract/distill/...) accumulate their own ticks
+     * and run the registered operation exactly once per period, then restart.
+     * They never consume or produce stoichiometric products themselves.
+     */
+    private Optional<Reaction> tickOperation(Reaction reaction)
+    {
         odeActive = false;
         lastOde = null;
-        if (cooldown > 0 && reaction.id().equals(cooldownId))
-        {
-            cooldown--;
-            progress = 0;
-            return Optional.empty();
-        }
-        if (cooldown > 0) cooldown--;
         activeReaction = reaction.id();
-        elapsed++;
-        // live phase for the status screen (refined again at execution time)
-        phase = "";
-        if (reaction.thermalWindow() != null) phase = windowState(reaction, container);
-        if (reaction.overReaction() != null && isOverReaction(reaction, container, elapsed)) phase = "over";
-        if (!reaction.sideReactions().isEmpty())
+        lastReactionId = reaction.id();
+        if (!reaction.id().equals(opReactionId))
         {
-            var earlySide = triggeredSide(reaction, container);
-            if (earlySide != null) phase = "side:" + earlySide.trigger();
+            opReactionId = reaction.id();
+            opTicks = 0;
         }
-        if (reaction.isMultiStep())
-        {
-            stepIndex = Math.min(stepIndex, reaction.steps().size() - 1);
-            totalDuration = Math.max(1, reaction.steps().get(stepIndex).durationTicks());
-        }
-        else if (reaction.kinetics() != null)
-        {
-            boolean catalyst = reaction.catalysts().stream().allMatch(a ->
-                    container.getMass(a.id()) >= a.grams() - Math.max(1e-6, a.grams() * 1e-3));
-            totalDuration = com.chemical.reaction.KineticSolver.durationTicks(
-                    reaction, container, container.getTemperature(), catalyst, host.isStirring());
-        }
-        else
-        {
-            totalDuration = Math.max(1, reaction.durationTicks());
-        }
-        double windowRate = windowRateFactor(reaction, container);
-        if (windowRate < 1.0)
-            totalDuration = Math.max(1, (int) Math.round(totalDuration / Math.max(0.01, windowRate)));
+        int duration = Math.max(1, reaction.durationTicks());
+        totalDuration = duration;
+        opTicks++;
+        progress = Math.min(opTicks, duration);
+        phase = "operating";
+        if (opTicks < duration) return Optional.empty();
 
-        // windowed reactions release their enthalpy gradually, so heating,
-        // cooling water and ambient loss can reach a steady state
-        if (reaction.thermalWindow() != null && reaction.enthalpyKj() != 0 && reaction.durationTicks() > 0)
-        {
-            double batch = com.chemical.reaction.Stoichiometry.of(reaction).batchExtentMol();
-            double capacity = com.chemical.chemistry.EnergyBalance.heatCapacity(container);
-            if (batch > 0 && capacity > 0)
-            {
-                double perTick = -reaction.enthalpyKj() * 1000.0 * batch
-                        / reaction.durationTicks() / capacity;
-                double next = Math.max(0.0, Math.min(1500.0, container.getTemperature() + perTick));
-                container.setTemperature(next);
-            }
-        }
-
-        // induction time: no product before under_reaction_ticks
-        Reaction.TimeBehavior timing = reaction.timeBehavior();
-        if (timing != null && timing.underTicks() > 0 && elapsed <= timing.underTicks())
-        {
-            progress = 0;
-            phase = "under";
-            return Optional.empty();
-        }
-
-        progress++;
-        if (progress < totalDuration)
-            return Optional.empty();
-
-        phase = "";
-        if (reaction.thermalWindow() != null)
-            phase = windowState(reaction, container);
-
-        // side reactions pre-empt the main reaction (highest priority trigger)
-        Reaction.SideReaction side = triggeredSide(reaction, container);
-        if (side != null)
-        {
-            executeSide(reaction, side);
-            progress = 0;
-            phase = "side:" + side.trigger();
-            return Optional.empty();
-        }
-
-        // over-reaction while overheated or past the optimal time
-        if (reaction.overReaction() != null && isOverReaction(reaction, container, elapsed))
-        {
-            executeOver(reaction);
-            progress = 0;
-            phase = "over";
-            return Optional.empty();
-        }
-
-        if (!reaction.isMultiStep())
-        {
-            boolean ok = execute(reaction);
-            reset();
-            return ok ? Optional.of(reaction) : Optional.empty();
-        }
-
-        // serial reaction: run the current step, then continue with the next one
-        boolean stepOk = executeStep(reaction, stepIndex);
+        opTicks = 0;
         progress = 0;
-        if (!stepOk)
-        {
-            reset();
-            return Optional.empty();
-        }
-        stepIndex++;
-        if (stepIndex < reaction.steps().size())
-            return Optional.empty();
-        stepIndex = 0;
-        cooldownId = reaction.id();
-        cooldown = 20;
-        reset();
-        return Optional.of(reaction);
+        ReactionOperation operation = OperationRegistry.get(reaction.op());
+        boolean ok = operation != null && operation.run(this, reaction);
+        phase = ok ? "operating" : "idle";
+        return ok ? Optional.of(reaction) : Optional.empty();
     }
 
     /**
@@ -321,10 +279,10 @@ public class ReactionEngine
         if (level == null || level.isClientSide) return;
 
         if (vented > 1e-6)
-            level.addParticle(ParticleTypes.CLOUD,
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.CLOUD,
                     pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 0, 0.06, 0);
         if (bumping)
-            level.addParticle(ParticleTypes.BUBBLE,
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.BUBBLE,
                     pos.getX() + 0.3 + level.random.nextDouble() * 0.4,
                     pos.getY() + 0.6,
                     pos.getZ() + 0.3 + level.random.nextDouble() * 0.4, 0, 0.06, 0);
@@ -354,77 +312,6 @@ public class ReactionEngine
         return matched;
     }
 
-    /** Runs one step of a serial reaction (no enthalpy/selectivity in this stage). */
-    private boolean executeStep(Reaction reaction, int index)
-    {
-        if (index < 0 || index >= reaction.steps().size()) return false;
-        Reaction.Step step = reaction.steps().get(index);
-        IChemicalContainer container = host.getContainer();
-        for (Reaction.Amount input : step.inputs())
-            if (!hasInput(container, input)) return false;
-        for (Reaction.Amount input : step.inputs())
-            container.extract(input.id(), input.grams());
-        for (Reaction.Amount output : step.outputs())
-            applyOutput(container, output, 1.0);
-        return true;
-    }
-
-    private boolean execute(Reaction reaction)
-    {
-        IChemicalContainer container = host.getContainer();
-        ReactionOperation operation = OperationRegistry.get(reaction.op());
-        if (operation != null)
-            return operation.run(this, reaction);
-
-        IChemicalContainer container2 = host.getContainer();
-        boolean ok = true;
-        for (Reaction.Amount input : reaction.inputs())
-            if (!hasInput(container2, input)) ok = false;
-        for (Reaction.Amount catalyst : reaction.catalysts())
-            if (!hasInput(container2, catalyst)) ok = false;
-        if (!ok) return false;
-
-        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction)
-                * conversionCurveFactor(reaction, elapsed);
-        conversion = Math.max(0.0, Math.min(1.0, conversion));
-        com.chemical.reaction.Stoichiometry stoich = com.chemical.reaction.Stoichiometry.of(reaction);
-        double excessScale = 0.0;
-        if (reaction.excessBehavior() != null)
-        {
-            var eb = reaction.excessBehavior();
-            double ratio = stoich.molarRatio(container2, eb.substance());
-            if (ratio > eb.maxMolarRatio())
-            {
-                excessScale = Math.min(1.0, ratio - eb.maxMolarRatio());
-                conversion *= Math.max(0.0, Math.min(1.0, eb.mainRateFactor()));
-            }
-        }
-        double selectivity = Math.max(0.0, Math.min(1.0, reaction.selectivity()));
-        double mainScale = conversion * selectivity;
-        double sideScale = conversion * (1.0 - selectivity);
-        // temperature change must be computed while the reactants are still there
-        double heatDelta = reaction.thermalWindow() != null ? 0.0
-                : com.chemical.chemistry.EnergyBalance.temperatureDelta(container2, reaction) * conversion;
-
-        for (Reaction.Amount input : reaction.inputs())
-            container2.extract(input.id(), input.grams() * conversion);
-        for (Reaction.Amount output : reaction.outputs())
-            applyOutput(container2, output, mainScale);
-        for (Reaction.Amount side : reaction.sideProducts())
-            applyOutput(container2, side, sideScale);
-        if (excessScale > 0 && reaction.excessBehavior() != null)
-            for (Reaction.Amount side : reaction.excessBehavior().overExcessSideProducts())
-                applyOutput(container2, side, excessScale);
-        // catalyst deactivation (data driven; 0 = unchanged, legacy default)
-        double loss = reaction.kinetics() == null ? 0.0 : reaction.kinetics().catalystLoss();
-        if (loss > 0)
-            for (Reaction.Amount catalyst : reaction.catalysts())
-                container2.extract(catalyst.id(), catalyst.grams() * Math.min(1.0, loss));
-        if (heatDelta != 0)
-            container2.setTemperature(Math.max(0.0, Math.min(1500.0, container2.getTemperature() + heatDelta)));
-        return true;
-    }
-
     /**
      * Thermal decomposition: substances held above their stability temperature
      * break down into the products from the decomposition rule table.
@@ -448,20 +335,10 @@ public class ReactionEngine
             container.extract(id, rule.amount() * fraction);
             for (var product : rule.outputs())
                 applyOutput(container, new Reaction.Amount(product.id(), product.grams() * fraction,
-                        1.0, 1.0, "container"));
+                        1.0, 1.0, "container"), 1.0);
             changed = true;
         }
         return changed;
-    }
-
-    /** Mass and assay check for one reaction ingredient (0.1 % mass tolerance). */
-    private static boolean hasInput(IChemicalContainer container, Reaction.Amount amount)
-    {
-        double tolerance = Math.max(1e-6, amount.grams() * 1e-3);
-        if (container.getMass(amount.id()) < amount.grams() - tolerance) return false;
-        double purity = container.getPurity(amount.id());
-        if (amount.purity() > 0 && purity + 1e-6 < amount.purity()) return false;
-        return purity <= amount.maxPurity() + 1e-6;
     }
 
     /**
@@ -505,7 +382,7 @@ public class ReactionEngine
     {
         IChemicalContainer container = host.getContainer();
         double water = container.getMass("water");
-        if (water <= 0 || container.getTemperature() < 60) return false;
+        if (water <= 0) return false;
         boolean changed = false;
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
         {
@@ -514,6 +391,10 @@ public class ReactionEngine
             var solubility = com.chemical.chemistry.SolubilityRegistry.get(id);
             if (solubility.isEmpty()) continue;
             if (container.isDissolved(id)) continue;
+            // a powder is much faster to dissolve: ground solids only need a warm
+            // room, coarse grains need hot solvent
+            double threshold = container.isGround(id) ? 20.0 : 60.0;
+            if (container.getTemperature() < threshold) continue;
             double saturation = solubility.get().at(container.getTemperature()) * water / 100.0;
             if (container.getMass(id) <= saturation)
             {
@@ -666,20 +547,25 @@ public class ReactionEngine
             }
             if (take <= 0) return false;
             double got = container.extract(candidate, take);
-            if (got > 0)
-            {
-                double leftover = neighbor.insert(candidate, got * efficiency);
-                if (leftover > 1e-6) reportOverflow(candidate, leftover);
-                neighbor.setPurity(candidate, f);
-            }
-            double water = container.extract("water", waterTake);
-            if (water > 0) neighbor.insert("water", water);
-            return got > 0;
+            double gotWater = container.extract("water", waterTake);
+            // an imperfect condenser sends the uncondensed part back to the boiler
+            // instead of deleting it, and both components condense by the same factor
+            double condensed = got * efficiency;
+            double condensedWater = gotWater * efficiency;
+            if (got - condensed > 1e-9) container.insert(candidate, got - condensed);
+            if (gotWater - condensedWater > 1e-9) container.insert("water", gotWater - condensedWater);
+            double inCandidate = condensed - neighbor.insert(candidate, condensed);
+            double inWater = condensedWater - neighbor.insert("water", condensedWater);
+            if (inCandidate + inWater > 1e-9)
+                neighbor.setPurity(candidate, inCandidate / (inCandidate + inWater));
+            return inCandidate > 0;
         }
 
         double got = container.extract(candidate, take);
         if (got <= 0) return false;
-        double leftover = neighbor.insert(candidate, got * efficiency);
+        double condensed = got * efficiency;
+        if (got - condensed > 1e-9) container.insert(candidate, got - condensed);
+        double leftover = neighbor.insert(candidate, condensed);
         if (leftover > 1e-6) reportOverflow(candidate, leftover);
         neighbor.setPurity(candidate, sourcePurity);
 
@@ -689,7 +575,9 @@ public class ReactionEngine
             double co = container.extract(second, Math.min(container.getMass(second), take * 0.4));
             if (co > 0)
             {
-                neighbor.insert(second, co);
+                double coCondensed = co * efficiency;
+                if (co - coCondensed > 1e-9) container.insert(second, co - coCondensed);
+                neighbor.insert(second, coCondensed);
                 neighbor.setPurity(second, container.getPurity(second));
             }
             neighbor.setPurity(candidate, Math.min(sourcePurity, 0.8));
@@ -766,12 +654,8 @@ public class ReactionEngine
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
         if (level != null && !level.isClientSide)
-            level.addParticle(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 0, 0.06, 0);
-    }
-
-    private void applyOutput(IChemicalContainer container, Reaction.Amount output)
-    {
-        applyOutput(container, output, 1.0);
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.CLOUD,
+                    pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 0, 0.06, 0);
     }
 
     private void applyOutput(IChemicalContainer container, Reaction.Amount output, double scale)
@@ -815,13 +699,21 @@ public class ReactionEngine
                 }
             }
         }
-        target.insert(output.id(), grams);
-        // products are not automatically pure
-        if (output.purity() < 0.999)
+        double leftover = target.insert(output.id(), grams);
+        double added = grams - leftover;
+        if (leftover > 1e-6)
         {
-            double existing = target.getMass(output.id());
-            double purity = (target.getPurity(output.id()) * existing + output.purity() * grams)
-                    / Math.max(1e-9, existing + grams);
+            // a full vessel must not delete the product: put what does not fit
+            // back into the reactor and only report the true loss
+            double back = container.insert(output.id(), leftover);
+            reportOverflow(output.id(), leftover - back);
+        }
+        // products are not automatically pure
+        if (output.purity() < 0.999 && added > 1e-9)
+        {
+            double existing = Math.max(0.0, target.getMass(output.id()) - added);
+            double purity = (target.getPurity(output.id()) * existing + output.purity() * added)
+                    / Math.max(1e-9, existing + added);
             target.setPurity(output.id(), purity);
         }
     }
@@ -885,16 +777,22 @@ public class ReactionEngine
         boolean open = !container.isSealed();
         for (int guard = 0; guard < 64; guard++)
         {
-            if (remaining <= 1e-6 || container.getFreeVolume() <= 1e-6) break;
-            double fits = Math.min(remaining, container.getFreeVolume() / gas.volumeOf(1.0));
+            if (remaining <= 1e-6) break;
+            // an open, water-filled collection bottle has no head space, but the
+            // water can be displaced; the old free-volume check captured nothing
+            double waterVolume = open ? container.getVolume("water") : 0.0;
+            double headroom = container.getFreeVolume() + waterVolume;
+            if (headroom <= 1e-6) break;
+            double fits = Math.min(remaining, headroom / gas.volumeOf(1.0));
             if (fits <= 1e-6) break;
             double leftover = container.insert(gas.id(), fits);
-            remaining -= (fits - leftover);
-
-            double water = container.getMass("water");
-            if (!open || water <= 1e-6) break;
-            double displaced = Math.min(water,
-                    (fits - leftover) * gas.volumeOf(1.0) / SubstanceManager.getOrFallback("water").volumeOf(1.0));
+            double added = fits - leftover;
+            if (added <= 1e-9) break;
+            remaining -= added;
+            if (!open) break;
+            double displaced = Math.min(container.getMass("water"),
+                    added * gas.volumeOf(1.0)
+                            / Math.max(1e-12, SubstanceManager.getOrFallback("water").volumeOf(1.0)));
             container.extract("water", displaced);
         }
         return remaining;
@@ -903,9 +801,9 @@ public class ReactionEngine
     private Reaction findMatching()
     {
         IChemicalContainer container = host.getContainer();
-        String passivatingAcid = com.chemical.chemistry.PassivationRegistry
-                .passivatingAcid(container, container.getTemperature());
-        for (Reaction r : ReactionRegistry.all())
+        var passivation = com.chemical.chemistry.PassivationRegistry
+                .activeRule(container, container.getTemperature());
+        for (Reaction r : ReactionRegistry.candidatesFor(container.getContents().keySet()))
         {
             // every required vessel flag must be present (a reaction that needs an
             // electrolysis cell will not run in a plain beaker)
@@ -927,7 +825,7 @@ public class ReactionEngine
                     if (ph.isEmpty() || ph.getAsDouble() < cond.minPh() || ph.getAsDouble() > cond.maxPh())
                         continue;
                 }
-                if (cond.minPressureKpa() > 0)
+                if (cond.minPressureKpa() > 0 || cond.maxPressureKpa() < Double.MAX_VALUE)
                 {
                     double pressure = com.chemical.chemistry.PressureModel.pressureKpa(container);
                     if (pressure < cond.minPressureKpa() || pressure > cond.maxPressureKpa())
@@ -935,8 +833,11 @@ public class ReactionEngine
                 }
             }
 
-            // passivated metal: the concentrated acid does not react
-            if (passivatingAcid != null && consumesAcid(r, passivatingAcid)) continue;
+            // passivated metal: the concentrated acid does not attack that metal.
+            // Only a reaction that actually consumes the metal *and* the acid is
+            // blocked; an unrelated acid consumption still works.
+            if (passivation != null && consumesAcid(r, passivation.acid())
+                    && consumes(r, passivation.metal())) continue;
 
             if ("filter".equals(r.op()))
             {
@@ -963,7 +864,7 @@ public class ReactionEngine
             }
             if ("distill".equals(r.op()))
             {
-                // stage 3: the network node path handles distillation continuously
+                // the network node path handles distillation continuously
                 if (host.supports("NETWORK_DISTILL")) continue;
                 // a reflux condenser returns the condensate: nothing is collected
                 if (host.supports("REFLUX")) continue;
@@ -997,13 +898,20 @@ public class ReactionEngine
             if ("dissolve".equals(r.op()))
             {
                 double water = container.getMass("water");
-                boolean dissolves = water > 0 && container.getTemperature() >= 60
-                        && container.getContents().keySet().stream()
+                boolean dissolves = water > 0 && container.getContents().keySet().stream()
                         .filter(id -> com.chemical.chemistry.SolubilityRegistry.get(id).isPresent())
                         .filter(id -> SubstanceManager.getOrFallback(id).state() == SubstanceState.SOLID)
-                        .anyMatch(id -> !container.isDissolved(id)
-                                && container.getMass(id) <= com.chemical.chemistry.SolubilityRegistry.get(id).get()
-                                .at(container.getTemperature()) * water / 100.0);
+                        .anyMatch(id ->
+                        {
+                            if (container.isDissolved(id)) return false;
+                            // ground powder dissolves in a warm room, coarse grains
+                            // still need hot solvent
+                            double threshold = container.isGround(id) ? 20.0 : 60.0;
+                            if (container.getTemperature() < threshold) return false;
+                            return container.getMass(id)
+                                    <= com.chemical.chemistry.SolubilityRegistry.get(id).get()
+                                    .at(container.getTemperature()) * water / 100.0;
+                        });
                 if (dissolves) return r;
                 continue;
             }
@@ -1021,155 +929,79 @@ public class ReactionEngine
                 continue;
             }
 
-            boolean inputsOk = true;
-            if (OdeReactionAdapter.supports(r))
-            {
-                for (Reaction.Amount input : r.inputs())
-                    if (container.getMass(input.id()) <= 1e-12) inputsOk = false;
-            }
-            else
-            {
-                List<Reaction.Amount> required = r.isMultiStep()
-                        ? r.steps().get(Math.min(stepIndex, r.steps().size() - 1)).inputs()
-                        : r.inputs();
-                for (Reaction.Amount input : required)
-                    if (!hasInput(container, input)) inputsOk = false;
-            }
-            for (Reaction.Amount catalyst : r.catalysts())
-                if (!hasInput(container, catalyst)) inputsOk = false;
-            if (inputsOk) return r;
+            // Continuous ODE chemistry: a reaction can start when either its
+            // forward reactants or (when reversible) its product side is present.
+            // A fresh charge must also honour the declared assay gates; once the
+            // reaction is running the "assay follows composition" model would
+            // otherwise stop it as soon as it produces a solvent.
+            if (!inputsPresent(r, container)) continue;
+            if (!assayGatesSatisfied(r, container)) continue;
+            boolean catalystsOk = true;
+            for (Reaction.Catalyst catalyst : r.catalystSpecs())
+                if (!catalystPresent(container, catalyst)) catalystsOk = false;
+            if (catalystsOk) return r;
         }
         return null;
     }
 
     private static boolean consumesAcid(Reaction r, String acidId)
     {
+        return consumes(r, acidId);
+    }
+
+    /** True when the reaction uses {@code id} as an input. */
+    private static boolean consumes(Reaction r, String id)
+    {
         for (Reaction.Amount input : r.inputs())
-            if (input.id().equals(acidId)) return true;
+            if (input.id().equals(id)) return true;
         return false;
     }
 
-    /** Rate factor of the thermal window (1.0 inside optimal, edgeFactor inside safe, very slow below safe). */
-    private static double windowRateFactor(Reaction reaction, IChemicalContainer container)
+    /**
+     * Reactants present: every forward input or, for a reversible reaction, the
+     * whole product side (the reverse elementary step then has its reactants).
+     */
+    private static boolean inputsPresent(Reaction r, IChemicalContainer container)
     {
-        Reaction.ThermalWindow window = reaction.thermalWindow();
-        if (window == null) return 1.0;
-        double temperature = container.getTemperature();
-        if (window.inOptimal(temperature)) return 1.0;
-        if (window.inSafe(temperature)) return Math.max(0.05, Math.min(1.0, window.edgeFactor()));
-        if (temperature < window.safeMin()) return Math.max(0.01, window.edgeFactor() * 0.25);
-        return 1.0; // above safe_max: rate is fine, the over-reaction handles the outcome
+        return r.forwardInputsPresent(container.getContents())
+                || r.productSidePresent(container.getContents());
     }
 
-    /** cold / warm / optimal / hot for the status screen. */
-    public static String windowState(Reaction reaction, IChemicalContainer container)
+    /**
+     * Assay gates of a fresh charge. The engine only applies them when none of
+     * the declared products are present yet: once the reaction runs, "assay
+     * follows composition" turns the purity of a liquid into its mass fraction,
+     * which would otherwise stop the reaction as soon as it produces water.
+     */
+    private static boolean assayGatesSatisfied(Reaction r, IChemicalContainer container)
     {
-        Reaction.ThermalWindow window = reaction.thermalWindow();
-        if (window == null) return "";
-        double temperature = container.getTemperature();
-        if (window.inOptimal(temperature)) return "optimal";
-        if (temperature < window.safeMin()) return "cold";
-        if (temperature > window.safeMax()) return "hot";
-        return "warm";
-    }
-
-    private static double conversionCurveFactor(Reaction reaction, int elapsed)
-    {
-        Reaction.ConversionCurve curve = reaction.conversionCurve();
-        if (curve == null) return 1.0;
-        if (elapsed <= curve.incompleteBelowTicks()) return 0.0;
-        if (curve.fullAtTicks() <= curve.incompleteBelowTicks()) return 1.0;
-        if (elapsed >= curve.fullAtTicks()) return 1.0;
-        return (elapsed - curve.incompleteBelowTicks())
-                / (double) (curve.fullAtTicks() - curve.incompleteBelowTicks());
-    }
-
-    private static boolean isOverReaction(Reaction reaction, IChemicalContainer container, int elapsed)
-    {
-        Reaction.ThermalWindow window = reaction.thermalWindow();
-        if (window != null && container.getTemperature() > window.safeMax()) return true;
-        Reaction.TimeBehavior timing = reaction.timeBehavior();
-        return timing != null && timing.optimalTicks() > 0 && elapsed > timing.optimalTicks();
-    }
-
-    /** Highest-priority side reaction whose trigger currently matches, or null. */
-    private Reaction.SideReaction triggeredSide(Reaction reaction, IChemicalContainer container)
-    {
-        if (reaction.sideReactions().isEmpty()) return null;
-        Reaction.SideReaction best = null;
-        for (Reaction.SideReaction side : reaction.sideReactions())
+        for (Reaction.Amount output : r.outputs())
+            if (container.getMass(output.id()) > 1e-12) return true;
+        for (Reaction.Amount input : r.inputs())
         {
-            if (side.outputs().isEmpty()) continue;
-            if (!triggerMatches(reaction, side, container)) continue;
-            if (best == null || side.priority() > best.priority()) best = side;
+            double purity = container.getPurity(input.id());
+            if (input.purity() > 0 && purity + 1e-6 < input.purity()) return false;
+            if (purity > input.maxPurity() + 1e-6) return false;
         }
-        return best;
-    }
-
-    private boolean triggerMatches(Reaction reaction, Reaction.SideReaction side, IChemicalContainer container)
-    {
-        return switch (side.trigger())
+        for (Reaction.Catalyst catalyst : r.catalystSpecs())
         {
-            case "temperature_above" -> container.getTemperature() > side.threshold();
-            case "temperature_below" -> container.getTemperature() < side.threshold();
-            case "time_over" -> elapsed > side.threshold();
-            case "excess" -> {
-                var stoich = com.chemical.reaction.Stoichiometry.of(reaction);
-                yield stoich.molarRatio(container, side.substance()) > side.threshold();
-            }
-            case "ph_above", "ph_below" -> {
-                var ph = com.chemical.chemistry.PhCalculator.estimate(container);
-                if (ph.isEmpty()) yield false;
-                yield "ph_above".equals(side.trigger())
-                        ? ph.getAsDouble() > side.threshold()
-                        : ph.getAsDouble() < side.threshold();
-            }
-            default -> false;
-        };
-    }
-
-    /** A side reaction consumes the parent inputs and produces its own outputs. */
-    private boolean executeSide(Reaction reaction, Reaction.SideReaction side)
-    {
-        IChemicalContainer container = host.getContainer();
-        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
-        for (Reaction.Amount input : reaction.inputs())
-            if (!hasInput(container, input)) return false;
-        for (Reaction.Amount input : reaction.inputs())
-            container.extract(input.id(), input.grams() * conversion);
-        for (Reaction.Amount output : side.outputs())
-            applyOutput(container, output, 1.0);
+            double purity = container.getPurity(catalyst.id());
+            if (catalyst.purity() > 0 && purity + 1e-6 < catalyst.purity()) return false;
+            Reaction.Amount amount = null;
+            for (Reaction.Amount entry : r.catalysts())
+                if (entry.id().equals(catalyst.id())) amount = entry;
+            if (amount != null && purity > amount.maxPurity() + 1e-6) return false;
+        }
         return true;
     }
 
-    /** Over-reaction: main product is lost, over products and side products form. */
-    private boolean executeOver(Reaction reaction)
-    {
-        IChemicalContainer container = host.getContainer();
-        Reaction.OverReaction over = reaction.overReaction();
-        if (over == null) return false;
-        double conversion = com.chemical.reaction.KineticSolver.conversionFraction(reaction);
-        for (Reaction.Amount input : reaction.inputs())
-            if (!hasInput(container, input)) return false;
-        double heatDelta = com.chemical.chemistry.EnergyBalance.temperatureDelta(container, reaction) * conversion;
-        for (Reaction.Amount input : reaction.inputs())
-            container.extract(input.id(), input.grams() * conversion);
-        for (Reaction.Amount output : over.outputs())
-            applyOutput(container, output, 1.0);
-        for (Reaction.Amount side : over.sideProducts())
-            applyOutput(container, side, 1.0);
-        if (heatDelta != 0)
-            container.setTemperature(Math.max(0.0, Math.min(1500.0, container.getTemperature() + heatDelta)));
-        return true;
-    }
-
-    /** All ODE reactions that pass the environment gates and have every reactant present. */
+    /** All ODE reactions that pass the environment gates and have their reactants present. */
     private java.util.List<Reaction> eligibleOdeReactions(IChemicalContainer container)
     {
         java.util.List<Reaction> result = new java.util.ArrayList<>();
-        String passivatingAcid = com.chemical.chemistry.PassivationRegistry
-                .passivatingAcid(container, container.getTemperature());
-        for (Reaction r : ReactionRegistry.all())
+        var passivation = com.chemical.chemistry.PassivationRegistry
+                .activeRule(container, container.getTemperature());
+        for (Reaction r : ReactionRegistry.candidatesFor(container.getContents().keySet()))
         {
             if (!OdeReactionAdapter.supports(r)) continue;
             if (!r.vesselFlags().isEmpty() && !r.vesselFlags().stream().allMatch(host::supports)) continue;
@@ -1187,26 +1019,35 @@ public class ReactionEngine
                     if (ph.isEmpty() || ph.getAsDouble() < cond.minPh() || ph.getAsDouble() > cond.maxPh())
                         continue;
                 }
-                if (cond.minPressureKpa() > 0)
+                if (cond.minPressureKpa() > 0 || cond.maxPressureKpa() < Double.MAX_VALUE)
                 {
                     double pressure = com.chemical.chemistry.PressureModel.pressureKpa(container);
                     if (pressure < cond.minPressureKpa() || pressure > cond.maxPressureKpa()) continue;
                 }
             }
-            if (passivatingAcid != null && consumesAcid(r, passivatingAcid)) continue;
-            boolean present = true;
-            for (Reaction.Amount input : r.inputs())
-            {
-                if (container.getMass(input.id()) <= 1e-12) present = false;
-                double purity = container.getPurity(input.id());
-                if (input.purity() > 0 && purity + 1e-6 < input.purity()) present = false;
-                if (purity > input.maxPurity() + 1e-6) present = false;
-            }
-            for (Reaction.Amount catalyst : r.catalysts())
-                if (!hasInput(container, catalyst)) present = false;
-            if (present) result.add(r);
+            if (passivation != null && consumesAcid(r, passivation.acid())
+                    && consumes(r, passivation.metal())) continue;
+            if (!inputsPresent(r, container)) continue;
+            if (!assayGatesSatisfied(r, container)) continue;
+            boolean catalystsOk = true;
+            for (Reaction.Catalyst catalyst : r.catalystSpecs())
+                if (!catalystPresent(container, catalyst)) catalystsOk = false;
+            if (catalystsOk) result.add(r);
         }
         return result;
+    }
+
+    /**
+     * Presence gate of a catalyst after deactivation: the charge may have
+     * decayed, so only a fraction (1 % of the declared mass) is required. The
+     * rate already scales with the catalyst activity, so the reaction simply
+     * slows down as the catalyst is consumed instead of stopping abruptly when
+     * it drops below the stoichiometric mass.
+     */
+    static boolean catalystPresent(IChemicalContainer container, Reaction.Catalyst catalyst)
+    {
+        double threshold = Math.max(1e-9, catalyst.grams() * 0.01);
+        return container.getMass(catalyst.id()) > threshold;
     }
 
     public boolean isOdeActive()
@@ -1229,66 +1070,42 @@ public class ReactionEngine
         return lastOde == null ? java.util.Map.of() : lastOde.ratesMolPerTick();
     }
 
-    /** Phase for the status screen. */
+    /**
+     * Persists the engine. The ODE kernel is stateless across ticks: every step
+     * re-reads the container, so there is no state machine left to save. Old
+     * saves that still carry the legacy engine tag are reset on load.
+     */
     public net.minecraft.nbt.CompoundTag save()
     {
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        tag.putInt("data_version", 1);
-        tag.putString("reaction", lastReactionId == null ? "" : lastReactionId);
-        tag.putInt("step", stepIndex);
-        tag.putInt("progress", progress);
-        tag.putInt("elapsed", elapsed);
-        tag.putString("phase", phase);
-        tag.putInt("cooldown", cooldown);
-        tag.putString("cooldown_id", cooldownId);
+        tag.putInt("data_version", 2);
         return tag;
     }
 
+    /**
+     * P2 save compatibility: a tag written by the legacy engine (reaction id,
+     * step, progress, elapsed, cooldown) is deliberately ignored and the engine
+     * resets; the continuous kernel re-derives everything from the container.
+     */
     public void load(net.minecraft.nbt.CompoundTag tag)
     {
-        if (tag == null) return;
-        String id = tag.getString("reaction");
-        if (!id.isEmpty() && ReactionRegistry.get(id).isEmpty()) return;
-        lastReactionId = id.isEmpty() ? null : id;
-        stepIndex = Math.max(0, tag.getInt("step"));
-        progress = Math.max(0, tag.getInt("progress"));
-        elapsed = Math.max(0, tag.getInt("elapsed"));
-        phase = tag.getString("phase");
-        cooldown = tag.getInt("cooldown");
-        cooldownId = tag.getString("cooldown_id");
-        activeReaction = lastReactionId;
+        reset();
+        lastReactionId = null;
+        phase = "";
+        opTicks = 0;
+        opReactionId = null;
         matched = null;
         matchedAtTemp = Double.NaN;
+        ticksSinceMatch = 0;
+        odeLimitingInitial = 0;
+        odeActive = false;
+        lastOde = null;
     }
 
     /** Phase for the status screen. */
     public String getPhase()
     {
         return phase;
-    }
-
-    /** Ticks the current reaction instance has been running. */
-    public int getElapsedTicks()
-    {
-        return elapsed;
-    }
-
-    /** Current serial step (diagnostics / self-test). */
-    public int getStepIndex()
-    {
-        return stepIndex;
-    }
-
-    /** Raw progress ticks (diagnostics / self-test). */
-    public int getProgressTicks()
-    {
-        return progress;
-    }
-
-    /** Conversion estimate 0..1 (progress within the current execution). */
-    public float getConversion()
-    {
-        return getProgress();
     }
 
     private void reset()
@@ -1312,11 +1129,16 @@ public class ReactionEngine
             {
                 double dx = level.random.nextDouble() * 0.6 - 0.3;
                 double dz = level.random.nextDouble() * 0.6 - 0.3;
-                level.addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                com.chemical.chemistry.Effects.particle(level,
+                        net.minecraft.core.particles.ParticleTypes.CLOUD,
                         pos.getX() + 0.5 + dx, pos.getY() + 1.0, pos.getZ() + 0.5 + dz,
                         dx * 0.2, 0.02 + level.random.nextDouble() * 0.03, dz * 0.2);
             }
-            if (gas.hasFlag("toxic") || gas.hasFlag("corrosive"))
+            boolean toxic = gas.hasFlag("toxic")
+                    && com.chemical.chemistry.SafetyRegistry.enableToxicGas();
+            boolean corrosive = gas.hasFlag("corrosive")
+                    && com.chemical.chemistry.SafetyRegistry.enableCorrosion();
+            if (toxic || corrosive)
             {
                 double radius = 4.0;
                 for (var player : level.players())
@@ -1324,7 +1146,7 @@ public class ReactionEngine
                     if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < radius * radius)
                     {
                         player.hurt(level.damageSources().magic(), (float) Math.min(4.0, 1.0 + grams / 20));
-                        if (gas.hasFlag("toxic") && level.random.nextInt(3) == 0)
+                        if (toxic && level.random.nextInt(3) == 0)
                             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                                     net.minecraft.world.effect.MobEffects.POISON, 100, 0));
                     }
@@ -1333,7 +1155,8 @@ public class ReactionEngine
             else if (gas.hasFlag("flammable"))
             {
                 for (int i = 0; i < particles; i++)
-                    level.addParticle(net.minecraft.core.particles.ParticleTypes.FLAME,
+                    com.chemical.chemistry.Effects.particle(level,
+                            net.minecraft.core.particles.ParticleTypes.FLAME,
                             pos.getX() + 0.5 + level.random.nextDouble() - 0.5,
                             pos.getY() + 1.0 + level.random.nextDouble() * 0.3,
                             pos.getZ() + 0.5 + level.random.nextDouble() - 0.5,

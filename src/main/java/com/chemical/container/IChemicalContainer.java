@@ -35,6 +35,14 @@ public interface IChemicalContainer
     /** Total occupied volume in millilitres. */
     double getTotalVolume();
 
+    /** Sum of every substance mass in the container, in grams. */
+    default double getTotalMass()
+    {
+        double total = 0;
+        for (double mass : getContents().values()) total += mass;
+        return total;
+    }
+
     /** Free capacity in millilitres. */
     default double getFreeVolume()
     {
@@ -88,6 +96,19 @@ public interface IChemicalContainer
     }
 
     default void setDissolved(String substanceId, boolean dissolved)
+    {
+    }
+
+    /**
+     * Whether a solid was ground to a powder in a mortar. Ground solids
+     * dissolve at room temperature instead of needing a hot solvent.
+     */
+    default boolean isGround(String substanceId)
+    {
+        return false;
+    }
+
+    default void setGround(String substanceId, boolean ground)
     {
     }
 

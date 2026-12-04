@@ -13,8 +13,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
@@ -208,6 +206,20 @@ public final class ContainerItemBehavior
         {
             var c = load();
             c.setDissolved(substanceId, dissolved);
+            flush(c);
+        }
+
+        @Override
+        public boolean isGround(String substanceId)
+        {
+            return load().isGround(substanceId);
+        }
+
+        @Override
+        public void setGround(String substanceId, boolean ground)
+        {
+            var c = load();
+            c.setGround(substanceId, ground);
             flush(c);
         }
     }

@@ -27,34 +27,186 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
     {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 214;
+        // P2-E adds two compact control rows (thermometer, dosing) above the read-out
+        imageHeight = 240;
         inventoryLabelY = 1000; // hidden
     }
 
     private com.chemical.client.ReactorScreen.DoseSlider doseSlider;
+    private net.minecraft.client.gui.components.Button valveButton;
+    private boolean clientValveOpen = true;
+
+    // ------------------------------------------------- P2-E control state ----
+    private VesselBlockEntity.ThermoMode thermoMode = VesselBlockEntity.ThermoMode.LINEAR;
+    private double thermoSetpoint = VesselBlockEntity.DEFAULT_THERMO_SETPOINT_C;
+    private double thermoHysteresis = VesselBlockEntity.DEFAULT_THERMO_HYSTERESIS_C;
+    private VesselBlockEntity.DoseControlMode doseMode = VesselBlockEntity.DoseControlMode.MANUAL;
+    private double manualDose = 5.0;
+    private double maxDose = 10.0;
+    private boolean thermoControlsInstalled;
+    private boolean doseControlsInstalled;
 
     @Override
     protected void init()
     {
         super.init();
         VesselBlockEntity vessel = vessel();
-        if (vessel != null && vessel.hasDosingFunnel() && minecraft != null)
+        if (vessel != null)
         {
-            double dose = vessel.getDoseMlPerTick();
-            doseSlider = new DoseSlider(leftPos + 8, topPos + imageHeight - 28, 160, 18, dose);
-            addRenderableWidget(doseSlider);
+            thermoMode = vessel.getThermoMode();
+            thermoSetpoint = vessel.getThermoSetpointC();
+            thermoHysteresis = vessel.getThermoHysteresisC();
+            doseMode = vessel.getDoseControlMode();
+            manualDose = vessel.getManualDoseMlPerTick();
+            maxDose = vessel.getMaxDoseMlPerTick();
+            if (vessel.getAttachments().contains("thermometer")) installThermometerControls();
+            if (vessel.hasDosingFunnel()) installDoseControls();
         }
+        if (vessel != null && vessel.hasValve())
+        {
+            clientValveOpen = vessel.isValveOpen();
+            valveButton = net.minecraft.client.gui.components.Button.builder(
+                            valveLabel(clientValveOpen), b ->
+                            {
+                                clientValveOpen = !clientValveOpen;
+                                b.setMessage(valveLabel(clientValveOpen));
+                                com.chemical.network.ChemicalNetwork.sendValve(menu.blockPos,
+                                        clientValveOpen);
+                            })
+                    .bounds(leftPos + imageWidth - 72, topPos + 2, 64, 16)
+                    .build();
+            addRenderableWidget(valveButton);
+        }
+    }
+
+    /** Thermometer mode + setpoint / hysteresis buttons (row 1). */
+    private void installThermometerControls()
+    {
+        thermoControlsInstalled = true;
+        int y = topPos + 18;
+        addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                        Component.translatable("chemical.reactor.thermo_mode", thermoModeLabel()),
+                        b ->
+                        {
+                            thermoMode = thermoMode == VesselBlockEntity.ThermoMode.LINEAR
+                                    ? VesselBlockEntity.ThermoMode.SWITCH
+                                    : VesselBlockEntity.ThermoMode.LINEAR;
+                            b.setMessage(Component.translatable("chemical.reactor.thermo_mode",
+                                    thermoModeLabel()));
+                            sendThermometer();
+                        })
+                .bounds(leftPos + 8, y, 58, 16).build());
+        addRenderableWidget(smallButton("SP-", leftPos + 70, y, () ->
+        {
+            thermoSetpoint = Math.max(0.0, thermoSetpoint - 1.0);
+            sendThermometer();
+        }));
+        addRenderableWidget(smallButton("SP+", leftPos + 88, y, () ->
+        {
+            thermoSetpoint = Math.min(VesselBlockEntity.MAX_THERMO_SETPOINT_C, thermoSetpoint + 1.0);
+            sendThermometer();
+        }));
+        addRenderableWidget(smallButton("H-", leftPos + 108, y, () ->
+        {
+            thermoHysteresis = Math.max(0.0, Math.round((thermoHysteresis - 0.1) * 10.0) / 10.0);
+            sendThermometer();
+        }));
+        addRenderableWidget(smallButton("H+", leftPos + 126, y, () ->
+        {
+            thermoHysteresis = Math.min(VesselBlockEntity.MAX_THERMO_HYSTERESIS_C,
+                    Math.round((thermoHysteresis + 0.1) * 10.0) / 10.0);
+            sendThermometer();
+        }));
+    }
+
+    /** Dropping funnel mode + maximum dose (row 2), plus the manual rate slider. */
+    private void installDoseControls()
+    {
+        doseControlsInstalled = true;
+        int y = topPos + 52;
+        addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                        Component.translatable("chemical.reactor.dose_mode", doseModeLabel()),
+                        b ->
+                        {
+                            doseMode = doseMode == VesselBlockEntity.DoseControlMode.MANUAL
+                                    ? VesselBlockEntity.DoseControlMode.REDSTONE
+                                    : VesselBlockEntity.DoseControlMode.MANUAL;
+                            b.setMessage(Component.translatable("chemical.reactor.dose_mode",
+                                    doseModeLabel()));
+                            sendDoseControl();
+                        })
+                .bounds(leftPos + 8, y, 58, 16).build());
+        addRenderableWidget(smallButton("M-", leftPos + 70, y, () ->
+        {
+            maxDose = Math.max(0.0, maxDose - 1.0);
+            sendDoseControl();
+        }));
+        addRenderableWidget(smallButton("M+", leftPos + 88, y, () ->
+        {
+            maxDose = Math.min(50.0, maxDose + 1.0);
+            sendDoseControl();
+        }));
+        doseSlider = new DoseSlider(leftPos + 8, topPos + imageHeight - 46, 160, 18, manualDose);
+        addRenderableWidget(doseSlider);
+    }
+
+    private net.minecraft.client.gui.components.Button smallButton(
+            String label, int x, int y, Runnable action)
+    {
+        return net.minecraft.client.gui.components.Button.builder(Component.literal(label),
+                        b -> action.run())
+                .bounds(x, y, 16, 16).build();
+    }
+
+    private Component thermoModeLabel()
+    {
+        return Component.translatable(thermoMode == VesselBlockEntity.ThermoMode.SWITCH
+                ? "chemical.reactor.thermo_switch" : "chemical.reactor.thermo_linear");
+    }
+
+    private Component doseModeLabel()
+    {
+        return Component.translatable(doseMode == VesselBlockEntity.DoseControlMode.REDSTONE
+                ? "chemical.reactor.dose_redstone" : "chemical.reactor.dose_manual");
+    }
+
+    private void sendThermometer()
+    {
+        com.chemical.network.ChemicalNetwork.sendThermometerConfig(menu.blockPos,
+                thermoMode.id(), thermoSetpoint, thermoHysteresis);
+    }
+
+    private void sendDoseControl()
+    {
+        com.chemical.network.ChemicalNetwork.sendDoseControl(menu.blockPos,
+                doseMode.id(), maxDose);
+    }
+
+    /** Client render self-test hook: builds all P2-E controls without a world. */
+    public int buildRedstoneControlsForTest()
+    {
+        installThermometerControls();
+        installDoseControls();
+        return (thermoControlsInstalled ? 5 : 0) + (doseControlsInstalled ? 3 : 0);
+    }
+
+    private static net.minecraft.network.chat.Component valveLabel(boolean open)
+    {
+        return net.minecraft.network.chat.Component.translatable(
+                open ? "chemical.reactor.valve_open" : "chemical.reactor.valve_closed");
     }
 
     private final class DoseSlider extends net.minecraft.client.gui.components.AbstractSliderButton
     {
+        /** Manual dose range: 0..50 mL per tick. */
+        private static final double MAX = 50.0;
         private double actual;
 
         DoseSlider(int x, int y, int width, int height, double initial)
         {
             super(x, y, width, height, net.minecraft.network.chat.Component.empty(),
-                    Math.max(0, Math.min(10, initial)) / 10.0);
-            actual = Math.max(0, Math.min(10, initial));
+                    Math.max(0, Math.min(MAX, initial)) / MAX);
+            actual = Math.max(0, Math.min(MAX, initial));
             updateMessage();
         }
 
@@ -68,7 +220,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         @Override
         protected void applyValue()
         {
-            actual = Math.round(value * 100) / 10.0; // 0..10 in 0.1 steps
+            actual = Math.round(value * MAX * 10.0) / 10.0; // 0..50 in 0.1 steps
+            manualDose = actual;
             updateMessage();
         }
 
@@ -97,8 +250,17 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         var container = vessel.getContainer();
 
         graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
+        if (thermoControlsInstalled)
+            graphics.drawString(font, Component.translatable("chemical.reactor.thermo_summary",
+                            String.format("%.1f", thermoSetpoint),
+                            String.format("%.1f", thermoHysteresis)),
+                    leftPos + 8, topPos + 36, 0xC0C0D0, false);
+        if (doseControlsInstalled)
+            graphics.drawString(font, Component.translatable("chemical.reactor.dose_summary",
+                            doseModeLabel(), String.format("%.1f", maxDose)),
+                    leftPos + 8, topPos + 70, 0xC0C080, false);
 
-        int y = topPos + 24;
+        int y = topPos + 24 + (thermoControlsInstalled ? 26 : 0) + (doseControlsInstalled ? 32 : 0);
         graphics.drawString(font, Component.translatable("chemical.reactor.temperature",
                 String.format("%.1f", container.getTemperature())), leftPos + 10, y, 0xD0D0D0, false);
         y += 12;
@@ -112,8 +274,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
                 pressure > 1e-6 ? String.format("%.1f", pressure) : "--"), leftPos + 10, y, 0xD0D0D0, false);
         y += 12;
 
-        String pH = PhCalculator.estimate(container).isPresent()
-                ? String.format("%.2f", PhCalculator.estimate(container).getAsDouble()) : "--";
+        var phEstimate = PhCalculator.estimate(container);
+        String pH = phEstimate.isPresent() ? String.format("%.2f", phEstimate.getAsDouble()) : "--";
         graphics.drawString(font, Component.translatable("chemical.reactor.ph", pH), leftPos + 10, y, 0xD0D0D0, false);
         y += 12;
 
@@ -132,7 +294,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         float progress = vessel.getReactionProgress();
         if (reactionId != null && !reactionId.isEmpty())
         {
-            graphics.drawString(font, Component.translatable("chemical.reaction." + reactionId),
+            graphics.drawString(font, fitted(reactionName(reactionId), "", 10),
                     leftPos + 10, y, 0xA0E0A0, false);
             int barX = leftPos + 10;
             int barY = y + 10;
@@ -157,9 +319,12 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             y += 11;
             for (int i = 0; i < vessel.getSimRateIds().size() && i < 4; i++)
             {
-                graphics.drawString(font, Component.literal(
-                                vessel.getSimRateIds().get(i) + "  "
-                                        + String.format("%.4f", vessel.getSimRates().get(i)) + " mol/tick"),
+                // The ids are reaction ids (see OdeReactionAdapter): they must be
+                // resolved as reaction names, not substance names. Long localized
+                // names are clipped so the line stays inside the 176 px panel.
+                graphics.drawString(font,
+                        fitted(reactionName(vessel.getSimRateIds().get(i)),
+                                "  " + String.format("%.4f", vessel.getSimRates().get(i)) + " mol/tick", 12),
                         leftPos + 12, y, 0xB0B0B8, false);
                 y += 10;
             }
@@ -174,8 +339,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         {
             for (int i = 0; i < vessel.getSimEntryIds().size() && shown < 8; i++, shown++)
             {
-                graphics.drawString(font, Component.literal(vessel.getSimEntryIds().get(i))
-                                .append(String.format("  %.3f mol", vessel.getSimEntryMoles().get(i))),
+                graphics.drawString(font, fitted(substanceName(vessel.getSimEntryIds().get(i)),
+                                String.format("  %.3f mol", vessel.getSimEntryMoles().get(i)), 12),
                         leftPos + 12, y, 0xB0B0B8, false);
                 y += 11;
             }
@@ -189,10 +354,10 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
                 Component name = substance.isEmpty() || substance.get().hasFlag("placeholder")
                         ? Component.literal(entry.getKey() + " (missing)")
                         : Component.translatable("chemical.substance." + entry.getKey());
-                graphics.drawString(font, name.copy()
-                                .append("  " + String.format("%.1f g / %.0f mL, %.0f%%",
+                graphics.drawString(font, fitted(name,
+                                "  " + String.format("%.1f g / %.0f mL, %.0f%%",
                                         entry.getValue(), container.getVolume(entry.getKey()),
-                                        container.getPurity(entry.getKey()) * 100)),
+                                        container.getPurity(entry.getKey()) * 100), 12),
                         leftPos + 12, y, 0xB0B0B8, false);
                 y += 11;
             }
@@ -237,6 +402,42 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         graphics.fill(x, y - 10, leftPos + imageWidth - 10, y + 1, 0x66000020);
         graphics.drawString(font, message, x + 2, y - 9, 0xFFB060, false);
         return y - 11;
+    }
+
+    /** Localized reaction name, falling back to the id for data-pack reactions. */
+    private static Component reactionName(String reactionId)
+    {
+        String key = "chemical.reaction." + reactionId;
+        return net.minecraft.client.resources.language.I18n.exists(key)
+                ? Component.translatable(key)
+                : Component.literal(reactionId);
+    }
+
+    /** Localized substance name, falling back to the raw id for unknown content. */
+    private static Component substanceName(String substanceId)
+    {
+        String key = "chemical.substance." + substanceId;
+        return net.minecraft.client.resources.language.I18n.exists(key)
+                ? Component.translatable(key)
+                : Component.literal(substanceId);
+    }
+
+    /**
+     * One panel line: a localized name plus its value, clipped with an ellipsis
+     * when the name is too long for the remaining panel width, so no line can
+     * run over the panel edge (some reaction/substance names are 30+ chars).
+     */
+    private Component fitted(Component name, String suffix, int xOffset)
+    {
+        int maxWidth = Math.max(8, imageWidth - xOffset - 6);
+        String text = name.getString();
+        if (font.width(text + suffix) <= maxWidth) return Component.literal(text + suffix);
+        String dots = "...";
+        int budget = Math.max(0, maxWidth - font.width(suffix) - font.width(dots));
+        String line = font.plainSubstrByWidth(text, budget) + dots + suffix;
+        if (font.width(line) > maxWidth)
+            line = font.plainSubstrByWidth(line, Math.max(0, maxWidth - font.width(dots))) + dots;
+        return Component.literal(line);
     }
 
     private VesselBlockEntity vessel()

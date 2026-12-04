@@ -32,7 +32,14 @@
           "grams": 46.1,
           "purity": 0.85
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "ethene_bromination",
@@ -59,7 +66,14 @@
           "grams": 187.9,
           "purity": 0.95
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 45.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -100.0
     },
     {
       "id": "aldol_condensation",
@@ -75,7 +89,10 @@
         {
           "id": "sodium_hydroxide",
           "grams": 4.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -96,7 +113,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 70.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -60.0
     },
     {
       "id": "isopropanol_oxidation",
@@ -115,7 +139,10 @@
       "catalysts": [
         {
           "id": "copper",
-          "grams": 1.0
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 20.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -135,7 +162,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.011982929,
+        "activation_energy_kj_per_mol": 50.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -400.0
     }
   ]
 }

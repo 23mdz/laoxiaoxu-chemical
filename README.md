@@ -2,64 +2,65 @@
 
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
-- ~98 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable
-- 178 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 122 realistic reactions/operations gated by assay (purity), temperature and vessel flags: esterification, transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable
+- 182 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 123 realistic reactions/operations (116 continuous ODE reactions + 7 unit operations) gated by assay (purity), temperature, pressure and vessel flags: esterification (reversible, acid hydrolysis is its reverse step), transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- **Chemistry is always continuous ODE now** (P2): the legacy one-shot settlement engine is gone; every stoichiometric reaction must declare `kinetics.solver = "ode"` and is integrated together with the others in the vessel. Unit operations keep a separate duration beat
+- **Catalyst deactivation**: catalysts act as a rate-law concentration and decay first-order (298.15 K anchored; `deactivation_rate_per_s` / `deactivation_energy_kj_per_mol` / `rate_order`), so high-temperature runs slowly lose activity until more catalyst is added
+- **Pressure coupling**: gas species use the dimensionless activity `a_i = x_i P / P0`; the gas pressure is always included and the compressor adds +200 kPa on top. Pressurising shifts gas equilibria the Le Chatelier way (3A->B conversion 0.50/0.70/0.83 at 0/100/300 kPa; A->2B 0.30/0.22/0.16)
+- **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
+- Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (38); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default (`-Dchemical.solver=implicit` selector hook)
+- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a two-chapter guide with a 5 s particle hologram preview; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
-- Reaction kinetics: optional rate constant / activation energy / catalyst / stir factors drive duration; reversible reactions reach a partial equilibrium
-- P1 final: funnel source terms, adaptive RK4 (rejection/retry, zero allocation), instrument dashboards (power/dose/status), 8 sample reactions migrated to ODE
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path (1.27 us/step), JUnit dynamics tests
-- Generic N-ary reaction engine: extent/limiting reagent, thermal window, over/side reactions, persistent serial state, thermal model, cooling jacket, config wand
-- Pump flow driven by RPM, condenser cooling, bounded snapshot sync; optional JEI information categories and a Create compat skeleton
-- Multi-step (serial) reactions with step-by-step advance and reaction-graph queries
+- Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
+- Pump flow driven by (effective) RPM, cooling jacket through-flow, bounded snapshot sync; optional JEI information categories and a Create compat skeleton
 - Solvent system: numeric pH in water, acidity levels in organic solvents
-- Concentration-dependent kinetics (`orders`), catalyst deactivation (`catalyst_loss`) and heat conduction between adjacent vessels
-- Content packs: `content_pack.json` schema version, datapack+config manifest merge, startup reference check, `/chemistry vessel export|clear` for deleted content
+- Concentration-dependent kinetics (`orders`), catalyst deactivation and heat conduction between adjacent vessels
+- Content packs: `content_pack.json` schema version, datapack+config manifest merge, startup reference check, `/chemical vessel export|clear` for deleted content
 - Pluggable node behaviors and reaction operations: data packs reference registered behaviors, third-party mods add operations without touching the engine
 - Pipe block entities with fluid buffers: liquid/gas really moves along the player's pipe layout
 - Distillation can deposit into pipes and be delivered to a receiver through the network
 - Fluid transport primitives: mass-conserving liquid/gas levelling for the apparatus network
-- Runtime apparatus: placeable apparatus defined by JSON at runtime use one generic block/item (id in NBT), `/chemistry reload` refreshes definitions, deleted ones degrade to a placeholder
-- Apparatus networks: vessels/pipes/pumps form discoverable networks (`/chemistry debug network`), idle networks sleep
+- Runtime apparatus: placeable apparatus defined by JSON at runtime use one generic block/item (id in NBT), `/chemical reload` refreshes definitions, deleted ones degrade to a placeholder
+- Apparatus networks: vessels/pipes/pumps form discoverable networks (`/chemical debug network`), idle networks sleep
 - Port standards (ground joint/flange/tube/thermometer) with leak diagnostics
 - Continuous network distillation/filtration/separation into a receiver
-- Deletable content: `content_pack.json` disable/remove + `/chemistry audit content`
-- Gas compressor: pressurises the sealed vessel above (+200 kPa), persisted and vented correctly
-- Receiver overflow: a full collection flask spills with a warning instead of silently losing material
+- Deletable content: `content_pack.json` disable/remove + `/chemical audit content`
+- Gas compressor: pressurises the sealed vessel above (+200 kPa), persisted, vented correctly, and now also moves gas-phase equilibria; a comparator reads 15 while it runs
+- Receiver overflow: a full collection flask keeps the material in the boiler (or returns it) instead of silently losing it
 - Condenser efficiency: air < Liebig/Allihn < coil condenser scales distillate recovery
-- Visible reaction state: bubbling / reflux drips / precipitate crystals as particles
+- Visible reaction state: bubbling / reflux drips / precipitate crystals as particles (server-broadcast, so they also show on dedicated servers)
 - Reaction conditions: pH and pressure windows gate whether a reaction can run
-- Side reactions and selectivity: reactions declare a selectivity and side products, engine splits the yield
 - Differentiated glassware: cylindrical/pear/pressure-equalising funnels and a thermometer-port distillation head
-- Performance budget self-test: 20 active reactors stay under ~20 us/tick/reactor (budget 2 ms)
-- `/chemistry` debug commands: dump substance/reaction, debug reactor, reload data tables
+- Performance budget self-test: 20 active reactors stay at ~22 us/tick/reactor (budget 2 ms); 20 networks / 100 nodes at ~61 us/tick
+- `/chemical` debug commands (also reachable as `/chemistry`): dump substance/reaction, debug reactor/network/panel/pour, reload data tables, `give substance` for reagents
 - Reactor status GUI (right-click empty hand): substances, temperature, pressure, pH, progress, warnings
 - Burette titration with a numeric pH endpoint
 - Sealed-vessel pressure (ideal gas) with configurable overpressure venting and superheating "bumping"
-- Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step
 - Every stoichiometric reaction conserves its elements - enforced by the data audit
 - Thermal decomposition table: substances held above their stability temperature break down (nitric acid, urea, oxalic acid, ...)
-- Engine cost: ~17 us per tick idle, ~9 us per tick with the full reaction scan (measured in the self-test)
-- Assay follows composition: pouring water into concentrated acid really dilutes it (and ends metal passivation)
+- Assay follows the material: pouring a 68 % acid really carries 68 % into the beaker, through save/reload and through the funnel
 - Passivation: aluminium/iron do not react with cold concentrated nitric or sulfuric acid
 - Minimum-boiling azeotropes cap distillation (95.6 % ethanol, 68 % nitric acid, 20.2 % hydrochloric acid)
 - Dilution safety: heat release, and "never pour water into concentrated acid" splatter
-- Placed vessels scale with capacity (100 mL – 10 L), contents render as tinted fill / gas fog
-- Contents live in item/block NBT and transfer between any container (pour in / scoop out)
+- Placed vessels scale with capacity (100 mL - 10 L), contents render as tinted fill / gas fog
+- Contents live in item/block NBT and transfer between any container (pour in / scoop out); breaking a vessel drops it with its contents, breaking any other block returns its item
 - Reactions run only inside suitable vessels (organic chemistry first, all data-driven)
-- Gases must be sealed in — otherwise they **leak with particle effects and hazards**
+- Gases must be sealed in - otherwise they **leak with particle effects and hazards**
 - Create-style modular equipment: mounted apparatus are 3D models that depend on their vessel and drop when it is dismantled
-- Create-style plumbing: pipes carry **pressure**, not fluid — one pump pushes up to 16 blocks, longer lines need booster pumps, dead ends leak
-- Full documentation index: [docs/README.md](docs/README.md)
-- Everything is data-driven and replaceable — see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); acceptance/test checklist in [docs/TESTING.md](docs/TESTING.md); full implementation & API details in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)
+- Create-style plumbing: pipes are buffers (250 mL each), pumps circulate fluid through the player's pipe layout; a pump tank holds 2 L of water and self-primes from an adjacent water block up to 1 L
+- Full documentation index: [docs/README.md](docs/README.md); P2 migration and catalyst reports in [docs/p2/](docs/p2/migration-report.md)
+- Everything is data-driven and replaceable - see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); testing checklist in [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
 
 ## Play loop (creative)
 
-1. Use `/chemistry give` or the apparatus items to obtain reagents bottle (purity buttons 98 / 68 / 36 / 95 %).
+1. Get reagents with `/chemical give substance <id> [grams] [purity]` into a held container (or it hands out a filled reagent bottle); common ids are listed by `python tools/audit_data.py` or `/chemical dump substance <id>`.
 2. Place a beaker, right-click with the bottle to pour in, bare-hand right-click to measure, sneak-right-click to seal/unseal.
-3. Put a heating mantle below and combine substances for reactions, e.g. ethanol + acetic acid + a bit of sulfuric acid at 70 C = ethyl acetate.
-4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects; collect it by water displacement in a gas bottle.
-5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel. A single pump pressurises 16 blocks of pipe; add booster pumps for longer lines.
+3. Put a heating mantle below and combine substances for reactions, e.g. ethanol + acetic acid + a bit of sulfuric acid at 70 C = ethyl acetate (a reversible reaction stops at its equilibrium; the reverse step is acid hydrolysis).
+4. Leave it unsealed while it produces a gas (e.g. fermentation) and watch the leak effects; collect it by water displacement in a gas bottle. Seal it and add a compressor to shift the gas equilibrium.
+5. Automate: pump (extract) -> connecting tube network -> pump (insert) into another vessel. A pump circulates through the pipe buffers at its effective RPM; put a SWITCH thermometer + comparator/dust loop on the mantle to hold a temperature automatically.
+6. Right-click the lab manual for the Ponder-style setup/reading tutorial (with a particle preview of the reactor).
 
 ## Experiment index
 
@@ -68,7 +69,7 @@ Ready-to-follow recipes are in [docs/06-gameplay-and-instruments.md](docs/06-gam
 | experiment | chain |
 | --- | --- |
 | 95 % ethanol | glucose -> fermentation -> distillation (azeotrope capped) |
-| ethyl acetate | ethanol + acetic acid + conc. sulfuric acid -> esterification |
+| ethyl acetate | ethanol + acetic acid + conc. sulfuric acid -> esterification (Keq ~ 4) |
 | soap | glyceryl tristearate + lye + heat/stir -> soap + glycerin |
 | nitrobenzene | benzene + 68 % nitric acid + conc. sulfuric acid |
 | fuming nitric acid | potassium nitrate + conc. sulfuric acid -> 98 % acid |
@@ -92,13 +93,16 @@ powershell -NoProfile -File tools\verify.ps1            :: audit + build + headl
 powershell -NoProfile -File tools\verify.ps1 -SkipClient :: without launching the client
 python tools\audit_data.py                              :: data audit only
 python tools\jar_audit.py                               :: models / textures / lang / recipes inside the jar
+python tools\migrate_legacy_ode.py --check              :: 116/116 ODE reactions
+python tools\tune_catalyst_deactivation.py --check      :: catalyst deactivation tiers
 ```
 
 The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (132 checks + 27 walkthroughs)`.
+A green run currently reports `SELFTEST: OK (655 checks + 29 walkthroughs)`;
+`./gradlew test` runs 38 JUnit tests, and the client smoke test reports 19 render checks.
 
 ## Data files
 
@@ -113,14 +117,19 @@ A green run currently reports `SELFTEST: OK (132 checks + 27 walkthroughs)`.
 
 ```
 com.chemical
+  ChemConstants shared physical/protocol constants
   api           Substance, SubstanceState (public API)
-  chemistry     SubstanceManager, FormulaParser
-  apparatus     ApparatusType, ApparatusRegistry (data-driven)
+  chemistry     SubstanceManager, FormulaParser, FluidTransport, PressureModel, rules
+  apparatus     ApparatusType, ApparatusRegistry (data-driven), NodeKind
   container     IChemicalContainer, SimpleChemicalContainer, capability
-  reaction      Reaction, ReactionRegistry, ReactionEngine (+ gas leak effects)
-  block         VesselBlock, PipeBlock, PumpBlock, HeatingMantleBlock, MagneticStirrerBlock
-  blockentity   VesselBlockEntity, PumpBlockEntity, PipeNetwork
-  item          GlasswareItem, VesselItem
-  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu
-  network       ChemicalNetwork
+  reaction      Reaction(.Kinetics/.Catalyst), ReactionRegistry, ReactionEngine, OdeReactionAdapter
+  sim           OdeSolver, Rk4Solver, ImplicitEulerSolver (experimental), ChemSolver, Derivatives, ReactionNetwork
+  block         VesselBlock, PipeBlock, PumpBlock, HeatingMantleBlock, ...
+  blockentity   VesselBlockEntity, PumpBlockEntity, CoolingJacketBlockEntity, MachineSettingsBlockEntity
+  apparatus/network  NetworkScheduler, TopologyScanner, NetworkPorts, nodes
+  item          GlasswareItem, VesselItem, ConfigWandItem, LabManualItem
+  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu, GuideScreen, PourScreen
+  command       /chemical (alias /chemistry) diagnostics
+  network       ChemicalNetwork (C2S settings/redstone packets)
+  debug         self-test suites (legacy removal, redstone control, thermal scenarios, organic types)
 ```

@@ -43,12 +43,21 @@ public final class DistillationNode
         overflowLogged = false;
     }
 
-    /** True when the vessel is a network distillation node. */
+    /** True when the vessel is a network distillation node with somewhere to put the distillate. */
     public static boolean isNetworkDistilling(VesselBlockEntity vessel)
     {
+        if (!hasDistillationHardware(vessel)) return false;
+        VesselBlockEntity receiver = receiver(vessel);
+        if (receiver != null && receiver.getContainer().getFreeVolume() > 1e-6) return true;
+        var pipe = adjacentPipe(vessel);
+        return pipe != null && pipe.getBuffer().getFreeVolume() > 1e-6;
+    }
+
+    /** True when a condenser or fractionating column is mounted. */
+    private static boolean hasDistillationHardware(VesselBlockEntity vessel)
+    {
         Set<NodeRole> roles = NodeRole.rolesOf(vessel.getAttachments());
-        if (!roles.contains(NodeRole.CONDENSER) && !roles.contains(NodeRole.COLUMN)) return false;
-        return receiver(vessel) != null || adjacentPipe(vessel) != null;
+        return roles.contains(NodeRole.CONDENSER) || roles.contains(NodeRole.COLUMN);
     }
 
     /** Receiver next to the vessel (first adjacent vessel with capacity). */
@@ -134,23 +143,36 @@ public final class DistillationNode
 
         double got = source.extract(candidate, take);
         double leftover = target.insert(candidate, got);
+        double gotWater = 0;
+        double leftoverWater = 0;
         if (waterTake > 0)
-            leftover += target.insert("water", source.extract("water", waterTake));
-        if (leftover > 1e-6)
         {
-            overflowEvents++;
-            if (!overflowLogged)
-            {
-                overflowLogged = true;
-                ChemicalMod.LOGGER.warn("Receiver overflow during network distillation: {} g spilled",
-                        String.format("%.2f", leftover));
-            }
-            level.addParticle(ParticleTypes.CLOUD,
-                    vessel.getBlockPos().getX() + 0.5, vessel.getBlockPos().getY() + 0.9,
-                    vessel.getBlockPos().getZ() + 0.5, 0, 0.06, 0);
+            gotWater = source.extract("water", waterTake);
+            leftoverWater = target.insert("water", gotWater);
+        }
+        if (leftover + leftoverWater > 1e-6)
+        {
+            // never destroy the distillate: whatever the target cannot hold goes
+            // back into the boiling flask (the old path silently dropped it)
+            if (leftover > 1e-9) source.insert(candidate, leftover);
+            if (leftoverWater > 1e-9) source.insert("water", leftoverWater);
+            spill(level, vessel, leftover + leftoverWater);
         }
         vessel.setChanged();
-        return (int) Math.round(got);
+        return (int) Math.round(got - leftover);
+    }
+
+    /** Visible spill when a distilling receiver is full (mass is preserved above). */
+    private static void spill(Level level, VesselBlockEntity vessel, double grams)
+    {
+        if (grams <= 1e-6) return;
+        overflowEvents++;
+        if (overflowEvents % 100 == 1)
+            ChemicalMod.LOGGER.warn("Distillation receiver full: {} g could not be collected (kept in the flask)",
+                    String.format("%.2f", grams));
+        com.chemical.chemistry.Effects.particle(level, ParticleTypes.CLOUD,
+                vessel.getBlockPos().getX() + 0.5, vessel.getBlockPos().getY() + 0.9,
+                vessel.getBlockPos().getZ() + 0.5, 0, 0.06, 0);
     }
 
     private static String lowestBoilingLiquid(IChemicalContainer container)
@@ -174,7 +196,7 @@ public final class DistillationNode
     /** Best condensing efficiency among condenser/column pieces (1.0 = none). */
     public static double condenserEfficiency(VesselBlockEntity vessel)
     {
-        double best = 1.0;
+        double best = 0.0;
         boolean found = false;
         for (String id : vessel.getAttachments())
         {

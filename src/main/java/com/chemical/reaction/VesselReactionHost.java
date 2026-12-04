@@ -81,7 +81,9 @@ public final class VesselReactionHost implements ReactionEngine.Host
     @Override
     public boolean isHeated()
     {
-        return vessel.getContainer().getTemperature() > 60;
+        // "requires_heat" means a mantle / hotplate / lamp is actually running,
+        // not that the liquid happens to be warm from an earlier exotherm
+        return vessel.hasExternalHeatSource();
     }
 
     @Override
@@ -102,20 +104,43 @@ public final class VesselReactionHost implements ReactionEngine.Host
         return vessel.getDoseMlPerTick();
     }
 
+    /**
+     * Effective heater power for the ODE kernel. An explicit power slider wins;
+     * a target temperature is turned into a proportional controller so an ODE
+     * vessel inside a mantle still reaches its set point (the block-side thermal
+     * model is disabled while the kernel integrates, so this is the only path).
+     * Redstone control is applied through the machine's effective values, so a
+     * switch with signal 0 really means "heater off" in the ODE path too.
+     */
     @Override
     public double heaterPowerWatts()
     {
         Level level = getLevel();
         if (level == null) return 0;
-        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, getBlockPos())
-                .map(machine -> (double) machine.getPowerWatts()).orElse(0.0);
+        var machine = com.chemical.blockentity.MachineSettingsBlockEntity.below(level, getBlockPos());
+        if (machine.isPresent())
+        {
+            int explicit = machine.get().effectivePowerWatts();
+            if (explicit > 0) return explicit;
+            if (machine.get().isHeatingActive())
+            {
+                double target = machine.get().effectiveTargetTemperature();
+                double current = vessel.getContainer().getTemperature();
+                if (current < target - 0.5)
+                    return Math.min(2000.0, 40.0 * (target - current));
+            }
+            return 0;
+        }
+        // an alcohol lamp (below or the vessel itself) is a fixed heat source
+        return vessel.hasExternalHeatSource() ? 300.0 : 0.0;
     }
 
     @Override
     public double coolantTemperatureK()
     {
         var jacket = adjacentJacket();
-        return jacket == null ? 293.15 : jacket.getCoolant().getTemperature() + 273.15;
+        return jacket == null ? com.chemical.ChemConstants.STANDARD_TEMPERATURE_K
+                : jacket.getCoolant().getTemperature() + com.chemical.ChemConstants.KELVIN_OFFSET;
     }
 
     @Override
@@ -123,6 +148,17 @@ public final class VesselReactionHost implements ReactionEngine.Host
     {
         var jacket = adjacentJacket();
         return jacket == null ? 0.0 : jacket.getCoolantFlowLPerS();
+    }
+
+    /**
+     * Extra pressure from an adjacent compressor (kPa). Kept for hosts and
+     * tests that want the vessel-side value; the ODE kernel reads the same
+     * number from the container (the compressor writes it there), so no extra
+     * plumbing is needed in {@link ReactionEngine}.
+     */
+    public double pressureBoostKpa()
+    {
+        return vessel.getContainer().getPressureBoostKpa();
     }
 
     private com.chemical.blockentity.CoolingJacketBlockEntity adjacentJacket()

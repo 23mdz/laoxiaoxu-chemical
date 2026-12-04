@@ -10,7 +10,7 @@ import com.chemical.container.IChemicalContainer;
  */
 public final class PressureModel
 {
-    private static final double GAS_CONSTANT = 8.314; // J / (mol K)
+    private static final double GAS_CONSTANT = com.chemical.ChemConstants.GAS_CONSTANT; // J / (mol K)
 
     private PressureModel()
     {

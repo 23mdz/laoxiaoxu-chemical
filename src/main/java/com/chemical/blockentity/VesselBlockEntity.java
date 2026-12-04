@@ -6,11 +6,12 @@ import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
 import com.chemical.reaction.VesselReactionHost;
 import com.chemical.apparatus.PortRegistry;
-import com.chemical.apparatus.PortType;
 import com.chemical.apparatus.SealState;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkNode;
 import com.chemical.apparatus.network.NetworkPort;
+import com.chemical.apparatus.network.NetworkPorts;
+import com.chemical.apparatus.network.NodeKind;
 import com.chemical.apparatus.network.NetworkScheduler;
 import net.minecraft.core.Direction;
 import java.util.LinkedHashMap;
@@ -45,9 +46,67 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public static final double ROOM_TEMPERATURE = 20.0;
     public static final double HEATING_TEMPERATURE = 250.0;
 
+    /** How the dropping funnel dose is controlled (P2-E). */
+    public enum DoseControlMode
+    {
+        /** Use the configured manual rate. */
+        MANUAL,
+        /** Use signal / 15 of the configured maximum rate. */
+        REDSTONE;
+
+        public static DoseControlMode byId(int id)
+        {
+            return id > 0 ? REDSTONE : MANUAL;
+        }
+
+        public byte id()
+        {
+            return (byte) ordinal();
+        }
+    }
+
+    /** Thermometer output mode (P2-E). */
+    public enum ThermoMode
+    {
+        /** 20..400 C maps linearly to 0..15. */
+        LINEAR,
+        /** Threshold switch with hysteresis and latch, full 0/15 output. */
+        SWITCH;
+
+        public static ThermoMode byId(int id)
+        {
+            return id > 0 ? SWITCH : LINEAR;
+        }
+
+        public byte id()
+        {
+            return (byte) ordinal();
+        }
+    }
+
+    /** Default SWITCH setpoint / hysteresis of the thermometer. */
+    public static final double DEFAULT_THERMO_SETPOINT_C = 65.0;
+    public static final double DEFAULT_THERMO_HYSTERESIS_C = 0.5;
+    /** Upper bound of the thermometer configuration (the LINEAR range end). */
+    public static final double MAX_THERMO_SETPOINT_C = 400.0;
+    public static final double MAX_THERMO_HYSTERESIS_C = 50.0;
+
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
     private final SimpleChemicalContainer dosingBuffer = new SimpleChemicalContainer(500);
-    private double doseMlPerTick = 5.0;
+    /** Manual dose when the funnel is not redstone controlled (mL per tick). */
+    private double manualDoseMlPerTick = 5.0;
+    /** Dose at signal 15 in {@link DoseControlMode#REDSTONE} (mL per tick). */
+    private double maxDoseMlPerTick = 10.0;
+    /** How the funnel dose is controlled (persisted). */
+    private DoseControlMode doseControlMode = DoseControlMode.MANUAL;
+    /** Transient strongest neighbour signal of the vessel (update-tag only). */
+    private int funnelSignal;
+    /** Thermometer configuration (persisted). */
+    private ThermoMode thermoMode = ThermoMode.LINEAR;
+    private double thermoSetpointC = DEFAULT_THERMO_SETPOINT_C;
+    private double thermoHysteresisC = DEFAULT_THERMO_HYSTERESIS_C;
+    /** Latched SWITCH output; survives ticks inside the hysteresis band. */
+    private boolean thermoLatched;
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
     /** Snapshot fields for the reactor panel (synced from the server). */
     private double simDTdt;
@@ -57,12 +116,46 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private final java.util.List<Double> simEntryMoles = new java.util.ArrayList<>();
     private final java.util.List<String> simRateIds = new java.util.ArrayList<>();
     private final java.util.List<Double> simRates = new java.util.ArrayList<>();
+    /** Read-only views so the screen can never corrupt the panel state. */
+    private final java.util.List<String> simEntryIdsView =
+            java.util.Collections.unmodifiableList(simEntryIds);
+    private final java.util.List<Double> simEntryMolesView =
+            java.util.Collections.unmodifiableList(simEntryMoles);
+    private final java.util.List<String> simRateIdsView =
+            java.util.Collections.unmodifiableList(simRateIds);
+    private final java.util.List<Double> simRatesView =
+            java.util.Collections.unmodifiableList(simRates);
+    /** Cached port seal (the GUI reads it every frame). */
+    private SealState cachedPortSeal = SealState.OPEN;
+    /** Cached "content was deleted" flag, keyed by the container revision. */
+    private int missingCheckVersion = -1;
+    private boolean missingContent;
+    /** Client render cache: dominant colour / fill / state per container revision. */
+    private int renderCacheVersion = -1;
+    private double renderFill;
+    private int renderColor = 0xFFFFFF;
+    private int renderState;
+    /** Stirring speed synced to the client for the rendering of the rod. */
+    private int stirRpmSnapshot;
     private double simFunnelMl;
     private double simFunnelDose;
     private double simCoolantTempC;
     private double simCoolantFlow;
+    /** Client-side snapshot of the running reaction (the client never ticks the engine). */
+    private float snapshotProgress;
+    private String snapshotReaction = "";
+    private String snapshotPhase = "";
     /** Set once if the engine throws, so the log is not spammed every tick. */
     private boolean engineFaultLogged;
+    /** Resolved behaviors of this node (invalidated when attachments change). */
+    private java.util.List<com.chemical.apparatus.network.behavior.NetworkNodeBehavior> cachedBehaviors;
+    /** Per-tick neighbour cache (machine below, compressor, jacket). */
+    private boolean neighbourCacheValid;
+    private MachineSettingsBlockEntity cachedMachine;
+    private CoolingJacketBlockEntity cachedJacket;
+    private CompressorBlockEntity cachedCompressor;
+    /** Last redstone level pushed to comparators (thermometer attachment). */
+    private int lastAnalogOutput;
     /** Signature of the last snapshot sent to clients (incremental sync, stage 6). */
     private int lastSyncSignature;
     /** Number of snapshots sent (self-test/diagnostics). */
@@ -71,6 +164,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private String apparatusId = "";
     private int tickCounter;
     private boolean lampLit;
+    /** Valve state: false closes the pipe ports until the vessel is isolated. */
+    private boolean valveOpen = true;
     /** Deferred chunk-sync flag: sync at most every 20 ticks. */
     private boolean needsSync;
 
@@ -108,33 +203,215 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return false;
     }
 
-    public double getDoseMlPerTick()
+    /** True when a valve is mounted on this vessel. */
+    public boolean hasValve()
     {
-        return doseMlPerTick;
+        return attachments.contains("valve");
     }
 
+    /** Open valve: false isolates the vessel from the pipe network. */
+    public boolean isValveOpen()
+    {
+        return valveOpen;
+    }
+
+    public void setValveOpen(boolean open)
+    {
+        if (valveOpen == open) return;
+        valveOpen = open;
+        markForSync();
+        if (level != null && !level.isClientSide)
+            NetworkScheduler.invalidate(level, worldPosition);
+    }
+
+    /**
+     * Effective dose in mL per tick: the manual rate, or signal / 15 of the
+     * configured maximum in redstone mode. The reaction host and the dosing
+     * tick both consume this value, so redstone dosing also reaches the ODE
+     * kernel's injection term.
+     */
+    public double getDoseMlPerTick()
+    {
+        return doseControlMode == DoseControlMode.REDSTONE
+                ? funnelSignal / 15.0 * maxDoseMlPerTick
+                : manualDoseMlPerTick;
+    }
+
+    /** Sets the manual dose rate (mL per tick). */
     public void setDoseMlPerTick(double value)
     {
-        doseMlPerTick = Math.max(0.0, Math.min(50.0, value));
+        setManualDoseMlPerTick(value);
+    }
+
+    public double getManualDoseMlPerTick()
+    {
+        return manualDoseMlPerTick;
+    }
+
+    public void setManualDoseMlPerTick(double value)
+    {
+        if (!Double.isFinite(value)) return;
+        double clamped = Math.max(0.0, Math.min(50.0, value));
+        if (Math.abs(clamped - manualDoseMlPerTick) < 1e-9) return;
+        manualDoseMlPerTick = clamped;
         setChanged();
+        markForSync();
+    }
+
+    public double getMaxDoseMlPerTick()
+    {
+        return maxDoseMlPerTick;
+    }
+
+    public void setMaxDoseMlPerTick(double value)
+    {
+        if (!Double.isFinite(value)) return;
+        double clamped = Math.max(0.0, Math.min(50.0, value));
+        if (Math.abs(clamped - maxDoseMlPerTick) < 1e-9) return;
+        maxDoseMlPerTick = clamped;
+        setChanged();
+        markForSync();
+    }
+
+    public DoseControlMode getDoseControlMode()
+    {
+        return doseControlMode;
+    }
+
+    public void setDoseControlMode(DoseControlMode mode)
+    {
+        DoseControlMode next = mode == null ? DoseControlMode.MANUAL : mode;
+        if (next == doseControlMode) return;
+        doseControlMode = next;
+        setChanged();
+        markForSync();
+    }
+
+    /** Last sampled neighbour signal 0..15 (transient; used by redstone dosing). */
+    public int getFunnelSignal()
+    {
+        return funnelSignal;
+    }
+
+    private void setFunnelSignal(int signal)
+    {
+        int clamped = Math.max(0, Math.min(15, signal));
+        if (clamped == funnelSignal) return;
+        funnelSignal = clamped;
+        markForSync();
+    }
+
+    // --------------------------------------------------- thermometer config ----
+
+    public ThermoMode getThermoMode()
+    {
+        return thermoMode;
+    }
+
+    public void setThermoMode(ThermoMode mode)
+    {
+        ThermoMode next = mode == null ? ThermoMode.LINEAR : mode;
+        if (next == thermoMode) return;
+        thermoMode = next;
+        setChanged();
+        markForSync();
+    }
+
+    public double getThermoSetpointC()
+    {
+        return thermoSetpointC;
+    }
+
+    public void setThermoSetpointC(double celsius)
+    {
+        if (!Double.isFinite(celsius)) return;
+        double clamped = Math.max(0.0, Math.min(MAX_THERMO_SETPOINT_C, celsius));
+        if (Math.abs(clamped - thermoSetpointC) < 1e-9) return;
+        thermoSetpointC = clamped;
+        setChanged();
+        markForSync();
+    }
+
+    public double getThermoHysteresisC()
+    {
+        return thermoHysteresisC;
+    }
+
+    public void setThermoHysteresisC(double celsius)
+    {
+        if (!Double.isFinite(celsius)) return;
+        double clamped = Math.max(0.0, Math.min(MAX_THERMO_HYSTERESIS_C, celsius));
+        if (Math.abs(clamped - thermoHysteresisC) < 1e-9) return;
+        thermoHysteresisC = clamped;
+        setChanged();
+        markForSync();
+    }
+
+    public boolean isThermoLatched()
+    {
+        return thermoLatched;
+    }
+
+    /**
+     * Current thermometer output 0..15. LINEAR keeps the 20..400 C mapping;
+     * SWITCH is the latched threshold detector used by the redstone loop.
+     */
+    public int thermometerOutput()
+    {
+        if (!attachments.contains("thermometer")) return 0;
+        if (thermoMode == ThermoMode.SWITCH)
+            return thermoLatched ? 15 : 0;
+        return linearThermometerOutput(container.getTemperature());
+    }
+
+    /** Updates the SWITCH latch once per tick (server side). */
+    private void updateThermometer()
+    {
+        if (thermoMode != ThermoMode.SWITCH || !attachments.contains("thermometer")) return;
+        double temperature = container.getTemperature();
+        double high = thermoSetpointC + thermoHysteresisC * 0.5;
+        double low = thermoSetpointC - thermoHysteresisC * 0.5;
+        if (temperature >= high) thermoLatched = true;
+        else if (temperature <= low) thermoLatched = false;
+    }
+
+    private static int linearThermometerOutput(double temperatureC)
+    {
+        double fraction = Math.max(0.0, Math.min(1.0, (temperatureC - 20.0) / 380.0));
+        return (int) Math.round(fraction * 15.0);
     }
 
     /** Moves up to the configured rate from the funnel reservoir into the vessel. */
     private void doseTick()
     {
         if (engine.isOdeActive()) return; // the ODE adapter injects the funnel as a source term
-        if (doseMlPerTick <= 0 || dosingBuffer.isEmpty() || !hasDosingFunnel()) return;
-        double budget = doseMlPerTick;
+        double dose = getDoseMlPerTick();
+        if (dose <= 0 || dosingBuffer.isEmpty() || !hasDosingFunnel()) return;
+        // the rate is millilitres per tick, the containers store grams
+        double budgetMl = dose;
         boolean moved = false;
         for (String id : new ArrayList<>(dosingBuffer.getContents().keySet()))
         {
-            if (budget <= 1e-9) break;
-            double grams = Math.min(budget, dosingBuffer.getMass(id));
+            if (budgetMl <= 1e-9) break;
+            double perGram = com.chemical.chemistry.SubstanceManager.getOrFallback(id).volumeOf(1.0);
+            if (perGram <= 1e-12) continue;
+            double grams = Math.min(budgetMl / perGram, dosingBuffer.getMass(id));
             if (grams <= 1e-9) continue;
+            // the reservoir may hold an impure reagent: carry its assay over
+            double sourcePurity = dosingBuffer.getPurity(id);
+            double existing = container.getMass(id);
+            double existingPurity = existing > 0 ? container.getPurity(id) : sourcePurity;
             double got = com.chemical.chemistry.FluidTransport.move(dosingBuffer, container, id, grams);
             if (got > 1e-9)
             {
-                budget -= got;
+                if (sourcePurity < 1.0 - 1e-9)
+                {
+                    double total = existing + got;
+                    if (total > 1e-12)
+                        container.setPurity(id,
+                                (existingPurity * existing + sourcePurity * got) / total);
+                }
+                budgetMl -= got * perGram;
                 moved = true;
             }
         }
@@ -151,17 +428,36 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return engine;
     }
 
+    /**
+     * Resolves the apparatus id once. A valid id from item placement or NBT
+     * always wins; a per-id vessel block (chemical:beaker,
+     * chemical:alcohol_lamp, ...) derives it from its registered block path
+     * when the id is empty, so a command-placed vessel behaves like an
+     * item-placed one. The generic runtime apparatus block can never derive
+     * its id from the block and keeps the NBT value (possibly empty).
+     */
+    private String resolveApparatusId()
+    {
+        if (!apparatusId.isEmpty()) return apparatusId;
+        BlockState state = getBlockState();
+        if (state == null) return apparatusId;
+        if (state.getBlock() instanceof com.chemical.block.GenericApparatusBlock) return apparatusId;
+        net.minecraft.resources.ResourceLocation key =
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        if (key != null) apparatusId = key.getPath();
+        return apparatusId;
+    }
+
     public com.chemical.apparatus.ApparatusType getVesselType()
     {
-        String id = apparatusId;
-        if (id.isEmpty())
-            id = getBlockState().getBlock().getDescriptionId().replace("block.chemical.", "");
+        String id = resolveApparatusId();
+        if (id.isEmpty()) return null;
         return com.chemical.apparatus.ApparatusRegistry.get(id).orElse(null);
     }
 
     public String getApparatusId()
     {
-        return apparatusId;
+        return resolveApparatusId();
     }
 
     /** Substance ids currently held that no longer exist in the registry. */
@@ -175,7 +471,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 
     public boolean hasMissingContent()
     {
-        return !missingContentIds().isEmpty();
+        if (missingCheckVersion != container.version())
+        {
+            missingCheckVersion = container.version();
+            missingContent = !missingContentIds().isEmpty();
+        }
+        return missingContent;
     }
 
     /** Removes substances whose definition was deleted; returns how many ids were cleared. */
@@ -209,22 +510,22 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 
     public java.util.List<String> getSimEntryIds()
     {
-        return simEntryIds;
+        return simEntryIdsView;
     }
 
     public java.util.List<Double> getSimEntryMoles()
     {
-        return simEntryMoles;
+        return simEntryMolesView;
     }
 
     public java.util.List<String> getSimRateIds()
     {
-        return simRateIds;
+        return simRateIdsView;
     }
 
     public java.util.List<Double> getSimRates()
     {
-        return simRates;
+        return simRatesView;
     }
 
     public double getSimFunnelMl()
@@ -250,18 +551,19 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** True when the apparatus definition still exists (content pack may delete it). */
     public boolean isTypeKnown()
     {
-        return com.chemical.apparatus.ApparatusRegistry.get(apparatusId).isPresent();
+        String id = resolveApparatusId();
+        return !id.isEmpty() && com.chemical.apparatus.ApparatusRegistry.get(id).isPresent();
     }
 
     /** Never-null type for UI/rendering (placeholder for deleted apparatus). */
     public com.chemical.apparatus.ApparatusType getTypeOrPlaceholder()
     {
-        return com.chemical.apparatus.ApparatusRegistry.getOrFallback(apparatusId);
+        return com.chemical.apparatus.ApparatusRegistry.getOrFallback(resolveApparatusId());
     }
 
     public boolean isAlcoholLamp()
     {
-        return "alcohol_lamp".equals(apparatusId);
+        return "alcohol_lamp".equals(resolveApparatusId());
     }
 
     public boolean isLampHeated()
@@ -303,6 +605,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (com.chemical.apparatus.ApparatusRegistry.get(attachmentId)
                 .map(t -> t.hasFlag("SEALED")).orElse(false))
             container.setSealed(true);
+        cachedBehaviors = null;
+        neighbourCacheValid = false;
         setChanged();
     }
 
@@ -313,11 +617,24 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (attachments.isEmpty()) return null;
         String id = attachments.remove(attachments.size() - 1);
         updatePortSeal();
+        cachedBehaviors = null;
+        neighbourCacheValid = false;
         if (com.chemical.apparatus.ApparatusRegistry.get(id)
                 .map(t -> t.hasFlag("SEALED")).orElse(false))
-            container.setSealed(false);
+            container.setSealed(hasSealedPiece());
         setChanged();
         return id;
+    }
+
+    /** True when a remaining attachment (or the vessel itself) keeps it sealed. */
+    private boolean hasSealedPiece()
+    {
+        for (String attachment : attachments)
+            if (com.chemical.apparatus.ApparatusRegistry.get(attachment)
+                    .map(t -> t.hasFlag("SEALED")).orElse(false))
+                return true;
+        com.chemical.apparatus.ApparatusType type = getVesselType();
+        return type != null && type.hasFlag("SEALED");
     }
 
     // ----------------------------------------------------------------- tick ----
@@ -332,7 +649,15 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             return;
 
         be.tickCounter++;
-        be.updateTemperature();
+        be.neighbourCacheValid = false;
+        // redstone inputs are sampled at the top of the tick: the funnel dose and
+        // the thermometer switch below use the values of this tick
+        be.setFunnelSignal(level.getBestNeighborSignal(pos));
+        be.updateThermometer();
+        // an ODE reaction integrates temperature itself (heater power, ambient
+        // loss and jacket coolant are kernel boundary conditions); running the
+        // block-side thermal model on top of it doubled the energy
+        if (!be.engine.isOdeActive()) be.updateTemperature();
         if (be.tickCounter % 5 == 0) be.conductHeat();
         be.updatePressureBoost();
         be.updatePortSeal();
@@ -340,7 +665,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (be.isAlcoholLamp() && be.lampLit)
             be.burnFuel();
         if (be.tickCounter % 10 == 0)
+        {
             be.runReactionTick(level);
+            be.updateAnalogOutput();
+        }
         if (be.tickCounter % 6 == 0)
             be.emitVisualEffects(level);
         if (be.needsSync && be.tickCounter % 20 == 0)
@@ -364,12 +692,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         {
             switch (effect)
             {
-                case BUBBLING -> level.addParticle(ParticleTypes.BUBBLE,
+                case BUBBLING -> com.chemical.chemistry.Effects.particle(level, ParticleTypes.BUBBLE,
                         pos.getX() + 0.3 + rand.nextDouble() * 0.4, pos.getY() + 0.55,
                         pos.getZ() + 0.3 + rand.nextDouble() * 0.4, 0, 0.08, 0);
-                case REFLUX -> level.addParticle(ParticleTypes.DRIPPING_WATER,
+                case REFLUX -> com.chemical.chemistry.Effects.particle(level, ParticleTypes.DRIPPING_WATER,
                         pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5, 0, -0.05, 0);
-                case PRECIPITATE -> level.addParticle(ParticleTypes.SNOWFLAKE,
+                case PRECIPITATE -> com.chemical.chemistry.Effects.particle(level, ParticleTypes.SNOWFLAKE,
                         pos.getX() + 0.2 + rand.nextDouble() * 0.6, pos.getY() + 0.6,
                         pos.getZ() + 0.2 + rand.nextDouble() * 0.6, 0, -0.03, 0);
             }
@@ -390,13 +718,14 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Recomputes whether the neck assembly leaks and mirrors it into the container. */
     public void updatePortSeal()
     {
-        container.setSealLeaking(getPortSeal() == SealState.LEAK);
+        cachedPortSeal = PortRegistry.sealOf(resolveApparatusId(), attachments);
+        container.setSealLeaking(cachedPortSeal == SealState.LEAK);
     }
 
     /** Current seal state of the mounted pieces against this vessel's neck. */
     public SealState getPortSeal()
     {
-        return PortRegistry.sealOf(apparatusId, attachments);
+        return cachedPortSeal;
     }
 
     /**
@@ -442,12 +771,28 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Cheap signature of everything {@link #getUpdateTag()} carries. */
     private int syncSignature()
     {
-        int result = container.serializeNBT().hashCode();
+        // the container revision is maintained by the container itself; the old
+        // version serialised the whole inventory to NBT twice per sync just to
+        // compute a hash
+        int result = container.version();
         result = 31 * result + Long.hashCode(Math.round(container.getTemperature() * 2.0));
         result = 31 * result + Boolean.hashCode(container.isSealed());
+        result = 31 * result + Long.hashCode(Math.round(container.getPressureBoostKpa()));
         result = 31 * result + (engine.getActiveReaction() == null ? 0 : engine.getActiveReaction().hashCode());
         result = 31 * result + Long.hashCode(Math.round(engine.getProgress() * 100.0f));
         result = 31 * result + attachments.size();
+        for (String attachment : attachments) result = 31 * result + attachment.hashCode();
+        result = 31 * result + Boolean.hashCode(valveOpen);
+        // P2-E control state: the dashboard must update when a packet or the
+        // live signal changes the dose / thermometer configuration
+        result = 31 * result + doseControlMode.ordinal();
+        result = 31 * result + Long.hashCode(Math.round(manualDoseMlPerTick * 10.0));
+        result = 31 * result + Long.hashCode(Math.round(maxDoseMlPerTick * 10.0));
+        result = 31 * result + funnelSignal;
+        result = 31 * result + thermoMode.ordinal();
+        result = 31 * result + Long.hashCode(Math.round(thermoSetpointC * 10.0));
+        result = 31 * result + Long.hashCode(Math.round(thermoHysteresisC * 10.0));
+        result = 31 * result + Boolean.hashCode(thermoLatched);
         return result;
     }
 
@@ -463,9 +808,9 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         double boost = 0.0;
         if (level != null && container.isSealed())
         {
-            if (level.getBlockEntity(worldPosition.below()) instanceof com.chemical.blockentity.CompressorBlockEntity c
-                    && c.isActive())
-                boost = com.chemical.blockentity.CompressorBlockEntity.TARGET_PRESSURE_KPA;
+            if (!neighbourCacheValid) refreshNeighbourCache();
+            if (cachedCompressor != null && cachedCompressor.isActive())
+                boost = CompressorBlockEntity.TARGET_PRESSURE_KPA;
         }
         if (Math.abs(container.getPressureBoostKpa() - boost) > 0.5)
         {
@@ -482,7 +827,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             double before = container.getTemperature();
             double target = heatTarget();
             double power = machinePowerWatts();
-            double next = com.chemical.chemistry.ThermalModel.step(container, target, power, 0.05);
+            double next = com.chemical.chemistry.ThermalModel.step(container, target, power,
+                    com.chemical.ChemConstants.TICK_SECONDS);
             if (Math.abs(next - before) > 0.05) markForSync();
             container.setTemperature(next);
             return;
@@ -494,23 +840,58 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
     }
 
-    /** True when an explicit power or a cooling jacket makes the continuous model meaningful. */
+    /**
+     * True when an explicit power, a redstone-controlled machine or a cooling
+     * jacket makes the continuous model meaningful. Redstone-controlled
+     * machines always use the continuous model (even in stand-by) so the
+     * heater-off phase cools smoothly instead of snapping back to room
+     * temperature through the legacy exponential path.
+     */
     private boolean useThermalModel()
     {
-        if (machinePowerWatts() > 0) return true;
-        if (level == null) return false;
-        for (Direction dir : Direction.values())
-            if (level.getBlockEntity(worldPosition.relative(dir))
-                    instanceof com.chemical.blockentity.CoolingJacketBlockEntity) return true;
-        return false;
+        MachineSettingsBlockEntity machine = machineBelow();
+        if (machine != null && (machine.getControlMode() != MachineSettingsBlockEntity.ControlMode.MANUAL
+                || machine.getPowerWatts() > 0))
+            return true;
+        if (!neighbourCacheValid) refreshNeighbourCache();
+        return cachedJacket != null;
     }
 
-    /** Explicit heater power from the machine below (0 = legacy target mode). */
+    /** Effective heater power from the machine below (redstone modulated). */
     private double machinePowerWatts()
     {
-        if (level == null) return 0;
-        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition)
-                .map(m -> (double) m.getPowerWatts()).orElse(0.0);
+        MachineSettingsBlockEntity machine = machineBelow();
+        return machine == null ? 0 : machine.effectivePowerWatts();
+    }
+
+    /**
+     * Resolves the neighbours the tick needs exactly once: the old code looked
+     * the machine/jacket/compressor up six to ten times per tick.
+     */
+    private void refreshNeighbourCache()
+    {
+        neighbourCacheValid = true;
+        cachedMachine = null;
+        cachedJacket = null;
+        cachedCompressor = null;
+        if (level == null) return;
+        BlockPos below = worldPosition.below();
+        if (level.getBlockEntity(below) instanceof MachineSettingsBlockEntity machine) cachedMachine = machine;
+        if (level.getBlockEntity(below) instanceof CompressorBlockEntity compressor) cachedCompressor = compressor;
+        for (Direction dir : Direction.values())
+        {
+            if (level.getBlockEntity(worldPosition.relative(dir)) instanceof CoolingJacketBlockEntity jacket)
+            {
+                cachedJacket = jacket;
+                break;
+            }
+        }
+    }
+
+    private MachineSettingsBlockEntity machineBelow()
+    {
+        if (!neighbourCacheValid) refreshNeighbourCache();
+        return cachedMachine;
     }
 
     /**
@@ -538,7 +919,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return hasHeatSource() ? HEATING_TEMPERATURE : ROOM_TEMPERATURE;
     }
 
-    /** True when a heating mantle / stirring hotplate below is set to heat. */
+    /**
+     * True when a heating mantle / stirring hotplate below is actually heating.
+     * A redstone switch with no signal keeps the machine in stand-by.
+     */
     public boolean isHeatedByMachine()
     {
         if (level == null) return false;
@@ -546,17 +930,15 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         boolean mantle = belowState.getBlock() instanceof com.chemical.block.HeatingMantleBlock;
         boolean stirrer = belowState.getBlock() instanceof com.chemical.block.MagneticStirrerBlock;
         if (!mantle && !stirrer) return false;
+        MachineSettingsBlockEntity machine = machineBelow();
         // machines placed by older versions have no BE yet: legacy default heats
-        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition)
-                .map(com.chemical.blockentity.MachineSettingsBlockEntity::isHeating)
-                .orElse(true);
+        return machine == null || machine.isHeatingActive();
     }
 
     private double machineTarget()
     {
-        var machine = level == null ? java.util.Optional.<com.chemical.blockentity.MachineSettingsBlockEntity>empty()
-                : com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition);
-        if (machine.isPresent()) return machine.get().getTargetTemperature();
+        MachineSettingsBlockEntity machine = machineBelow();
+        if (machine != null) return machine.effectiveTargetTemperature();
         return level != null && level.getBlockState(worldPosition.below()).getBlock()
                 instanceof com.chemical.block.MagneticStirrerBlock ? 120.0 : HEATING_TEMPERATURE;
     }
@@ -564,31 +946,125 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Reaction progress 0..1 for the status screen. */
     public float getReactionProgress()
     {
+        // the client never runs the engine: it reads the synced snapshot
+        if (level != null && level.isClientSide) return snapshotProgress;
         return engine.getProgress();
+    }
+
+    /**
+     * Linear thermometer mapping kept as a static helper (20 - 400 C maps to
+     * 0 - 15). The configured SWITCH mode is handled by the instance method
+     * {@link #thermometerOutput()}; the block delegates to it so the comparator
+     * always sees the configured output.
+     */
+    public static int analogOutputFor(java.util.List<String> attachments, double temperatureC)
+    {
+        if (attachments == null || !attachments.contains("thermometer")) return 0;
+        return linearThermometerOutput(temperatureC);
+    }
+
+    /**
+     * Comparators only resample on a neighbour update: without this the
+     * thermometer output stayed at the level it had when the vessel was placed.
+     */
+    private void updateAnalogOutput()
+    {
+        if (level == null || level.isClientSide) return;
+        int signal = thermometerOutput();
+        if (signal == lastAnalogOutput) return;
+        lastAnalogOutput = signal;
+        level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
     }
 
     /** Active reaction id, or empty string. */
     public String getActiveReaction()
     {
+        if (level != null && level.isClientSide) return snapshotReaction;
         return engine.getActiveReaction() == null ? "" : engine.getActiveReaction();
+    }
+
+    /** Reaction phase for the panel (synced snapshot on the client). */
+    public String getSnapshotPhase()
+    {
+        if (level != null && level.isClientSide) return snapshotPhase;
+        return engine.getPhase();
     }
 
     /** Stirring speed from the magnetic hotplate below, in RPM (0 = idle). */
     public int getStirRpm()
     {
+        // the client has no ticker: it uses the value from the last update tag
+        if (level != null && level.isClientSide) return stirRpmSnapshot;
         if (level == null) return 0;
         if (!(level.getBlockState(worldPosition.below()).getBlock()
                 instanceof com.chemical.block.MagneticStirrerBlock)) return 0;
         // legacy machine without a BE keeps stirring at the old default speed
-        return com.chemical.blockentity.MachineSettingsBlockEntity.below(level, worldPosition)
-                .map(com.chemical.blockentity.MachineSettingsBlockEntity::getRpm)
-                .orElse(300);
+        MachineSettingsBlockEntity machine = machineBelow();
+        return machine == null ? 300 : machine.effectiveRpm();
     }
 
     /** True when the machine below actually stirs. */
     public boolean isStirredByMachine()
     {
         return getStirRpm() > 0;
+    }
+
+    // ------------------------------------------------------- render cache ----
+
+    /** Fill fraction 0..1 for the block renderer (cached per container revision). */
+    public double renderFillFraction()
+    {
+        updateRenderCache();
+        return renderFill;
+    }
+
+    /** Dominant substance colour (0xRRGGBB) for the block renderer. */
+    public int renderColor()
+    {
+        updateRenderCache();
+        return renderColor;
+    }
+
+    /** Dominant substance state: 0 liquid, 1 solid, 2 gas. */
+    public int renderSubstanceState()
+    {
+        updateRenderCache();
+        return renderState;
+    }
+
+    private void updateRenderCache()
+    {
+        if (renderCacheVersion == container.version()) return;
+        renderCacheVersion = container.version();
+        renderFill = Math.min(1.0,
+                container.getTotalVolume() / Math.max(1, container.getCapacity()));
+        String dominant = null;
+        double bestVolume = -1;
+        for (String id : container.getContents().keySet())
+        {
+            double volume = container.getVolume(id);
+            if (volume > bestVolume)
+            {
+                bestVolume = volume;
+                dominant = id;
+            }
+        }
+        if (dominant == null)
+        {
+            renderColor = 0xFFFFFF;
+            renderState = 0;
+            return;
+        }
+        var substance = com.chemical.chemistry.SubstanceManager.getOrFallback(dominant);
+        renderColor = substance.color() & 0xFFFFFF;
+        renderState = substance.state() == com.chemical.api.SubstanceState.GAS ? 2
+                : substance.state() == com.chemical.api.SubstanceState.SOLID ? 1 : 0;
+    }
+
+    /** Public view of {@link #hasHeatSource()} for the reaction host. */
+    public boolean hasExternalHeatSource()
+    {
+        return hasHeatSource();
     }
 
     /** Mantle below, lit alcohol lamp below, or self as a lit lamp. */
@@ -606,7 +1082,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         container.extract("ethanol", 0.02);
         if (level != null && tickCounter % 20 == 0)
-            level.addParticle(ParticleTypes.FLAME,
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.FLAME,
                     worldPosition.getX() + 0.5, worldPosition.getY() + 0.9, worldPosition.getZ() + 0.5,
                     0, 0.02, 0);
         markForSync();
@@ -632,7 +1108,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         }
         if (finished.isPresent())
         {
-            level.addParticle(ParticleTypes.HAPPY_VILLAGER,
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.HAPPY_VILLAGER,
                     worldPosition.getX() + 0.5, worldPosition.getY() + 1.2, worldPosition.getZ() + 0.5, 0, 0.2, 0);
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -641,7 +1117,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (container.getTemperature() > 60 && !container.isEmpty() && tickCounter % 30 == 0)
         {
             // gentle bubbling while heating
-            level.addParticle(ParticleTypes.BUBBLE,
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.BUBBLE,
                     worldPosition.getX() + 0.3 + level.random.nextDouble() * 0.4,
                     worldPosition.getY() + 0.6,
                     worldPosition.getZ() + 0.3 + level.random.nextDouble() * 0.4,
@@ -672,6 +1148,15 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             net.minecraft.nbt.ListTag list = whole.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) attachments.add(list.getString(i));
         }
+        // the dropping funnel reservoir and the alcohol lamp flame are part of the
+        // vessel too: carry them through the item instead of destroying them
+        if (whole != null && whole.contains("dosing"))
+            dosingBuffer.deserializeNBT(whole.getCompound("dosing"));
+        if (whole != null && whole.contains("lampLit")) lampLit = whole.getBoolean("lampLit");
+        resolveApparatusId();
+        updatePortSeal();
+        cachedBehaviors = null;
+        neighbourCacheValid = false;
     }
 
     /** Capacity -> SIZE blockstate (1..5), so bigger variants look bigger. */
@@ -686,7 +1171,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public void saveToItem(ItemStack stack)
     {
         stack.getOrCreateTag().put("container", container.serializeNBT());
-        stack.getOrCreateTag().putString("apparatus", apparatusId);
+        stack.getOrCreateTag().putString("apparatus", resolveApparatusId());
+        stack.getOrCreateTag().putBoolean("lampLit", lampLit);
+        if (!dosingBuffer.isEmpty())
+            stack.getOrCreateTag().put("dosing", dosingBuffer.serializeNBT());
         // equipment is not stored in the item: it is dropped when the vessel is
         // dismantled (VesselBlock.onRemove), so attachments depend on the block
     }
@@ -700,9 +1188,20 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
+        if (tag.contains("valveOpen")) valveOpen = tag.getBoolean("valveOpen");
         if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
         if (tag.contains("dosing")) dosingBuffer.deserializeNBT(tag.getCompound("dosing"));
-        if (tag.contains("dose")) doseMlPerTick = tag.getDouble("dose");
+        if (tag.contains("dose")) manualDoseMlPerTick = Math.max(0.0, Math.min(50.0, tag.getDouble("dose")));
+        if (tag.contains("maxDose")) maxDoseMlPerTick = Math.max(0.0, Math.min(50.0, tag.getDouble("maxDose")));
+        if (tag.contains("doseMode")) doseControlMode = DoseControlMode.byId(tag.getByte("doseMode"));
+        if (tag.contains("funnelSignal")) funnelSignal = Math.max(0, Math.min(15, tag.getInt("funnelSignal")));
+        if (tag.contains("thermoMode")) thermoMode = ThermoMode.byId(tag.getByte("thermoMode"));
+        if (tag.contains("thermoSetpoint"))
+            thermoSetpointC = Math.max(0.0, Math.min(MAX_THERMO_SETPOINT_C, tag.getDouble("thermoSetpoint")));
+        if (tag.contains("thermoHysteresis"))
+            thermoHysteresisC = Math.max(0.0, Math.min(MAX_THERMO_HYSTERESIS_C,
+                    tag.getDouble("thermoHysteresis")));
+        if (tag.contains("thermoLatched")) thermoLatched = tag.getBoolean("thermoLatched");
         if (tag.contains("simDTdt")) simDTdt = tag.getDouble("simDTdt");
         if (tag.contains("simMain")) simMain = tag.getString("simMain");
         if (tag.contains("simPhase")) simPhase = tag.getString("simPhase");
@@ -732,11 +1231,37 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         {
             simFunnelMl = tag.getCompound("simFunnel").getDouble("ml");
             simFunnelDose = tag.getCompound("simFunnel").getDouble("dose");
+            // the client-side dashboard starts its slider from this snapshot
+            manualDoseMlPerTick = Math.max(0.0, Math.min(50.0, simFunnelDose));
+            if (tag.getCompound("simFunnel").contains("maxDose"))
+                maxDoseMlPerTick = Math.max(0.0, Math.min(50.0,
+                        tag.getCompound("simFunnel").getDouble("maxDose")));
+            if (tag.getCompound("simFunnel").contains("mode"))
+                doseControlMode = DoseControlMode.byId(tag.getCompound("simFunnel").getByte("mode"));
+            if (tag.getCompound("simFunnel").contains("signal"))
+                funnelSignal = Math.max(0, Math.min(15,
+                        tag.getCompound("simFunnel").getInt("signal")));
         }
+        else
+        {
+            simFunnelMl = 0;
+            simFunnelDose = 0;
+        }
+        // the reaction progress used to be sent but never applied, so the panel
+        // could never show a reaction or its progress bar on the client
+        snapshotProgress = tag.contains("reactionProgress") ? tag.getFloat("reactionProgress") : 0.0f;
+        snapshotReaction = tag.contains("activeReaction") ? tag.getString("activeReaction") : "";
+        snapshotPhase = tag.contains("reactionPhase") ? tag.getString("reactionPhase") : "";
+        stirRpmSnapshot = tag.contains("stirRpm") ? tag.getInt("stirRpm") : 0;
         if (tag.contains("simCoolant"))
         {
             simCoolantTempC = tag.getCompound("simCoolant").getDouble("temp");
             simCoolantFlow = tag.getCompound("simCoolant").getDouble("flow");
+        }
+        else
+        {
+            simCoolantTempC = 0;
+            simCoolantFlow = 0;
         }
         attachments.clear();
         if (tag.contains("attachments"))
@@ -744,6 +1269,11 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             net.minecraft.nbt.ListTag list = tag.getList("attachments", net.minecraft.nbt.Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) attachments.add(list.getString(i));
         }
+        // old saves / command placement may carry no (or an empty) apparatus id:
+        // derive it from the block before anything reads it
+        resolveApparatusId();
+        cachedBehaviors = null;
+        neighbourCacheValid = false;
     }
 
     @Override
@@ -751,11 +1281,18 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         super.saveAdditional(tag);
         tag.put("container", container.serializeNBT());
-        tag.putString("apparatus", apparatusId);
+        tag.putString("apparatus", resolveApparatusId());
         tag.putBoolean("lampLit", lampLit);
+        tag.putBoolean("valveOpen", valveOpen);
         tag.put("engine", engine.save());
         tag.put("dosing", dosingBuffer.serializeNBT());
-        tag.putDouble("dose", doseMlPerTick);
+        tag.putDouble("dose", manualDoseMlPerTick);
+        tag.putDouble("maxDose", maxDoseMlPerTick);
+        tag.putByte("doseMode", doseControlMode.id());
+        tag.putByte("thermoMode", thermoMode.id());
+        tag.putDouble("thermoSetpoint", thermoSetpointC);
+        tag.putDouble("thermoHysteresis", thermoHysteresisC);
+        tag.putBoolean("thermoLatched", thermoLatched);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
@@ -766,14 +1303,16 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         CompoundTag tag = super.getUpdateTag();
         tag.put("container", container.serializeNBT());
-        tag.putString("apparatus", apparatusId);
+        tag.putString("apparatus", resolveApparatusId());
         tag.putBoolean("lampLit", lampLit);
+        tag.putBoolean("valveOpen", valveOpen);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
         tag.putFloat("reactionProgress", engine.getProgress());
         tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
         tag.putString("reactionPhase", engine.getPhase());
+        tag.putInt("stirRpm", getStirRpm());
         tag.putDouble("simDTdt", engine.getLastOdeDtPerTickK());
         tag.putString("simMain", engine.getLastOdePrimaryId().isEmpty()
                 ? (engine.getActiveReaction() == null ? "" : engine.getActiveReaction())
@@ -783,7 +1322,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         int count = 0;
         for (var entry : container.getContents().entrySet())
         {
-            if (count++ >= 12) break;
+            if (count++ >= com.chemical.ChemConstants.SNAPSHOT_SPECIES) break;
             var substance = com.chemical.chemistry.SubstanceManager.get(entry.getKey());
             if (substance.isEmpty() || substance.get().molarMass() <= 0) continue;
             net.minecraft.nbt.CompoundTag item = new net.minecraft.nbt.CompoundTag();
@@ -796,7 +1335,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         int rateCount = 0;
         for (var entry : engine.getLastOdeRatesMolPerTick().entrySet())
         {
-            if (rateCount++ >= 6) break;
+            if (rateCount++ >= com.chemical.ChemConstants.SNAPSHOT_RATES) break;
             net.minecraft.nbt.CompoundTag item = new net.minecraft.nbt.CompoundTag();
             item.putString("id", entry.getKey());
             item.putDouble("rate", entry.getValue());
@@ -807,9 +1346,21 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         {
             net.minecraft.nbt.CompoundTag funnel = new net.minecraft.nbt.CompoundTag();
             funnel.putDouble("ml", dosingBuffer.getTotalVolume());
-            funnel.putDouble("dose", doseMlPerTick);
+            funnel.putDouble("dose", manualDoseMlPerTick);
+            funnel.putDouble("maxDose", maxDoseMlPerTick);
+            funnel.putByte("mode", doseControlMode.id());
+            funnel.putInt("signal", funnelSignal);
             funnel.putDouble("capacity", dosingBuffer.getCapacity());
             tag.put("simFunnel", funnel);
+        }
+        // thermometer configuration and live output for the reactor panel
+        if (attachments.contains("thermometer"))
+        {
+            tag.putByte("thermoMode", thermoMode.id());
+            tag.putDouble("thermoSetpoint", thermoSetpointC);
+            tag.putDouble("thermoHysteresis", thermoHysteresisC);
+            tag.putBoolean("thermoLatched", thermoLatched);
+            tag.putInt("thermoOutput", thermometerOutput());
         }
         var jacket = adjacentJacket();
         if (jacket != null)
@@ -840,38 +1391,68 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     @Override
     public String getNodeKind()
     {
-        return "vessel";
+        return NodeKind.VESSEL.label();
+    }
+
+    @Override
+    public NodeKind kind()
+    {
+        return NodeKind.VESSEL;
     }
 
     @Override
     public List<NetworkPort> getPorts()
     {
-        List<NetworkPort> ports = new ArrayList<>(6);
-        if (level == null) return ports;
-        boolean sealed = container.isSealed();
-        for (Direction dir : Direction.values())
-        {
-            var next = level.getBlockState(worldPosition.relative(dir));
-            boolean connects = next.getBlock() instanceof com.chemical.block.PipeBlock
-                    || next.getBlock() instanceof com.chemical.block.PumpBlock
-                    || next.getBlock() instanceof com.chemical.block.VesselBlock
-                    || next.getBlock() instanceof com.chemical.block.CoolingJacketBlock;
-            ports.add(NetworkPort.of(dir, PortType.TUBE,
-                    sealed ? SealState.SEALED : SealState.OPEN, connects));
-        }
-        return ports;
+        // a closed valve isolates the vessel exactly like a sealed vessel: the
+        // flow pass then has no open port to move liquid through
+        boolean closed = container.isSealed() || (hasValve() && !valveOpen);
+        return NetworkPorts.tubeFaces(level, worldPosition,
+                closed ? SealState.SEALED : SealState.OPEN);
     }
 
     @Override
     public void onNetworkTick(ApparatusNetwork network)
     {
-        com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry.tick(this, network);
+        // cached behavior list: resolving it through the registry allocated three
+        // collections per vessel per tick
+        for (var behavior : resolvedBehaviors())
+        {
+            try
+            {
+                behavior.onNetworkTick(this, network);
+            }
+            catch (RuntimeException e)
+            {
+                com.chemical.ChemicalMod.LOGGER.error(
+                        "Network behavior '{}' threw at {}", behavior.id(), worldPosition, e);
+            }
+        }
+    }
+
+    private java.util.List<com.chemical.apparatus.network.behavior.NetworkNodeBehavior> resolvedBehaviors()
+    {
+        if (cachedBehaviors == null)
+        {
+            java.util.List<com.chemical.apparatus.network.behavior.NetworkNodeBehavior> list =
+                    new ArrayList<>(4);
+            for (String id : behaviorIds())
+            {
+                var behavior = com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry.get(id);
+                if (behavior != null) list.add(behavior);
+            }
+            cachedBehaviors = list;
+        }
+        return cachedBehaviors;
     }
 
     @Override
     public List<String> behaviorIds()
     {
         List<String> ids = new ArrayList<>(getTypeOrPlaceholder().behaviors());
+        // the vessel type's own flags (e.g. FILTERS on a filter flask) used to be
+        // ignored: only attachment flags were mapped to behaviors
+        ids.addAll(com.chemical.apparatus.network.behavior.NetworkNodeBehaviorRegistry
+                .idsFromFlags(getTypeOrPlaceholder()));
         for (String attachment : attachments)
         {
             var type = com.chemical.apparatus.ApparatusRegistry.get(attachment);
@@ -885,7 +1466,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public Map<String, String> getNodeState()
     {
         Map<String, String> state = new LinkedHashMap<>();
-        state.put("apparatus", apparatusId);
+        state.put("apparatus", resolveApparatusId());
         state.put("temp", String.format("%.1f", container.getTemperature()));
         state.put("sealed", Boolean.toString(container.isSealed()));
         state.put("contents", Integer.toString(container.getContents().size()));
@@ -918,11 +1499,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 
     private com.chemical.blockentity.CoolingJacketBlockEntity adjacentJacket()
     {
-        if (level == null) return null;
-        for (Direction dir : Direction.values())
-            if (level.getBlockEntity(worldPosition.relative(dir))
-                    instanceof com.chemical.blockentity.CoolingJacketBlockEntity jacket) return jacket;
-        return null;
+        if (!neighbourCacheValid) refreshNeighbourCache();
+        return cachedJacket;
     }
 
     public boolean isNetworkActive()
@@ -935,9 +1513,14 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public void onLoad()
     {
         super.onLoad();
+        // runs on both sides for every load / placement path, including blocks
+        // created by /setblock, which never see setPlacedBy
+        resolveApparatusId();
         if (level != null && !level.isClientSide)
             NetworkScheduler.invalidate(level, worldPosition);
         updatePortSeal();
+        cachedBehaviors = null;
+        neighbourCacheValid = false;
     }
 
     @Override

@@ -19,9 +19,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Fill/extract pump. EXTRACT mode pulls liquids/gases out of the vessel it
@@ -68,6 +71,24 @@ public class PumpBlock extends BaseEntityBlock
         return RenderShape.MODEL;
     }
 
+    @Override
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params)
+    {
+        PumpBlockEntity pump = BlockDrops.blockEntity(params, PumpBlockEntity.class);
+        return pump == null
+                ? BlockDrops.self(state)
+                : BlockDrops.selfWithData(state, "tank", pump.saveTank());
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state,
+                            @Nullable net.minecraft.world.entity.LivingEntity placer,
+                            net.minecraft.world.item.ItemStack stack)
+    {
+        if (level.getBlockEntity(pos) instanceof PumpBlockEntity pump)
+            pump.loadFromItem(stack.getTagElement("tank"));
+    }
+
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type)
@@ -77,6 +98,22 @@ public class PumpBlock extends BaseEntityBlock
         {
             if (be instanceof PumpBlockEntity pump) PumpBlockEntity.tick(l, p, s, pump);
         };
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving)
+    {
+        super.onPlace(state, level, pos, oldState, moving);
+        if (!level.isClientSide)
+            com.chemical.apparatus.network.NetworkScheduler.invalidate(level, pos);
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving)
+    {
+        if (!level.isClientSide && !state.is(newState.getBlock()))
+            com.chemical.apparatus.network.NetworkScheduler.invalidate(level, pos);
+        super.onRemove(state, level, pos, newState, moving);
     }
 
     /**
@@ -99,10 +136,8 @@ public class PumpBlock extends BaseEntityBlock
             // ease of use: a water bucket fills the pump, an empty bucket drains it
             if (held.is(net.minecraft.world.item.Items.WATER_BUCKET))
             {
-                if (pump.getTank().getFreeVolume() >= 999.0)
+                if (pump.fillFromWaterBucket())
                 {
-                    pump.getTank().insert("water", 1000.0);
-                    pump.setChanged();
                     if (!player.getAbilities().instabuild)
                     {
                         held.shrink(1);
@@ -113,16 +148,19 @@ public class PumpBlock extends BaseEntityBlock
                                 net.minecraft.world.item.Items.BUCKET));
                     }
                     player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                            "chemical.msg.pump_filled", "1000.0"), true);
+                            "chemical.msg.pump_filled",
+                            String.format("%.0f", com.chemical.blockentity.PumpBlockEntity.BUCKET_ML)), true);
                     return InteractionResult.SUCCESS;
                 }
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                        "chemical.msg.pump_full"), true);
+                        "chemical.msg.pump_full",
+                        String.format("%.0f", pump.getTank().getFreeVolume())), true);
                 return InteractionResult.SUCCESS;
             }
-            if (held.is(net.minecraft.world.item.Items.BUCKET) && pump.getTank().getMass("water") >= 999.0)
+            if (held.is(net.minecraft.world.item.Items.BUCKET)
+                    && pump.getTank().getMass("water") >= com.chemical.blockentity.PumpBlockEntity.BUCKET_ML - 1.0)
             {
-                pump.getTank().extract("water", 1000.0);
+                pump.getTank().extract("water", com.chemical.blockentity.PumpBlockEntity.BUCKET_ML);
                 pump.setChanged();
                 if (!player.getAbilities().instabuild)
                 {

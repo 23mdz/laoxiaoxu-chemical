@@ -77,7 +77,14 @@
           "purity": 0.95
         }
       ],
-      "exotherm": 25
+      "exotherm": 25,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "iron_silver_nitrate",
@@ -110,7 +117,14 @@
           "grams": 323.7,
           "purity": 0.95
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     }
   ]
 }

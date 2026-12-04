@@ -54,7 +54,7 @@ public final class SeparatorNode
         {
             vessel.setChanged();
             receiver.setChanged();
-            level.addParticle(ParticleTypes.DRIPPING_WATER,
+            com.chemical.chemistry.Effects.particle(level, ParticleTypes.DRIPPING_WATER,
                     receiver.getBlockPos().getX() + 0.5, receiver.getBlockPos().getY() + 1.2,
                     receiver.getBlockPos().getZ() + 0.5, 0, -0.05, 0);
         }

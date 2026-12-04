@@ -34,9 +34,19 @@
         {
           "id": "sodium_ethoxide",
           "grams": 68.1,
-          "min_purity": 0.85
+          "min_purity": 0.85,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 70.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -60.0
     },
     {
       "id": "peptide_bond",
@@ -70,7 +80,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.006657183,
+        "activation_energy_kj_per_mol": 70.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -60.0
     },
     {
       "id": "friedel_crafts_acylation",
@@ -91,7 +108,10 @@
       "catalysts": [
         {
           "id": "iron_trichloride",
-          "grams": 1.0
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -111,48 +131,14 @@
           "grams": 36.5,
           "purity": 1.0
         }
-      ]
-    },
-    {
-      "id": "ester_hydrolysis_acid",
-      "name_en": "Acid Hydrolysis of an Ester",
-      "name_zh": "酯的酸水解",
-      "inputs": [
-        {
-          "id": "ethyl_acetate",
-          "grams": 88.1
-        },
-        {
-          "id": "water",
-          "grams": 18.0
-        }
       ],
-      "catalysts": [
-        {
-          "id": "sulfuric_acid",
-          "grams": 5.0,
-          "min_purity": 0.9
-        }
-      ],
-      "vessel_flags": [
-        "REACTOR"
-      ],
-      "min_temperature": 80,
-      "max_temperature": 150,
-      "requires_heat": true,
-      "duration_ticks": 700,
-      "outputs": [
-        {
-          "id": "ethanol",
-          "grams": 46.1,
-          "purity": 0.85
-        },
-        {
-          "id": "acetic_acid",
-          "grams": 60.1,
-          "purity": 0.85
-        }
-      ]
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     }
   ]
 }

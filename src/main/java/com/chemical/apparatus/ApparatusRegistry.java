@@ -75,9 +75,10 @@ public final class ApparatusRegistry
      */
     public static ApparatusType getOrFallback(String id)
     {
-        ApparatusType known = TYPES.get(id);
+        boolean hasId = id != null && !id.isEmpty();
+        ApparatusType known = hasId ? TYPES.get(id) : null;
         if (known != null) return known;
-        if (WARNED_UNKNOWN.add(id))
+        if (hasId && WARNED_UNKNOWN.add(id))
             com.chemical.ChemicalMod.LOGGER.warn("Unknown apparatus '{}' in item data - using a fallback", id);
         ApparatusType beaker = TYPES.get("beaker");
         if (beaker != null) return beaker;

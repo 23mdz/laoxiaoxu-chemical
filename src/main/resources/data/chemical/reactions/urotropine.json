@@ -46,6 +46,88 @@
         },
         "solver": "ode"
       }
+    },
+    {
+      "id": "urotropine_oligomerization",
+      "name_en": "Hexamine Oligomerization",
+      "name_zh": "乌洛托品低聚",
+      "inputs": [
+        {
+          "id": "paraformaldehyde",
+          "grams": 180.18,
+          "min_purity": 0.0
+        },
+        {
+          "id": "ammonium_hydroxide",
+          "grams": 140.2,
+          "min_purity": 0.0
+        }
+      ],
+      "outputs": [
+        {
+          "id": "hexamine_oligomer",
+          "grams": 140.19,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 180.18
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 65,
+      "max_temperature": 200,
+      "duration_ticks": 100,
+      "enthalpy_kj_per_mol": -600,
+      "priority": 5,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 1.4e-8,
+        "activation_energy_kj_per_mol": 300,
+        "orders": {
+          "paraformaldehyde": 1,
+          "ammonium_hydroxide": 1
+        },
+        "solver": "ode"
+      }
+    },
+    {
+      "id": "urotropine_tarring",
+      "name_en": "Urotropine Tarring",
+      "name_zh": "乌洛托品焦化",
+      "inputs": [
+        {
+          "id": "urotropine",
+          "grams": 280.38,
+          "min_purity": 0.0
+        }
+      ],
+      "outputs": [
+        {
+          "id": "hexamine_oligomer",
+          "grams": 280.38,
+          "purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 75,
+      "max_temperature": 200,
+      "duration_ticks": 100,
+      "enthalpy_kj_per_mol": -60,
+      "priority": 1,
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 1.7e-6,
+        "activation_energy_kj_per_mol": 200,
+        "orders": {
+          "urotropine": 1
+        },
+        "solver": "ode"
+      }
     }
   ]
 }

@@ -10,11 +10,14 @@ import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Heating mantle: heats the vessel above it to the temperature chosen in its
@@ -29,14 +32,15 @@ public class HeatingMantleBlock extends BaseEntityBlock
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder)
-    {
-    }
-
-    @Override
     public RenderShape getRenderShape(BlockState state)
     {
         return RenderShape.MODEL;
+    }
+
+    @Override
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params)
+    {
+        return BlockDrops.self(state);
     }
 
     @Nullable
@@ -44,6 +48,23 @@ public class HeatingMantleBlock extends BaseEntityBlock
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state)
     {
         return new MachineSettingsBlockEntity(pos, state);
+    }
+
+    /**
+     * Samples the neighbouring redstone signal once per tick; the vessel above
+     * reads the effective power from this block entity on its own tick.
+     */
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, BlockEntityType<T> type)
+    {
+        if (level.isClientSide) return null;
+        return (l, p, s, be) ->
+        {
+            if (be instanceof MachineSettingsBlockEntity machine)
+                MachineSettingsBlockEntity.tick(l, p, s, machine);
+        };
     }
 
     /** Block items (pipes, vessels, ...) must be placeable against the machine. */
@@ -58,10 +79,6 @@ public class HeatingMantleBlock extends BaseEntityBlock
     {
         if (!shouldOpen(player.getItemInHand(hand)))
             return InteractionResult.PASS;
-        if (!level.isClientSide)
-            {
-            com.chemical.blockentity.MachineSettingsBlockEntity.ensure(level, pos);
-        }
         if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
         {
             var machine = com.chemical.blockentity.MachineSettingsBlockEntity.ensure(level, pos);

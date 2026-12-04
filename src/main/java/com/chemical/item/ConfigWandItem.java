@@ -20,8 +20,25 @@ public class ConfigWandItem extends Item
         super(properties);
     }
 
+    /**
+     * Runs before the block's own {@code use}: without this the pump toggled its
+     * EXTRACT/INSERT mode and the reactor vessel swallowed the click, so a plain
+     * wand right-click could never open any configuration screen.
+     */
+    @Override
+    public InteractionResult onItemUseFirst(net.minecraft.world.item.ItemStack stack,
+                                           UseOnContext context)
+    {
+        return configure(context);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context)
+    {
+        return configure(context);
+    }
+
+    private static InteractionResult configure(UseOnContext context)
     {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();

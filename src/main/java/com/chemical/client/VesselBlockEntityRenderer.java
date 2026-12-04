@@ -1,10 +1,7 @@
 package com.chemical.client;
 
-import com.chemical.api.Substance;
-import com.chemical.api.SubstanceState;
 import com.chemical.block.VesselBlock;
 import com.chemical.blockentity.VesselBlockEntity;
-import com.chemical.chemistry.SubstanceManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -14,8 +11,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
-
-import java.util.Map;
 
 /**
  * Renders the contents fill and the mounted equipment of a vessel.
@@ -67,36 +62,25 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     private void renderContents(VesselBlockEntity be, PoseStack pose, MultiBufferSource buffer,
                                 int light, int overlay)
     {
-        var container = be.getContainer();
-        double fill = Math.min(1.0, container.getTotalVolume() / Math.max(1, container.getCapacity()));
+        // cached on the block entity: the old version walked the whole inventory
+        // (with a registry lookup per entry) on every frame
+        double fill = be.renderFillFraction();
+        int color = be.renderColor();
+        int substanceState = be.renderSubstanceState();
         BlockState state = be.getBlockState();
         int size = state.hasProperty(VesselBlock.SIZE) ? state.getValue(VesselBlock.SIZE) : 1;
         float f = 0.62f + 0.095f * (size - 1);
         float half = 5f * f;
         float height = 13f * f;
 
-        String dominant = null;
-        double bestVolume = -1;
-        for (Map.Entry<String, Double> e : container.getContents().entrySet())
-        {
-            double volume = container.getVolume(e.getKey());
-            if (volume > bestVolume)
-            {
-                bestVolume = volume;
-                dominant = e.getKey();
-            }
-        }
-        if (dominant == null) return;
-
-        Substance substance = SubstanceManager.getOrFallback(dominant);
-        int r = (substance.color() >> 16) & 0xFF;
-        int g = (substance.color() >> 8) & 0xFF;
-        int b = substance.color() & 0xFF;
+        int r = (color >> 16) & 0xFF;
+        int g = (color >> 8) & 0xFF;
+        int b = color & 0xFF;
 
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(FILL_TEXTURE));
         float x0 = 8f - half;
         float x1 = 8f + half;
-        if (substance.state() == SubstanceState.GAS)
+        if (substanceState == 2)
         {
             GlassGeometry.box(pose, vc, x0, GLASS_Y + 0.5f, x0, x1, GLASS_Y + height, x1,
                     (r << 16) | (g << 8) | b, 28, light, overlay);
@@ -105,7 +89,7 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         {
             float top = GLASS_Y + 0.2f + (float) (fill * height);
             GlassGeometry.box(pose, vc, x0, GLASS_Y + 0.2f, x0, x1, top, x1,
-                    (r << 16) | (g << 8) | b, substance.state() == SubstanceState.SOLID ? 210 : 170,
+                    (r << 16) | (g << 8) | b, substanceState == 1 ? 210 : 170,
                     light, overlay);
         }
     }

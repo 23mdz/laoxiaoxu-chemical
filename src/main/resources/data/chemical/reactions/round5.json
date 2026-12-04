@@ -19,7 +19,10 @@
         {
           "id": "sulfuric_acid",
           "grams": 3.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -40,7 +43,14 @@
           "grams": 46.1,
           "purity": 0.85
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.011982929,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -5.0
     },
     {
       "id": "amide_hydrolysis",
@@ -60,7 +70,10 @@
         {
           "id": "sulfuric_acid",
           "grams": 5.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 40.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -81,7 +94,14 @@
           "grams": 17.0,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 5.0
     },
     {
       "id": "alkoxide_formation",
@@ -114,7 +134,14 @@
           "grams": 1.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "haloalkane_elimination",
@@ -155,7 +182,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 90.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 45.0
     },
     {
       "id": "styrene_polymerisation",
@@ -171,7 +205,10 @@
       "catalysts": [
         {
           "id": "iron_trichloride",
-          "grams": 1.0
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -187,7 +224,14 @@
           "grams": 104.2,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.007489331,
+        "activation_energy_kj_per_mol": 90.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -90.0
     },
     {
       "id": "sucrose_hydrolysis",
@@ -207,7 +251,10 @@
         {
           "id": "hydrochloric_acid",
           "grams": 3.0,
-          "min_purity": 0.1
+          "min_purity": 0.1,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -228,7 +275,14 @@
           "grams": 180.2,
           "purity": 0.85
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 5.0
     },
     {
       "id": "respiration_glucose",
@@ -261,7 +315,14 @@
           "grams": 108.1,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 100.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -890.0
     }
   ]
 }

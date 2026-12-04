@@ -250,8 +250,16 @@ public final class SubstanceManager
                     : root.getAsJsonObject().getAsJsonArray("substances");
             for (JsonElement el : arr)
             {
-                Substance s = parseSubstance(el.getAsJsonObject());
-                register(s);
+                try
+                {
+                    Substance s = parseSubstance(el.getAsJsonObject());
+                    register(s);
+                }
+                catch (RuntimeException e)
+                {
+                    // one bad entry must not take the rest of the file down
+                    ChemicalMod.LOGGER.error("Skipping bad substance entry in {}: {}", path, e.getMessage());
+                }
             }
             ChemicalMod.LOGGER.info("Loaded {} substances from {}", arr.size(), path);
         }
@@ -272,6 +280,11 @@ public final class SubstanceManager
         double density = o.has("density") ? o.get("density").getAsDouble() : 1.0;
         double molarMass = o.has("molar_mass") ? o.get("molar_mass").getAsDouble()
                 : FormulaParser.parse(formula).molarMass();
+        // density 0 / molar mass 0 make volumeOf() infinite and every transfer
+        // silently lose material, so invalid values are repaired or rejected here
+        if (!Double.isFinite(density) || density <= 0) density = 1.0;
+        if (!Double.isFinite(molarMass) || molarMass <= 0)
+            throw new IllegalArgumentException("invalid molar mass for " + id + ": " + molarMass);
         double melting = o.has("melting_c") ? o.get("melting_c").getAsDouble() : (state == SubstanceState.GAS ? -200 : 0);
         double boiling = o.has("boiling_c") ? o.get("boiling_c").getAsDouble() : (state == SubstanceState.GAS ? -100 : 100);
         Set<String> flags = new LinkedHashSet<>();

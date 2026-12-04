@@ -1,7 +1,6 @@
 package com.chemical.compat.jei;
 
 import com.chemical.api.Substance;
-import com.chemical.api.SubstanceState;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
@@ -213,8 +212,11 @@ public class ChemicalJeiPlugin implements IModPlugin
             graphics.drawString(font, range, 4, 42, 0xFF606060, false);
             if (!reaction.catalysts().isEmpty())
                 graphics.drawString(font, "catalyst: " + amounts(reaction.catalysts()), 4, 54, 0xFF606060, false);
-            if (reaction.isMultiStep())
-                graphics.drawString(font, "steps: " + reaction.steps().size(), 4, 66, 0xFF606060, false);
+            if (reaction.kinetics() != null)
+                graphics.drawString(font, String.format(Locale.ROOT,
+                                "ODE k0 %.3g 1/s  Ea %.0f kJ/mol%s", reaction.kinetics().k0(),
+                                reaction.kinetics().eaKj(), reaction.kinetics().reversible() ? "  reversible" : ""),
+                        4, 66, 0xFF606060, false);
         }
 
         private static String amounts(List<Reaction.Amount> amounts)

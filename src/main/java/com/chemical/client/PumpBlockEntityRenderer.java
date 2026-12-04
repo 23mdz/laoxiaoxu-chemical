@@ -35,7 +35,13 @@ public class PumpBlockEntityRenderer implements BlockEntityRenderer<PumpBlockEnt
         BlockState state = be.getBlockState();
         boolean extract = state.hasProperty(PumpBlock.EXTRACT) && state.getValue(PumpBlock.EXTRACT);
         float time = be.getLevel() == null ? 0 : be.getLevel().getGameTime() + partialTick;
-        float angle = (extract ? -1 : 1) * (time * 12f);
+        // spin with the effective (redstone-modulated) RPM, stop when idle. The
+        // control mode and live signal arrive in the block entity update tag, so
+        // the render thread can compute the effective speed without a ticker.
+        int rpm = be.effectiveSpeedRpm();
+        boolean running = rpm > 0 && !be.getTank().isEmpty();
+        float speed = rpm / 300.0f * 12.0f;
+        float angle = running ? (extract ? -1 : 1) * (time * speed) : 0f;
 
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(FILL_TEXTURE));
         // drive shaft

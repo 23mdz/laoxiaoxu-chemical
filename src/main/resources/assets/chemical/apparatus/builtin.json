@@ -1448,7 +1448,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "FILTERS"
+      "FILTERS",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "fritted glass filter ball",
@@ -1462,7 +1463,8 @@
     "capacity": 0,
     "capacities": [],
     "flags": [
-      "FILTERS"
+      "FILTERS",
+      "ATTACH"
     ],
     "color": "#d8ecf8",
     "prompt": "fritted glass filter",

@@ -2,7 +2,6 @@ package com.chemical.debug;
 
 import com.chemical.ChemicalMod;
 import com.chemical.ChemicalRegistries;
-import com.chemical.block.MagneticStirrerBlock;
 import com.chemical.block.PipeBlock;
 import com.chemical.block.PumpBlock;
 import com.chemical.blockentity.MachineSettingsBlockEntity;

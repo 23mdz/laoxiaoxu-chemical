@@ -11,10 +11,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Gas compressor: right-click toggles pressurisation of the sealed vessel
@@ -29,14 +30,15 @@ public class CompressorBlock extends BaseEntityBlock
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder)
-    {
-    }
-
-    @Override
     public RenderShape getRenderShape(BlockState state)
     {
         return RenderShape.MODEL;
+    }
+
+    @Override
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params)
+    {
+        return BlockDrops.self(state);
     }
 
     @Nullable
@@ -53,6 +55,20 @@ public class CompressorBlock extends BaseEntityBlock
     }
 
     @Override
+    public boolean hasAnalogOutputSignal(BlockState state)
+    {
+        return true;
+    }
+
+    /** A comparator next to the compressor reads 15 while it is running. */
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos)
+    {
+        return level.getBlockEntity(pos) instanceof CompressorBlockEntity compressor
+                && compressor.isActive() ? 15 : 0;
+    }
+
+    @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit)
     {
@@ -60,10 +76,23 @@ public class CompressorBlock extends BaseEntityBlock
             return InteractionResult.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof CompressorBlockEntity be)
         {
+            if (!be.isActive() && !hasSealedVesselAbove(level, pos))
+            {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "chemical.msg.compressor_no_vessel"), true);
+                return InteractionResult.SUCCESS;
+            }
             be.toggle();
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                     be.isActive() ? "chemical.msg.compressor_on" : "chemical.msg.compressor_off"), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private static boolean hasSealedVesselAbove(Level level, BlockPos pos)
+    {
+        return level.getBlockEntity(pos.above())
+                instanceof com.chemical.blockentity.VesselBlockEntity vessel
+                && vessel.getContainer().isSealed();
     }
 }

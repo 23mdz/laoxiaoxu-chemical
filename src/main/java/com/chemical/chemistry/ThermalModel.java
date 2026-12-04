@@ -52,7 +52,7 @@ public final class ThermalModel
                 : Math.max(0.0, Math.min(MAX_HEATER_W, HEATER_GAIN_W_PER_K * (targetC - temperature)));
         double ambient = AMBIENT_LOSS_W_PER_K * (temperature - AMBIENT_C);
         double delta = (heater - ambient) * dtSeconds / capacity;
-        return Math.max(0.0, Math.min(1500.0, temperature + delta));
+        return com.chemical.ChemConstants.clampTemperature(temperature + delta);
     }
 
     /** Heat (J) removed per gram of water evaporated at 100 C. */

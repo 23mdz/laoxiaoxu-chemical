@@ -18,6 +18,13 @@ import java.util.Optional;
  *
  * <p>The vessel above reads these values every tick, so changing a slider in
  * the machine screen immediately changes the heating / stirring behaviour.</p>
+ *
+ * <p>Redstone control (P2-E): in {@link ControlMode#REDSTONE_ANALOG} the
+ * configured power / RPM is scaled by the strongest neighbour signal
+ * (0..15), in {@link ControlMode#REDSTONE_SWITCH} the machine runs at its full
+ * setting while the signal is non-zero. The signal itself is transient: it is
+ * pushed to clients through the block entity update tag but never written to
+ * the save file (a machine must not wake up "hot" after a world reload).</p>
  */
 public class MachineSettingsBlockEntity extends BlockEntity
         implements com.chemical.apparatus.IApparatusConfigurable
@@ -27,12 +34,41 @@ public class MachineSettingsBlockEntity extends BlockEntity
     public static final int MIN_RPM = 0;
     public static final int MAX_RPM = 1200;
 
+    /** How the machine setting is modulated by the neighbouring redstone signal. */
+    public enum ControlMode
+    {
+        /** Always run at the configured value (legacy behaviour). */
+        MANUAL,
+        /** Run at {@code signal / 15} of the configured value. */
+        REDSTONE_ANALOG,
+        /** Run at the full configured value while {@code signal > 0}, else stand by. */
+        REDSTONE_SWITCH;
+
+        /** Clamping lookup for NBT / network values (negative and large ids clamp). */
+        public static ControlMode byId(int id)
+        {
+            ControlMode[] values = values();
+            if (id <= 0) return MANUAL;
+            if (id >= values.length) return values[values.length - 1];
+            return values[id];
+        }
+
+        public byte id()
+        {
+            return (byte) ordinal();
+        }
+    }
+
     /** Target vessel temperature in C. */
     private double targetTemperature = 250.0;
     /** Stirring speed in RPM; 0 = standby. */
     private int rpm = 0;
     /** Explicit heater power in W; 0 = legacy target-temperature controller. */
     private int powerWatts = 0;
+    /** Redstone control mode (persisted). */
+    private ControlMode controlMode = ControlMode.MANUAL;
+    /** Strongest neighbour signal 0..15 (transient, update-tag only). */
+    private int redstoneSignal;
 
     public MachineSettingsBlockEntity(BlockPos pos, BlockState state)
     {
@@ -53,6 +89,7 @@ public class MachineSettingsBlockEntity extends BlockEntity
 
     public void setTargetTemperature(double celsius)
     {
+        if (!Double.isFinite(celsius)) return;
         double clamped = Math.max(MIN_TEMPERATURE, Math.min(MAX_TEMPERATURE, celsius));
         if (Math.abs(clamped - targetTemperature) < 1e-6) return;
         targetTemperature = clamped;
@@ -72,7 +109,7 @@ public class MachineSettingsBlockEntity extends BlockEntity
         commit();
     }
 
-    /** True when this machine actively heats (temperature above ambient). */
+    /** True when this machine's configured setting heats (temperature above ambient). */
     public boolean isHeating()
     {
         return targetTemperature > MIN_TEMPERATURE + 1.0;
@@ -95,6 +132,96 @@ public class MachineSettingsBlockEntity extends BlockEntity
         if (clamped == powerWatts) return;
         powerWatts = clamped;
         commit();
+    }
+
+    // ---------------------------------------------------- redstone control ----
+
+    public ControlMode getControlMode()
+    {
+        return controlMode;
+    }
+
+    public void setControlMode(ControlMode mode)
+    {
+        ControlMode next = mode == null ? ControlMode.MANUAL : mode;
+        if (next == controlMode) return;
+        controlMode = next;
+        commit();
+    }
+
+    /** Last sampled neighbour signal 0..15 (transient; 0 on the client until synced). */
+    public int getRedstoneSignal()
+    {
+        return redstoneSignal;
+    }
+
+    /** Applies the sampled signal; only a change pushes a block update to clients. */
+    public void setRedstoneSignal(int signal)
+    {
+        int clamped = Math.max(0, Math.min(15, signal));
+        if (clamped == redstoneSignal) return;
+        redstoneSignal = clamped;
+        // transient: never setChanged() (a reload must not persist a signal),
+        // but clients need the value for the machine screen dashboard
+        if (level != null && !level.isClientSide)
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    /** Heater power after the redstone mode modulation. */
+    public int effectivePowerWatts()
+    {
+        return switch (controlMode)
+        {
+            case REDSTONE_ANALOG -> (int) Math.round(powerWatts * (redstoneSignal / 15.0));
+            case REDSTONE_SWITCH -> redstoneSignal > 0 ? powerWatts : 0;
+            case MANUAL -> powerWatts;
+        };
+    }
+
+    /** Stirring speed after the redstone mode modulation (full scale 1200 RPM). */
+    public int effectiveRpm()
+    {
+        int value = switch (controlMode)
+        {
+            case REDSTONE_ANALOG -> (int) Math.round(rpm * (redstoneSignal / 15.0));
+            case REDSTONE_SWITCH -> redstoneSignal > 0 ? rpm : 0;
+            case MANUAL -> rpm;
+        };
+        return Math.max(MIN_RPM, Math.min(MAX_RPM, value));
+    }
+
+    /**
+     * True when the machine is actually heating right now. A redstone switch
+     * with no signal keeps the machine in stand-by, so the vessel above cools
+     * instead of holding the configured target.
+     */
+    public boolean isHeatingActive()
+    {
+        if (!isHeating()) return false;
+        return switch (controlMode)
+        {
+            case MANUAL -> true;
+            case REDSTONE_ANALOG, REDSTONE_SWITCH -> redstoneSignal > 0;
+        };
+    }
+
+    /** Target temperature after the redstone mode modulation (MIN = stand-by). */
+    public double effectiveTargetTemperature()
+    {
+        return switch (controlMode)
+        {
+            case REDSTONE_ANALOG -> MIN_TEMPERATURE
+                    + (targetTemperature - MIN_TEMPERATURE) * (redstoneSignal / 15.0);
+            case REDSTONE_SWITCH -> redstoneSignal > 0 ? targetTemperature : MIN_TEMPERATURE;
+            case MANUAL -> targetTemperature;
+        };
+    }
+
+    /** Samples the strongest neighbour signal once per tick (server side). */
+    public static void tick(Level level, BlockPos pos, BlockState state, MachineSettingsBlockEntity machine)
+    {
+        if (level.isClientSide) return;
+        machine.setRedstoneSignal(level.getBestNeighborSignal(pos));
     }
 
     @Override
@@ -155,9 +282,15 @@ public class MachineSettingsBlockEntity extends BlockEntity
     public void load(CompoundTag tag)
     {
         super.load(tag);
-        if (tag.contains("targetTemperature")) targetTemperature = tag.getDouble("targetTemperature");
-        if (tag.contains("rpm")) rpm = tag.getInt("rpm");
-        if (tag.contains("powerWatts")) powerWatts = tag.getInt("powerWatts");
+        if (tag.contains("targetTemperature"))
+            targetTemperature = Math.max(MIN_TEMPERATURE, Math.min(MAX_TEMPERATURE,
+                    tag.getDouble("targetTemperature")));
+        if (tag.contains("rpm")) rpm = Math.max(MIN_RPM, Math.min(MAX_RPM, tag.getInt("rpm")));
+        if (tag.contains("powerWatts")) powerWatts = Math.max(0, Math.min(2000, tag.getInt("powerWatts")));
+        if (tag.contains("controlMode")) controlMode = ControlMode.byId(tag.getByte("controlMode"));
+        // only ever received through the update tag: the signal is not persisted
+        if (tag.contains("redstoneSignal"))
+            redstoneSignal = Math.max(0, Math.min(15, tag.getInt("redstoneSignal")));
     }
 
     @Override
@@ -167,6 +300,7 @@ public class MachineSettingsBlockEntity extends BlockEntity
         tag.putDouble("targetTemperature", targetTemperature);
         tag.putInt("rpm", rpm);
         tag.putInt("powerWatts", powerWatts);
+        tag.putByte("controlMode", controlMode.id());
     }
 
     @Override
@@ -176,6 +310,8 @@ public class MachineSettingsBlockEntity extends BlockEntity
         tag.putDouble("targetTemperature", targetTemperature);
         tag.putInt("rpm", rpm);
         tag.putInt("powerWatts", powerWatts);
+        tag.putByte("controlMode", controlMode.id());
+        tag.putInt("redstoneSignal", redstoneSignal);
         return tag;
     }
 

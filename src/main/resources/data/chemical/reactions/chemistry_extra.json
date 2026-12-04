@@ -79,7 +79,14 @@
           "grams": 918.0,
           "purity": 0.95
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.006657183,
+        "activation_energy_kj_per_mol": 70.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -40.0
     },
     {
       "id": "toluene_nitration",
@@ -101,7 +108,10 @@
         {
           "id": "sulfuric_acid",
           "grams": 10.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -122,7 +132,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.008559235,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -120.0
     },
     {
       "id": "glycine_salt",
@@ -151,7 +168,14 @@
           "grams": 111.5,
           "purity": 0.95
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "acetaldehyde_reduction",
@@ -170,7 +194,10 @@
       "catalysts": [
         {
           "id": "iron_trichloride",
-          "grams": 1.0
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 40.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -185,7 +212,14 @@
           "grams": 46.1,
           "purity": 0.85
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -200.0
     },
     {
       "id": "acetylation_anhydride",
@@ -219,7 +253,14 @@
           "grams": 60.1,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.019971548,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "benzaldehyde_reduction",
@@ -238,7 +279,10 @@
       "catalysts": [
         {
           "id": "iron_trichloride",
-          "grams": 1.0
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -253,7 +297,14 @@
           "grams": 108.1,
           "purity": 0.85
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -200.0
     }
   ]
 }

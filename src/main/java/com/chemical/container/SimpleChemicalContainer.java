@@ -27,12 +27,22 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
     private final Map<String, Double> purities = new LinkedHashMap<>();
     /** Solids currently dissolved in the solvent. */
     private final java.util.Set<String> dissolved = new java.util.LinkedHashSet<>();
+    /** Solids ground to a powder in a mortar (dissolve without heat). */
+    private final java.util.Set<String> ground = new java.util.LinkedHashSet<>();
     /** Set whenever contents change; used to avoid re-scanning reactions. */
     private boolean dirty;
+    /** Monotonic revision of the contents, used for cheap change detection. */
+    private int version;
 
     public SimpleChemicalContainer(int capacity)
     {
         this.capacity = capacity;
+    }
+
+    /** Monotonic contents revision (increments on every mutation). */
+    public int version()
+    {
+        return version;
     }
 
     public static SimpleChemicalContainer fromNbt(CompoundTag tag, int defaultCapacity)
@@ -49,6 +59,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             c.contents.put(e.getString("id"), e.getDouble("mass"));
             if (e.contains("purity")) c.purities.put(e.getString("id"), e.getDouble("purity"));
             if (e.getBoolean("dissolved")) c.dissolved.add(e.getString("id"));
+            if (e.getBoolean("ground")) c.ground.add(e.getString("id"));
         }
         return c;
     }
@@ -69,6 +80,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             e.putDouble("mass", mass);
             e.putDouble("purity", purities.getOrDefault(id, 1.0));
             e.putBoolean("dissolved", dissolved.contains(id));
+            e.putBoolean("ground", ground.contains(id));
             list.add(e);
         });
         tag.put("contents", list);
@@ -81,9 +93,21 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         SimpleChemicalContainer other = fromNbt(nbt, capacity);
         this.capacity = other.capacity;
         this.temperature = other.temperature;
+        this.pressureBoostKpa = other.pressureBoostKpa;
         this.sealed = other.sealed;
         this.contents.clear();
         this.contents.putAll(other.contents);
+        // assay / dissolution must survive every NBT round trip: dropping them
+        // reset every poured reagent to 100 % pure and dissolved solids to a
+        // separate phase (the reaction engine gates on both)
+        this.purities.clear();
+        this.purities.putAll(other.purities);
+        this.dissolved.clear();
+        this.dissolved.addAll(other.dissolved);
+        this.ground.clear();
+        this.ground.addAll(other.ground);
+        this.dirty = true;
+        this.version++;
     }
 
     @Override
@@ -115,11 +139,18 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         if (added > 0)
         {
             double existing = contents.getOrDefault(substanceId, 0.0);
-            double existingPurity = purities.getOrDefault(substanceId, 1.0);
             if (existing > 0)
-                purities.put(substanceId, (existingPurity * existing) / (existing + added));
+            {
+                // weighted mean: the incoming amount is assumed pure (1.0), so
+                // adding 1 g of a 50 % substance yields 75 %, not 25 %
+                double existingPurity = purities.getOrDefault(substanceId, 1.0);
+                purities.put(substanceId, (existingPurity * existing + added) / (existing + added));
+            }
+            else
+                purities.remove(substanceId);
             contents.merge(substanceId, added, Double::sum);
             dirty = true;
+            version++;
         }
         return grams - added;
     }
@@ -136,10 +167,12 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
             contents.remove(substanceId);
             purities.remove(substanceId);
             dissolved.remove(substanceId);
+            ground.remove(substanceId);
         }
         else
             contents.put(substanceId, left);
         dirty = true;
+        version++;
         return take;
     }
 
@@ -190,6 +223,22 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         if (value) dissolved.add(substanceId);
         else dissolved.remove(substanceId);
         dirty = true;
+        version++;
+    }
+
+    @Override
+    public boolean isGround(String substanceId)
+    {
+        return ground.contains(substanceId);
+    }
+
+    @Override
+    public void setGround(String substanceId, boolean value)
+    {
+        if (value) ground.add(substanceId);
+        else ground.remove(substanceId);
+        dirty = true;
+        version++;
     }
 
     @Override
@@ -199,6 +248,8 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         contents.clear();
         purities.clear();
         dissolved.clear();
+        ground.clear();
+        version++;
     }
 
     @Override
@@ -213,6 +264,7 @@ public class SimpleChemicalContainer implements IChemicalContainer, INBTSerializ
         if (!contents.containsKey(substanceId)) return;
         purities.put(substanceId, Math.max(0, Math.min(1, purity)));
         dirty = true;
+        version++;
     }
 
     /** True when contents changed since the last call; clears the flag. */

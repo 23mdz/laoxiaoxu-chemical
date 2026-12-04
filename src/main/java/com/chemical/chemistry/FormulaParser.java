@@ -46,8 +46,7 @@ public final class FormulaParser
             Map.entry("Rn", 222.0), Map.entry("U", 238.03)
     );
 
-    /** Boiling points of elements at 1 atm (celsius), for state guessing. */
-    private static final Map<String, Double> ELEMENT_BP = Map.ofEntries(
+    /** Boiling points of elements at 1 atm (celsius), for state guessing. */    private static final Map<String, Double> ELEMENT_BP = Map.ofEntries(
             Map.entry("He", -268.9), Map.entry("Ne", -246.1), Map.entry("Ar", -185.8),
             Map.entry("Kr", -153.4), Map.entry("Xe", -108.1), Map.entry("Rn", -61.8),
             Map.entry("H", -252.9), Map.entry("N", -195.8), Map.entry("O", -183.0),
@@ -76,18 +75,28 @@ public final class FormulaParser
             "H2SO4", "HNO3", "H3PO4", "CH3COCH3", "C3H8O3", "C6H5CL", "C2H4O2"
     );
 
+    /** Formulas longer than this are rejected instead of being parsed. */
+    private static final int MAX_FORMULA_LENGTH = 512;
+    /** Deepest parenthesis nesting accepted (guards the recursive parser). */
+    private static final int MAX_NESTING = 16;
+    /** Different elements accepted in one formula. */
+    private static final int MAX_ELEMENTS = 128;
+
     /**
      * Parses a formula string. Supports parentheses, counts and hydrates
      * (the "·5H2O" part is folded into the composition).
      */
     public static Composition parse(String formula)
     {
+        if (formula == null) throw new IllegalArgumentException("null formula");
+        if (formula.length() > MAX_FORMULA_LENGTH)
+            throw new IllegalArgumentException("formula too long (" + formula.length() + ")");
         String cleaned = formula.replace(" ", "").replace("·", ".").replace("*", ".");
         Map<String, Integer> elements = new LinkedHashMap<>();
         int dotIdx = cleaned.indexOf('.');
         if (dotIdx >= 0)
         {
-            parsePart(cleaned.substring(0, dotIdx), elements);
+            parsePart(cleaned.substring(0, dotIdx), elements, 0);
             if (dotIdx + 1 < cleaned.length())
             {
                 int n = 1;
@@ -99,17 +108,21 @@ public final class FormulaParser
                     n = Integer.parseInt(cleaned.substring(start, j));
                 }
                 Map<String, Integer> rest = new LinkedHashMap<>();
-                parsePart(cleaned.substring(j), rest);
+                parsePart(cleaned.substring(j), rest, 0);
                 merge(elements, rest, n);
             }
             return compositionOf(elements);
         }
-        parsePart(cleaned, elements);
+        parsePart(cleaned, elements, 0);
         return compositionOf(elements);
     }
 
-    private static void parsePart(String s, Map<String, Integer> out)
+    private static void parsePart(String s, Map<String, Integer> out, int depth)
     {
+        if (depth > MAX_NESTING)
+            throw new IllegalArgumentException("formula nested too deeply (" + depth + ")");
+        if (out.size() > MAX_ELEMENTS)
+            throw new IllegalArgumentException("formula has too many elements");
         int i = 0;
         int n = s.length();
         while (i < n)
@@ -117,15 +130,15 @@ public final class FormulaParser
             char c = s.charAt(i);
             if (c == '(')
             {
-                int depth = 1;
+                int open = 1;
                 int j = i + 1;
-                while (j < n && depth > 0)
+                while (j < n && open > 0)
                 {
-                    if (s.charAt(j) == '(') depth++;
-                    else if (s.charAt(j) == ')') depth--;
+                    if (s.charAt(j) == '(') open++;
+                    else if (s.charAt(j) == ')') open--;
                     j++;
                 }
-                if (depth != 0) throw new IllegalArgumentException("unbalanced parentheses: " + s);
+                if (open != 0) throw new IllegalArgumentException("unbalanced parentheses: " + s);
                 String inner = s.substring(i + 1, j - 1);
                 int mult = 1;
                 if (j < n && Character.isDigit(s.charAt(j)))
@@ -135,7 +148,7 @@ public final class FormulaParser
                     mult = Integer.parseInt(s.substring(start, j));
                 }
                 Map<String, Integer> sub = new LinkedHashMap<>();
-                parsePart(inner, sub);
+                parsePart(inner, sub, depth + 1);
                 merge(out, sub, mult);
                 i = j;
             }

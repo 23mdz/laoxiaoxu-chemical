@@ -1,10 +1,12 @@
 package com.chemical.reaction;
 
 import com.chemical.api.Substance;
+import com.chemical.api.SubstanceState;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.ThermoRegistry;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.sim.ChemSolver;
+import com.chemical.sim.RateModel;
 import com.chemical.sim.ReactionNetwork;
 import com.chemical.sim.ReactionSpec;
 import com.chemical.sim.Rk4Solver;
@@ -13,6 +15,7 @@ import com.chemical.sim.SimulationInput;
 import com.chemical.sim.Species;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,19 +34,39 @@ import java.util.Set;
  *
  * <p>All unit conversions happen here: grams -> mol, mL -> L, °C -> K, and
  * result rates back to mol/tick. The kernel itself has no Minecraft types.</p>
+ *
+ * <p>The compiled kernel (species list, stoichiometric matrix, solver and its
+ * scratch arrays) is cached per reactor and rebuilt only when the set of
+ * species or reactions changes. Rebuilding it on every step cost roughly two
+ * orders of magnitude more than the integration itself.</p>
  */
 public final class OdeReactionAdapter
 {
     /** Integration window per engine tick (10 game ticks = 0.5 s). */
     public static final double DT_SECONDS = 0.5;
     private static final double TICKS_PER_SECOND = 20.0;
-    private static final double AMBIENT_K = 293.15;
+    private static final double AMBIENT_K = com.chemical.ChemConstants.STANDARD_TEMPERATURE_K;
     private static final double HEAT_LOSS_W_PER_K = 1.5;
     private static final double EXCHANGER_UA_W_PER_K = 200.0;
 
     private OdeReactionAdapter()
     {
     }
+
+    /** Compiled kernel for one reactor; reused until the content set changes. */
+    public static final class KernelCache
+    {
+        String key;
+        List<Species> species;
+        Map<String, Integer> index;
+        List<String> specIds;
+        SimState state;
+        SimulationInput input;
+        ChemSolver solver;
+    }
+
+    /** Bumped by {@link #clearCache()} so a data reload invalidates every kernel. */
+    private static volatile int dataVersion;
 
     /** Per-step result for diagnostics / panel. */
     public record OdeResult(double conversion, double dtPerTickK, String primaryId,
@@ -53,9 +76,16 @@ public final class OdeReactionAdapter
 
     public static boolean supports(Reaction reaction)
     {
+        // P2: every op == "none" reaction carries ODE kinetics; the engine only
+        // integrates chemistry through this adapter (no legacy fallback)
         return reaction.kinetics() != null
-                && reaction.kinetics().solver() == Reaction.Solver.ODE
-                && !reaction.isMultiStep();
+                && reaction.kinetics().solver() == Reaction.Solver.ODE;
+    }
+
+    /** Invalidates every cached kernel (data reload). */
+    public static void clearCache()
+    {
+        dataVersion++;
     }
 
     /**
@@ -70,11 +100,12 @@ public final class OdeReactionAdapter
      * @param dosing      dropping-funnel reservoir, may be null
      * @param doseMlPerTick funnel rate
      * @param limitingReference one-element array holding the initial limiting moles (diagnostic)
+     * @param cache       reactor-owned kernel cache (may be null for one-off calls)
      */
     public static OdeResult step(IChemicalContainer container, List<Reaction> reactions, Reaction primary,
                                  double heaterPowerW, double coolantTempK, double coolantFlowLps,
                                  IChemicalContainer dosing, double doseMlPerTick,
-                                 double[] limitingReference)
+                                 double[] limitingReference, KernelCache cache)
     {
         if (reactions.isEmpty() || primary == null) return null;
 
@@ -83,49 +114,23 @@ public final class OdeReactionAdapter
         {
             for (Reaction.Amount input : reaction.inputs()) ids.add(input.id());
             for (Reaction.Amount output : reaction.outputs()) ids.add(output.id());
+            // catalysts are rate-law species (and deactivate), so they need a slot
+            // in the network even when they are not a stoichiometric participant
+            for (Reaction.Catalyst catalyst : reaction.catalystSpecs()) ids.add(catalyst.id());
         }
         ids.removeIf(id -> SubstanceManager.get(id).isEmpty());
-        if (ids.size() < 2) return null;
+        // a one-species network is legitimate: a pseudo reaction such as
+        // evaporate_water consumes its only reactant and produces nothing
+        if (ids.isEmpty()) return null;
 
-        List<Species> species = new ArrayList<>(ids.size());
-        Map<String, Integer> index = new LinkedHashMap<>();
-        for (String id : ids)
-        {
-            Substance substance = SubstanceManager.getOrFallback(id);
-            double cpMass = ThermoRegistry.specificHeat(id, substance.state());
-            species.add(new Species(id, substance.molarMass(),
-                    Math.max(1e-6, cpMass * substance.molarMass())));
-            index.put(id, index.size());
-        }
+        KernelCache kernel = cache == null ? new KernelCache() : cache;
+        String key = kernelKey(ids, reactions);
+        if (!key.equals(kernel.key)) rebuild(kernel, key, ids, reactions);
+        if (kernel.solver == null) return null;
 
-        List<ReactionSpec> specs = new ArrayList<>();
-        List<String> specIds = new ArrayList<>();
-        for (Reaction reaction : reactions)
-        {
-            ReactionSpec forward = specOf(reaction, false);
-            if (forward != null)
-            {
-                specs.add(forward);
-                specIds.add(reaction.id());
-            }
-            if (reaction.kinetics().reversible())
-            {
-                ReactionSpec reverse = specOf(reaction, true);
-                if (reverse != null)
-                {
-                    specs.add(reverse);
-                    specIds.add(reaction.id() + "_reverse");
-                }
-            }
-        }
-        if (specs.isEmpty()) return null;
-
-        ReactionNetwork network = new ReactionNetwork(species, specs);
-        ChemSolver solver = new ChemSolver(network,
-                new Rk4Solver(network.speciesCount(), network.reactionCount()));
-
-        SimState state = solver.newState(Math.max(0.001, container.getTotalVolume() / 1000.0));
-        for (var entry : index.entrySet())
+        SimState state = kernel.state;
+        state.setVolumeL(Math.max(0.001, container.getTotalVolume() / 1000.0));
+        for (var entry : kernel.index.entrySet())
         {
             Substance substance = SubstanceManager.getOrFallback(entry.getKey());
             double grams = container.getMass(entry.getKey());
@@ -134,24 +139,32 @@ public final class OdeReactionAdapter
         state.setTemperatureK(container.getTemperature() + 273.15);
         double beforeT = state.temperatureK();
 
-        SimulationInput input = solver.newInput();
+        SimulationInput input = kernel.input;
+        input.clear();
         input.setHeaterPowerW(Math.max(0, heaterPowerW));
         input.setAmbientTemperatureK(AMBIENT_K);
         input.setHeatLossWPerK(HEAT_LOSS_W_PER_K);
         input.setCoolantInletTemperatureK(coolantTempK);
         input.setCoolantFlowLPerS(coolantFlowLps);
         input.setHeatExchangerUAWPerK(EXCHANGER_UA_W_PER_K);
+        // pressure coupling: the container is the source of truth for the extra
+        // pressure (an adjacent compressor writes it while the vessel is sealed);
+        // the gas pressure carried by the contents themselves is added by
+        // Derivatives from n R T / V
+        input.setPressureBoostKpa(Math.max(0.0, container.getPressureBoostKpa()));
 
         boolean injecting = dosing != null && doseMlPerTick > 0 && !dosing.isEmpty();
         if (injecting)
-            fillInjection(input, dosing, doseMlPerTick, container, index);
+            fillInjection(input, dosing, doseMlPerTick, container, kernel.index);
 
         // limiting-reactant reference for the primary reaction
         double limiting = Double.POSITIVE_INFINITY;
         int limitingIndex = -1;
         for (Reaction.Amount amount : primary.inputs())
         {
-            int i = index.get(amount.id());
+            Integer slot = kernel.index.get(amount.id());
+            if (slot == null) continue;
+            int i = slot;
             double coefficient = amount.grams() / SubstanceManager.getOrFallback(amount.id()).molarMass();
             if (coefficient <= 0) continue;
             double batches = state.moles(i) / coefficient;
@@ -164,11 +177,11 @@ public final class OdeReactionAdapter
         if (limitingReference != null && limitingReference[0] <= 0 && Double.isFinite(limiting))
             limitingReference[0] = Math.max(0, limiting);
 
-        solver.step(state, input, DT_SECONDS);
+        kernel.solver.step(state, input, DT_SECONDS);
         double afterT = state.temperatureK();
 
         // write the continuous state back into the game container (purity preserved)
-        for (var entry : index.entrySet())
+        for (var entry : kernel.index.entrySet())
         {
             String id = entry.getKey();
             double purity = container.getPurity(id);
@@ -181,7 +194,8 @@ public final class OdeReactionAdapter
                 container.setPurity(id, purity);
             }
         }
-        container.setTemperature(Math.max(0.0, Math.min(1500.0, state.temperatureK() - 273.15)));
+        container.setTemperature(com.chemical.ChemConstants.clampTemperature(
+                state.temperatureK() - com.chemical.ChemConstants.KELVIN_OFFSET));
         // output assay: the ODE state does not carry purity, so apply the
         // declared output purity as an upper bound when it is lower
         for (Reaction reaction : reactions)
@@ -189,15 +203,15 @@ public final class OdeReactionAdapter
                 if (output.purity() > 0 && container.getPurity(output.id()) > output.purity())
                     container.setPurity(output.id(), output.purity());
 
-        if (injecting) subtractInjected(dosing, input, index);
+        if (injecting) subtractInjected(dosing, input, kernel.index);
 
         Map<String, Double> rates = new LinkedHashMap<>();
-        double[] kernelRates = solver.lastRates();
+        double[] kernelRates = kernel.solver.lastRates();
         double volume = state.volumeL();
-        for (int i = 0; i < specIds.size() && i < kernelRates.length; i++)
+        for (int i = 0; i < kernel.specIds.size() && i < kernelRates.length; i++)
         {
             // kernel rate is mol/(L s); multiply by V and 0.05 s/tick
-            rates.merge(specIds.get(i), kernelRates[i] * volume * 0.05, Double::sum);
+            rates.merge(kernel.specIds.get(i), kernelRates[i] * volume * 0.05, Double::sum);
         }
 
         double conversion = 0.0;
@@ -206,7 +220,7 @@ public final class OdeReactionAdapter
             double coefficient = 0;
             for (Reaction.Amount amount : primary.inputs())
             {
-                if (index.get(amount.id()) == limitingIndex)
+                if (kernel.index.get(amount.id()) == limitingIndex)
                 {
                     coefficient = amount.grams() / SubstanceManager.getOrFallback(amount.id()).molarMass();
                     break;
@@ -219,13 +233,92 @@ public final class OdeReactionAdapter
             }
         }
 
-        Rk4Solver rk = (Rk4Solver) solver.solver();
+        Rk4Solver rk = (Rk4Solver) kernel.solver.solver();
         return new OdeResult(conversion, (afterT - beforeT) * (1.0 / DT_SECONDS) * 0.05,
                 primary.id(), rates, rk.rejectedSteps(), rk.minStepHits());
     }
 
-    /** Builds a ReactionSpec from the JSON reaction, optionally the reversed elementary step. */
-    private static ReactionSpec specOf(Reaction reaction, boolean reverse)
+    /** Identity of a compiled kernel: species set + reaction set + data version. */
+    private static String kernelKey(Set<String> ids, List<Reaction> reactions)
+    {
+        List<String> sortedIds = new ArrayList<>(ids);
+        Collections.sort(sortedIds);
+        List<String> sortedReactions = new ArrayList<>(reactions.size());
+        for (Reaction reaction : reactions) sortedReactions.add(reaction.id());
+        Collections.sort(sortedReactions);
+        StringBuilder key = new StringBuilder(64);
+        key.append(dataVersion).append('|');
+        for (String id : sortedIds) key.append(id).append(',');
+        key.append('|');
+        for (String id : sortedReactions) key.append(id).append(',');
+        return key.toString();
+    }
+
+    /** Recompiles species, stoichiometry, solver and scratch state for a new key. */
+    private static void rebuild(KernelCache kernel, String key, Set<String> ids, List<Reaction> reactions)
+    {
+        kernel.key = key;
+        kernel.solver = null;
+        List<String> sortedIds = new ArrayList<>(ids);
+        Collections.sort(sortedIds);
+        List<Species> species = new ArrayList<>(sortedIds.size());
+        Map<String, Integer> index = new LinkedHashMap<>();
+        for (String id : sortedIds)
+        {
+            Substance substance = SubstanceManager.getOrFallback(id);
+            double cpMass = ThermoRegistry.specificHeat(id, substance.state());
+            species.add(new Species(id, substance.molarMass(),
+                    Math.max(1e-6, cpMass * substance.molarMass()),
+                    substance.state() == SubstanceState.GAS));
+            index.put(id, index.size());
+        }
+        List<ReactionSpec> specs = new ArrayList<>();
+        List<String> specIds = new ArrayList<>();
+        Set<String> gasIds = new LinkedHashSet<>();
+        for (Species compiled : species)
+            if (compiled.gas()) gasIds.add(compiled.id());
+        for (Reaction reaction : reactions)
+        {
+            ReactionSpec forward = specOf(reaction, false, index.keySet(), gasIds);
+            if (forward != null)
+            {
+                specs.add(forward);
+                specIds.add(reaction.id());
+            }
+            if (reaction.kinetics().reversible() && !reaction.outputs().isEmpty())
+            {
+                ReactionSpec reverse = specOf(reaction, true, index.keySet(), gasIds);
+                if (reverse != null)
+                {
+                    specs.add(reverse);
+                    specIds.add(reaction.id() + "_reverse");
+                }
+            }
+        }
+        if (specs.isEmpty()) return;
+        ReactionNetwork network = new ReactionNetwork(species, specs);
+        ChemSolver solver = new ChemSolver(network,
+                new Rk4Solver(network.speciesCount(), network.reactionCount()));
+        kernel.species = species;
+        kernel.index = index;
+        kernel.specIds = specIds;
+        kernel.solver = solver;
+        kernel.state = solver.newState(1.0);
+        kernel.input = solver.newInput();
+    }
+
+    /**
+     * Builds a ReactionSpec from the JSON reaction, optionally the reversed
+     * elementary step.
+     *
+     * @param known  species ids compiled into the network; catalyst entries that
+     *               do not resolve to a substance are dropped so a bad data pack
+     *               cannot break the whole reactor
+     * @param gasIds species that use the gas-activity rate law (needed for the
+     *               concentration-to-activity equilibrium conversion)
+     */
+    private static ReactionSpec specOf(Reaction reaction, boolean reverse, Set<String> known,
+                                       Set<String> gasIds)
     {
         Reaction.Kinetics kinetics = reaction.kinetics();
         Map<String, Double> reactants = new LinkedHashMap<>();
@@ -236,29 +329,91 @@ public final class OdeReactionAdapter
         for (Reaction.Amount output : reaction.outputs())
             products.merge(output.id(),
                     output.grams() / SubstanceManager.getOrFallback(output.id()).molarMass(), Double::sum);
-        if (reactants.isEmpty() || products.isEmpty()) return null;
+        // a pseudo reaction (evaporation / drying) has no products: it only
+        // consumes its inputs, so products may be empty. A source reaction with
+        // no reactants is still rejected (its rate law would be constant).
+        if (reactants.isEmpty()) return null;
+        if (reverse && products.isEmpty()) return null;
+
+        // net gas moles of the forward step, needed to convert the data K_c into
+        // the activity-based equilibrium constant the kernel reproduces
+        double deltaNuGas = 0;
+        for (var entry : reactants.entrySet())
+            if (gasIds.contains(entry.getKey())) deltaNuGas -= entry.getValue();
+        for (var entry : products.entrySet())
+            if (gasIds.contains(entry.getKey())) deltaNuGas += entry.getValue();
 
         double eaJ = kinetics.eaKj() * 1000.0;
-        double pre = kinetics.k0() * Math.exp(eaJ / (8.314462618 * 298.15));
+        double pre = kinetics.k0() * Math.exp(eaJ
+                / (com.chemical.ChemConstants.GAS_CONSTANT * 298.15));
         double enthalpy = reaction.enthalpyKj() * 1000.0;
         Map<String, Double> orders = new LinkedHashMap<>();
         if (!kinetics.orders().isEmpty())
             for (var entry : kinetics.orders().entrySet()) orders.put(entry.getKey(), (double) entry.getValue());
         else
-            orders.putAll(reverse ? products : reactants);
+            orders.putAll(reactants);
+
+        // catalyst: a rate-law exponent on a species that stays out of stoich,
+        // plus its first-order deactivation (kJ/mol -> J/mol)
+        Map<String, Double> catalystOrders = new LinkedHashMap<>();
+        Map<String, double[]> deactivations = new LinkedHashMap<>();
+        for (Reaction.Catalyst catalyst : reaction.catalystSpecs())
+        {
+            if (!known.contains(catalyst.id())) continue;
+            if (catalyst.rateOrder() > 0)
+                catalystOrders.put(catalyst.id(), (double) catalyst.rateOrder());
+            if (catalyst.deactivationRatePerS() > 0)
+                deactivations.put(catalyst.id(), new double[]{catalyst.deactivationRatePerS(),
+                        catalyst.deactivationEaKj() * 1000.0});
+        }
 
         if (reverse)
         {
-            double keq = kinetics.keq() > 0 ? kinetics.keq() : 1e-6;
-            pre = pre / keq;
+            // The data equilibrium constant is anchored at the same 298.15 K
+            // reference as the pre-factor above, so Van't Hoff gives
+            //   K(T) = keq * exp(-dH/R * (1/T - 1/298.15)).
+            // Dividing the pre-factor by keq alone would imply
+            // K(T) = keq * exp(-dH/(R*T)) (wrong by exp(-dH/(R*298.15)) at T);
+            // the reference-temperature factor below anchors the reverse rate.
+            //
+            // keq in the data is concentration based (K_c), but the kernel uses
+            // the dimensionless activity a_i = x_i P/P0 for gas species, so the
+            // constant the two rate constants must reproduce is
+            //   K_a = K_c * (R*T0/P0)^deltaNuGas
+            // (about 24.47 L/mol per net gas mole at T0 = 298.15 K, P0 = 1 atm).
+            // Without the conversion a reversible gas reaction would balance at
+            // the concentration ratio instead of the activity ratio, which is
+            // the whole point of the pressure coupling.
+            double dataKeq = kinetics.keq() > 0 ? kinetics.keq() : 1e-6;
+            double keq = RateModel.gasActivityKeq(dataKeq, deltaNuGas, 298.15);
+            pre = pre / keq
+                    * Math.exp(-enthalpy / (com.chemical.ChemConstants.GAS_CONSTANT * 298.15));
             eaJ = eaJ - enthalpy;
             enthalpy = -enthalpy;
+            // the reverse rate law is first order in the (forward) products;
+            // explicit forward-reactant orders must not leak into it
+            Map<String, Double> reverseOrders = new LinkedHashMap<>();
+            for (var entry : products.entrySet())
+            {
+                Integer explicit = kinetics.orders().get(entry.getKey());
+                reverseOrders.put(entry.getKey(),
+                        explicit != null ? explicit.doubleValue() : entry.getValue());
+            }
+            orders = reverseOrders;
             Map<String, Double> swap = reactants;
             reactants = products;
             products = swap;
         }
+        if (!Double.isFinite(pre))
+        {
+            // a data pack with Ea in J instead of kJ would make the pre-factor
+            // infinite and poison every state with Inf/NaN: cap it instead
+            pre = 1e6;
+        }
+        if (pre <= 0) pre = 1e-30;
         String id = reaction.id() + (reverse ? "_reverse" : "");
-        return new ReactionSpec(id, reactants, products, orders, pre, eaJ, enthalpy);
+        return new ReactionSpec(id, reactants, products, orders, pre, eaJ, enthalpy,
+                catalystOrders, deactivations);
     }
 
     /** Fills the kernel source terms from the funnel reservoir and its rate. */

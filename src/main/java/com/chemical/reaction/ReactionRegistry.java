@@ -15,20 +15,33 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
  * Data-driven reaction registry. Built-ins: data/chemical/reactions/*.json
  * (replaceable via data packs), user additions: config/chemical/reactions/.
+ *
+ * <p>After P2 every stoichiometric reaction must declare
+ * {@code kinetics.solver = "ode"}. Entries without it are rejected (and logged)
+ * instead of silently falling back to the removed legacy one-shot path; unit
+ * operations ({@code op != none}) do not need kinetics.</p>
  */
 public final class ReactionRegistry
 {
     private static final Map<String, Reaction> REACTIONS = new HashMap<>();
     /** Deterministic priority: more specific (more inputs/catalysts) first, then hotter. */
     private static final List<Reaction> PRIORITY = new ArrayList<>();
+    /** Every chemistry reaction is indexed by each substance it consumes. */
+    private static final Map<String, List<Reaction>> BY_SUBSTANCE = new HashMap<>();
+    /** Reactions that need no specific substance (the unit-operation reactions). */
+    private static final List<Reaction> NO_INPUTS = new ArrayList<>();
+    /** id -> position in {@link #PRIORITY}, so candidates can be restored in priority order. */
+    private static final Map<String, Integer> ORDER = new HashMap<>();
     private static volatile boolean builtinLoaded = false;
 
     private ReactionRegistry()
@@ -37,6 +50,7 @@ public final class ReactionRegistry
 
     public static synchronized void register(Reaction r)
     {
+        if (r == null || r.id() == null) return;
         REACTIONS.put(r.id(), r);
         rebuildPriority();
     }
@@ -57,27 +71,75 @@ public final class ReactionRegistry
                 .thenComparing(Comparator.comparingDouble(Reaction::minTemperature).reversed())
                 .thenComparing(Comparator.comparingDouble(Reaction::maxTemperature))
                 .thenComparing(Reaction::id));
+
+        // candidate index: a reactor only has to look at reactions that use one of
+        // its current substances (plus the input-less unit operations)
+        Map<String, List<Reaction>> bySubstance = new HashMap<>();
+        List<Reaction> noInputs = new ArrayList<>();
+        ORDER.clear();
+        for (int i = 0; i < PRIORITY.size(); i++)
+        {
+            Reaction reaction = PRIORITY.get(i);
+            ORDER.put(reaction.id(), i);
+            Set<String> consumed = new LinkedHashSet<>();
+            for (Reaction.Amount input : reaction.inputs()) consumed.add(input.id());
+            for (Reaction.Catalyst catalyst : reaction.catalystSpecs()) consumed.add(catalyst.id());
+            if (consumed.isEmpty()) noInputs.add(reaction);
+            // A reversible reaction can be driven from its product side, so its
+            // outputs are candidate keys too (otherwise pouring only the ester +
+            // water into a vessel would never reach the esterification entry and
+            // the reverse elementary step could never start). NO_INPUTS above
+            // stays based on true inputs only.
+            Set<String> indexed = consumed;
+            if (reaction.kinetics() != null && reaction.kinetics().reversible()
+                    && !reaction.outputs().isEmpty())
+            {
+                indexed = new LinkedHashSet<>(consumed);
+                for (Reaction.Amount output : reaction.outputs()) indexed.add(output.id());
+            }
+            for (String id : indexed)
+                bySubstance.computeIfAbsent(id, key -> new ArrayList<>()).add(reaction);
+        }
+        BY_SUBSTANCE.clear();
+        BY_SUBSTANCE.putAll(bySubstance);
+        NO_INPUTS.clear();
+        NO_INPUTS.addAll(noInputs);
     }
 
-    /** Reactions that produce the substance (direct outputs or step outputs). */
-    public static List<Reaction> reactionsProducing(String substanceId)
+    /**
+     * Reactions worth testing for a container holding the given substances, in
+     * priority order. Replaces scanning all reactions on every rematch.
+     */
+    public static List<Reaction> candidatesFor(Collection<String> substanceIds)
     {
-        List<Reaction> result = new java.util.ArrayList<>();
-        for (Reaction reaction : PRIORITY)
-        {
-            if (produces(reaction, substanceId)) result.add(reaction);
-        }
+        LinkedHashSet<Reaction> candidates = new LinkedHashSet<>();
+        if (substanceIds != null)
+            for (String id : substanceIds)
+            {
+                List<Reaction> list = BY_SUBSTANCE.get(id);
+                if (list != null) candidates.addAll(list);
+            }
+        candidates.addAll(NO_INPUTS);
+        List<Reaction> result = new ArrayList<>(candidates);
+        result.sort(Comparator.comparingInt(r -> ORDER.getOrDefault(r.id(), Integer.MAX_VALUE)));
         return result;
     }
 
-    /** Reactions that consume the substance (direct inputs, catalysts or step inputs). */
+    /** Reactions that produce the substance. */
+    public static List<Reaction> reactionsProducing(String substanceId)
+    {
+        List<Reaction> result = new ArrayList<>();
+        for (Reaction reaction : PRIORITY)
+            if (produces(reaction, substanceId)) result.add(reaction);
+        return result;
+    }
+
+    /** Reactions that consume the substance (inputs or catalysts). */
     public static List<Reaction> reactionsConsuming(String substanceId)
     {
-        List<Reaction> result = new java.util.ArrayList<>();
+        List<Reaction> result = new ArrayList<>();
         for (Reaction reaction : PRIORITY)
-        {
             if (consumes(reaction, substanceId)) result.add(reaction);
-        }
         return result;
     }
 
@@ -85,9 +147,6 @@ public final class ReactionRegistry
     {
         for (Reaction.Amount output : reaction.outputs())
             if (output.id().equals(id)) return true;
-        for (Reaction.Step step : reaction.steps())
-            for (Reaction.Amount output : step.outputs())
-                if (output.id().equals(id)) return true;
         return false;
     }
 
@@ -95,11 +154,8 @@ public final class ReactionRegistry
     {
         for (Reaction.Amount input : reaction.inputs())
             if (input.id().equals(id)) return true;
-        for (Reaction.Amount catalyst : reaction.catalysts())
+        for (Reaction.Catalyst catalyst : reaction.catalystSpecs())
             if (catalyst.id().equals(id)) return true;
-        for (Reaction.Step step : reaction.steps())
-            for (Reaction.Amount input : step.inputs())
-                if (input.id().equals(id)) return true;
         return false;
     }
 
@@ -110,7 +166,9 @@ public final class ReactionRegistry
 
     public static Collection<Reaction> all()
     {
-        return List.copyOf(PRIORITY);
+        // a read-only view of the backing list: copying the whole table on every
+        // caller (the engine's candidate scan) was measurable garbage
+        return java.util.Collections.unmodifiableList(PRIORITY);
     }
 
     public static synchronized void loadBuiltin()
@@ -171,7 +229,9 @@ public final class ReactionRegistry
             int n = 0;
             for (JsonElement el : arr)
             {
-                register(parse(el.getAsJsonObject()));
+                Reaction reaction = parse(el.getAsJsonObject());
+                if (reaction == null) continue;
+                register(reaction);
                 n++;
             }
             ChemicalMod.LOGGER.info("Loaded {} reactions from {}", n, path);
@@ -182,6 +242,14 @@ public final class ReactionRegistry
         }
     }
 
+    /**
+     * Parses one reaction entry.
+     *
+     * @return the reaction, or {@code null} when a required field is missing or
+     *         a stoichiometric entry does not declare {@code solver = "ode"}
+     *         (logged): the legacy one-shot path was removed, so such an entry
+     *         must not be published
+     */
     public static Reaction parse(JsonObject o)
     {
         String id = o.get("id").getAsString();
@@ -190,6 +258,8 @@ public final class ReactionRegistry
         String op = o.has("op") ? o.get("op").getAsString() : "none";
         List<Reaction.Amount> inputs = o.has("inputs") ? parseAmounts(o.getAsJsonArray("inputs"), true) : List.of();
         List<Reaction.Amount> catalysts = o.has("catalysts") ? parseAmounts(o.getAsJsonArray("catalysts"), true) : List.of();
+        List<Reaction.Catalyst> catalystSpecs = o.has("catalysts")
+                ? parseCatalysts(o.getAsJsonArray("catalysts")) : List.of();
         List<String> flags = new ArrayList<>();
         if (o.has("vessel_flags")) o.getAsJsonArray("vessel_flags").forEach(f -> flags.add(f.getAsString()));
         double minTemp = o.has("min_temperature") ? o.get("min_temperature").getAsDouble() : 20.0;
@@ -198,29 +268,22 @@ public final class ReactionRegistry
         boolean stir = o.has("requires_stir") && o.get("requires_stir").getAsBoolean();
         boolean sealed = o.has("requires_sealed") && o.get("requires_sealed").getAsBoolean();
         int duration = o.has("duration_ticks") ? o.get("duration_ticks").getAsInt() : 100;
-        double exotherm = o.has("exotherm") ? o.get("exotherm").getAsDouble() : 0.0;
         double enthalpyKj = o.has("enthalpy_kj_per_mol") ? o.get("enthalpy_kj_per_mol").getAsDouble() : 0.0;
+
         Reaction.Kinetics kinetics = null;
         if (o.has("kinetics"))
+            kinetics = parseKinetics(o.getAsJsonObject("kinetics"), id, op);
+
+        // P2: no legacy single-shot chemistry. An op == none entry without ODE
+        // kinetics (or with an explicit non-ode solver) is rejected instead of
+        // being silently registered with unreachable data.
+        if (!"none".equalsIgnoreCase(op) && kinetics == null) kinetics = null;
+        if ("none".equalsIgnoreCase(op) && kinetics == null)
         {
-            JsonObject k = o.getAsJsonObject("kinetics");
-            java.util.Map<String, Integer> orders = new java.util.LinkedHashMap<>();
-            if (k.has("orders") && k.get("orders").isJsonObject())
-                for (var entry : k.getAsJsonObject("orders").entrySet())
-                    orders.put(entry.getKey(), entry.getValue().getAsInt());
-            kinetics = new Reaction.Kinetics(
-                    k.has("order") ? k.get("order").getAsInt() : 1,
-                    k.has("rate_constant_per_s") ? k.get("rate_constant_per_s").getAsDouble() : 0.01,
-                    k.has("activation_energy_kj_per_mol") ? k.get("activation_energy_kj_per_mol").getAsDouble() : 0.0,
-                    k.has("reversible") && k.get("reversible").getAsBoolean(),
-                    k.has("equilibrium_constant") ? k.get("equilibrium_constant").getAsDouble() : 1.0,
-                    k.has("catalyst_factor") ? k.get("catalyst_factor").getAsDouble() : 1.0,
-                    k.has("stir_factor") ? k.get("stir_factor").getAsDouble() : 1.0,
-                    java.util.Map.copyOf(orders),
-                    k.has("catalyst_loss") ? k.get("catalyst_loss").getAsDouble() : 0.0,
-                    "ode".equalsIgnoreCase(k.has("solver") ? k.get("solver").getAsString() : "legacy")
-                            ? Reaction.Solver.ODE : Reaction.Solver.LEGACY);
+            ChemicalMod.LOGGER.error("Rejecting reaction {}: op=none requires kinetics.solver=ode", id);
+            return null;
         }
+
         Reaction.Condition conditions = null;
         if (o.has("ph_range") || o.has("pressure_range_kpa"))
         {
@@ -239,95 +302,93 @@ public final class ReactionRegistry
             }
             conditions = new Reaction.Condition(minPh, maxPh, minP, maxP);
         }
-        double selectivity = o.has("selectivity") ? o.get("selectivity").getAsDouble() : 1.0;
-        List<Reaction.Amount> sideProducts = o.has("side_products")
-                ? parseAmounts(o.getAsJsonArray("side_products"), false) : List.of();
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
-        List<Reaction.Step> steps = List.of();
-        if (o.has("steps") && o.get("steps").isJsonArray())
-        {
-            List<Reaction.Step> parsed = new java.util.ArrayList<>();
-            for (var element : o.getAsJsonArray("steps"))
-            {
-                var step = element.getAsJsonObject();
-                List<Reaction.Amount> stepInputs = step.has("inputs")
-                        ? parseAmounts(step.getAsJsonArray("inputs"), true) : List.of();
-                List<Reaction.Amount> stepOutputs = step.has("outputs")
-                        ? parseAmounts(step.getAsJsonArray("outputs"), false) : List.of();
-                int stepDuration = step.has("duration_ticks") ? step.get("duration_ticks").getAsInt() : 100;
-                parsed.add(new Reaction.Step(stepInputs, stepOutputs, stepDuration));
-            }
-            steps = List.copyOf(parsed);
-        }
         int priority = o.has("priority") ? o.get("priority").getAsInt() : 0;
-        Reaction.ThermalWindow thermalWindow = null;
-        if (o.has("thermal_window") && o.get("thermal_window").isJsonObject())
-        {
-            var w = o.getAsJsonObject("thermal_window");
-            thermalWindow = new Reaction.ThermalWindow(
-                    w.has("optimal_min") ? w.get("optimal_min").getAsDouble() : minTemp,
-                    w.has("optimal_max") ? w.get("optimal_max").getAsDouble() : maxTemp,
-                    w.has("safe_min") ? w.get("safe_min").getAsDouble() : minTemp,
-                    w.has("safe_max") ? w.get("safe_max").getAsDouble() : maxTemp,
-                    w.has("edge_factor") ? w.get("edge_factor").getAsDouble() : 0.4);
-        }
-        Reaction.TimeBehavior timeBehavior = null;
-        if (o.has("time_behavior") && o.get("time_behavior").isJsonObject())
-        {
-            var tb = o.getAsJsonObject("time_behavior");
-            timeBehavior = new Reaction.TimeBehavior(
-                    tb.has("under_reaction_ticks") ? tb.get("under_reaction_ticks").getAsInt() : 0,
-                    tb.has("optimal_ticks") ? tb.get("optimal_ticks").getAsInt() : 0,
-                    tb.has("over_reaction_ticks") ? tb.get("over_reaction_ticks").getAsInt() : 0);
-        }
-        Reaction.OverReaction overReaction = null;
-        if (o.has("over_reaction") && o.get("over_reaction").isJsonObject())
-        {
-            var or = o.getAsJsonObject("over_reaction");
-            overReaction = new Reaction.OverReaction(
-                    or.has("outputs") ? parseAmounts(or.getAsJsonArray("outputs"), false) : List.of(),
-                    or.has("selectivity_loss") ? or.get("selectivity_loss").getAsDouble() : 0.0,
-                    or.has("side_products") ? parseAmounts(or.getAsJsonArray("side_products"), false) : List.of());
-        }
-        List<Reaction.SideReaction> sideReactions = List.of();
-        if (o.has("side_reactions") && o.get("side_reactions").isJsonArray())
-        {
-            List<Reaction.SideReaction> parsed = new ArrayList<>();
-            for (var element : o.getAsJsonArray("side_reactions"))
-            {
-                var sr = element.getAsJsonObject();
-                parsed.add(new Reaction.SideReaction(
-                        sr.has("trigger") ? sr.get("trigger").getAsString() : "",
-                        sr.has("substance") ? sr.get("substance").getAsString() : "",
-                        sr.has("threshold") ? sr.get("threshold").getAsDouble() : 0.0,
-                        sr.has("outputs") ? parseAmounts(sr.getAsJsonArray("outputs"), false) : List.of(),
-                        sr.has("priority") ? sr.get("priority").getAsInt() : 0));
-            }
-            sideReactions = List.copyOf(parsed);
-        }
-        Reaction.ConversionCurve conversionCurve = null;
-        if (o.has("conversion_curve") && o.get("conversion_curve").isJsonObject())
-        {
-            var cc = o.getAsJsonObject("conversion_curve");
-            conversionCurve = new Reaction.ConversionCurve(
-                    cc.has("incomplete_below_ticks") ? cc.get("incomplete_below_ticks").getAsInt() : 0,
-                    cc.has("full_at_ticks") ? cc.get("full_at_ticks").getAsInt() : 0);
-        }
-        Reaction.ExcessBehavior excessBehavior = null;
-        if (o.has("excess_reactant_behavior") && o.get("excess_reactant_behavior").isJsonObject())
-        {
-            var eb = o.getAsJsonObject("excess_reactant_behavior");
-            excessBehavior = new Reaction.ExcessBehavior(
-                    eb.has("substance") ? eb.get("substance").getAsString() : "",
-                    eb.has("max_molar_ratio") ? eb.get("max_molar_ratio").getAsDouble() : Double.MAX_VALUE,
-                    eb.has("over_excess_side_products")
-                            ? parseAmounts(eb.getAsJsonArray("over_excess_side_products"), false) : List.of(),
-                    eb.has("main_rate_factor") ? eb.get("main_rate_factor").getAsDouble() : 0.5);
-        }
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
-                heat, stir, sealed, duration, exotherm, enthalpyKj, kinetics, conditions, selectivity,
-                sideProducts, outputs, steps, priority, thermalWindow, timeBehavior, overReaction,
-                sideReactions, conversionCurve, excessBehavior);
+                heat, stir, sealed, duration, enthalpyKj, kinetics, conditions, outputs,
+                priority, catalystSpecs);
+    }
+
+    /**
+     * Parses the {@code kinetics} block. Only {@code solver = "ode"} is accepted;
+     * a missing solver (the old data packs kept it implicit) is treated as
+     * legacy and rejected, matching the P2 removal of the one-shot engine.
+     */
+    private static Reaction.Kinetics parseKinetics(JsonObject k, String reactionId, String op)
+    {
+        String solver = k.has("solver") ? k.get("solver").getAsString() : "";
+        if (!"ode".equalsIgnoreCase(solver))
+        {
+            ChemicalMod.LOGGER.error(
+                    "Rejecting reaction {}: kinetics.solver must be 'ode' (got '{}')",
+                    reactionId, solver);
+            return null;
+        }
+        Map<String, Integer> orders = new java.util.LinkedHashMap<>();
+        if (k.has("orders") && k.get("orders").isJsonObject())
+            for (var entry : k.getAsJsonObject("orders").entrySet())
+                orders.put(entry.getKey(), Math.max(0, Math.min(8, entry.getValue().getAsInt())));
+        // docs name the field "keq"; older data used "equilibrium_constant"
+        double keq = k.has("keq") ? k.get("keq").getAsDouble()
+                : k.has("equilibrium_constant") ? k.get("equilibrium_constant").getAsDouble()
+                : 1.0;
+        if (!Double.isFinite(keq) || keq <= 0) keq = 1.0;
+        // clamp the Arrhenius pair: a data pack writing Ea in J (or a huge k0)
+        // would otherwise produce an infinite pre-exponential factor
+        double k0 = k.has("rate_constant_per_s") ? k.get("rate_constant_per_s").getAsDouble() : 0.0;
+        if (!Double.isFinite(k0) || k0 <= 0)
+        {
+            ChemicalMod.LOGGER.error("Rejecting reaction {}: kinetics.rate_constant_per_s must be > 0", reactionId);
+            return null;
+        }
+        k0 = Math.min(k0, 1.0e6);
+        double eaKj = k.has("activation_energy_kj_per_mol")
+                ? k.get("activation_energy_kj_per_mol").getAsDouble() : 0.0;
+        if (!Double.isFinite(eaKj) || eaKj < 0) eaKj = 0.0;
+        eaKj = Math.min(eaKj, 500.0);
+        return new Reaction.Kinetics(k0, eaKj,
+                k.has("reversible") && k.get("reversible").getAsBoolean(),
+                keq, orders, Reaction.Solver.ODE);
+    }
+
+    /**
+     * Parses {@code catalysts} entries together with their optional deactivation
+     * kinetics. Mirrors {@link #parseAmounts} filtering (id + positive grams) so
+     * the Amount list and the spec list stay aligned.
+     */
+    private static List<Reaction.Catalyst> parseCatalysts(JsonArray arr)
+    {
+        List<Reaction.Catalyst> out = new ArrayList<>();
+        for (JsonElement el : arr)
+        {
+            JsonObject o = el.getAsJsonObject();
+            if (!o.has("id") || !o.has("grams")) continue;
+            double grams = o.get("grams").getAsDouble();
+            if (!Double.isFinite(grams) || grams <= 0) continue;
+            double purity = o.has("min_purity") ? o.get("min_purity").getAsDouble() : 0.0;
+            purity = Double.isFinite(purity) ? Math.max(0.0, Math.min(1.0, purity)) : 0.0;
+            // first-order deactivation anchored at 298.15 K: k0 in 1/s, Ea in
+            // kJ/mol; clamped so a data pack writing Ea in J cannot poison the
+            // Arrhenius factor
+            double deactivationRate = o.has("deactivation_rate_per_s")
+                    ? o.get("deactivation_rate_per_s").getAsDouble()
+                    : Reaction.Catalyst.DEFAULT_DEACTIVATION_RATE_PER_S;
+            if (!Double.isFinite(deactivationRate) || deactivationRate < 0)
+                deactivationRate = Reaction.Catalyst.DEFAULT_DEACTIVATION_RATE_PER_S;
+            deactivationRate = Math.min(deactivationRate, 1.0e3);
+            double deactivationEa = o.has("deactivation_energy_kj_per_mol")
+                    ? o.get("deactivation_energy_kj_per_mol").getAsDouble()
+                    : Reaction.Catalyst.DEFAULT_DEACTIVATION_EA_KJ;
+            if (!Double.isFinite(deactivationEa) || deactivationEa < 0)
+                deactivationEa = Reaction.Catalyst.DEFAULT_DEACTIVATION_EA_KJ;
+            deactivationEa = Math.min(deactivationEa, 500.0);
+            int rateOrder = o.has("rate_order")
+                    ? Math.max(0, Math.min(8, o.get("rate_order").getAsInt()))
+                    : Reaction.Catalyst.DEFAULT_RATE_ORDER;
+            out.add(new Reaction.Catalyst(o.get("id").getAsString(), grams, purity,
+                    deactivationRate, deactivationEa, rateOrder));
+        }
+        return List.copyOf(out);
     }
 
     private static List<Reaction.Amount> parseAmounts(JsonArray arr, boolean inputSide)
@@ -336,6 +397,14 @@ public final class ReactionRegistry
         for (JsonElement el : arr)
         {
             JsonObject o = el.getAsJsonObject();
+            if (!o.has("id") || !o.has("grams")) continue;
+            double grams = o.get("grams").getAsDouble();
+            // a zero/negative batch would let the engine create mass out of nothing
+            if (!Double.isFinite(grams) || grams <= 0)
+            {
+                ChemicalMod.LOGGER.warn("Ignoring amount with invalid grams for {}: {}", o.get("id"), grams);
+                continue;
+            }
             double purity;
             double maxPurity = 1.0;
             if (inputSide)
@@ -347,12 +416,15 @@ public final class ReactionRegistry
             {
                 purity = o.has("purity") ? o.get("purity").getAsDouble() : 1.0;
             }
-            out.add(new Reaction.Amount(o.get("id").getAsString(), o.get("grams").getAsDouble(),
+            purity = Double.isFinite(purity) ? Math.max(0.0, Math.min(1.0, purity)) : 0.0;
+            maxPurity = Double.isFinite(maxPurity) ? Math.max(0.0, Math.min(1.0, maxPurity)) : 1.0;
+            out.add(new Reaction.Amount(o.get("id").getAsString(), grams,
                     purity, maxPurity,
                     o.has("route") ? o.get("route").getAsString() : "container"));
         }
         return out;
     }
+
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
     {

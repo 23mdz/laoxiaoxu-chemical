@@ -8,7 +8,9 @@ import com.chemical.container.ChemicalContainerCapability;
 import com.chemical.container.ContainerTransfer;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.item.GenericApparatusItem;
 import com.chemical.item.GlasswareItem;
+import com.chemical.item.VesselItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -16,6 +18,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -35,13 +38,19 @@ public final class VesselInteractions
     }
 
     /**
-     * A held empty block item (vessel, pipe, machine) must fall through to
-     * vanilla placement instead of being swallowed by the pour/scoop code.
+     * A held block item with no chemical container capability (pipe, machine,
+     * decorative apparatus, plain vanilla block) must fall through to vanilla
+     * placement instead of being swallowed by the pour/scoop code.
+     *
+     * <p>Container block items (bottles, pipettes, burettes, vessel items) are
+     * deliberately not yielded here any more: an empty one must be able to
+     * scoop from a filled vessel. When there is nothing to scoop, {@link
+     * #transfer} returns null and {@link #handle} falls through to
+     * {@link InteractionResult#PASS}, so the item can still be placed.</p>
      */
     public static boolean yieldsToPlacement(ItemStack held, IChemicalContainer heldContainer)
     {
-        return held.getItem() instanceof net.minecraft.world.item.BlockItem
-                && (heldContainer == null || heldContainer.isEmpty());
+        return held.getItem() instanceof BlockItem && heldContainer == null;
     }
 
     public static InteractionResult handle(Level level, BlockPos pos, Player player, InteractionHand hand)
@@ -56,9 +65,22 @@ public final class VesselInteractions
             return InteractionResult.PASS;
 
         if (level.isClientSide)
-            return (heldContainer != null || isIndicator(held) || held.getItem() instanceof GlasswareItem)
-                    ? InteractionResult.SUCCESS : InteractionResult.PASS;
-
+        {
+            // indicators and handheld glassware produce a server-side readout
+            // or attach to the neck: the client reports a handled click
+            if (isIndicator(held)
+                    || (heldContainer == null && held.getItem() instanceof GlasswareItem))
+                return InteractionResult.SUCCESS;
+            if (heldContainer == null)
+                return InteractionResult.PASS;
+            // an empty container on an empty vessel has nothing to scoop: the
+            // server returns PASS to let vanilla placement run, so the client
+            // must not consume the click either
+            if (heldContainer.isEmpty() && vessel.getContainer().isEmpty()
+                    && held.getItem() instanceof BlockItem)
+                return InteractionResult.PASS;
+            return InteractionResult.SUCCESS;
+        }
         InteractionResult result;
         result = detachOrSeal(level, pos, player, vessel, held);
         if (result != null) return result;
@@ -66,13 +88,27 @@ public final class VesselInteractions
         if (result != null) return result;
         result = attach(level, pos, player, vessel, held);
         if (result != null) return result;
+        // sneak + a filled container asks how much to pour instead of emptying it
+        if (player.isShiftKeyDown() && heldContainer != null && !heldContainer.isEmpty())
+        {
+            if (level.isClientSide) return InteractionResult.SUCCESS;
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                    && openPourChooser(serverPlayer, pos, hand))
+                return InteractionResult.SUCCESS;
+            return InteractionResult.PASS;
+        }
         result = testPh(level, player, vessel, held);
         if (result != null) return result;
         result = measureDensity(level, player, vessel, held);
         if (result != null) return result;
         result = transfer(level, pos, player, vessel, held, heldContainer);
         if (result != null) return result;
-        return openStatus(level, pos, player, vessel, held);
+        result = grind(level, pos, player, vessel, held);
+        if (result != null) return result;
+        result = openStatus(level, pos, player, vessel, held);
+        // never return null to the block: a right click with an ordinary item
+        // (water bucket, stick, tool) must simply fall through
+        return result == null ? InteractionResult.PASS : result;
     }
 
     // ------------------------------------------------------- interactions ----
@@ -86,8 +122,20 @@ public final class VesselInteractions
         if (detached != null)
         {
             Item item = ChemicalRegistries.apparatusItem(detached);
-            if (item != null && !player.getInventory().add(new ItemStack(item)))
-                player.drop(new ItemStack(item), false);
+            if (item != null)
+            {
+                ItemStack dropped = new ItemStack(item);
+                // a charged dropping funnel keeps the reagent it held
+                if (isDosingFunnel(detached) && !vessel.getDosingBuffer().isEmpty())
+                {
+                    var container = dropped.getCapability(ChemicalContainerCapability.CAPABILITY)
+                            .resolve().orElse(null);
+                    if (container != null)
+                        ContainerTransfer.move(vessel.getDosingBuffer(), container, false);
+                }
+                if (!player.getInventory().add(dropped))
+                    player.drop(dropped, false);
+            }
             syncVessel(level, pos, vessel);
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 1f, 1f);
             player.displayClientMessage(Component.translatable("chemical.msg.detached",
@@ -104,14 +152,18 @@ public final class VesselInteractions
         return InteractionResult.SUCCESS;
     }
 
-    /** Right-click with the alcohol lamp: light/extinguish the flame. */
+    /**
+     * Right-click an alcohol lamp with an empty hand: light/extinguish the
+     * flame. The lamp is a placeable vessel (its item is a block item), so the
+     * old GlasswareItem check could never match and the lamp was unlightable.
+     */
     private static InteractionResult toggleAlcoholLamp(Level level, BlockPos pos, Player player,
                                                        VesselBlockEntity vessel, ItemStack held)
     {
-        if (!(held.getItem() instanceof GlasswareItem glass) || !glass.getApparatusId().equals("alcohol_lamp"))
-            return null;
+        if (!vessel.isAlcoholLamp() || !held.isEmpty()) return null;
         boolean now = !vessel.isLampHeated();
         vessel.setLampHeated(now);
+        syncVessel(level, pos, vessel);
         level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1f, 1f);
         player.displayClientMessage(Component.translatable(now
                 ? "chemical.msg.lamp_on" : "chemical.msg.lamp_off"), true);
@@ -130,6 +182,14 @@ public final class VesselInteractions
             return InteractionResult.SUCCESS;
         }
         vessel.addAttachment(glass.getApparatusId());
+        // a charged dropping funnel pours its reservoir into the vessel's
+        if (isDosingFunnel(glass.getApparatusId()))
+        {
+            var heldContainer = held.getCapability(ChemicalContainerCapability.CAPABILITY)
+                    .resolve().orElse(null);
+            if (heldContainer != null && !heldContainer.isEmpty())
+                ContainerTransfer.move(heldContainer, vessel.getDosingBuffer(), false);
+        }
         if (!player.getAbilities().instabuild) held.shrink(1);
         syncVessel(level, pos, vessel);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_PLACE, SoundSource.BLOCKS, 1f, 1f);
@@ -138,17 +198,24 @@ public final class VesselInteractions
         return InteractionResult.SUCCESS;
     }
 
-    /** Indicator papers / indicator droppers estimate the pH. */
+    /**
+     * Indicator papers / indicator droppers estimate the pH.
+     *
+     * <p>Phenolphthalein and methyl orange are PLACEABLE apparatus with a
+     * capacity, so their items are {@link VesselItem}s (never
+     * {@link GlasswareItem}s). Resolving the id through {@link #apparatusIdOf}
+     * makes the pH branch reachable for every indicator item kind.</p>
+     */
     private static InteractionResult testPh(Level level, Player player, VesselBlockEntity vessel, ItemStack held)
     {
-        if (!(held.getItem() instanceof GlasswareItem glass) || !isIndicator(held))
-            return null;
-        var indicator = com.chemical.chemistry.Indicators.get(glass.getApparatusId());
+        if (!isIndicator(held)) return null;
+        String id = apparatusIdOf(held);
+        var indicator = com.chemical.chemistry.Indicators.get(id);
         if (indicator.isPresent())
         {
             String colour = com.chemical.chemistry.Indicators.colourOf(indicator.get(), vessel.getContainer());
             player.displayClientMessage(Component.translatable("chemical.msg.indicator_colour",
-                            Component.translatable("item.chemical." + glass.getApparatusId()),
+                            Component.translatable("item.chemical." + id),
                             Component.translatable("chemical.indicator." + colour)),
                     false);
             com.chemical.chemistry.PhCalculator.estimate(vessel.getContainer()).ifPresent(pH ->
@@ -159,17 +226,21 @@ public final class VesselInteractions
         }
         pHResult ph = estimatePh(vessel.getContainer());
         player.displayClientMessage(Component.translatable("chemical.msg.indicator",
-                        Component.translatable("item.chemical." + glass.getApparatusId()),
+                        Component.translatable("item.chemical." + id),
                         Component.translatable(ph.key())),
                 false);
         return InteractionResult.SUCCESS;
     }
 
-    /** Hydrometer / saccharimeter read density or sugar concentration. */
+    /**
+     * Hydrometer / saccharimeter read density or sugar concentration. The id
+     * is resolved through {@link #apparatusIdOf} for uniformity with the other
+     * apparatus interactions (both are handheld today, but a placeable variant
+     * must not silently lose the readout).
+     */
     private static InteractionResult measureDensity(Level level, Player player, VesselBlockEntity vessel, ItemStack held)
     {
-        if (!(held.getItem() instanceof GlasswareItem glass)) return null;
-        String id = glass.getApparatusId();
+        String id = apparatusIdOf(held);
         if (!id.equals("hydrometer") && !id.equals("saccharimeter")) return null;
         String densest = densestLiquid(vessel.getContainer());
         if (densest == null)
@@ -211,15 +282,18 @@ public final class VesselInteractions
             return InteractionResult.SUCCESS;
         }
 
-        // burette: precise 1 mL additions with pH feedback (titration)
-        if (held.getItem() instanceof GlasswareItem glass && isBurette(glass.getApparatusId())
-                && !heldContainer.isEmpty())
+        // burette: precise 1 mL additions with pH feedback (titration).
+        // A burette is a placeable vessel, so its item is a VesselItem (never a
+        // GlasswareItem): resolve the apparatus id from any item kind, or the
+        // whole titration branch is unreachable and the burette just pours.
+        String heldId = apparatusIdOf(held);
+        if (isBurette(heldId) && !heldContainer.isEmpty())
         {
             String first = heldContainer.getContents().keySet().iterator().next();
             // glass stopcocks cannot hold alkali, rubber tubes cannot hold acid
-            boolean incompatible = ("acid_burette".equals(glass.getApparatusId())
+            boolean incompatible = ("acid_burette".equals(heldId)
                     && SubstanceManager.getOrFallback(first).hasFlag("base"))
-                    || ("alkali_burette".equals(glass.getApparatusId())
+                    || ("alkali_burette".equals(heldId)
                     && SubstanceManager.getOrFallback(first).hasFlag("acid"));
             if (incompatible)
             {
@@ -227,10 +301,21 @@ public final class VesselInteractions
                 return InteractionResult.SUCCESS;
             }
             double perGram = SubstanceManager.getOrFallback(first).volumeOf(1.0);
+            if (perGram <= 1e-12)
+            {
+                player.displayClientMessage(Component.translatable("chemical.msg.no_transfer",
+                        String.format("%.1f", heldContainer.getTotalVolume()),
+                        String.format("%.1f", vesselContainer.getFreeVolume())), true);
+                return InteractionResult.SUCCESS;
+            }
             double take = Math.min(heldContainer.getMass(first), 1.0 / perGram);
             var before = com.chemical.chemistry.PhCalculator.estimate(vesselContainer);
             double got = heldContainer.extract(first, take);
-            vesselContainer.insert(first, got);
+            // the vessel may be full: whatever does not fit goes back into the
+            // burette instead of being deleted
+            double leftover = vesselContainer.insert(first, got);
+            if (leftover > 1e-9) heldContainer.insert(first, leftover);
+            double added = got - leftover;
             syncVessel(level, pos, vessel);
             syncInventory(player);
             var after = com.chemical.chemistry.PhCalculator.estimate(vesselContainer);
@@ -241,7 +326,7 @@ public final class VesselInteractions
                 player.displayClientMessage(Component.translatable("chemical.msg.endpoint",
                         String.format("%.2f", crossed.getAsDouble())), false);
             player.displayClientMessage(Component.translatable("chemical.msg.titrate",
-                            String.format("%.3f", got * perGram), phText),
+                            String.format("%.3f", added * perGram), phText),
                     true);
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.6f, 1.6f);
             return InteractionResult.SUCCESS;
@@ -277,7 +362,7 @@ public final class VesselInteractions
                 {
                     double newTemp = Math.min(300, vesselContainer.getTemperature() + heat);
                     vesselContainer.setTemperature(newTemp);
-                    level.addParticle(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                    com.chemical.chemistry.Effects.particle(level, net.minecraft.core.particles.ParticleTypes.SMOKE,
                             pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 0, 0.05, 0);
                 }
                 if (dangerous)
@@ -341,9 +426,136 @@ public final class VesselInteractions
                 return InteractionResult.SUCCESS;
             }
         }
+        // nothing poured or scooped: an empty container block item on an empty
+        // vessel is a placement click, so fall through to vanilla placement
+        // instead of swallowing the click (B6)
+        if (heldContainer.isEmpty() && vesselContainer.isEmpty()
+                && held.getItem() instanceof BlockItem)
+            return null;
         player.displayClientMessage(Component.translatable("chemical.msg.no_transfer",
                 String.format("%.1f", heldContainer.getTotalVolume()),
                 String.format("%.1f", vesselContainer.getFreeVolume())), true);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Opens the amount chooser for the given hand when that hand holds a filled
+     * chemical container and the block at {@code pos} is a vessel. Also used by
+     * the {@code /chemical debug pour} command so the screen can be exercised
+     * without relying on sneak input.
+     */
+    public static boolean openPourChooser(net.minecraft.server.level.ServerPlayer player,
+                                          BlockPos pos, InteractionHand hand)
+    {
+        if (!(player.level().getBlockEntity(pos) instanceof VesselBlockEntity vessel)) return false;
+        IChemicalContainer held = player.getItemInHand(hand)
+                .getCapability(ChemicalContainerCapability.CAPABILITY).resolve().orElse(null);
+        if (held == null || held.isEmpty()) return false;
+        net.minecraftforge.network.NetworkHooks.openScreen(player,
+                new net.minecraft.world.SimpleMenuProvider(
+                        (id, inv, p) -> new com.chemical.menu.PourMenu(id, inv, pos, hand),
+                        Component.translatable("chemical.pour.title")),
+                buf ->
+                {
+                    buf.writeBlockPos(pos);
+                    buf.writeVarInt(hand.ordinal());
+                });
+        return true;
+    }
+
+    /**
+     * Pours a chosen volume (mL) from the held container into the vessel: the
+     * mix is moved proportionally so the composition of a mixture survives, the
+     * amount is clamped to the held volume and the vessel's free volume, and the
+     * assay of the source is carried over. Returns the millilitres moved.
+     */
+    public static double pourMillilitres(Level level, BlockPos pos, Player player,
+                                         InteractionHand hand, double millilitres)
+    {
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel)) return 0;
+        if (!(millilitres > 1e-6)) return 0;
+        ItemStack held = player.getItemInHand(hand);
+        IChemicalContainer heldContainer = held.getCapability(ChemicalContainerCapability.CAPABILITY)
+                .resolve().orElse(null);
+        if (heldContainer == null || heldContainer.getCapacity() <= 0) return 0;
+        IChemicalContainer vesselContainer = vessel.getContainer();
+        if (vesselContainer.getCapacity() <= 0) return 0;
+        if (heldContainer.isEmpty())
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.target_empty"), true);
+            return 0;
+        }
+
+        double heldMl = heldContainer.getTotalVolume();
+        double budgetMl = Math.min(millilitres, heldMl);
+        budgetMl = Math.min(budgetMl, vesselContainer.getFreeVolume());
+        if (budgetMl <= 1e-6)
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.target_full"), true);
+            return 0;
+        }
+        double fraction = heldMl > 1e-9 ? Math.min(1.0, budgetMl / heldMl) : 0;
+        if (fraction <= 1e-9) return 0;
+
+        double remainingMl = budgetMl;
+        double movedMl = 0;
+        for (Map.Entry<String, Double> entry : new java.util.ArrayList<>(heldContainer.getContents().entrySet()))
+        {
+            if (remainingMl <= 1e-9) break;
+            String id = entry.getKey();
+            double perGram = SubstanceManager.getOrFallback(id).volumeOf(1.0);
+            if (perGram <= 1e-12) continue;
+            double availableMl = entry.getValue() * perGram;
+            double takeMl = Math.min(availableMl * fraction, remainingMl);
+            if (takeMl <= 1e-9) continue;
+            double grams = takeMl / perGram;
+            double sourcePurity = heldContainer.getPurity(id);
+            double existing = vesselContainer.getMass(id);
+            double existingPurity = existing > 0 ? vesselContainer.getPurity(id) : sourcePurity;
+            double got = com.chemical.chemistry.FluidTransport.move(heldContainer, vesselContainer, id, grams);
+            if (got <= 1e-9) continue;
+            if (sourcePurity < 1.0 - 1e-9)
+            {
+                double total = existing + got;
+                if (total > 1e-12)
+                    vesselContainer.setPurity(id, (existingPurity * existing + sourcePurity * got) / total);
+            }
+            double gotMl = got * perGram;
+            movedMl += gotMl;
+            remainingMl -= gotMl;
+        }
+        if (movedMl <= 1e-6) return 0;
+        syncVessel(level, pos, vessel);
+        syncInventory(player);
+        level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1f, 1f);
+        player.displayClientMessage(Component.translatable("chemical.msg.poured_amount",
+                String.format("%.1f", movedMl)), true);
+        return movedMl;
+    }
+
+    /**
+     * Bare hand on a mortar: grinds every solid in it to a powder, which makes
+     * the solid dissolve in a merely warm solvent (see
+     * {@code ReactionEngine.runDissolution}). With nothing new to grind the
+     * click falls through to the reactor panel.
+     */
+    private static InteractionResult grind(Level level, BlockPos pos, Player player,
+                                           VesselBlockEntity vessel, ItemStack held)
+    {
+        if (!held.isEmpty() || !"mortar".equals(vessel.getApparatusId())) return null;
+        IChemicalContainer container = vessel.getContainer();
+        int ground = 0;
+        for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
+        {
+            if (SubstanceManager.getOrFallback(id).state() != SubstanceState.SOLID) continue;
+            if (container.isGround(id)) continue;
+            container.setGround(id, true);
+            ground++;
+        }
+        if (ground == 0) return null;
+        syncVessel(level, pos, vessel);
+        level.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.8f, 1.2f);
+        player.displayClientMessage(Component.translatable("chemical.msg.mortar_ground", ground), true);
         return InteractionResult.SUCCESS;
     }
 
@@ -376,19 +588,44 @@ public final class VesselInteractions
         player.containerMenu.broadcastChanges();
     }
 
+    /**
+     * Indicator items, resolved by apparatus id: {@code litmus_paper} is
+     * handheld glassware while the phenolphthalein / methyl orange droppers are
+     * placeable {@link VesselItem}s, so an {@code instanceof GlasswareItem}
+     * check would silently disable the pH branch for both droppers.
+     */
     private static boolean isIndicator(ItemStack held)
     {
-        if (!(held.getItem() instanceof GlasswareItem glass)) return false;
-        return switch (glass.getApparatusId())
+        return switch (apparatusIdOf(held))
         {
             case "litmus_paper", "phenolphthalein", "methyl_orange" -> true;
             default -> false;
         };
     }
 
+    /**
+     * Apparatus id of a held item, whatever kind of item carries it: handheld
+     * glassware, a placeable vessel item (burette) or the generic runtime
+     * apparatus item (id in NBT). Empty when the item is none of those.
+     */
+    private static String apparatusIdOf(ItemStack stack)
+    {
+        Item item = stack.getItem();
+        if (item instanceof GlasswareItem glass) return glass.getApparatusId();
+        if (item instanceof VesselItem vessel) return vessel.getApparatusId();
+        if (item instanceof GenericApparatusItem) return GenericApparatusItem.idOf(stack);
+        return "";
+    }
+
     private static boolean isBurette(String apparatusId)
     {
         return apparatusId.equals("burette") || apparatusId.endsWith("_burette");
+    }
+
+    /** Attachments that act as the vessel's dropping funnel reservoir. */
+    private static boolean isDosingFunnel(String apparatusId)
+    {
+        return "drop_funnel".equals(apparatusId) || "pressure_equalizing_funnel".equals(apparatusId);
     }
 
     private record pHResult(String key)

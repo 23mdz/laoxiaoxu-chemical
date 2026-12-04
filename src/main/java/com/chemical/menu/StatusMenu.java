@@ -21,15 +21,25 @@ import net.minecraft.world.level.block.state.BlockState;
  * the server keeps in sync through its update tag.
  *
  * <p>A pump dashboard additionally gets one bucket slot: dropping a water
- * bucket in it fills the 1 L tank and returns an empty bucket. The slot exists
+ * bucket in it fills the tank and returns an empty bucket. The slot exists
  * only when the block behind the menu is a pump, and both sides build it from
- * the same block entity lookup so the slot count always agrees.
+ * the same block entity lookup so the slot count always agrees. The pump
+ * dashboard also carries the player inventory so items can actually be moved
+ * into that slot; the jacket dashboard stays a pure read-only page.</p>
  */
 public class StatusMenu extends AbstractContainerMenu
 {
     /** GUI-relative position of the pump bucket slot. */
     public static final int BUCKET_SLOT_X = 170;
     public static final int BUCKET_SLOT_Y = 20;
+    /** GUI-relative origin of the player inventory (3 rows) and the hotbar. */
+    public static final int INVENTORY_X = 8;
+    public static final int INVENTORY_Y = 170;
+    public static final int HOTBAR_Y = INVENTORY_Y + 58;
+    /** Total width of the pump dashboard (controls and labels; slots stay inside). */
+    public static final int PUMP_IMAGE_WIDTH = 240;
+    /** Total height of the pump dashboard (inventory below the machine controls). */
+    public static final int PUMP_IMAGE_HEIGHT = 250;
 
     public final BlockPos blockPos;
     private final Level level;
@@ -88,6 +98,14 @@ public class StatusMenu extends AbstractContainerMenu
                     return 1;
                 }
             });
+            // the player inventory has to be on screen, otherwise nothing can be
+            // put on the cursor and the bucket slot can never be filled
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 9; col++)
+                    addSlot(new Slot(inventory, col + row * 9 + 9,
+                            INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
+            for (int col = 0; col < 9; col++)
+                addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, HOTBAR_Y));
         }
         else
         {
@@ -115,7 +133,7 @@ public class StatusMenu extends AbstractContainerMenu
 
     /**
      * Server side: a water bucket in the slot fills the pump tank and becomes
-     * an empty bucket. With a full tank the bucket is left in the slot.
+     * an empty bucket. With no room for a whole bucket it is left in the slot.
      */
     private void fillFromBucketSlot()
     {
@@ -143,9 +161,25 @@ public class StatusMenu extends AbstractContainerMenu
     @Override
     public ItemStack quickMoveStack(Player player, int index)
     {
-        // This dashboard has no player-inventory slots, so a shift-click has
-        // nowhere to move a stack; never index outside the slot list either.
-        return ItemStack.EMPTY;
+        if (bucketSlot == null || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+        ItemStack stack = slot.getItem();
+        ItemStack copy = stack.copy();
+        if (index == 0)
+        {
+            // bucket slot -> player inventory
+            if (!moveItemStackTo(stack, 1, slots.size(), true)) return ItemStack.EMPTY;
+        }
+        else
+        {
+            // water buckets go to the fill slot, everything else stays put
+            if (!stack.is(Items.WATER_BUCKET)) return ItemStack.EMPTY;
+            if (!moveItemStackTo(stack, 0, 1, false)) return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) slot.set(ItemStack.EMPTY);
+        else slot.setChanged();
+        return copy;
     }
 
     @Override
@@ -172,9 +206,10 @@ public class StatusMenu extends AbstractContainerMenu
     @Override
     public boolean stillValid(Player player)
     {
-        return player.level().getBlockEntity(blockPos)
-                instanceof com.chemical.blockentity.CoolingJacketBlockEntity
-                || player.level().getBlockEntity(blockPos)
-                instanceof com.chemical.blockentity.PumpBlockEntity;
+        return player.distanceToSqr(blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5) <= 64.0
+                && (player.level().getBlockEntity(blockPos)
+                        instanceof com.chemical.blockentity.CoolingJacketBlockEntity
+                    || player.level().getBlockEntity(blockPos)
+                        instanceof PumpBlockEntity);
     }
 }

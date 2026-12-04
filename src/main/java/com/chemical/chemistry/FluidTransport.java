@@ -11,6 +11,9 @@ import java.util.List;
  * Liquids are volumes (mL); gases are moles/grams. Every method is
  * mass-conserving: whatever leaves one container is inserted into the other,
  * and any part that does not fit is returned to the source.
+ *
+ * <p>The network passes a reusable scratch id list into the hot methods so the
+ * per-tick flow pass does not allocate a list per edge.</p>
  */
 public final class FluidTransport
 {
@@ -37,6 +40,13 @@ public final class FluidTransport
      */
     public static double equalizeLiquid(IChemicalContainer a, IChemicalContainer b, double maxMl)
     {
+        return equalizeLiquid(a, b, maxMl, new ArrayList<>(8));
+    }
+
+    /** Allocation-free variant of {@link #equalizeLiquid(IChemicalContainer, IChemicalContainer, double)}. */
+    public static double equalizeLiquid(IChemicalContainer a, IChemicalContainer b, double maxMl,
+                                        List<String> scratch)
+    {
         if (a == null || b == null || maxMl <= 0) return 0;
         double volumeA = liquidVolume(a);
         double volumeB = liquidVolume(b);
@@ -48,7 +58,8 @@ public final class FluidTransport
         if (budget <= 1e-6) return 0;
 
         double moved = 0;
-        for (String id : liquids(source))
+        liquids(source, scratch);
+        for (String id : scratch)
         {
             if (budget - moved <= 1e-6) break;
             double grams = Math.min(gramsForMl(source, id, budget - moved), source.getMass(id));
@@ -65,9 +76,17 @@ public final class FluidTransport
      */
     public static double transferLiquid(IChemicalContainer from, IChemicalContainer to, double maxMl)
     {
+        return transferLiquid(from, to, maxMl, new ArrayList<>(8));
+    }
+
+    /** Allocation-free variant of {@link #transferLiquid(IChemicalContainer, IChemicalContainer, double)}. */
+    public static double transferLiquid(IChemicalContainer from, IChemicalContainer to, double maxMl,
+                                        List<String> scratch)
+    {
         if (from == null || to == null || maxMl <= 0) return 0;
         double moved = 0;
-        for (String id : liquids(from))
+        liquids(from, scratch);
+        for (String id : scratch)
         {
             if (maxMl - moved <= 1e-6) break;
             double grams = Math.min(gramsForMl(from, id, maxMl - moved), from.getMass(id));
@@ -84,23 +103,33 @@ public final class FluidTransport
      */
     public static double equalizeGas(IChemicalContainer a, IChemicalContainer b, double maxGrams)
     {
+        return equalizeGas(a, b, maxGrams, new ArrayList<>(8));
+    }
+
+    /** Allocation-free variant of {@link #equalizeGas(IChemicalContainer, IChemicalContainer, double)}. */
+    public static double equalizeGas(IChemicalContainer a, IChemicalContainer b, double maxGrams,
+                                     List<String> scratch)
+    {
         if (a == null || b == null || maxGrams <= 0) return 0;
-        List<String> gases = gases(a);
-        gases.addAll(gases(b));
+        double moved = equalizeGasFrom(a, b, maxGrams, scratch);
+        if (moved < maxGrams) moved += equalizeGasFrom(b, a, maxGrams - moved, scratch);
+        return moved;
+    }
+
+    /** Moves half of every gas surplus of {@code from} over {@code to}. */
+    private static double equalizeGasFrom(IChemicalContainer from, IChemicalContainer to,
+                                          double budgetGrams, List<String> scratch)
+    {
         double moved = 0;
-        for (String id : gases)
+        gases(from, scratch);
+        for (String id : scratch)
         {
-            if (moved >= maxGrams) break;
-            double massA = a.getMass(id);
-            double massB = b.getMass(id);
-            double difference = massA - massB;
-            if (Math.abs(difference) < 1e-9) continue;
-            double budget = Math.min(maxGrams - moved, Math.abs(difference) / 2.0);
+            if (moved >= budgetGrams) break;
+            double difference = from.getMass(id) - to.getMass(id);
+            if (difference <= 1e-9) continue;
+            double budget = Math.min(budgetGrams - moved, difference / 2.0);
             if (budget <= 1e-9) continue;
-            double got = difference > 0
-                    ? move(a, b, id, budget)
-                    : move(b, a, id, budget);
-            moved += got;
+            moved += move(from, to, id, budget);
         }
         return moved;
     }
@@ -111,45 +140,43 @@ public final class FluidTransport
         for (String id : container.getContents().keySet())
         {
             if (container.getMass(id) <= 0) continue;
-            if (com.chemical.chemistry.SubstanceManager.getOrFallback(id).state() != SubstanceState.LIQUID) continue;
+            if (SubstanceManager.getOrFallback(id).state() != SubstanceState.LIQUID) continue;
             total += container.getVolume(id);
         }
         return total;
     }
 
-    private static List<String> liquids(IChemicalContainer container)
+    private static void liquids(IChemicalContainer container, List<String> out)
     {
-        List<String> ids = new ArrayList<>();
+        out.clear();
         for (String id : container.getContents().keySet())
         {
             if (container.getMass(id) <= 0) continue;
-            if (com.chemical.chemistry.SubstanceManager.getOrFallback(id).state() == SubstanceState.LIQUID)
-                ids.add(id);
+            if (SubstanceManager.getOrFallback(id).state() == SubstanceState.LIQUID)
+                out.add(id);
         }
-        return ids;
     }
 
-    private static List<String> gases(IChemicalContainer container)
+    private static void gases(IChemicalContainer container, List<String> out)
     {
-        List<String> ids = new ArrayList<>();
+        out.clear();
         for (String id : container.getContents().keySet())
         {
             if (container.getMass(id) <= 0) continue;
-            if (com.chemical.chemistry.SubstanceManager.getOrFallback(id).state() == SubstanceState.GAS)
-                ids.add(id);
+            if (SubstanceManager.getOrFallback(id).state() == SubstanceState.GAS)
+                out.add(id);
         }
-        return ids;
     }
 
     private static double volumeOf(IChemicalContainer container, String id, double grams)
     {
-        var substance = com.chemical.chemistry.SubstanceManager.getOrFallback(id);
+        var substance = SubstanceManager.getOrFallback(id);
         return substance.volumeOf(grams);
     }
 
     private static double gramsForMl(IChemicalContainer container, String id, double ml)
     {
-        var substance = com.chemical.chemistry.SubstanceManager.getOrFallback(id);
+        var substance = SubstanceManager.getOrFallback(id);
         if (substance.state() == SubstanceState.GAS) return ml / substance.volumeOf(1.0);
         return ml * substance.density();
     }

@@ -11,7 +11,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,8 +20,10 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.storage.loot.LootParams;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Copper connecting tube with Create-style brass collars. Each of the six
@@ -62,6 +63,26 @@ public class PipeBlock extends BaseEntityBlock
     public RenderShape getRenderShape(BlockState state)
     {
         return RenderShape.MODEL;
+    }
+
+    @Override
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params)
+    {
+        // the pipe buffer travels with the item instead of being deleted
+        com.chemical.blockentity.PipeBlockEntity pipe =
+                BlockDrops.blockEntity(params, com.chemical.blockentity.PipeBlockEntity.class);
+        return pipe == null
+                ? BlockDrops.self(state)
+                : BlockDrops.selfWithData(state, "buffer", pipe.saveBuffer());
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state,
+                            @Nullable net.minecraft.world.entity.LivingEntity placer,
+                            net.minecraft.world.item.ItemStack stack)
+    {
+        if (level.getBlockEntity(pos) instanceof com.chemical.blockentity.PipeBlockEntity pipe)
+            pipe.loadFromItem(stack.getTagElement("buffer"));
     }
 
     @Override

@@ -33,26 +33,30 @@ public final class Safety
         // after subtracting the compressor boost (which venting cannot remove)
         double boost = container.getPressureBoostKpa();
         double targetGasKpa = Math.max(0.0, limit - boost);
-        double targetMoles = targetGasKpa * 1000.0 * (volumeLitres / 1000.0) / (8.314 * kelvin);
+        double targetMoles = targetGasKpa * 1000.0 * (volumeLitres / 1000.0) / (com.chemical.ChemConstants.GAS_CONSTANT * kelvin);
         double excessMoles = PressureModel.gasMoles(container) - targetMoles;
         if (excessMoles <= 0) return 0.0;
 
-        double totalGasGrams = 0.0;
+        double totalGasMoles = 0.0;
         for (var entry : container.getContents().entrySet())
         {
             var substance = SubstanceManager.get(entry.getKey());
-            if (substance.isPresent() && substance.get().state() == SubstanceState.GAS)
-                totalGasGrams += entry.getValue();
+            if (substance.isPresent() && substance.get().state() == SubstanceState.GAS
+                    && substance.get().molarMass() > 0)
+                totalGasMoles += entry.getValue() / substance.get().molarMass();
         }
-        if (totalGasGrams <= 0) return 0.0;
+        if (totalGasMoles <= 0) return 0.0;
 
         double vented = 0.0;
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
         {
             var substance = SubstanceManager.get(id);
             if (substance.isEmpty() || substance.get().state() != SubstanceState.GAS) continue;
-            double fraction = container.getMass(id) / totalGasGrams;
-            double grams = excessMoles * substance.get().molarMass() * fraction;
+            double molarMass = substance.get().molarMass();
+            if (molarMass <= 0) continue;
+            // the vent composition follows the mole fraction, not the mass fraction
+            double fraction = (container.getMass(id) / molarMass) / totalGasMoles;
+            double grams = excessMoles * molarMass * fraction;
             if (grams <= 0) continue;
             vented += container.extract(id, Math.min(grams, container.getMass(id)));
         }

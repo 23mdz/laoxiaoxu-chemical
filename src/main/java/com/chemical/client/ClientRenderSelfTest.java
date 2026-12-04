@@ -98,8 +98,72 @@ public final class ClientRenderSelfTest
                         variantId, sink.vertices, height, !sink.invalid);
             }
         }
-        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s)",
-                attachable, representatives.size(), vertices, failures);
+        // P2-E: the three redesigned dashboards must build their redstone
+        // controls on a client without a running level. Constructing the
+        // screens is enough: init() is not called, the test hooks install the
+        // widgets from their default state exactly like init() would.
+        int redstoneControls = 0;
+        try
+        {
+            net.minecraft.world.entity.player.Inventory inventory =
+                    new net.minecraft.world.entity.player.Inventory((net.minecraft.world.entity.player.Player) null);
+            MachineSettingsScreen machine = new MachineSettingsScreen(
+                    new com.chemical.menu.MachineSettingsMenu(0, inventory,
+                            net.minecraft.core.BlockPos.ZERO),
+                    inventory, net.minecraft.network.chat.Component.literal("machine"));
+            int machineControls = machine.buildRedstoneControlsForTest();
+            StatusScreen status = new StatusScreen(
+                    new com.chemical.menu.StatusMenu(1, inventory, net.minecraft.core.BlockPos.ZERO),
+                    inventory, net.minecraft.network.chat.Component.literal("status"));
+            int statusControls = status.buildRedstoneControlsForTest();
+            ReactorScreen reactor = new ReactorScreen(
+                    new com.chemical.menu.ReactorMenu(2, inventory, net.minecraft.core.BlockPos.ZERO),
+                    inventory, net.minecraft.network.chat.Component.literal("reactor"));
+            int reactorControls = reactor.buildRedstoneControlsForTest();
+            redstoneControls = machineControls + statusControls + reactorControls;
+            boolean ok = machineControls == 1 && statusControls == 1 && reactorControls == 8;
+            if (ok)
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] redstone screens built - {} machine / {} status / {} reactor control(s)",
+                        machineControls, statusControls, reactorControls);
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] redstone controls - {} machine / {} status / {} reactor",
+                        machineControls, statusControls, reactorControls);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failures++;
+            ChemicalMod.LOGGER.error("[CLIENT-FAIL] redstone screens threw while building", e);
+        }
+        // P2-F: the Ponder-style guide screen must build its controls on a
+        // client without a running level (no init(), no font needed).
+        int guideControls = 0;
+        int guidePages = 0;
+        try
+        {
+            GuideScreen guide = new GuideScreen();
+            guideControls = guide.buildControlsForTest();
+            guidePages = guide.totalPages();
+            boolean ok = guideControls == 6 && guidePages == 7 && guide.chapterCount() == 2;
+            if (ok)
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] guide screen built - {} control(s), {} chapter(s), {} page(s)",
+                        guideControls, guide.chapterCount(), guidePages);
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] guide screen - {} control(s), {} chapter(s), {} page(s)",
+                        guideControls, guide.chapterCount(), guidePages);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failures++;
+            ChemicalMod.LOGGER.error("[CLIENT-FAIL] guide screen threw while building controls", e);
+        }
+        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s)",
+                attachable, representatives.size(), vertices, failures, redstoneControls, guideControls);
     }
 
     /** Vertex sink that counts and validates emitted coordinates. */

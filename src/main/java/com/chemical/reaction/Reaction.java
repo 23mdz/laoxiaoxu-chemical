@@ -4,39 +4,43 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A data-driven chemical reaction or operation.
+ * A data-driven chemical reaction or unit operation.
  *
  * <pre>
  * {
  *   "id": "esterification",
  *   "inputs":  [{"id": "ethanol", "grams": 46.0, "min_purity": 0.8}],
  *   "catalysts": [{"id": "sulfuric_acid", "grams": 1.0, "min_purity": 0.9}],
- *   "vessel_flags": ["REACTOR"], "min_temperature": 60, "requires_heat": true,
+ *   "vessel_flags": ["REACTOR"], "min_temperature": 60,
  *   "duration_ticks": 1200,
- *   "outputs": [{"id": "ethyl_acetate", "grams": 88.0, "purity": 0.9}]
+ *   "outputs": [{"id": "ethyl_acetate", "grams": 88.0, "purity": 0.9}],
+ *   "kinetics": {"solver": "ode", "rate_constant_per_s": 0.002,
+ *                "activation_energy_kj_per_mol": 50,
+ *                "reversible": true, "keq": 4.0,
+ *                "orders": {"ethanol": 1, "acetic_acid": 1}}
  * }
  * </pre>
  *
- * <p>{@code min_purity} gates an input on its assay (0..1), which is how
- * "concentrated vs dilute acid" and reagent grade are modelled.
+ * <p>{@code min_purity} gates a stoichiometric input on its assay (0..1), which
+ * is how "concentrated vs dilute acid" and reagent grade are modelled.
  * {@code purity} sets the assay of an output (products are not automatically
  * pure).</p>
  *
  * <p>Output route: {@code container} (default), {@code neighbor} (vessel next
- * door), {@code leak} (into the world).</p>
+ * door), {@code leak} (into the world / a collecting neighbour).</p>
  *
- * <p>{@code op}: {@code none} (stoichiometric), {@code filter}, {@code extract},
- * {@code distill} (boiling-point separation honouring azeotropes).</p>
+ * <p>{@code op}: {@code none} (continuous ODE chemistry), {@code filter},
+ * {@code extract}, {@code distill}, {@code recrystallize}, {@code dissolve},
+ * {@code cool_crystallize}, {@code refine}. The unit operations are not
+ * integrated: the engine accumulates their {@code duration_ticks} and runs the
+ * operation once per period.</p>
  *
- * <p>{@code exotherm}: degrees celsius the vessel gains when the reaction runs
- * (slaking quicklime, neutralisation, combustion). {@code enthalpyKj} is the
- * preferred, energy-conserving form (kJ per reaction as written; negative is
- * exothermic) and supersedes {@code exotherm} when set.</p>
- *
- * <p>Stage 6 adds the generic reaction state machine: a thermal window, time
- * behaviour (induction / optimal / over), an over-reaction, data-driven side
- * reactions, a conversion curve and excess-reactant behaviour. Every new field
- * defaults to "not configured", so all legacy content keeps the old behaviour.</p>
+ * <p>Chemistry is integrated continuously by the ODE kernel. {@code kinetics}
+ * therefore is mandatory for every {@code op == "none"} entry and must declare
+ * {@code solver = "ode"}; a reaction without it is rejected by the registry
+ * (the legacy one-shot path no longer exists). {@code enthalpy_kj_per_mol} is
+ * the reaction enthalpy as written (kJ/mol, negative is exothermic); the
+ * kernel turns it into a heat source.</p>
  */
 public record Reaction(
         String id,
@@ -52,49 +56,48 @@ public record Reaction(
         boolean requiresStir,
         boolean requiresSealed,
         int durationTicks,
-        double exotherm,
         double enthalpyKj,
         Kinetics kinetics,
         Condition conditions,
-        double selectivity,
-        List<Amount> sideProducts,
         List<Amount> outputs,
-        List<Step> steps,
         int priority,
-        ThermalWindow thermalWindow,
-        TimeBehavior timeBehavior,
-        OverReaction overReaction,
-        List<SideReaction> sideReactions,
-        ConversionCurve conversionCurve,
-        ExcessBehavior excessBehavior
+        List<Catalyst> catalystSpecs
 )
 {
-    /**
-     * Optional simplified kinetics. When absent the reaction keeps the fixed
-     * {@code durationTicks}; when present the duration is derived from the
-     * rate at the current temperature, catalyst presence and stirring, and a
-     * reversible reaction stops at a partial conversion instead of running to
-     * completion.
-     */
-    /** Integration family: the legacy one-shot engine or the continuous ODE kernel. */
+    public Reaction
+    {
+        catalysts = catalysts == null ? List.of() : List.copyOf(catalysts);
+        catalystSpecs = catalystSpecs == null ? List.of() : List.copyOf(catalystSpecs);
+        inputs = inputs == null ? List.of() : List.copyOf(inputs);
+        outputs = outputs == null ? List.of() : List.copyOf(outputs);
+        vesselFlags = vesselFlags == null ? List.of() : List.copyOf(vesselFlags);
+    }
+
+    /** Integration family. The legacy one-shot engine was removed in P2; only ODE remains. */
     public enum Solver
     {
-        LEGACY,
         ODE
     }
 
-    public record Kinetics(int order, double k0, double eaKj, boolean reversible,
-                           double keq, double catalystFactor, double stirFactor,
-                           Map<String, Integer> orders, double catalystLoss, Solver solver)
+    /**
+     * Continuous kinetics of a reaction.
+     *
+     * @param k0       rate constant at the 298.15 K reference, 1/s
+     * @param eaKj     Arrhenius activation energy, kJ/mol
+     * @param reversible true when the reverse elementary step runs
+     * @param keq      concentration equilibrium constant at 298.15 K
+     * @param orders   explicit rate-law exponents by substance id (may be empty)
+     * @param solver   integration family, always {@link Solver#ODE}
+     */
+    public record Kinetics(double k0, double eaKj, boolean reversible, double keq,
+                           Map<String, Integer> orders, Solver solver)
     {
-        /** Convenience for legacy content: no per-substance orders, no catalyst loss. */
-        public static Kinetics simple(int order, double k0, double eaKj, boolean reversible,
-                                      double keq, double catalystFactor, double stirFactor)
+        /** Compatibility constructor used by the ODE kernel and content packs. */
+        public Kinetics
         {
-            return new Kinetics(order, k0, eaKj, reversible, keq, catalystFactor, stirFactor,
-                    Map.of(), 0.0, Solver.LEGACY);
+            orders = orders == null ? Map.of() : Map.copyOf(orders);
+            solver = solver == null ? Solver.ODE : solver;
         }
-
     }
 
     /**
@@ -105,101 +108,94 @@ public record Reaction(
     {
     }
 
-    /**
-     * One step of a serial reaction: consumed inputs, produced outputs and the
-     * duration of this step. Steps run in order inside the same vessel; the
-     * products of step N are simply available for step N+1.
-     */
-    public record Step(List<Amount> inputs, List<Amount> outputs, int durationTicks)
-    {
-    }
-
-    /**
-     * Thermal window of a synthesis.
-     *
-     * @param optimalMin  lower bound of the high-yield band (C)
-     * @param optimalMax  upper bound of the high-yield band (C)
-     * @param safeMin     below this the reaction is too slow / does not start (C)
-     * @param safeMax     above this the over-reaction takes over (C)
-     * @param edgeFactor  rate factor between optimal and safe edges (0..1, default 0.4)
-     */
-    public record ThermalWindow(double optimalMin, double optimalMax, double safeMin, double safeMax,
-                                double edgeFactor)
-    {
-        public boolean inOptimal(double celsius)
-        {
-            return celsius >= optimalMin && celsius <= optimalMax;
-        }
-
-        public boolean inSafe(double celsius)
-        {
-            return celsius >= safeMin && celsius <= safeMax;
-        }
-    }
-
-    /**
-     * Time behaviour of a synthesis.
-     *
-     * @param underTicks  induction time; no main product before this (0 = none)
-     * @param optimalTicks time at which over-reaction starts (0 = never)
-     * @param overTicks   length of the over-reaction window in ticks
-     */
-    public record TimeBehavior(int underTicks, int optimalTicks, int overTicks)
-    {
-    }
-
-    /** Products / selectivity loss once the reaction is over-run or overheated. */
-    public record OverReaction(List<Amount> outputs, double selectivityLoss, List<Amount> sideProducts)
-    {
-    }
-
-    /**
-     * One data-driven side reaction. It has no inputs of its own: while it is
-     * triggered it consumes the parent reaction's inputs instead of the main
-     * reaction (products come from {@code outputs}).
-     *
-     * @param trigger   temperature_above / temperature_below / time_over / excess / ph_above / ph_below
-     * @param substance substance the {@code excess} trigger looks at (optional)
-     * @param threshold trigger threshold (C, ticks, molar ratio or pH depending on trigger)
-     * @param outputs   side products
-     * @param priority  higher wins when several side reactions trigger
-     */
-    public record SideReaction(String trigger, String substance, double threshold, List<Amount> outputs,
-                               int priority)
-    {
-    }
-
-    /** Conversion vs elapsed time: no conversion before {@code incompleteBelowTicks}, full at {@code fullAtTicks}. */
-    public record ConversionCurve(int incompleteBelowTicks, int fullAtTicks)
-    {
-    }
-
-    /**
-     * Excess-reactant penalty.
-     *
-     * @param substance        the reactant that may be in excess (empty = limiting reagent)
-     * @param maxMolarRatio    allowed molar ratio relative to the limiting reagent (default unbounded)
-     * @param overExcessSideProducts side products produced while over the ratio
-     * @param mainRateFactor   main-product rate factor while over the ratio (default 0.5)
-     */
-    public record ExcessBehavior(String substance, double maxMolarRatio,
-                                 List<Amount> overExcessSideProducts, double mainRateFactor)
-    {
-    }
-
-    /** True when this reaction advances through {@link #steps()} instead of one shot. */
-    public boolean isMultiStep()
-    {
-        return steps != null && !steps.isEmpty();
-    }
-
     /** {@code purity} = required minimum assay for inputs/catalysts, result assay for outputs; {@code maxPurity} bounds inputs. */
     public record Amount(String id, double grams, double purity, double maxPurity, String route)
     {
     }
 
+    /**
+     * One catalyst charge with optional deactivation kinetics (JSON fields
+     * {@code deactivation_rate_per_s}, {@code deactivation_energy_kj_per_mol},
+     * {@code rate_order}).
+     *
+     * <p>The ODE kernel multiplies the reaction rate by {@code C_cat^rateOrder}
+     * and decays the charge first-order, {@code dn/dt = -k_d(T) C V} with
+     * {@code k_d(T) = deactivationRatePerS * exp(-Ea/R (1/T - 1/298.15))}
+     * anchored at the 298.15 K reference (same anchoring as the reaction
+     * rate constant).</p>
+     *
+     * @param id                     substance id
+     * @param grams                  charge mass (g)
+     * @param purity                 minimum assay (0..1)
+     * @param deactivationRatePerS   first-order deactivation rate at 298.15 K (1/s)
+     * @param deactivationEaKj       activation energy of the deactivation (kJ/mol)
+     * @param rateOrder              rate-law exponent of the catalyst concentration
+     */
+    public record Catalyst(String id, double grams, double purity,
+                           double deactivationRatePerS, double deactivationEaKj, int rateOrder)
+    {
+        /** Defaults applied when the JSON entry omits the optional fields. */
+        public static final double DEFAULT_DEACTIVATION_RATE_PER_S = 1.0e-5;
+        public static final double DEFAULT_DEACTIVATION_EA_KJ = 80.0;
+        public static final int DEFAULT_RATE_ORDER = 1;
+
+        /** Stable catalyst: no declared deactivation uses the (negligible) data default. */
+        public Catalyst(String id, double grams, double purity)
+        {
+            this(id, grams, purity, DEFAULT_DEACTIVATION_RATE_PER_S,
+                    DEFAULT_DEACTIVATION_EA_KJ, DEFAULT_RATE_ORDER);
+        }
+    }
+
+    /** Catalyst spec by substance id, or null when the reaction does not use it. */
+    public Catalyst catalystSpec(String substanceId)
+    {
+        for (Catalyst catalyst : catalystSpecs)
+            if (catalyst.id().equals(substanceId)) return catalyst;
+        return null;
+    }
+
+    /**
+     * True when every forward input is present in {@code masses} (substance id
+     * to grams). The ODE kernel derives the rate from concentrations, so the
+     * legacy purity gate is deliberately not applied here.
+     */
+    public boolean forwardInputsPresent(Map<String, Double> masses)
+    {
+        for (Amount input : inputs)
+            if (massOf(masses, input.id()) <= 1e-12) return false;
+        return true;
+    }
+
+    /**
+     * True when a reversible reaction can be driven from its product side:
+     * every declared output is present, so the reverse elementary step has its
+     * reactants. The forward rate is then zero (its reactants are absent) until
+     * the reverse step has produced them.
+     */
+    public boolean productSidePresent(Map<String, Double> masses)
+    {
+        if (kinetics == null || !kinetics.reversible() || outputs.isEmpty()) return false;
+        for (Amount output : outputs)
+            if (massOf(masses, output.id()) <= 1e-12) return false;
+        return true;
+    }
+
+    private static double massOf(Map<String, Double> masses, String substanceId)
+    {
+        if (masses == null) return 0.0;
+        Double mass = masses.get(substanceId);
+        return mass == null ? 0.0 : mass;
+    }
+
     public boolean requiresFlag(String flag)
     {
         return vesselFlags.contains(flag);
+    }
+
+    /** True for the seven unit operations (op != none), which run on their own tick path. */
+    public boolean isOperation()
+    {
+        return op != null && !"none".equalsIgnoreCase(op);
     }
 }

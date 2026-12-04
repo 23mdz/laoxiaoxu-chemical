@@ -15,6 +15,7 @@ public final class SimulationInput
     private double coolantDensityKgPerL = 1.0;
     private double coolantHeatCapacityJPerKgK = 4180.0;
     private double heatExchangerUAWPerK;
+    private double pressureBoostKpa;
     private final double[] injectionMolPerS;
     private final double[] injectionTemperatureK;
 
@@ -36,6 +37,7 @@ public final class SimulationInput
         coolantDensityKgPerL = 1.0;
         coolantHeatCapacityJPerKgK = 4180.0;
         heatExchangerUAWPerK = 0;
+        pressureBoostKpa = 0;
         java.util.Arrays.fill(injectionMolPerS, 0.0);
         java.util.Arrays.fill(injectionTemperatureK, 293.15);
     }
@@ -118,6 +120,17 @@ public final class SimulationInput
     public void setHeatExchangerUAWPerK(double value)
     {
         heatExchangerUAWPerK = value;
+    }
+
+    /** Extra pressure applied on top of the gas pressure itself (kPa, e.g. compressor). */
+    public double pressureBoostKpa()
+    {
+        return pressureBoostKpa;
+    }
+
+    public void setPressureBoostKpa(double value)
+    {
+        pressureBoostKpa = value;
     }
 
     public double[] injectionMolPerS()

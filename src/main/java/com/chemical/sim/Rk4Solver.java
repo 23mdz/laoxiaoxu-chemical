@@ -8,9 +8,11 @@ package com.chemical.sim;
  * temperature by at most 50 K; otherwise the step is rejected, {@code h} is
  * halved and the same state is retried. Non-finite derivatives (NaN / Inf) are
  * rejected by the same path. If {@link #MIN_H} is reached the candidate is
- * accepted and amounts are clamped at zero, so the result is never negative.
- * All buffers are preallocated, including the retry path: no {@code double[]}
- * is created while stepping.</p>
+ * accepted, but it is first scaled down as a whole (amounts and temperature)
+ * so no species crosses zero: scaling a stoichiometrically derived step keeps
+ * the mass balance exact, unlike clamping negative moles, which would create
+ * mass. All buffers are preallocated, including the retry path: no
+ * {@code double[]} is created while stepping.</p>
  */
 public final class Rk4Solver implements OdeSolver
 {
@@ -124,10 +126,45 @@ public final class Rk4Solver implements OdeSolver
                 }
                 else
                 {
-                    // minimum step: accept with clamping, never produce NaN or negatives
+                    // minimum step reached while the candidate was still invalid:
+                    // never accept NaN/Infinity (it used to write Inf moles and a
+                    // NaN temperature into the container). Freeze the state instead.
                     minStepHits++;
+                    if (!finite(delta) || !Double.isFinite(candidateTemperatureRate()))
+                    {
+                        java.util.Arrays.fill(delta, 0.0);
+                        candidateTemperatureRate = 0.0;
+                    }
                     accepted = true;
                 }
+            }
+
+            // --- stoichiometric safety net ---------------------------------
+            // `delta` is built from derivatives that are each a stoichiometric
+            // combination (plus injections / decay), so it conserves mass. A
+            // stiff candidate accepted at MIN_H can still overshoot below zero
+            // because the 50 % guard above is an accuracy control, not a
+            // conservation one. Clamping the negative moles afterwards would
+            // bring mass into existence (a reaction consuming 2 mol of A while
+            // only 1 mol is available used to leave the product behind). Here
+            // the whole step - amounts and temperature together - is scaled by
+            // the largest factor that keeps every species non-negative; scaling
+            // a mass-conserving step keeps it mass-conserving.
+            double scale = 1.0;
+            for (int i = 0; i < n.length; i++)
+            {
+                double d = delta[i];
+                if (d < 0)
+                {
+                    double room = n[i] / -d;
+                    if (room < scale) scale = room;
+                }
+            }
+            if (!(scale >= 1.0))
+            {
+                double theta = scale > 0.0 ? scale : 0.0; // also catches NaN
+                for (int i = 0; i < n.length; i++) delta[i] *= theta;
+                candidateTemperatureRate *= theta;
             }
 
             for (int i = 0; i < n.length; i++)
@@ -135,7 +172,7 @@ public final class Rk4Solver implements OdeSolver
                 double next = n[i] + delta[i];
                 n[i] = next > 0 ? next : 0.0;
             }
-            temperature = Math.max(0.0, Math.min(1500.0, temperature + candidateTemperatureRate()));
+            temperature = com.chemical.ChemConstants.clampTemperature(temperature + candidateTemperatureRate());
             t += h;
             lastH = h;
             h = Math.min(MAX_H, Math.max(MIN_H, h * 1.5));

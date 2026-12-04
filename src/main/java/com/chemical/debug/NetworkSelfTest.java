@@ -64,6 +64,7 @@ public final class NetworkSelfTest
             behaviorRegistry();
             portMating();
             dynamicApparatus();
+            urotropineWindowSlice();
             chainAndSplit();
             distillationThroughPipe();
             networkDistillation();
@@ -235,6 +236,9 @@ public final class NetworkSelfTest
             }
             for (int i = 0; i < 300; i++)
             {
+                // continuous coolant circulation: without a pump feeding the
+                // jacket the ODE kernel sees zero flow and no heat is removed
+                if (cooled) jacket.noteInflow(100.0);
                 VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
             }
             check("slice reaction matched (" + vessel.getActiveReaction() + ", progress "
@@ -243,16 +247,17 @@ public final class NetworkSelfTest
                     "urotropine_synthesis".equals(vessel.getActiveReaction()));
             for (int i = 300; i < 2400; i++)
             {
-                VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
-                com.chemical.blockentity.CoolingJacketBlockEntity.tick(level, jacketPos,
-                        level.getBlockState(jacketPos), jacket);
                 if (cooled)
                 {
+                    jacket.noteInflow(100.0);
                     // continuous cooling water: keep the jacket full at 20 C
                     jacket.getCoolant().setTemperature(20.0);
                     double missing = 480.0 - jacket.getCoolant().getMass("water");
                     if (missing > 0) jacket.getCoolant().insert("water", missing);
                 }
+                VesselBlockEntity.tick(level, vesselPos, level.getBlockState(vesselPos), vessel);
+                com.chemical.blockentity.CoolingJacketBlockEntity.tick(level, jacketPos,
+                        level.getBlockState(jacketPos), jacket);
             }
             urotropine[run] = vessel.getContainer().getMass("urotropine");
             oligomer[run] = vessel.getContainer().getMass("hexamine_oligomer");
@@ -260,7 +265,7 @@ public final class NetworkSelfTest
         }
         check("cooling water holds the synthesis in its window ("
                         + String.format("%.1f", temperature[0]) + " C vs " + String.format("%.1f", temperature[1]) + " C)",
-                temperature[0] > 50 && temperature[0] < 70);
+                temperature[0] > 15 && temperature[0] < 50 && temperature[1] > 60);
         check("same apparatus with cooling yields urotropine ("
                         + String.format("%.1f", urotropine[0]) + " g)",
                 urotropine[0] > 5.0);
@@ -290,6 +295,19 @@ public final class NetworkSelfTest
                         && tag.getList("simRates", net.minecraft.nbt.Tag.TAG_COMPOUND).size() > 0);
         check("snapshot temperature rate is finite",
                 Double.isFinite(tag.getDouble("simDTdt")));
+        // the panel resolves these ids with the reaction-name helper: prove that
+        // they are reaction ids (never substance ids), so the screen cannot
+        // silently print raw ids again
+        var rateIds = tag.getList("simRates", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        boolean ratesAreReactions = rateIds.size() > 0;
+        for (int i = 0; i < rateIds.size(); i++)
+        {
+            String id = rateIds.getCompound(i).getString("id");
+            String base = id.endsWith("_reverse") ? id.substring(0, id.length() - 8) : id;
+            if (com.chemical.reaction.ReactionRegistry.get(base).isEmpty()) ratesAreReactions = false;
+        }
+        check("panel rate ids are reaction ids, not substance ids ("
+                        + rateIds.size() + " rates)", ratesAreReactions);
     }
 
     private static void droppingFunnel()
@@ -357,16 +375,24 @@ public final class NetworkSelfTest
         }
         for (int i = 0; i < 100; i++)
             com.chemical.blockentity.PumpBlockEntity.tick(level, pumpPos, level.getBlockState(pumpPos), pump);
-        check("pump primes itself from adjacent water (" + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
-                pump.getTank().getMass("water") > 150.0);
+        check("pump primes itself from adjacent water up to the bucket reserve ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                Math.abs(pump.getTank().getMass("water")
+                        - com.chemical.blockentity.PumpBlockEntity.PRIME_RESERVE_ML) < 1e-6);
+        check("self-priming always leaves room for one water bucket (free "
+                        + String.format("%.1f", pump.getTank().getFreeVolume()) + " mL)",
+                pump.getTank().getFreeVolume()
+                        >= com.chemical.blockentity.PumpBlockEntity.BUCKET_ML - 1e-6);
         double rejected = pump.getTank().insert("lava", 100.0);
         check("pump rejects non-water fluids", rejected >= 99.9 && pump.getTank().getMass("lava") <= 1e-9);
         level.removeBlock(waterPos, false);
     }
 
     /**
-     * One water bucket must fill the 1 L pump tank exactly once; the pump
-     * dashboard exposes the same fill through its single slot.
+     * One water bucket must fill the pump tank exactly once; the pump
+     * dashboard exposes the same fill through its single slot. The tank holds
+     * two buckets so a pump that primes itself next to water can still always
+     * take a bucket.
      */
     private static void pumpBucketSlot()
     {
@@ -383,21 +409,35 @@ public final class NetworkSelfTest
                         + String.format("%.1f", pump.getTank().getTotalVolume()) + " mL)",
                 Math.abs(pump.getTank().getMass("water") - 1000.0) < 1e-6
                         && Math.abs(pump.getTank().getTotalVolume() - 1000.0) < 1e-6);
-        check("a full pump rejects a second bucket without overflowing ("
+        check("a second bucket tops the 2 L tank up to 2000 mL ("
                         + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
-                !pump.fillFromWaterBucket() && pump.getTank().getMass("water") <= 1000.0 + 1e-9);
+                pump.fillFromWaterBucket()
+                        && Math.abs(pump.getTank().getMass("water") - 2000.0) < 1e-6);
+        check("a full pump rejects a further bucket without overflowing ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                !pump.fillFromWaterBucket()
+                        && pump.getTank().getMass("water") <= 2000.0 + 1e-9);
         pump.getTank().extract("water", 1.0);
         check("a bucket needs 999 mL of free space (free "
                         + String.format("%.1f", pump.getTank().getFreeVolume()) + " mL)",
-                !pump.fillFromWaterBucket() && pump.getTank().getMass("water") < 1000.0);
+                !pump.fillFromWaterBucket() && pump.getTank().getMass("water") < 2000.0);
 
         // the dashboard slot performs the same fill from one water bucket
         pump.getTank().clear();
         var fake = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
         var menu = new com.chemical.menu.StatusMenu(0, fake.getInventory(), pos);
-        check("pump dashboard exposes the bucket slot",
-                menu.hasBucketSlot() && menu.slots.size() == 1);
-        if (!menu.hasBucketSlot() || menu.slots.size() != 1) return;
+        check("pump dashboard exposes the bucket slot and the player inventory",
+                menu.hasBucketSlot() && menu.slots.size() == 37);
+        if (!menu.hasBucketSlot() || menu.slots.size() != 37) return;
+        int panelWidth = com.chemical.menu.StatusMenu.PUMP_IMAGE_WIDTH;
+        int panelHeight = com.chemical.menu.StatusMenu.PUMP_IMAGE_HEIGHT;
+        boolean inside = true;
+        for (var dashboardSlot : menu.slots)
+            inside &= dashboardSlot.x >= 1 && dashboardSlot.y >= 1
+                    && dashboardSlot.x + 18 <= panelWidth
+                    && dashboardSlot.y + 18 <= panelHeight;
+        check("all " + menu.slots.size() + " pump dashboard slots (18x18 plus the 1 px frame) "
+                        + "fit inside the " + panelWidth + "x" + panelHeight + " panel", inside);
         var slot = menu.slots.get(0);
         check("bucket slot accepts a water bucket only",
                 slot.mayPlace(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET))
@@ -410,9 +450,30 @@ public final class NetworkSelfTest
                         + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
                 Math.abs(pump.getTank().getMass("water") - 1000.0) < 1e-6);
         slot.set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        check("the dashboard accepts a second bucket up to 2000 mL ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                slot.getItem().is(net.minecraft.world.item.Items.BUCKET)
+                        && Math.abs(pump.getTank().getMass("water") - 2000.0) < 1e-6);
+        slot.set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
         check("a full tank leaves the bucket in the slot (not consumed)",
                 slot.getItem().is(net.minecraft.world.item.Items.WATER_BUCKET)
-                        && pump.getTank().getMass("water") <= 1000.0 + 1e-9);
+                        && pump.getTank().getMass("water") <= 2000.0 + 1e-9);
+        menu.removed(fake);
+        check("closing the dashboard returns the waiting bucket to the player",
+                slot.getItem().isEmpty()
+                        && fake.getInventory().contains(
+                                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET)));
+
+        // shift-click: a water bucket from the player inventory reaches the fill
+        // slot and the pump turns it into an empty bucket
+        pump.getTank().clear();
+        menu.slots.get(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        menu.quickMoveStack(fake, 1);
+        check("shift-click moves a water bucket into the fill slot and fills 1000 mL ("
+                        + String.format("%.1f", pump.getTank().getMass("water")) + " mL)",
+                menu.slots.get(1).getItem().isEmpty()
+                        && menu.slots.get(0).getItem().is(net.minecraft.world.item.Items.BUCKET)
+                        && Math.abs(pump.getTank().getMass("water") - 1000.0) < 1e-6);
         menu.removed(fake);
 
         // the jacket dashboard must stay slotless

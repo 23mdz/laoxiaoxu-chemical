@@ -18,7 +18,10 @@
         {
           "id": "sulfuric_acid",
           "grams": 3.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -39,7 +42,14 @@
           "grams": 60.1,
           "purity": 0.85
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
     },
     {
       "id": "phenyl_acetate_synthesis",
@@ -59,7 +69,10 @@
         {
           "id": "sulfuric_acid",
           "grams": 3.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -80,7 +93,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.008559235,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -5.0
     },
     {
       "id": "chlorobenzene_hydrolysis",
@@ -114,7 +134,14 @@
           "grams": 58.5,
           "purity": 0.9
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.006657183,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 5.0
     },
     {
       "id": "amide_dehydration",
@@ -130,7 +157,10 @@
         {
           "id": "sulfuric_acid",
           "grams": 5.0,
-          "min_purity": 0.9
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 20.0,
+          "rate_order": 1
         }
       ],
       "vessel_flags": [
@@ -151,7 +181,14 @@
           "grams": 18.0,
           "purity": 1.0
         }
-      ]
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 90.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 45.0
     }
   ]
 }

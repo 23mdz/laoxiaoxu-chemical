@@ -24,16 +24,20 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
     private int rpm = 0;
     private int powerWatts = 0;
     private boolean stirringMachine;
+    private MachineSettingsBlockEntity.ControlMode controlMode = MachineSettingsBlockEntity.ControlMode.MANUAL;
+    private int redstoneSignal;
 
     private ValueSlider temperatureSlider;
     private ValueSlider rpmSlider;
     private ValueSlider powerSlider;
+    private net.minecraft.client.gui.components.Button controlButton;
 
     public MachineSettingsScreen(MachineSettingsMenu menu, Inventory inventory, Component title)
     {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 150;
+        // the panel texture is 176x120; a taller window stretched it vertically
+        imageHeight = 120;
         inventoryLabelY = 200; // hidden
     }
 
@@ -47,6 +51,8 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
             temperature = machine.getTargetTemperature();
             rpm = machine.getRpm();
             powerWatts = machine.getPowerWatts();
+            controlMode = machine.getControlMode();
+            redstoneSignal = machine.getRedstoneSignal();
             stirringMachine = machine.getRpm() > 0
                     || minecraft.level.getBlockState(menu.blockPos).getBlock()
                     instanceof com.chemical.block.MagneticStirrerBlock;
@@ -59,6 +65,7 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
             rpm = 0;
             stirringMachine = false;
         }
+        addControlButton();
 
         temperatureSlider = new ValueSlider(leftPos + 8, topPos + 32, 160, 20,
                 MachineSettingsBlockEntity.MIN_TEMPERATURE, MachineSettingsBlockEntity.MAX_TEMPERATURE, 5,
@@ -81,12 +88,50 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
         addRenderableWidget(powerSlider);
     }
 
+    /** Redstone control mode button (P2-E): cycles MANUAL -> ANALOG -> SWITCH. */
+    private void addControlButton()
+    {
+        controlButton = net.minecraft.client.gui.components.Button.builder(controlLabel(controlMode), b ->
+                {
+                    controlMode = nextControlMode(controlMode);
+                    b.setMessage(controlLabel(controlMode));
+                    ChemicalNetwork.sendMachineControl(menu.blockPos, controlMode.id());
+                })
+                .bounds(leftPos + imageWidth - 64, topPos + 4, 56, 14)
+                .build();
+        addRenderableWidget(controlButton);
+    }
+
+    private static MachineSettingsBlockEntity.ControlMode nextControlMode(
+            MachineSettingsBlockEntity.ControlMode mode)
+    {
+        return switch (mode)
+        {
+            case MANUAL -> MachineSettingsBlockEntity.ControlMode.REDSTONE_ANALOG;
+            case REDSTONE_ANALOG -> MachineSettingsBlockEntity.ControlMode.REDSTONE_SWITCH;
+            case REDSTONE_SWITCH -> MachineSettingsBlockEntity.ControlMode.MANUAL;
+        };
+    }
+
+    private static Component controlLabel(MachineSettingsBlockEntity.ControlMode mode)
+    {
+        return Component.translatable("chemical.control." + mode.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Client render self-test hook: builds the redstone control without a world. */
+    public int buildRedstoneControlsForTest()
+    {
+        addControlButton();
+        return controlButton == null ? 0 : 1;
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
     {
-        renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawString(font, title, leftPos + 8, topPos + 10, 0xE8E8F8, false);
+        graphics.drawString(font, Component.translatable("chemical.machine.redstone", redstoneSignal),
+                leftPos + 8, topPos + 20, 0x9090A0, false);
     }
 
     @Override

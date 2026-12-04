@@ -47,9 +47,10 @@ public final class PassivationRegistry
     }
 
     /**
-     * Returns the acid id that is currently passivating the container, if any.
+     * Returns the rule that is currently passivating the container, if any
+     * (metal + acid present, acid concentrated enough, temperature low enough).
      */
-    public static String passivatingAcid(IChemicalContainer container, double temperature)
+    public static Rule activeRule(IChemicalContainer container, double temperature)
     {
         for (Rule rule : RULES)
         {
@@ -57,9 +58,18 @@ public final class PassivationRegistry
             if (container.getMass(rule.acid()) <= 0) continue;
             if (temperature > rule.maxTemperature()) continue;
             if (container.getPurity(rule.acid()) + 1e-6 < rule.minPurity()) continue;
-            return rule.acid();
+            return rule;
         }
         return null;
+    }
+
+    /**
+     * Returns the acid id that is currently passivating the container, if any.
+     */
+    public static String passivatingAcid(IChemicalContainer container, double temperature)
+    {
+        Rule rule = activeRule(container, temperature);
+        return rule == null ? null : rule.acid();
     }
 
     public static synchronized void loadBuiltin()

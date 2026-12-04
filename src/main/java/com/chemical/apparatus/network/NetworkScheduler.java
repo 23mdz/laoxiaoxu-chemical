@@ -24,6 +24,8 @@ public final class NetworkScheduler
     /** Rebuilds per tick are bounded so a big build does not spike one tick. */
     private static final int MAX_REBUILDS_PER_TICK = 64;
     private static final int MAX_NETWORKS_PER_LEVEL = 512;
+    /** A stale network is detected at most this many ticks late (1 s). */
+    private static final int STALE_SWEEP_TICKS = 20;
 
     private static final Map<Level, LevelState> STATES = Collections.synchronizedMap(new WeakHashMap<>());
     private static long totalScans; // for self-tests / debug
@@ -40,6 +42,7 @@ public final class NetworkScheduler
         long lastTickNs;
         int lastTickNetworks;
         int lastTickNodes;
+        int tickCounter;
     }
 
     public static NetworkNode nodeAt(Level level, BlockPos pos)
@@ -72,20 +75,40 @@ public final class NetworkScheduler
 
         int active = 0;
         int nodes = 0;
-        for (ApparatusNetwork network : new ArrayList<>(state.networks))
+        state.tickCounter++;
+        // node existence only needs a safety sweep: every placement/removal calls
+        // invalidate(), and a full getBlockEntity walk per node per tick was the
+        // biggest constant cost of idle networks
+        boolean verify = state.tickCounter % STALE_SWEEP_TICKS == 0;
+        Iterator<ApparatusNetwork> iterator = state.networks.iterator();
+        while (iterator.hasNext())
         {
-            if (!network.stillValid(level))
+            ApparatusNetwork network = iterator.next();
+            try
             {
-                state.networks.remove(network);
-                continue;
+                if (verify && !network.stillValid(level))
+                {
+                    // a node vanished without an invalidate (chunk reload, /setblock,
+                    // removed pump): drop the stale network *and* queue its surviving
+                    // positions so the component is discovered again
+                    iterator.remove();
+                    for (BlockPos pos : network.nodePositions())
+                        if (nodeAt(level, pos) != null) invalidate(level, pos);
+                    continue;
+                }
+                network.recomputeActive();
+                if (network.active())
+                {
+                    network.tick(level);
+                    active++;
+                }
+                nodes += network.nodeCount();
             }
-            network.recomputeActive();
-            if (network.active())
+            catch (RuntimeException e)
             {
-                network.tick(level);
-                active++;
+                iterator.remove();
+                ChemicalMod.LOGGER.error("Dropping faulty apparatus network {}", network, e);
             }
-            nodes += network.nodeCount();
         }
         totalTicks++;
 
@@ -109,16 +132,36 @@ public final class NetworkScheduler
 
             ApparatusNetwork network = TopologyScanner.scan(level, seed);
             if (network == null || network.nodeCount() == 0) continue;
-            boolean duplicate = false;
-            for (ApparatusNetwork existing : state.networks)
-                if (existing.sameNodes(network)) duplicate = true;
-            if (duplicate) continue;
-            network.recomputeActive();
-            network.notifyTopologyChanged();
-            state.networks.add(network);
-            totalScans++;
+            addNetwork(state, network);
         }
-        if (state.networks.size() > MAX_NETWORKS_PER_LEVEL) state.networks.clear();
+    }
+
+    /**
+     * Adds a freshly scanned network, replacing every older network it overlaps.
+     * Comparing only identical node sets left an overlapping (chunk-truncated)
+     * copy alive next to the new one, so shared edges were flowed twice.
+     */
+    private static void addNetwork(LevelState state, ApparatusNetwork network)
+    {
+        state.networks.removeIf(existing -> existing.overlaps(network));
+        network.recomputeActive();
+        network.notifyTopologyChanged();
+        state.networks.add(network);
+        totalScans++;
+        if (state.networks.size() > MAX_NETWORKS_PER_LEVEL)
+        {
+            // evict the oldest networks instead of wiping the whole cache: a
+            // wipe stopped every untouched network from being ticked again
+            int evicted = 0;
+            while (state.networks.size() > MAX_NETWORKS_PER_LEVEL)
+            {
+                state.networks.remove(0);
+                evicted++;
+            }
+            ChemicalMod.LOGGER.warn("Too many apparatus networks ({} max): evicted {} idle network(s); "
+                    + "large bases may need to rebuild a network after a block change",
+                    MAX_NETWORKS_PER_LEVEL, evicted);
+        }
     }
 
     /** Network containing {@code pos}, scanning on demand (command / tests). */
@@ -131,15 +174,11 @@ public final class NetworkScheduler
         if (nodeAt(level, pos) == null) return null;
         ApparatusNetwork network = TopologyScanner.scan(level, pos);
         if (network == null) return null;
-        boolean duplicate = false;
         for (ApparatusNetwork existing : state.networks)
-            if (existing.sameNodes(network)) duplicate = true;
-        if (!duplicate)
-        {
-            network.recomputeActive();
-            state.networks.add(network);
-            totalScans++;
-        }
+            if (existing.overlaps(network)) return existing;
+        network.recomputeActive();
+        state.networks.add(network);
+        totalScans++;
         return network;
     }
 
@@ -180,6 +219,16 @@ public final class NetworkScheduler
         STATES.remove(level);
         totalScans = 0;
         totalTicks = 0;
+    }
+
+    /**
+     * Drops the cached state of a level that is being unloaded. The values hold
+     * block entities which hold their {@link Level}, so a WeakHashMap alone can
+     * never collect the old level (value -> key retention).
+     */
+    public static void unload(Level level)
+    {
+        if (level != null) STATES.remove(level);
     }
 
     /** Logs the standard debug line once (used by the self-test). */

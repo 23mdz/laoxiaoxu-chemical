@@ -124,7 +124,7 @@ public final class DecompositionRegistry
                 }
                 register(new Rule(o.get("substance").getAsString(),
                         o.get("above_celsius").getAsDouble(),
-                        o.has("amount") ? o.get("amount").getAsDouble() : 1.0,
+                        o.has("amount") ? Math.max(1e-6, o.get("amount").getAsDouble()) : 1.0,
                         o.has("min_purity") ? o.get("min_purity").getAsDouble() : 0.0,
                         products));
             }

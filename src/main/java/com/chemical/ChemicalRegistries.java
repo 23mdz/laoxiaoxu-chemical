@@ -57,6 +57,8 @@ public final class ChemicalRegistries
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.ReactorMenu>> REACTOR_MENU;
     /** Status dashboard of instruments (jacket / pump). */
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.StatusMenu>> STATUS_MENU;
+    /** Amount chooser for pouring a held container into a vessel. */
+    public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.PourMenu>> POUR_MENU;
     /** Pump block positions for the block entity type. */
     public static final java.util.List<RegistryObject<Block>> PUMP_BLOCKS = new java.util.ArrayList<>();
     /** Pipe blocks (one block entity type for all of them). */
@@ -78,6 +80,8 @@ public final class ChemicalRegistries
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.CoolingJacketBlockEntity>> COOLING_JACKET_BLOCK_ENTITY;
     /** Config wand item (stage P0). */
     public static RegistryObject<Item> CONFIG_WAND_ITEM;
+    /** Ponder-style tutorial book (stage P2-F). */
+    public static RegistryObject<Item> LAB_MANUAL_ITEM;
     /** Compressor blocks. */
     public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
 
@@ -98,11 +102,15 @@ public final class ChemicalRegistries
     {
         if (t.hasFlag("PLACEABLE") && t.defaultCapacity() <= 0)
         {
-            RegistryObject<Item> item = registerBlockWithItem(t.id(),
-                    () -> new Block(net.minecraft.world.level.block.Block.Properties.of()
+            net.minecraft.world.level.block.Block.Properties props =
+                    net.minecraft.world.level.block.Block.Properties.of()
                             .strength(0.6f)
                             .sound(net.minecraft.world.level.block.SoundType.STONE)
-                            .noOcclusion()));
+                            .noOcclusion();
+            RegistryObject<Item> item = "balance".equals(t.id())
+                    ? registerBlockWithItem(t.id(), () -> new com.chemical.block.BalanceBlock(props))
+                    : registerBlockWithItem(t.id(),
+                            () -> new com.chemical.block.DecorativeApparatusBlock(props));
             BLOCK_APPARATUS_ITEMS.put(t.id(), item);
         }
         else if (t.hasFlag("PLACEABLE"))
@@ -173,6 +181,9 @@ public final class ChemicalRegistries
                         new net.minecraft.world.item.Item.Properties()));
         CONFIG_WAND_ITEM = ITEMS.register("config_wand",
                 () -> new com.chemical.item.ConfigWandItem(new net.minecraft.world.item.Item.Properties()
+                        .stacksTo(1)));
+        LAB_MANUAL_ITEM = ITEMS.register("lab_manual",
+                () -> new com.chemical.item.LabManualItem(new net.minecraft.world.item.Item.Properties()
                         .stacksTo(1)));
     }
 
