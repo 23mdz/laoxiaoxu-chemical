@@ -102,6 +102,7 @@ public final class FlowsheetSelfTest
             parameterChangeResolvesImmediately();
             saveReloadKeepsHoldup();
             unloadPauseAndResume();
+            highSpeedPumpTransport();
             idleNetworkSleeps();
             topologyErrorIsReported();
             topologyChangeRecompiles();
@@ -303,6 +304,10 @@ public final class FlowsheetSelfTest
         check("stream table carries the 3 edges (" + table.size() + ")", table.size() == 3);
         check("pump budget is 200 mL/s at 60 RPM",
                 Math.abs(run.pumpBudgetMlPerS() - 200.0) < 1.0e-6);
+        double design60 = 0.0;
+        for (double design : run.designFlows().values()) design60 = Math.max(design60, design);
+        check("60 RPM design flow is 200 mL/s (got " + String.format("%.1f", design60) + " mL/s)",
+                Math.abs(design60 - 200.0) < 1.0e-6);
     }
 
     private static void stoppedPumpReportsNoFlow()
@@ -557,6 +562,70 @@ public final class FlowsheetSelfTest
         // restore the EXTRACT configuration for the topology tests
         if (pumpState.getBlock() instanceof PumpBlock)
             level.setBlockAndUpdate(pumpPos(), pumpState.setValue(PumpBlock.EXTRACT, true));
+    }
+
+    /**
+     * High-speed regression (GUI-found defect): at 300 RPM the design flow is
+     * 1000 mL/s and the old linear head curve (75 kPa) could not cover the
+     * ~201 kPa drop, so high speed transported nothing. The quadratic affinity
+     * head curve must cover it, and the pipe-buffer capacity must be handled by
+     * numerical substepping instead of failing the step.
+     */
+    private static void highSpeedPumpTransport()
+    {
+        FlowsheetRun run = FlowsheetScheduler.runAt(level, base).orElse(null);
+        VesselBlockEntity a = vesselAt(vesselA());
+        VesselBlockEntity b = vesselAt(vesselB());
+        PumpBlockEntity pump = pump();
+        PipeBlockEntity pipe = (PipeBlockEntity) level.getBlockEntity(pipePos());
+        if (run == null || a == null || b == null || pump == null || pipe == null)
+        {
+            check("300 RPM test setup", false);
+            return;
+        }
+        a.getContainer().clear();
+        b.getContainer().clear();
+        pump.getTank().clear();
+        pipe.getBuffer().clear();
+        a.getContainer().insert("water", 400.0);
+        pump.setSpeedRpm(300);
+        tickNetwork(20);
+
+        run = FlowsheetScheduler.runAt(level, base).orElse(run);
+        double massA = a.getContainer().getMass("water");
+        double massB = b.getContainer().getMass("water");
+        double massPump = pump.getTank().getMass("water");
+        double massPipe = pipe.getBuffer().getMass("water");
+        double total = massA + massB + massPump + massPipe;
+        double budget = run.pumpBudgetMlPerS();
+        double head = com.chemical.apparatus.flowsheet.EdgeHydraulics.pumpHeadPa(300);
+        double drop = com.chemical.apparatus.flowsheet.EdgeHydraulics.edgeDropPa(budget);
+        check(String.format("300 RPM design flow is 1000 mL/s (got %.1f mL/s)", budget),
+                Math.abs(budget - 1000.0) < 1.0e-6);
+        check(String.format("300 RPM transports water vessel A -> vessel B (A %.2f g, B %.2f g)", massA, massB),
+                massA < 1.0e-6 && massB > 399.0);
+        check(String.format("300 RPM head %.0f Pa covers the %.0f Pa design drop", head, drop),
+                head > drop && !hasCode(run.diagnostics(), "INSUFFICIENT_HEAD"));
+        check("300 RPM step used numerical substeps for the pipe buffer",
+                hasCode(run.diagnostics(), "SUBSTEPPED"));
+        check(String.format("300 RPM mass balance (%.6f g of 400 g)", total),
+                Math.abs(total - 400.0) < 1.0e-6);
+        check(String.format("300 RPM pump and pipe holdups drained (pump %.4f g, pipe %.4f g)",
+                        massPump, massPipe), massPump < 1.0e-6 && massPipe < 1.0e-6);
+
+        // an under-powered speed must throttle (warn) instead of silently
+        // transporting nothing: 10 RPM only provides ~444 Pa of head
+        pump.setSpeedRpm(10);
+        tickNetwork(20);
+        run = FlowsheetScheduler.runAt(level, base).orElse(run);
+        double throttled = 0.0;
+        for (double design : run.designFlows().values()) throttled = Math.max(throttled, design);
+        check(String.format("10 RPM insufficient head is throttled, not silently stopped "
+                        + "(design %.1f -> %.1f mL/s)", 50.0 * 10.0 / 300.0 * 20.0, throttled),
+                throttled > 1.0 && throttled < 33.0
+                        && hasCode(run.diagnostics(), "FLOW_THROTTLED"));
+        // back to the nominal 60 RPM for the remaining checks
+        pump.setSpeedRpm(60);
     }
 
     private static void topologyErrorIsReported()

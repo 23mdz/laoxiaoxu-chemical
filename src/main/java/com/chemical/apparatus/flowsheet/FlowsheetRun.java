@@ -35,6 +35,11 @@ import java.util.Set;
  */
 public final class FlowsheetRun
 {
+    /** Upper bound of numerical sub-intervals inside one fixed 0.5 s step. */
+    private static final int MAX_INNER_SUBSTEPS = 16;
+    /** Target fill of the tightest device per numeric substep (safety margin). */
+    private static final double INNER_CAPACITY_MARGIN = 0.8;
+
     private final Map<String, ArrayInventory> holdups = new LinkedHashMap<>();
     private String anchor = "";
     private Set<BlockPos> positions = Set.of();
@@ -303,59 +308,109 @@ public final class FlowsheetRun
         designFlows = plan.edgeFlowMlPerS();
         diagnostics.addAll(plan.diagnostics());
 
-        try
+        // "necessary numerical substeps": a high pump speed moves several times
+        // the holdup of a small pipe buffer per 0.5 s step. Split the fixed step
+        // into deterministic equal sub-intervals so each one fits the tightest
+        // device capacity instead of failing with CAPACITY_EXCEEDED.
+        int innerSteps = plannedInnerSteps();
+        if (innerSteps > 1)
         {
-            for (WorldFlowDevice device : devices) device.beginStep();
-            for (WorldFlowDevice device : devices)
+            diagnostics.add(new Diagnostic("SUBSTEPPED",
+                    "0.5 s step split into " + innerSteps
+                            + " numerical substeps for device holdup capacity", null));
+        }
+        double innerDt = FlowsheetScheduler.FIXED_STEP_SECONDS / innerSteps;
+        boolean converged = true;
+        for (int inner = 0; inner < innerSteps && converged; inner++)
+        {
+            try
             {
-                for (Map.Entry<String, PortEdge> entry : device.outputEdges().entrySet())
+                for (WorldFlowDevice device : devices) device.beginStep();
+                for (WorldFlowDevice device : devices)
                 {
-                    String edgeId = entry.getValue().edgeId();
-                    solver.setParameter(device.id(), WorldFlowDevice.DESIGN_FLOW_PARAMETER + entry.getKey(),
-                            designFlows.getOrDefault(edgeId, 0.0));
+                    for (Map.Entry<String, PortEdge> entry : device.outputEdges().entrySet())
+                    {
+                        String edgeId = entry.getValue().edgeId();
+                        solver.setParameter(device.id(),
+                                WorldFlowDevice.DESIGN_FLOW_PARAMETER + entry.getKey(),
+                                designFlows.getOrDefault(edgeId, 0.0));
+                    }
                 }
-            }
-            SolveReport solved = solver.solve(flowsheet, FlowsheetScheduler.FIXED_STEP_SECONDS);
-            lastSolveNanos = (long) solved.elapsedNanos();
-            report = solved;
-            if (solved.converged())
-            {
-                status = SolveStatus.CONVERGED;
-                stepCount++;
-                simulatedSeconds += FlowsheetScheduler.FIXED_STEP_SECONDS;
-                FlowsheetScheduler.countStep();
+                SolveReport solved = solver.solve(flowsheet, innerDt);
+                lastSolveNanos = (long) solved.elapsedNanos();
+                report = solved;
+                if (!solved.converged())
+                {
+                    converged = false;
+                    status = solved.status();
+                    diagnostics.addAll(solved.diagnostics());
+                    break;
+                }
                 if (commitMode)
                 {
                     for (WorldFlowDevice device : devices) device.commit();
                 }
             }
-            else
+            catch (DeviceException exception)
             {
-                status = solved.status();
-                diagnostics.addAll(solved.diagnostics());
+                converged = false;
+                status = SolveStatus.DEVICE_FAILED;
+                diagnostics.add(new Diagnostic(exception.diagnosticCode() == null
+                        ? "DEVICE_ERROR" : exception.diagnosticCode(),
+                        exception.getMessage(), exception.deviceId()));
+                report = new SolveReport(SolveStatus.DEVICE_FAILED, 0, 0.0, lastSolveNanos,
+                        exception.deviceId() == null ? List.of() : List.of(exception.deviceId()),
+                        List.copyOf(diagnostics));
+                break;
+            }
+            catch (RuntimeException exception)
+            {
+                converged = false;
+                status = SolveStatus.DEVICE_FAILED;
+                String message = exception.getClass().getSimpleName()
+                        + (exception.getMessage() == null ? "" : ": " + exception.getMessage());
+                diagnostics.add(new Diagnostic("DEVICE_RUNTIME_ERROR", message, null));
+                report = new SolveReport(SolveStatus.DEVICE_FAILED, 0, 0.0, lastSolveNanos,
+                        List.of(), List.copyOf(diagnostics));
+                break;
             }
         }
-        catch (DeviceException exception)
+        if (converged)
         {
-            status = SolveStatus.DEVICE_FAILED;
-            diagnostics.add(new Diagnostic(exception.diagnosticCode() == null
-                    ? "DEVICE_ERROR" : exception.diagnosticCode(),
-                    exception.getMessage(), exception.deviceId()));
-            report = new SolveReport(SolveStatus.DEVICE_FAILED, 0, 0.0, lastSolveNanos,
-                    exception.deviceId() == null ? List.of() : List.of(exception.deviceId()),
-                    List.copyOf(diagnostics));
-        }
-        catch (RuntimeException exception)
-        {
-            status = SolveStatus.DEVICE_FAILED;
-            String message = exception.getClass().getSimpleName()
-                    + (exception.getMessage() == null ? "" : ": " + exception.getMessage());
-            diagnostics.add(new Diagnostic("DEVICE_RUNTIME_ERROR", message, null));
-            report = new SolveReport(SolveStatus.DEVICE_FAILED, 0, 0.0, lastSolveNanos,
-                    List.of(), List.copyOf(diagnostics));
+            status = SolveStatus.CONVERGED;
+            stepCount++;
+            simulatedSeconds += FlowsheetScheduler.FIXED_STEP_SECONDS;
+            FlowsheetScheduler.countStep();
         }
         stepDiagnostics = List.copyOf(diagnostics);
         if (status == SolveStatus.DEVICE_FAILED) accumulator = 0;
+    }
+
+    /**
+     * How many numerical substeps the current design flows need so that no
+     * device has to absorb more than its free holdup in one sub-interval. The
+     * result depends only on the deterministic planner output and the world
+     * holdup, so a fixed step stays reproducible.
+     */
+    private int plannedInnerSteps()
+    {
+        double worstRatio = 1.0;
+        for (WorldFlowDevice device : devices)
+        {
+            if (device.container() == null || device.inputEdges().isEmpty()) continue;
+            double incoming = 0.0;
+            for (PortEdge edge : device.inputEdges().values())
+            {
+                incoming += designFlows.getOrDefault(edge.edgeId(), 0.0);
+            }
+            if (!(incoming > 0.0)) continue;
+            double free = Math.max(1.0, device.container().getFreeVolume());
+            double perStep = incoming * FlowsheetScheduler.FIXED_STEP_SECONDS;
+            double ratio = perStep / free;
+            if (ratio > worstRatio) worstRatio = ratio;
+        }
+        int steps = (int) Math.ceil(worstRatio / INNER_CAPACITY_MARGIN);
+        return Math.max(1, Math.min(MAX_INNER_SUBSTEPS, steps));
     }
 
     // ------------------------------------------------------------ controls ----

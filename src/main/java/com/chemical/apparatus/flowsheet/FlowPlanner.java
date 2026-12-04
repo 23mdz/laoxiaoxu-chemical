@@ -27,18 +27,24 @@ import java.util.Set;
  *       {@code NO_FLOW}.</li>
  * </ul>
  *
- * <p>Hydraulic gating: when a pump's head cannot cover the modelled pressure
- * drop of its discharge edge at the planned flow, the pump is gated to zero and
- * an {@code INSUFFICIENT_HEAD} diagnostic is produced. The plan always returns
- * finite, non-negative flows.</p>
+ * <p>Hydraulic throttling: when a pump's head cannot cover the modelled
+ * pressure drop of its discharge edge at the design flow, the flow is reduced
+ * to the head-limited value and a {@code FLOW_THROTTLED} diagnostic is emitted.
+ * Only a pump that cannot move even a trickle is reported as
+ * {@code INSUFFICIENT_HEAD} and gated to zero, so a faster pump always
+ * transports at least as much as a slower one. The plan always returns finite,
+ * non-negative flows.</p>
  */
 final class FlowPlanner
 {
     /** Upper bound of propagation passes (the graph is small and acyclic). */
     private static final int MAX_PASSES = 64;
+    /** Below this throttled flow (mL/s) a pump counts as hydraulically stalled. */
+    static final double MIN_FLOW_ML_PER_S = 0.1;
 
     static final String CODE_NO_FLOW = "NO_FLOW";
     static final String CODE_INSUFFICIENT_HEAD = "INSUFFICIENT_HEAD";
+    static final String CODE_FLOW_THROTTLED = "FLOW_THROTTLED";
 
     private FlowPlanner()
     {
@@ -82,14 +88,32 @@ final class FlowPlanner
             int rpm = device.pumpRpm();
             if (budget > 0.0 && rpm > 0)
             {
+                double head = device.pumpHeadPa();
                 double drop = EdgeHydraulics.edgeDropPa(budget);
-                if (drop > device.pumpHeadPa() + 1.0e-9)
+                if (drop > head + 1.0e-9)
                 {
-                    diagnostics.add(new Diagnostic(CODE_INSUFFICIENT_HEAD,
-                            String.format("pump '%s' head %.0f Pa cannot cover the %.0f Pa discharge drop at %.1f mL/s",
-                                    device.id(), device.pumpHeadPa(), drop, budget),
-                            device.id()));
-                    budget = 0.0;
+                    // throttle to what the head can actually push instead of
+                    // silently stopping: a faster pump must never transport less
+                    double limited = EdgeHydraulics.maxFlowMlPerSForHead(head);
+                    if (limited < MIN_FLOW_ML_PER_S)
+                    {
+                        diagnostics.add(new Diagnostic(CODE_INSUFFICIENT_HEAD,
+                                String.format("pump '%s' stalls: head %.0f Pa cannot cover the %.0f Pa "
+                                                + "drop at the %.1f mL/s minimum flow",
+                                        device.id(), head, EdgeHydraulics.edgeDropPa(MIN_FLOW_ML_PER_S),
+                                        MIN_FLOW_ML_PER_S),
+                                device.id()));
+                        limited = 0.0;
+                    }
+                    else
+                    {
+                        diagnostics.add(new Diagnostic(CODE_FLOW_THROTTLED,
+                                String.format("pump '%s' throttled %.1f -> %.1f mL/s "
+                                                + "(head %.0f Pa < %.0f Pa design drop)",
+                                        device.id(), budget, limited, head, drop),
+                                device.id()));
+                    }
+                    budget = limited;
                 }
             }
             if (budget <= 0.0) budget = 0.0;
