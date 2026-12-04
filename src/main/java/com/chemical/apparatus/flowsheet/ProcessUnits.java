@@ -339,13 +339,30 @@ final class ProcessUnits
     {
         private final ContinuousProcessBlockEntity owner;
         private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream vleFeed = new ArrayMaterialStream();
+        private final ArrayMaterialStream nonVolatile = new ArrayMaterialStream();
         private final ArrayMaterialStream vapour = new ArrayMaterialStream();
         private final ArrayMaterialStream liquid = new ArrayMaterialStream();
         private FlashDrumDevice device;
-        /** Cumulative routed masses, so a vented vapour outlet can be balanced. */
+        /**
+         * Mass routed by the last evaluation of the current fixed step. A
+         * recycle solver evaluates the unit more than once per step; the
+         * cumulative totals are rebuilt from the base plus the latest step,
+         * never double counted.
+         */
+        private double stepVapourMass;
+        private double stepLiquidMass;
+        private double stepFeedMass;
+        private double stepNonVolatileMass;
         private double vapourMassTotal;
         private double liquidMassTotal;
         private double feedMassTotal;
+        private double nonVolatileMassTotal;
+        private int accumulatedStep = -1;
+        private double vapourMassBase;
+        private double liquidMassBase;
+        private double feedMassBase;
+        private double nonVolatileMassBase;
 
         Flash(ContinuousProcessBlockEntity owner)
         {
@@ -356,8 +373,15 @@ final class ProcessUnits
         public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
         {
             merge(flow, context.inputStreams(), feed);
+            int ordinal = flow.stepOrdinal();
+            beginAccounting(ordinal);
             if (!(feed.totalMolarFlow() > 0.0))
             {
+                stepVapourMass = 0.0;
+                stepLiquidMass = 0.0;
+                stepFeedMass = 0.0;
+                stepNonVolatileMass = 0.0;
+                applyAccounting();
                 owner.publish("idle", panel("feed_mol_s", "0",
                         "vapour_total_g", format(vapourMassTotal, 3),
                         "liquid_total_g", format(liquidMassTotal, 3)), List.of());
@@ -367,33 +391,69 @@ final class ProcessUnits
             String vapourPort = vapourPort(context);
             vapour.clear();
             liquid.clear();
+            // The VLE dataset only covers a handful of species. Species without
+            // Antoine data (mineral acid, catalyst, ...) are non-volatile: they
+            // leave with the liquid instead of failing the whole flash.
+            vleFeed.clear();
+            nonVolatile.clear();
+            double vleFlow = 0.0;
+            for (SpeciesId species : feed.components())
+            {
+                double componentFlow = feed.molarFlow(species);
+                if (!(componentFlow > 0.0) || !Double.isFinite(componentFlow)) continue;
+                if (ThermoAdapters.hasVleData(species.value()))
+                {
+                    vleFeed.setMolarFlow(species, componentFlow);
+                    vleFlow += componentFlow;
+                }
+                else
+                {
+                    nonVolatile.setMolarFlow(species, componentFlow);
+                }
+            }
+            copyState(feed, vleFeed, feed.phase());
+            copyState(feed, nonVolatile, Phase.LIQUID);
             double feedEthanolMol = feed.molarFlow(new SpeciesId("ethanol"));
             double feedWaterMol = feed.molarFlow(new SpeciesId("water"));
+            double feedEsterMol = feed.molarFlow(new SpeciesId("ethyl_acetate"));
             double feedEthanolFraction = feedEthanolMol + feedWaterMol > 0
                     ? feedEthanolMol / (feedEthanolMol + feedWaterMol) : 0.0;
-            // both core outlets are always evaluated: a vented vapour port still
-            // has to produce the split so the mass balance can account for it
-            Map<String, MutableMaterialStream> outputs = Map.of(
-                    "vapour", vapour, "liquid", liquid);
-            LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
-            parameters.put(FlashDrumDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
-            parameters.put(FlashDrumDevice.PARAMETER_PRESSURE, owner.pressurePa());
             try
             {
-                if (device == null) device = new FlashDrumDevice(flow.id(), ThermoAdapters.vle());
-                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
-                        Map.of("feed", feed), outputs, flow.holdup(), parameters));
+                if (vleFlow > 0.0)
+                {
+                    if (device == null) device = new FlashDrumDevice(flow.id(), ThermoAdapters.vle());
+                    Map<String, MutableMaterialStream> outputs = Map.of(
+                            "vapour", vapour, "liquid", liquid);
+                    LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
+                    parameters.put(FlashDrumDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+                    parameters.put(FlashDrumDevice.PARAMETER_PRESSURE, owner.pressurePa());
+                    device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                            Map.of("feed", vleFeed), outputs, flow.holdup(), parameters));
+                }
             }
             catch (DeviceException exception)
             {
                 List<String> lines = new ArrayList<>(errorLines(exception));
                 lines.add("feed: T=" + format(feed.temperatureK(), 2) + " K, z(ethanol)="
                         + format(feedEthanolFraction, 4) + ", flow=" + format(feed.totalMolarFlow(), 4)
-                        + " mol/s");
+                        + " mol/s, non-volatile=" + format(nonVolatile.totalMolarFlow(), 4) + " mol/s");
                 owner.publish("error", panel("error", exception.diagnosticCode(),
                         "feed_k", format(feed.temperatureK(), 2),
                         "z_ethanol", format(feedEthanolFraction, 4)), lines);
                 throw exception;
+            }
+            for (SpeciesId species : nonVolatile.components())
+            {
+                double componentFlow = nonVolatile.molarFlow(species);
+                if (componentFlow > 0.0 && Double.isFinite(componentFlow))
+                    liquid.addMolarFlow(species, componentFlow);
+            }
+            if (vleFlow <= 0.0)
+            {
+                liquid.setTemperatureK(owner.targetTemperatureK());
+                liquid.setPressurePa(owner.pressurePa());
+                liquid.setPhase(Phase.LIQUID);
             }
             LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
             if (vapourPort != null) routed.put(vapourPort, vapour);
@@ -401,13 +461,17 @@ final class ProcessUnits
                 if (!port.equals(vapourPort)) routed.put(port, liquid);
             route(context, routed);
 
-            vapourMassTotal += massOfStream(vapour, context.dtSeconds());
-            liquidMassTotal += massOfStream(liquid, context.dtSeconds());
-            feedMassTotal += massOfStream(feed, context.dtSeconds());
+            stepVapourMass = massOfStream(vapour, context.dtSeconds());
+            stepLiquidMass = massOfStream(liquid, context.dtSeconds());
+            stepFeedMass = massOfStream(feed, context.dtSeconds());
+            stepNonVolatileMass = massOfStream(nonVolatile, context.dtSeconds());
+            applyAccounting();
             double vapourEthanol = vapour.molarFlow(new SpeciesId("ethanol"));
             double vapourWater = vapour.molarFlow(new SpeciesId("water"));
+            double vapourEster = vapour.molarFlow(new SpeciesId("ethyl_acetate"));
             double liquidEthanol = liquid.molarFlow(new SpeciesId("ethanol"));
             double liquidWater = liquid.molarFlow(new SpeciesId("water"));
+            double liquidEster = liquid.molarFlow(new SpeciesId("ethyl_acetate"));
             owner.publish("flashed", panel(
                     "temperature_k", format(vapour.temperatureK(), 2),
                     "pressure_kpa", format(owner.pressurePa() / 1000.0, 1),
@@ -421,9 +485,42 @@ final class ProcessUnits
                             ? vapourEthanol / (vapourEthanol + vapourWater) : 0.0, 4),
                     "x_ethanol", format(liquidEthanol + liquidWater > 0
                             ? liquidEthanol / (liquidEthanol + liquidWater) : 0.0, 4),
+                    "z_ester", format(feed.totalMolarFlow() > 0
+                            ? feedEsterMol / feed.totalMolarFlow() : 0.0, 4),
+                    "y_ester", format(vapour.totalMolarFlow() > 0
+                            ? vapourEster / vapour.totalMolarFlow() : 0.0, 4),
+                    "x_ester", format(liquid.totalMolarFlow() > 0
+                            ? liquidEster / liquid.totalMolarFlow() : 0.0, 4),
+                    "nonvolatile_mol_s", format(nonVolatile.totalMolarFlow(), 5),
+                    "nonvolatile_total_g", format(nonVolatileMassTotal, 3),
                     "feed_total_g", format(feedMassTotal, 2),
                     "vapour_total_g", format(vapourMassTotal, 2),
                     "liquid_total_g", format(liquidMassTotal, 2)), List.of());
+        }
+
+        private static void copyState(MaterialStream source, MutableMaterialStream target, Phase phase)
+        {
+            target.setTemperatureK(source.temperatureK());
+            target.setPressurePa(source.pressurePa());
+            target.setPhase(phase);
+        }
+
+        private void beginAccounting(int ordinal)
+        {
+            if (ordinal == accumulatedStep) return;
+            accumulatedStep = ordinal;
+            vapourMassBase = vapourMassTotal;
+            liquidMassBase = liquidMassTotal;
+            feedMassBase = feedMassTotal;
+            nonVolatileMassBase = nonVolatileMassTotal;
+        }
+
+        private void applyAccounting()
+        {
+            vapourMassTotal = vapourMassBase + stepVapourMass;
+            liquidMassTotal = liquidMassBase + stepLiquidMass;
+            feedMassTotal = feedMassBase + stepFeedMass;
+            nonVolatileMassTotal = nonVolatileMassBase + stepNonVolatileMass;
         }
 
         private static double massOfStream(MaterialStream stream, double dtSeconds)
@@ -489,11 +586,27 @@ final class ProcessUnits
             hotOut.clear();
             coldOut.clear();
 
+            // UA guard: the LMTD duty solve has no solution once the duty would
+            // cool the hot outlet below the cold inlet (a temperature cross).
+            // A real condenser is sized so that this never happens; cap the UA
+            // at a fraction of the hot-side capacity flow instead of letting the
+            // solve fail on a fictitious area.
+            double hotCapacityWPerK = 0.0;
+            for (SpeciesId species : hotIn.components())
+            {
+                double componentFlow = hotIn.molarFlow(species);
+                if (componentFlow > 0.0)
+                    hotCapacityWPerK += componentFlow * ThermoAdapters.molarHeatCapacity(species.value(),
+                            hotIn.phase());
+            }
+            double ua = owner.uaWPerK();
+            if (hotCapacityWPerK > 0.0) ua = Math.min(ua, 0.25 * hotCapacityWPerK);
+
             Map<String, MutableMaterialStream> outputs = Map.of(
                     "hot_out", hotOut, "cold_out", coldOut);
             try
             {
-                new HeatExchangerDevice(flow.id(), ThermoAdapters.enthalpy(), owner.uaWPerK())
+                new HeatExchangerDevice(flow.id(), ThermoAdapters.enthalpy(), ua)
                         .evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
                                 Map.of("hot_in", hotIn, "cold_in", coldIn), outputs,
                                 flow.holdup(), Map.of()));
@@ -512,7 +625,7 @@ final class ProcessUnits
                     "cold_in_k", format(coldIn.temperatureK(), 2),
                     "cold_out_k", format(coldOut.temperatureK(), 2),
                     "duty_w", format(duty, 1),
-                    "ua_w_per_k", format(owner.uaWPerK(), 1),
+                    "ua_w_per_k", format(ua, 1),
                     "coolant_l_s", format(coldFlow, 2)), List.of());
         }
 

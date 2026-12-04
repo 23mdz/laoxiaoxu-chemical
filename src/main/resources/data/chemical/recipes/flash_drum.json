@@ -2,13 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "III",
-    "G G",
+    "GPG",
     "ICI"
   ],
   "key": {
     "I": { "item": "minecraft:iron_ingot" },
     "G": { "item": "minecraft:glass" },
-    "C": { "item": "minecraft:copper_ingot" }
+    "C": { "item": "minecraft:copper_ingot" },
+    "P": { "item": "chemical:protective_coating" }
   },
   "result": { "item": "chemical:flash_drum", "count": 1 }
 }

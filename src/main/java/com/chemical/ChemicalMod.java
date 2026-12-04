@@ -318,7 +318,7 @@ public class ChemicalMod
                     {
                         String path = entry.getId().getPath();
                         if (path.equals("cooling_jacket") || path.equals("config_wand")
-                                || path.equals("lab_manual"))
+                                || path.equals("lab_manual") || path.equals("protective_coating"))
                             output.accept(new ItemStack(entry.get()));
                     });
             // P3.4 continuous process blocks (CSTR / flash / HX / tank / heater)

@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "chemical:protective_coating"
+    },
+    "title": {
+      "translate": "advancements.chemical.protective_coating.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.protective_coating.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:protective_coating"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:first_reaction"
+}

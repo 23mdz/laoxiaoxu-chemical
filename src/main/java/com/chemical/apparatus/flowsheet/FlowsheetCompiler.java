@@ -28,6 +28,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,6 +51,14 @@ import java.util.Set;
  *   <li>a total ordering (pump index, side, distance, position) can never
  *       produce a directed cycle.</li>
  * </ol>
+ *
+ * <p>Edges that touch a pump are oriented by the pump's physical face instead
+ * of the total order: the chosen intake neighbour flows <em>into</em> the pump
+ * and every other neighbour is a discharge. A recycle return line therefore
+ * closes a directed loop through the feed tank; that single back edge is
+ * converged by the solver's Wegstein recycle loop. A pump never claims the
+ * inlet subtree of another pump, so a two-pump plant keeps one deterministic
+ * direction.</p>
  *
  * <p>All topology problems are returned as {@link Diagnostic}s; the compiler
  * never throws for a bad world graph.</p>
@@ -143,7 +152,8 @@ public final class FlowsheetCompiler
             return new CompileResult(null, List.of(), diagnostics, stats(nodes, 0));
         }
 
-        Map<BlockPos, OrientationKey> keys = orient(level, nodes, incident);
+        Map<BlockPos, BlockPos> intakes = pumpIntakes(level, nodes, incident);
+        Map<BlockPos, OrientationKey> keys = orient(level, nodes, incident, intakes);
 
         // one device per node, with the ports its oriented edges use
         Map<BlockPos, DeviceBuild> builds = new LinkedHashMap<>();
@@ -164,16 +174,52 @@ public final class FlowsheetCompiler
                                 + " could not be oriented", null));
                 continue;
             }
-            int comparison = keyA.compareTo(keyB);
-            if (comparison == 0)
+            BlockPos from;
+            BlockPos to;
+            BlockPos intakeA = intakes.get(a);
+            BlockPos intakeB = intakes.get(b);
+            if (intakeA != null)
             {
-                diagnostics.add(new Diagnostic("TOPO_CONFLICT",
-                        "edge " + a.toShortString() + " - " + b.toShortString()
-                                + " has no deterministic direction", null));
-                continue;
+                // the physical pump direction always wins: suction into the
+                // pump, discharge away from it. This is what lets a recycle
+                // return line close a loop against the sequential order.
+                if (intakeA.equals(b))
+                {
+                    from = b;
+                    to = a;
+                }
+                else
+                {
+                    from = a;
+                    to = b;
+                }
             }
-            BlockPos from = comparison < 0 ? a : b;
-            BlockPos to = comparison < 0 ? b : a;
+            else if (intakeB != null)
+            {
+                if (intakeB.equals(a))
+                {
+                    from = a;
+                    to = b;
+                }
+                else
+                {
+                    from = b;
+                    to = a;
+                }
+            }
+            else
+            {
+                int comparison = keyA.compareTo(keyB);
+                if (comparison == 0)
+                {
+                    diagnostics.add(new Diagnostic("TOPO_CONFLICT",
+                            "edge " + a.toShortString() + " - " + b.toShortString()
+                                    + " has no deterministic direction", null));
+                    continue;
+                }
+                from = comparison < 0 ? a : b;
+                to = comparison < 0 ? b : a;
+            }
             Direction fromFace = faceOf(edge, from);
             Direction toFace = faceOf(edge, to);
             String fromPort = portName(fromFace);
@@ -376,9 +422,40 @@ public final class FlowsheetCompiler
     private static final int SIDE_PUMP = 1;
     private static final int SIDE_DELIVERY = 2;
 
+    /**
+     * Intake neighbour of every pump, computed once and shared by the key
+     * order and the final edge orientation.
+     */
+    private static Map<BlockPos, BlockPos> pumpIntakes(Level level,
+                                                       Map<BlockPos, NetworkNode> nodes,
+                                                       Map<BlockPos, List<NetworkEdge>> incident)
+    {
+        Map<BlockPos, BlockPos> intakes = new LinkedHashMap<>();
+        for (Map.Entry<BlockPos, NetworkNode> entry : nodes.entrySet())
+        {
+            if (entry.getValue().kind() != NodeKind.PUMP) continue;
+            LinkedHashSet<BlockPos> unique = new LinkedHashSet<>();
+            for (NetworkEdge edge : incident.getOrDefault(entry.getKey(), List.of()))
+                unique.add(edge.a().equals(entry.getKey()) ? edge.b() : edge.a());
+            List<BlockPos> neighbours = new ArrayList<>(unique);
+            neighbours.sort(Comparator.naturalOrder());
+            if (!neighbours.isEmpty())
+                intakes.put(entry.getKey(), chooseIntake(level, entry.getKey(), neighbours, nodes));
+        }
+        return intakes;
+    }
+
+    private static boolean isOtherPump(Map<BlockPos, NetworkNode> nodes, BlockPos pos, BlockPos current)
+    {
+        if (pos.equals(current)) return false;
+        NetworkNode node = nodes.get(pos);
+        return node != null && node.kind() == NodeKind.PUMP;
+    }
+
     private static Map<BlockPos, OrientationKey> orient(Level level,
                                                         Map<BlockPos, NetworkNode> nodes,
-                                                        Map<BlockPos, List<NetworkEdge>> incident)
+                                                        Map<BlockPos, List<NetworkEdge>> incident,
+                                                        Map<BlockPos, BlockPos> intakes)
     {
         Map<BlockPos, List<BlockPos>> adjacency = new LinkedHashMap<>();
         for (BlockPos pos : nodes.keySet()) adjacency.put(pos, new ArrayList<>(4));
@@ -408,11 +485,14 @@ public final class FlowsheetCompiler
             List<BlockPos> neighbours = adjacency.getOrDefault(pumpPos, List.of());
             if (neighbours.isEmpty()) continue;
 
-            BlockPos intake = chooseIntake(level, pumpPos, neighbours, nodes);
+            BlockPos intake = intakes.get(pumpPos);
             ArrayDeque<BfsEntry> queue = new ArrayDeque<>();
             for (BlockPos neighbour : neighbours)
             {
                 if (keys.containsKey(neighbour)) continue;
+                // another pump owns its own inlet subtree: never claim or expand
+                // through it from a different pump's side
+                if (isOtherPump(nodes, neighbour, pumpPos)) continue;
                 int side = neighbour.equals(intake) ? SIDE_SUCTION : SIDE_DELIVERY;
                 queue.addLast(new BfsEntry(neighbour, side, 1));
             }
@@ -420,6 +500,7 @@ public final class FlowsheetCompiler
             {
                 BfsEntry current = queue.pollFirst();
                 if (keys.containsKey(current.pos)) continue;
+                if (isOtherPump(nodes, current.pos, pumpPos)) continue;
                 int order = current.side == SIDE_SUCTION ? -current.depth : current.depth;
                 keys.put(current.pos, key(pumpIndex, current.side, order, current.pos));
                 for (BlockPos neighbour : adjacency.getOrDefault(current.pos, List.of()))

@@ -82,6 +82,8 @@ public final class ChemicalRegistries
     public static RegistryObject<Item> CONFIG_WAND_ITEM;
     /** Ponder-style tutorial book (stage P2-F). */
     public static RegistryObject<Item> LAB_MANUAL_ITEM;
+    /** P3.4-C survival item cured from ethyl acetate and used by the advanced apparatus recipes. */
+    public static RegistryObject<Item> PROTECTIVE_COATING_ITEM;
     /** Compressor blocks. */
     public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
     /** P3.4 continuous process blocks (CSTR / flash / HX / tank / heater). */
@@ -194,6 +196,12 @@ public final class ChemicalRegistries
         LAB_MANUAL_ITEM = ITEMS.register("lab_manual",
                 () -> new com.chemical.item.LabManualItem(new net.minecraft.world.item.Item.Properties()
                         .stacksTo(1)));
+        // P3.4-C: survival use of the ethyl-acetate production line. The recipe
+        // matches a chemical container holding >= 10 g ethyl acetate (custom
+        // ingredient serializer registered alongside the item).
+        PROTECTIVE_COATING_ITEM = ITEMS.register("protective_coating",
+                () -> new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()));
+        com.chemical.item.SubstanceIngredient.registerSerializer();
     }
 
     public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)

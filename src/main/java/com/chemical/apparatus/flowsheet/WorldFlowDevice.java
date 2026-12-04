@@ -62,6 +62,18 @@ public final class WorldFlowDevice implements FlowDevice
     private double temperatureK = 298.15;
     private double pressurePa = 101_325.0;
     private final List<String> stepDiagnostics = new ArrayList<>();
+    /**
+     * The world holdup as it was at {@link #beginStep()}. A sequential solver
+     * with a recycle loop evaluates the same device several times per fixed
+     * step; every evaluation has to start from this exact state, otherwise a
+     * stateful unit (CSTR, storage tank, pump) would advance its inventory once
+     * per solver iteration and create or destroy material.
+     */
+    private final ArrayInventory stepStart = new ArrayInventory();
+    private double stepTemperatureK = 298.15;
+    private double stepPressurePa = 101_325.0;
+    private boolean stepActive;
+    private int stepOrdinal;
 
     WorldFlowDevice(String id,
                     BlockPos pos,
@@ -213,6 +225,17 @@ public final class WorldFlowDevice implements FlowDevice
         startFreeMl = Math.max(0.0, container.getFreeVolume());
         temperatureK = Math.max(1.0, container.getTemperature() + 273.15);
         pressurePa = 101_325.0 + Math.max(0.0, container.getPressureBoostKpa()) * 1000.0;
+        stepStart.copyFrom(holdup);
+        stepTemperatureK = temperatureK;
+        stepPressurePa = pressurePa;
+        stepActive = true;
+        stepOrdinal++;
+    }
+
+    /** Monotonic index of the current fixed simulation substep. */
+    public int stepOrdinal()
+    {
+        return stepOrdinal;
     }
 
     @Override
@@ -225,6 +248,14 @@ public final class WorldFlowDevice implements FlowDevice
         if (!(context.dtSeconds() > 0.0) || !Double.isFinite(context.dtSeconds()))
         {
             throw new DeviceException(id, "BAD_DT", "device '" + id + "' received an invalid step");
+        }
+        // restart from the beginStep snapshot: a recycle solver may evaluate the
+        // device several times for the same fixed step
+        if (stepActive)
+        {
+            holdup.copyFrom(stepStart);
+            temperatureK = stepTemperatureK;
+            pressurePa = stepPressurePa;
         }
         // reject a missing port before any material is touched
         for (String port : inputEdges.keySet())

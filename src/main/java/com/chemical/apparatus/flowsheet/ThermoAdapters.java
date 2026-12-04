@@ -38,6 +38,7 @@ public final class ThermoAdapters
     private static volatile SensibleEnthalpyService enthalpy;
     private static volatile SensibleEnergyBalance energyBalance;
     private static volatile RaoultVleModel vle;
+    private static volatile java.util.Set<String> vleSpecies;
 
     private ThermoAdapters()
     {
@@ -83,6 +84,27 @@ public final class ThermoAdapters
         enthalpy = null;
         energyBalance = null;
         vle = null;
+        vleSpecies = null;
+    }
+
+    /**
+     * True when the tier-1 property dataset ships Antoine vapour-pressure data
+     * for {@code substanceId}. A flash drum can only split species the VLE model
+     * knows; the world adapter treats every other species as non-volatile
+     * (it leaves with the liquid) instead of fabricating coefficients.
+     */
+    public static boolean hasVleData(String substanceId)
+    {
+        if (substanceId == null) return false;
+        java.util.Set<String> known = vleSpecies;
+        if (known == null)
+        {
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            for (SpeciesId id : ThermoProperties.loadBundled().ids()) ids.add(id.value());
+            vleSpecies = ids;
+            known = ids;
+        }
+        return known.contains(substanceId);
     }
 
     /** Molar heat capacity of one substance in the given phase, J/(mol K). */

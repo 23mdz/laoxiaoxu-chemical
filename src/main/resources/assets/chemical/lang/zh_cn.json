@@ -744,5 +744,8 @@
   "chemical.process.ua": "传热系数 UA",
   "chemical.msg.process_filled": "已向设备注入 %s g",
   "chemical.msg.process_full": "设备已满",
-  "chemical.msg.process_drained": "已从设备取出 %s g"
+  "chemical.msg.process_drained": "已从设备取出 %s g",
+  "item.chemical.protective_coating": "保护涂层",
+  "advancements.chemical.protective_coating.title": "保护涂层",
+  "advancements.chemical.protective_coating.description": "用乙酸乙酯固化出保护涂层——换热器与闪蒸罐的进阶材料。"
 }
