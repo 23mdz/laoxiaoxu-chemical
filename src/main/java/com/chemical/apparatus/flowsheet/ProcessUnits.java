@@ -53,10 +53,20 @@ final class ProcessUnits
 
     static ProcessUnit create(ContinuousProcessBlockEntity be)
     {
+        return create(be, new MetricSpec.Context());
+    }
+
+    /**
+     * @param targets the plant's shared target context (one per compiled
+     *                flowsheet): the reactor publishes the reaction it runs and
+     *                the separation units read the target from it
+     */
+    static ProcessUnit create(ContinuousProcessBlockEntity be, MetricSpec.Context targets)
+    {
         return switch (be.deviceKind())
         {
-            case CSTR -> new Cstr(be);
-            case FLASH -> new Flash(be);
+            case CSTR -> new Cstr(be, targets);
+            case FLASH -> new Flash(be, targets);
             case HEAT_EXCHANGER -> new Exchanger(be);
             case HEATER -> new Heater(be);
             case TANK -> null;
@@ -64,6 +74,39 @@ final class ProcessUnits
     }
 
     // ------------------------------------------------------------- helpers ----
+
+    /** Moles of every component of an inventory (target/limiting lookups). */
+    static Map<String, Double> inventoryMoles(ArrayInventory inventory)
+    {
+        Map<String, Double> moles = new LinkedHashMap<>();
+        for (SpeciesId species : inventory.components())
+        {
+            double amount = inventory.amount(species);
+            if (amount > 0.0) moles.put(species.value(), amount);
+        }
+        return moles;
+    }
+
+    /** Moles per second of every component of a stream. */
+    static Map<String, Double> streamMoles(MaterialStream stream)
+    {
+        Map<String, Double> moles = new LinkedHashMap<>();
+        if (stream == null) return moles;
+        for (SpeciesId species : stream.components())
+        {
+            double flow = stream.molarFlow(species);
+            if (flow > 0.0 && Double.isFinite(flow)) moles.put(species.value(), flow);
+        }
+        return moles;
+    }
+
+    /** Mole fraction of one component of a stream (0 when the stream is empty). */
+    static double moleFraction(MaterialStream stream, String substanceId)
+    {
+        double total = stream == null ? 0.0 : stream.totalMolarFlow();
+        if (!(total > 0.0)) return 0.0;
+        return stream.molarFlow(new SpeciesId(substanceId)) / total;
+    }
 
     /** Merges every connected input stream into one core stream. */
     static ArrayMaterialStream merge(WorldFlowDevice device,
@@ -187,14 +230,18 @@ final class ProcessUnits
     static final class Cstr implements ProcessUnit
     {
         private final ContinuousProcessBlockEntity owner;
+        private final MetricSpec.Context targets;
         private final WorldCstrReactionModel model = new WorldCstrReactionModel();
         private final ArrayMaterialStream feed = new ArrayMaterialStream();
         private final ArrayMaterialStream outlet = new ArrayMaterialStream();
+        /** Last evaluated holdup for the /chemical display (not physics). */
+        private final Map<String, Double> lastHoldupMoles = new LinkedHashMap<>();
         private CstrDevice device;
 
-        Cstr(ContinuousProcessBlockEntity owner)
+        Cstr(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
         {
             this.owner = owner;
+            this.targets = targets == null ? new MetricSpec.Context() : targets;
         }
 
         private CstrDevice device(WorldFlowDevice flow)
@@ -233,6 +280,9 @@ final class ProcessUnits
                         errorLines(exception));
                 throw exception;
             }
+            // the reaction the reactor actually runs defines the plant target;
+            // nothing here knows a substance id
+            targets.observe(flow.id(), model.lastEligibleReactions());
             distribute(flow, context, outlet);
             publish(holdup, feed, outlet);
         }
@@ -287,7 +337,15 @@ final class ProcessUnits
 
         private void publish(ArrayInventory holdup, MaterialStream in, MaterialStream out)
         {
-            double catalyst = holderMass(holdup, "sulfuric_acid");
+            MetricSpec spec = targets.spec();
+            Map<String, Double> feedMoles = streamMoles(in);
+            lastHoldupMoles.clear();
+            lastHoldupMoles.putAll(inventoryMoles(holdup));
+            String target = spec == null ? "" : spec.targetProduct();
+            String limiting = spec == null ? "" : spec.limitingReactant(feedMoles);
+            double targetRate = spec == null ? 0.0
+                    : model.lastRatesMolPerSecond().getOrDefault(target, 0.0);
+            double catalyst = catalystMass(holdup);
             double heatCapacity = 0.0;
             try
             {
@@ -305,10 +363,21 @@ final class ProcessUnits
                     "feed_mol_s", format(in.totalMolarFlow(), 4),
                     "feed_k", format(in.temperatureK(), 2),
                     "outlet_mol_s", format(out.totalMolarFlow(), 4),
+                    "target_species", target,
+                    "limiting_reactant", limiting,
+                    "target_flow_mol_s", format(targetRate, 6),
                     "reactions", model.lastEligibleReactions().size(),
                     "catalyst_g", format(catalyst, 2),
                     "heat_capacity_j_k", format(heatCapacity, 1),
                     "duty_w", format(controllerDutyW(holdup, in), 1)), List.of());
+        }
+
+        /** Total mass of the catalysts declared by the observed reaction. */
+        private double catalystMass(ArrayInventory holdup)
+        {
+            double grams = 0.0;
+            for (String catalyst : targets.catalystIds()) grams += holderMass(holdup, catalyst);
+            return grams;
         }
 
         private double holderMass(ArrayInventory holdup, String species)
@@ -328,7 +397,11 @@ final class ProcessUnits
         @Override
         public String describe()
         {
-            return "cstr reactions=" + model.lastEligibleReactions().size()
+            MetricSpec spec = targets.spec();
+            return "cstr " + (spec == null ? "target=none"
+                    : "target=" + spec.targetProduct() + " limiting="
+                    + spec.limitingReactant(lastHoldupMoles))
+                    + " reactions=" + model.lastEligibleReactions().size()
                     + " rates=" + model.lastRatesMolPerSecond().size();
         }
     }
@@ -338,6 +411,7 @@ final class ProcessUnits
     static final class Flash implements ProcessUnit
     {
         private final ContinuousProcessBlockEntity owner;
+        private final MetricSpec.Context targets;
         private final ArrayMaterialStream feed = new ArrayMaterialStream();
         private final ArrayMaterialStream vleFeed = new ArrayMaterialStream();
         private final ArrayMaterialStream nonVolatile = new ArrayMaterialStream();
@@ -364,9 +438,10 @@ final class ProcessUnits
         private double feedMassBase;
         private double nonVolatileMassBase;
 
-        Flash(ContinuousProcessBlockEntity owner)
+        Flash(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
         {
             this.owner = owner;
+            this.targets = targets == null ? new MetricSpec.Context() : targets;
         }
 
         @Override
@@ -413,11 +488,9 @@ final class ProcessUnits
             }
             copyState(feed, vleFeed, feed.phase());
             copyState(feed, nonVolatile, Phase.LIQUID);
-            double feedEthanolMol = feed.molarFlow(new SpeciesId("ethanol"));
-            double feedWaterMol = feed.molarFlow(new SpeciesId("water"));
-            double feedEsterMol = feed.molarFlow(new SpeciesId("ethyl_acetate"));
-            double feedEthanolFraction = feedEthanolMol + feedWaterMol > 0
-                    ? feedEthanolMol / (feedEthanolMol + feedWaterMol) : 0.0;
+            MetricSpec spec = targets.spec();
+            String target = spec == null ? "" : spec.targetProduct();
+            double feedTargetFraction = spec == null ? 0.0 : moleFraction(feed, target);
             try
             {
                 if (vleFlow > 0.0)
@@ -435,12 +508,14 @@ final class ProcessUnits
             catch (DeviceException exception)
             {
                 List<String> lines = new ArrayList<>(errorLines(exception));
-                lines.add("feed: T=" + format(feed.temperatureK(), 2) + " K, z(ethanol)="
-                        + format(feedEthanolFraction, 4) + ", flow=" + format(feed.totalMolarFlow(), 4)
+                lines.add("feed: T=" + format(feed.temperatureK(), 2) + " K, target="
+                        + (spec == null ? "none" : target)
+                        + ", z(target)=" + format(feedTargetFraction, 4) + ", flow="
+                        + format(feed.totalMolarFlow(), 4)
                         + " mol/s, non-volatile=" + format(nonVolatile.totalMolarFlow(), 4) + " mol/s");
                 owner.publish("error", panel("error", exception.diagnosticCode(),
                         "feed_k", format(feed.temperatureK(), 2),
-                        "z_ethanol", format(feedEthanolFraction, 4)), lines);
+                        "z_target", format(feedTargetFraction, 4)), lines);
                 throw exception;
             }
             for (SpeciesId species : nonVolatile.components())
@@ -466,36 +541,44 @@ final class ProcessUnits
             stepFeedMass = massOfStream(feed, context.dtSeconds());
             stepNonVolatileMass = massOfStream(nonVolatile, context.dtSeconds());
             applyAccounting();
-            double vapourEthanol = vapour.molarFlow(new SpeciesId("ethanol"));
-            double vapourWater = vapour.molarFlow(new SpeciesId("water"));
-            double vapourEster = vapour.molarFlow(new SpeciesId("ethyl_acetate"));
-            double liquidEthanol = liquid.molarFlow(new SpeciesId("ethanol"));
-            double liquidWater = liquid.molarFlow(new SpeciesId("water"));
-            double liquidEster = liquid.molarFlow(new SpeciesId("ethyl_acetate"));
-            owner.publish("flashed", panel(
-                    "temperature_k", format(vapour.temperatureK(), 2),
-                    "pressure_kpa", format(owner.pressurePa() / 1000.0, 1),
-                    "feed_mol_s", format(feed.totalMolarFlow(), 5),
-                    "vapour_mol_s", format(vapour.totalMolarFlow(), 5),
-                    "liquid_mol_s", format(liquid.totalMolarFlow(), 5),
-                    "vapour_fraction", format(feed.totalMolarFlow() > 0
-                            ? vapour.totalMolarFlow() / feed.totalMolarFlow() : 0.0, 4),
-                    "z_ethanol", format(feedEthanolFraction, 4),
-                    "y_ethanol", format(vapourEthanol + vapourWater > 0
-                            ? vapourEthanol / (vapourEthanol + vapourWater) : 0.0, 4),
-                    "x_ethanol", format(liquidEthanol + liquidWater > 0
-                            ? liquidEthanol / (liquidEthanol + liquidWater) : 0.0, 4),
-                    "z_ester", format(feed.totalMolarFlow() > 0
-                            ? feedEsterMol / feed.totalMolarFlow() : 0.0, 4),
-                    "y_ester", format(vapour.totalMolarFlow() > 0
-                            ? vapourEster / vapour.totalMolarFlow() : 0.0, 4),
-                    "x_ester", format(liquid.totalMolarFlow() > 0
-                            ? liquidEster / liquid.totalMolarFlow() : 0.0, 4),
-                    "nonvolatile_mol_s", format(nonVolatile.totalMolarFlow(), 5),
-                    "nonvolatile_total_g", format(nonVolatileMassTotal, 3),
-                    "feed_total_g", format(feedMassTotal, 2),
-                    "vapour_total_g", format(vapourMassTotal, 2),
-                    "liquid_total_g", format(liquidMassTotal, 2)), List.of());
+            LinkedHashMap<String, String> values = new LinkedHashMap<>();
+            values.put("temperature_k", format(vapour.temperatureK(), 2));
+            values.put("pressure_kpa", format(owner.pressurePa() / 1000.0, 1));
+            values.put("feed_mol_s", format(feed.totalMolarFlow(), 5));
+            values.put("vapour_mol_s", format(vapour.totalMolarFlow(), 5));
+            values.put("liquid_mol_s", format(liquid.totalMolarFlow(), 5));
+            values.put("vapour_fraction", format(feed.totalMolarFlow() > 0
+                    ? vapour.totalMolarFlow() / feed.totalMolarFlow() : 0.0, 4));
+            // generic target rows: the plant's MetricSpec decides which species is
+            // the product, this unit only reports its split across the outlets
+            if (spec != null)
+            {
+                values.put("target_species", target);
+                values.put("z_target", format(moleFraction(feed, target), 4));
+                values.put("y_target", format(moleFraction(vapour, target), 4));
+                values.put("x_target", format(moleFraction(liquid, target), 4));
+            }
+            // composition of every VLE-capable component, dominant first. The
+            // keys are derived from the species id, so nothing is hard-coded;
+            // the P3.4-B flash test reads z_ethanol/y_ethanol/x_ethanol, which
+            // are still produced (now as overall mole fractions).
+            List<SpeciesId> vleSpecies = new ArrayList<>();
+            for (SpeciesId species : feed.components())
+                if (ThermoAdapters.hasVleData(species.value())) vleSpecies.add(species);
+            vleSpecies.sort((first, second) ->
+                    Double.compare(feed.molarFlow(second), feed.molarFlow(first)));
+            for (SpeciesId species : vleSpecies)
+            {
+                values.put("z_" + species.value(), format(moleFraction(feed, species.value()), 4));
+                values.put("y_" + species.value(), format(moleFraction(vapour, species.value()), 4));
+                values.put("x_" + species.value(), format(moleFraction(liquid, species.value()), 4));
+            }
+            values.put("nonvolatile_mol_s", format(nonVolatile.totalMolarFlow(), 5));
+            values.put("nonvolatile_total_g", format(nonVolatileMassTotal, 3));
+            values.put("feed_total_g", format(feedMassTotal, 2));
+            values.put("vapour_total_g", format(vapourMassTotal, 2));
+            values.put("liquid_total_g", format(liquidMassTotal, 2));
+            owner.publish("flashed", values, List.of());
         }
 
         private static void copyState(MaterialStream source, MutableMaterialStream target, Phase phase)
@@ -545,7 +628,9 @@ final class ProcessUnits
         @Override
         public String describe()
         {
-            return "flash feed=" + format(feed.totalMolarFlow(), 3) + " mol/s vented="
+            MetricSpec spec = targets.spec();
+            return "flash " + (spec == null ? "target=none" : "target=" + spec.targetProduct())
+                    + " feed=" + format(feed.totalMolarFlow(), 3) + " mol/s vented="
                     + format(vapourMassTotal, 1) + " g";
         }
     }

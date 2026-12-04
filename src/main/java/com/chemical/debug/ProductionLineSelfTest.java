@@ -3,6 +3,8 @@ package com.chemical.debug;
 import com.chemical.ChemicalMod;
 import com.chemical.ChemicalRegistries;
 import com.chemical.apparatus.flowsheet.FlowsheetRun;
+import com.chemical.apparatus.flowsheet.MetricSpec;
+import com.chemical.apparatus.flowsheet.PlantIndicators;
 import com.chemical.apparatus.flowsheet.FlowsheetScheduler;
 import com.chemical.apparatus.flowsheet.ThermoAdapters;
 import com.chemical.apparatus.flowsheet.WorldFlowDevice;
@@ -22,6 +24,8 @@ import com.chemical.core.stream.StreamApi.MaterialStream;
 import com.chemical.core.stream.impl.SimpleStreamTable;
 import com.chemical.core.thermo.impl.AntoineVaporPressureModel;
 import com.chemical.core.thermo.impl.ThermoProperties;
+import com.chemical.reaction.Reaction;
+import com.chemical.reaction.ReactionRegistry;
 import com.chemical.util.ContainerItemBehavior;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -74,20 +78,24 @@ import java.util.TreeMap;
  * <p>Reaction parameters are never invented here: the CSTR runs the shipped
  * {@code esterification} reaction through the real ODE kernel (k0, Ea, K,
  * &Delta;H and the acid-catalysed rate law all come from the data file). The
- * four plant indicators are computed from the model state, with the basis
- * stated next to each one:</p>
+ * four plant indicators are <b>not hard-coded to ethyl acetate</b>: a
+ * {@link MetricSpec} derived from the loaded reaction (target product = first
+ * declared output, candidate limiting reactants = the inputs, coefficients from
+ * the data amounts) drives {@link PlantIndicators}, and the same plant state is
+ * additionally scored against {@code water} as a second target in
+ * {@code checkGenericTarget()}. Bases:</p>
  *
  * <ol>
- *   <li><b>single-pass conversion</b> X<sub>sp</sub> (molar): ethanol in the
- *       CSTR outlet vs ethanol in the CSTR feed, read from the solved edge
- *       streams;</li>
- *   <li><b>overall conversion</b> X<sub>ov</sub> (molar): ethanol consumed by
- *       the reaction over the whole line / ethanol charged;</li>
- *   <li><b>yield</b> Y (molar and mass): ethyl acetate recovered in the product
- *       tank / ethanol charged;</li>
- *   <li><b>selectivity</b> S (stoichiometric): ethyl acetate formed / ethanol
- *       consumed (1:1 stoichiometry of the data reaction);</li>
- *   <li><b>purity</b> (mass): ethyl acetate / total product-tank mass.</li>
+ *   <li><b>single-pass conversion</b> X<sub>sp</sub> (molar): limiting reactant
+ *       in the CSTR outlet vs its flow in every solved feed edge;</li>
+ *   <li><b>overall conversion</b> X<sub>ov</sub> (molar): limiting reactant
+ *       consumed by the reaction over the whole line / charged (target
+ *       independent);</li>
+ *   <li><b>yield</b> Y (molar and mass): target product in the product tank
+ *       (stoichiometrically normalized) / charged limiting reactant;</li>
+ *   <li><b>selectivity</b> S (stoichiometric): target formed / target
+ *       coefficient divided by limiting consumed / its coefficient;</li>
+ *   <li><b>purity</b> (mass): target product / total product-tank mass.</li>
  * </ol>
  *
  * <p>The recycle on/off pair runs the identical line and charge; the control
@@ -95,7 +103,7 @@ import java.util.TreeMap;
  * conservation is checked for C/H/O/S over every container.</p>
  *
  * <p>The vacuum flash is operated by a bubble-point tracking controller: every
- * fixed step the flash pressure is set to 93 % of the bubble pressure of the
+ * fixed step the flash pressure is set to 95 % of the bubble pressure of the
  * current reactor liquid (computed with the same tier-1 Antoine data the flash
  * uses). That keeps the drum in the two-phase window while the recycled water
  * and acid shift the bubble point - a real vacuum controller does the same.
@@ -108,10 +116,6 @@ public final class ProductionLineSelfTest
     /** Fixed steps each line runs before the indicators are read (100 s). */
     private static final int STEPS = 200;
 
-    private static final double ETHANOL_M = 46.07;
-    private static final double ACETIC_M = 60.05;
-    private static final double SULFURIC_M = 98.08;
-    private static final double ESTER_M = 88.11;
     /** H2SO4 charge of the data reaction: 5 g per 46 g ethanol. */
     private static final double CATALYST_PER_ETHANOL = 5.0 / 46.0;
     /**
@@ -132,6 +136,16 @@ public final class ProductionLineSelfTest
     /** Stage-2 pressure before the first solved vapour stream is available, Pa. */
     private static final double SECOND_STAGE_INITIAL_PRESSURE_PA = 7_000.0;
     private static final double FLASH_TEMPERATURE_C = 20.0;
+    /**
+     * Documented 1.35.0 automation baseline of the main line (docs/11 §11.7).
+     * The generic MetricSpec/PlantIndicators refactor must not move these
+     * indicators; the tolerances cover log rounding only.
+     */
+    private static final double BASELINE_XSP = 0.7069;
+    private static final double BASELINE_XOV = 0.4076;
+    private static final double BASELINE_YIELD_MOL = 0.0803;
+    private static final double BASELINE_SELECTIVITY = 1.0003;
+    private static final double BASELINE_PURITY = 0.9276;
 
     private static int FAILURES;
     private static ServerLevel level;
@@ -148,6 +162,14 @@ public final class ProductionLineSelfTest
     private static Line equimolarLine;
     private static Line coldLine;
     private static Line shortTauLine;
+
+    /**
+     * The plant target/normalization derived from the loaded reaction. The whole
+     * four-indicator computation is driven by this spec: no substance id is
+     * hard-coded below (only the water-target generality check names one, and it
+     * asks the reaction for that output).
+     */
+    private static MetricSpec lineSpec;
 
     private static final AntoineVaporPressureModel ANTOINE =
             new AntoineVaporPressureModel(ThermoProperties.loadBundled());
@@ -198,23 +220,28 @@ public final class ProductionLineSelfTest
         final Map<String, Double> initialSpeciesMol = new LinkedHashMap<>();
         double initialMass;
         double initialCatalystMass;
-        double initialEthanolMol;
-        double initialEsterMol;
 
-        // measured indicators
+        // generic four-indicator result (MetricSpec + PlantIndicators)
+        PlantIndicators indicators;
+        final Map<String, Double> currentMoles = new LinkedHashMap<>();
+        final Map<String, Double> productMoles = new LinkedHashMap<>();
+        final Map<String, Double> cstrFeedMol = new LinkedHashMap<>();
+        final Map<String, Double> cstrOutletMol = new LinkedHashMap<>();
+
+        // measured indicators (copied from the generic PlantIndicators)
         double xPass;
         double xOverall;
         double yieldMol;
         double yieldMass;
         double selectivity;
         double purityWt;
-        double productEsterG;
+        double productTargetG;
         double productMassG;
-        double wasteEthanolMol;
-        double wasteEsterG;
+        double wasteLimitingMol;
+        double wasteTargetG;
         double wasteMassG;
-        double esterFormedMol;
-        double recoverableEsterG;
+        double targetFormedMol;
+        double recoverableTargetG;
         double catalystLostG;
         double cstrTemperatureC;
         double flashPressurePa;
@@ -289,6 +316,7 @@ public final class ProductionLineSelfTest
             clearArea();
             NetworkScheduler.resetForTests(level);
 
+            if (!configureMetricSpec()) return FAILURES;
             survivalItem();
             buildLines();
             captureInitialState();
@@ -319,6 +347,64 @@ public final class ProductionLineSelfTest
             ChemicalMod.LOGGER.info("=== production line tests done, {} failure(s) ===", FAILURES);
         }
         return FAILURES;
+    }
+
+    /**
+     * Derives the plant target from the shipped reaction: target product = the
+     * first declared output, candidate limiting reactants = the inputs, all
+     * coefficients from the data amounts. Nothing below names a substance.
+     */
+    private static boolean configureMetricSpec()
+    {
+        Reaction reaction = ReactionRegistry.get("esterification").orElse(null);
+        if (reaction == null)
+        {
+            ChemicalMod.LOGGER.error("the shipped esterification reaction is not loaded");
+            return false;
+        }
+        lineSpec = MetricSpec.fromReaction(reaction);
+        ChemicalMod.LOGGER.info("[LINE] metric spec derived from the reaction: {}",
+                lineSpec.describe());
+        check("plant metric spec is derived from the loaded reaction ("
+                        + lineSpec.targetProduct() + " from " + lineSpec.sourceReactionId() + ")",
+                lineSpec.targetCoefficient() == 1.0
+                        && lineSpec.sourceReactionId() != null
+                        && lineSpec.limitingReactants().size() >= 2);
+        return true;
+    }
+
+    private static double molarMass(String substance)
+    {
+        return SubstanceManager.getOrFallback(substance).molarMass();
+    }
+
+    /** Moles of every component of one container. */
+    private static Map<String, Double> containerMoles(IChemicalContainer container)
+    {
+        Map<String, Double> moles = new LinkedHashMap<>();
+        for (Map.Entry<String, Double> entry : container.getContents().entrySet())
+        {
+            double mol = entry.getValue() / molarMass(entry.getKey());
+            if (mol > 0.0) moles.put(entry.getKey(), mol);
+        }
+        return moles;
+    }
+
+    /** Accumulates the molar flows of every named edge into {@code target}. */
+    private static void addEdgeFlows(Map<String, Double> target, SimpleStreamTable table,
+                                     Iterable<PortEdge> edges)
+    {
+        for (PortEdge edge : edges)
+        {
+            MaterialStream stream = edge == null ? null : table.stream(edge.edgeId()).orElse(null);
+            if (stream == null) continue;
+            for (SpeciesId species : stream.components())
+            {
+                double flow = stream.molarFlow(species);
+                if (flow > 0.0 && Double.isFinite(flow))
+                    target.merge(species.value(), flow, Double::sum);
+            }
+        }
     }
 
     private static void clearArea()
@@ -731,11 +817,14 @@ public final class ProductionLineSelfTest
             line.initialSpeciesMol.putAll(speciesMoles(line.containers()));
             line.initialMass = totalMass(line.containers());
             line.initialCatalystMass = gramsOf(line.containers(), CATALYST_SINK);
-            line.initialEthanolMol = molOf(line.containers(), "ethanol");
-            line.initialEsterMol = molOf(line.containers(), "ethyl_acetate");
-            ChemicalMod.LOGGER.info("[LINE] {} charged: {} g, ethanol {} mol, ester {} mol, volume {} mL",
-                    line.config.label(), f(line.initialMass, 1), f(line.initialEthanolMol, 3),
-                    f(line.initialEsterMol, 3), f(totalVolume(line.containers()), 0));
+            String limiting = lineSpec.limitingReactant(line.initialSpeciesMol);
+            String target = lineSpec.targetProduct();
+            ChemicalMod.LOGGER.info("[LINE] {} charged: {} g, limiting {} {} mol, target {} {} mol, "
+                            + "volume {} mL",
+                    line.config.label(), f(line.initialMass, 1),
+                    limiting, f(line.initialSpeciesMol.getOrDefault(limiting, 0.0), 3),
+                    target, f(line.initialSpeciesMol.getOrDefault(target, 0.0), 3),
+                    f(totalVolume(line.containers()), 0));
         }
     }
 
@@ -754,13 +843,6 @@ public final class ProductionLineSelfTest
         double total = 0.0;
         for (IChemicalContainer container : containers) total += container.getTotalVolume();
         return total;
-    }
-
-    private static double molOf(List<IChemicalContainer> containers, String substance)
-    {
-        double grams = 0.0;
-        for (IChemicalContainer container : containers) grams += container.getMass(substance);
-        return grams / SubstanceManager.getOrFallback(substance).molarMass();
     }
 
     private static double gramsOf(List<IChemicalContainer> containers, String substance)
@@ -832,9 +914,10 @@ public final class ProductionLineSelfTest
                     status == SolveStatus.CONVERGED);
             measure(line, run);
             logIndicators(line);
-            check(line.config.label() + " produced ethyl acetate in the product tank ("
-                            + f(line.productEsterG, 1) + " g)",
-                    line.productEsterG > 5.0);
+            PlantIndicators indicators = line.indicators;
+            check(line.config.label() + " produced the target product " + indicators.targetProduct()
+                            + " in the product tank (" + f(line.productTargetG, 1) + " g)",
+                    line.productTargetG > 5.0);
             check(line.config.label() + " product purity "
                             + f(line.purityWt * 100.0, 2) + " wt% above 50 wt%",
                     line.purityWt > 0.50);
@@ -842,20 +925,39 @@ public final class ProductionLineSelfTest
             checkMassBalance(line);
         }
 
-        // four indicators of the main line against acceptance bands
-        check("main line single-pass conversion is in (0.30..0.99) (Xsp="
-                + f(mainLine.xPass, 3) + ")", mainLine.xPass > 0.30 && mainLine.xPass < 0.99);
-        check("main line overall conversion is in (0.20..0.99) (Xov="
-                + f(mainLine.xOverall, 3) + ")", mainLine.xOverall > 0.20 && mainLine.xOverall < 0.99);
+        PlantIndicators main = mainLine.indicators;
+        // four indicators of the main line against acceptance bands: the target
+        // product and the limiting reactant come from the MetricSpec (derived
+        // from the shipped reaction), never from a literal
+        check("main line single-pass conversion of " + main.limitingReactant()
+                        + " is in (0.30..0.99) (Xsp=" + f(mainLine.xPass, 3) + ")",
+                mainLine.xPass > 0.30 && mainLine.xPass < 0.99);
+        check("main line overall conversion of " + main.limitingReactant()
+                        + " is in (0.20..0.99) (Xov=" + f(mainLine.xOverall, 3) + ")",
+                mainLine.xOverall > 0.20 && mainLine.xOverall < 0.99);
         check("main line selectivity is stoichiometric (S="
                 + f(mainLine.selectivity, 4) + ")", mainLine.selectivity > 0.99);
-        check("main line ester yield above 5 mol% of the charged ethanol (Y="
+        check("main line " + main.targetProduct() + " yield above 5 mol% of the charged "
+                        + main.limitingReactant() + " (Y="
                         + f(mainLine.yieldMol * 100.0, 2) + " mol%)", mainLine.yieldMol > 0.05);
-        double mainRecovery = mainLine.esterFormedMol > 0.0
-                ? (mainLine.productEsterG / ESTER_M) / mainLine.esterFormedMol : 0.0;
-        ChemicalMod.LOGGER.info("[LINE] main product recovery: {} of the ester formed in the window "
+        check("main line four indicators match the 1.35.0 automation baseline (Xsp "
+                        + f(BASELINE_XSP, 4) + "->" + f(mainLine.xPass, 4) + ", Xov "
+                        + f(BASELINE_XOV, 4) + "->" + f(mainLine.xOverall, 4) + ", Y "
+                        + f(BASELINE_YIELD_MOL * 100.0, 2) + "->" + f(mainLine.yieldMol * 100.0, 2)
+                        + " mol%, S " + f(BASELINE_SELECTIVITY, 4) + "->"
+                        + f(mainLine.selectivity, 4) + ", P " + f(BASELINE_PURITY * 100.0, 2) + "->"
+                        + f(mainLine.purityWt * 100.0, 2) + " wt%)",
+                Math.abs(mainLine.xPass - BASELINE_XSP) < 0.005
+                        && Math.abs(mainLine.xOverall - BASELINE_XOV) < 0.005
+                        && Math.abs(mainLine.yieldMol - BASELINE_YIELD_MOL) < 0.002
+                        && Math.abs(mainLine.selectivity - BASELINE_SELECTIVITY) < 0.005
+                        && Math.abs(mainLine.purityWt - BASELINE_PURITY) < 0.002);
+        double mainRecovery = mainLine.targetFormedMol > 0.0
+                ? (mainLine.productTargetG / molarMass(main.targetProduct()))
+                / mainLine.targetFormedMol : 0.0;
+        ChemicalMod.LOGGER.info("[LINE] main product recovery: {} of the {} formed in the window "
                         + "reached the product tank (the rest is the circulating inventory)",
-                f(mainRecovery * 100.0, 2) + " mol%");
+                f(mainRecovery * 100.0, 2) + " mol%", main.targetProduct());
         check("main line product recovery above 10 mol% ("
                 + f(mainRecovery * 100.0, 2) + " mol%)", mainRecovery > 0.10);
         ChemicalMod.LOGGER.info("[LINE] main product purity {} wt% (90 wt% target, two equilibrium "
@@ -873,34 +975,43 @@ public final class ProductionLineSelfTest
                         + f(mainLine.secondStageVaporFraction, 3) + ")",
                 mainLine.secondStageVaporFraction > 0.0 && mainLine.secondStageVaporFraction < 1.0);
 
-        // recycle on/off comparison at identical conditions
-        ChemicalMod.LOGGER.info("[LINE] recycle comparison: on product={} g ethanolLeave={} g | "
-                        + "off product={} g waste={} g wasteEthanol={} g wasteEster={} g",
-                f(mainLine.productMassG, 1), f(gramsOf(mainLine.containers(), "ethanol"), 1),
+        // recycle on/off comparison at identical conditions (generic target and
+        // limiting ids, so the messages follow the spec)
+        ChemicalMod.LOGGER.info("[LINE] recycle comparison: on product={} g {}Leave={} g | "
+                        + "off product={} g waste={} g waste{}={} g waste{}={} g",
+                f(mainLine.productMassG, 1),
+                main.limitingReactant(),
+                f(gramsOf(mainLine.containers(), main.limitingReactant()), 1),
                 f(controlLine.productMassG, 1), f(controlLine.wasteMassG, 1),
-                f(controlLine.wasteEthanolMol * ETHANOL_M, 1), f(controlLine.wasteEsterG, 1));
-        mainLine.recoverableEsterG = gramsOf(mainLine.containers(), "ethyl_acetate");
-        controlLine.recoverableEsterG = gramsOf(controlLine.containers(), "ethyl_acetate")
-                - controlLine.wasteTank.getContainer().getMass("ethyl_acetate");
-        ChemicalMod.LOGGER.info("[LINE] recycle comparison: recoverable ester on={} g off={} g "
-                        + "(off case dumps {} g of ester with the flash liquid)",
-                f(mainLine.recoverableEsterG, 1), f(controlLine.recoverableEsterG, 1),
-                f(controlLine.wasteTank.getContainer().getMass("ethyl_acetate"), 1));
-        check("recycle-on keeps substantially more recoverable ester inside the plant than the "
-                        + "recycle-off control (" + f(mainLine.recoverableEsterG, 1) + " g vs "
-                        + f(controlLine.recoverableEsterG, 1) + " g)",
-                mainLine.recoverableEsterG > controlLine.recoverableEsterG * 1.10);
+                main.limitingReactant(),
+                f(controlLine.wasteLimitingMol * molarMass(main.limitingReactant()), 1),
+                main.targetProduct(), f(controlLine.wasteTargetG, 1));
+        mainLine.recoverableTargetG = gramsOf(mainLine.containers(), main.targetProduct());
+        controlLine.recoverableTargetG = gramsOf(controlLine.containers(), main.targetProduct())
+                - controlLine.wasteTank.getContainer().getMass(main.targetProduct());
+        ChemicalMod.LOGGER.info("[LINE] recycle comparison: recoverable {} on={} g off={} g "
+                        + "(off case dumps {} g of it with the flash liquid)",
+                main.targetProduct(), f(mainLine.recoverableTargetG, 1),
+                f(controlLine.recoverableTargetG, 1),
+                f(controlLine.wasteTank.getContainer().getMass(main.targetProduct()), 1));
+        check("recycle-on keeps substantially more recoverable " + main.targetProduct()
+                        + " inside the plant than the recycle-off control ("
+                        + f(mainLine.recoverableTargetG, 1) + " g vs "
+                        + f(controlLine.recoverableTargetG, 1) + " g)",
+                mainLine.recoverableTargetG > controlLine.recoverableTargetG * 1.10);
         check("recycle-on loses no liquid to waste while the recycled line operates",
                 mainLine.wasteMassG < 1.0);
         check("recycle-off dumps a substantial liquid waste stream ("
                         + f(controlLine.wasteMassG, 1) + " g)",
                 controlLine.wasteMassG > 100.0);
-        check("recycle-off waste contains unreacted ethanol ("
-                        + f(controlLine.wasteEthanolMol * ETHANOL_M, 1) + " g) that the recycled line returns",
-                controlLine.wasteEthanolMol > 0.0);
-        check("recycle-off waste contains ethyl acetate that the recycled line recovers ("
-                        + f(controlLine.wasteEsterG, 1) + " g)",
-                controlLine.wasteEsterG > 0.0);
+        check("recycle-off waste contains unreacted " + main.limitingReactant() + " ("
+                        + f(controlLine.wasteLimitingMol * molarMass(main.limitingReactant()), 1)
+                        + " g) that the recycled line returns",
+                controlLine.wasteLimitingMol > 0.0);
+        check("recycle-off waste contains " + main.targetProduct()
+                        + " that the recycled line recovers ("
+                        + f(controlLine.wasteTargetG, 1) + " g)",
+                controlLine.wasteTargetG > 0.0);
 
         // feed ratio: excess acid drives the equilibrium forward (purity + conversion)
         check("excess-acid feed raises the single-pass conversion above the equimolar line ("
@@ -928,33 +1039,61 @@ public final class ProductionLineSelfTest
                         + f(shortTauLine.purityWt * 100.0, 2) + " vs "
                         + f(controlLine.purityWt * 100.0, 2) + " wt%)",
                 shortTauLine.purityWt < controlLine.purityWt - 0.02);
+
+        // generality: score the same live plant against a different product
+        checkGenericTarget();
     }
 
     private static void measure(Line line, FlowsheetRun run)
     {
-        line.productMassG = line.productTank.getContainer().getTotalMass();
-        line.productEsterG = line.productTank.getContainer().getMass("ethyl_acetate");
-        line.purityWt = line.productMassG > 0.0 ? line.productEsterG / line.productMassG : 0.0;
-        line.productEthanolMol = line.productTank.getContainer().getMass("ethanol") / ETHANOL_M;
-        line.productWaterG = line.productTank.getContainer().getMass("water");
-        line.productAcidG = line.productTank.getContainer().getMass("acetic_acid")
-                + line.productTank.getContainer().getMass("sulfuric_acid");
+        SimpleStreamTable table = FlowsheetScheduler.streamTable(level, run);
+        // every solved feed (process feed plus the stage-2 reflux) and every
+        // outlet edge of the reactor: the generic spec picks the limiting one
+        String cstrId = "vessel@" + line.cstrPos().getX() + ","
+                + line.cstrPos().getY() + "," + line.cstrPos().getZ();
+        WorldFlowDevice cstrDevice = run.device(cstrId).orElse(null);
+        line.cstrFeedMol.clear();
+        line.cstrOutletMol.clear();
+        if (cstrDevice != null)
+        {
+            addEdgeFlows(line.cstrFeedMol, table, cstrDevice.inputEdges().values());
+            addEdgeFlows(line.cstrOutletMol, table, cstrDevice.outputEdges().values());
+        }
+        line.currentMoles.clear();
+        line.currentMoles.putAll(speciesMoles(line.containers()));
+        line.productMoles.clear();
+        line.productMoles.putAll(containerMoles(line.productTank.getContainer()));
 
-        double currentEthanol = molOf(line.containers(), "ethanol");
-        line.xOverall = line.initialEthanolMol > 0.0
-                ? (line.initialEthanolMol - currentEthanol) / line.initialEthanolMol : 0.0;
-        double currentEster = molOf(line.containers(), "ethyl_acetate");
-        double esterFormed = currentEster - line.initialEsterMol;
-        line.esterFormedMol = esterFormed;
-        line.selectivity = Math.abs(line.xOverall) > 1.0e-12
-                ? esterFormed / (line.initialEthanolMol * line.xOverall) : 0.0;
-        line.yieldMol = (line.productEsterG / ESTER_M) / Math.max(1.0e-9, line.initialEthanolMol);
-        line.yieldMass = line.productEsterG / Math.max(1.0e-9, line.initialEthanolMol * ETHANOL_M);
+        // the four indicators are computed by PlantIndicators from the spec: the
+        // target product, the limiting reactant and the stoichiometry all come
+        // from the reaction this plant runs
+        line.indicators = PlantIndicators.compute(lineSpec, line.initialSpeciesMol,
+                line.currentMoles, line.cstrFeedMol, line.cstrOutletMol, line.productMoles,
+                ProductionLineSelfTest::molarMass);
+        PlantIndicators indicators = line.indicators;
+        line.xPass = indicators.singlePassConversion();
+        line.xOverall = indicators.overallConversion();
+        line.yieldMol = indicators.yieldMolar();
+        line.yieldMass = indicators.yieldMass();
+        line.selectivity = indicators.selectivity();
+        line.purityWt = indicators.purityByMass();
+        line.productMassG = indicators.productTotalGrams();
+        line.productTargetG = indicators.productTargetGrams();
+        line.targetFormedMol = indicators.targetFormedMol();
+
+        // line-specific diagnostics of this test's plant (product composition)
+        line.productEthanolMol = line.productMoles.getOrDefault("ethanol", 0.0);
+        line.productWaterG = line.productMoles.getOrDefault("water", 0.0) * molarMass("water");
+        line.productAcidG = line.productMoles.getOrDefault("acetic_acid", 0.0) * molarMass("acetic_acid")
+                + line.productMoles.getOrDefault("sulfuric_acid", 0.0) * molarMass("sulfuric_acid");
+
         if (line.wasteTank != null)
         {
+            Map<String, Double> wasteMoles = containerMoles(line.wasteTank.getContainer());
             line.wasteMassG = line.wasteTank.getContainer().getTotalMass();
-            line.wasteEthanolMol = line.wasteTank.getContainer().getMass("ethanol") / ETHANOL_M;
-            line.wasteEsterG = line.wasteTank.getContainer().getMass("ethyl_acetate");
+            line.wasteLimitingMol = wasteMoles.getOrDefault(indicators.limitingReactant(), 0.0);
+            line.wasteTargetG = wasteMoles.getOrDefault(indicators.targetProduct(), 0.0)
+                    * molarMass(indicators.targetProduct());
         }
         line.cstrTemperatureC = line.cstr.getContainer().getTemperature();
         line.vaporFraction = parseDouble(line.flash.metrics().get("vapour_fraction"), Double.NaN);
@@ -962,31 +1101,7 @@ public final class ProductionLineSelfTest
                 Double.NaN);
         line.flashPressurePa = line.flash.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
         line.flash2PressurePa = line.flash2.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
-
-        SimpleStreamTable table = FlowsheetScheduler.streamTable(level, run);
-        // single-pass conversion from every solved CSTR feed (process feed plus
-        // the stage-2 reflux) to the CSTR outlet
-        String cstrId = "vessel@" + line.cstrPos().getX() + ","
-                + line.cstrPos().getY() + "," + line.cstrPos().getZ();
-        WorldFlowDevice cstrDevice = run.device(cstrId).orElse(null);
-        if (cstrDevice != null && !cstrDevice.inputEdges().isEmpty()
-                && !cstrDevice.outputEdges().isEmpty())
-        {
-            double inEthanol = 0.0;
-            for (PortEdge edge : cstrDevice.inputEdges().values())
-                inEthanol += ethanolFlow(table, edge);
-            double outEthanol = 0.0;
-            for (PortEdge edge : cstrDevice.outputEdges().values())
-                outEthanol += ethanolFlow(table, edge);
-            line.xPass = inEthanol > 1.0e-12 ? 1.0 - outEthanol / inEthanol : 0.0;
-        }
         measureStages(line, run, table);
-    }
-
-    private static double ethanolFlow(SimpleStreamTable table, PortEdge edge)
-    {
-        MaterialStream stream = edge == null ? null : table.stream(edge.edgeId()).orElse(null);
-        return stream == null ? 0.0 : stream.molarFlow(new SpeciesId("ethanol"));
     }
 
     /** Final-step composition of both equilibrium stages (mol/s per species). */
@@ -1024,19 +1139,19 @@ public final class ProductionLineSelfTest
         }
     }
 
-    /** Mass fraction of ethyl acetate in a mol/s composition map. */
+    /** Mass fraction of the plant's target product in a mol/s composition map. */
     private static double massPurity(Map<String, Double> moles)
     {
-        double ester = 0.0;
+        String target = lineSpec.targetProduct();
+        double targetGrams = 0.0;
         double total = 0.0;
         for (Map.Entry<String, Double> entry : moles.entrySet())
         {
-            double grams = entry.getValue()
-                    * SubstanceManager.getOrFallback(entry.getKey()).molarMass();
+            double grams = entry.getValue() * molarMass(entry.getKey());
             total += grams;
-            if ("ethyl_acetate".equals(entry.getKey())) ester += grams;
+            if (target.equals(entry.getKey())) targetGrams += grams;
         }
-        return total > 0.0 ? ester / total : 0.0;
+        return total > 0.0 ? targetGrams / total : 0.0;
     }
 
     private static String composition(Map<String, Double> moles)
@@ -1080,18 +1195,91 @@ public final class ProductionLineSelfTest
         return builder.toString();
     }
 
+    // --------------------------------------------------- generic target ----
+
+    /**
+     * Generality proof of the four-indicator pipeline: the same live plant state
+     * is scored against a different product of the same reaction. The
+     * conversions are based on the limiting reactant and therefore stay
+     * identical, while yield and purity switch to the other product - which is
+     * only possible because neither the indicator math nor the published
+     * metrics know the substance.
+     */
+    private static void checkGenericTarget()
+    {
+        PlantIndicators main = mainLine.indicators;
+        Reaction reaction = ReactionRegistry.get("esterification").orElse(null);
+        if (reaction == null || main == null)
+        {
+            check("generic target check has a reaction and a measured plant", false);
+            return;
+        }
+        MetricSpec waterSpec = MetricSpec.fromReaction(reaction, "water");
+        PlantIndicators water = PlantIndicators.compute(waterSpec, mainLine.initialSpeciesMol,
+                mainLine.currentMoles, mainLine.cstrFeedMol, mainLine.cstrOutletMol,
+                mainLine.productMoles, ProductionLineSelfTest::molarMass);
+        ChemicalMod.LOGGER.info("[LINE] generic-target check (same plant, other product): {}",
+                water.describe());
+        check("explicit MetricSpec target switches the plant product to water (target="
+                        + waterSpec.targetProduct() + ", reaction=" + waterSpec.sourceReactionId() + ")",
+                "water".equals(waterSpec.targetProduct()) && "water".equals(water.targetProduct()));
+        check("derived limiting reactant is target-independent ("
+                        + main.limitingReactant() + ")",
+                main.limitingReactant().equals(water.limitingReactant()));
+        check("conversions are target-independent: Xsp " + f(main.singlePassConversion(), 4)
+                        + " vs " + f(water.singlePassConversion(), 4) + ", Xov "
+                        + f(main.overallConversion(), 4) + " vs " + f(water.overallConversion(), 4),
+                Math.abs(main.singlePassConversion() - water.singlePassConversion()) < 1.0e-9
+                        && Math.abs(main.overallConversion() - water.overallConversion()) < 1.0e-9);
+        check("water yield is computed from the water in the product tank (Y="
+                        + f(water.yieldMolar() * 100.0, 2) + " mol%)",
+                water.yieldMolar() > 0.0 && water.yieldMolar() < main.yieldMolar());
+        check("water purity is the product water mass fraction ("
+                        + f(water.purityByMass() * 100.0, 2) + " wt%) and differs from the "
+                        + main.targetProduct() + " purity (" + f(main.purityByMass() * 100.0, 2)
+                        + " wt%)",
+                water.purityByMass() > 0.0 && water.purityByMass() < 0.5
+                        && Math.abs(water.purityByMass() - main.purityByMass()) > 0.3);
+        check("water selectivity is stoichiometrically normalized (S="
+                        + f(water.selectivity(), 4) + ")",
+                water.selectivity() > 0.95 && water.selectivity() < 1.05);
+        var byProduct = MetricSpec.forProduct("water");
+        check("MetricSpec.forProduct derives a spec from the reaction registry ("
+                        + (byProduct.isPresent() ? byProduct.get().sourceReactionId() : "none") + ")",
+                byProduct.isPresent() && "water".equals(byProduct.get().targetProduct()));
+        // in-world metrics carry the derived target: this is what the GUI and
+        // /chemical flowsheet devices display (no substance literal involved)
+        String cstrTarget = mainLine.cstr.metrics().get("target_species");
+        String flashTarget = mainLine.flash.metrics().get("target_species");
+        String flash2Target = mainLine.flash2.metrics().get("target_species");
+        check("CSTR/flash metrics name the derived target species ("
+                        + cstrTarget + " / " + flashTarget + " / " + flash2Target + ")",
+                main.targetProduct().equals(cstrTarget) && main.targetProduct().equals(flashTarget)
+                        && main.targetProduct().equals(flash2Target));
+        check("CSTR publishes the derived limiting reactant ("
+                        + mainLine.cstr.metrics().get("limiting_reactant") + ")",
+                main.limitingReactant().equals(mainLine.cstr.metrics().get("limiting_reactant")));
+        double zTarget = parseDouble(mainLine.flash.metrics().get("z_target"), Double.NaN);
+        double yTarget = parseDouble(mainLine.flash.metrics().get("y_target"), Double.NaN);
+        double xTarget = parseDouble(mainLine.flash.metrics().get("x_target"), Double.NaN);
+        check("flash publishes the generic target split (z=" + f(zTarget, 4) + ", y="
+                        + f(yTarget, 4) + ", x=" + f(xTarget, 4) + ")",
+                Double.isFinite(zTarget) && Double.isFinite(yTarget) && Double.isFinite(xTarget)
+                        && zTarget > 0.0 && yTarget > 0.0 && xTarget > 0.0);
+    }
+
     private static void logIndicators(Line line)
     {
-        ChemicalMod.LOGGER.info("[LINE] {} Xsp={} Xov={} Y={} mol% ({} g) S={} P={} wt% "
-                        + "product={} g ester={} g flash1P={} kPa beta1={} flash2P={} kPa beta2={} "
+        PlantIndicators indicators = line.indicators;
+        ChemicalMod.LOGGER.info("[LINE] {} target={} limiting={} Xsp={} Xov={} Y={} mol% ({} g target) "
+                        + "S={} P={} wt% product={} g flash1P={} kPa beta1={} flash2P={} kPa beta2={} "
                         + "T={} C",
-                line.config.label(), f(line.xPass, 4), f(line.xOverall, 4),
-                f(line.yieldMol * 100.0, 2), f(line.productEsterG, 1),
-                f(line.selectivity, 4), f(line.purityWt * 100.0, 2),
-                f(line.productMassG, 1), f(line.productEsterG, 1),
-                f(line.flashPressurePa / 1000.0, 2), f(line.vaporFraction, 3),
-                f(line.flash2PressurePa / 1000.0, 2), f(line.secondStageVaporFraction, 3),
-                f(line.cstrTemperatureC, 2));
+                line.config.label(), indicators.targetProduct(), indicators.limitingReactant(),
+                f(line.xPass, 4), f(line.xOverall, 4), f(line.yieldMol * 100.0, 2),
+                f(line.productTargetG, 1), f(line.selectivity, 4), f(line.purityWt * 100.0, 2),
+                f(line.productMassG, 1), f(line.flashPressurePa / 1000.0, 2),
+                f(line.vaporFraction, 3), f(line.flash2PressurePa / 1000.0, 2),
+                f(line.secondStageVaporFraction, 3), f(line.cstrTemperatureC, 2));
         ChemicalMod.LOGGER.info("[STAGE] {} flash-1 feed {{{}}} | vapour {{{}}} x={} wt% | "
                         + "liquid {{{}}} x={} wt%",
                 line.config.label(), composition(line.stage1FeedMol),
@@ -1102,11 +1290,11 @@ public final class ProductionLineSelfTest
                 line.config.label(), composition(line.stage2FeedMol),
                 composition(line.stage2VapourMol), f(line.stage2VaporPurityWt * 100.0, 2),
                 composition(line.stage2LiquidMol), f(line.stage2LiquidPurityWt * 100.0, 2));
-        ChemicalMod.LOGGER.info("[STAGE] {} product tank: {} g (ester {} g, ethanol {} g, water {} g, "
+        ChemicalMod.LOGGER.info("[STAGE] {} product tank: {} g ({} {} g, ethanol {} g, water {} g, "
                         + "acid+catalyst {} g), purity {} wt%",
-                line.config.label(), f(line.productMassG, 2), f(line.productEsterG, 2),
-                f(line.productEthanolMol * ETHANOL_M, 2), f(line.productWaterG, 2),
-                f(line.productAcidG, 2), f(line.purityWt * 100.0, 2));
+                line.config.label(), f(line.productMassG, 2), indicators.targetProduct(),
+                f(line.productTargetG, 2), f(line.productEthanolMol * molarMass("ethanol"), 2),
+                f(line.productWaterG, 2), f(line.productAcidG, 2), f(line.purityWt * 100.0, 2));
     }
 
     private static void checkElementConservation(Line line)

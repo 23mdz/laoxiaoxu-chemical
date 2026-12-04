@@ -1,9 +1,10 @@
 # tools/gui_test - Chemical P3 GUI / dedicated-server acceptance tooling
 
 Repeatable harness for the P3.3 flowsheet work, the P3.4-C ethyl-acetate
-production line and the P3.4-E GUI re-checks: a real Minecraft client driven by
-synthetic mouse/keyboard input, plus an isolated dedicated server driven over
-RCON. Nothing here changes game code, data or the player's survival save.
+production line, the P3.4-E GUI re-checks and the P3.4-H/J dedicated-server line
+tests: a real Minecraft client driven by synthetic mouse/keyboard input, plus an
+isolated dedicated server driven over RCON. Nothing here changes game code, data
+or the player's survival save.
 
 The current scenario (P3.4-C, 2026-12-05) is the **first complete production
 line**: feed tank -> pump -> heater -> CSTR -> flash drum -> condenser/HX ->
@@ -26,6 +27,8 @@ but is no longer built by the world load function.
 | `run-line-gui-test.ps1` | **P3.4-C line acceptance**: enter the line world, set every device parameter in its real GUI, read the flowsheet, `commit true`, watch material move/CSTR react/flash split/product tank gain, change parameters (CSTR 80→85 ℃, pump 20→50 RPM), save/quit/re-enter and verify persistence. Writes `evidence/line/` |
 | `run-line-conversion-check.ps1` | supplementary line run: resets the charge, commits, then samples the feed tank and CSTR holdup at the same instants (10/25/40 s) for the single-pass conversion. Writes `evidence/line/conversion/` |
 | `run-line-panel-reverify.ps1` | **P3.4-E GUI re-check** with the deployed fixed jar (does not replace `mods/`): enters `p3-gui-line`, screenshots the CSTR/flash/HX panels (metrics, diagnostics, value labels) and the pump 20 RPM dashboard, provokes and restores the flash `FLASH_SINGLE_PHASE` diagnostic, saves/quits/re-enters and screenshots a panel again. Writes `evidence/line/reverify/` |
+| `run-server-line-test.ps1` | **P3.4-H dedicated-server line acceptance (no client)**: boots `gradlew runServer` on an isolated level/ports with the line datapack, reads all eight block entities over RCON, runs the line for 120 s with no client, saves/restarts/re-checks, does two SLP pings, and adds a `CHEMICAL_SELFTEST=1` automated line run. Writes `evidence/server/line/` (pre-task-35 build: records the player-source limitation) |
+| `run-server-line-test-console.ps1` | **P3.4-J console/RCON commit re-check**: isolated level `p3_gui_line2_server`, RCON `chemical flowsheet` (8 devices / 8 edges / CONVERGED), `chemical flowsheet commit true`, 150 s sampling of all eight containers (product gain + non-catalyst mass conservation), save/restart recovery, two SLP pings. Writes `evidence/server/line2/` |
 | `scenario/read_line_save.py` | reads the line block entities directly from the Anvil region files into `world-state.json` (independent of screenshots) |
 | `scenario/measure.py` | combines `world-state.json` with the values transcribed from the `/data get` and `/chemical stream` screenshots into `measurements.json` |
 | `scenario/line_charge.py` | charge calculation for the line (same basis as `ProductionLineSelfTest`) |
@@ -63,7 +66,22 @@ python tools/gui_test/scenario/measure.py --evidence tools/gui_test/evidence/lin
 # 5. P3.4-E panel / pump-slider re-check with the deployed fixed jar
 #    (uses the jar already installed in ch-test/mods, does not replace it)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-line-panel-reverify.ps1
+
+# 6. P3.4-H dedicated-server line acceptance (no client, ~5-6 min: starts and
+#    stops its own dev server on level p3_gui_line_server, ports 25566/25576)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-server-line-test.ps1
+
+# 7. P3.4-J console/RCON flowsheet + commit re-check (needs the task-35
+#    player-less flowsheet/stream/commit support; ~6 min, level p3_gui_line2_server)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-server-line-test-console.ps1
 ```
+
+The dedicated-server script runs Leg A (datapack line over RCON + restart + two
+SLP pings) and, unless `-SkipSelfTest` is passed, Leg B (a `CHEMICAL_SELFTEST=1`
+boot that runs the automated `ProductionLineSelfTest` line and halts itself). It
+waits for other Gradle builds in this checkout to be quiet before booting and
+never kills other java processes; it stops only the server it started and frees
+its own test port.
 
 The line run takes about 10.5 minutes of real client time (25 steps, 630 s in
 the recorded run). It always closes the client in its `finally` block, writes
@@ -166,6 +184,23 @@ the planner gates the design flow to zero and reports `INSUFFICIENT_HEAD`.
   harness restores the user's options); `launch-client.ps1` pins a
   `language:en_us` key, but Minecraft reads `lang`, so screenshots can be
   Chinese. Values and units are unaffected.
+- **Dedicated-server flowsheet/commit is console-capable since task-35.** The
+  commands now accept a player-less command source (console/RCON) and act on the
+  level's loaded flowsheet networks; `run-server-line-test-console.ps1` verifies
+  `devices=8 / edges=8 / CONVERGED`, `chemical flowsheet commit true` (level-wide
+  switch), 150 s of real transport with no client, product tank 0 -> 642.72 g
+  (88.78 wt% ethyl acetate), non-catalyst mass 10553.818 -> 10553.740 g
+  (drift -0.0778 g), plus restart recovery and two SLP pings — see
+  `docs/p3/gui-test-plan.md` §16 and `evidence/server/line2/`. The older
+  `run-server-line-test.ps1` / §15 evidence is kept as the historical
+  pre-task-35 run where the console was rejected with
+  `A player is required to run this command here`.
+- Another agent may run `gradlew test/compileJava` in the same checkout; a
+  concurrent `clean` can remove dev classes under a running `runServer`. The
+  dedicated-server script waits for a 30 s quiet window before each boot, but
+  the environment is shared, so a failed boot during a concurrent `clean` must
+  be re-run (the committed evidence is a successful quiet-window run). Do not
+  kill the other build's java processes.
 - All GUI coordinates assume the 1280x720 outer window / 1258x664 client area
   with `guiScale=2` pinned by `launch-client.ps1`; re-measure them if that
   changes. Only one client may run at a time; the line scripts always close it

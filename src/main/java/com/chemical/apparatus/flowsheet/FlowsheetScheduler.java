@@ -70,6 +70,12 @@ public final class FlowsheetScheduler
     {
         final SequentialSolver solver = new SequentialSolver();
         final List<FlowsheetRun> runs = new ArrayList<>();
+        /**
+         * Level-wide commit switch set by {@code /chemical flowsheet commit}
+         * from a player-less source (console/RCON/command block). It applies to
+         * every run of the level, including networks compiled later.
+         */
+        boolean defaultCommitMode;
         int ticks;
         long lastTickNs;
     }
@@ -142,6 +148,10 @@ public final class FlowsheetScheduler
                 run.compile(level);
                 totalCompiles++;
             }
+            if (state.defaultCommitMode && !run.commitMode())
+            {
+                run.setCommitMode(level, true);
+            }
         }
         // runs without a matching live network are dropped and their pump/
         // network flags are released back to the legacy pass
@@ -202,7 +212,73 @@ public final class FlowsheetScheduler
         run.compile(level);
         state.runs.add(run);
         totalCompiles++;
+        if (state.defaultCommitMode) run.setCommitMode(level, true);
         return Optional.of(run);
+    }
+
+    /**
+     * Runs for every loaded network of the level, compiling the ones that have
+     * not been seen by a scheduler tick yet. Console/RCON commands use this to
+     * operate without a player context.
+     */
+    public static List<FlowsheetRun> ensureRuns(Level level)
+    {
+        if (level == null) return List.of();
+        LevelState state = LEVELS.computeIfAbsent(level, l -> new LevelState());
+        for (ApparatusNetwork network : NetworkScheduler.networks(level))
+        {
+            if (network.nodeCount() > 0) runFor(level, network);
+        }
+        return List.copyOf(state.runs);
+    }
+
+    /**
+     * Level-wide commit switch used by a player-less command source (console,
+     * RCON, command block). Applies to every currently loaded network and to
+     * networks compiled later on the same level.
+     *
+     * @return the number of networks the switch was applied to
+     */
+    public static int setLevelCommitMode(Level level, boolean enabled)
+    {
+        if (level == null) return 0;
+        LevelState state = LEVELS.computeIfAbsent(level, l -> new LevelState());
+        state.defaultCommitMode = enabled;
+        List<FlowsheetRun> runs = ensureRuns(level);
+        for (FlowsheetRun run : runs) run.setCommitMode(level, enabled);
+        return runs.size();
+    }
+
+    /** True when the level-wide commit switch is on. */
+    public static boolean levelCommitMode(Level level)
+    {
+        LevelState state = level == null ? null : LEVELS.get(level);
+        return state != null && state.defaultCommitMode;
+    }
+
+    /**
+     * Recompiles every flowsheet network of the level (console/RCON
+     * {@code /chemical flowsheet compile}).
+     *
+     * @return the number of recompiled networks
+     */
+    public static int recompileAll(Level level)
+    {
+        List<FlowsheetRun> runs = ensureRuns(level);
+        int count = 0;
+        for (FlowsheetRun run : runs)
+        {
+            try
+            {
+                run.compile(level);
+                count++;
+            }
+            catch (RuntimeException exception)
+            {
+                ChemicalMod.LOGGER.error("Flowsheet recompile of '{}' failed", run.anchor(), exception);
+            }
+        }
+        return count;
     }
 
     /** Streams of the last solve for one run. */

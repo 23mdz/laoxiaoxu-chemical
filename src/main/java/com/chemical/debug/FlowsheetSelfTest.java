@@ -18,15 +18,22 @@ import com.chemical.core.flowsheet.FlowsheetApi.Diagnostic;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveReport;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveStatus;
 import com.chemical.core.stream.impl.SimpleStreamTable;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec2;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.FakePlayerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -106,6 +113,7 @@ public final class FlowsheetSelfTest
             idleNetworkSleeps();
             topologyErrorIsReported();
             topologyChangeRecompiles();
+            consoleAndRconCommands();
         }
         catch (RuntimeException exception)
         {
@@ -663,5 +671,169 @@ public final class FlowsheetSelfTest
         check("re-adding the pipe restores the 4-device network",
                 run != null && run.flowsheet() != null && run.stats().nodes() == 4
                         && run.stats().edges() == 3);
+    }
+
+    // ------------------------------------------------ console / RCON path ----
+
+    /**
+     * Dedicated-server regression (task-34): {@code /chemical flowsheet} and
+     * {@code /chemical stream} used to require a player source and failed with
+     * "A player is required" from console/RCON. The commands must work from
+     * {@link MinecraftServer#createCommandSourceStack()} against every loaded
+     * network, and a player-less {@code commit true} must enable the level-wide
+     * switch so a container -&gt; pump -&gt; container transfer actually happens.
+     */
+    private static void consoleAndRconCommands()
+    {
+        MinecraftServer server = level.getServer();
+        CollectingSource consoleOutput = new CollectingSource();
+        CommandSourceStack console = server.createCommandSourceStack()
+                .withLevel(level)
+                .withSource(consoleOutput);
+
+        int overview = perform(console, "chemical flowsheet");
+        String overviewText = consoleOutput.text();
+        check("console can run /chemical flowsheet (no player required)",
+                overview > 0 && !overviewText.isEmpty()
+                        && !overviewText.toLowerCase().contains("player is required"));
+        check("console flowsheet lists loaded networks and their graph ("
+                        + firstLine(overviewText) + ")",
+                overviewText.contains("flowsheet networks:") && overviewText.contains("network "));
+
+        for (String view : new String[]{"devices", "edges", "report", "diagnostics"})
+        {
+            consoleOutput.clear();
+            int result = perform(console, "chemical flowsheet " + view);
+            String text = consoleOutput.text();
+            check("console /chemical flowsheet " + view + " reports output", result > 0 && !text.isEmpty());
+        }
+
+        consoleOutput.clear();
+        int compile = perform(console, "chemical flowsheet compile");
+        check("console /chemical flowsheet compile recompiles loaded networks",
+                compile > 0 && consoleOutput.text().contains("recompiled"));
+
+        consoleOutput.clear();
+        int streams = perform(console, "chemical stream");
+        check("console can run /chemical stream (no player required)",
+                streams > 0 && consoleOutput.text().contains("streams of"));
+
+        // console commit ON: level-wide scheduler switch
+        consoleOutput.clear();
+        int commitOn = perform(console, "chemical flowsheet commit true");
+        FlowsheetRun run = FlowsheetScheduler.runAt(level, base).orElse(null);
+        check("console commit true enables the level-wide switch ("
+                        + consoleOutput.text() + ")",
+                commitOn > 0 && FlowsheetScheduler.levelCommitMode(level)
+                        && run != null && run.commitMode());
+
+        // the console-enabled commit must actually transport material
+        VesselBlockEntity a = vesselAt(vesselA());
+        VesselBlockEntity b = vesselAt(vesselB());
+        PumpBlockEntity pump = pump();
+        PipeBlockEntity pipe = (PipeBlockEntity) level.getBlockEntity(pipePos());
+        if (a == null || b == null || pump == null || pipe == null)
+        {
+            check("console commit transport setup", false);
+            return;
+        }
+        a.getContainer().clear();
+        b.getContainer().clear();
+        pump.getTank().clear();
+        pipe.getBuffer().clear();
+        a.getContainer().insert("water", 150.0);
+        pump.setSpeedRpm(60);
+        tickNetwork(40);
+        double massA = a.getContainer().getMass("water");
+        double massB = b.getContainer().getMass("water");
+        double total = massA + massB + pump.getTank().getMass("water")
+                + pipe.getBuffer().getMass("water");
+        check(String.format("console commit true transports container->pump->container "
+                        + "(A %.2f g, B %.2f g)", massA, massB),
+                massA < 1.0e-6 && massB > 140.0);
+        check(String.format("console commit transport mass balance (%.6f g of 150 g)", total),
+                Math.abs(total - 150.0) < 1.0e-6);
+
+        // console commit OFF restores observation/legacy transport
+        consoleOutput.clear();
+        int commitOff = perform(console, "chemical flowsheet commit false");
+        run = FlowsheetScheduler.runAt(level, base).orElse(run);
+        check("console commit false disables the level-wide switch",
+                commitOff > 0 && !FlowsheetScheduler.levelCommitMode(level)
+                        && run != null && !run.commitMode());
+
+        // player path: a fake player looking down at the pump keeps working
+        FakePlayer fake = FakePlayerFactory.getMinecraft(level);
+        fake.moveTo(pumpPos().getX() + 0.5, pumpPos().getY() + 2.0, pumpPos().getZ() + 0.5, 0.0f, 90.0f);
+        fake.xRotO = 90.0f;
+        fake.yRotO = 0.0f;
+        CollectingSource playerOutput = new CollectingSource();
+        CommandSourceStack playerSource = new CommandSourceStack(
+                playerOutput,
+                fake.position(),
+                new Vec2(fake.getXRot(), fake.getYRot()),
+                level,
+                4,
+                fake.getName().getString(),
+                fake.getDisplayName(),
+                server,
+                fake);
+        int playerResult = perform(playerSource, "chemical flowsheet devices");
+        String playerText = playerOutput.text();
+        check("player command path still works (looked-at network reports its devices; result "
+                        + playerResult + ", output '" + firstLine(playerText) + "')",
+                playerResult > 0 && !playerText.isEmpty() && playerText.contains("pump@")
+                        && !playerText.toLowerCase().contains("player is required"));
+    }
+
+    private static int perform(CommandSourceStack source, String command)
+    {
+        return source.getServer().getCommands().performPrefixedCommand(source, command);
+    }
+
+    private static String firstLine(String text)
+    {
+        int newline = text.indexOf('\n');
+        return newline < 0 ? text : text.substring(0, newline);
+    }
+
+    /** Collects command feedback the way RCON/console sees it. */
+    private static final class CollectingSource implements CommandSource
+    {
+        private final List<String> messages = new ArrayList<>();
+
+        @Override
+        public void sendSystemMessage(Component message)
+        {
+            if (message != null) messages.add(message.getString());
+        }
+
+        @Override
+        public boolean acceptsSuccess()
+        {
+            return true;
+        }
+
+        @Override
+        public boolean acceptsFailure()
+        {
+            return true;
+        }
+
+        @Override
+        public boolean shouldInformAdmins()
+        {
+            return false;
+        }
+
+        void clear()
+        {
+            messages.clear();
+        }
+
+        String text()
+        {
+            return String.join("\n", messages);
+        }
     }
 }

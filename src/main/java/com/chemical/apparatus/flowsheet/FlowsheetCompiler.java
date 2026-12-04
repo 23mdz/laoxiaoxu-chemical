@@ -236,6 +236,9 @@ public final class FlowsheetCompiler
             return new CompileResult(null, List.of(), diagnostics, stats(nodes, edges.size()));
         }
 
+        // one shared target context per compiled plant: the reactors report the
+        // reaction they run and the separation units read the product from it
+        MetricSpec.Context targets = new MetricSpec.Context();
         PortGraphBuilder builder = new PortGraphBuilder();
         List<WorldFlowDevice> devices = new ArrayList<>(builds.size());
         for (DeviceBuild build : builds.values())
@@ -245,7 +248,7 @@ public final class FlowsheetCompiler
                 ports.add(new PortSpec(port, PortType.LIQUID, PortDirection.IN, PORT_CAPACITY, false));
             for (String port : build.out.keySet())
                 ports.add(new PortSpec(port, PortType.LIQUID, PortDirection.OUT, PORT_CAPACITY, false));
-            WorldFlowDevice device = createDevice(level, build, ports, holdups, diagnostics);
+            WorldFlowDevice device = createDevice(level, build, ports, holdups, diagnostics, targets);
             if (device == null) continue;
             devices.add(device);
             builder.addDevice(device);
@@ -270,7 +273,8 @@ public final class FlowsheetCompiler
                                                 DeviceBuild build,
                                                 List<PortSpec> ports,
                                                 Map<String, ArrayInventory> holdups,
-                                                List<Diagnostic> diagnostics)
+                                                List<Diagnostic> diagnostics,
+                                                MetricSpec.Context targets)
     {
         BlockEntity blockEntity = level.getBlockEntity(build.pos);
         String id = deviceId(build.kind, build.pos);
@@ -289,7 +293,7 @@ public final class FlowsheetCompiler
                         // whose core unit operation replaces the generic storage
                         // behaviour
                         container = process.getContainer();
-                        processUnit = ProcessUnits.create(process);
+                        processUnit = ProcessUnits.create(process, targets);
                     }
                     else if (blockEntity instanceof VesselBlockEntity vessel)
                     {

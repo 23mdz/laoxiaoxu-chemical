@@ -142,8 +142,13 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         y += 12;
         for (Map.Entry<String, String> entry : be.metrics().entrySet())
         {
-            graphics.drawString(font, entry.getKey() + ": " + entry.getValue(),
-                    metricsX, y, 0xC8C8D8, false);
+            // target rows are localized from the metric id values, everything
+            // else is shown by its key/value pair
+            Component row = Component.empty()
+                    .append(ProcessMenu.metricTitle(entry.getKey()))
+                    .append(Component.literal(": "))
+                    .append(ProcessMenu.metricValue(entry.getKey(), entry.getValue()));
+            graphics.drawString(font, row, metricsX, y, 0xC8C8D8, false);
             y += 10;
             if (y > topPos + imageHeight - 38) break;
         }

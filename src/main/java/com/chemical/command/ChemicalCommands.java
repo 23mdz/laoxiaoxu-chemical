@@ -8,9 +8,12 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+
+import java.util.List;
 
 /**
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
@@ -374,146 +377,227 @@ public final class ChemicalCommands
     /**
      * {@code /chemical flowsheet [info|devices|edges|report|diagnostics]}:
      * player-visible topology, devices, edges, the last SolveReport and every
-     * diagnostic of the network the player looks at. Without a network under
-     * the crosshair the command lists all compiled networks of the level.
+     * diagnostic. A player sees the network under the crosshair (or a summary of
+     * all compiled networks); a player-less source (console, RCON, command
+     * block) reports every loaded network of its level.
      */
     private static int flowsheet(CommandSourceStack source, FlowView view)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException
     {
-        ServerPlayer player = source.getPlayerOrException();
-        var run = lookedAtFlowsheet(player);
-        if (run == null)
+        ServerPlayer player = source.getPlayer();
+        ServerLevel level = source.getLevel();
+        com.chemical.apparatus.flowsheet.FlowsheetRun focused = player == null ? null : lookedAtFlowsheet(player);
+        if (focused != null)
         {
-            var runs = com.chemical.apparatus.flowsheet.FlowsheetScheduler.runs(player.level());
-            if (runs.isEmpty())
-            {
-                source.sendFailure(Component.literal(
-                        "look at a vessel / pump / pipe in an apparatus network (no flowsheet compiled yet)"));
-                return 0;
-            }
-            source.sendSuccess(() -> Component.literal(
-                    "compiled flowsheets: " + runs.size() + " (look at a device for details)"), false);
-            for (var candidate : runs)
-                for (String line : candidate.describeTopology())
-                    source.sendSuccess(() -> Component.literal("  " + line), false);
+            for (String line : focused.describeTopology()) sendFlowsheetLine(source, line);
+            sendFlowsheetView(source, level, focused, view, "");
             return 1;
         }
 
-        for (String line : run.describeTopology())
-            source.sendSuccess(() -> Component.literal(line), false);
+        List<com.chemical.apparatus.flowsheet.FlowsheetRun> runs =
+                com.chemical.apparatus.flowsheet.FlowsheetScheduler.ensureRuns(level);
+        if (runs.isEmpty())
+        {
+            source.sendFailure(Component.literal(player == null
+                    ? "no loaded apparatus network with a flowsheet on "
+                    + level.dimension().location() + " (place a vessel / pump / pipe first)"
+                    : "look at a vessel / pump / pipe in an apparatus network (no flowsheet compiled yet)"));
+            return 0;
+        }
+        if (player == null)
+        {
+            source.sendSuccess(() -> Component.literal("flowsheet networks: " + runs.size()
+                    + " (console/RCON: all loaded networks on " + level.dimension().location() + ")"), false);
+            for (com.chemical.apparatus.flowsheet.FlowsheetRun run : runs)
+            {
+                source.sendSuccess(() -> Component.literal("network " + run.anchor() + ":"), false);
+                for (String line : run.describeTopology()) sendFlowsheetLine(source, "  " + line);
+                sendFlowsheetView(source, level, run, view, "  ");
+            }
+            return 1;
+        }
+        // unchanged player fallback: summary only until a device is looked at
+        source.sendSuccess(() -> Component.literal(
+                "compiled flowsheets: " + runs.size() + " (look at a device for details)"), false);
+        for (com.chemical.apparatus.flowsheet.FlowsheetRun run : runs)
+            for (String line : run.describeTopology()) sendFlowsheetLine(source, "  " + line);
+        return 1;
+    }
+
+    private static void sendFlowsheetLine(CommandSourceStack source, String line)
+    {
+        source.sendSuccess(() -> Component.literal(line), false);
+    }
+
+    /** Sends the requested part of one network's report (optionally indented). */
+    private static void sendFlowsheetView(CommandSourceStack source,
+                                          ServerLevel level,
+                                          com.chemical.apparatus.flowsheet.FlowsheetRun run,
+                                          FlowView view,
+                                          String prefix)
+    {
         switch (view)
         {
             case OVERVIEW ->
             {
-                for (String line : run.describeDevices())
-                    source.sendSuccess(() -> Component.literal(line), false);
-                var table = com.chemical.apparatus.flowsheet.FlowsheetScheduler.streamTable(player.level(), run);
-                for (String line : run.describeEdges(table))
-                    source.sendSuccess(() -> Component.literal(line), false);
-                for (String line : run.describeReport())
-                    source.sendSuccess(() -> Component.literal(line), false);
+                for (String line : run.describeDevices()) sendFlowsheetLine(source, prefix + line);
+                var table = com.chemical.apparatus.flowsheet.FlowsheetScheduler.streamTable(level, run);
+                for (String line : run.describeEdges(table)) sendFlowsheetLine(source, prefix + line);
+                for (String line : run.describeReport()) sendFlowsheetLine(source, prefix + line);
             }
             case DEVICES ->
             {
-                for (String line : run.describeDevices())
-                    source.sendSuccess(() -> Component.literal(line), false);
+                for (String line : run.describeDevices()) sendFlowsheetLine(source, prefix + line);
             }
             case EDGES ->
             {
-                var table = com.chemical.apparatus.flowsheet.FlowsheetScheduler.streamTable(player.level(), run);
-                for (String line : run.describeEdges(table))
-                    source.sendSuccess(() -> Component.literal(line), false);
+                var table = com.chemical.apparatus.flowsheet.FlowsheetScheduler.streamTable(level, run);
+                for (String line : run.describeEdges(table)) sendFlowsheetLine(source, prefix + line);
             }
             case REPORT ->
             {
-                for (String line : run.describeReport())
-                    source.sendSuccess(() -> Component.literal(line), false);
+                for (String line : run.describeReport()) sendFlowsheetLine(source, prefix + line);
             }
             case DIAGNOSTICS ->
             {
-                for (String line : run.describeDiagnostics())
-                    source.sendSuccess(() -> Component.literal(line), false);
+                for (String line : run.describeDiagnostics()) sendFlowsheetLine(source, prefix + line);
             }
         }
-        return 1;
     }
 
     /** {@code /chemical flowsheet compile}: forces a topology recompile. */
     private static int flowsheetCompile(CommandSourceStack source)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException
     {
-        ServerPlayer player = source.getPlayerOrException();
-        HitResult hit = player.pick(8.0, 0.0f, false);
-        if (!(hit instanceof BlockHitResult bhr))
+        ServerPlayer player = source.getPlayer();
+        ServerLevel level = source.getLevel();
+        if (player != null)
         {
-            source.sendFailure(Component.literal("look at a vessel / pump / pipe"));
-            return 0;
+            HitResult hit = player.pick(8.0, 0.0f, false);
+            if (!(hit instanceof BlockHitResult bhr))
+            {
+                source.sendFailure(Component.literal("look at a vessel / pump / pipe"));
+                return 0;
+            }
+            if (!com.chemical.apparatus.flowsheet.FlowsheetScheduler.forceRecompile(
+                    level, bhr.getBlockPos()))
+            {
+                source.sendFailure(Component.literal("no apparatus network at " + bhr.getBlockPos().toShortString()));
+                return 0;
+            }
+            var run = com.chemical.apparatus.flowsheet.FlowsheetScheduler
+                    .runAt(level, bhr.getBlockPos()).orElse(null);
+            if (run == null)
+            {
+                source.sendFailure(Component.literal("flowsheet could not be compiled"));
+                return 0;
+            }
+            sendFlowsheetLine(source, "recompiled " + run.anchor() + ": " + run.stats().nodes()
+                    + " devices, " + run.stats().edges() + " edges, "
+                    + run.compileDiagnostics().size() + " diagnostic(s)");
+            return 1;
         }
-        if (!com.chemical.apparatus.flowsheet.FlowsheetScheduler.forceRecompile(
-                player.level(), bhr.getBlockPos()))
+
+        int count = com.chemical.apparatus.flowsheet.FlowsheetScheduler.recompileAll(level);
+        if (count == 0)
         {
-            source.sendFailure(Component.literal("no apparatus network at " + bhr.getBlockPos().toShortString()));
-            return 0;
-        }
-        var run = com.chemical.apparatus.flowsheet.FlowsheetScheduler
-                .runAt(player.level(), bhr.getBlockPos()).orElse(null);
-        if (run == null)
-        {
-            source.sendFailure(Component.literal("flowsheet could not be compiled"));
+            source.sendFailure(Component.literal("no loaded apparatus network with a flowsheet on "
+                    + level.dimension().location()));
             return 0;
         }
         source.sendSuccess(() -> Component.literal(
-                "recompiled " + run.anchor() + ": " + run.stats().nodes() + " devices, "
-                        + run.stats().edges() + " edges, " + run.compileDiagnostics().size() + " diagnostic(s)"),
-                false);
+                "recompiled " + count + " flowsheet network(s) on " + level.dimension().location()), false);
+        for (var run : com.chemical.apparatus.flowsheet.FlowsheetScheduler.ensureRuns(level))
+        {
+            sendFlowsheetLine(source, "  " + run.anchor() + ": " + run.status()
+                    + ", " + run.stats().nodes() + " devices, " + run.stats().edges()
+                    + " edges, " + run.compileDiagnostics().size() + " diagnostic(s)");
+        }
         return 1;
     }
 
     /** {@code /chemical flowsheet commit <true|false>}: hand transport to the flowsheet. */
     private static int flowsheetCommit(CommandSourceStack source, boolean enabled)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException
     {
-        ServerPlayer player = source.getPlayerOrException();
-        HitResult hit = player.pick(8.0, 0.0f, false);
-        if (!(hit instanceof BlockHitResult bhr))
+        ServerPlayer player = source.getPlayer();
+        ServerLevel level = source.getLevel();
+        if (player != null)
         {
-            source.sendFailure(Component.literal("look at a vessel / pump / pipe"));
-            return 0;
+            HitResult hit = player.pick(8.0, 0.0f, false);
+            if (!(hit instanceof BlockHitResult bhr))
+            {
+                source.sendFailure(Component.literal("look at a vessel / pump / pipe"));
+                return 0;
+            }
+            if (!com.chemical.apparatus.flowsheet.FlowsheetScheduler.setCommitMode(
+                    level, bhr.getBlockPos(), enabled))
+            {
+                source.sendFailure(Component.literal("no apparatus network at " + bhr.getBlockPos().toShortString()));
+                return 0;
+            }
+            source.sendSuccess(() -> Component.literal("flowsheet commit mode "
+                    + (enabled ? "ON: device models move material, legacy flow pass suspended"
+                    : "OFF: observation only, legacy flow pass restored")), false);
+            return 1;
         }
-        if (!com.chemical.apparatus.flowsheet.FlowsheetScheduler.setCommitMode(
-                player.level(), bhr.getBlockPos(), enabled))
+
+        int count = com.chemical.apparatus.flowsheet.FlowsheetScheduler.setLevelCommitMode(level, enabled);
+        if (count == 0)
         {
-            source.sendFailure(Component.literal("no apparatus network at " + bhr.getBlockPos().toShortString()));
+            source.sendFailure(Component.literal("no loaded apparatus network with a flowsheet on "
+                    + level.dimension().location()));
             return 0;
         }
         source.sendSuccess(() -> Component.literal("flowsheet commit mode "
-                + (enabled ? "ON: device models move material, legacy flow pass suspended"
-                : "OFF: observation only, legacy flow pass restored")), false);
+                + (enabled ? "ON" : "OFF") + " for " + count + " network(s) on "
+                + level.dimension().location() + " (level-wide switch)"), false);
         return 1;
     }
 
     /**
      * {@code /chemical stream}: stream-table summary (edge, components, mol/s,
-     * g/s, T/P and the scheduled design flow) of the looked-at network.
+     * g/s, T/P and the scheduled design flow). A player reports the looked-at
+     * network; a player-less source reports every loaded network of its level.
      */
     private static int streamSummary(CommandSourceStack source)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException
     {
-        ServerPlayer player = source.getPlayerOrException();
-        var run = lookedAtFlowsheet(player);
-        if (run == null)
+        ServerPlayer player = source.getPlayer();
+        ServerLevel level = source.getLevel();
+        List<com.chemical.apparatus.flowsheet.FlowsheetRun> runs;
+        if (player != null)
         {
-            source.sendFailure(Component.literal("look at a vessel / pump / pipe in an apparatus network"));
-            return 0;
+            var focused = lookedAtFlowsheet(player);
+            if (focused == null)
+            {
+                source.sendFailure(Component.literal("look at a vessel / pump / pipe in an apparatus network"));
+                return 0;
+            }
+            runs = List.of(focused);
         }
-        var table = com.chemical.apparatus.flowsheet.FlowsheetScheduler.streamTable(player.level(), run);
-        source.sendSuccess(() -> Component.literal(
-                "streams of " + run.anchor() + ": " + table.size() + " edge(s), status=" + run.status()
-                        + ", step " + String.format("%.1f", run.simulatedSeconds()) + " s"), false);
+        else
+        {
+            runs = com.chemical.apparatus.flowsheet.FlowsheetScheduler.ensureRuns(level);
+            if (runs.isEmpty())
+            {
+                source.sendFailure(Component.literal("no loaded apparatus network with a flowsheet on "
+                        + level.dimension().location()));
+                return 0;
+            }
+        }
+        for (com.chemical.apparatus.flowsheet.FlowsheetRun run : runs) sendStreamSummary(source, level, run);
+        return 1;
+    }
+
+    /** Sends the stream table of one compiled network. */
+    private static void sendStreamSummary(CommandSourceStack source,
+                                          ServerLevel level,
+                                          com.chemical.apparatus.flowsheet.FlowsheetRun run)
+    {
+        var table = com.chemical.apparatus.flowsheet.FlowsheetScheduler.streamTable(level, run);
+        sendFlowsheetLine(source, "streams of " + run.anchor() + ": " + table.size() + " edge(s), status="
+                + run.status() + ", step " + String.format("%.1f", run.simulatedSeconds()) + " s");
         if (table.isEmpty())
         {
-            source.sendSuccess(() -> Component.literal("  (no solve yet - the network may be idle or paused)"), false);
-            return 1;
+            sendFlowsheetLine(source, "  (no solve yet - the network may be idle or paused)");
+            return;
         }
         for (String edgeId : table.names())
         {
@@ -527,13 +611,12 @@ public final class ChemicalCommands
                     gramsPerSecond += stream.molarFlow(species) * substance.get().molarMass();
             }
             final double flow = gramsPerSecond;
-            source.sendSuccess(() -> Component.literal(String.format(
+            sendFlowsheetLine(source, String.format(
                     "  %s: %.4f mol/s, %.3f g/s, %.1f K, %.0f Pa, %d component(s), design %.1f mL/s",
                     edgeId, stream.totalMolarFlow(), flow, stream.temperatureK(), stream.pressurePa(),
                     stream.componentCount(),
-                    run.designFlows().getOrDefault(edgeId, 0.0))), false);
+                    run.designFlows().getOrDefault(edgeId, 0.0)));
         }
-        return 1;
     }
 
     /** The compiled flowsheet run of the network under the player's crosshair. */

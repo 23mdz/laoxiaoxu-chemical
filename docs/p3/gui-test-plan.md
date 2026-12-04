@@ -1,7 +1,10 @@
 # P3.3 GUI 与专用服务器测试计划及记录
 
 > **P3.4-C 补充（2026-12-05）**：第一条乙酸乙酯产线（8 个方块、6 种连续设备）的真实 GUI 验收记录见 **§13**；
-> **P3.4-E 补充（2026-12-05）**：ProcessScreen metrics/diagnostics 同步、参数值标签与泵 1 RPM 滑条的修复复测见 **§14**。
+> **P3.4-E 补充（2026-12-05）**：ProcessScreen metrics/diagnostics 同步、参数值标签与泵 1 RPM 滑条的修复复测见 **§14**；
+> **P3.4-H 补充（2026-12-05）**：无客户端的专用服务器产线端到端验收（含未验证项）见 **§15**；
+> **P3.4-J 补充（2026-12-05）**：task-35 让 flowsheet/stream/commit 支持控制台/RCON 后的 dedicated-server
+> 产线 commit 复测（8 设备/8 边/CONVERGED、150 s 输运、守恒、重启恢复）见 **§16**。
 > §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
 > 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
 >
@@ -48,6 +51,8 @@
 | `run-line-gui-test.ps1` | P3.4-C 产线真实 GUI 验收主脚本（§13）：进入世界→逐设备 GUI 改参数→flowsheet/commit→观察输运→改参数观察→保存退出重进；输出 `evidence/line/` |
 | `run-line-conversion-check.ps1` | 补充测量脚本（§13.5）：同一产线复位后 10/25/40 s 成对采样进料罐与 CSTR 组成，算单程转化率 |
 | `run-line-panel-reverify.ps1` | P3.4-E 复测脚本（§14）：用 ch-test 已部署的修复 jar 进入 `p3-gui-line`，截图 CSTR/闪蒸/HX 面板与泵 20 RPM 仪表盘，触发并恢复闪蒸 `FLASH_SINGLE_PHASE` 诊断，保存重进后再截面板；输出 `evidence/line/reverify/` |
+| `run-server-line-test.ps1` | P3.4-H 专用服务器验收（§15）：独立世界 `p3_gui_line_server` 启动 dedicated server，RCON 读取 8 设备装料/参数、无客户端 120 s、保存重启恢复、2 次 SLP；另跑 `CHEMICAL_SELFTEST=1` 自动化自检线；输出 `evidence/server/line/` |
+| `run-server-line-test-console.ps1` | P3.4-J 控制台 commit 复测（§16）：独立世界 `p3_gui_line2_server`，RCON 执行 flowsheet/stream/commit true，150 s 采样 8 容器、非催化守恒、重启恢复、SLP 2 次；输出 `evidence/server/line2/` |
 | `scenario/read_line_save.py` | 直接读 Anvil region 文件，把产线 8 个 block entity 的容器/参数/泵速存成 `world-state.json`（不经截图） |
 | `scenario/measure.py` | 由 `world-state.json` + `data get`/`chemical stream` 截图转录值生成 `measurements.json`（单程转化率、闪蒸 β、纯度） |
 | `scenario/line_charge.py` | 产线装料计算（与 `ProductionLineSelfTest` 同基准：8000 mL 新鲜液 + 3000 mL 80 ℃ 平衡液） |
@@ -545,3 +550,312 @@ tools/gui_test/evidence/line/reverify/
 - **保存重进通过**：重进后 CSTR 面板仍有完整 metrics/标签，泵 20 RPM 两处显示一致。
 - **证据**：`evidence/line/reverify/` 27 张截图 + 日志 + `run.json`（jar B=1 387 068、SHA-256 `F07E…61A7`）；
   无残留 java；`options.txt`/`servers.dat` 已还原；未改 Java/数据/资源。
+
+## 15 P3.4-H 专用服务器产线端到端验收（无客户端，2026-12-05）
+
+> **P3.4-J 更新（task-35）**：`/chemical flowsheet`、`/chemical stream`、`/chemical flowsheet commit <bool>`
+> 现已支持控制台/RCON（无玩家命令源）；**§16** 已用同一 dedicated-server 产线复测并实测通过
+> 8 设备/8 边/CONVERGED、commit true 与 150 s 输运/产品增重。本节 §15.4/§15.8 的“控制台无法执行”与
+> “commit 输运未验证”是 task-35 之前的历史限制，保留供对照，以 §16 为准。
+
+本节是 P3.4 产线的**专用服务器（gradlew runServer）端到端验收**，全程没有图形客户端。
+结论：**已实测通过的部分**为产线在 dedicated server 世界中的加载/装料/参数、120 s 无客户端运行、保存 + 重启恢复、
+两次 SLP 模拟客户端；**未验证**的是 `/chemical flowsheet`（CONVERGED/8 边）与 commit 输运/产品罐增重——这两项是
+**玩家命令源 + 准星**依赖的，专用服务器控制台没有玩家（本次实测到“A player is required to run this command here”），
+而任务要求不使用客户端，因此不能伪造。为覆盖产线物理/守恒，另跑了同一 dedicated server 上的**自动化自检线**
+（`ProductionLineSelfTest`，仅自动化，非 datapack 世界），其结果单独列出。
+
+### 15.1 结果速览
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| dedicated server 启动 + Chemical 加载 | **PASS** | `console.leg-a.log` |
+| 场景数据包 `file/p3_gui_test` | **PASS**（4 个 datapack，含本场景） | `rcon-transcript.txt` |
+| P3.4 产线 8 个 block entity 加载 | **PASS（8/8）** | `results.json` / `transcript` |
+| 原料罐装料（8000 mL 新鲜液） | **PASS**：8038.18 g（乙醇 1563.313 g、乙酸 6113.107 g、硫酸 361.760 g） | `data get` |
+| CSTR 装料 / 温度 | **PASS**：3012.993 g，80.00 ℃，酯 1036.338 g，水 211.949 g | `data get` |
+| 闪蒸/HX/加热器/泵参数 | **PASS**：闪蒸 20 ℃ / 5.7 kPa；HX UA 150 W/K、5 ℃ / 1.0 L/s；加热器 5000 W；泵 20/60 RPM | `data get settings` |
+| 产品罐初始 | **PASS**：0.000 g | `data get` |
+| 无客户端运行 120 s（固定步长） | **INFO**：游戏时间前进 ~2422 tick，线世界内容漂移 **0.000000 g**（observe 模式，commit 未开启；见 §15.4） | `results.json` timeline |
+| 保存 + 完整重启恢复 | **PASS**：原料 8038.180→8038.180 g、CSTR 3012.993→3012.993 g、产品 0→0 g、T 80.00→80.00 ℃、闪蒸压力/泵速恢复 | `console.restart.log` |
+| 2 次 SLP 模拟客户端（1.20.1） | **PASS**：2/2 握手，0/8 online，MOTD 正确 | `slp-pings.json` |
+| 控制台 `/chemical flowsheet`（8 设备/CONVERGED） | **未验证**：控制台被拒绝（`A player is required ...`），无客户端无法读取 flowsheet 状态 | `rcon-transcript.txt` |
+| 控制台 `/chemical flowsheet commit true` + 输运/产品增重 | **未验证**：同样需要玩家准星；120 s 内 product=0 g（observe 不写世界） | `rcon-transcript.txt` |
+| 自动化自检线（dedicated server，仅自动化） | **PASS（产线段 0 失败）**：Xsp=0.7069、Xov=0.4076、product=266.0 g、P=92.76 wt%、非催化 C/H/O/S + 质量守恒 12 条 PASS、save/reload 3 条 PASS | `selftest-console.log` |
+
+运行参数：level `p3_gui_line_server`，游戏端口 25566、RCON 25576，脚本
+`tools/gui_test/run-server-line-test.ps1`（37 项检查：34 PASS / 2 INFO / 1 UNVERIFIED / **0 FAIL**，退出码 0）。
+服务端是当前 checkout 的 Forge dev 构建（`gradle.properties` `mod_version=1.35.0`，Forge 47.4.28）；客户端证据
+§13/§14 用的是部署到 `ch-test` 的 `chemical-1.34.0.jar`，两者是不同构建产物，这一点在比较读数时需注意。
+
+### 15.2 方法：Leg A（datapack 产线，RCON）
+
+`prepare-server.ps1 -Fresh -LevelName p3_gui_line_server -Port 25566 -RconPort 25576` 生成隔离世界并安装
+`scenario/datapack`；`start-server.ps1` 启动 `gradlew runServer` 并等待 `Done (` + RCON。世界加载函数
+`p3_gui_test:load` 在数据包中调用 `build_line`，八个方块由场景函数放置、`reset_line` 用 `data merge` 写入装料/参数
+（不重建 BE）。随后 RCON 依次读取：
+
+- 8 个 block entity 的完整 NBT/`container`/`settings`/`speed_rpm`；
+- `time query gametime`（证明 120 s 窗口内服务器在推进）；
+- `/chemical flowsheet`、`/chemical flowsheet commit true`、`/chemical stream`（预期玩家源拒绝，原样记录）；
+- `save-all flush` → `stop` → 重启 → 再读一遍 8 个 BE；
+- `ping-server.ps1 -Count 2`（协议 763，1.20.1，两次 SLP）。
+
+脚本用 `Wait-GradleQuiet` 在其它代理的 `gradlew compileJava/test` 结束后才开始 `runServer`，**不 kill 其它 java**；
+结束时通过 RCON `stop` 关闭自己启动的服务器，若仍有端口监听只停止本测试端口（25566）的属主进程。
+
+### 15.3 产线设备与装料读数（Leg A）
+
+| 设备 | 位置 | block entity | 读数 |
+| --- | --- | --- | --- |
+| 原料罐 | 8 201 -2 | `chemical:continuous_process` | 8038.18 g：乙醇 1563.313 g、乙酸 6113.107 g、硫酸 361.760 g，20 ℃ |
+| 进料泵 | 8 201 -3 | `chemical:pump` | `speed_rpm=20`，EXTRACT |
+| 加热器 | 9 201 -3 | `chemical:continuous_process` | `heat_duty_w=5000` |
+| CSTR | 9 202 -3 | `chemical:continuous_process` | 3012.993 g，80.00 ℃：乙醇 44.093、乙酸 1585.018、乙酸乙酯 1036.338、水 211.949、硫酸 135.595 g |
+| 闪蒸 | 9 202 -2 | `chemical:continuous_process` | target 20 ℃、`pressure_pa=5700`、容器空 |
+| 回收泵 | 8 202 -2 | `chemical:pump` | `speed_rpm=60`，EXTRACT |
+| HX | 9 203 -2 | `chemical:continuous_process` | UA 150 W/K、coolant 5 ℃、1.0 L/s、容器空 |
+| 产品罐 | 10 203 -2 | `chemical:continuous_process` | 空（0.000 g） |
+
+八项与 `scenario/datapack` 的 `reset_line.mcfunction` 一致；同一装料基准也用于客户端 §13。
+
+### 15.4 120 s 无客户端运行（observe 模式）
+
+| t (s) | 原料罐 g | CSTR g | CSTR ℃ | 闪蒸 g | HX g | 产品罐 g |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 8038.18 | 3012.99 | 80.00 | 0.00 | 0.00 | 0.00 |
+| 30 | 8038.18 | 3012.99 | 80.00 | 0.00 | 0.00 | 0.00 |
+| 60 | 8038.18 | 3012.99 | 80.00 | 0.00 | 0.00 | 0.00 |
+| 90 | 8038.18 | 3012.99 | 80.00 | 0.00 | 0.00 | 0.00 |
+| 120 | 8038.18 | 3012.99 | 80.00 | 0.00 | 0.00 | 0.00 |
+
+`time query gametime` 从 28 → 2429（约 120 s 的服务器 tick），说明服务器确实在运行；但**世界内容没有变化**，
+因为 `FlowsheetScheduler` 默认 OBSERVE 模式只求解不写回，而 commit 模式只能通过 `/chemical flowsheet commit true`
+（玩家命令源）开启。控制台执行该命令的原文响应为：
+
+```
+A player is required to run this command here
+```
+
+因此：**datapack 产线的 CONVERGED/8 边/commit 输运/产品罐增重在本次无客户端专用服务器验收中未验证**；
+网络拓扑的编译/求解在客户端 §13 已验证（同一 datapack、同一装料），不能把客户端结果直接当作本节的
+dedicated-server 结果。120 s 内非催化质量守恒 = 0 drift 只说明“未发生输运”，不是产线物理的通过。
+
+### 15.5 保存 + 重启恢复（Leg A）
+
+`save-all flush` 后 RCON `stop`，等待进程退出；再次 `start-server.ps1`，重新读取同一批 8 个 BE：
+
+- 原料罐 8038.180 → 8038.180 g；
+- CSTR 3012.993 → 3012.993 g，80.00 → 80.00 ℃；
+- 产品罐 0.000 → 0.000 g（未开启 commit，符合预期）；
+- 闪蒸 `pressure_pa=5700`、进料泵 `speed_rpm=20` 均恢复；
+- 重启后的服务器再次被清理关闭（RCON stop，port free）。
+
+这与 §13 客户端“保存重进后持留/产品恢复”是两条独立证据：本节的强项是**无客户端、进程级重启**。
+
+### 15.6 两次 SLP 模拟客户端
+
+`ping-server.ps1 -Port 25566 -Count 2 -IntervalSeconds 2` 连续两次 Server List Ping（protocol 763 = 1.20.1）：
+
+- 2/2 返回 `version=1.20.1`、`players 0/8`、MOTD `Chemical P3 GUI/server test rig`；
+- 说明 dedicated server 在无真实客户端时仍接受协议级连接并返回权威状态；
+- 这不是“两个真实玩家在线”的验收（§7 的双客户端限制仍有效），也没有玩家实体进入世界。
+
+### 15.7 Leg B：dedicated server 上的自动化自检线（仅自动化）
+
+为了在无客户端的情况下仍对 P3.4 线的物理/守恒做服务器侧验证，脚本第三次启动 dedicated server，带
+`CHEMICAL_SELFTEST=1`（`gradlew runServer`），mod 的 `ProductionLineSelfTest` 在 `ServerStartedEvent` 中构建并
+驱动产线 200 个固定步长（100 s）后 `server.halt`。这是**自动化自检线**，不是 datapack 世界，也不是 RCON：
+
+| 自检项 | 结果 |
+| --- | --- |
+| 自检服务器进程正常结束、无 class-loading 错误 | PASS |
+| `=== production line tests done, 0 failure(s) ===` | PASS |
+| 主线指标 | `Xsp=0.7069 Xov=0.4076 Y=8.03 mol% S=1.0003 P=92.76 wt% product=266.0 g flash1P=5.75 kPa beta1=0.060 flash2P=7.18 kPa beta2=0.495 T=80.00 C` |
+| 非催化 C/H/O/S 守恒 | **PASS**（main/control/duplicate/equimolar 等，12 条 PASS 行） |
+| 非催化质量守恒 | **PASS**：主线 `10553.8 g → 10553.8 g, delta -0.012 g`；control delta +0.031 g；duplicate -0.012 g |
+| 保存/重载 | **PASS**：CSTR holdup 469.46/469.46 g、3005.13/3005.13 g；产品 246.77/246.77 g |
+| 产线段 `[FAIL]` | **0** |
+| 全日志其它 `[FAIL]` | 4 条，均为 `FlowsheetSelfTest` 的“卸载区块暂停网络”用例（`unloaded chunk pauses…` 等）；原因是场景数据包 `forceload -32..32` 强制加载了测试区块，测试无法卸载。与产线段无关，作为 INFO 记录，不掩盖 |
+
+注意：当前代码的 `ProductionLineSelfTest` 是**两段闪蒸**（`flash1P/beta1`、`flash2P/beta2`，纯度 92.76 wt%），
+比 datapack 的“一塔闪蒸 + HX”场景多一个平衡级；因此 product=266.0 g、P=92.76 wt% 只作为“服务器侧自动化产线”
+读数，不与 §13 的一塔产品罐读数逐位对比。
+
+### 15.8 未验证项与限制（不伪造）
+
+1. **datapack 产线的 `/chemical flowsheet`（8 设备/8 边/CONVERGED）无法在无客户端专用服务器上读取**：
+   `flowsheet`/`stream`/`commit` 全部要求玩家命令源（实测原文 `A player is required to run this command here`）。
+   客户端 §13 已在同一 datapack 上验证 `devices=8 (6 vessel, 2 pump) edges=8 CONVERGED`，但那是客户端运行，
+   **不能替代**本节的 dedicated-server 结论。若必须让服务器验收 flowsheet/commit，需要接入一个真实/协议级
+   玩家会话（本任务明确“无客户端”，故未做）。
+2. **commit 输运与产品罐增重在 datapack 世界未观测**：120 s 内 world drift 0.000000 g、product 0.000 g；
+   原因是 commit 未开启（玩家依赖），不是产线物理失败。§13 客户端已观测 commit 输运/产品 2530 g，但属于客户端会话。
+3. **自动化自检线是两段闪蒸、程序化构建、非 RCON/非 datapack 世界**；它证明服务器侧质量/元素守恒与反应/闪蒸/
+   产品罐流程能跑通，但不等于 datapack 产线本身的服务器端到端通过。
+4. 服务端构建为当前 checkout 的 `1.35.0` dev 类（含其它代理未提交改动），客户端 §13/§14 是 `1.34.0` jar；
+   版本不同的读数不直接对比。
+5. 本机其它代理的 `gradlew compileJava/test` 与本次 `runServer` 共用 build 目录：脚本用 `Wait-GradleQuiet`
+   等 30 s 空窗才开始，仍发生过一次 `clean` 导致的 class-loading 失败（已重跑并保留最终成功证据）；本次未 kill
+   其它 java，结束时自己的服务器端口已释放、无 java 窗口残留。
+6. 双真实客户端、`protective_coating` 配方、TP 跨维度等未验证（同 §7/§13.7）。
+
+### 15.9 证据索引
+
+```
+tools/gui_test/evidence/server/line/
+  results.json                 37 项检查（34 PASS / 2 INFO / 1 UNVERIFIED / 0 FAIL）、设备表、
+                               timeline、before/after restart、selftest 摘要、unverified 列表
+  rcon-transcript.txt          全部 RCON 命令/响应（含三次 player-source 拒绝原文、data get、gametime、save/stop）
+  console.leg-a.log            第一次服务器启动（datapack 世界加载、Done、RCON）
+  console.restart.log          保存后重启启动日志
+  selftest-console.log         CHEMICAL_SELFTEST=1 自动化自检线完整控制台（[LINE]/[PASS]/[FAIL]）
+  slp-pings.json               两次 1.20.1 SLP 模拟客户端
+  server.properties.used       测试用 server.properties（level p3_gui_line_server、端口 25566/25576）
+  console.err.log              stderr（空）
+```
+
+复现：`powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-server-line-test.ps1`
+（可加 `-SkipSelfTest` 只跑 RCON 段；脚本只停止自己启动的服务器进程/测试端口，结束时恢复
+`run/server.properties`、`ops.json`、`whitelist.json` 的 `*.p3-gui-test.bak` 备份）。
+
+### 15.10 结论
+
+- **dedicated server 产线加载/装料/参数/120 s 运行/进程级重启恢复/2 次 SLP：实测通过**（8/8 BE，装料与
+  datapack 逐位一致，重启读数不变）。
+- **datapack 产线的 flowsheet（CONVERGED/8 边）与 commit 输运/产品增重：未验证**——控制台无玩家，命令被
+  `A player is required ...` 拒绝；任务禁止客户端，因此没有把这些项写成通过。
+- **服务器侧自动化产线**（两段闪蒸自检线，仅自动化）：产线段 0 失败；非催化 C/H/O/S 与质量守恒 12 条 PASS，
+  产品 266.0 g、纯度 92.76 wt%、Xsp 0.7069/Xov 0.4076，保存/重载 PASS。
+- **清理**：本次测试启动的服务器均通过 RCON stop 退出，测试端口 25566 已释放，无 Minecraft 客户端/java 窗口；
+  未 kill 其它 java；`run/server.properties` 等已从备份还原。
+
+## 16 P3.4-J 专用服务器产线 commit 复测（控制台/RCON，无客户端，2026-12-05）
+
+task-35 已让 `/chemical flowsheet`、`/chemical stream`、`/chemical flowsheet commit <bool>` 支持无玩家命令源
+（控制台/RCON；level-wide）。本节重跑 §15 的 dedicated-server 产线验收，验证**控制台 commit 真正驱动输运**。
+结论：**控制台 flowsheet + commit + 150 s 输运 + 非催化质量守恒 + 重启恢复 + 2 次 SLP 全部实测通过**
+（32 项检查：28 PASS / 4 INFO / 0 FAIL，退出码 0）。
+
+### 16.1 环境与脚本
+
+| 项 | 值 |
+| --- | --- |
+| 脚本 | `tools/gui_test/run-server-line-test-console.ps1`（新；可复跑） |
+| 世界 | 独立 level `p3_gui_line2_server`（datapack `file/p3_gui_test`，首次启动由 `build_line` 搭建） |
+| 端口 | 游戏 25567、RCON 25577 |
+| 服务器 | `gradlew runServer`（当前 checkout dev build，Forge 47.4.28）；**无图形客户端** |
+| 运行窗口 | commit 后 **150 s**（固定步长调度器） |
+| 证据 | `tools/gui_test/evidence/server/line2/`：`results.json`、`rcon-transcript.txt`、`console.leg-a.log`、`console.restart.log`、`slp-pings.json`、`server.properties.used` |
+
+### 16.2 控制台/RCON 命令输出（原文摘录）
+
+```text
+> chemical flowsheet
+flowsheet networks: 1 (console/RCON: all loaded networks on minecraft:overworld)
+network network@9,202,-2:
+  flowsheet network@9,202,-2 status=CONVERGED mode=OBSERVE steps=4 sim=2.0s
+    devices=8 (6 vessel, 2 pump, 0 pipe, 0 jacket) edges=8 pump budget=266.7 mL/s
+    vessel@9,202,-2 ... [flash target=ethyl_acetate feed=1.065 mol/s vented=11.4 g]
+    vessel@9,202,-3 ... [cstr target=ethyl_acetate limiting=ethanol reactions=1 rates=5]
+    pump@8,201,-3 ... rpm=20 mode=EXTRACT   (……8 个设备、8 条边全部列出)
+    last solve: CONVERGED iterations=1 residual=0.00 time=1.210 ms
+
+> chemical stream
+streams of network@9,202,-2: 8 edge(s), status=CONVERGED, step 2.0 s
+  （8 条边逐条给出 mol/s、g/s、T、P、组分数与设计流量）
+
+> chemical flowsheet commit true
+flowsheet commit mode ON for 1 network(s) on minecraft:overworld (level-wide switch)
+
+> chemical flowsheet        （commit 后）
+  flowsheet network@9,202,-2 status=CONVERGED mode=COMMIT steps=4 sim=2.0s
+    devices=8 (6 vessel, 2 pump, 0 pipe, 0 jacket) edges=8 ...
+```
+
+**8 设备/8 边/CONVERGED 在 dedicated server 控制台成立**（设备类型与 §15 相同：2 罐、2 泵、加热器、CSTR、
+闪蒸、HX；8 条边）。启动时的 NONCAT 装料为 **10553.818 g**（催化剂 497.355 g），与 datapack `reset_line`
+逐位一致。
+
+### 16.3 150 s commit 运行（无客户端）
+
+commit 前先读取原始装料（avoid 首个 model→world 写回瞬态的干扰；`commit_sync` 也单独记录），
+随后每 30 s 用 `data get` 读取全部 8 个容器/泵罐：
+
+| t (s) | 原料罐 g | CSTR g | CSTR ℃ | 闪蒸 g | HX g | 产品罐 g | 非催化总量 g |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0（commit 前） | 8038.18 | 3012.99 | 80.00 | 0.00 | 0.00 | 0.00 | 10553.818 |
+| 30 | 7876.45 | 3009.92 | 80.00 | 0.00 | 0.00 | **163.53** | 10553.81 |
+| 60 | 7733.33 | 3004.27 | 80.00 | 0.00 | 0.00 | **311.05** | 10553.80 |
+| 90 | 7609.03 | 2997.82 | 80.00 | 0.00 | 0.00 | **440.55** | 10553.78 |
+| 120 | 7503.88 | 2991.46 | 80.00 | 0.00 | 0.00 | **550.78** | 10553.76 |
+| 150 | 7416.49 | 2985.63 | 80.00 | 0.00 | 0.00 | **642.72** | 10553.74 |
+
+- **产品罐增重 0 → 642.72 g**（单调增加）；原料罐 8038.18 → 7416.49 g；CSTR 3012.99 → 2985.63 g；
+  CSTR 温度全程 **80.00 ℃**（等温控制器保持目标）。
+- **非催化质量守恒**：10553.818 → 10553.740 g，**drift −0.0778 g**（−0.0007%，< 1 g 门槛）；
+  排除的 `sulfuric_acid` 497.36 → 491.11 g 是数据反应的**催化剂失活故意 sink**（与 §13/§15 一致）。
+- 产品罐组成：乙酸乙酯 **570.5908 g / 642.7197 g = 88.78 wt%**。
+- CSTR/进料可读转化指标（全混稳态近似，末期）：进料罐 `x(ethanol)=0.10092`、CSTR `x(ethanol)=0.031964` →
+  **单程转化率 Xsp≈0.6833**；以初始装料 34.8905 mol 乙醇、11.7619 mol 酯和全容器终态库存计，
+  **总转化率 Xov=0.5522**、**选择性 1.0001**。
+- 闪蒸/HX 的 world 容器保持 0 g：这两个 unit 在本配置下是流过式（holdup 0），物料由边流股经过；
+  产品罐增重 + 总守恒已证明路径成立，不需要给它们制造虚假 holdup。
+
+### 16.4 保存 + 重启恢复 / SLP
+
+- `save-all flush` → RCON `stop` → 完整重启 → 重新 `data get`：
+  **原料 7411.25→7411.25 g、CSTR 2985.27→2985.27 g、产品 648.24→648.24 g、CSTR 80.00→80.00 ℃**；
+  8 个容器逐个比较误差 0（< 0.5 g 门槛）。
+- 重启后 `/chemical flowsheet` 仍为 **CONVERGED、devices=8、edges=8**；commit 模式是内存开关，重启后回到
+  `mode=OBSERVE`（预期行为，已在结果中记为 INFO，不算失败）。
+- 重启后 `ping-server.ps1 -Count 2`：**2/2 SLP 握手成功**，1.20.1、0/8 online。
+- 服务器再次 RCON stop 退出，测试端口 25567 释放，无残留 java/Minecraft 窗口。
+
+### 16.5 与 §13/§15 的关系
+
+- §15 时控制台执行 flowsheet/commit 会被 `A player is required` 拒绝；**task-35 后该限制解除**，本节的控制台
+  commit 已真实驱动输运，取代 §15 的“未验证”项。
+- 本节的 150 s 产品 642.72 g / 纯度 88.78 wt% 与 §13 客户端 200 s 左右的产品 2530.18 g / 86.19 wt% 不完全可比：
+  运行时间、批次进料罐剩余组成和采样时刻不同；两者都通过（服务端无客户端 vs 客户端 GUI）。
+- 与 §15 的自动化自检线（两段闪蒸、P=92.76 wt%）也不同：本节严格使用 datapack 的一塔闪蒸 + HX 布景。
+
+### 16.6 未验证项与限制（不伪造）
+
+1. **两个真实图形客户端/跨客户端同步**仍未验证（只有 2 次 SLP 协议握手与 `manual-two-clients.md` 手动清单）。
+2. **`protective_coating` 配方**未在本 server 验收中制作/验证（产线只产出乙酸乙酯）。
+3. 服务端为当前 checkout 的 dev 构建（`gradle.properties` `mod_version=1.35.0`，含其它代理未提交改动）；
+   客户端 §13/§14 是部署的 `chemical-1.34.0.jar`，两者版本不同，读数不直接对比。
+4. 本测试覆盖 **150 s 窗口**，未验证长时间（>200 s）批次耗尽/稳态或停泵后的行为；§13 客户端 200 s 窗口可作参考。
+5. 控制台 flowsheet 报告的是该 level 的**所有** flowsheet 网络；本世界只有 1 个网络（输出 `flowsheet networks: 1`），
+   多网络世界的输出会逐网络列出，本测试未覆盖多网络。
+6. 首个 commit 写回瞬态（若在 commit 后立刻 `data get`）可能短暂偏离预装料；本次以 commit 前装料为守恒基线，
+   `commit_sync` 单独记录，不把瞬态混入守恒读数。
+
+### 16.7 证据索引
+
+```
+tools/gui_test/evidence/server/line2/
+  results.json                 32 项检查（28 PASS / 4 INFO / 0 FAIL）、设备表、装料、
+                               timeline、commit_sync、before/after restart、conversion、unverified
+  rcon-transcript.txt          控制台全部命令/响应：flowsheet（8 设备/8 边/CONVERGED）、stream、
+                               commit true、data get 采样、save-all、stop、重启后 flowsheet
+  console.leg-a.log            第一次启动（datapack 世界、Done、RCON）
+  console.restart.log          保存后重启启动日志
+  slp-pings.json               两次 1.20.1 SLP 模拟客户端
+  server.properties.used       level p3_gui_line2_server、端口 25567/25577
+  console.err.log              stderr（空）
+```
+
+复现：`powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-server-line-test-console.ps1`
+（只启动/停止自己的服务器进程与测试端口，结束后恢复 `run/server.properties` 等备份；不 kill 其它 java）。
+
+### 16.8 结论
+
+- **控制台/RCON flowsheet 实测通过**：8 设备、8 边、`status=CONVERGED`、`last solve: CONVERGED`；
+  `chemical stream` 8 条边；`chemical flowsheet commit true` 返回 level-wide ON，随后 `mode=COMMIT`。
+- **控制台 commit 输运实测通过**：150 s 内产品罐 0 → **642.72 g**（酯 570.59 g，纯度 88.78 wt%），原料罐
+  8038.18 → 7416.49 g，CSTR 80.00 ℃；非催化质量 **10553.818 → 10553.740 g**（drift −0.0778 g）。
+- **重启恢复实测通过**：产品 648.24→648.24 g、CSTR/原料不变、flowsheet 仍 CONVERGED；**2/2 SLP**。
+- **未验证**：双真实客户端、涂层配方、>150 s 长期行为、多网络世界（见 §16.6）；未伪造。
+- **清理**：服务器 RCON stop，端口释放，无残留 java；未改 Java/数据/资源；未 commit。

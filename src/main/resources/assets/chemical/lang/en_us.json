@@ -747,5 +747,7 @@
   "chemical.msg.process_drained": "Drained %s g from the device",
   "item.chemical.protective_coating": "Protective Coating",
   "advancements.chemical.protective_coating.title": "Protective Coating",
-  "advancements.chemical.protective_coating.description": "Cure ethyl acetate into a protective coating - the advanced material of the heat exchanger and flash drum."
+  "advancements.chemical.protective_coating.description": "Cure ethyl acetate into a protective coating - the advanced material of the heat exchanger and flash drum.",
+  "chemical.process.target_product": "Target product",
+  "chemical.process.limiting_reactant": "Limiting reactant"
 }

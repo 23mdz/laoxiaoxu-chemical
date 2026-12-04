@@ -747,5 +747,7 @@
   "chemical.msg.process_drained": "已从设备取出 %s g",
   "item.chemical.protective_coating": "保护涂层",
   "advancements.chemical.protective_coating.title": "保护涂层",
-  "advancements.chemical.protective_coating.description": "用乙酸乙酯固化出保护涂层——换热器与闪蒸罐的进阶材料。"
+  "advancements.chemical.protective_coating.description": "用乙酸乙酯固化出保护涂层——换热器与闪蒸罐的进阶材料。",
+  "chemical.process.target_product": "目标产物",
+  "chemical.process.limiting_reactant": "限制反应物"
 }

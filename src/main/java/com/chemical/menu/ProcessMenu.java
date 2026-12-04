@@ -92,6 +92,42 @@ public class ProcessMenu extends AbstractContainerMenu
                 .append(net.minecraft.network.chat.Component.literal(": " + formatParameter(parameter, value)));
     }
 
+    /**
+     * Localized title of one live metric row. The target rows are generic: the
+     * unit publishes the target species/product from its {@code MetricSpec}, the
+     * screen only translates whatever id arrives.
+     */
+    public static net.minecraft.network.chat.Component metricTitle(String key)
+    {
+        if (key == null) return net.minecraft.network.chat.Component.literal("");
+        return switch (key)
+        {
+            case "target_species" -> net.minecraft.network.chat.Component.translatable(
+                    "chemical.process.target_product");
+            case "limiting_reactant" -> net.minecraft.network.chat.Component.translatable(
+                    "chemical.process.limiting_reactant");
+            default -> net.minecraft.network.chat.Component.literal(key);
+        };
+    }
+
+    /**
+     * Localized value of one live metric row. Species ids (target product /
+     * limiting reactant) are translated to their display names, so no substance
+     * is hard-coded in the GUI.
+     */
+    public static net.minecraft.network.chat.Component metricValue(String key, String value)
+    {
+        if (value == null || value.isBlank())
+            return net.minecraft.network.chat.Component.literal("-");
+        if ("target_species".equals(key) || "limiting_reactant".equals(key))
+        {
+            String id = value.trim();
+            if (id.indexOf(':') < 0 && !id.contains(" ")) // a bare substance id
+                return net.minecraft.network.chat.Component.translatable("chemical.substance." + id);
+        }
+        return net.minecraft.network.chat.Component.literal(value);
+    }
+
     public static ProcessMenu fromBuffer(int containerId, Inventory inventory, FriendlyByteBuf buf)
     {
         return new ProcessMenu(containerId, inventory, buf.readBlockPos());
