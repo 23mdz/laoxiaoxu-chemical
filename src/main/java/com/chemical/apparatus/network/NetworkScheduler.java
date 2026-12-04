@@ -97,6 +97,14 @@ public final class NetworkScheduler
                     continue;
                 }
                 network.recomputeActive();
+                // never tick a network that spans an unloaded chunk: the legacy
+                // pass would move fluid into/out of stale block entities, and a
+                // chunk lookup would force-load it (P3.3 unload rule)
+                if (network.hasUnloadedNodes(level))
+                {
+                    nodes += network.nodeCount();
+                    continue;
+                }
                 if (network.active())
                 {
                     network.tick(level);
@@ -115,6 +123,22 @@ public final class NetworkScheduler
         state.lastTickNs = System.nanoTime() - start;
         state.lastTickNetworks = active;
         state.lastTickNodes = nodes;
+
+        // P3.3-MC: the flowsheet scheduler observes the same networks (chunk
+        // unload pausing, dirty recompiles, fixed 0.5 s solve steps). It runs
+        // after the legacy pass so it always sees the newest rebuilt networks.
+        com.chemical.apparatus.flowsheet.FlowsheetScheduler.tick(level);
+    }
+
+    /**
+     * Read-only live view of the networks tracked for {@code level}. Used by
+     * the P3.3 flowsheet adapter; callers must not modify it.
+     */
+    public static java.util.List<ApparatusNetwork> networks(Level level)
+    {
+        LevelState state = level == null ? null : STATES.get(level);
+        if (state == null) return java.util.List.of();
+        return java.util.Collections.unmodifiableList(state.networks);
     }
 
     private static void rebuild(Level level, LevelState state)
@@ -217,6 +241,7 @@ public final class NetworkScheduler
     public static void resetForTests(Level level)
     {
         STATES.remove(level);
+        com.chemical.apparatus.flowsheet.FlowsheetScheduler.resetForTests(level);
         totalScans = 0;
         totalTicks = 0;
     }
@@ -228,7 +253,11 @@ public final class NetworkScheduler
      */
     public static void unload(Level level)
     {
-        if (level != null) STATES.remove(level);
+        if (level != null)
+        {
+            com.chemical.apparatus.flowsheet.FlowsheetScheduler.unload(level);
+            STATES.remove(level);
+        }
     }
 
     /** Logs the standard debug line once (used by the self-test). */

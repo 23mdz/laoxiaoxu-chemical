@@ -59,10 +59,28 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
     private int redstoneSignal;
     /** Last snapshot pushed to clients (dashboard sync). */
     private int lastSyncSignature;
+    /**
+     * Transient (never persisted): the P3.3 flowsheet scheduler transports this
+     * pump's tank, so the legacy periodic vessel transfer and self-priming are
+     * switched off to avoid moving the same material twice.
+     */
+    private boolean flowsheetCommit;
 
     public PumpBlockEntity(BlockPos pos, BlockState state)
     {
         super(ChemicalRegistries.PUMP_BLOCK_ENTITY.get(), pos, state);
+    }
+
+    /** True while the P3.3 flowsheet owns this pump's hydraulic transport. */
+    public boolean isFlowsheetCommit()
+    {
+        return flowsheetCommit;
+    }
+
+    /** Called by {@code FlowsheetScheduler} when a network is committed / released. */
+    public void setFlowsheetCommit(boolean commit)
+    {
+        flowsheetCommit = commit;
     }
 
     public IChemicalContainer getTank()
@@ -197,9 +215,12 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         pump.tickCounter++;
         // redstone control: sample once, the flow pass reads effectiveSpeedRpm()
         pump.setRedstoneSignal(level.getBestNeighborSignal(pos));
-        pump.selfPrime(level);
-        if (pump.tickCounter % 10 == 0)
-            pump.transferToVessels(level, pos, state);
+        if (!pump.flowsheetCommit)
+        {
+            pump.selfPrime(level);
+            if (pump.tickCounter % 10 == 0)
+                pump.transferToVessels(level, pos, state);
+        }
         if (pump.tickCounter % 20 == 0)
         {
             // keep an open dashboard live (the tank used to freeze at the value

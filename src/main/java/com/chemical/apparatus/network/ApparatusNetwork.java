@@ -44,6 +44,12 @@ public final class ApparatusNetwork
     /** Reused id list for the per-tick flow pass (no allocation per edge). */
     private final List<String> scratch = new ArrayList<>(8);
     private boolean active;
+    /**
+     * True while the P3.3 flowsheet scheduler owns the hydraulic transport of
+     * this network. The legacy equalisation pass is then skipped so material is
+     * not moved twice; direct pump transfer is suppressed on the pump itself.
+     */
+    private boolean flowsheetManaged;
     private long lastTickCostNs;
     private int tickCount;
 
@@ -169,6 +175,9 @@ public final class ApparatusNetwork
     /** Equalises fluid between adjacent node buffers (mass-conserving). */
     private void flow()
     {
+        // P3.3-MC: a committed flowsheet network is transported by the device
+        // models instead of the legacy buffer equalisation
+        if (flowsheetManaged) return;
         for (NetworkEdge edge : edges)
         {
             NetworkNode a = nodes.get(edge.a());
@@ -345,6 +354,17 @@ public final class ApparatusNetwork
             node.onTopologyChanged();
     }
 
+    /** Switches hydraulic ownership to the P3.3 flowsheet scheduler. */
+    public void setFlowsheetManaged(boolean managed)
+    {
+        flowsheetManaged = managed;
+    }
+
+    public boolean isFlowsheetManaged()
+    {
+        return flowsheetManaged;
+    }
+
     public boolean contains(BlockPos pos)
     {
         if (nodes.containsKey(pos)) return true;
@@ -373,12 +393,31 @@ public final class ApparatusNetwork
         return nodes.keySet().equals(other.nodes.keySet());
     }
 
-    /** True while every recorded node still exists and is still a network node. */
+    /**
+     * True when at least one recorded node lives in an unloaded chunk. Such a
+     * network is skipped by the legacy flow pass instead of being ticked against
+     * stale block entities, and no chunk is force-loaded to tick it.
+     */
+    public boolean hasUnloadedNodes(Level level)
+    {
+        for (BlockPos pos : nodes.keySet())
+            if (!level.isLoaded(pos)) return true;
+        return false;
+    }
+
+    /** True while every recorded node still exists and is still a network node.
+     * A node whose chunk is not loaded is skipped instead of looked up: a
+     * {@code getBlockEntity} call would force-load the chunk, which breaks the
+     * P3.3 rule that an unloaded device merely pauses a network.
+     */
     public boolean stillValid(Level level)
     {
         for (BlockPos pos : nodes.keySet())
+        {
+            if (!level.isLoaded(pos)) continue;
             if (!(level.getBlockEntity(pos) instanceof NetworkNode node) || !node.getNodePos().equals(pos))
                 return false;
+        }
         return true;
     }
 

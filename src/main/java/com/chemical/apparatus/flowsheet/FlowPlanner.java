@@ -1,0 +1,222 @@
+package com.chemical.apparatus.flowsheet;
+
+import com.chemical.core.flowsheet.FlowsheetApi.Diagnostic;
+import com.chemical.core.flowsheet.FlowsheetApi.PortEdge;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Turns the pump settings of one compiled flowsheet into a per-edge design
+ * flow (mL/s), then propagates that flow through the oriented graph exactly
+ * like a sequential-modular process flowsheet would:
+ *
+ * <ul>
+ *   <li>A pump seeds its intake and discharge edges with its budget split
+ *       equally over the parallel ports.</li>
+ *   <li>A storage device with a known total input passes that total on to its
+ *       outputs (pipes and jackets are pass-through); a device with known total
+ *       outputs demands the same total from its inputs.</li>
+ *   <li>Everything unreachable from a running pump stays at zero - an idle or
+ *       stopped pump therefore transports nothing and is reported as
+ *       {@code NO_FLOW}.</li>
+ * </ul>
+ *
+ * <p>Hydraulic gating: when a pump's head cannot cover the modelled pressure
+ * drop of its discharge edge at the planned flow, the pump is gated to zero and
+ * an {@code INSUFFICIENT_HEAD} diagnostic is produced. The plan always returns
+ * finite, non-negative flows.</p>
+ */
+final class FlowPlanner
+{
+    /** Upper bound of propagation passes (the graph is small and acyclic). */
+    private static final int MAX_PASSES = 64;
+
+    static final String CODE_NO_FLOW = "NO_FLOW";
+    static final String CODE_INSUFFICIENT_HEAD = "INSUFFICIENT_HEAD";
+
+    private FlowPlanner()
+    {
+    }
+
+    /** Result of one planning pass: edge flows plus player-visible diagnostics. */
+    record Plan(Map<String, Double> edgeFlowMlPerS, List<Diagnostic> diagnostics)
+    {
+        Plan
+        {
+            edgeFlowMlPerS = Map.copyOf(edgeFlowMlPerS);
+            diagnostics = List.copyOf(diagnostics);
+        }
+
+        double flow(String edgeId)
+        {
+            return edgeFlowMlPerS.getOrDefault(edgeId, 0.0);
+        }
+    }
+
+    static Plan plan(Collection<WorldFlowDevice> devices)
+    {
+        Map<String, Double> design = new LinkedHashMap<>();
+        List<Diagnostic> diagnostics = new ArrayList<>();
+        List<WorldFlowDevice> all = new ArrayList<>(devices);
+        for (WorldFlowDevice device : all)
+        {
+            for (PortEdge edge : device.outputEdges().values()) design.put(edge.edgeId(), null);
+        }
+        for (WorldFlowDevice device : all)
+        {
+            for (PortEdge edge : device.inputEdges().values()) design.putIfAbsent(edge.edgeId(), null);
+        }
+
+        List<WorldFlowDevice> pumps = new ArrayList<>();
+        for (WorldFlowDevice device : all)
+        {
+            if (!device.isPump()) continue;
+            pumps.add(device);
+            double budget = device.pumpBudgetMlPerS();
+            int rpm = device.pumpRpm();
+            if (budget > 0.0 && rpm > 0)
+            {
+                double drop = EdgeHydraulics.edgeDropPa(budget);
+                if (drop > device.pumpHeadPa() + 1.0e-9)
+                {
+                    diagnostics.add(new Diagnostic(CODE_INSUFFICIENT_HEAD,
+                            String.format("pump '%s' head %.0f Pa cannot cover the %.0f Pa discharge drop at %.1f mL/s",
+                                    device.id(), device.pumpHeadPa(), drop, budget),
+                            device.id()));
+                    budget = 0.0;
+                }
+            }
+            if (budget <= 0.0) budget = 0.0;
+            seed(design, device.outputEdges().values(), budget, true);
+            seed(design, device.inputEdges().values(), budget, true);
+        }
+
+        // propagate through storage devices until the plan stops changing
+        boolean changed = true;
+        for (int pass = 0; pass < MAX_PASSES && changed; pass++)
+        {
+            changed = false;
+            for (WorldFlowDevice device : all)
+            {
+                if (device.isPump()) continue;
+                changed |= propagate(device, design, true);
+                changed |= propagate(device, design, false);
+            }
+        }
+
+        Map<String, Double> resolved = new LinkedHashMap<>();
+        for (Map.Entry<String, Double> entry : design.entrySet())
+        {
+            double value = entry.getValue() == null ? 0.0 : entry.getValue();
+            if (!Double.isFinite(value) || value < 0.0) value = 0.0;
+            resolved.put(entry.getKey(), value);
+        }
+
+        // a network with pumps that all sit at 0 RPM cannot transport anything
+        if (!pumps.isEmpty())
+        {
+            boolean running = false;
+            for (WorldFlowDevice pump : pumps)
+            {
+                if (pump.pumpBudgetMlPerS() > 0.0)
+                {
+                    running = true;
+                    break;
+                }
+            }
+            if (!running)
+            {
+                WorldFlowDevice first = pumps.get(0);
+                diagnostics.add(new Diagnostic(CODE_NO_FLOW,
+                        "pump '" + first.id() + "' is stopped (0 RPM): the network transports no material",
+                        first.id()));
+            }
+        }
+        return new Plan(resolved, diagnostics);
+    }
+
+    private static void seed(Map<String, Double> design,
+                             Collection<PortEdge> edges,
+                             double budget,
+                             boolean splitEvenly)
+    {
+        if (edges.isEmpty()) return;
+        double share = splitEvenly ? budget / edges.size() : budget;
+        for (PortEdge edge : edges)
+        {
+            assign(design, edge.edgeId(), share);
+        }
+    }
+
+    /**
+     * One propagation rule for a non-pump device.
+     *
+     * @param downstream true: a known total input is passed on to the outputs;
+     *                   false: a known total output demands the same from the
+     *                   inputs
+     * @return true when at least one edge was assigned
+     */
+    private static boolean propagate(WorldFlowDevice device,
+                                     Map<String, Double> design,
+                                     boolean downstream)
+    {
+        Collection<String> knownSide;
+        Collection<String> targetSide;
+        if (downstream)
+        {
+            knownSide = edgeIds(device.inputEdges().values());
+            targetSide = edgeIds(device.outputEdges().values());
+        }
+        else
+        {
+            knownSide = edgeIds(device.outputEdges().values());
+            targetSide = edgeIds(device.inputEdges().values());
+        }
+        if (knownSide.isEmpty() || targetSide.isEmpty()) return false;
+
+        double total = 0.0;
+        for (String edgeId : knownSide)
+        {
+            Double value = design.get(edgeId);
+            if (value == null) return false;
+            total += value;
+        }
+        boolean changed = false;
+        for (String edgeId : targetSide)
+        {
+            changed |= assign(design, edgeId, total / targetSide.size());
+        }
+        return changed;
+    }
+
+    private static Set<String> edgeIds(Collection<PortEdge> edges)
+    {
+        Set<String> ids = new LinkedHashSet<>();
+        for (PortEdge edge : edges) ids.add(edge.edgeId());
+        return ids;
+    }
+
+    /** Assigns a flow, keeping the smaller of two independent demands. */
+    private static boolean assign(Map<String, Double> design, String edgeId, double value)
+    {
+        if (!Double.isFinite(value) || value < 0.0) value = 0.0;
+        Double current = design.get(edgeId);
+        if (current == null)
+        {
+            design.put(edgeId, value);
+            return true;
+        }
+        if (value < current - 1.0e-9)
+        {
+            design.put(edgeId, value);
+            return true;
+        }
+        return false;
+    }
+}
