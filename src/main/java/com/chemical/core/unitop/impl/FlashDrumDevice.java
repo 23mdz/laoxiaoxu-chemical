@@ -1,0 +1,210 @@
+package com.chemical.core.unitop.impl;
+
+import com.chemical.core.flowsheet.FlowsheetApi.DeviceContext;
+import com.chemical.core.flowsheet.FlowsheetApi.DeviceException;
+import com.chemical.core.flowsheet.FlowsheetApi.PortSpec;
+import com.chemical.core.species.SpeciesApi.Phase;
+import com.chemical.core.species.SpeciesApi.SpeciesId;
+import com.chemical.core.stream.StreamApi.MaterialStream;
+import com.chemical.core.stream.StreamApi.MutableMaterialStream;
+import com.chemical.core.thermo.ThermoApi;
+import com.chemical.core.thermo.impl.SinglePhaseFlashException;
+import com.chemical.core.thermo.impl.ThermoException;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Isothermal flash drum with a vapour and a liquid outlet.
+ *
+ * <p>The drum uses the injected {@link ThermoApi.VleModel} at the feed
+ * composition, temperature (or {@code temperature_k}) and pressure (or
+ * {@code pressure_pa}). The frozen VLE contract returns the equilibrium
+ * compositions but no vapour fraction, so the fraction is recovered from the
+ * overall material balance</p>
+ *
+ * <pre>z_i = (1 - beta) * x_i + beta * y_i</pre>
+ *
+ * <p>by a composition-weighted least-squares fit, and the balance is then
+ * verified for every component. The outlets are
+ * {@code V = beta*F, L = (1-beta)*F} with compositions y and x, so material and
+ * element conservation follow from the closed balance.</p>
+ *
+ * <p>Failures are explicit diagnostics, never a fabricated split:</p>
+ * <ul>
+ *   <li>single-phase feed (subcooled liquid / superheated vapour) raises
+ *       {@link UnitOpDiagnostics#FLASH_SINGLE_PHASE};</li>
+ *   <li>missing/out-of-range property data or a non-converged VLE solve raises
+ *       {@link UnitOpDiagnostics#FLASH_NOT_AVAILABLE};</li>
+ *   <li>a model split outside {@code 0 < beta < 1} raises
+ *       {@link UnitOpDiagnostics#FLASH_INVALID_SPLIT};</li>
+ *   <li>an inconsistent x/y pair raises
+ *       {@link UnitOpDiagnostics#FLASH_MATERIAL_BALANCE_FAILED}.</li>
+ * </ul>
+ *
+ * <p>Ports: {@code feed} (in), {@code vapour} (out, gas), {@code liquid} (out).</p>
+ */
+public final class FlashDrumDevice extends AbstractFlowDevice
+{
+    public static final String PARAMETER_TEMPERATURE = "temperature_k";
+    public static final String PARAMETER_PRESSURE = "pressure_pa";
+
+    private static final double COMPOSITION_TOLERANCE = 1.0e-6;
+    private static final double SPLIT_TOLERANCE = 1.0e-12;
+
+    private final ThermoApi.VleModel vleModel;
+
+    public FlashDrumDevice(String id, ThermoApi.VleModel vleModel)
+    {
+        super(id, List.<PortSpec>of(
+                inlet("feed"),
+                outlet("vapour", com.chemical.core.flowsheet.FlowsheetApi.PortType.GAS),
+                outlet("liquid", com.chemical.core.flowsheet.FlowsheetApi.PortType.LIQUID)));
+        this.vleModel = java.util.Objects.requireNonNull(vleModel, "VLE model");
+    }
+
+    public ThermoApi.VleModel vleModel()
+    {
+        return vleModel;
+    }
+
+    @Override
+    protected void evaluateDevice(DeviceContext context) throws DeviceException
+    {
+        MaterialStream feed = requireInput(context, "feed");
+        verifyStream(feed, "flash drum feed");
+        double feedFlow = feed.totalMolarFlow();
+        if (!(feedFlow > 0.0))
+        {
+            throw failure(UnitOpDiagnostics.FLASH_NO_FEED,
+                    "flash drum '" + id() + "' feed has zero molar flow");
+        }
+
+        double temperatureK = parameter(context, PARAMETER_TEMPERATURE, feed.temperatureK());
+        double pressurePa = parameter(context, PARAMETER_PRESSURE, feed.pressurePa());
+        if (!Double.isFinite(temperatureK) || temperatureK <= 0.0)
+            throw failure(UnitOpDiagnostics.INVALID_PARAMETER,
+                    "flash temperature must be finite and > 0 K, got " + temperatureK);
+        if (!Double.isFinite(pressurePa) || pressurePa <= 0.0)
+            throw failure(UnitOpDiagnostics.INVALID_PARAMETER,
+                    "flash pressure must be finite and > 0 Pa, got " + pressurePa);
+
+        LinkedHashMap<SpeciesId, Double> feedFractions = new LinkedHashMap<>();
+        for (SpeciesId species : feed.components())
+        {
+            double flow = feed.molarFlow(species);
+            if (flow == 0.0) continue;
+            feedFractions.put(species, flow / feedFlow);
+        }
+
+        ThermoApi.VleResult result;
+        try
+        {
+            result = vleModel.flash(feedFractions, temperatureK, pressurePa);
+        }
+        catch (SinglePhaseFlashException exception)
+        {
+            throw failure(UnitOpDiagnostics.FLASH_SINGLE_PHASE, exception.getMessage());
+        }
+        catch (ThermoException exception)
+        {
+            throw failure(UnitOpDiagnostics.FLASH_NOT_AVAILABLE,
+                    "VLE model could not evaluate the flash state: " + exception.getMessage());
+        }
+
+        Map<SpeciesId, Double> liquid = result.liquidMoleFractions();
+        Map<SpeciesId, Double> vapour = result.vapourMoleFractions();
+        double beta = recoverVapourFraction(feedFractions, liquid, vapour);
+        verifyMaterialBalance(feedFractions, liquid, vapour, beta);
+
+        double vapourFlow = beta * feedFlow;
+        double liquidFlow = (1.0 - beta) * feedFlow;
+        LinkedHashMap<SpeciesId, Double> vapourFlows = new LinkedHashMap<>();
+        LinkedHashMap<SpeciesId, Double> liquidFlows = new LinkedHashMap<>();
+        Set<SpeciesId> components = new LinkedHashSet<>(feedFractions.keySet());
+        components.addAll(liquid.keySet());
+        components.addAll(vapour.keySet());
+        for (SpeciesId species : components)
+        {
+            double x = liquid.getOrDefault(species, 0.0);
+            double y = vapour.getOrDefault(species, 0.0);
+            if (vapourFlow * y > 0.0) vapourFlows.put(species, vapourFlow * y);
+            if (liquidFlow * x > 0.0) liquidFlows.put(species, liquidFlow * x);
+        }
+
+        MutableMaterialStream vapourOut = output(context, "vapour");
+        MutableMaterialStream liquidOut = output(context, "liquid");
+        if (vapourOut != null)
+            writeStream(vapourOut, vapourFlows, result.temperatureK(), result.pressurePa(), Phase.GAS);
+        if (liquidOut != null)
+            writeStream(liquidOut, liquidFlows, result.temperatureK(), result.pressurePa(), Phase.LIQUID);
+    }
+
+    private double recoverVapourFraction(Map<SpeciesId, Double> feed,
+                                         Map<SpeciesId, Double> liquid,
+                                         Map<SpeciesId, Double> vapour)
+    {
+        Set<SpeciesId> components = new LinkedHashSet<>(feed.keySet());
+        components.addAll(liquid.keySet());
+        components.addAll(vapour.keySet());
+        double numerator = 0.0;
+        double denominator = 0.0;
+        for (SpeciesId species : components)
+        {
+            double z = feed.getOrDefault(species, 0.0);
+            double x = liquid.getOrDefault(species, 0.0);
+            double y = vapour.getOrDefault(species, 0.0);
+            double difference = y - x;
+            double weight = z > 0.0 ? z : 1.0;
+            numerator += weight * (z - x) * difference;
+            denominator += weight * difference * difference;
+        }
+        if (!(denominator > SPLIT_TOLERANCE))
+        {
+            throw new UnitOpException(UnitOpDiagnostics.FLASH_INVALID_SPLIT,
+                    "VLE model returned identical vapour and liquid compositions; no two-phase split exists");
+        }
+        double beta = numerator / denominator;
+        if (!Double.isFinite(beta) || !(beta > SPLIT_TOLERANCE) || !(beta < 1.0 - SPLIT_TOLERANCE))
+        {
+            throw new UnitOpException(UnitOpDiagnostics.FLASH_INVALID_SPLIT,
+                    String.format(Locale.ROOT, "recovered vapour fraction %.12f is outside the open interval "
+                            + "(0, 1); the VLE split is inconsistent with the feed", beta));
+        }
+        return beta;
+    }
+
+    private void verifyMaterialBalance(Map<SpeciesId, Double> feed,
+                                       Map<SpeciesId, Double> liquid,
+                                       Map<SpeciesId, Double> vapour,
+                                       double beta)
+    {
+        Set<SpeciesId> components = new LinkedHashSet<>(feed.keySet());
+        components.addAll(liquid.keySet());
+        components.addAll(vapour.keySet());
+        double worst = 0.0;
+        SpeciesId worstSpecies = null;
+        for (SpeciesId species : components)
+        {
+            double z = feed.getOrDefault(species, 0.0);
+            double x = liquid.getOrDefault(species, 0.0);
+            double y = vapour.getOrDefault(species, 0.0);
+            double residual = z - ((1.0 - beta) * x + beta * y);
+            if (Math.abs(residual) > worst)
+            {
+                worst = Math.abs(residual);
+                worstSpecies = species;
+            }
+        }
+        if (worst > COMPOSITION_TOLERANCE)
+        {
+            throw new UnitOpException(UnitOpDiagnostics.FLASH_MATERIAL_BALANCE_FAILED,
+                    String.format(Locale.ROOT, "flash material balance is not closed: worst component %s "
+                            + "residual %.3e (limit %.1e)", worstSpecies, worst, COMPOSITION_TOLERANCE));
+        }
+    }
+}

@@ -25,3 +25,8 @@ run
 forge*changelog.txt
 tools/logs/
 tools/logs/
+# local test evidence / user-provided archives / python caches
+tools/gui_test/evidence/
+logs/
+docs/1.zip
+tools/__pycache__/
