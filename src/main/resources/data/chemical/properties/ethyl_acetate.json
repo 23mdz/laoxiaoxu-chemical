@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "species": "ethyl_acetate",
+  "display_name": "Ethyl acetate",
+  "properties": {
+    "liquid_heat_capacity": {
+      "form": "constant",
+      "a": 168.9,
+      "unit": "J/(mol*K)",
+      "source": "NIST Chemistry WebBook condensed-phase data: Cp,liquid(298.15 K) = 168.94 J/(mol*K) (Pintos et al., 1988); rounded to 168.9 J/(mol*K).",
+      "valid_min_k": 273.15,
+      "valid_max_k": 350.3,
+      "confidence": 0.9,
+      "uncertainty": "±2% (tabulated 298 K values range 167.4-170.6 J/(mol*K))",
+      "estimate": false
+    },
+    "antoine": {
+      "form": "log10(P_bar) = A - B/(C + T_K)",
+      "A": 4.22809,
+      "B": 1245.702,
+      "C": -55.189,
+      "unit": "log10(P/bar), T/K",
+      "source": "NIST Chemistry WebBook (https://webbook.nist.gov/cgi/cbook.cgi?ID=C141786&Mask=4), Polak and Mertl (1965) Antoine coefficients, quoted validity 288.73-348.98 K. This dataset extends the upper limit to 350.30 K (0.38% beyond the quoted fit) so the normal boiling point (350.2 K) is representable; the fit gives 101.62 kPa there, consistent with Tb within the correlation's ±2% band. The extension is documented, not a silent extrapolation.",
+      "valid_min_k": 288.73,
+      "valid_max_k": 350.3,
+      "confidence": 0.9,
+      "uncertainty": "at the upper limit 350.30 K the correlation gives 101.62 kPa versus 101.325 kPa (+0.29%); treat as a ±2% correlation",
+      "estimate": true
+    },
+    "vaporization": {
+      "form": "linear_between_anchors",
+      "anchors": [
+        {"temperature_k": 298.15, "delta_h_vap_j_per_mol": 36200.0},
+        {"temperature_k": 350.3, "delta_h_vap_j_per_mol": 31940.0}
+      ],
+      "unit": "J/mol",
+      "source": "NIST Chemistry WebBook: 31.94 kJ/mol at 350.3 K (Majer and Svoboda, 1985); the 298.15 K anchor is estimated by linear interpolation of the NIST 303 K (35.7 kJ/mol) and 313 K (34.6 kJ/mol) values, giving 36.2 kJ/mol.",
+      "valid_min_k": 298.15,
+      "valid_max_k": 350.3,
+      "confidence": 0.85,
+      "uncertainty": "298.15 K anchor ±1.0 kJ/mol (interpolated); 350.3 K anchor ±0.2 kJ/mol; interpolation reproduces NIST 326 K (33.8 kJ/mol) and 344 K (32.4 kJ/mol) values within 0.2 kJ/mol",
+      "estimate": true
+    },
+    "formation_enthalpy": {
+      "phase": "LIQUID",
+      "reference_temperature_k": 298.15,
+      "delta_h_f_j_per_mol": -480000.0,
+      "unit": "J/mol",
+      "source": "NIST Chemistry WebBook condensed-phase dHf(liquid) values: -480.57, -479.86 and -478.82 kJ/mol (Wiberg 1991; Fenwick 1978); rounded to -480.0 kJ/mol for tier 1.",
+      "confidence": 0.85,
+      "uncertainty": "±1.5 kJ/mol (spread of the NIST entries)",
+      "estimate": true
+    }
+  }
+}

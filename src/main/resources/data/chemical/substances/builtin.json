@@ -12,6 +12,65 @@
     "boiling_c": 100,
     "flags": [
       "solvent"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 0, "second": 2, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "density",
+        "value": 997.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 373.15,
+        "estimate": false
+      },
+      {
+        "name": "melting_point",
+        "value": 273.15,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "boiling_point",
+        "value": 373.15,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "heat_capacity_liquid",
+        "value": 75.3,
+        "unit": "J/(mol*K)",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 373.15,
+        "estimate": false
+      },
+      {
+        "name": "enthalpy_vaporization",
+        "value": 40.65,
+        "unit": "kJ/mol",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 373.15,
+        "estimate": false
+      }
     ]
   },
   {
@@ -145,6 +204,9 @@
     "flags": [
       "corrosive",
       "acid"
+    ],
+    "functional_groups": [
+      "acid"
     ]
   },
   {
@@ -193,6 +255,69 @@
     "flags": [
       "corrosive",
       "acid"
+    ],
+    "functional_groups": [
+      "carboxyl",
+      "methyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 2},
+        {"first": 1, "second": 3, "order": 1},
+        {"first": 3, "second": 7, "order": 1},
+        {"first": 0, "second": 4, "order": 1},
+        {"first": 0, "second": 5, "order": 1},
+        {"first": 0, "second": 6, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "melting_point",
+        "value": 289.8,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "boiling_point",
+        "value": 391.0,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density",
+        "value": 1049.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 289.8,
+        "temperature_max_k": 391.0,
+        "estimate": false
+      },
+      {
+        "name": "heat_capacity_liquid",
+        "value": 123.4,
+        "unit": "J/(mol*K)",
+        "source": "group-contribution estimate",
+        "confidence": 0.6,
+        "temperature_min_k": 289.8,
+        "temperature_max_k": 391.0,
+        "estimate": true
+      }
     ]
   },
   {
@@ -208,6 +333,10 @@
     "boiling_c": 1388,
     "flags": [
       "corrosive",
+      "base"
+    ],
+    "functional_groups": [
+      "hydroxide",
       "base"
     ]
   },
@@ -423,6 +552,72 @@
     "flags": [
       "flammable",
       "solvent"
+    ],
+    "functional_groups": [
+      "hydroxyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 0, "second": 3, "order": 1},
+        {"first": 0, "second": 4, "order": 1},
+        {"first": 0, "second": 5, "order": 1},
+        {"first": 1, "second": 6, "order": 1},
+        {"first": 1, "second": 7, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "boiling_point",
+        "value": 351.5,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density",
+        "value": 789.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 351.5,
+        "estimate": false
+      },
+      {
+        "name": "enthalpy_vaporization",
+        "value": 38.56,
+        "unit": "kJ/mol",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 351.5,
+        "estimate": false
+      },
+      {
+        "name": "heat_capacity_liquid",
+        "value": 112.1,
+        "unit": "J/(mol*K)",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 351.5,
+        "estimate": false
+      }
     ]
   },
   {
@@ -456,6 +651,77 @@
     "flags": [
       "toxic",
       "flammable"
+    ],
+    "functional_groups": [
+      "aromatic"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 1, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "melting_point",
+        "value": 278.7,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "boiling_point",
+        "value": 353.2,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density",
+        "value": 876.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 278.7,
+        "temperature_max_k": 353.2,
+        "estimate": false
+      },
+      {
+        "name": "heat_capacity_liquid",
+        "value": 136.1,
+        "unit": "J/(mol*K)",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 278.7,
+        "temperature_max_k": 353.2,
+        "estimate": false
+      }
     ]
   },
   {
@@ -487,6 +753,73 @@
     "flags": [
       "flammable",
       "solvent"
+    ],
+    "functional_groups": [
+      "ketone",
+      "methyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 1, "second": 3, "order": 2},
+        {"first": 0, "second": 4, "order": 1},
+        {"first": 0, "second": 5, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 2, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 2, "second": 9, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "boiling_point",
+        "value": 329.2,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density",
+        "value": 784.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 329.2,
+        "estimate": false
+      },
+      {
+        "name": "enthalpy_vaporization",
+        "value": 31.3,
+        "unit": "kJ/mol",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.9,
+        "estimate": false
+      },
+      {
+        "name": "heat_capacity_liquid",
+        "value": 125.0,
+        "unit": "J/(mol*K)",
+        "source": "group-contribution estimate",
+        "confidence": 0.6,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 329.2,
+        "estimate": true
+      }
     ]
   },
   {
@@ -515,7 +848,10 @@
     "molar_mass": 92.09,
     "melting_c": 18,
     "boiling_c": 290,
-    "flags": []
+    "flags": [],
+    "functional_groups": [
+      "hydroxyl"
+    ]
   },
   {
     "id": "glucose",
@@ -569,6 +905,49 @@
     "boiling_c": -161,
     "flags": [
       "flammable"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 0, "second": 2, "order": 1},
+        {"first": 0, "second": 3, "order": 1},
+        {"first": 0, "second": 4, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "boiling_point",
+        "value": 111.66,
+        "unit": "K",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density_gas",
+        "value": 0.657,
+        "unit": "kg/m3",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 323.15,
+        "estimate": false
+      },
+      {
+        "name": "enthalpy_combustion",
+        "value": -890.3,
+        "unit": "kJ/mol",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.9,
+        "estimate": false
+      }
     ]
   },
   {
@@ -584,6 +963,9 @@
     "boiling_c": -104,
     "flags": [
       "flammable"
+    ],
+    "functional_groups": [
+      "alkene"
     ]
   },
   {
@@ -599,6 +981,9 @@
     "boiling_c": -84,
     "flags": [
       "flammable"
+    ],
+    "functional_groups": [
+      "alkyne"
     ]
   },
   {
@@ -615,6 +1000,9 @@
     "flags": [
       "toxic",
       "flammable"
+    ],
+    "functional_groups": [
+      "aldehyde"
     ]
   },
   {
@@ -646,6 +1034,81 @@
     "boiling_c": 77,
     "flags": [
       "flammable"
+    ],
+    "functional_groups": [
+      "ester",
+      "methyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 2},
+        {"first": 1, "second": 3, "order": 1},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 0, "second": 7, "order": 1},
+        {"first": 0, "second": 8, "order": 1},
+        {"first": 4, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1},
+        {"first": 5, "second": 12, "order": 1},
+        {"first": 5, "second": 13, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "boiling_point",
+        "value": 350.2,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density",
+        "value": 902.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 350.2,
+        "estimate": false
+      },
+      {
+        "name": "enthalpy_vaporization",
+        "value": 35.6,
+        "unit": "kJ/mol",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.85,
+        "estimate": false
+      },
+      {
+        "name": "heat_capacity_liquid",
+        "value": 170.0,
+        "unit": "J/(mol*K)",
+        "source": "group-contribution estimate",
+        "confidence": 0.6,
+        "temperature_min_k": 273.15,
+        "temperature_max_k": 350.2,
+        "estimate": true
+      }
     ]
   },
   {
@@ -723,6 +1186,86 @@
     "boiling_c": 182,
     "flags": [
       "toxic"
+    ],
+    "functional_groups": [
+      "hydroxyl",
+      "aromatic"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 12, "order": 1},
+        {"first": 1, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1}
+      ]
+    },
+    "properties": [
+      {
+        "name": "melting_point",
+        "value": 314.0,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "boiling_point",
+        "value": 454.9,
+        "unit": "K",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.95,
+        "estimate": false
+      },
+      {
+        "name": "density",
+        "value": 1070.0,
+        "unit": "kg/m3",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "temperature_min_k": 314.0,
+        "temperature_max_k": 455.0,
+        "estimate": false
+      },
+      {
+        "name": "pKa",
+        "value": 9.95,
+        "unit": "1",
+        "source": "CRC Handbook of Chemistry and Physics (typical value)",
+        "confidence": 0.9,
+        "estimate": false
+      },
+      {
+        "name": "enthalpy_vaporization",
+        "value": 57.2,
+        "unit": "kJ/mol",
+        "source": "NIST Chemistry WebBook (typical value)",
+        "confidence": 0.85,
+        "estimate": false
+      }
     ]
   },
   {
@@ -985,6 +1528,10 @@
     "flags": [
       "flammable",
       "toxic"
+    ],
+    "functional_groups": [
+      "aromatic",
+      "methyl"
     ]
   },
   {
@@ -1713,6 +2260,10 @@
     "boiling_c": 136,
     "flags": [
       "flammable"
+    ],
+    "functional_groups": [
+      "aromatic",
+      "alkyl"
     ]
   },
   {

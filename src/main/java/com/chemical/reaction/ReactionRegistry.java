@@ -303,6 +303,23 @@ public final class ReactionRegistry
             conditions = new Reaction.Condition(minPh, maxPh, minP, maxP);
         }
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
+        // P3 conservation gate: mass, element and charge balance must hold before
+        // a reaction is published. Unit operations and the two pure-consumption
+        // pseudo reactions are exempt (they are not stoichiometric chemistry).
+        if ("none".equalsIgnoreCase(op) && !outputs.isEmpty()
+                && !"evaporate_water".equals(id) && !"dry_contents".equals(id))
+        {
+            var reactants = new java.util.ArrayList<com.chemical.chemistry.DataSpeciesCatalog.Amount>();
+            for (Reaction.Amount a : inputs) reactants.add(new com.chemical.chemistry.DataSpeciesCatalog.Amount(a.id(), a.grams()));
+            var products = new java.util.ArrayList<com.chemical.chemistry.DataSpeciesCatalog.Amount>();
+            for (Reaction.Amount a : outputs) products.add(new com.chemical.chemistry.DataSpeciesCatalog.Amount(a.id(), a.grams()));
+            var report = com.chemical.chemistry.DataSpeciesCatalog.fromRegistered().checkReaction(reactants, products);
+            if (!report.conserved())
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: conservation violation {}", id, report);
+                return null;
+            }
+        }
         int priority = o.has("priority") ? o.get("priority").getAsInt() : 0;
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
                 heat, stir, sealed, duration, enthalpyKj, kinetics, conditions, outputs,

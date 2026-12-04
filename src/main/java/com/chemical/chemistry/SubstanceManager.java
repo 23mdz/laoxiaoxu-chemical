@@ -3,6 +3,7 @@ package com.chemical.chemistry;
 import com.chemical.api.Substance;
 import com.chemical.api.SubstanceState;
 import com.chemical.ChemicalMod;
+import com.chemical.core.species.impl.SpeciesExtras;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -34,6 +35,8 @@ public final class SubstanceManager
 {
     private static final Map<String, Substance> BY_ID = new HashMap<>();
     private static final Map<String, Substance> BY_FORMULA = new HashMap<>();
+    /** Optional P3 data (functional groups / structure / properties), keyed by substance id. */
+    private static final Map<String, SpeciesExtras> EXTRAS = new HashMap<>();
     private static volatile boolean builtinLoaded = false;
 
     private SubstanceManager()
@@ -42,10 +45,33 @@ public final class SubstanceManager
 
     public static synchronized void register(Substance s)
     {
+        register(s, SpeciesExtras.EMPTY);
+    }
+
+    /**
+     * Registers a substance together with its optional P3 species data. The old
+     * single-argument {@link #register(Substance)} stays source/binary
+     * compatible and clears any previously loaded extras for that id.
+     */
+    public static synchronized void register(Substance s, SpeciesExtras extras)
+    {
         if (BY_ID.containsKey(s.id()) && !"minecraft".equals(s.id()))
             ChemicalMod.LOGGER.warn("Substance '{}' replaced", s.id());
         BY_ID.put(s.id(), s);
         BY_FORMULA.put(normalizeFormula(s.formula()), s);
+        EXTRAS.put(s.id(), extras == null ? SpeciesExtras.EMPTY : extras);
+    }
+
+    /** Optional P3 species data loaded from {@code functional_groups}/{@code structure}/{@code properties}. */
+    public static Optional<SpeciesExtras> extras(String id)
+    {
+        return Optional.ofNullable(EXTRAS.get(id));
+    }
+
+    /** Snapshot of every loaded extras record (empty for legacy-only substances). */
+    public static Map<String, SpeciesExtras> allExtras()
+    {
+        return Map.copyOf(EXTRAS);
     }
 
     /** Ids deleted by a content pack; they resolve to a placeholder again. */
@@ -61,6 +87,7 @@ public final class SubstanceManager
     {
         Substance removed = BY_ID.remove(id);
         if (removed != null) BY_FORMULA.remove(normalizeFormula(removed.formula()));
+        EXTRAS.remove(id);
         if (id != null) DELETED.add(id);
     }
 
@@ -252,8 +279,13 @@ public final class SubstanceManager
             {
                 try
                 {
-                    Substance s = parseSubstance(el.getAsJsonObject());
-                    register(s);
+                    JsonObject object = el.getAsJsonObject();
+                    Substance s = parseSubstance(object);
+                    // P3: optional species data. Malformed optional fields reject
+                    // the whole entry (logged below) instead of loading a partial,
+                    // silently inconsistent species.
+                    SpeciesExtras extras = DataSpeciesCatalog.parseExtras(object, s.formula());
+                    register(s, extras);
                 }
                 catch (RuntimeException e)
                 {
@@ -299,6 +331,7 @@ public final class SubstanceManager
         DELETED.clear();
         com.chemical.chemistry.MissingReferences.clear();
         BY_FORMULA.clear();
+        EXTRAS.clear();
         FALLBACKS.clear();
         builtinLoaded = false;
         loadBuiltin();

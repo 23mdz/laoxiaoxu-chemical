@@ -298,16 +298,19 @@ class KernelPhysicsTest
     @Test
     void registryParsesOptionalCatalystDeactivationFields()
     {
+        registerTestSubstances();
         String json = """
                 {
                   "id": "kernel_test_reaction",
-                  "inputs": [{"id": "ethanol", "grams": 46.0}],
+                  "inputs": [{"id": "ethanol", "grams": 46.0},
+                             {"id": "acetic_acid", "grams": 60.0}],
                   "catalysts": [
                     {"id": "sulfuric_acid", "grams": 1.0, "min_purity": 0.9},
                     {"id": "platinum", "grams": 0.5, "rate_order": 2,
                      "deactivation_rate_per_s": 0.02, "deactivation_energy_kj_per_mol": 55.0}
                   ],
-                  "outputs": [{"id": "ethyl_acetate", "grams": 88.0}],
+                  "outputs": [{"id": "ethyl_acetate", "grams": 88.0},
+                              {"id": "water", "grams": 18.0}],
                   "enthalpy_kj_per_mol": -5.0,
                   "kinetics": {"solver": "ode", "rate_constant_per_s": 0.01,
                     "activation_energy_kj_per_mol": 50.0}
@@ -503,11 +506,14 @@ class KernelPhysicsTest
     @Test
     void reversibleReactionIsIndexedAndEligibleFromProductSide()
     {
+        registerSubstance("alpha", "C2H6O", 46.0, 1.0);
+        registerSubstance("beta", "C2H6O", 46.0, 1.0);
+        registerSubstance("gamma", "C2H6O", 46.0, 1.0);
         Reaction reversible = ReactionRegistry.parse(JsonParser.parseString("""
                 {
                   "id": "kernel_test_reversible",
                   "inputs": [{"id": "alpha", "grams": 46.0}],
-                  "outputs": [{"id": "beta", "grams": 88.0}],
+                  "outputs": [{"id": "beta", "grams": 46.0}],
                   "enthalpy_kj_per_mol": -5.0,
                   "kinetics": {"order": 1, "rate_constant_per_s": 0.01,
                     "activation_energy_kj_per_mol": 10, "keq": 4.0,
@@ -518,7 +524,7 @@ class KernelPhysicsTest
                 {
                   "id": "kernel_test_forward_only",
                   "inputs": [{"id": "alpha", "grams": 46.0}],
-                  "outputs": [{"id": "gamma", "grams": 88.0}],
+                  "outputs": [{"id": "gamma", "grams": 46.0}],
                   "kinetics": {"order": 1, "rate_constant_per_s": 0.01,
                     "activation_energy_kj_per_mol": 10, "solver": "ode"}
                 }
@@ -626,16 +632,16 @@ class KernelPhysicsTest
     @Test
     void engineStiffReactionDoesNotCreateMass()
     {
-        registerSubstance("nalpha", "Na", 1.0, 1.0);
-        registerSubstance("nbeta", "Nb", 1.0, 1.0);
-        registerSubstance("nproduct", "Np", 2.0, 1.0);
+        registerSubstance("nalpha", "H2", 2.0, 1.0);
+        registerSubstance("nbeta", "O2", 32.0, 1.0);
+        registerSubstance("nproduct", "H2O", 18.0, 1.0);
         Reaction burst = ReactionRegistry.parse(JsonParser.parseString("""
                 {
                   "id": "kernel_test_mass_burst",
                   "name_en": "Kernel Test Mass Burst",
-                  "inputs": [{"id": "nalpha", "grams": 10.0},
-                             {"id": "nbeta", "grams": 10.0}],
-                  "outputs": [{"id": "nproduct", "grams": 20.0}],
+                  "inputs": [{"id": "nalpha", "grams": 2.0},
+                             {"id": "nbeta", "grams": 16.0}],
+                  "outputs": [{"id": "nproduct", "grams": 18.0}],
                   "vessel_flags": ["REACTOR"],
                   "min_temperature": 20, "max_temperature": 1500,
                   "duration_ticks": 100,
@@ -648,8 +654,8 @@ class KernelPhysicsTest
         try
         {
             SimpleChemicalContainer container = new SimpleChemicalContainer(5000);
-            container.insert("nalpha", 10.0);
-            container.insert("nbeta", 10.0);
+            container.insert("nalpha", 2.0);
+            container.insert("nbeta", 16.0);
             container.setTemperature(500.0);
             StubHost host = new StubHost(container, Set.of("REACTOR"));
             ReactionEngine engine = new ReactionEngine(host);
@@ -658,13 +664,13 @@ class KernelPhysicsTest
             double total = 0.0;
             for (double mass : container.getContents().values()) total += mass;
             System.out.println("[KernelPhysicsTest] engine mass burst: total mass=" + total
-                    + " g (expected 20.0), contents=" + container.getContents());
-            assertTrue(Math.abs(total - 20.0) <= 1.0e-9 * 20.0,
-                    "the stiff engine step must not create or destroy mass (" + total + " vs 20.0)");
+                    + " g (expected 18.0), contents=" + container.getContents());
+            assertTrue(Math.abs(total - 18.0) <= 1.0e-9 * 18.0,
+                    "the stiff engine step must not create or destroy mass (" + total + " vs 18.0)");
             for (var entry : container.getContents().entrySet())
                 assertTrue(Double.isFinite(entry.getValue()) && entry.getValue() >= 0.0,
                         entry.getKey() + " must stay finite and non-negative: " + entry.getValue());
-            assertTrue(container.getMass("nproduct") > 19.0,
+            assertTrue(container.getMass("nproduct") > 17.0,
                     "the available reactants must end up as product: " + container.getMass("nproduct"));
         }
         finally

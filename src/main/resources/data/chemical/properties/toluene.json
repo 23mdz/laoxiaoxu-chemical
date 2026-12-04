@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "species": "toluene",
+  "display_name": "Toluene",
+  "properties": {
+    "liquid_heat_capacity": {
+      "form": "constant",
+      "a": 157.0,
+      "unit": "J/(mol*K)",
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed. / NIST Chemistry WebBook, liquid toluene Cp at 298.15 K; rounded to 157.0 J/(mol*K).",
+      "valid_min_k": 273.15,
+      "valid_max_k": 383.8,
+      "confidence": 0.95,
+      "uncertainty": "±2% (rounded tabulated value)",
+      "estimate": false
+    },
+    "antoine": {
+      "form": "log10(P_bar) = A - B/(C + T_K)",
+      "A": 4.07827,
+      "B": 1343.943,
+      "C": -53.773,
+      "unit": "log10(P/bar), T/K",
+      "source": "NIST Chemistry WebBook (https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=4), Williamham et al. (1945) Antoine coefficients for toluene, quoted validity 308.52-384.66 K.",
+      "valid_min_k": 308.52,
+      "valid_max_k": 384.66,
+      "confidence": 0.9,
+      "uncertainty": "fit deviation is +0.08% versus 101.325 kPa at 383.8 K; treat as a ±2% correlation",
+      "estimate": true
+    },
+    "vaporization": {
+      "form": "linear_between_anchors",
+      "anchors": [
+        {"temperature_k": 298.15, "delta_h_vap_j_per_mol": 38000.0},
+        {"temperature_k": 383.8, "delta_h_vap_j_per_mol": 33180.0}
+      ],
+      "unit": "J/mol",
+      "source": "NIST/CRC: dHvap(298.15 K) = 38.0 kJ/mol (rounded tabulated value) and 33.18 kJ/mol at 383.8 K (Majer and Svoboda, 1985); piecewise-linear interpolation between the anchors.",
+      "valid_min_k": 298.15,
+      "valid_max_k": 383.8,
+      "confidence": 0.95,
+      "uncertainty": "±0.5 kJ/mol at 298.15 K, ±0.1 kJ/mol at 383.8 K; interpolation reproduces the NIST 341.27 K value (35.65 kJ/mol) within 0.1 kJ/mol",
+      "estimate": false
+    },
+    "formation_enthalpy": {
+      "phase": "LIQUID",
+      "reference_temperature_k": 298.15,
+      "delta_h_f_j_per_mol": 12000.0,
+      "unit": "J/mol",
+      "source": "CRC Handbook 97th ed. / NIST standard enthalpy of formation of liquid toluene (+12.0 kJ/mol).",
+      "confidence": 0.98,
+      "uncertainty": "±0.2 kJ/mol",
+      "estimate": false
+    }
+  }
+}

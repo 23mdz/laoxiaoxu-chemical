@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "species": "benzene",
+  "display_name": "Benzene",
+  "properties": {
+    "liquid_heat_capacity": {
+      "form": "constant",
+      "a": 135.7,
+      "unit": "J/(mol*K)",
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed. / NIST Chemistry WebBook, liquid benzene Cp at 298.15 K; rounded to 135.7 J/(mol*K).",
+      "valid_min_k": 278.7,
+      "valid_max_k": 353.3,
+      "confidence": 0.95,
+      "uncertainty": "±2% (rounded tabulated value)",
+      "estimate": false
+    },
+    "antoine": {
+      "form": "log10(P_bar) = A - B/(C + T_K)",
+      "A": 4.01814,
+      "B": 1203.835,
+      "C": -53.226,
+      "unit": "log10(P/bar), T/K",
+      "source": "NIST Chemistry WebBook (https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=4), Williamham et al. (1945) Antoine coefficients for benzene, quoted validity 287.70-354.07 K.",
+      "valid_min_k": 287.7,
+      "valid_max_k": 354.07,
+      "confidence": 0.9,
+      "uncertainty": "fit deviation is +0.15% versus 101.325 kPa at 353.3 K; treat as a ±2% correlation",
+      "estimate": true
+    },
+    "vaporization": {
+      "form": "linear_between_anchors",
+      "anchors": [
+        {"temperature_k": 298.15, "delta_h_vap_j_per_mol": 33900.0},
+        {"temperature_k": 353.3, "delta_h_vap_j_per_mol": 30720.0}
+      ],
+      "unit": "J/mol",
+      "source": "NIST Chemistry WebBook: dHvap(298.15 K) = 33.9 ± 0.1 kJ/mol and 30.72 kJ/mol at 353.3 K (Majer and Svoboda, 1985); piecewise-linear interpolation between the anchors.",
+      "valid_min_k": 298.15,
+      "valid_max_k": 353.3,
+      "confidence": 0.95,
+      "uncertainty": "±0.1 kJ/mol at both anchors; interpolation reproduces NIST 313 K (33.0 kJ/mol) and 333 K (31.85 kJ/mol) values within 0.1 kJ/mol",
+      "estimate": false
+    },
+    "formation_enthalpy": {
+      "phase": "LIQUID",
+      "reference_temperature_k": 298.15,
+      "delta_h_f_j_per_mol": 49030.0,
+      "unit": "J/mol",
+      "source": "CRC Handbook 97th ed. / NIST standard enthalpy of formation of liquid benzene (+49.03 kJ/mol).",
+      "confidence": 0.98,
+      "uncertainty": "±0.1 kJ/mol",
+      "estimate": false
+    }
+  }
+}

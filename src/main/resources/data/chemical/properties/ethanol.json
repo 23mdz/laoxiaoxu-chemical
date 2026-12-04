@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "species": "ethanol",
+  "display_name": "Ethanol",
+  "properties": {
+    "liquid_heat_capacity": {
+      "form": "constant",
+      "a": 112.3,
+      "unit": "J/(mol*K)",
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed. / NIST Chemistry WebBook, liquid ethanol Cp at 298.15 K; rounded to 112.3 J/(mol*K).",
+      "valid_min_k": 273.15,
+      "valid_max_k": 351.5,
+      "confidence": 0.95,
+      "uncertainty": "±2% (rounded tabulated value)",
+      "estimate": false
+    },
+    "antoine": {
+      "form": "log10(P_bar) = A - B/(C + T_K)",
+      "A": 5.24677,
+      "B": 1598.673,
+      "C": -46.424,
+      "unit": "log10(P/bar), T/K",
+      "source": "NIST Chemistry WebBook (https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=4), Ambrose and Sprake (1970) Antoine coefficients for ethanol, quoted validity 292.77-366.63 K.",
+      "valid_min_k": 292.77,
+      "valid_max_k": 366.63,
+      "confidence": 0.9,
+      "uncertainty": "fit deviation is +0.19% versus 101.325 kPa at 351.5 K; treat as a ±2% correlation",
+      "estimate": true
+    },
+    "vaporization": {
+      "form": "linear_between_anchors",
+      "anchors": [
+        {"temperature_k": 298.15, "delta_h_vap_j_per_mol": 42300.0},
+        {"temperature_k": 351.5, "delta_h_vap_j_per_mol": 38560.0}
+      ],
+      "unit": "J/mol",
+      "source": "NIST Chemistry WebBook: dHvap(298.15 K) = 42.3 ± 0.4 kJ/mol (average of 12 values) and 38.56 kJ/mol at 351.5 K (Majer and Svoboda, 1985); piecewise-linear interpolation between the anchors.",
+      "valid_min_k": 298.15,
+      "valid_max_k": 351.5,
+      "confidence": 0.95,
+      "uncertainty": "±0.4 kJ/mol at 298.15 K, ±0.2 kJ/mol at 351.5 K; interpolation reproduces NIST 335-338 K values (39.3-39.5 kJ/mol) within 0.3 kJ/mol",
+      "estimate": false
+    },
+    "formation_enthalpy": {
+      "phase": "LIQUID",
+      "reference_temperature_k": 298.15,
+      "delta_h_f_j_per_mol": -277690.0,
+      "unit": "J/mol",
+      "source": "CRC Handbook 97th ed. / NIST standard enthalpy of formation of liquid ethanol (-277.69 kJ/mol).",
+      "confidence": 0.98,
+      "uncertainty": "±0.2 kJ/mol",
+      "estimate": false
+    }
+  }
+}

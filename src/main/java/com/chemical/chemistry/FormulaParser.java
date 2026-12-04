@@ -10,12 +10,20 @@ import java.util.Set;
  * Parses chemical formulas like "H2O", "C2H5OH", "Ca(OH)2", "CuSO4·5H2O"
  * into elemental compositions and guesses the aggregation state of unknown
  * formulas.
+ *
+ * <p>State annotations written as a trailing group ("HCl(aq)", "H2O(l)",
+ * "CO2(g)") are accepted and ignored: they describe the physical state, not
+ * the composition, so "HCl(aq)" parses as HCl. Only the annotation words are
+ * skipped; any other non-element group is still rejected.</p>
  */
 public final class FormulaParser
 {
     private FormulaParser()
     {
     }
+
+    /** Physical-state annotations that may appear as a parenthesised group. */
+    private static final Set<String> STATE_ANNOTATIONS = Set.of("s", "l", "g", "aq", "solid", "liquid", "gas", "aqueous");
 
     public record Composition(Map<String, Integer> elements, double molarMass)
     {
@@ -147,6 +155,13 @@ public final class FormulaParser
                     while (j < n && Character.isDigit(s.charAt(j))) j++;
                     mult = Integer.parseInt(s.substring(start, j));
                 }
+                if (isStateAnnotation(inner))
+                {
+                    // "(aq)"/"(l)"/... describes the phase; it carries no atoms
+                    if (mult != 1) throw new IllegalArgumentException("state annotation cannot have a multiplier: " + inner + mult);
+                    i = j;
+                    continue;
+                }
                 Map<String, Integer> sub = new LinkedHashMap<>();
                 parsePart(inner, sub, depth + 1);
                 merge(out, sub, mult);
@@ -173,6 +188,11 @@ public final class FormulaParser
                 throw new IllegalArgumentException("unexpected character '" + c + "' in " + s);
             }
         }
+    }
+
+    private static boolean isStateAnnotation(String inner)
+    {
+        return STATE_ANNOTATIONS.contains(inner.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static void merge(Map<String, Integer> target, Map<String, Integer> src, int mult)
