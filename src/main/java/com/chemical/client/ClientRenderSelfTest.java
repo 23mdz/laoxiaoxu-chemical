@@ -146,7 +146,7 @@ public final class ClientRenderSelfTest
             GuideScreen guide = new GuideScreen();
             guideControls = guide.buildControlsForTest();
             guidePages = guide.totalPages();
-            boolean ok = guideControls == 6 && guidePages == 7 && guide.chapterCount() == 2;
+            boolean ok = guideControls == 7 && guidePages == 7 && guide.chapterCount() == 2;
             if (ok)
                 ChemicalMod.LOGGER.info("[CLIENT-PASS] guide screen built - {} control(s), {} chapter(s), {} page(s)",
                         guideControls, guide.chapterCount(), guidePages);
@@ -162,8 +162,37 @@ public final class ClientRenderSelfTest
             failures++;
             ChemicalMod.LOGGER.error("[CLIENT-FAIL] guide screen threw while building controls", e);
         }
-        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s)",
-                attachable, representatives.size(), vertices, failures, redstoneControls, guideControls);
+        // P3.6-4: the route browser must build its controls and compute real
+        // routes from the loaded reaction network on a client.
+        int routeControls = 0;
+        int routeTargets = 0;
+        int routeSteps = 0;
+        try
+        {
+            RouteScreen routes = new RouteScreen();
+            routeControls = routes.buildControlsForTest();
+            routeTargets = routes.prepareForTest();
+            routeSteps = routes.stepCountForTest();
+            boolean ok = routeControls == 6 && routeTargets > 0 && routeSteps > 0;
+            if (ok)
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] route screen built - {} control(s), {} target(s), "
+                        + "{} step(s) in the first route", routeControls, routeTargets, routeSteps);
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] route screen - {} control(s), {} target(s), "
+                                + "{} step(s) in the first route",
+                        routeControls, routeTargets, routeSteps);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failures++;
+            ChemicalMod.LOGGER.error("[CLIENT-FAIL] route screen threw while building controls/routes", e);
+        }
+        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s)",
+                attachable, representatives.size(), vertices, failures, redstoneControls, guideControls,
+                routeControls, routeTargets);
     }
 
     /** Vertex sink that counts and validates emitted coordinates. */

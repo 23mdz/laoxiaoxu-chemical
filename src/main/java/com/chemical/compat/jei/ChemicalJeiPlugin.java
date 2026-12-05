@@ -4,6 +4,11 @@ import com.chemical.api.Substance;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
+import com.chemical.reaction.route.Route;
+import com.chemical.reaction.route.RouteBrowser;
+import com.chemical.reaction.route.RouteConditions;
+import com.chemical.reaction.route.RouteResult;
+import com.chemical.reaction.route.RouteStep;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -39,6 +44,9 @@ public class ChemicalJeiPlugin implements IModPlugin
             new RecipeType<>(new ResourceLocation("chemical", "substance"), SubstanceInfo.class);
     public static final RecipeType<ReactionInfo> REACTION_TYPE =
             new RecipeType<>(new ResourceLocation("chemical", "reaction"), ReactionInfo.class);
+    /** P3.6-4: open reaction routes computed from the network (never a fixed recipe table). */
+    public static final RecipeType<RouteInfo> ROUTE_TYPE =
+            new RecipeType<>(new ResourceLocation("chemical", "route"), RouteInfo.class);
 
     @Override
     public ResourceLocation getPluginUid()
@@ -50,7 +58,8 @@ public class ChemicalJeiPlugin implements IModPlugin
     public void registerCategories(IRecipeCategoryRegistration registration)
     {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(new SubstanceCategory(gui), new ReactionCategory(gui));
+        registration.addRecipeCategories(new SubstanceCategory(gui), new ReactionCategory(gui),
+                new RouteCategory(gui));
     }
 
     @Override
@@ -63,6 +72,23 @@ public class ChemicalJeiPlugin implements IModPlugin
         List<ReactionInfo> reactions = new ArrayList<>();
         for (Reaction reaction : ReactionRegistry.all()) reactions.add(new ReactionInfo(reaction));
         registration.addRecipes(REACTION_TYPE, reactions);
+
+        // One information page per target that has at least one computed route.
+        // Bounded and deterministic; the category shows the alternatives, so it
+        // does not collapse the open reaction network into one recipe.
+        List<RouteInfo> routes = new ArrayList<>();
+        try
+        {
+            RouteBrowser browser = RouteBrowser.fromRegistry();
+            for (RouteResult result : browser.interestingTargets(4, 3, 80))
+                routes.add(new RouteInfo(result));
+        }
+        catch (RuntimeException e)
+        {
+            // JEI must never crash the mod when the reaction data is broken
+            com.chemical.ChemicalMod.LOGGER.error("Could not compute JEI reaction routes", e);
+        }
+        registration.addRecipes(ROUTE_TYPE, routes);
     }
 
     /** Wrapper so JEI can show a substance. */
@@ -85,6 +111,19 @@ public class ChemicalJeiPlugin implements IModPlugin
         public String title()
         {
             return reaction.id();
+        }
+    }
+
+    /**
+     * One JEI page for a target with computed production routes. The page shows
+     * every route alternative the network returns (target, raw materials,
+     * conditions/channels of the steps), it is not a lookup recipe.
+     */
+    public record RouteInfo(RouteResult result)
+    {
+        public String title()
+        {
+            return result.target();
         }
     }
 
@@ -228,6 +267,95 @@ public class ChemicalJeiPlugin implements IModPlugin
                 sb.append(amount.id()).append(' ').append(String.format(Locale.ROOT, "%.1f g", amount.grams()));
             }
             return sb.toString();
+        }
+    }
+
+    /**
+     * P3.6-4 route information page. The first route of the target is drawn in
+     * full (ordered steps, raw materials, conditions and channel ids); the
+     * remaining alternatives are summarised so a player sees the open network
+     * instead of one recipe.
+     */
+    public static class RouteCategory implements IRecipeCategory<RouteInfo>
+    {
+        private static final int WIDTH = 256;
+        private static final int HEIGHT = 96;
+        private final IDrawable background;
+        private final IDrawable icon;
+
+        public RouteCategory(IGuiHelper gui)
+        {
+            this.background = gui.createBlankDrawable(WIDTH, HEIGHT);
+            this.icon = gui.createDrawableItemStack(new net.minecraft.world.item.ItemStack(
+                    net.minecraft.world.item.Items.COMPASS));
+        }
+
+        @Override
+        public IDrawable getIcon()
+        {
+            return icon;
+        }
+
+        @Override
+        public RecipeType<RouteInfo> getRecipeType()
+        {
+            return ROUTE_TYPE;
+        }
+
+        @Override
+        public Component getTitle()
+        {
+            return Component.translatable("chemical.jei.routes");
+        }
+
+        @Override
+        public IDrawable getBackground()
+        {
+            return background;
+        }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, RouteInfo recipe, IFocusGroup focuses)
+        {
+            // pure information page: no slots
+        }
+
+        @Override
+        public void draw(RouteInfo recipe, IRecipeSlotsView slots, GuiGraphics graphics,
+                         double mouseX, double mouseY)
+        {
+            RouteResult result = recipe.result();
+            if (result.routes().isEmpty()) return;
+            var font = Minecraft.getInstance().font;
+            graphics.drawString(font, result.target() + "  (" + result.routes().size() + " route(s))",
+                    4, 4, 0xFF202020, false);
+            int y = 16;
+            for (int i = 0; i < Math.min(2, result.routes().size()); i++)
+            {
+                Route route = result.routes().get(i);
+                graphics.drawString(font, font.plainSubstrByWidth(
+                                (i + 1) + ". " + route.summaryText(), WIDTH - 8),
+                        4, y, 0xFF303030, false);
+                y += 10;
+            }
+            Route first = result.routes().get(0);
+            graphics.drawString(font, font.plainSubstrByWidth(
+                            "raw: " + String.join(", ", first.rawMaterials()), WIDTH - 8),
+                    4, y, 0xFF505050, false);
+            y += 10;
+            for (RouteStep step : first.steps())
+            {
+                RouteConditions conditions = step.conditions();
+                String summary = conditions.summary();
+                String catalysts = step.catalystIds().isEmpty()
+                        ? "" : "  cat: " + String.join(",", step.catalystIds());
+                String line = step.displayId() + catalysts
+                        + (summary.isEmpty() ? "" : "  [" + summary + "]");
+                graphics.drawString(font, font.plainSubstrByWidth(line, WIDTH - 8), 4, y,
+                        0xFF606060, false);
+                y += 9;
+                if (y > HEIGHT - 12) break;
+            }
         }
     }
 }

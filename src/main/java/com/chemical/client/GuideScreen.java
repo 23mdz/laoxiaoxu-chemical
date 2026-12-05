@@ -135,6 +135,7 @@ public final class GuideScreen extends Screen
     private Button nextButton;
     private Button previewButton;
     private Button closeButton;
+    private Button routesButton;
 
     private static Hologram activeHologram;
     private static boolean tickerInstalled;
@@ -234,6 +235,13 @@ public final class GuideScreen extends Screen
         closeButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.close"), b -> onClose())
                 .bounds(panelX + 222, footerY, 90, 18).build());
+        controlsBuilt++;
+
+        // P3.6-4: the route browser is reachable from the manual; chapters 1-2
+        // stay unchanged, this is an additive entry point placed in the title row
+        routesButton = addRenderableWidget(Button.builder(
+                        Component.translatable("chemical.guide.routes"), b -> RouteScreen.open())
+                .bounds(panelX + 222, panelY + 3, 90, 16).build());
         controlsBuilt++;
 
         updateControls();

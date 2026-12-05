@@ -3,7 +3,12 @@ package com.chemical.command;
 import com.chemical.ChemicalMod;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.container.ChemicalContainerCapability;
+import com.chemical.reaction.route.RouteBrowser;
+import com.chemical.reaction.route.RouteQuery;
+import com.chemical.reaction.route.RouteReport;
+import com.chemical.reaction.route.RouteResult;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -23,6 +28,11 @@ import java.util.List;
  */
 public final class ChemicalCommands
 {
+    /** Routes the command searches for; extra routes are only counted, not printed. */
+    private static final int ROUTE_COMMAND_MAX_ROUTES = 20;
+    /** Routes printed per invocation (the rest are counted in the header). */
+    private static final int ROUTE_COMMAND_PRINTED_ROUTES = 3;
+
     private ChemicalCommands()
     {
     }
@@ -93,6 +103,16 @@ public final class ChemicalCommands
                                                 com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "state"))))))
                 .then(Commands.literal("stream")
                         .executes(ctx -> streamSummary(ctx.getSource())))
+                .then(Commands.literal("routes")
+                        .then(Commands.argument("target", StringArgumentType.word())
+                                .executes(ctx -> routes(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "target"),
+                                        RouteQuery.DEFAULT_MAX_STEPS))
+                                .then(Commands.argument("maxSteps",
+                                                IntegerArgumentType.integer(1, RouteQuery.MAX_STEPS))
+                                        .executes(ctx -> routes(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "target"),
+                                                IntegerArgumentType.getInteger(ctx, "maxSteps"))))))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())));
         dispatcher.register(chemical);
@@ -351,6 +371,33 @@ public final class ChemicalCommands
                         + " substances, " + com.chemical.reaction.ReactionRegistry.all().size()
                         + " reactions"), false);
         return 1;
+    }
+
+    /**
+     * {@code /chemical routes <target> [maxSteps]}: prints the production routes
+     * the reaction network computes for the target, with each step's reactants,
+     * products, condition window and catalysts. Works from the console/RCON: it
+     * never asks for a player, so a dedicated server can use it.
+     */
+    private static int routes(CommandSourceStack source, String target, int maxSteps)
+    {
+        RouteBrowser browser = RouteBrowser.fromRegistry();
+        RouteResult result = browser.routes(RouteQuery.of(target)
+                .withMaxSteps(maxSteps)
+                .withMaxRoutes(ROUTE_COMMAND_MAX_ROUTES));
+        List<String> lines = RouteReport.lines(result, ROUTE_COMMAND_PRINTED_ROUTES);
+        if (!result.hasRoutes())
+        {
+            source.sendFailure(Component.literal(lines.get(0)));
+            for (int i = 1; i < lines.size(); i++)
+            {
+                String extra = lines.get(i);
+                source.sendSuccess(() -> Component.literal(extra), false);
+            }
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return result.routes().size();
     }
 
     private static VesselBlockEntity lookedAtVessel(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException
