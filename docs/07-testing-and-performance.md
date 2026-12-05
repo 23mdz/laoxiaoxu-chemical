@@ -8,10 +8,10 @@
 
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
-| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API | **747/747（89 套件）** |
+| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API | **748/748（89 套件）** |
 | 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物 | 182 substances / 136 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings |
 | 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.40.0：1647 entries / 99 apparatus / 60 placeable） |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (1979 checks + 29 walkthroughs)** | 全过 |
+| 无头服务端自测 | `tools/verify.ps1 -ClientSeconds 85` | **SELFTEST: OK (2031 checks + 29 walkthroughs)** | 全过 |
 | 客户端冒烟 | `tools/verify.ps1 -SkipClient` 或 `-ClientSeconds 85` | 主菜单 + 22 项渲染 | 全过（1.40.0 发布跑） |
 | 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备/P3.6 通道与路线 | 人工 + 脚本辅助 |
 
@@ -489,6 +489,8 @@ PFR/精馏/分离覆盖保持。
 
 ## 7.19 1.40.0 自动化验证（P3.7–P3.9）
 
+### 7.19.1 早期 worktree 基线（1979）
+
 在独立 worktree（`F:\mod\Chemical\.agents\worktrees\p39-docs-verify`，HEAD `852fc29`，只把
 `mod_version` 改为 1.40.0，并补齐主树 HEAD 未跟踪的 3 个资源文件：`data/minecraft/tags/blocks/
 mineable/{pickaxe,shovel}.json` 与 `data/chemical/loot_tables/blocks/polymer_insulation_block.json`；
@@ -508,28 +510,52 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient
 | `SELFTEST` | **PASS=1979 FAIL=0 walkthroughs=29/0 suites_completed=1** |
 | JUnit | **89 suites / 747 tests / 0 failed**（`build/test-results/test/TEST-*.xml`） |
 | 客户端 | **22 render checks**（P3.9 GUI 跑；P3.8 新增 stream table/overlay 一项） |
-| 数据审计 | substances=182 reactions=136 channel_reactions=13 channels=28 polymers=2 problems=0 warnings=0 |
-| jar 审计 | entries=1647 apparatus=99 placeable=60 problems=0 warnings=0 |
 
-新增检查（相对 1.37.0 的 1348）：
+该 1979 是 **P3.9-9 capacity-full 修复之前**的基线；随后 P3.5 use case 增加 33 项（2012），
+p35 收尾再增加 19 项，主树最终为 **2031**（§7.19.2）。
+
+### 7.19.2 主树最终 verify（2031）
+
+在 soak 结束、GUI/soak 进程清理后，于主树跑 `tools\verify.ps1 -ClientSeconds 85`：
+
+| 项 | 结果 |
+| --- | --- |
+| `AUDIT` | OK：182/136/13/28/polymers=2，0 problems / 0 warnings |
+| `JAR` | OK：1647 entries / 99 apparatus / 60 placeable，0 problems / 0 warnings |
+| `BUILD` | OK → `build/libs/chemical-1.40.0.jar`，刷新 `release/chemical-1.40.0.jar`（2,402,014 B / `FFD012C3...`） |
+| `SELFTEST` | **PASS=2031 FAIL=0 walkthroughs=29/0** |
+| JUnit | **89 suites / 748 tests / 0 failed** |
+| 客户端 | **CLIENT: OK（主菜单 + 22 render checks）** |
+
+数字演进：worktree 1979 → 中间 2012（+33 P3.5 capacity-full）→ 最终 **2031**（p35 +19）。
+**2031/748 是最终发布口径**，1979/747 只是历史任务运行。
+
+新增检查（相对 1.37.0 的 1348，2031 = 1348 + 626 + 33 + 19 + 5）：
 
 | 套件 | 检查数 |
 | --- | --- |
 | `PolymerProductSelfTest`（P3.7-2） | **221** |
 | `SurvivalEconomySelfTest`（P3.7-3，三链） | **303**（chain A/B/C = true） |
 | `ControllerSelfTest`（P3.8-1） | **61**（闭环 40.193 °C / 末 60 s ±0.193 °C；趋势 201 样本/回放 208） |
-| `SaveMigrationSelfTest`（P3.9-1，真实旧档） | **41 `[PASS]`**（save/load/卸载/重进/幂等） |
-| 其它（P3.8-2 balance snapshot 等） | 闭环/P3.7 链外的固定检查 |
+| `SaveMigrationSelfTest`（P3.9-1，合成旧 tag + 真实磁盘） | **41 `[PASS]`**（save/load/卸载/重进/幂等） |
+| `P35DevicesSelfTest` 新增 capacity-full 等 | **33** |
+| p35 收尾新增检查 | **19** |
+| 其它（P3.8-2 balance snapshot 等） | 5 |
 
-新增 JUnit（相对 660 基线 +87）：`SaveSchemaTest` 12、`SaveGuardsTest` 6、`LegacySaveMigrationTest` 11、
+新增 JUnit（相对 660 基线 **+88**）：`SaveSchemaTest` 12、`SaveGuardsTest` 6、`LegacySaveMigrationTest` 11、
 `ContentPackManifestTest` 18、`ContentPackValidationTest` 21、`P39ContentPackDataTest` 8、
 `ApiExtensionsTest` 9、`CoreNoMinecraftTest` 2；P3.8 的 `TrendRecorderTest` 10、`PidControllerTest` 9、
 `BalanceSnapshotTest` 9、`ChemicalBalanceCommandTest` 7、`StreamTableScreenTest` 7、`GuideScreenTest` 1；
-P3.7 的 `PolymerDescriptorTest`/`PolymerDataTest`。
+P3.7 的 `PolymerDescriptorTest`/`PolymerDataTest` + p35 的 1 项。
 
-性能：**未在 P3.9 重测**，沿用 P3.5/task-47 实测：10 级精馏固定步 P95 **0.448 ms**、
-20 反应器 **20.91 µs/tick/reactor**、20 网络/100 节点 **230.07 µs**（最差 1883 µs）；
-P3.9 特有的 MSPT/趋势同步/分配/包量未测。
+性能：P3.9 的 2 h soak 用 6/33 世界实测 TPS/MSPT（见 [p3.9-final §3](p3/p3.9-final.md)）；
+10 级精馏 P95 **0.448 ms**、20 反应器 **20.91 µs/tick/reactor**、20 网络/100 节点 **230.07 µs**
+仍是 P3.5/task-47 的基线；P3.9 专用的趋势同步/分配/包量未测。
 
-未验证（如实）：双真实客户端、2 h soak、P3.7 GUI 盐链/回收（ServerLevel 303 是权威证据）、
-内容包在真实客户端重启中的热注入、1.38/1.39 独立发行。见 [p3.9-report](p3/p3.9-report.md)。
+2 h soak 通过：clean 6/33、7326.7 s watch、122/122 样本 6/6 CONVERGED、TPS 20.000、
+MSPT 0.652 ms、NaN 0；raw P3.4 line drift -239.685 g 全部为硫酸催化剂 sink（-239.850 g），
+非催化 +0.165 g。heap/GC/包量未采集。
+
+未验证（如实）：P3.7 GUI 盐链/回收（ServerLevel 303 是权威证据）、内容包在真实客户端重启中的
+热注入、1.38/1.39 独立发行。双客户端已做真实窗口 2/8→1/8→2/8（`p39/dual/02`–`04`），
+方块级同步/双在线区块卸载未验证；2 h soak 细节见 [p3.9-final §3](p3/p3.9-final.md)。

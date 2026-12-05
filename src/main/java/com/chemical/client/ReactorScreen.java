@@ -366,8 +366,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             for (int i = 0; i < rows; i++)
             {
                 String rate = formatChannelRate(vessel.getSimChannelRates().get(i));
-                String label = showChannelAdvanced
-                        ? channelName(vessel, i) : channelShortName(vessel, i);
+                String label = channelShortName(vessel, i);
                 graphics.drawString(font, fitted(Component.literal(label),
                                 "  " + rate + " mol/tick  "
                                         + String.format("%.2f", vessel.getSimChannelProductGrams().get(i)) + " g", 12),
@@ -410,7 +409,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         }
 
         // contents (the channel table takes precedence, so fewer rows fit)
-        int contentRows = vessel.hasSimChannelMetrics() ? 3 : 8;
+        int contentRows = vessel.hasSimChannelMetrics() ? (showChannelAdvanced ? 2 : 3) : 8;
         graphics.drawString(font, Component.translatable("chemical.reactor.contents"), leftPos + 10, y, 0xE8E8F8, false);
         y += 12;
         int shown = 0;

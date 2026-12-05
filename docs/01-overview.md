@@ -67,7 +67,7 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   61 checks）；`BalanceSnapshot` 同时驱动 StreamTableScreen（三页/基础/高级）、`TopologyOverlay`
   （`B` 键）与 `/chemical balance`；实验手册扩到 3 章/10 页（见 [14](14-p3.8-visualization.md)）。
 - **P3.9 存档/内容包/API（1.40.0）**：五个持久化 block entity 写 `data_version` 并按纯 Java 迁移链
-  v1→v2（失败保留原 tag、update tag 不迁移；真实旧档 round-trip **41 PASS**）；内容包 schema v2 可声明
+  v1→v2（失败保留原 tag、update tag 不迁移；合成旧 tag + 真实磁盘 round-trip **41 PASS**）；内容包 schema v2 可声明
   物质/官能团/模板/反应/路线并原子加载；`com.chemical.api` 1.0.0 + ServiceLoader `DeviceModelProvider`/
   `PropertyProvider` 扩展（见 [P3.9 报告](p3/p3.9-report.md) / [p3.9-save-api](p3/p3.9-save-api.md)）。
 - **试剂获取**：`/chemical give substance <id> [克数] [纯度]` 填充手持容器或直接发放试剂瓶；所有方块被破坏时都会掉落自身（容器保留内容物）。

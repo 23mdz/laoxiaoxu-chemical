@@ -278,7 +278,7 @@ x_D≈0.8002 仅作设计改进证据。
 | D / B；L_r / V_r / L_s / V_s | 0.154 / 0.846；0.308 / 0.462 / 1.308 / 0.462 mol/s |
 | Qc / Qr / R_E / ε_E | **−18.152 / +18.485 kW / 0.303 kW / 1.64 %**（≤5%） |
 | 迭代（冷/热） | 49 / 3（热启动，收敛后抛光；0 回退） |
-| 诊断 | `OK` + `DIST_COMPOSITION_EXTRAPOLATION`（x_D 略超 NRTL 拟合上限 0.7472） |
+| 诊断 | `OK` + `DIST_COMPOSITION_EXTRAPOLATION`（x_D 略超 NRTL 拟合上限 0.7482） |
 
 R 单变量（只改 R）：x_D 0.74659 → 0.75935 → 0.77429、x_B 0.21871 → 0.21638 → 0.21366（R=1.5/2/3），
 单调、不越过共沸上限。世界设备（5 节点/5 设备，feed/distillate/bottoms + 内部回流端口）现场进料
@@ -354,8 +354,8 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 
 | 层 | 覆盖 | 结果 |
 | --- | --- | --- |
-| JUnit（`./gradlew test`） | 1.35 的 241 + P3.5 新增 229 + P3.6 新增 130 + P3.7/P3.8 用例 + P3.9 新增 87（save 29、content 47、API 11） | **747/747（89 套件）** |
-| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **1979 checks / 29 WF / 0 FAIL** |
+| JUnit（`./gradlew test`） | 1.35 的 241 + P3.5 新增 229 + P3.6 新增 130 + P3.7/P3.8 用例 + P3.9 新增 88（save 29、content 47、API 11、p35 1） | **748/748（89 套件）** |
+| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **2031 checks / 29 WF / 0 FAIL** |
 | 其中 P3.3/P3.4 | `FlowsheetSelfTest` **61**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **86** | 全 PASS |
 | 其中 P3.5 | `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** | 全 PASS |
 | 其中 P3.6/P3.7 | `P36ChannelSelfTest` **70**、`WorldgenResourceSelfTest` **160**、`PolymerProductSelfTest` **221**、`SurvivalEconomySelfTest` **303** | 全 PASS |

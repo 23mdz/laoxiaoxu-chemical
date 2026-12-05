@@ -171,8 +171,8 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 - 新器材/行为：自测（无头）暴露最小用例在 `com.chemical.debug`；新控制/红石逻辑参考 `RedstoneControlTest`。
 - 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
-- 发布前：`./gradlew test`（747 项/89 套件）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
-  （1979 checks + 29 walkthroughs，客户端 22 render checks）全绿；产线/设备/通道/路线/存档/内容包改动
+- 发布前：`./gradlew test`（748 项/89 套件）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
+  （2031 checks + 29 walkthroughs，客户端 22 render checks）全绿；产线/设备/通道/路线/存档/内容包改动
   再加 GUI/专用服务器验收记录。
 
 ## 8.10 P3 流程扩展（unitop / 设备 / 产线）
@@ -239,7 +239,7 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
    无上限用 `—`/本地化“无上限”。
 7. **测试要求**：结构/模板 → `core.sandbox` JUnit + `ReactionTemplateDataTest`；通道 → 解析/条件/守恒/
    分布 JUnit + `P36ChannelSelfTest` ServerLevel；路线 → 数据/算法/命令 JUnit；UI → `ClientRenderSelfTest`。
-   全部改动跑 `audit_data.py` + `gradlew test` + `verify.ps1 -SkipClient`（747/1979 基线）。
+   全部改动跑 `audit_data.py` + `gradlew test` + `verify.ps1 -SkipClient`（748/2031 基线）。
 
 ## 8.13 P3.9 扩展点：内容包 v2、公共 API 与存档 schema
 

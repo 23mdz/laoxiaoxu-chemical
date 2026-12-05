@@ -1190,7 +1190,8 @@ tools/gui_test/evidence/p36/server/
 
 ### 19.8 task-73 retry2（1.40.0 jar，仍未通过）
 
-证据 `tools/gui_test/evidence/p37/retry2/`（1.40.0 jar 2,392,172 B）。
+证据 `tools/gui_test/evidence/p37/retry2/`（当时 1.40.0 构建 2,392,172 B；最终发布
+`release/chemical-1.40.0.jar` 2,402,014 B / `FFD012C3...`，见 §20）。
 
 - 盐链：`10-brine-recipe` 网格 2 rock_salt+水瓶 → `14-salt-shift` 结果槽显示 **2×salt**；
   但 `15-salt-inventory` 与 playerdata 仍无 `chemical:salt`，输出未取入背包 → **仍未通过**。
@@ -1204,14 +1205,22 @@ tools/gui_test/evidence/p36/server/
 
 ## 20 P3.9 最终 GUI / 多人 / soak / 性能验收（2026-12-05）
 
-P3.8 UI 提交 **22bf005**；详细记录见 **[p3.9-final.md](p3.9-final.md)**，证据
-`tools/gui_test/evidence/p39/`（17 张截图 + `latest.log` + `run.json`）。
+P3.8 UI 提交 **22bf005**，后续 **00ba32c** 修复 controller 状态行/Reactor 短通道名；详细记录见
+**[p3.9-final.md](p3.9-final.md)**，证据 `tools/gui_test/evidence/p39/`（17 张 P3.8 截图 +
+`latest.log` + `run.json`）。最终主树 verify：**SELFTEST 2031/0、748 JUnit、CLIENT 22 render checks**；
+发布 jar `release/chemical-1.40.0.jar` **2,402,014 B**（verify 重建 2026-12-06，
+`compileJava test` + `build` 成功），SHA-256
+`FFD012C3F0ABEA8D96E0A76D32976FDC19E8F3ABB711001D6DDFD66E4EC1FE05`。
+Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/overlay 通过，reactor
+基础/高级布局通过（高级条件尾部仍 `grou...` 截断，内容有意 2 行）；详见 §1.1/p3.9-final 与
+`evidence/p39/ui-fix/`。
 
-### 20.1 真实 GUI（通过）
+### 20.1 真实 GUI（通过；reactor 条件文本 partial）
 
 客户端 jar `chemical-1.37.0.jar` 2,292,086 B（SHA-256
 `9FED59A5D4523A8D9E92D86C641C1E49E5A56B2F83B8921BEDD31533FC44B296`），世界
-`p3-gui-line`，1280x720/guiScale=2。
+`p3-gui-line`，1280x720/guiScale=2。（这是 15:18 的 P3.8 GUI 采集 jar；最终 ch-test 已部署
+1.40.0 `2,402,014 B`。）
 
 - StreamTableScreen：`11-stream-streams-basic`（8 设备/8 边、6 流股、mol/s+g/s）、
   `12-stream-devices-basic`、`13-stream-balance-basic`（持液 191.6368 mol/11046.855 g、
@@ -1221,21 +1230,27 @@ P3.8 UI 提交 **22bf005**；详细记录见 **[p3.9-final.md](p3.9-final.md)**�
 - GuideScreen 第 3 章三页：`31`/`32`/`33`（精馏塔/PID/诊断）。
 - ControllerScreen：`40-controller`（SP 50.0、Kp 8.00、Ki 0.250、Kd 0.00、PV/SP/OUT 趋势；
   独立控制器显示“2 格内没有传感器”故障，属预期）。未验证改 PID 参数后的闭环。
-- 保存重进：`50`/`51`/`52`，StreamTableScreen 重新打开且同一 8 设备网络/6 流股恢复。
+- **post-fix 真实截图**：`ui-fix/controller-fixed-real.png` PASS（状态行在按钮下方、无重叠，
+  测量/SP/OUT/信号/故障可读）；`ui-fix/overlay-fixed-real.png` PASS（280 px 面板，`1.0818 mol/s`
+  完整、无 `… m` 截断）；`ui-fix/reactor-basic-real2.png` PASS（`ort...`/`para` 短名可区分，
+  3 行内容未被压）；`ui-fix/reactor-advanced-real2.png` **PASS（布局）**：高级也用 `ort...`/`para`，
+  内容仅 2 行（硝酸/硝基甲苯），第 3 行不存在、不再被“基础”按钮覆盖。残余：条件尾部仍
+  `grou...` 截断，高级内容列表有意只显示 2 行，不是完整 5 项。
+- 保存重进：`50`/`51`/`52`，StreamTableScreen 重新打开且同一 8 设备网络/6 流股恢复；
+  ui-fix 的 `40-title`/`41-reentered` 再次保存重进验证世界加载。
 
-### 20.2 多人 / soak / 性能（未通过）
+### 20.2 多人 / soak / 性能（双客户端部分、true-2h 通过；堆/GC/包量未验证）
 
-- **双客户端未验证**：本环境只有 1 个离线账号/1 个 HMCL 实例；尝试第二客户端在
-  authentication/Realms 阶段未进服，连接/权威/同步/断线重连/卸载恢复均未验证。
-- **2h clean soak 完成（7204.3 s / 120 samples）**：world `p39_soak_clean`，6 网络/33 设备，
-  commit ON；5 项 monitor checks 全 PASS。TPS mean **20.000**（min 19.987）、MSPT mean **0.649 ms**
-  （max 0.897）、堆 mean **1,579,049 KB**（max 1,585,796 KB）、CPU 349,437 ms/7204 s≈4.85% 单核、
-  sidecar GC YGC 96→156、FGC 0、GCT 0.494 s、NaN 无。**但 `network@28,200,4`（extractor）状态
-  `DEVICE_FAILED`（steps=49/sim=24.5 s），全程只有 5/6 CONVERGED**；包量与完整守恒 drift 未被
-  clean monitor 采集，未验证。
-- **性能未在 P3.9 重测**：沿用 §17/task-47 的 10 级精馏 P95 **0.448 ms**、20 反应器
-  **20.91 µs/tick/reactor**、网络 scale 230.07 µs、TPS ~19.6-20.05；P3.9 专门的 MSPT/趋势同步/
-  分配/包量未测。
-- 结论：GUI 通过；2h soak 完成但有 1 个 extractor 网络失败，双客户端/包量/完整守恒未验证，
-  P3.9 整体仍为 partial，不标 complete。
+- **双客户端部分验证**：两个真实离线客户端 `laoxiaoxu`/`p3client2`，RCON `list` 2/8 → 断线 1/8 →
+  重连 2/8；真实桌面截图 `evidence/p39/dual/02`/`03`/`04`。块级交互同步、区块卸载/重载未验证。
+- **true-2h clean soak 完成（7326.7 s watch / 122 samples）**：world `p76_clean_2h`，fresh 6 网络/33 设备，
+  heater BE 存在，commit ON；**122/122 样本 6/6 CONVERGED**，extractor solute=acetic_acid 全程，
+  extract 罐 19.0→**25 312.0 g**，最终 steps **14 472**（外部样本 14 560）。TPS **20.000**，
+  MSPT mean **0.652 ms**（0.602–0.719），NaN/Flash 单相/OUTLET_CAPACITY_FULL 均 0。
+  extractor rig mass **53 256.00→53 256.00 g（drift 0.000）**；旧线 raw drift **-239.685 g**
+  = 硫酸催化剂 sink **-239.850 g**，非催化 drift **+0.165 g**（通过），不是引擎丢料。
+  **未采集**：堆/GC、包量；性能沿用 §17/task-47（P95 0.448 ms、20 反应器 20.91 µs、网络 230.07 µs）。
+- 结论：GUI 通过（post-fix 视觉 caveat）；true-2h 6/6 与质量对账通过（催化剂 sink 已解释）；
+  双客户端部分（真实窗口 02/03/04，方块级交互未测）；堆/GC/包量未验证。最终 verify
+  **SELFTEST 2031/0、748 JUnit、CLIENT 22**；P3.9 整体仍为 partial，不标 complete。
 

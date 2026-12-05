@@ -24,7 +24,7 @@ Current release: **chemical-1.40.0** (P3.7-P3.9 milestone: survival economy, pro
 - **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**747 tests in 89 suites**, 1.40.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**748 tests in 89 suites**, 1.40.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
 - Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a three-chapter guide (3 chapters / 10 pages / 9 controls) with 5 s particle hologram previews; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
@@ -123,10 +123,16 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (2012 checks + 29 walkthroughs)`;
-`./gradlew test` runs 747 JUnit tests in 89 suites, and the client smoke test reports 22 render checks.
-Not verified in this environment: two real clients / multiplayer sync, a 2-hour soak, P3.7 GUI salt+recycling
-crafts, and content-pack hot injection in a running client (see `docs/p3/p3.9-report.md`).
+A green run currently reports `SELFTEST: OK (2031 checks + 29 walkthroughs)`;
+`./gradlew test` runs 748 JUnit tests in 89 suites, and the client smoke test reports 22 render checks.
+Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table;
+block-level sync not tested) and a true 2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample,
+TPS 20.000, MSPT 0.652 ms, no NaN). Its raw P3.4 line drift -239.685 g is fully the sulfuric-acid
+catalyst sink (-239.850 g); non-catalytic drift is +0.165 g (PASS).
+Still unverified: P3.7 GUI salt+recycling crafts, content-pack hot injection in a running client,
+and heap/GC/packet metrics. Post-fix UI screenshots are in `evidence/p39/ui-fix/`: controller and
+overlay PASS, reactor layout PASS with a residual advanced-condition text truncation
+(see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
 
 > `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: it still expects the pre-P3.6
 > 123 reactions / 116 top-level ODE entries and therefore reports the 13 multi-channel reactions

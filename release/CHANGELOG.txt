@@ -108,35 +108,48 @@
   with a bounded `ExtensionReport`. Compatibility policy: additive only, deprecations survive at
   least one MINOR, breaking changes bump MAJOR. `CoreNoMinecraftTest` proves `core/**` and
   `com.chemical.api` do not reference Minecraft.
-- **Test/verification**: the full `gradlew test` run is **89 suites / 747 tests / 0 failures**
-  (660 baseline + 87: save 29, content 47, API 11). `tools/verify.ps1 -SkipClient`:
-  AUDIT/JAR/BUILD OK and **SELFTEST PASS=1979 FAIL=0 with 29 walkthroughs**; client smoke:
-  **22 render checks**.
+- **Test/verification**: the full `gradlew test` run is **89 suites / 748 tests / 0 failures**
+  (660 baseline + 88: save 29, content 47, API 11, p35 1). `tools/verify.ps1 -ClientSeconds 85`:
+  AUDIT/JAR/BUILD OK, **SELFTEST PASS=2031 FAIL=0 with 29 walkthroughs**, **CLIENT OK 22 render
+  checks**; jar `release/chemical-1.40.0.jar` 2,402,014 B, SHA-256
+  `FFD012C3F0ABEA8D96E0A76D32976FDC19E8F3ABB711001D6DDFD66E4EC1FE05`.
 
 ### Verification summary
 
 | item | 1.40.0 result |
 | --- | --- |
 | version / jar | `1.40.0` / `release/chemical-1.40.0.jar` |
-| JUnit | **747 tests / 89 suites / 0 failures** |
-| headless selftest | **1979 checks / 0 FAIL / 29 walkthroughs** (`AUDIT/JAR/BUILD/SELFTEST` all OK) |
+| JUnit | **748 tests / 89 suites / 0 failures** |
+| headless selftest | **2031 checks / 0 FAIL / 29 walkthroughs** (`AUDIT/JAR/BUILD/SELFTEST` all OK) |
 | client render smoke | **22 checks** (adds the stream table/overlay check) |
 | P3.7 | worldgen 160, polymer 221, survival economy 303 (chains A/B/C true) |
-| P3.8 | controller 61, closed loop 40.193 °C ± 0.193, 17 GUI screenshots |
-| P3.9 | save migration 41 PASS; content pack v2 + API 1.0.0 |
+| P3.8 | controller 61, closed loop 40.193 °C ± 0.193, 17 GUI screenshots + real dual-client `02`-`04`; post-fix controller/overlay PASS, reactor layout PASS with residual advanced-condition truncation |
+| P3.9 | synthetic-old-tag + real-disk round-trip 41 PASS; content pack v2 + API 1.0.0; 2 h clean soak 7326.7 s / 6-6 CONVERGED every sample; raw P3.4 line drift -239.685 g = sulfuric-acid catalyst sink -239.850 g, non-catalytic +0.165 g (PASS) |
 | data audit | substances=182 reactions=136 (13 multi-channel / 28 channels) polymers=2, 0 problems/0 warnings |
 
-### Known unverified (as of 1.40.0)
+### Known unverified / not fully passing (as of 1.40.0)
 
-- Two real clients (multiplayer sync, disconnect/reconnect, chunk reload on the client side) were
-  not run; there is one offline account/one client instance in this environment.
-- The 2-hour soak (TPS/MSPT/GC/memory/packet counts/NaN/conservation) was not run; the longest
-  P3.9 GUI session was about 4 minutes. Performance numbers are inherited from the P3.5/task-47
-  run: 10-stage distillation P95 **0.448 ms**, 20 reactors **20.91 µs/tick/reactor**.
+- Two real game clients were verified on a dedicated server: `list` 2/8 with two real
+  windows side by side (`02-two-clients-real.png`), 1/8 after killing one client
+  (`03-after-disconnect-p3client2.png`), 2/8 after reconnect
+  (`04-after-reconnect-p3client2.png`); block-level mutation visible to both clients,
+  chunk unload/reload while both are online and inventory comparison are **not** covered.
+- A true 2-hour clean 6-network/33-device soak completed (7326.7 s watch, 122 samples):
+  **6/6 CONVERGED at every sample**, TPS 20.000, MSPT mean 0.652 ms, no NaN, extractor
+  rig drift 0.000 g, extract tank 19.0 -> 25312.0 g. The raw P3.4 line drift
+  (11050.95 -> 10811.26 g, -239.685 g) is fully the **sulfuric-acid catalyst sink**
+  (-239.850 g, 497.355 -> 257.505 g); non-catalytic drift is **+0.165 g** and passes.
+  Heap/GC and packet counts were not captured, so those soak metrics remain unverified.
+- Post-fix UI screenshots were captured in `tools/gui_test/evidence/p39/ui-fix/` on 2026-12-06:
+  controller and overlay PASS, reactor basic/advanced layout PASS (advanced condition text
+  remains truncated, content is intentionally 2 rows). The old `controller-fixed.png` (inline
+  heater) is superseded, not used.
 - P3.7 GUI salt chain and recycling craft are not confirmed (§19 of `gui-test-plan.md`);
   the ServerLevel economy self-test (303) is the authoritative evidence for those chains.
 - Content pack hot injection in a running game/client was only covered by the pure-Java
   `loadDirectory(Path)` test; the FML entry points were not exercised by a client restart.
+- The old-save check uses synthetic v1 tags in a real `ServerLevel` with a real on-disk
+  region round-trip, not a genuine 1.35 save folder; a full stop/restart/re-enter was not run.
 - 1.38.0/1.39.0 were not released; no separate jars exist.
 
 ### Compatibility
