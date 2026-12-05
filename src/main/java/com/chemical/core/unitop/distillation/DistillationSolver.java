@@ -42,8 +42,15 @@ import java.util.Optional;
  * a small step alone is never accepted as convergence evidence.</p>
  *
  * <p>The solver is deterministic: no random numbers, no wall clock, no parallel
- * reduction order; species are iterated in insertion order. It is not
- * thread-safe (it caches one azeotrope per binary pair/pressure).</p>
+ * reduction order; species are iterated in insertion order. Two fresh solver
+ * instances solving the same input are bitwise identical (JUnit asserts this).
+ * A solver instance also keeps its last converged profile as a deterministic
+ * warm start for the next step of the same case, and the iteration is polished
+ * to near machine precision after the specification criterion is met, so a cold
+ * and a warm solve of the same input agree on the same fixed point to 1e-9
+ * (JUnit asserts the comparison and the bitwise cold-start case). It is not
+ * thread-safe (it caches one azeotrope per binary pair/pressure and the warm
+ * start).</p>
  *
  * <h2>Units</h2>
  * <p>Everything is core SI: mol/s, K, Pa, W, J/mol.</p>
@@ -62,12 +69,27 @@ public final class DistillationSolver
     private static final double AZEOTROPE_SCAN_STEPS = 400.0;
     private static final double AZEOTROPE_TOLERANCE = 1.0e-11;
     private static final int AZEOTROPE_BISECTION_ITERATIONS = 120;
+    /**
+     * After the specification convergence criterion is met, the iteration is
+     * polished down to (near) machine precision so that a cold solve and a warm
+     * solve of the same input end on the same fixed point (determinism).
+     */
+    private static final double POLISH_COMPOSITION_TOLERANCE = 1.0e-12;
+    private static final double POLISH_TEMPERATURE_TOLERANCE = 1.0e-10;
+    private static final int POLISH_ITERATION_BUDGET = 16;
     private static final double[] DAMPING_SEQUENCE = {1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125,
             0.015625, 0.0078125, 1.0 / 1024.0};
 
     private final ThermoApi.VleModel vle;
     private final ThermoApi.EnthalpyService enthalpy;
     private final Map<String, Optional<Azeotrope>> azeotropeCache = new HashMap<>();
+    /**
+     * Last converged profile, reused as the initial guess of the next solve when
+     * the case is unchanged. This is a deterministic performance cache: it only
+     * changes the iteration path; a JUnit test asserts that a warm solve gives
+     * the same converged profile as a cold solve. The solver is not thread-safe.
+     */
+    private WarmStart warmStart;
 
     public DistillationSolver(ThermoApi.VleModel vle, ThermoApi.EnthalpyService enthalpy)
     {
@@ -83,11 +105,63 @@ public final class DistillationSolver
         Work work = new Work(input);
         try
         {
-            return work.run();
+            DistillationResult result = work.run();
+            if (result.converged()) rememberWarmStart(work);
+            return result;
         }
         catch (SolveFailure failure)
         {
             return DistillationResult.failure(failure.code(), failure.getMessage());
+        }
+    }
+
+    private void rememberWarmStart(Work work)
+    {
+        WarmStart warm = new WarmStart();
+        warm.species = work.species.clone();
+        warm.stages = work.n;
+        warm.feedStage = work.in.feedStage();
+        warm.pressurePa = work.in.pressurePa();
+        warm.distillateFlow = work.d;
+        warm.refluxRatio = work.in.refluxRatio();
+        warm.feedComposition = work.z.clone();
+        warm.temperature = work.temperature.clone();
+        warm.x = new double[work.n + 2][];
+        for (int stage = 1; stage <= work.n + 1; stage++) warm.x[stage] = work.x[stage].clone();
+        warmStart = warm;
+    }
+
+    /** Cached initial profile; matched on the physics-defining inputs only. */
+    private static final class WarmStart
+    {
+        private SpeciesId[] species;
+        private int stages;
+        private int feedStage;
+        private double pressurePa;
+        private double distillateFlow;
+        private double refluxRatio;
+        private double[] feedComposition;
+        private double[] temperature;
+        private double[][] x;
+
+        private boolean matches(SpeciesId[] candidateSpecies, int candidateStages, int candidateFeedStage,
+                                double candidatePressure, double candidateDistillate, double candidateReflux,
+                                double[] candidateFeedComposition)
+        {
+            if (species.length != candidateSpecies.length || stages != candidateStages
+                    || feedStage != candidateFeedStage) return false;
+            if (Math.abs(pressurePa - candidatePressure) > 1.0e-9 * Math.max(1.0, Math.abs(pressurePa)))
+                return false;
+            if (Math.abs(distillateFlow - candidateDistillate)
+                    > 1.0e-12 * Math.max(1.0, Math.abs(distillateFlow))) return false;
+            if (Math.abs(refluxRatio - candidateReflux)
+                    > 1.0e-12 * Math.max(1.0, Math.abs(refluxRatio))) return false;
+            for (int i = 0; i < species.length; i++)
+            {
+                if (!species[i].equals(candidateSpecies[i])) return false;
+                if (Math.abs(feedComposition[i] - candidateFeedComposition[i]) > 1.0e-12) return false;
+            }
+            return true;
         }
     }
 
@@ -155,6 +229,12 @@ public final class DistillationSolver
         private final double[] trialTemperature;
         private final double[][] trialK;
         private final double[][] trialY;
+        /** Fast bundled-data bubble path; null means the injected VLE model is used for every bubble. */
+        private final DistillationFastVle fast;
+        /** Reused result carrier and scratch buffer for the fast bubble path (no per-call objects). */
+        private final Bubble fastBubble;
+        private final double[] fastOut = new double[5];
+        private double fastHint = Double.NaN;
 
         private double f;
         private double d;
@@ -216,6 +296,10 @@ public final class DistillationSolver
             this.trialTemperature = new double[n + 2];
             this.trialK = new double[n + 2][c];
             this.trialY = new double[n + 2][c];
+            this.fast = c == 2
+                    ? DistillationFastVle.create(vle, species[0], species[1], in.pressurePa())
+                    : null;
+            this.fastBubble = fast == null ? null : new Bubble(0.0, new double[2], new double[2]);
         }
 
         private DistillationResult run()
@@ -402,9 +486,13 @@ public final class DistillationSolver
         private void classifySpecies()
         {
             // Spec 4.3.4: a species with no property data is treated as non-volatile
-            // and listed in the result. We probe the feed bubble point and drop the
-            // species named by a missing-property failure, never a missing activity
-            // pair (that is a hard DIST_VLE_UNAVAILABLE, not "non-volatile").
+            // and listed in the result. The fast path only exists when both species
+            // have full Antoine + NRTL data, so every species is volatile there.
+            if (fast != null)
+            {
+                for (int i = 0; i < c; i++) volatileSpecies[i] = true;
+                return;
+            }
             LinkedHashMap<SpeciesId, Double> probe = new LinkedHashMap<>();
             double positiveTotal = 0.0;
             for (int i = 0; i < c; i++)
@@ -468,7 +556,7 @@ public final class DistillationSolver
 
         private final class Bubble
         {
-            private final double temperatureK;
+            private double temperatureK;
             private final double[] vapour;
             private final double[] kValues;
 
@@ -488,6 +576,24 @@ public final class DistillationSolver
         /** Bubble point of a stage composition; zeros are used for non-volatile species and traces. */
         private Bubble bubbleAt(double[] composition, String what)
         {
+            if (fast != null && composition[0] > TRACE_MOLE_FRACTION && composition[1] > TRACE_MOLE_FRACTION)
+            {
+                try
+                {
+                    fast.bubble(composition[0] / (composition[0] + composition[1]), fastHint, fastOut, what);
+                }
+                catch (DistillationFastVle.DistillationFastVleException exception)
+                {
+                    throw fastFailure(exception, what);
+                }
+                fastHint = fastOut[0];
+                fastBubble.vapour[0] = fastOut[1];
+                fastBubble.vapour[1] = fastOut[2];
+                fastBubble.kValues[0] = fastOut[3];
+                fastBubble.kValues[1] = fastOut[4];
+                fastBubble.temperatureK = fastOut[0];
+                return fastBubble;
+            }
             Map<SpeciesId, Double> vleComposition = new LinkedHashMap<>();
             double volatileTotal = 0.0;
             for (int i = 0; i < c; i++)
@@ -511,6 +617,34 @@ public final class DistillationSolver
 
         private Bubble bubblePointAt(Map<SpeciesId, Double> vleComposition, String what)
         {
+            if (fast != null)
+            {
+                double firstValue = vleComposition.getOrDefault(species[0], 0.0);
+                double secondValue = vleComposition.getOrDefault(species[1], 0.0);
+                if (firstValue > 0.0 && secondValue > 0.0)
+                {
+                    double total = 0.0;
+                    for (double value : vleComposition.values()) total += value;
+                    if (Math.abs(total - firstValue - secondValue) <= 1.0e-15 * total)
+                    {
+                        try
+                        {
+                            fast.bubble(firstValue / total, fastHint, fastOut, what);
+                        }
+                        catch (DistillationFastVle.DistillationFastVleException exception)
+                        {
+                            throw fastFailure(exception, what);
+                        }
+                        fastHint = fastOut[0];
+                        fastBubble.temperatureK = fastOut[0];
+                        fastBubble.vapour[0] = fastOut[1];
+                        fastBubble.vapour[1] = fastOut[2];
+                        fastBubble.kValues[0] = fastOut[3];
+                        fastBubble.kValues[1] = fastOut[4];
+                        return fastBubble;
+                    }
+                }
+            }
             ThermoApi.VleResult result;
             try
             {
@@ -552,6 +686,17 @@ public final class DistillationSolver
         private SolveFailure vleFailure(ThermoException exception, String what)
         {
             String message = exception.getMessage() == null ? exception.toString() : exception.getMessage();
+            return classifyVleFailure(message, what);
+        }
+
+        private SolveFailure fastFailure(DistillationFastVle.DistillationFastVleException exception, String what)
+        {
+            return classifyVleFailure(exception.getMessage() == null ? exception.toString() : exception.getMessage(),
+                    what);
+        }
+
+        private SolveFailure classifyVleFailure(String message, String what)
+        {
             String lower = message.toLowerCase(Locale.ROOT);
             boolean temperature = lower.contains("declared window") || lower.contains("validity range")
                     || lower.contains("outside the declared") || lower.contains("not bracketed")
@@ -592,6 +737,19 @@ public final class DistillationSolver
 
         private void initialiseProfile()
         {
+            WarmStart warm = warmStart;
+            if (warm != null && warm.matches(species, n, in.feedStage(), in.pressurePa(), d,
+                    in.refluxRatio(), z))
+            {
+                // deterministic warm start from the previous converged profile
+                for (int stage = 1; stage <= n + 1; stage++)
+                {
+                    System.arraycopy(warm.x[stage], 0, x[stage], 0, c);
+                    temperature[stage] = warm.temperature[stage];
+                }
+                compileBubblePoints();
+                return;
+            }
             Map<SpeciesId, Double> feedComposition = compositionOf(z);
             Bubble bubble = bubblePointAt(feedComposition, "initial bubble point");
             for (int stage = 1; stage <= n + 1; stage++)
@@ -610,11 +768,17 @@ public final class DistillationSolver
         private void iterate()
         {
             int consecutive = 0;
+            boolean polished = false;
+            int polishIterations = 0;
             double previousStep = Double.NaN;
             int growingSteps = 0;
             for (iterations = 1; iterations <= in.maxOuterIterations(); iterations++)
             {
-                compileBubblePoints();
+                // The profile's T/y/K arrays are kept consistent with the current x:
+                // the cold initialiser fills them from the feed bubble point, the
+                // warm initialiser calls compileBubblePoints() once, and every
+                // accepted candidate writes the candidate bubble values. Recomputing
+                // them here would duplicate one bubble solve per stage per iteration.
                 double[][] oldX = new double[n + 2][c];
                 double[] oldTemperature = new double[n + 2];
                 for (int stage = 1; stage <= n + 1; stage++)
@@ -643,16 +807,25 @@ public final class DistillationSolver
                     throw failure(DistillationDiagnostics.DIST_NOT_CONVERGED,
                             "Wang-Henke iteration diverged at iteration " + iterations
                                     + ": max |dx| grew for 5 consecutive steps to " + compositionStep);
+                if (polished)
+                {
+                    polishIterations++;
+                    if ((compositionStep <= POLISH_COMPOSITION_TOLERANCE
+                            && temperatureStep <= POLISH_TEMPERATURE_TOLERANCE)
+                            || polishIterations >= POLISH_ITERATION_BUDGET) return;
+                    continue;
+                }
                 if (compositionStep <= in.compositionTolerance() && temperatureStep <= in.temperatureToleranceK())
                 {
                     consecutive++;
-                    if (consecutive >= 2) return;
+                    if (consecutive >= 2) polished = true;
                 }
                 else
                 {
                     consecutive = 0;
                 }
             }
+            if (polished) return;
             throw failure(DistillationDiagnostics.DIST_NOT_CONVERGED,
                     "Wang-Henke iteration did not converge in " + in.maxOuterIterations()
                             + " outer iterations (last rT=" + rT + " K, rX=" + rX + ")");
@@ -1062,12 +1235,25 @@ public final class DistillationSolver
                     double temperature;
                     try
                     {
-                        Map<SpeciesId, Double> composition = new LinkedHashMap<>();
-                        composition.put(first, xAz);
-                        composition.put(second, 1.0 - xAz);
-                        temperature = vle.bubblePoint(composition, in.pressurePa()).temperatureK();
+                        if (fast != null)
+                        {
+                            fast.bubble(xAz, fastHint, fastOut, "azeotrope temperature");
+                            temperature = fastOut[0];
+                            fastHint = temperature;
+                        }
+                        else
+                        {
+                            Map<SpeciesId, Double> composition = new LinkedHashMap<>();
+                            composition.put(first, xAz);
+                            composition.put(second, 1.0 - xAz);
+                            temperature = vle.bubblePoint(composition, in.pressurePa()).temperatureK();
+                        }
                     }
                     catch (ThermoException failed)
+                    {
+                        return null;
+                    }
+                    catch (DistillationFastVle.DistillationFastVleException failed)
                     {
                         return null;
                     }
@@ -1081,6 +1267,21 @@ public final class DistillationSolver
 
         private double azeotropeDifference(SpeciesId first, SpeciesId second, double x)
         {
+            if (fast != null)
+            {
+                try
+                {
+                    fast.bubble(x, fastHint, fastOut, "azeotrope scan");
+                }
+                catch (DistillationFastVle.DistillationFastVleException exception)
+                {
+                    // the scan skips non-evaluable compositions, like the model path
+                    throw new com.chemical.core.thermo.impl.VleConvergenceException(
+                            exception.getMessage() == null ? "fast bubble failed" : exception.getMessage());
+                }
+                fastHint = fastOut[0];
+                return fastOut[1] - x;
+            }
             Map<SpeciesId, Double> composition = new LinkedHashMap<>();
             composition.put(first, x);
             composition.put(second, 1.0 - x);

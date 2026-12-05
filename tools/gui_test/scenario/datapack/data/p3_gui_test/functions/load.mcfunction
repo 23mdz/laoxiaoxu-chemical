@@ -13,3 +13,6 @@ gamerule doFireTick false
 time set noon
 setworldspawn 9 200 1
 execute unless block 8 201 -2 chemical:process_tank run function p3_gui_test:build_line
+# P3.5 rigs (PFR/extractor/crystalliser/dryer/distillation) are built only when
+# the PFR block is missing, so a restart keeps their holdup/settings.
+execute unless block 28 201 0 chemical:pfr_reactor run function p3_gui_test:build_p35

@@ -18,7 +18,11 @@ import java.util.Set;
  *
  * <ul>
  *   <li>A pump seeds its intake and discharge edges with its budget split
- *       equally over the parallel ports.</li>
+ *       equally over the parallel ports. A pump edge is a <b>flow source</b>:
+ *       the demand propagation below may not lower one side of a pump, so the
+ *       suction and discharge design flows of every pump stay equal (P3.5-8;
+ *       an asymmetric plan would make a pump absorb more than it emits and the
+ *       water-only pump tank would discard the non-water remainder at commit).</li>
  *   <li>A storage device with a known total input passes that total on to its
  *       outputs (pipes and jackets are pass-through); a device with known total
  *       outputs demands the same total from its inputs.</li>
@@ -80,10 +84,19 @@ final class FlowPlanner
         }
 
         List<WorldFlowDevice> pumps = new ArrayList<>();
+        // P3.5-8: pump edges are fixed by the pump's own (head-throttled) budget
+        // on BOTH sides. The downstream demand propagation below must never
+        // lower only one side of a pump: a pump absorbs at its suction design
+        // and emits at its discharge design, so an asymmetric plan leaves the
+        // non-water part of the holdup behind and the water-only pump tank drops
+        // it at commit (silent mass loss). A pump is a flow source, not a demand.
+        Set<String> pumpEdges = new LinkedHashSet<>();
         for (WorldFlowDevice device : all)
         {
             if (!device.isPump()) continue;
             pumps.add(device);
+            for (PortEdge edge : device.outputEdges().values()) pumpEdges.add(edge.edgeId());
+            for (PortEdge edge : device.inputEdges().values()) pumpEdges.add(edge.edgeId());
             double budget = device.pumpBudgetMlPerS();
             int rpm = device.pumpRpm();
             if (budget > 0.0 && rpm > 0)
@@ -129,8 +142,8 @@ final class FlowPlanner
             for (WorldFlowDevice device : all)
             {
                 if (device.isPump()) continue;
-                changed |= propagate(device, design, true);
-                changed |= propagate(device, design, false);
+                changed |= propagate(device, design, true, pumpEdges);
+                changed |= propagate(device, design, false, pumpEdges);
             }
         }
 
@@ -184,11 +197,16 @@ final class FlowPlanner
      * @param downstream true: a known total input is passed on to the outputs;
      *                   false: a known total output demands the same from the
      *                   inputs
+     * @param pumpEdges  edges owned by a pump; their design flow is fixed by the
+     *                   pump budget and must never be lowered by demand
+     *                   propagation (P3.5-8, otherwise the pump holdup
+     *                   differential is discarded at commit)
      * @return true when at least one edge was assigned
      */
     private static boolean propagate(WorldFlowDevice device,
                                      Map<String, Double> design,
-                                     boolean downstream)
+                                     boolean downstream,
+                                     Set<String> pumpEdges)
     {
         Collection<String> knownSide;
         Collection<String> targetSide;
@@ -214,7 +232,7 @@ final class FlowPlanner
         boolean changed = false;
         for (String edgeId : targetSide)
         {
-            changed |= assign(design, edgeId, total / targetSide.size());
+            changed |= assign(design, edgeId, total / targetSide.size(), pumpEdges);
         }
         return changed;
     }
@@ -229,6 +247,16 @@ final class FlowPlanner
     /** Assigns a flow, keeping the smaller of two independent demands. */
     private static boolean assign(Map<String, Double> design, String edgeId, double value)
     {
+        return assign(design, edgeId, value, Set.of());
+    }
+
+    /**
+     * Assigns a flow, keeping the smaller of two independent demands, except for
+     * pump edges: those keep the pump budget they were seeded with.
+     */
+    private static boolean assign(Map<String, Double> design, String edgeId, double value,
+                                  Set<String> pumpEdges)
+    {
         if (!Double.isFinite(value) || value < 0.0) value = 0.0;
         Double current = design.get(edgeId);
         if (current == null)
@@ -236,6 +264,7 @@ final class FlowPlanner
             design.put(edgeId, value);
             return true;
         }
+        if (pumpEdges.contains(edgeId)) return false;
         if (value < current - 1.0e-9)
         {
             design.put(edgeId, value);

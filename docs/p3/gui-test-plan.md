@@ -5,6 +5,9 @@
 > **P3.4-H 补充（2026-12-05）**：无客户端的专用服务器产线端到端验收（含未验证项）见 **§15**；
 > **P3.4-J 补充（2026-12-05）**：task-35 让 flowsheet/stream/commit 支持控制台/RCON 后的 dedicated-server
 > 产线 commit 复测（8 设备/8 边/CONVERGED、150 s 输运、守恒、重启恢复）见 **§16**。
+> **P3.5-6a 补充（2026-12-05）**：PFR/extractor/crystallizer/dryer/distillation 五台新设备的真实 GUI、
+> dedicated-server、全量冒烟与性能，见 **§17**（首轮两个阻塞项经 task-46/47 修复后复测 **44/0**：
+> 精馏 P95 0.448 ms、extractor drift 0.0 g；首轮证据保留在 `evidence/p35/task45-baseline-server/`）。
 > §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
 > 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
 >
@@ -53,6 +56,8 @@
 | `run-line-panel-reverify.ps1` | P3.4-E 复测脚本（§14）：用 ch-test 已部署的修复 jar 进入 `p3-gui-line`，截图 CSTR/闪蒸/HX 面板与泵 20 RPM 仪表盘，触发并恢复闪蒸 `FLASH_SINGLE_PHASE` 诊断，保存重进后再截面板；输出 `evidence/line/reverify/` |
 | `run-server-line-test.ps1` | P3.4-H 专用服务器验收（§15）：独立世界 `p3_gui_line_server` 启动 dedicated server，RCON 读取 8 设备装料/参数、无客户端 120 s、保存重启恢复、2 次 SLP；另跑 `CHEMICAL_SELFTEST=1` 自动化自检线；输出 `evidence/server/line/` |
 | `run-server-line-test-console.ps1` | P3.4-J 控制台 commit 复测（§16）：独立世界 `p3_gui_line2_server`，RCON 执行 flowsheet/stream/commit true，150 s 采样 8 容器、非催化守恒、重启恢复、SLP 2 次；输出 `evidence/server/line2/` |
+| `run-p35-gui-test.ps1` | P3.5-6a 五台新设备真实 GUI 验收（§17）：`p3-gui-line` 世界，逐台开 GUI/改参数/commit、读运行指标与容器、保存重进；输出 `evidence/p35/` |
+| `run-p35-server-test.ps1` | P3.5-6a 专用服务器+性能（§17）：6 网络、commit、120 s、各装置守恒、精馏 P95/P99、JVM/GC/CPU、保存重启、SLP 2 次；可选 `CHEMICAL_SELFTEST` 冒烟/20 反应器；输出 `evidence/p35/server/` |
 | `scenario/read_line_save.py` | 直接读 Anvil region 文件，把产线 8 个 block entity 的容器/参数/泵速存成 `world-state.json`（不经截图） |
 | `scenario/measure.py` | 由 `world-state.json` + `data get`/`chemical stream` 截图转录值生成 `measurements.json`（单程转化率、闪蒸 β、纯度） |
 | `scenario/line_charge.py` | 产线装料计算（与 `ProductionLineSelfTest` 同基准：8000 mL 新鲜液 + 3000 mL 80 ℃ 平衡液） |
@@ -859,3 +864,133 @@ tools/gui_test/evidence/server/line2/
 - **重启恢复实测通过**：产品 648.24→648.24 g、CSTR/原料不变、flowsheet 仍 CONVERGED；**2/2 SLP**。
 - **未验证**：双真实客户端、涂层配方、>150 s 长期行为、多网络世界（见 §16.6）；未伪造。
 - **清理**：服务器 RCON stop，端口释放，无残留 java；未改 Java/数据/资源；未 commit。
+
+## 17 P3.5-6a 五台新设备 GUI / 专用服务器 / 性能验收（2026-12-05）
+
+代码基线 **dfbee9e**（P3.5-5b：PFR / extractor / crystallizer / dryer / distillation column 的 block、
+GUI、模型与 ServerLevel 测试）。本节用真实客户端（ch-test）与 dedicated server（RCON，无客户端）
+验收五台设备，并记录性能。
+
+首轮（task-45）发现两个阻塞项：10 级精馏塔 P95 **15.324 ms**（目标 ≤2 ms）和 extractor 120 s
+质量漂移 **−989.51 g**。随后 **task-46** 优化精馏塔求解、**task-47** 修复 `FlowPlanner`
+（泵吸/排设计流量传播，泵边缘固定流源）并在本 rig 上复测：**44 项检查 / 0 FAIL**，精馏塔 P95
+**0.448 ms**、extractor drift **0.0000 g**。首轮证据保留在
+`evidence/p35/task45-baseline-server/`，当前结果在 `evidence/p35/server/`；两个阻塞项均已关闭。
+
+### 17.1 测试世界与设备布景
+
+`tools/gui_test/scenario/datapack` 新增 `build_p35` / `reset_p35`（生成器
+`scenario/gen_p35_datapack.py`）：在旧产线旁（x=26..29，z=0/4/8/12/16，y=200..202）搭 5 条独立的
+**直接相邻、无管道** 小型装置网络，布局/装料/参数镜像 `P35DevicesSelfTest` 与
+`DistillationDeviceSelfTest`；`load.mcfunction` 仅当 PFR 块缺失时才搭建，重启不会重置装料。
+
+| 网络 | 设备（world 坐标） | 初始装料 / 参数 |
+| --- | --- | --- |
+| PFR | 罐 26/201/0 → 泵 27/201/0 → PFR 28/201/0 → 罐 29/201/0 | 3000 mL + PFR 800 mL 乙醇/乙酸/硫酸（118.35 mL/mol），80 ℃，segments 20，pump 60 rpm |
+| extractor | 罐 26/201/4 → 泵 27/201/4 → 萃取器 28/201/4 → extract 29/201/4 / raffinate 28/200/4；溶剂罐 28/202/3 → 泵 28/202/4 | 水 900 g + 乙酸 100 g；乙酸乙酯 4000 g；25 ℃，3 级，K=6，两个泵 60 rpm（服务端重启段降为 2/5 rpm） |
+| crystallizer | 罐 26/201/8 → 泵 27/201/8 → 结晶器 28/201/8 → mother 29/201/8 / solid 28/200/8 | 水 1000 g + KNO3 900 g，80 ℃；目标 10 ℃，蒸发 0 |
+| dryer | 罐 26/201/12 → 泵 27/201/12 → 干燥器 28/201/12 → 产品 29/201/12 | 水 700 g + NaCl 300 g，30 ℃；120 kW，101.325 kPa，pump 20 rpm（蒸汽向上排空） |
+| distillation | 罐 26/201/16 → 泵 27/201/16 → 塔 28/201/16 → distillate 28/202/16 / bottoms 28/200/16 | 乙醇 12 mol + 水 28 mol，81.722 ℃（1 atm 泡点）；N=10，f=5，R=2，D=0.154 mol/s，全凝器 25 ℃；塔持留水 3000 g |
+
+### 17.2 真实客户端验收（ch-test，独立世界 `p3-gui-line`）
+
+用真实鼠标/键盘（1280×720，guiScale=2）逐台右键打开 GUI、点高级指标/参数按钮、`/chemical flowsheet
+commit true`，运行 25 s 后用 `/data get block ... container` 读取容器；保存退出重进。证据：
+`tools/gui_test/evidence/p35/`（51 张截图 + `run.json` + `latest.log`；jar 1,731,789 B）。
+
+| 设备 | GUI 参数操作 | 运行观测（GUI + data get） |
+| --- | --- | --- |
+| PFR | segments **20 → 25**（`11-pfr-param.png`） | 状态 running，T=353.15 K，停留 3.998 s，target=乙酸乙酯；产品罐 **2816.63 g**（乙酸乙酯 860.97、乙醇 717.75、乙酸 935.15、水 176.11、硫酸 126.64），原料罐耗尽 |
+| extractor | K **6.0 → 6.5** | extract 罐 **9086.79 g**（乙酸乙酯 9020 + 乙酸 66.79 g）；raffinate 罐 933.21 g（水 900 + 乙酸 33.21 g）→ 萃取相酸富集 |
+| crystallizer | 目标温度 **10 → 5 ℃** | mother liquor 1170.96 g（水 1000 + KNO3 170.96）；solid 罐 **729.04 g KNO3** |
+| dryer | 热负荷 **120000 → 125000 W** | 产品罐 **300.00 g NaCl + 21.95 g 水**，85.6 ℃；原料罐耗尽；水蒸气经顶部排空 |
+| distillation | 回流比 **2.00 → 2.25** | GUI 显示 10 级、f=5、D=0.154、全凝 25 ℃ 与逐级 x/y/T；distillate **171.51 g**（乙醇 152.93 + 水 18.58，乙醇 88.9 wt%），bottoms **886.45 g**（乙醇 400.83 + 水 485.62，乙醇 45.2 wt%）；Qc≈−18.15 kW、Qr≈18.46 kW |
+
+- 保存退出重进后：PFR 产品（`52-pfr-product-after-reentry.png`）与蒸馏馏出液
+  （`54-distillate-after-reentry.png`）质量不变；蒸馏塔 GUI 回到 `idle`（commit 重新进入 OBSERVE），
+  但 **回流比 2.25 持久化**（`53-distillation-after-reentry.png`）。
+- `03-p35-rig-overview.png` 的相机朝向偏了（只拍到天空），不作为设备布景证据；设备布景与 GUI 由
+  `10-<device>-panel.png` / `30-<device>-running.png` 及 data get 截图证明。
+
+### 17.3 专用服务器（无客户端，RCON）
+
+`tools/gui_test/run-p35-server-test.ps1`：level `p3_gui_p35_server`，端口 25568/25578，
+`gradlew runServer`（Forge 47.4.28，无客户端）。世界含 §17.1 的 5 条 P3.5 网络 + 旧 P3.4 产线，
+共 **6 网络 / 33 设备 / 28 边**（8/8、7/6、5/4、5/4、4/3、4/3），全部 `CONVERGED`。
+
+- `chemical flowsheet devices` 显示 PFR `segments=20 tau=3.998 T=80`、extractor `stages=3 K=6.000
+  solute=acetic_acid`、crystallizer `solute=potassium_nitrate T=10`、dryer `duty=120000 moisture=water`、
+  column `N=10 f=5 R=2.00 D=0.1540 P=101.3 kPa`；`chemical stream` 6 段全部 CONVERGED、28 边。
+- `chemical flowsheet commit true` 返回 **`commit mode ON for 6 network(s)`**；运行 120 s 后
+  （先 `commit false` 再保存，避免 extractor 进料在保存窗口耗尽）：
+
+| 装置 | 进料罐变化 | 产品罐总量 | 非催化质量平衡 |
+| --- | --- | --- | --- |
+| PFR | −2816.78 g | 2816.63 g | 3407.317 → 3407.329 g，drift **+0.0122 g** PASS |
+| extractor | −434.58 g | 1806.09 g | 5000.000 → 5000.000 g，drift **0.0000 g** PASS（task-47 修复后） |
+| crystallizer | −1900.00 g | 1900.00 g | 1900.000 → 1900.000 g，drift 0 PASS |
+| dryer | −1000.00 g | 321.95 g | 开放边界：排空 678.05 g 水蒸气（INFO；产品 NaCl 300 g，水 21.95 g） |
+| distillation | −1057.40 g | 1057.40 g | 4057.400 → 4057.400 g，drift 0 PASS；馏出液乙醇 152.01/170.95 g=88.9%，釜液 400.83/886.45 g=45.2% |
+
+- extractor 容器逐项：feed 1000→565.424 g、solvent 4000→2628.4812 g、extract 0→1411.964 g、
+  raffinate 0→394.1308 g、unit/两个泵罐均 0；总量 5000→5000 g。task-47 根因是 `FlowPlanner`
+  让下游需求只降低泵的排出边而吸入边仍保留泵预算，水-only 泵罐在 commit 时丢弃非水余量；修复后
+  泵边缘作为固定流源，rig 的 2/5 rpm 差速保留为回归条件，**不是 rig 脚本问题**。
+- 保存 + 完整重启：全部 rig 的 holdup/产品逐个容器恢复（PFR 3567.76→3567.76 g、column distillate
+  170.95→170.95 g），重启后 **6 网络全部 CONVERGED**；commit 是内存开关，重启回 OBSERVE（预期）。
+- 重启后 SLP **2/2** 握手成功（1.20.1，0/8 online）。服务器/端口清理干净。
+- RCON 单包上限约 4 KB：`chemical flowsheet` 的完整 6 网络拓扑会截断，脚本改用较短的
+  `chemical flowsheet devices` / `report` 做拓扑、状态与性能采样（见 §17.5）。
+
+**服务端结果：44 项检查，0 FAIL**（task-47 复测，exit 0）。首轮 2 FAIL 的 baseline 见
+`evidence/p35/task45-baseline-server/results.json`。
+
+### 17.4 性能基准（同一台机器，P3.5 构建）
+
+JVM **OpenJDK 17.0.21.1**、G1、最大堆 8,510,242,816 B；服务端无客户端，120 s committed 窗口内采样。
+证据 `results.json` 的 `performance`、`gc_before/gc_after`、`get-JvmSnapshot` 快照。
+
+| 指标 | 实测 | 目标/说明 |
+| --- | --- | --- |
+| **10 级精馏塔固定步** | n=120，**avg 0.3036 ms，P95 0.448 ms，P99 0.878 ms，max 0.878 ms** | **≤2 ms → PASS**（task-46 优化后） |
+| 全网络固定步（6 网络） | n=720，avg 1.0356 ms，P95 5.945 ms，P99 6.322 ms | — |
+| 20 反应器 ×100 tick | **20.91 µs/tick/reactor** | <2 ms PASS（首轮 SELFTEST PerfSelfTest；task-47 复测未重跑该 leg） |
+| 20 网络 / 100 节点 | avg **230.07 µs/tick**，worst 1883 µs | <2000 µs PASS（首轮 SELFTEST） |
+| 单网络 tick | avg 5.11 µs，worst 23 µs | <2 ms PASS（首轮 SELFTEST） |
+| 空闲容器 tick | 3.3 µs/tick（20000 tick 66.0 ms） | —（首轮 SELFTEST） |
+| 125 反应容器 | 144.0 ms / 20000 tick = **7.2 µs/tick** | —（首轮 SELFTEST） |
+| CPU | 4953.1 ms CPU / 19428 ms wall = **25.5% of one core** | task-47 复测，jstat/jcmd + Get-Process |
+| 服务器 TPS | gametime 131→512 =381 ticks /19.43 s ≈ **19.6 TPS** | 采样窗口含 RCON 轮询；无 full GC |
+| GC | YGC 49→50（+1，+0.008 s），FGC 0，并发 GC 10（0.019 s），GCT 0.313→0.321 s | task-47 复测，G1 |
+| 堆 | used 899 MB → 1084.8 MB；Metaspace 103.8→104.1 MB | task-47 复测快照 |
+| 分配 | **未插桩**：无 Java agent/TLAB 计数，无法给出 B/step；仅报告 GC/堆 | 列为未验证 |
+
+**性能结论**：task-46 的精馏塔求解优化后，10 级塔 **P95 0.448 ms**（较首轮 15.324 ms 降低约 34 倍），
+20 反应器、20 网络规模与 TPS 都在预算内；首轮精馏 P95 阻塞项已关闭。
+
+### 17.5 既有功能全量冒烟
+
+`CHEMICAL_SELFTEST=1` dedicated server（task-45 基线 boot，`evidence/p35/server/selftest-console.log`；
+task-47 复测使用 `-SkipSelfTest`，未重复跑完整 SELFTEST）：
+
+- **1073 `[PASS]` / 4 `[FAIL]`**；4 个 FAIL 全部是已知的 `FlowsheetSelfTest` **unload-chunk** 4 项
+  （场景 datapack 对测试区 forceload，chunk 不会 unload；与 §15/§16 同因），无其它 FAIL。
+  `production line tests done, 0 failure(s)`；P3.5 devices 0；distillation 0。
+- 20 反应器性能行 **20.91 µs/tick/reactor**；网络规模 230.07 µs avg/worst1883 µs（首轮基线）。
+- JUnit **465** 是代码交付门槛，本任务未重跑（任务范围只做 in-server SELFTEST；代码提交信息给出 465）。
+- 既有批次/器材/红石/手册/flowsheet 测试均包含在 SELFTEST 中且通过（除上述 4 个已知 unload 项）。
+- task-46/47 的 Java 修复之后未再跑完整 SELFTEST；task-47 的 44/0 是设备/性能 rig 的复测。
+
+### 17.6 未验证项 / 阻塞项
+
+- **首轮阻塞已关闭**：
+  * 精馏塔固定步 P95：15.324 ms → **0.448 ms**（task-46 求解优化，§17.4 PASS）；
+  * extractor 120 s 质量漂移：−989.51 g → **0.0000 g**（task-47 `FlowPlanner` 泵吸/排流源修复，
+    §17.3 PASS）。两处都不是通过修改 rig 脚本/放宽门槛得到的。
+- 未验证：两个真实图形客户端/跨客户端同步（仅 SLP 2/2）、分配率（无 agent）、>120 s 更长时间、
+  GUI 概览截图相机朝向（03），以及 task-46/47 后的完整 SELFTEST/JUnit 465。
+- **清理**：服务器均 RCON stop，端口 25568/25578 释放，无残留 java/Minecraft 客户端；未跑
+  verify.ps1、未 kill 其它 java；`run/server.properties` 等已从备份还原。本任务未改 Java/数据；
+  task-46（精馏优化）与 task-47（FlowPlanner）的 Java 修复是另外两个任务，未 commit。
+- **验收状态**：GUI、五台设备、专用服务器、重启/SLP、性能均通过（task-47 复测 **44/0**）；
+  首轮失败证据保留在 `evidence/p35/task45-baseline-server/`。

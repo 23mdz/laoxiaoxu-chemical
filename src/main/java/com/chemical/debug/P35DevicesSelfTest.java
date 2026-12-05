@@ -116,6 +116,7 @@ public final class P35DevicesSelfTest
             extractorLine();
             crystallizerLine();
             dryerLine();
+            multiInletLine();
             parameterLabels();
         }
         catch (RuntimeException exception)
@@ -678,6 +679,140 @@ public final class P35DevicesSelfTest
         check("extractor recovers after the solvent feed returns ("
                         + (run == null ? "no run" : run.status()) + ")",
                 run != null && run.status() == SolveStatus.CONVERGED);
+
+        // P3.5-8: 120 s (240 fixed steps) world-container conservation, first
+        // with equal pump speeds (the supported rig operating point) and then
+        // with the server rig's differential speeds (2/5 rpm) to cover the
+        // pass-through case of two pumps that do not share one budget.
+        extractorLongRun("equal pumps", 2, 2, 240);
+        extractorLongRun("differential pumps", 2, 5, 240);
+    }
+
+    /**
+     * Recharges the extractor rig, runs {@code steps} fixed 0.5 s steps in
+     * commit mode and checks that the world containers conserve mass.
+     *
+     * <p>The rig contains every container of the network: feed tank, both pump
+     * tanks (even though a pump tank is water-only), the extractor holdup, the
+     * extract tank and the raffinate tank. The extractor has no vent/open
+     * outlet, so the balance must be closed (unlike the dryer).</p>
+     */
+    private static void extractorLongRun(String label, int feedRpm, int solventRpm, int steps)
+    {
+        ContinuousProcessBlockEntity feed = processAt(extractFeedTank());
+        ContinuousProcessBlockEntity solvent = processAt(extractSolventTank());
+        ContinuousProcessBlockEntity unit = processAt(extractor());
+        ContinuousProcessBlockEntity extract = processAt(extractTank());
+        ContinuousProcessBlockEntity raffinate = processAt(extractRaffinateTank());
+        PumpBlockEntity feedPump = pumpAt(extractFeedPump());
+        PumpBlockEntity solventPump = pumpAt(extractSolventPump());
+        if (feed == null || solvent == null || unit == null || extract == null
+                || raffinate == null || feedPump == null || solventPump == null)
+        {
+            check("extractor long run (" + label + ") setup", false);
+            return;
+        }
+        charge(feed, 25.0, "water", EXTRACT_FEED_WATER_G, "acetic_acid", EXTRACT_FEED_ACID_G);
+        charge(solvent, 25.0, "ethyl_acetate", EXTRACT_SOLVENT_G);
+        extract.getContainer().clear();
+        raffinate.getContainer().clear();
+        feedPump.getTank().clear();
+        solventPump.getTank().clear();
+        feedPump.setSpeedRpm(feedRpm);
+        solventPump.setSpeedRpm(solventRpm);
+        unit.setTargetTemperatureC(25.0);
+        unit.setSetting(ContinuousProcessBlockEntity.STAGES, 3.0);
+        unit.setSetting(ContinuousProcessBlockEntity.EXTRACT_K, 6.0);
+        FlowsheetScheduler.setCommitMode(level, extractor(), true);
+        NetworkScheduler.invalidate(level, extractor());
+        tickNetwork(2);
+
+        double startMass = extractorRigMass();
+        double startSolventMass = extractorRigSpeciesMass("ethyl_acetate");
+        double startSolventTank = solvent.getContainer().getMass("ethyl_acetate");
+        for (int step = 1; step <= steps; step++)
+        {
+            tickNetwork(TICKS_PER_STEP);
+            if (step % 40 == 0)
+            {
+                ChemicalMod.LOGGER.info("[EXTRACT-LONG {}] step={} world={} g solventTank={} g "
+                                + "extractTank={} g raffTank={} g pumpSolvent={} g "
+                                + "adapter feed={} mol/s solvent={} mol/s extract={} mol/s",
+                        label, step, fmt(extractorRigMass(), 3),
+                        fmt(solvent.getContainer().getMass("ethyl_acetate"), 3),
+                        fmt(extract.getContainer().getTotalMass(), 3),
+                        fmt(raffinate.getContainer().getTotalMass(), 3),
+                        fmt(solventPump.getTank().getTotalMass(), 3),
+                        unit.metrics().get("feed_mol_s"), unit.metrics().get("solvent_mol_s"),
+                        unit.metrics().get("extract_mol_s"));
+            }
+        }
+        FlowsheetRun run = runAt(extractor());
+        unit = processAt(extractor());
+        double endMass = extractorRigMass();
+        double endSolventMass = extractorRigSpeciesMass("ethyl_acetate");
+        double solventDrainedMl = (startSolventTank
+                - solvent.getContainer().getMass("ethyl_acetate")) / 0.902;
+        double extractSolventMl = extract.getContainer().getMass("ethyl_acetate") / 0.902;
+        double pumpFlowedMl = solventDrainedMl;
+        StringBuilder state = new StringBuilder();
+        state.append("feed ").append(fmt(feed.getContainer().getTotalMass(), 1)).append(" g, solvent ")
+                .append(fmt(solvent.getContainer().getMass("ethyl_acetate"), 1)).append(" g, extract ")
+                .append(fmt(extract.getContainer().getTotalMass(), 1)).append(" g, raffinate ")
+                .append(fmt(raffinate.getContainer().getTotalMass(), 1)).append(" g");
+        ChemicalMod.LOGGER.info("[EXTRACT-LONG {}] {} steps: world {} -> {} g (drift {}, EtOAc drift {}), "
+                        + "solvent pump moved {} mL but the extract tank received {} mL EtOAc; "
+                        + "adapter mass balance {} g/s; status {}",
+                label, steps, fmt(startMass, 3), fmt(endMass, 3), fmt(endMass - startMass, 3),
+                fmt(endSolventMass - startSolventMass, 3), fmt(pumpFlowedMl, 1),
+                fmt(extractSolventMl, 1), unit == null ? "-" : unit.metrics().get("mass_balance_g_s"),
+                run == null ? "no run" : run.status());
+        check("extractor long run (" + label + ", " + steps + " steps) solves converged ("
+                        + (run == null ? "no run" : run.status()) + ")",
+                run != null && run.status() == SolveStatus.CONVERGED);
+        check("extractor long run (" + label + ") closed world mass balance ("
+                        + state + ", drift " + fmt(endMass - startMass, 2) + " g)",
+                Math.abs(endMass - startMass) < 1.0);
+        check("extractor long run (" + label + ") closed ethyl-acetate balance (drift "
+                        + fmt(endSolventMass - startSolventMass, 2) + " g)",
+                Math.abs(endSolventMass - startSolventMass) < 1.0);
+        check("extractor long run (" + label + ") adapter stream balance closes ("
+                        + (unit == null ? "-" : unit.metrics().get("mass_balance_g_s")) + " g/s)",
+                unit != null && Math.abs(metric(unit, "mass_balance_g_s")) < 0.01);
+        check("extractor long run (" + label + ") routed totals match the product tanks",
+                extract.getContainer().getTotalMass() > 1.0
+                        && Math.abs(metric(unit, "extract_total_g")
+                        - extract.getContainer().getTotalMass()) < 1.0
+                        && Math.abs(metric(unit, "raffinate_total_g")
+                        - raffinate.getContainer().getTotalMass()) < 1.0);
+    }
+
+    private static double extractorRigMass()
+    {
+        double mass = 0.0;
+        for (BlockPos pos : List.of(extractFeedTank(), extractSolventTank(), extractor(),
+                extractTank(), extractRaffinateTank()))
+        {
+            ContinuousProcessBlockEntity be = processAt(pos);
+            if (be != null) mass += be.getContainer().getTotalMass();
+        }
+        return mass + pumpMass(extractFeedPump()) + pumpMass(extractSolventPump());
+    }
+
+    private static double extractorRigSpeciesMass(String species)
+    {
+        double mass = 0.0;
+        for (BlockPos pos : List.of(extractFeedTank(), extractSolventTank(), extractor(),
+                extractTank(), extractRaffinateTank()))
+        {
+            ContinuousProcessBlockEntity be = processAt(pos);
+            if (be != null) mass += be.getContainer().getMass(species);
+        }
+        PumpBlockEntity feedPump = pumpAt(extractFeedPump());
+        if (feedPump != null) mass += feedPump.getTank().getMass(species);
+        PumpBlockEntity solventPump = pumpAt(extractSolventPump());
+        if (solventPump != null) mass += solventPump.getTank().getMass(species);
+        return mass;
     }
 
     private static double pumpMass(BlockPos pos)
@@ -997,6 +1132,118 @@ public final class P35DevicesSelfTest
     }
 
     /** GUI parameter labels of the new P3.5 parameters carry their values. */
+    // ------------------------------------ multi-inlet (pump pass-through) ----
+
+    /**
+     * P3.5-8 regression for <b>other multi-inlet devices</b>: a plain storage
+     * device fed by two pumps at different speeds (2/5 rpm) and drained to one
+     * product tank. Before the planner fix the downstream demand propagation
+     * lowered the faster pump's discharge edge to the average of both pumps
+     * while its suction edge kept its own budget, and the water-only pump tank
+     * discarded the non-water remainder every commit. The rig has no process
+     * unit and no vent, so a closed world mass balance is the only correct
+     * outcome (240 fixed steps = 120 s, same as the dedicated-server rig).
+     */
+    private static final int MULTI_Z = 6;
+
+    private static BlockPos multiFeedA() { return at(2, 0, MULTI_Z); }
+    private static BlockPos multiPumpA() { return at(3, 0, MULTI_Z); }
+    private static BlockPos multiStorage() { return at(4, 0, MULTI_Z); }
+    private static BlockPos multiProduct() { return at(5, 0, MULTI_Z); }
+    private static BlockPos multiFeedB() { return at(4, 1, MULTI_Z + 1); }
+    private static BlockPos multiPumpB() { return at(4, 1, MULTI_Z); }
+
+    private static void multiInletLine()
+    {
+        ChemicalMod.LOGGER.info("--- multi-inlet pump pass-through line ---");
+        place("process_tank", multiFeedA(), Direction.EAST);
+        placePump(multiPumpA(), Direction.WEST);
+        place("process_tank", multiStorage(), Direction.EAST);
+        place("process_tank", multiProduct(), Direction.EAST);
+        place("process_tank", multiFeedB(), Direction.EAST);
+        placePump(multiPumpB(), Direction.SOUTH);
+        ContinuousProcessBlockEntity feedA = processAt(multiFeedA());
+        ContinuousProcessBlockEntity feedB = processAt(multiFeedB());
+        PumpBlockEntity pumpA = pumpAt(multiPumpA());
+        PumpBlockEntity pumpB = pumpAt(multiPumpB());
+        if (feedA == null || feedB == null || pumpA == null || pumpB == null)
+        {
+            check("multi-inlet line built", false);
+            return;
+        }
+        charge(feedA, 25.0, "ethyl_acetate", 3_000.0);
+        charge(feedB, 25.0, "ethyl_acetate", 3_000.0);
+        pumpA.setSpeedRpm(2);
+        pumpB.setSpeedRpm(5);
+        FlowsheetRun run = compileLine(multiFeedA(), multiStorage());
+        checkCompiled("multi-inlet line", run, 6, 6);
+        check("multi-inlet line accepts commit mode", enableCommit(multiStorage()));
+        double startMass = multiInletMass();
+        double startSolvent = multiInletSpeciesMass("ethyl_acetate");
+        tickNetwork(TICKS_PER_STEP * 240);
+        run = runAt(multiStorage());
+        ContinuousProcessBlockEntity product = processAt(multiProduct());
+        double endMass = multiInletMass();
+        double endSolvent = multiInletSpeciesMass("ethyl_acetate");
+        ChemicalMod.LOGGER.info("[MULTI-INLET] 240 steps: world {} -> {} g (drift {}, EtOAc drift {}), "
+                        + "product {} g, feedA {} g, feedB {} g, pump tanks {} / {} g, status {}",
+                fmt(startMass, 3), fmt(endMass, 3), fmt(endMass - startMass, 3),
+                fmt(endSolvent - startSolvent, 3),
+                product == null ? "-" : fmt(product.getContainer().getTotalMass(), 3),
+                fmt(feedA.getContainer().getTotalMass(), 3), fmt(feedB.getContainer().getTotalMass(), 3),
+                fmt(pumpA.getTank().getTotalMass(), 3), fmt(pumpB.getTank().getTotalMass(), 3),
+                run == null ? "no run" : run.status());
+        check("multi-inlet long run (240 steps) solves converged ("
+                        + (run == null ? "no run" : run.status()) + ")",
+                run != null && run.status() == SolveStatus.CONVERGED);
+        check("multi-inlet long run closes the world mass balance (drift "
+                        + fmt(endMass - startMass, 3) + " g)",
+                Math.abs(endMass - startMass) < 1.0);
+        check("multi-inlet long run closes the ethyl-acetate balance (drift "
+                        + fmt(endSolvent - startSolvent, 3) + " g)",
+                Math.abs(endSolvent - startSolvent) < 1.0);
+        check("multi-inlet line transported the product ("
+                        + (product == null ? "-" : fmt(product.getContainer().getTotalMass(), 1)) + " g)",
+                product != null && product.getContainer().getTotalMass() > 100.0);
+        double drained = (3_000.0 - feedA.getContainer().getTotalMass())
+                + (3_000.0 - feedB.getContainer().getTotalMass());
+        check("multi-inlet pump tanks stay empty (pass-through: "
+                        + fmt(pumpA.getTank().getTotalMass(), 3) + " / "
+                        + fmt(pumpB.getTank().getTotalMass(), 3) + " g)",
+                pumpA.getTank().getTotalMass() < 1.0e-6 && pumpB.getTank().getTotalMass() < 1.0e-6);
+        check("multi-inlet product equals the drained feed (" + fmt(drained, 1) + " g drained, "
+                        + (product == null ? "-" : fmt(product.getContainer().getTotalMass(), 1))
+                        + " g collected)",
+                product != null
+                        && Math.abs(drained - product.getContainer().getTotalMass()) < 1.0);
+    }
+
+    private static double multiInletMass()
+    {
+        double mass = 0.0;
+        for (BlockPos pos : List.of(multiFeedA(), multiFeedB(), multiStorage(), multiProduct()))
+        {
+            ContinuousProcessBlockEntity be = processAt(pos);
+            if (be != null) mass += be.getContainer().getTotalMass();
+        }
+        return mass + pumpMass(multiPumpA()) + pumpMass(multiPumpB());
+    }
+
+    private static double multiInletSpeciesMass(String species)
+    {
+        double mass = 0.0;
+        for (BlockPos pos : List.of(multiFeedA(), multiFeedB(), multiStorage(), multiProduct()))
+        {
+            ContinuousProcessBlockEntity be = processAt(pos);
+            if (be != null) mass += be.getContainer().getMass(species);
+        }
+        PumpBlockEntity pumpA = pumpAt(multiPumpA());
+        if (pumpA != null) mass += pumpA.getTank().getMass(species);
+        PumpBlockEntity pumpB = pumpAt(multiPumpB());
+        if (pumpB != null) mass += pumpB.getTank().getMass(species);
+        return mass;
+    }
+
     private static void parameterLabels()
     {
         BlockState pfrState = processState("pfr_reactor", Direction.NORTH);

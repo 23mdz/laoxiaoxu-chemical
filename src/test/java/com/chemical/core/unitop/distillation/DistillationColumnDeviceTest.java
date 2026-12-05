@@ -1,6 +1,7 @@
 package com.chemical.core.unitop.distillation;
 
 import com.chemical.core.species.SpeciesApi.Phase;
+import com.chemical.core.species.SpeciesApi.SpeciesId;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceException;
 import org.junit.jupiter.api.Test;
 
@@ -69,8 +70,33 @@ class DistillationColumnDeviceTest
         double firstTop = rig.output(DistillationColumnDevice.PORT_DISTILLATE).molarFlow(ETHANOL);
         double firstBottom = rig.output(DistillationColumnDevice.PORT_BOTTOMS).molarFlow(ETHANOL);
         rig.evaluate(device);
-        assertEquals(firstTop, rig.output(DistillationColumnDevice.PORT_DISTILLATE).molarFlow(ETHANOL), 0.0);
-        assertEquals(firstBottom, rig.output(DistillationColumnDevice.PORT_BOTTOMS).molarFlow(ETHANOL), 0.0);
+        // The second solve uses the deterministic warm start, so it is not
+        // bit-identical to the first (cold) solve but must agree tightly; the
+        // cold-start bitwise guarantee is covered by coldSolvesAreBitwiseDeterministic.
+        assertEquals(firstTop, rig.output(DistillationColumnDevice.PORT_DISTILLATE).molarFlow(ETHANOL),
+                1.0e-9, "warm repeated solve");
+        assertEquals(firstBottom, rig.output(DistillationColumnDevice.PORT_BOTTOMS).molarFlow(ETHANOL),
+                1.0e-9, "warm repeated solve");
+    }
+
+    @Test
+    void coldSolvesAreBitwiseDeterministic() throws DeviceException
+    {
+        DistillationColumnDevice first = device();
+        DistillationColumnDevice second = device();
+        DistillationTestFixtures.Rig firstRig = feedRig();
+        DistillationTestFixtures.Rig secondRig = feedRig();
+        firstRig.evaluate(first);
+        secondRig.evaluate(second);
+        for (String port : new String[] {DistillationColumnDevice.PORT_DISTILLATE,
+                DistillationColumnDevice.PORT_BOTTOMS})
+        {
+            assertEquals(firstRig.totalOutputFlow(port), secondRig.totalOutputFlow(port), 0.0, port);
+            for (SpeciesId species : firstRig.output(port).components())
+                assertEquals(firstRig.output(port).molarFlow(species),
+                        secondRig.output(port).molarFlow(species), 0.0, port + " " + species);
+            assertEquals(firstRig.output(port).temperatureK(), secondRig.output(port).temperatureK(), 0.0);
+        }
     }
 
     @Test
