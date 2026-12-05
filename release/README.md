@@ -123,7 +123,7 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (1979 checks + 29 walkthroughs)`;
+A green run currently reports `SELFTEST: OK (2012 checks + 29 walkthroughs)`;
 `./gradlew test` runs 747 JUnit tests in 89 suites, and the client smoke test reports 22 render checks.
 Not verified in this environment: two real clients / multiplayer sync, a 2-hour soak, P3.7 GUI salt+recycling
 crafts, and content-pack hot injection in a running client (see `docs/p3/p3.9-report.md`).

@@ -110,7 +110,7 @@
   `com.chemical.api` do not reference Minecraft.
 - **Test/verification**: the full `gradlew test` run is **89 suites / 747 tests / 0 failures**
   (660 baseline + 87: save 29, content 47, API 11). `tools/verify.ps1 -SkipClient`:
-  AUDIT/JAR/BUILD OK and **SELFTEST PASS=1979 FAIL=0 with 29 walkthroughs**; client smoke:
+  AUDIT/JAR/BUILD OK and **SELFTEST PASS=2012 FAIL=0 with 29 walkthroughs**; client smoke:
   **22 render checks**.
 
 ### Verification summary
@@ -119,7 +119,7 @@
 | --- | --- |
 | version / jar | `1.40.0` / `release/chemical-1.40.0.jar` |
 | JUnit | **747 tests / 89 suites / 0 failures** |
-| headless selftest | **1979 checks / 0 FAIL / 29 walkthroughs** (`AUDIT/JAR/BUILD/SELFTEST` all OK) |
+| headless selftest | **2012 checks / 0 FAIL / 29 walkthroughs** (`AUDIT/JAR/BUILD/SELFTEST` all OK) |
 | client render smoke | **22 checks** (adds the stream table/overlay check) |
 | P3.7 | worldgen 160, polymer 221, survival economy 303 (chains A/B/C true) |
 | P3.8 | controller 61, closed loop 40.193 °C ± 0.193, 17 GUI screenshots |

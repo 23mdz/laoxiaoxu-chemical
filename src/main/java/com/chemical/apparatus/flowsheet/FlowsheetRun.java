@@ -350,6 +350,28 @@ public final class FlowsheetRun
                 report = solved;
                 if (!solved.converged())
                 {
+                    boolean capacityFull = solved.diagnostics().stream()
+                            .anyMatch(diagnostic -> "CAPACITY_EXCEEDED".equals(diagnostic.code()));
+                    if (capacityFull)
+                    {
+                        // P3.9-9: the solver converts DeviceException into a
+                        // DEVICE_FAILED report. A full downstream container is a
+                        // controlled pause, not a plant failure: the failed
+                        // sub-interval was never committed, so no material is
+                        // dropped and the same run resumes when it is drained.
+                        converged = false;
+                        capacityBlocked = true;
+                        status = SolveStatus.CONVERGED;
+                        String deviceId = solved.failedDevices().isEmpty()
+                                ? null : solved.failedDevices().get(0);
+                        diagnostics.add(new Diagnostic(CODE_OUTLET_CAPACITY_FULL,
+                                "outlet capacity full" + (deviceId == null ? "" : " at '" + deviceId + "'")
+                                        + "; the network pauses and keeps its holdup (no material is dropped)",
+                                deviceId));
+                        report = new SolveReport(SolveStatus.CONVERGED, solved.iterations(), 0.0,
+                                lastSolveNanos, solved.failedDevices(), List.copyOf(diagnostics));
+                        break;
+                    }
                     converged = false;
                     status = solved.status();
                     diagnostics.addAll(solved.diagnostics());
