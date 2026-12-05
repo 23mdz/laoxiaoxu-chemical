@@ -150,7 +150,7 @@ class RaoultVleModelTest
     {
         MissingThermoDataException error = assertThrows(MissingThermoDataException.class,
                 () -> vle.flashWithFraction(ThermoTestFixtures.composition(
-                        ThermoTestFixtures.ETHANOL, 0.5, ThermoTestFixtures.WATER, 0.5), 370.0,
+                        ThermoTestFixtures.ETHANOL, 0.5, ThermoTestFixtures.WATER, 0.5), 375.0,
                         ThermoTestFixtures.ATM_PA));
         assertTrue(error.getMessage().contains("outside the declared validity range"), error.getMessage());
         assertTrue(error.getMessage().contains("ethanol"), error.getMessage());

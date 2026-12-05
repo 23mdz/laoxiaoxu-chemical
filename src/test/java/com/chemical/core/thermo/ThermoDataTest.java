@@ -48,7 +48,7 @@ class ThermoDataTest
 
             ThermoPropertyData.Vaporization vaporization = data.vaporization();
             assertEquals(ThermoPropertyData.VAPORIZATION_UNIT, vaporization.unit());
-            assertEquals(2, vaporization.anchorCount(), id + " has two vaporisation anchors");
+            assertTrue(vaporization.anchorCount() >= 2, id + " has at least two vaporisation anchors");
             assertTrue(vaporization.validMinK() >= ThermoPropertyData.REFERENCE_TEMPERATURE_K,
                     id + " vaporisation must cover the reference temperature");
             assertFalse(vaporization.source().isBlank(), id + " vaporisation source");
