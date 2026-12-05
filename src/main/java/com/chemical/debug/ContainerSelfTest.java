@@ -148,6 +148,7 @@ public final class ContainerSelfTest
             RedstoneControlTest.run(server.overworld());
             FlowsheetSelfTest.run(server.overworld());
             ContinuousUnitSelfTest.run(server.overworld());
+            P35DevicesSelfTest.run(server.overworld());
             ProductionLineSelfTest.run(server.overworld());
             PerfSelfTest.run();
             LegacyRemovalTest.run();

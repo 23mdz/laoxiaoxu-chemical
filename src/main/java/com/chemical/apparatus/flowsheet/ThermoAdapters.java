@@ -11,8 +11,10 @@ import com.chemical.core.stream.StreamApi.MaterialStream;
 import com.chemical.core.thermo.ThermoApi;
 import com.chemical.core.thermo.impl.RaoultVleModel;
 import com.chemical.core.thermo.impl.ThermoProperties;
+import com.chemical.core.thermo.impl.ThermoPropertyData;
 
 import java.util.Collection;
+import java.util.OptionalDouble;
 
 /**
  * Minecraft-side thermodynamics for the continuous unit operations.
@@ -39,6 +41,9 @@ public final class ThermoAdapters
     private static volatile SensibleEnergyBalance energyBalance;
     private static volatile RaoultVleModel vle;
     private static volatile java.util.Set<String> vleSpecies;
+    private static volatile DryerEnthalpyService dryerEnthalpy;
+    private static volatile WorldHeatCapacity heatCapacity;
+    private static volatile ThermoProperties properties;
 
     private ThermoAdapters()
     {
@@ -85,6 +90,61 @@ public final class ThermoAdapters
         energyBalance = null;
         vle = null;
         vleSpecies = null;
+        dryerEnthalpy = null;
+        heatCapacity = null;
+        properties = null;
+    }
+
+    /**
+     * Enthalpy service of the continuous dryer: sensible enthalpy exactly like
+     * {@link SensibleEnthalpyService}, plus a latent heat of vaporisation.
+     *
+     * <p>Two explicit sources, in this order:</p>
+     * <ol>
+     *   <li>the tier-2 property dataset ({@code data/chemical/properties/*.json})
+     *       for the five species that ship vaporisation anchors (water, ethanol,
+     *       ethyl acetate, benzene, toluene), interpolated within the declared
+     *       validity range - the same data a flash drum uses;</li>
+     *   <li>an explicit <b>Trouton estimate</b> {@code 88 J/(mol K) * Tb} for
+     *       every other species, where {@code Tb} is the game substance boiling
+     *       point. It is an estimate (typically within about 20% for associated
+     *       liquids) and is reported as such; a substance without a usable
+     *       boiling point returns NaN so the core dryer reports its explicit
+     *       {@code SEP_DRYER_DATA_UNAVAILABLE} instead of inventing a value.</li>
+     * </ol>
+     */
+    public static ThermoApi.EnthalpyService dryerEnthalpy()
+    {
+        DryerEnthalpyService local = dryerEnthalpy;
+        if (local == null)
+        {
+            local = new DryerEnthalpyService();
+            dryerEnthalpy = local;
+        }
+        return local;
+    }
+
+    /** Molar heat capacity (J/(mol K)) of the world substance data, any phase. */
+    public static ThermoApi.HeatCapacityModel heatCapacity()
+    {
+        WorldHeatCapacity local = heatCapacity;
+        if (local == null)
+        {
+            local = new WorldHeatCapacity();
+            heatCapacity = local;
+        }
+        return local;
+    }
+
+    private static ThermoProperties properties()
+    {
+        ThermoProperties local = properties;
+        if (local == null)
+        {
+            local = ThermoProperties.loadBundled();
+            properties = local;
+        }
+        return local;
     }
 
     /**
@@ -171,8 +231,7 @@ public final class ThermoAdapters
 
     /** Energy balance consistent with {@link SensibleEnthalpyService}. */
     public static final class SensibleEnergyBalance implements ThermoApi.EnergyBalanceModel
-    {
-        private final SensibleEnthalpyService enthalpyService = new SensibleEnthalpyService();
+    {        private final SensibleEnthalpyService enthalpyService = new SensibleEnthalpyService();
 
         public SensibleEnthalpyService enthalpyService()
         {
@@ -205,6 +264,71 @@ public final class ThermoAdapters
             for (MaterialStream stream : inletStreams) net += enthalpyService.enthalpyFlowW(stream);
             for (MaterialStream stream : outletStreams) net -= enthalpyService.enthalpyFlowW(stream);
             return net + externalHeatW - shaftWorkW;
+        }
+    }
+
+    /**
+     * Trouton constant of the estimate route of {@link #dryerEnthalpy()},
+     * J/(mol K). Explicit estimate, not a tabulated value.
+     */
+    public static final double TROUTON_J_PER_MOL_K = 88.0;
+
+    /** Sensible enthalpy plus a latent heat (tier-2 data, else Trouton estimate). */
+    public static final class DryerEnthalpyService implements ThermoApi.EnthalpyService
+    {
+        private final SensibleEnthalpyService sensible = new SensibleEnthalpyService();
+
+        @Override
+        public double referenceTemperatureK()
+        {
+            return sensible.referenceTemperatureK();
+        }
+
+        @Override
+        public double molarEnthalpyJPerMol(SpeciesId species, Phase phase, double temperatureK,
+                                           double pressurePa)
+        {
+            return sensible.molarEnthalpyJPerMol(species, phase, temperatureK, pressurePa);
+        }
+
+        @Override
+        public double enthalpyJ(Inventory inventory)
+        {
+            return sensible.enthalpyJ(inventory);
+        }
+
+        @Override
+        public double enthalpyFlowW(MaterialStream stream)
+        {
+            return sensible.enthalpyFlowW(stream);
+        }
+
+        @Override
+        public double latentHeatJPerMol(SpeciesId species, Phase from, Phase to, double temperatureK)
+        {
+            if (species == null || from != Phase.LIQUID || to != Phase.GAS) return 0.0;
+            if (!Double.isFinite(temperatureK) || !(temperatureK > 0.0)) return Double.NaN;
+            ThermoPropertyData data = properties().find(species).orElse(null);
+            if (data != null && data.vaporization() != null
+                    && data.vaporization().covers(temperatureK))
+                return data.vaporization().latentHeatJPerMol(temperatureK);
+            double boilingK = SubstanceManager.getOrFallback(species.value()).boilingC() + 273.15;
+            if (!Double.isFinite(boilingK) || !(boilingK > 0.0)) return Double.NaN;
+            return TROUTON_J_PER_MOL_K * boilingK;
+        }
+    }
+
+    /** {@link ThermoApi.HeatCapacityModel} over the world substance data. */
+    public static final class WorldHeatCapacity implements ThermoApi.HeatCapacityModel
+    {
+        @Override
+        public OptionalDouble cpJPerMolK(SpeciesId species, Phase phase, double temperatureK)
+        {
+            if (species == null || phase == null) return OptionalDouble.empty();
+            if (!Double.isFinite(temperatureK) || !(temperatureK > 0.0)) return OptionalDouble.empty();
+            double molar = molarHeatCapacity(species.value(), phase);
+            if (!Double.isFinite(molar) || !(molar > 0.0)) return OptionalDouble.empty();
+            return OptionalDouble.of(molar);
         }
     }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "chemical:block/pfr_reactor",
+  "textures": {
+    "glow": "chemical:block/pfr_glow"
+  }
+}

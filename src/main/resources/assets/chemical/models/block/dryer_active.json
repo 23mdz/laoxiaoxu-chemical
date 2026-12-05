@@ -1,0 +1,6 @@
+{
+  "parent": "chemical:block/dryer",
+  "textures": {
+    "glow": "chemical:block/dryer_glow"
+  }
+}

@@ -46,14 +46,18 @@ import java.util.Map;
  */
 public class ContinuousProcessBlockEntity extends BlockEntity implements NetworkNode
 {
-    /** The five continuous devices. */
+    /** The five P3.4 devices plus the four P3.5 separation/reactor devices. */
     public enum Kind
     {
         CSTR("cstr_reactor", 4_000),
         FLASH("flash_drum", 2_000),
         HEAT_EXCHANGER("heat_exchanger", 1_000),
         TANK("process_tank", 10_000),
-        HEATER("process_heater", 1_000);
+        HEATER("process_heater", 1_000),
+        PFR("pfr_reactor", 3_000),
+        EXTRACTOR("extractor", 4_000),
+        CRYSTALLIZER("crystallizer", 4_000),
+        DRYER("dryer", 2_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -62,6 +66,21 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         {
             this.blockId = blockId;
             this.capacityMl = capacityMl;
+        }
+
+        /**
+         * True for the P3.5 devices whose block carries the {@code facing} /
+         * {@code active} blockstate and the original non-cube model.
+         */
+        public boolean directional()
+        {
+            return this == PFR || this == EXTRACTOR || this == CRYSTALLIZER || this == DRYER;
+        }
+
+        /** True for a P3.5 device (PFR / extractor / crystalliser / dryer). */
+        public boolean p35()
+        {
+            return directional();
         }
 
         public String blockId()
@@ -95,6 +114,14 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String COOLANT_C = "coolant_temperature_c";
     public static final String COOLANT_FLOW_LPS = "coolant_flow_lps";
     public static final String CONTROLLER_MAX_W = "controller_max_w";
+    /** PFR cascade size (1..100). */
+    public static final String SEGMENT_COUNT = "segment_count";
+    /** Extractor cross-current stage count (1..50). */
+    public static final String STAGES = "stages";
+    /** Explicit distribution coefficient K of the simplified LLE extractor. */
+    public static final String EXTRACT_K = "extract_k";
+    /** Crystalliser simplified-evaporation rate, grams of solvent per second (0 = cooling only). */
+    public static final String EVAPORATION_G_PER_S = "evaporation_g_per_s";
 
     private static final String TAG_SETTINGS = "settings";
     private static final String TAG_CONTAINER = "container";
@@ -127,16 +154,26 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     {
         settings.put(TEMPERATURE_C, switch (kind)
         {
-            case CSTR -> 80.0;
+            case CSTR, PFR -> 80.0;
             case FLASH -> 70.0;
+            case CRYSTALLIZER -> 20.0;
             default -> 25.0;
         });
         settings.put(PRESSURE_PA, kind == Kind.FLASH ? 45_000.0 : 101_325.0);
-        settings.put(HEAT_DUTY_W, kind == Kind.HEATER ? 5_000.0 : 0.0);
+        settings.put(HEAT_DUTY_W, switch (kind)
+        {
+            case HEATER -> 5_000.0;
+            case DRYER -> 50_000.0;
+            default -> 0.0;
+        });
         settings.put(UA_W_PER_K, kind == Kind.HEAT_EXCHANGER ? 200.0 : 0.0);
         settings.put(COOLANT_C, 20.0);
         settings.put(COOLANT_FLOW_LPS, kind == Kind.HEAT_EXCHANGER ? 0.5 : 0.0);
         settings.put(CONTROLLER_MAX_W, kind == Kind.CSTR ? 50_000.0 : 0.0);
+        settings.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : 0.0);
+        settings.put(STAGES, kind == Kind.EXTRACTOR ? 3.0 : 0.0);
+        settings.put(EXTRACT_K, kind == Kind.EXTRACTOR ? 1.0 : 0.0);
+        settings.put(EVAPORATION_G_PER_S, 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -202,6 +239,50 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double coolantFlowLps()
     {
         return Math.max(0.0, setting(COOLANT_FLOW_LPS));
+    }
+
+    /** PFR cascade size, integer 1..100 (default 20). */
+    public int segmentCount()
+    {
+        return (int) Math.max(1.0, Math.min(100.0, Math.round(setting(SEGMENT_COUNT))));
+    }
+
+    /** Extractor cross-current stage count, integer 1..50 (default 3). */
+    public int stageCount()
+    {
+        return (int) Math.max(1.0, Math.min(50.0, Math.round(setting(STAGES))));
+    }
+
+    /** Explicit extractor distribution coefficient K (default 1.0). */
+    public double extractK()
+    {
+        return Math.max(0.01, Math.min(100.0, setting(EXTRACT_K)));
+    }
+
+    /** Crystalliser evaporative solvent rate in grams per second (0 = cooling only). */
+    public double evaporationGPerS()
+    {
+        return Math.max(0.0, setting(EVAPORATION_G_PER_S));
+    }
+
+    /**
+     * True while the last published status is an active operation. The P3.5
+     * blocks mirror this into the {@code active} blockstate (glow model,
+     * particles); the other devices do not have that property.
+     */
+    public boolean isWorking()
+    {
+        return !status.isEmpty() && !"idle".equals(status) && !"error".equals(status);
+    }
+
+    /** Publishes the working flag into the P3.5 directional blockstate. */
+    private void syncActiveState(Level level, BlockPos pos, BlockState state)
+    {
+        if (!kind.directional()) return;
+        if (!(state.getBlock() instanceof com.chemical.block.P35ProcessBlock block)) return;
+        boolean wanted = isWorking();
+        if (state.getValue(com.chemical.block.P35ProcessBlock.ACTIVE) == wanted) return;
+        level.setBlock(pos, state.setValue(com.chemical.block.P35ProcessBlock.ACTIVE, wanted), 3);
     }
 
     public String status()
@@ -279,6 +360,9 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     {
         if (level.isClientSide) return;
         be.tickCounter++;
+        // P3.5: mirror the working status into the blockstate so the glow model
+        // and the client particles follow the real unit state
+        be.syncActiveState(level, pos, state);
         if (be.tickCounter % 20 != 0) return;
         if (be.stateSignature() != be.lastSyncSignature)
         {

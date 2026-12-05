@@ -1,0 +1,6 @@
+{
+  "parent": "chemical:block/crystallizer",
+  "textures": {
+    "glow": "chemical:block/crystallizer_glow"
+  }
+}

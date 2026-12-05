@@ -217,8 +217,9 @@ public final class ChemicalRegistries
                 : com.chemical.blockentity.ContinuousProcessBlockEntity.Kind.values())
         {
             String id = kind.blockId();
-            RegistryObject<Block> block = BLOCKS.register(id,
-                    () -> new com.chemical.block.ContinuousProcessBlock(kind));
+            RegistryObject<Block> block = BLOCKS.register(id, () -> kind.directional()
+                    ? new com.chemical.block.P35ProcessBlock(kind)
+                    : new com.chemical.block.ContinuousProcessBlock(kind));
             PROCESS_BLOCKS.add(block);
             PROCESS_ITEMS.put(id, ITEMS.register(id,
                     () -> new BlockItem(block.get(), new Item.Properties())));

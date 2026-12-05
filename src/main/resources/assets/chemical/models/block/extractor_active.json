@@ -1,0 +1,6 @@
+{
+  "parent": "chemical:block/extractor",
+  "textures": {
+    "glow": "chemical:block/extractor_glow"
+  }
+}

@@ -14,16 +14,29 @@ import java.util.Map;
 
 /**
  * Screen of the continuous process devices: parameters on the left, live unit
- * metrics and the last SolveReport diagnostics on the right. The parameter
- * buttons send vanilla menu-button clicks, so no custom packet is involved;
- * each label carries the current value and is refreshed every screen tick from
- * the block entity (the update tag now syncs settings and the transient
- * metrics/diagnostics panel to the client).
+ * metrics and the last SolveReport diagnostics on the right.
+ *
+ * <p>Two information tiers keep the panel readable and extensible:</p>
+ * <ul>
+ *   <li><b>basic</b> (default): status, the first few live metrics and the last
+ *       diagnostics;</li>
+ *   <li><b>advanced</b> (toggle button): every metric row, the holdup level bar
+ *       with its colour feedback, the temperature colour chip and the port
+ *       convention of the device.</li>
+ * </ul>
+ *
+ * <p>The parameter buttons send vanilla menu-button clicks, so no custom packet
+ * is involved; each label carries the current value and is refreshed every
+ * screen tick from the block entity (the update tag syncs settings and the
+ * transient metrics/diagnostics panel to the client).</p>
  */
 public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
 {
     /** Parameter id -> its label button, so the values can be refreshed. */
     private final Map<Integer, Button> parameterLabels = new LinkedHashMap<>();
+    /** Advanced tier toggle (client-side only, no server state). */
+    private Button advancedToggle;
+    private boolean showAdvanced;
 
     public ProcessScreen(ProcessMenu menu, Inventory inventory, Component title)
     {
@@ -39,6 +52,12 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         super.init();
         parameterLabels.clear();
         ContinuousProcessBlockEntity be = blockEntity();
+        advancedToggle = Button.builder(toggleLabel(), b ->
+        {
+            showAdvanced = !showAdvanced;
+            if (advancedToggle != null) advancedToggle.setMessage(toggleLabel());
+        }).bounds(leftPos + imageWidth - 78, topPos + 6, 70, 16).build();
+        addRenderableWidget(advancedToggle);
         if (be == null) return;
         int y = topPos + 26;
         switch (be.deviceKind())
@@ -60,8 +79,36 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             {
                 // storage tank has no tunable parameter
             }
+            case PFR ->
+            {
+                y = row(y, ProcessMenu.PARAMETER_TEMPERATURE, "chemical.process.temperature");
+                y = row(y, ProcessMenu.PARAMETER_SEGMENTS, "chemical.process.segments");
+                y = row(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
+            }
+            case EXTRACTOR ->
+            {
+                y = row(y, ProcessMenu.PARAMETER_TEMPERATURE, "chemical.process.temperature");
+                y = row(y, ProcessMenu.PARAMETER_STAGES, "chemical.process.stages");
+                y = row(y, ProcessMenu.PARAMETER_EXTRACT_K, "chemical.process.extract_k");
+            }
+            case CRYSTALLIZER ->
+            {
+                y = row(y, ProcessMenu.PARAMETER_TEMPERATURE, "chemical.process.temperature");
+                y = row(y, ProcessMenu.PARAMETER_EVAPORATION, "chemical.process.evaporation");
+            }
+            case DRYER ->
+            {
+                y = row(y, ProcessMenu.PARAMETER_DRYER_DUTY, "chemical.process.duty");
+                y = row(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
+            }
         }
         refreshParameterLabels();
+    }
+
+    private Component toggleLabel()
+    {
+        return Component.translatable(showAdvanced
+                ? "chemical.process.basic" : "chemical.process.advanced");
     }
 
     /** One labelled parameter row (current value in the label) with a -/+ pair. */
@@ -85,6 +132,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
     {
         super.containerTick();
         refreshParameterLabels();
+        if (advancedToggle != null) advancedToggle.setMessage(toggleLabel());
     }
 
     /** Re-reads every parameter from the block entity (synced via update tag). */
@@ -111,6 +159,11 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case ProcessMenu.PARAMETER_COOLANT -> "chemical.process.coolant";
             case ProcessMenu.PARAMETER_COOLANT_FLOW -> "chemical.process.coolant_flow";
             case ProcessMenu.PARAMETER_UA -> "chemical.process.ua";
+            case ProcessMenu.PARAMETER_SEGMENTS -> "chemical.process.segments";
+            case ProcessMenu.PARAMETER_STAGES -> "chemical.process.stages";
+            case ProcessMenu.PARAMETER_EXTRACT_K -> "chemical.process.extract_k";
+            case ProcessMenu.PARAMETER_EVAPORATION -> "chemical.process.evaporation";
+            case ProcessMenu.PARAMETER_DRYER_DUTY -> "chemical.process.duty";
             default -> "chemical.process.value";
         };
     }
@@ -137,9 +190,13 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         if (be == null) return;
         int metricsX = leftPos + 166;
         int y = topPos + 26;
+        int statusColor = "error".equals(be.status()) ? 0xE88080 : 0x9CE89C;
         graphics.drawString(font, Component.translatable("chemical.process.status", be.status()),
-                metricsX, y, 0x9CE89C, false);
+                metricsX, y, statusColor, false);
+        drawTemperatureChip(graphics, be, metricsX + 118, y - 1);
         y += 12;
+        int limit = showAdvanced ? 12 : 5;
+        int shown = 0;
         for (Map.Entry<String, String> entry : be.metrics().entrySet())
         {
             // target rows are localized from the metric id values, everything
@@ -150,8 +207,10 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                     .append(ProcessMenu.metricValue(entry.getKey(), entry.getValue()));
             graphics.drawString(font, row, metricsX, y, 0xC8C8D8, false);
             y += 10;
-            if (y > topPos + imageHeight - 38) break;
+            if (++shown >= limit || y > topPos + imageHeight - 38) break;
         }
+        drawLevelBar(graphics, be);
+        if (showAdvanced) drawConventions(graphics, be);
         y = topPos + imageHeight - 30;
         List<String> diagnostics = be.diagnostics();
         if (diagnostics.isEmpty())
@@ -167,6 +226,63 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                         leftPos + 8, y + index * 10, 0xE89090, false);
             }
         }
+    }
+
+    /** Level bar with a colour that shifts from cool blue to warm amber. */
+    private void drawLevelBar(GuiGraphics graphics, ContinuousProcessBlockEntity be)
+    {
+        int x = leftPos + 8;
+        int barY = topPos + 118;
+        String percent = be.metrics().get("level_pct");
+        double level = 0.0;
+        if (percent != null)
+        {
+            try
+            {
+                level = Double.parseDouble(percent);
+            }
+            catch (NumberFormatException ignored)
+            {
+                level = 0.0;
+            }
+        }
+        level = Math.max(0.0, Math.min(100.0, level));
+        graphics.drawString(font, Component.translatable("chemical.process.level",
+                String.format(java.util.Locale.ROOT, "%.0f", level)), x, barY - 10, 0xA0A8B8, false);
+        graphics.fill(x, barY, x + 124, barY + 6, 0xFF1A1A20);
+        int fill = (int) Math.round(124.0 * level / 100.0);
+        if (fill > 0)
+        {
+            int colour = level > 66.0 ? 0xFFD08A40 : level > 33.0 ? 0xFF50A0C0 : 0xFF406080;
+            graphics.fill(x, barY, x + fill, barY + 6, colour);
+        }
+    }
+
+    /** Temperature colour chip: blue cold, red hot (0..250 C scale). */
+    private void drawTemperatureChip(GuiGraphics graphics, ContinuousProcessBlockEntity be, int x, int y)
+    {
+        double celsius = be.getContainer().getTemperature();
+        double ratio = Math.max(0.0, Math.min(1.0, celsius / 250.0));
+        int red = (int) Math.round(80 + 175 * ratio);
+        int blue = (int) Math.round(200 - 150 * ratio);
+        int colour = 0xFF000000 | (red << 16) | (60 << 8) | blue;
+        graphics.fill(x, y, x + 7, y + 7, colour);
+    }
+
+    /** Port conventions of the P3.5 devices (advanced tier only). */
+    private void drawConventions(GuiGraphics graphics, ContinuousProcessBlockEntity be)
+    {
+        String key = switch (be.deviceKind())
+        {
+            case PFR -> "chemical.process.ports.pfr";
+            case EXTRACTOR -> "chemical.process.ports.extractor";
+            case CRYSTALLIZER -> "chemical.process.ports.crystallizer";
+            case DRYER -> "chemical.process.ports.dryer";
+            default -> null;
+        };
+        if (key == null) return;
+        graphics.drawString(font, Component.translatable(key), leftPos + 8, topPos + 130,
+                0x8898A8, false);
     }
 
     @Override

@@ -20,11 +20,16 @@ import net.minecraft.world.item.ItemStack;
  *
  * <pre>
  *   0/1  target temperature   -/+ 5 C
- *   2/3  flash pressure       -/+ 5 kPa
+ *   2/3  flash pressure       -/+ 5 kPa   (heater duty for the inline heater)
  *   4/5  heater duty          -/+ 500 W
  *   6/7  coolant temperature  -/+ 5 C
  *   8/9  coolant flow         -/+ 0.1 L/s
  *   10/11 exchanger UA        -/+ 50 W/K
+ *   12/13 PFR segment count   -/+ 5
+ *   14/15 extractor stages    -/+ 1
+ *   16/17 distribution K      -/+ 0.5
+ *   18/19 evaporation rate    -/+ 5 g/s
+ *   20/21 dryer duty          -/+ 5 kW
  * </pre>
  */
 public class ProcessMenu extends AbstractContainerMenu
@@ -36,6 +41,16 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_COOLANT = 3;
     public static final int PARAMETER_COOLANT_FLOW = 4;
     public static final int PARAMETER_UA = 5;
+    /** PFR cascade size (1..100). */
+    public static final int PARAMETER_SEGMENTS = 6;
+    /** Extractor cross-current stage count (1..50). */
+    public static final int PARAMETER_STAGES = 7;
+    /** Explicit extractor distribution coefficient K. */
+    public static final int PARAMETER_EXTRACT_K = 8;
+    /** Crystalliser simplified-evaporation rate in g/s (0 = cooling only). */
+    public static final int PARAMETER_EVAPORATION = 9;
+    /** Dryer heat duty, shown and stepped in kW. */
+    public static final int PARAMETER_DRYER_DUTY = 10;
 
     public final BlockPos blockPos;
 
@@ -64,6 +79,11 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_COOLANT -> be.setting(ContinuousProcessBlockEntity.COOLANT_C);
             case PARAMETER_COOLANT_FLOW -> be.coolantFlowLps();
             case PARAMETER_UA -> be.uaWPerK();
+            case PARAMETER_SEGMENTS -> be.segmentCount();
+            case PARAMETER_STAGES -> be.stageCount();
+            case PARAMETER_EXTRACT_K -> be.extractK();
+            case PARAMETER_EVAPORATION -> be.evaporationGPerS();
+            case PARAMETER_DRYER_DUTY -> be.heatDutyW() / 1000.0;
             default -> 0.0;
         };
     }
@@ -80,6 +100,11 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_COOLANT -> String.format(java.util.Locale.ROOT, "%.1f C", value);
             case PARAMETER_COOLANT_FLOW -> String.format(java.util.Locale.ROOT, "%.2f L/s", value);
             case PARAMETER_UA -> String.format(java.util.Locale.ROOT, "%.0f W/K", value);
+            case PARAMETER_SEGMENTS -> String.format(java.util.Locale.ROOT, "%d", (int) Math.round(value));
+            case PARAMETER_STAGES -> String.format(java.util.Locale.ROOT, "%d", (int) Math.round(value));
+            case PARAMETER_EXTRACT_K -> String.format(java.util.Locale.ROOT, "%.2f", value);
+            case PARAMETER_EVAPORATION -> String.format(java.util.Locale.ROOT, "%.1f g/s", value);
+            case PARAMETER_DRYER_DUTY -> String.format(java.util.Locale.ROOT, "%.1f kW", value);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -91,6 +116,17 @@ public class ProcessMenu extends AbstractContainerMenu
         return net.minecraft.network.chat.Component.translatable(labelKey)
                 .append(net.minecraft.network.chat.Component.literal(": " + formatParameter(parameter, value)));
     }
+
+    /** Live metric keys that ship a localized title (others render their key). */
+    private static final java.util.Set<String> LOCALIZED_METRICS = java.util.Set.of(
+            "target_species", "limiting_reactant", "solute", "carrier", "moisture", "mode",
+            "segments", "stages", "residence_time_s", "distribution_k", "extraction_fraction",
+            "holdup_mol", "in_mol_s", "out_mol_s", "feed_mol_s", "solvent_mol_s",
+            "extract_mol_s", "raffinate_mol_s", "solid_mol_s", "mother_mol_s", "vapour_mol_s",
+            "dried_mol_s", "feed_g_s", "extract_g_s", "raffinate_g_s", "solid_g_s",
+            "mother_liquor_g_s", "vapour_g_s", "dried_g_s", "discharged_g_s",
+            "duty_w", "inlet_moisture_fraction", "outlet_moisture_fraction",
+            "energy_used_j", "energy_supplied_j", "temperature_k", "outlet_temp_k", "level_pct");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -106,20 +142,29 @@ public class ProcessMenu extends AbstractContainerMenu
                     "chemical.process.target_product");
             case "limiting_reactant" -> net.minecraft.network.chat.Component.translatable(
                     "chemical.process.limiting_reactant");
-            default -> net.minecraft.network.chat.Component.literal(key);
+            case "solute" -> net.minecraft.network.chat.Component.translatable(
+                    "chemical.process.solute");
+            case "carrier" -> net.minecraft.network.chat.Component.translatable(
+                    "chemical.process.carrier");
+            case "moisture" -> net.minecraft.network.chat.Component.translatable(
+                    "chemical.process.moisture");
+            default -> LOCALIZED_METRICS.contains(key)
+                    ? net.minecraft.network.chat.Component.translatable("chemical.process.metric." + key)
+                    : net.minecraft.network.chat.Component.literal(key);
         };
     }
 
     /**
      * Localized value of one live metric row. Species ids (target product /
-     * limiting reactant) are translated to their display names, so no substance
-     * is hard-coded in the GUI.
+     * limiting reactant / solute / carrier / moisture) are translated to their
+     * display names, so no substance is hard-coded in the GUI.
      */
     public static net.minecraft.network.chat.Component metricValue(String key, String value)
     {
         if (value == null || value.isBlank())
             return net.minecraft.network.chat.Component.literal("-");
-        if ("target_species".equals(key) || "limiting_reactant".equals(key))
+        if ("target_species".equals(key) || "limiting_reactant".equals(key)
+                || "solute".equals(key) || "carrier".equals(key) || "moisture".equals(key))
         {
             String id = value.trim();
             if (id.indexOf(':') < 0 && !id.contains(" ")) // a bare substance id
@@ -155,6 +200,16 @@ public class ProcessMenu extends AbstractContainerMenu
                     Math.max(0.0, be.coolantFlowLps() + stepSign * 0.1));
             case 5 -> be.setSetting(ContinuousProcessBlockEntity.UA_W_PER_K,
                     Math.max(0.0, be.uaWPerK() + stepSign * 50.0));
+            case 6 -> be.setSetting(ContinuousProcessBlockEntity.SEGMENT_COUNT,
+                    Math.max(1.0, Math.min(100.0, Math.round(be.segmentCount() + stepSign * 5.0))));
+            case 7 -> be.setSetting(ContinuousProcessBlockEntity.STAGES,
+                    Math.max(1.0, Math.min(50.0, Math.round(be.stageCount() + stepSign))));
+            case 8 -> be.setSetting(ContinuousProcessBlockEntity.EXTRACT_K,
+                    Math.max(0.01, Math.min(100.0, be.extractK() + stepSign * 0.5)));
+            case 9 -> be.setSetting(ContinuousProcessBlockEntity.EVAPORATION_G_PER_S,
+                    Math.max(0.0, Math.min(1000.0, be.evaporationGPerS() + stepSign * 5.0)));
+            case 10 -> be.setSetting(ContinuousProcessBlockEntity.HEAT_DUTY_W,
+                    Math.max(0.0, Math.min(1_000_000.0, be.heatDutyW() + stepSign * 5_000.0)));
             default -> { return false; }
         }
         return true;

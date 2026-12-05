@@ -14,11 +14,21 @@ import com.chemical.core.unitop.impl.CstrDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
 import com.chemical.core.unitop.impl.HeaterDevice;
+import com.chemical.core.unitop.pfr.PfrDevice;
+import com.chemical.core.unitop.pfr.PfrResult;
+import com.chemical.core.unitop.separation.CrystallizerDevice;
+import com.chemical.core.unitop.separation.DryerDevice;
+import com.chemical.core.unitop.separation.ExtractorDevice;
+import com.chemical.core.unitop.separation.SimpleDryerModel;
+import com.chemical.core.unitop.separation.TableSolubilityModel;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Minecraft adapters of the P3.4 unit operations used by the continuous blocks.
@@ -70,6 +80,10 @@ final class ProcessUnits
             case HEAT_EXCHANGER -> new Exchanger(be);
             case HEATER -> new Heater(be);
             case TANK -> null;
+            case PFR -> new Pfr(be, targets);
+            case EXTRACTOR -> new Extractor(be, targets);
+            case CRYSTALLIZER -> new Crystallizer(be, targets);
+            case DRYER -> new Dryer(be, targets);
         };
     }
 
@@ -223,6 +237,171 @@ final class ProcessUnits
         List<String> lines = new ArrayList<>(1);
         lines.add(exception.diagnosticCode() + ": " + exception.getMessage());
         return lines;
+    }
+
+    // ------------------------------------------------- P3.5 port helpers ----
+
+    static double molarMass(String id)
+    {
+        double mass = SubstanceManager.getOrFallback(id).molarMass();
+        return mass > 1.0e-9 ? mass : 1.0;
+    }
+
+    /** Total mass flow of a stream in grams per second. */
+    static double massFlowGramsPerSecond(MaterialStream stream)
+    {
+        if (stream == null) return 0.0;
+        double grams = 0.0;
+        for (SpeciesId species : stream.components())
+        {
+            double flow = stream.molarFlow(species);
+            if (flow > 0.0 && Double.isFinite(flow)) grams += flow * molarMass(species.value());
+        }
+        return grams;
+    }
+
+    /** Lower-case face name of the block's front, {@code north} without a facing property. */
+    static String facingName(ContinuousProcessBlockEntity owner)
+    {
+        net.minecraft.world.level.block.state.BlockState state = owner.getBlockState();
+        if (state.hasProperty(com.chemical.block.P35ProcessBlock.FACING))
+            return state.getValue(com.chemical.block.P35ProcessBlock.FACING).getName();
+        return "north";
+    }
+
+    /** First preferred port that actually exists, else {@code null}. */
+    static String pickPort(Collection<String> available, String... preferred)
+    {
+        for (String candidate : preferred)
+            if (candidate != null && available.contains(candidate)) return candidate;
+        return null;
+    }
+
+    /** First preferred input face that carries an edge, else the first sorted input. */
+    static String firstInputPort(WorldFlowDevice flow, String... preferred)
+    {
+        Collection<String> inputs = flow.inputEdges().keySet();
+        String picked = pickPort(inputs, preferred);
+        if (picked != null) return picked;
+        for (String port : new TreeSet<>(inputs)) return port;
+        return null;
+    }
+
+    /** Input streams of every port except {@code excluded}. */
+    static Map<String, MaterialStream> streamsExcept(DeviceContext context, String excluded)
+    {
+        Map<String, MaterialStream> selected = new LinkedHashMap<>();
+        for (Map.Entry<String, MaterialStream> entry : context.inputStreams().entrySet())
+        {
+            if (entry.getKey().equals(excluded)) continue;
+            selected.put(entry.getKey(), entry.getValue());
+        }
+        return selected;
+    }
+
+    /** Fill level of the world container, percent (GUI level bar). */
+    static double levelPercent(ContinuousProcessBlockEntity owner)
+    {
+        int capacity = owner.getContainer().getCapacity();
+        if (capacity <= 0) return 0.0;
+        return 100.0 * owner.getContainer().getTotalVolume() / capacity;
+    }
+
+    /** Mole-fraction map of a stream (component id -> fraction). */
+    static Map<String, Double> streamFractions(MaterialStream stream)
+    {
+        Map<String, Double> fractions = new LinkedHashMap<>();
+        double total = stream == null ? 0.0 : stream.totalMolarFlow();
+        if (!(total > 0.0) || stream == null) return fractions;
+        for (SpeciesId species : stream.components())
+        {
+            double flow = stream.molarFlow(species);
+            if (flow > 0.0) fractions.put(species.value(), flow / total);
+        }
+        return fractions;
+    }
+
+    /**
+     * Deterministic default solute of a separation unit: the plant's declared
+     * target product when the feed contains it, otherwise the feed component
+     * with the smallest mole fraction (the trace impurity a separation stage
+     * removes). No substance id is hard-coded here.
+     */
+    static String defaultSolute(MetricSpec.Context targets, MaterialStream feed)
+    {
+        Map<String, Double> fractions = streamFractions(feed);
+        if (fractions.isEmpty()) return null;
+        MetricSpec spec = targets == null ? null : targets.spec();
+        if (spec != null && fractions.containsKey(spec.targetProduct())) return spec.targetProduct();
+        String best = null;
+        double bestFraction = Double.POSITIVE_INFINITY;
+        for (Map.Entry<String, Double> entry : fractions.entrySet())
+        {
+            if (entry.getValue() < bestFraction)
+            {
+                bestFraction = entry.getValue();
+                best = entry.getKey();
+            }
+        }
+        return best;
+    }
+
+    /** Largest mole-fraction component (the carrier/solvent of a separation feed). */
+    static String dominantComponent(MaterialStream feed)
+    {
+        Map<String, Double> fractions = streamFractions(feed);
+        String best = null;
+        double bestFraction = -1.0;
+        for (Map.Entry<String, Double> entry : fractions.entrySet())
+        {
+            if (entry.getValue() > bestFraction)
+            {
+                bestFraction = entry.getValue();
+                best = entry.getKey();
+            }
+        }
+        return best;
+    }
+
+    /** Least volatile component of a wet feed (the moisture a dryer can evaporate). */
+    static String mostVolatileComponent(MaterialStream feed)
+    {
+        String best = null;
+        double bestBoiling = Double.POSITIVE_INFINITY;
+        for (SpeciesId species : feed.components())
+        {
+            if (!(feed.molarFlow(species) > 0.0)) continue;
+            double boiling = SubstanceManager.getOrFallback(species.value()).boilingC();
+            if (!Double.isFinite(boiling)) continue;
+            if (boiling < bestBoiling)
+            {
+                bestBoiling = boiling;
+                best = species.value();
+            }
+        }
+        if (best != null) return best;
+        return dominantComponent(feed);
+    }
+
+    /** Shared bundled solubility tables (loaded once, also used by the crystalliser). */
+    private static volatile TableSolubilityModel solubility;
+
+    static TableSolubilityModel solubility()
+    {
+        TableSolubilityModel local = solubility;
+        if (local == null)
+        {
+            synchronized (ProcessUnits.class)
+            {
+                local = solubility;
+                if (local == null)
+                {
+                    local = TableSolubilityModel.loadBundled();
+                    solubility = local;
+                }
+            }
+        }
+        return local;
     }
 
     // ---------------------------------------------------------------- CSTR ----
@@ -782,6 +961,693 @@ final class ProcessUnits
         public String describe()
         {
             return "heater duty=" + format(owner.heatDutyW(), 0) + " W";
+        }
+    }
+
+    // ---------------------------------------------------------------- PFR ----
+
+    /**
+     * Tube reactor: the P3.5 {@link PfrDevice} (tanks-in-series cascade). The
+     * world container is the reactor holdup {@code H}: it must be pre-charged,
+     * its total molar amount sets the residence time {@code tau = H / F_in}.
+     * All connected input faces merge into the feed; every output face gets the
+     * cascade outlet.
+     */
+    static final class Pfr implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final MetricSpec.Context targets;
+        private final WorldCstrReactionModel model = new WorldCstrReactionModel();
+        private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream outlet = new ArrayMaterialStream();
+        private PfrDevice device;
+
+        Pfr(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
+        {
+            this.owner = owner;
+            this.targets = targets == null ? new MetricSpec.Context() : targets;
+        }
+
+        private PfrDevice device(WorldFlowDevice flow)
+        {
+            if (device == null)
+                device = new PfrDevice(flow.id(), ThermoAdapters.enthalpy(),
+                        ThermoAdapters.energyBalance(), model);
+            return device;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), feed);
+            owner.getContainer().setSealed(false);
+            if (!(feed.totalMolarFlow() > 1.0e-12))
+            {
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                owner.publish("idle", panel("in_mol_s", "0", "out_mol_s", "0",
+                        "holdup_mol", format(flow.holdup().totalAmount(), 4),
+                        "segments", owner.segmentCount(),
+                        "level_pct", format(levelPercent(owner), 1)), List.of());
+                return;
+            }
+            model.setHeated(true);
+            model.setStirred(true);
+            model.setSealed(true);
+            model.setPressureBoostKpa(Math.max(0.0, owner.pressurePa() - 101_325.0) / 1000.0);
+            outlet.clear();
+            LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(PfrDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(PfrDevice.PARAMETER_SEGMENT_COUNT, (double) owner.segmentCount());
+            parameters.put(PfrDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            try
+            {
+                device(flow).evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of("in", feed), Map.of("out", outlet), flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "in_mol_s", format(feed.totalMolarFlow(), 4),
+                        "segments", owner.segmentCount()), errorLines(exception));
+                throw exception;
+            }
+            // the reaction the tube runs defines the plant target for the
+            // downstream separation units (same rule as the CSTR)
+            targets.observe(flow.id(), model.lastEligibleReactions());
+            distribute(flow, context, outlet);
+            publish(flow);
+        }
+
+        private void publish(WorldFlowDevice flow)
+        {
+            PfrResult result = device.lastResult().orElse(null);
+            double dutyW = result == null ? Double.NaN : result.impliedUtilityDutyW();
+            LinkedHashMap<String, String> values = new LinkedHashMap<>();
+            values.put("temperature_k", format(outlet.temperatureK(), 2));
+            values.put("target_k", format(owner.targetTemperatureK(), 2));
+            values.put("pressure_kpa", format(owner.pressurePa() / 1000.0, 1));
+            values.put("segments", String.valueOf(owner.segmentCount()));
+            values.put("residence_time_s", result == null ? "-" : format(result.residenceTimeSeconds(), 6));
+            values.put("holdup_mol", format(flow.holdup().totalAmount(), 6));
+            values.put("in_mol_s", format(feed.totalMolarFlow(), 6));
+            values.put("out_mol_s", format(outlet.totalMolarFlow(), 6));
+            values.put("outlet_temp_k", format(outlet.temperatureK(), 4));
+            values.put("duty_w", format(dutyW, 1));
+            values.put("feed_g_s", format(massFlowGramsPerSecond(feed), 3));
+            values.put("outlet_g_s", format(massFlowGramsPerSecond(outlet), 3));
+            MetricSpec spec = targets.spec();
+            if (spec != null)
+            {
+                // the tube publishes the same generic target rows as the CSTR, so
+                // the downstream separation units can read the product
+                values.put("target_species", spec.targetProduct());
+                values.put("target_out_mol_s",
+                        format(outlet.molarFlow(new SpeciesId(spec.targetProduct())), 6));
+            }
+            values.put("level_pct", format(levelPercent(owner), 1));
+            owner.publish("running", values, List.of());
+        }
+
+        @Override
+        public void commit(WorldFlowDevice flow)
+        {
+            flow.container().setTemperature(Math.max(0.0, flow.holdup().temperatureK() - 273.15));
+        }
+
+        @Override
+        public String describe()
+        {
+            return "pfr segments=" + owner.segmentCount()
+                    + " tau=" + (device == null ? "-" : format(device.residenceTimeSeconds(), 3))
+                    + " T=" + format(owner.targetTemperatureC(), 0) + " C";
+        }
+    }
+
+    // ---------------------------------------------------------- EXTRACTOR ----
+
+    /**
+     * Simplified cross-current extractor with an explicit distribution
+     * coefficient (the LLE route of the P3.5 separation contract).
+     *
+     * <p>Port convention (documented in the GUI/tooltip): the
+     * <b>solvent inlet</b> is the top face when a pipe is attached there,
+     * otherwise the front (facing) face, otherwise the first inlet; every other
+     * inlet is the feed. The <b>extract</b> leaves through the top face when it
+     * is an outlet (else the front/first outlet) and the <b>raffinate</b>
+     * through the bottom face (else the next outlet). An outlet that is not
+     * attached is counted as discharged in the metrics, so material never
+     * disappears silently.</p>
+     */
+    static final class Extractor implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final MetricSpec.Context targets;
+        private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream solvent = new ArrayMaterialStream();
+        private final ArrayMaterialStream extract = new ArrayMaterialStream();
+        private final ArrayMaterialStream raffinate = new ArrayMaterialStream();
+        private final StepTotals totals = new StepTotals();
+        private String deviceSolute;
+        private double deviceK = Double.NaN;
+        private ExtractorDevice device;
+
+        Extractor(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
+        {
+            this.owner = owner;
+            this.targets = targets == null ? new MetricSpec.Context() : targets;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            String facing = facingName(owner);
+            // Port convention: with two or more inlets the solvent is the top
+            // face, else the front face; a single inlet is the feed (the core
+            // then reports the explicit SEP_EXTRACTOR_NO_SOLVENT instead of
+            // silently treating the feed as solvent).
+            String solventPort = flow.inputEdges().size() <= 1 ? null
+                    : firstInputPort(flow, "up", facing, "down", "north", "south", "east", "west");
+            merge(flow, streamsExcept(context, solventPort), feed);
+            MaterialStream solventIn = solventPort == null ? null : context.inputStreams().get(solventPort);
+            solvent.clear();
+            if (solventIn != null) copyStream(solventIn, solvent);
+            totals.begin(flow.stepOrdinal());
+            boolean feedFlowing = feed.totalMolarFlow() > 1.0e-12;
+            boolean solventFlowing = solvent.totalMolarFlow() > 1.0e-12;
+            if (!feedFlowing && !solventFlowing)
+            {
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                totals.record("feed_g", 0.0);
+                totals.record("extract_g", 0.0);
+                totals.record("raffinate_g", 0.0);
+                totals.record("discharged_g", 0.0);
+                publishIdle();
+                return;
+            }
+            String solute = defaultSolute(targets, feedFlowing ? feed : solvent);
+            if (solute == null) solute = dominantComponent(solvent);
+            if (solute == null)
+                throw new DeviceException(flow.id(), "SEP_EXTRACTOR_NO_FEED",
+                        "extractor '" + flow.id() + "' has no feed component to extract");
+            double k = owner.extractK();
+            if (device == null || !solute.equals(deviceSolute) || Math.abs(k - deviceK) > 1.0e-12)
+            {
+                device = new ExtractorDevice(flow.id(), new SpeciesId(solute), k);
+                deviceSolute = solute;
+                deviceK = k;
+            }
+            extract.clear();
+            raffinate.clear();
+            LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(ExtractorDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(ExtractorDevice.PARAMETER_STAGES, (double) owner.stageCount());
+            parameters.put(ExtractorDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of("feed", feed, "solvent", solvent),
+                        Map.of("extract", extract, "raffinate", raffinate),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "feed_mol_s", format(feed.totalMolarFlow(), 4),
+                        "solvent_mol_s", format(solvent.totalMolarFlow(), 4),
+                        "stages", owner.stageCount()), errorLines(exception));
+                throw exception;
+            }
+            String extractPort = pickPort(context.outputStreams().keySet(), "up", facing,
+                    "east", "down", "west", "north", "south");
+            String raffinatePort = pickPort(context.outputStreams().keySet(), "down", facing,
+                    "east", "west", "north", "south", "up");
+            if (raffinatePort != null && raffinatePort.equals(extractPort)) raffinatePort = null;
+            if (raffinatePort == null && extractPort == null)
+            {
+                for (String port : new TreeSet<>(context.outputStreams().keySet()))
+                {
+                    extractPort = port;
+                    break;
+                }
+            }
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (extractPort != null) routed.put(extractPort, extract);
+            if (raffinatePort != null) routed.put(raffinatePort, raffinate);
+            route(context, routed);
+
+            double stepFeed = massFlowGramsPerSecond(feed) * context.dtSeconds();
+            double stepSolvent = massFlowGramsPerSecond(solvent) * context.dtSeconds();
+            double stepExtract = massFlowGramsPerSecond(extract) * context.dtSeconds();
+            double stepRaffinate = massFlowGramsPerSecond(raffinate) * context.dtSeconds();
+            // the two unattached outlet streams are accounted as discharged
+            double stepDischarged = 0.0;
+            if (extractPort == null) stepDischarged += massFlowGramsPerSecond(extract) * context.dtSeconds();
+            if (raffinatePort == null) stepDischarged += massFlowGramsPerSecond(raffinate) * context.dtSeconds();
+            totals.record("feed_g", stepFeed + stepSolvent);
+            totals.record("extract_g", stepExtract);
+            totals.record("raffinate_g", stepRaffinate);
+            totals.record("discharged_g", stepDischarged);
+            ExtractorDevice.ExtractorResult result = device.lastResult();
+            LinkedHashMap<String, String> values = new LinkedHashMap<>();
+            values.put("temperature_k", format(owner.targetTemperatureK(), 2));
+            values.put("stages", String.valueOf(owner.stageCount()));
+            values.put("distribution_k", format(k, 3));
+            values.put("solute", solute);
+            if (result != null)
+            {
+                values.put("extraction_fraction", format(result.extractionFraction(), 4));
+                values.put("k_temperature_k", format(result.temperatureK(), 2));
+            }
+            values.put("feed_mol_s", format(feed.totalMolarFlow(), 6));
+            values.put("solvent_mol_s", format(solvent.totalMolarFlow(), 6));
+            values.put("extract_mol_s", format(extract.totalMolarFlow(), 6));
+            values.put("raffinate_mol_s", format(raffinate.totalMolarFlow(), 6));
+            values.put("feed_g_s", format(massFlowGramsPerSecond(feed)
+                    + massFlowGramsPerSecond(solvent), 3));
+            values.put("extract_g_s", format(massFlowGramsPerSecond(extract), 3));
+            values.put("raffinate_g_s", format(massFlowGramsPerSecond(raffinate), 3));
+            values.put("discharged_g_s", format(stepDischarged / context.dtSeconds(), 3));
+            values.put("mass_balance_g_s", format(massFlowGramsPerSecond(feed)
+                    + massFlowGramsPerSecond(solvent) - massFlowGramsPerSecond(extract)
+                    - massFlowGramsPerSecond(raffinate), 6));
+            values.put("feed_total_g", format(totals.get("feed_g"), 3));
+            values.put("extract_total_g", format(totals.get("extract_g"), 3));
+            values.put("raffinate_total_g", format(totals.get("raffinate_g"), 3));
+            values.put("discharged_total_g", format(totals.get("discharged_g"), 3));
+            values.put("level_pct", format(levelPercent(owner), 1));
+            owner.publish("extracting", values, List.of());
+        }
+
+        private void publishIdle()
+        {
+            owner.publish("idle", panel("feed_mol_s", "0", "solvent_mol_s", "0",
+                    "extract_mol_s", "0", "raffinate_mol_s", "0",
+                    "extract_total_g", format(totals.get("extract_g"), 3),
+                    "raffinate_total_g", format(totals.get("raffinate_g"), 3),
+                    "discharged_total_g", format(totals.get("discharged_g"), 3),
+                    "level_pct", format(levelPercent(owner), 1)), List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "extractor stages=" + owner.stageCount() + " K=" + format(owner.extractK(), 3)
+                    + " solute=" + (deviceSolute == null ? "auto" : deviceSolute);
+        }
+    }
+
+    // ------------------------------------------------------- CRYSTALLIZER ----
+
+    /**
+     * Cooling / simplified-evaporation crystalliser. The solid amount comes from
+     * the bundled solubility tables ({@code data/chemical/properties/solubility})
+     * through {@link CrystallizerDevice}, never from a fixed split. Ports:
+     * {@code up} = vapour, {@code down} = solid, the first other outlet = mother
+     * liquor.
+     */
+    static final class Crystallizer implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final MetricSpec.Context targets;
+        private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream solid = new ArrayMaterialStream();
+        private final ArrayMaterialStream motherLiquor = new ArrayMaterialStream();
+        private final ArrayMaterialStream vapour = new ArrayMaterialStream();
+        private final StepTotals totals = new StepTotals();
+        private String deviceSolute;
+        private String deviceCarrier;
+        private CrystallizerDevice device;
+
+        Crystallizer(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
+        {
+            this.owner = owner;
+            this.targets = targets == null ? new MetricSpec.Context() : targets;
+        }
+
+        /** Solute with a bundled solubility table in the feed's carrier, deterministic. */
+        private String chooseSolute(MaterialStream in, String carrier)
+        {
+            MetricSpec spec = targets.spec();
+            if (spec != null && !spec.targetProduct().equals(carrier)
+                    && solubility().entry(new SpeciesId(spec.targetProduct()), new SpeciesId(carrier))
+                    .isPresent())
+                return spec.targetProduct();
+            List<Map.Entry<String, Double>> candidates = new ArrayList<>(
+                    streamFractions(in).entrySet());
+            candidates.sort((first, second) -> Double.compare(first.getValue(), second.getValue()));
+            for (Map.Entry<String, Double> candidate : candidates)
+            {
+                String id = candidate.getKey();
+                if (id.equals(carrier)) continue;
+                if (solubility().entry(new SpeciesId(id), new SpeciesId(carrier)).isPresent())
+                    return id;
+            }
+            if (spec != null && !spec.targetProduct().equals(carrier)) return spec.targetProduct();
+            for (Map.Entry<String, Double> candidate : candidates)
+                if (!candidate.getKey().equals(carrier)) return candidate.getKey();
+            return null;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), feed);
+            totals.begin(flow.stepOrdinal());
+            if (!(feed.totalMolarFlow() > 1.0e-12))
+            {
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                totals.record("feed_g", 0.0);
+                totals.record("solid_g", 0.0);
+                totals.record("mother_g", 0.0);
+                totals.record("vapour_g", 0.0);
+                owner.publish("idle", panel("feed_mol_s", "0", "solid_mol_s", "0",
+                        "solid_total_g", format(totals.get("solid_g"), 3),
+                        "mother_total_g", format(totals.get("mother_g"), 3),
+                        "vapour_total_g", format(totals.get("vapour_g"), 3),
+                        "level_pct", format(levelPercent(owner), 1)), List.of());
+                return;
+            }
+            String carrier = dominantComponent(feed);
+            String solute = chooseSolute(feed, carrier);
+            if (solute == null)
+            {
+                DeviceException exception = new DeviceException(flow.id(),
+                        "SEP_CRYSTALLIZER_INFEASIBLE",
+                        "crystalliser '" + flow.id() + "' has no crystallisable component in its feed");
+                owner.publish("error", panel("error", exception.diagnosticCode()),
+                        errorLines(exception));
+                throw exception;
+            }
+            double evaporation = owner.evaporationGPerS();
+            boolean evaporative = evaporation > 0.0;
+            double evaporatedMolPerS = evaporative ? evaporation / molarMass(carrier) : 0.0;
+            if (device == null || !solute.equals(deviceSolute) || !carrier.equals(deviceCarrier))
+            {
+                device = new CrystallizerDevice(flow.id(),
+                        new com.chemical.core.unitop.separation.SolubilityCrystallizationModel(
+                                solubility(), new SpeciesId(solute)),
+                        new SpeciesId(carrier), ThermoAdapters.enthalpy());
+                deviceSolute = solute;
+                deviceCarrier = carrier;
+            }
+            solid.clear();
+            motherLiquor.clear();
+            vapour.clear();
+            LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(CrystallizerDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(CrystallizerDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            parameters.put(CrystallizerDevice.PARAMETER_EVAPORATIVE, evaporative ? 1.0 : 0.0);
+            parameters.put(CrystallizerDevice.PARAMETER_EVAPORATED_SOLVENT, evaporatedMolPerS);
+            try
+            {
+                // The core crystalliser computes its solid/mother amounts for a
+                // dt-long batch and then verifies them against the per-second
+                // feed flows; that internal check is only consistent when the
+                // context step is exactly 1 s (the core unit tests use 1.0). Its
+                // outlet values are rates (mol/s), so a 1 s context is the
+                // correct adapter choice for any flowsheet step and keeps the
+                // balance check meaningful instead of failing on dt != 1.
+                device.evaluate(new DeviceContext(flow.id(), 1.0,
+                        Map.of("feed", feed),
+                        Map.of("solid", solid, "mother_liquor", motherLiquor, "vapour", vapour),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "solute", solute, "carrier", carrier,
+                        "feed_mol_s", format(feed.totalMolarFlow(), 4),
+                        "temperature_k", format(owner.targetTemperatureK(), 2)), errorLines(exception));
+                throw exception;
+            }
+            String facing = facingName(owner);
+            String vapourPort = pickPort(context.outputStreams().keySet(), "up");
+            String solidPort = pickPort(context.outputStreams().keySet(), "down");
+            if (solidPort != null && solidPort.equals(vapourPort)) solidPort = null;
+            String motherPort = pickPort(context.outputStreams().keySet(), facing,
+                    "east", "west", "north", "south", "down", "up");
+            if (motherPort != null && (motherPort.equals(vapourPort) || motherPort.equals(solidPort)))
+                motherPort = null;
+            if (motherPort == null && vapourPort == null && solidPort == null)
+            {
+                for (String port : new TreeSet<>(context.outputStreams().keySet()))
+                {
+                    motherPort = port;
+                    break;
+                }
+            }
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (vapourPort != null) routed.put(vapourPort, vapour);
+            if (solidPort != null) routed.put(solidPort, solid);
+            if (motherPort != null) routed.put(motherPort, motherLiquor);
+            route(context, routed);
+
+            double stepFeed = massFlowGramsPerSecond(feed) * context.dtSeconds();
+            double stepSolid = massFlowGramsPerSecond(solid) * context.dtSeconds();
+            double stepMother = massFlowGramsPerSecond(motherLiquor) * context.dtSeconds();
+            double stepVapour = massFlowGramsPerSecond(vapour) * context.dtSeconds();
+            double stepDischarged = 0.0;
+            if (solidPort == null) stepDischarged += stepSolid;
+            if (motherPort == null) stepDischarged += stepMother;
+            totals.record("feed_g", stepFeed);
+            totals.record("solid_g", stepSolid);
+            totals.record("mother_g", stepMother);
+            totals.record("vapour_g", stepVapour);
+            double inEnthalpyW = enthalpyFlowW(feed);
+            double outEnthalpyW = enthalpyFlowW(solid) + enthalpyFlowW(motherLiquor)
+                    + enthalpyFlowW(vapour);
+            LinkedHashMap<String, String> values = new LinkedHashMap<>();
+            values.put("temperature_k", format(owner.targetTemperatureK(), 2));
+            values.put("mode", evaporative ? "evaporative" : "cooling");
+            values.put("solute", solute);
+            values.put("carrier", carrier);
+            values.put("duty_w", format(device.lastDutyW(), 2));
+            values.put("in_enthalpy_w", format(inEnthalpyW, 2));
+            values.put("out_enthalpy_w", format(outEnthalpyW, 2));
+            values.put("energy_balance_w", format(device.lastDutyW()
+                    - (outEnthalpyW - inEnthalpyW), 4));
+            values.put("feed_mol_s", format(feed.totalMolarFlow(), 6));
+            values.put("solid_mol_s", format(solid.totalMolarFlow(), 6));
+            values.put("mother_mol_s", format(motherLiquor.totalMolarFlow(), 6));
+            values.put("vapour_mol_s", format(vapour.totalMolarFlow(), 6));
+            values.put("feed_g_s", format(massFlowGramsPerSecond(feed), 3));
+            values.put("solid_g_s", format(massFlowGramsPerSecond(solid), 3));
+            values.put("mother_liquor_g_s", format(massFlowGramsPerSecond(motherLiquor), 3));
+            values.put("vapour_g_s", format(massFlowGramsPerSecond(vapour), 3));
+            values.put("evaporated_g_s", format(massFlowGramsPerSecond(vapour), 3));
+            values.put("discharged_g_s", format(stepDischarged / context.dtSeconds(), 3));
+            values.put("mass_balance_g_s", format(massFlowGramsPerSecond(feed)
+                    - massFlowGramsPerSecond(solid) - massFlowGramsPerSecond(motherLiquor)
+                    - massFlowGramsPerSecond(vapour), 6));
+            values.put("feed_total_g", format(totals.get("feed_g"), 3));
+            values.put("solid_total_g", format(totals.get("solid_g"), 3));
+            values.put("mother_total_g", format(totals.get("mother_g"), 3));
+            values.put("vapour_total_g", format(totals.get("vapour_g"), 3));
+            values.put("level_pct", format(levelPercent(owner), 1));
+            owner.publish("crystallising", values, List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "crystallizer solute=" + (deviceSolute == null ? "auto" : deviceSolute)
+                    + " T=" + format(owner.targetTemperatureC(), 0) + " C evap="
+                    + format(owner.evaporationGPerS(), 1) + " g/s";
+        }
+    }
+
+    // -------------------------------------------------------------- DRYER ----
+
+    /**
+     * Convective dryer: the wet feed is dried by the duty parameter; the
+     * evaporated moisture leaves through {@code up}, the dried solid through the
+     * first other outlet. Latent heat uses the tier-2 data where it exists and
+     * an explicit Trouton estimate otherwise (see
+     * {@link ThermoAdapters#dryerEnthalpy()}).
+     */
+    static final class Dryer implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream wet = new ArrayMaterialStream();
+        private final ArrayMaterialStream dried = new ArrayMaterialStream();
+        private final ArrayMaterialStream vapour = new ArrayMaterialStream();
+        private final StepTotals totals = new StepTotals();
+        private String deviceMoisture;
+        private DryerDevice device;
+
+        Dryer(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), wet);
+            totals.begin(flow.stepOrdinal());
+            if (!(wet.totalMolarFlow() > 1.0e-12))
+            {
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                totals.record("feed_g", 0.0);
+                totals.record("dried_g", 0.0);
+                totals.record("vapour_g", 0.0);
+                totals.record("energy_used_j", 0.0);
+                totals.record("energy_supplied_j", 0.0);
+                owner.publish("idle", panel("feed_mol_s", "0",
+                        "duty_w", format(owner.heatDutyW(), 1),
+                        "dried_total_g", format(totals.get("dried_g"), 3),
+                        "vapour_total_g", format(totals.get("vapour_g"), 3),
+                        "energy_used_j", format(totals.get("energy_used_j"), 1),
+                        "level_pct", format(levelPercent(owner), 1)), List.of());
+                return;
+            }
+            String moisture = mostVolatileComponent(wet);
+            if (moisture == null)
+                throw new DeviceException(flow.id(), "SEP_DRYER_NO_FEED",
+                        "dryer '" + flow.id() + "' has no component to evaporate");
+            if (device == null || !moisture.equals(deviceMoisture))
+            {
+                device = new DryerDevice(flow.id(), new SimpleDryerModel(new SpeciesId(moisture),
+                        ThermoAdapters.dryerEnthalpy(), ThermoAdapters.heatCapacity()),
+                        owner.heatDutyW());
+                deviceMoisture = moisture;
+            }
+            dried.clear();
+            vapour.clear();
+            LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(DryerDevice.PARAMETER_HEAT_DUTY, owner.heatDutyW());
+            parameters.put(DryerDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of("wet", wet), Map.of("dried", dried, "vapour", vapour),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "moisture", moisture, "duty_w", format(owner.heatDutyW(), 1),
+                        "feed_mol_s", format(wet.totalMolarFlow(), 4)), errorLines(exception));
+                throw exception;
+            }
+            String facing = facingName(owner);
+            String vapourPort = pickPort(context.outputStreams().keySet(), "up");
+            String driedPort = pickPort(context.outputStreams().keySet(), facing,
+                    "east", "west", "north", "south", "down", "up");
+            if (driedPort != null && driedPort.equals(vapourPort)) driedPort = null;
+            if (driedPort == null && vapourPort == null)
+            {
+                for (String port : new TreeSet<>(context.outputStreams().keySet()))
+                {
+                    driedPort = port;
+                    break;
+                }
+            }
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (vapourPort != null) routed.put(vapourPort, vapour);
+            if (driedPort != null) routed.put(driedPort, dried);
+            route(context, routed);
+
+            double stepWet = massFlowGramsPerSecond(wet) * context.dtSeconds();
+            double stepDried = massFlowGramsPerSecond(dried) * context.dtSeconds();
+            double stepVapour = massFlowGramsPerSecond(vapour) * context.dtSeconds();
+            double stepDischarged = driedPort == null ? stepDried + (vapourPort == null ? stepVapour : 0.0)
+                    : (vapourPort == null ? stepVapour : 0.0);
+            totals.record("feed_g", stepWet);
+            totals.record("dried_g", stepDried);
+            totals.record("vapour_g", stepVapour);
+            totals.record("energy_used_j", device.lastEnergyUsedJ());
+            totals.record("energy_supplied_j", device.lastSuppliedEnergyJ());
+            LinkedHashMap<String, String> values = new LinkedHashMap<>();
+            values.put("duty_w", format(owner.heatDutyW(), 1));
+            values.put("pressure_kpa", format(owner.pressurePa() / 1000.0, 1));
+            values.put("moisture", moisture);
+            values.put("feed_mol_s", format(wet.totalMolarFlow(), 6));
+            values.put("dried_mol_s", format(dried.totalMolarFlow(), 6));
+            values.put("vapour_mol_s", format(vapour.totalMolarFlow(), 6));
+            values.put("feed_g_s", format(massFlowGramsPerSecond(wet), 3));
+            values.put("dried_g_s", format(massFlowGramsPerSecond(dried), 3));
+            values.put("vapour_g_s", format(massFlowGramsPerSecond(vapour), 3));
+            values.put("discharged_g_s", format(stepDischarged / context.dtSeconds(), 3));
+            values.put("inlet_moisture_fraction", format(device.lastInletMoistureFraction(), 5));
+            values.put("outlet_moisture_fraction", format(device.lastOutletMoistureFraction(), 5));
+            values.put("outlet_temp_k", format(device.lastOutletTemperatureK(), 2));
+            values.put("energy_used_j", format(device.lastEnergyUsedJ(), 1));
+            values.put("energy_supplied_j", format(device.lastSuppliedEnergyJ(), 1));
+            values.put("feed_total_g", format(totals.get("feed_g"), 3));
+            values.put("dried_total_g", format(totals.get("dried_g"), 3));
+            values.put("vapour_total_g", format(totals.get("vapour_g"), 3));
+            values.put("energy_used_total_j", format(totals.get("energy_used_j"), 1));
+            values.put("energy_supplied_total_j", format(totals.get("energy_supplied_j"), 1));
+            values.put("level_pct", format(levelPercent(owner), 1));
+            owner.publish("drying", values, List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "dryer duty=" + format(owner.heatDutyW(), 0) + " W moisture="
+                    + (deviceMoisture == null ? "auto" : deviceMoisture);
+        }
+    }
+
+    /** Copies one stream's composition/state into a local snapshot stream. */
+    static void copyStream(MaterialStream source, MutableMaterialStream target)
+    {
+        target.clear();
+        for (SpeciesId species : source.components())
+        {
+            double flow = source.molarFlow(species);
+            if (flow > 0.0 && Double.isFinite(flow)) target.setMolarFlow(species, flow);
+        }
+        target.setTemperatureK(source.temperatureK());
+        target.setPressurePa(source.pressurePa());
+        target.setPhase(source.phase());
+    }
+
+    /** Enthalpy flow of a stream with the world (sensible) enthalpy basis. */
+    static double enthalpyFlowW(MaterialStream stream)
+    {
+        if (stream == null) return 0.0;
+        double watts = 0.0;
+        for (SpeciesId species : stream.components())
+        {
+            double flow = stream.molarFlow(species);
+            if (!(flow > 0.0) || !Double.isFinite(flow)) continue;
+            watts += flow * ThermoAdapters.enthalpy().molarEnthalpyJPerMol(species, stream.phase(),
+                    stream.temperatureK(), stream.pressurePa());
+        }
+        return watts;
+    }
+
+    /**
+     * Rebuild-safe cumulative totals of one unit over the fixed steps, exactly
+     * like the flash drum: an evaluation of the same substep replaces the step
+     * contribution instead of adding it twice.
+     */
+    static final class StepTotals
+    {
+        private final Map<String, Double> base = new LinkedHashMap<>();
+        private final Map<String, Double> totals = new LinkedHashMap<>();
+        private int step = -1;
+
+        void begin(int ordinal)
+        {
+            if (ordinal == step) return;
+            step = ordinal;
+            base.clear();
+            base.putAll(totals);
+        }
+
+        void record(String key, double stepValue)
+        {
+            double value = Double.isFinite(stepValue) ? stepValue : 0.0;
+            totals.put(key, base.getOrDefault(key, 0.0) + value);
+        }
+
+        double get(String key)
+        {
+            return totals.getOrDefault(key, 0.0);
         }
     }
 
