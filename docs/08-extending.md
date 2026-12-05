@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[07 测试与性能](07-testing-and-performance.md) · 下一章：[09 版本与路线](09-changelog-and-roadmap.md)
 
-> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 8.1 加物质
 
@@ -137,6 +137,10 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 | `core.unitop.impl.*` 设备与 `CstrReactionModel` | 实验（1.35 P3.4）：可新增设备/参数，接口扩展会标注 |
 | `core.unitop.pfr` / `distillation` / `separation`（P3.5） | 实验（1.36）：模型/诊断码可扩展，`FlowDevice`/`ThermoApi` 契约不变 |
 | P3.5 二元 VLE / 溶解度数据（`properties/binary`、`properties/solubility`） | 稳定 schema（1.36）：新增数据只需加文件，不改加载器 |
+| `Reaction.Channel` / `ChannelConditions`（P3.6） | 稳定 schema（1.37）：新增通道只需数据；带通道反应不写顶层动力学 |
+| `core.sandbox.*`（P3.6） | 实验（1.37）：图/模式/模板/变换 API 可扩展，行为确定性不保证跨大版本 |
+| `reaction.route.*`（P3.6） | 实验（1.37）：路线 API/上限可调整，`RouteResult` 状态语义保持 |
+| 物质 `structure`/`functional_groups`（P3.6） | 稳定 schema（1.37）：可选字段，缺省不影响加载；结构必须与分子式一致 |
 | `apparatus.flowsheet.*`（`FlowsheetScheduler`/`WorldFlowDevice`/`ProcessUnits`） | 实验（1.35 P3.4，MC 适配层可随方块模型演进） |
 | `compat.jei.*`、`compat.CreateCompat` | 实验 |
 
@@ -145,8 +149,15 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 
 ## 8.9 测试要求
 
-- 纯数据：`audit_data.py`（0 problems / 0 warnings）+ 游戏 `/chemical dump ...`；新增 `op:none` 反应必须 `solver:"ode"`。
+- 纯数据：`audit_data.py`（0 problems / 0 warnings）+ 游戏 `/chemical dump ...`；新增 `op:none` 反应必须
+  `solver:"ode"`（多通道反应在每个 `channel.kinetics` 里写，不写顶层动力学）。
 - ODE 参数：JUnit 固定/变温曲线 + 质量/能量守恒；催化剂参数补失活半衰期断言；气相反应补压力平衡断言（参考 `KernelPhysicsTest`）。
+- 结构/官能团（P3.6）：新增 `structure` 必须与 `formula`/`molar_mass`/元素计数一致（审计 + `OrganicStructureDataTest`）；
+  新增官能团用 pattern/JSON，不要改固定 enum；模板产物必须映射已登记物质或显式 `UNREGISTERED`，不得造物性。
+- 通道（P3.6）：逐通道守恒/动力学/条件校验；补一条条件切换或产物分布变化的 JUnit/ServerLevel 用例
+  （参考 `ReactionChannelTest`/`P36ChannelSelfTest`），并验证旧单通道数据不回归。
+- 路线（P3.6）：新增可生产反应/通道后，检查 `/chemical routes` 与 `RouteBrowserTest` 的目标路线不写死；
+  路线数量/上限变化要记录，不要把开放网络改回固定配方表。
 - P3 数据：物质可选 `functional_groups/structure/properties` 必须通过 catalog/守恒校验；热力学数据只能写在有效区间内，
   缺数据要返回失败而不是 clamp（`core/thermo` 测试）。
 - 新单元操作/设备：在 `core/unitop/impl` 实现 `FlowDevice` 并补纯 Java JUnit（守恒/失败诊断）；MC 侧在
@@ -154,8 +165,8 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 - 新器材/行为：自测（无头）暴露最小用例在 `com.chemical.debug`；新控制/红石逻辑参考 `RedstoneControlTest`。
 - 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
-- 发布前：`./gradlew test`（470 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
-  （1116 checks + 29 walkthroughs）全绿；产线/设备改动再加 GUI/专用服务器验收记录。
+- 发布前：`./gradlew test`（600 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
+  （1348 checks + 29 walkthroughs）全绿；产线/设备/通道/路线改动再加 GUI/专用服务器验收记录。
 
 ## 8.10 P3 流程扩展（unitop / 设备 / 产线）
 
@@ -195,3 +206,30 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
    纹理与朝向/active 状态，禁止 `cube_all` 占位；测试至少覆盖放置/参数/commit/保存重进/诊断。
 6. **性能**：精馏类设备的热路径不要每次 `new` Map/对象；优先复用数组与确定性热启动。
    10 级塔固定步预算 ≤2 ms（P3.5 实测 P95 0.448 ms），新增设备要报告 avg/P95 与精度是否变化。
+
+## 8.12 P3.6 扩展点（结构 / 通道 / 路线）
+
+1. **结构数据**（`substances/*.json` 的可选 `structure`/`functional_groups`）：按 §5.2 写
+   `atoms:[{element,formal_charge,implicit_hydrogens?,mass_number?}]` 与 `bonds:[{first,second,order}]`；
+   芳香环按项目约定写交替单/双键。结构必须与 `formula`/`molar_mass` 对得上，否则审计/JUnit 拒绝；
+   同分异构体靠不同规范键区分。**不要**在 Java 里为某个物质 id 写特殊分支。
+2. **官能团/子结构模式**：`FunctionalGroupPattern.builder(...)` 或 `PatternJson.parse(...)`；原子约束
+   （元素集合/电荷区间/隐式 H 区间/度区间）+ 键约束（允许键级集合）。新增模式不需要改 matcher；
+   缓存 key 是 `(pattern, 规范化 host 图)`，热路径不要每次重建 pattern。
+3. **反应模板**：`ReactionTemplate`（槽/映射/新原子/键编辑/原子编辑/副产物/条件）在构造期校验；
+   `MolecularGraphTransformation` 负责位点枚举/守恒/去重/目录映射。模板是**显式作者规则**，不是预测器：
+   必须人工确认它只匹配目标局部环境；未登记产物保留 `UNREGISTERED`、`properties()` 为空。
+   当前限制：无环感知/保护基/立体化学；C=C 模式会匹配芳香环 Kekulé 双键（需在设计模板时规避）。
+4. **反应通道**（`reactions/*.json` 的 `channels`）：每条通道给独立 `inputs/outputs/catalysts/kinetics/
+   enthalpy_kj_per_mol/conditions`；父级不写顶层动力学。条件用 `solvents/ph_range/functional_groups/
+   temperature_c/min_catalyst_activity/poison_ids/regeneration_ids/phase`；通道温度窗口必须包含在父窗口内。
+   数据审计逐通道守恒/引用；新增通道要补 `P36MultiChannelDataTest` 风格的解析 + 引擎条件用例。
+5. **路线**：`reaction.route.RouteBrowser` 自动读取 `ReactionRegistry`（含通道/可逆逆向），**不要**维护
+   固定路线列表。新增可生产反应后，JUnit `RouteBrowserTest` 的目标路线集合/上限断言可能变化，按实际
+   数据更新并记录；路线只保证化学计量可达，不能据此声称过程可行。
+6. **命令/UI**：`/chemical routes`、`/chemical vessel channels` 是只读查询入口；通道表只走有界 update tag，
+   不要每 tick 扫描全服或把通道指标写进持久 NBT。GUI/CLI 文本用 lang key/`RouteConditions.summary(...)`，
+   无上限用 `—`/本地化“无上限”。
+7. **测试要求**：结构/模板 → `core.sandbox` JUnit + `ReactionTemplateDataTest`；通道 → 解析/条件/守恒/
+   分布 JUnit + `P36ChannelSelfTest` ServerLevel；路线 → 数据/算法/命令 JUnit；UI → `ClientRenderSelfTest`。
+   全部改动跑 `audit_data.py` + `gradlew test` + `verify.ps1 -SkipClient`（600/1348 基线）。

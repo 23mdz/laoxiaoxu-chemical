@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[10 实验剧本](10-thermal-demo.md) · 附录：[P3.4 里程碑报告](p3/p3.4-report.md)
 
-> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 本章说明 P3.1–P3.5 建立的分层流程仿真：纯 Java 的 core 契约与实现、世界装置图如何编译成
 PortGraph、顺序求解器与 Wegstein 回收环、P3.4 的 5 个连续设备（CSTR/闪蒸/换热器/储罐/加热器）、
@@ -332,8 +332,8 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 ### 11.8.6 P3.5 测试与限制
 
 - `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** 项游戏内检查；JUnit 新增 **229**
-  （tier-2 46、PFR 45、精馏 36、分离 92、通用指标 10），全仓 **470/470**（59 套件）；
-  SELFTEST **1116 checks + 29 WF / 0 FAIL**。
+  （tier-2 46、PFR 45、精馏 36、分离 92、通用指标 10），P3.5 当时全仓 **470/470**（59 套件）/
+  SELFTEST **1116 checks + 29 WF / 0 FAIL**；1.37.0 发布数字见 §11.10/§11.12。
 - 限制：标准案例设计受限（xD 0.759347 < 0.80、D\* interim）；精馏是 CMO 不是 MESH（无水力学/
   液泛/压降/级效率/动态持留，φ=1、混合焓忽略）；分离是简化模型（萃取显式 K、结晶溶解度表、
   干燥只蒸发最易挥发组分）；tier-2 只有 4 个二元对且部分为 provisional/单锚点；乙醇高温物性是
@@ -354,12 +354,13 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 
 | 层 | 覆盖 | 结果 |
 | --- | --- | --- |
-| JUnit（`./gradlew test`） | 1.35 的 241 项 + P3.5 新增 229（tier-2 46、PFR 45、精馏 36、分离 92、`MetricSpecTest` 10） | **470/470（59 套件）** |
-| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **1116 checks / 29 WF / 0 FAIL** |
+| JUnit（`./gradlew test`） | 1.35 的 241 项 + P3.5 新增 229（tier-2 46、PFR 45、精馏 36、分离 92、`MetricSpecTest` 10）+ P3.6 新增 130（sandbox 67、结构 6、通道/多通道 21、路线 30、vessel channels 6） | **600/600（73 套件）** |
+| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **1348 checks / 29 WF / 0 FAIL** |
 | 其中 P3.3/P3.4 | `FlowsheetSelfTest` **61**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **86** | 全 PASS |
 | 其中 P3.5 | `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** | 全 PASS |
-| 数据审计 | 182 substances / 123 reactions | 0 problems / 0 warnings |
-| 客户端冒烟 | 主菜单 + 19 项渲染检查 | 全过（历史运行，P3.4/P3.5 未把 ProcessScreen/新设备加入 ClientRenderSelfTest） |
+| 其中 P3.6/P3.7 | `P36ChannelSelfTest` **70**、`WorldgenResourceSelfTest` **160** | 全 PASS |
+| 数据审计 | 182 substances / 136 reactions / 13 channel reactions / 28 channels | 0 problems / 0 warnings |
+| 客户端冒烟 | 主菜单 + 21 项渲染检查 | 全过（1.37.0 含 RouteScreen/无上限格式化） |
 
 关键自检读数：60 RPM 设计流量 200 mL/s、300 RPM 1000 mL/s 且水从 A 容器输运到 B 容器；
 CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪蒸 β=0.832、气相富乙醇
@@ -403,9 +404,30 @@ CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪�
 | 连续 CSTR 无 pH/assay 门槛 | 连续模式的 mol 基流股没有纯度；pH 窗口不评估，输入纯度门槛不应用（已在代码注释与本节记录） |
 | 气相体积稀释与压力功 | 连续设备按 mol 流/持留计算，不做体积 ODE；气体体积稀释未建模；**无 EOS/Poynting/气相缔合** |
 | 两相闪蒸的数值边界 | 起泡点控制器把压力保持在两相窗口内；单相/缺数据是错误诊断而不是自动退回 |
-| 长期/客户端覆盖不足 | >120 s 长期浸泡、分配率插桩、GUI 概览截图相机朝向（03）、新设备未纳入 19 项客户端 render checks |
+| 长期/客户端覆盖不足 | >120 s 长期浸泡、分配率插桩、GUI 概览截图相机朝向（03）、P3.5/P3.6 新面板未全部纳入 21 项客户端 render checks |
 
-## 11.12 交叉阅读
+## 11.12 P3.6 通道/路线与流程层的关系
+
+P3.6 的结构沙盒、反应通道与路线发现属于**批次/数据层**，不替代 P3 的连续流程求解器；两者关系如下：
+
+| 问题 | 由谁回答 | 边界 |
+| --- | --- | --- |
+| 同一底物在什么温度/溶剂/pH/催化剂下走哪条通道、产物分布多少 | `Reaction.Channel` + `ReactionEngine`/`OdeReactionAdapter`（批次 ODE） | 通道合格性按当前容器状态筛选；不预测未来条件 |
+| 从原料到目标有哪些多步路线、每步条件/催化剂是什么 | `reaction.route.RouteBrowser`（纯 Java，按查询计算） | 只保证化学计量可达性；不保证同一容器依次满足条件，也不生成 flowsheet |
+| 连续产线的设备/流股/回收/热负荷怎么解 | `core.flowsheet` + `core.unitop`（P3.4/P3.5） | 与 P3.6 通道/路线互不依赖；连续设备仍用 mol/s 流股，不下沉做子图匹配 |
+| 结构/官能团/模板产物映射 | `core.sandbox` + `SpeciesStructureIndex` | 编目/审计/显式模板；不在 tick 内运行 |
+
+- P3.6 未改变 `FlowDevice`/`ThermoApi`/`PortSpec`/`SolveReport` 契约，也未在连续设备里新增通道条件评估；
+  连续 CSTR 仍不评估 pH/assay 门槛（§11.11）。
+- 路线浏览器与产线规划**尚未自动衔接**：路线给出“化学上可行”的步骤集合，玩家仍需据此手动搭 flowsheet；
+  自动把路线转成设备图/参数不在 1.37.0 范围内。
+- P3.6 最终验证（1.37.0）：JUnit **600/73 套件**、SELFTEST **1348 checks + 29 WF/0 FAIL**、
+  客户端 **21 render checks**；其中 P3.6 通道 70 项、P3.7 worldgen 160 项。证据见
+  [P3.6 报告](p3/p3.6-report.md) 与 [gui-test-plan §18](p3/gui-test-plan.md)。
+- 通道/路线本身的限制（累计右端点、RCON 可见性、原料集合语义、芳香归一、模板非预测器）见
+  [12 §12.6](12-p3.6-sandbox.md)；数据格式见 [05 §5.2/§5.4.1](05-content-schema.md)。
+
+## 11.13 交叉阅读
 
 - 纯 Java 内核数学、RK4、催化剂/压力：[03 仿真内核](03-simulation-kernel.md)
 - 装置/管网/红石与连续设备端口：[04 装置与管网](04-apparatus-network.md)
@@ -416,3 +438,5 @@ CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪�
 - P3.4 里程碑报告：[p3/p3.4-report.md](p3/p3.4-report.md)
 - P3.5 里程碑报告：[p3/p3.5-report.md](p3/p3.5-report.md)；精馏规格：[p3/distillation-spec.md](p3/distillation-spec.md)；
   热力学验证：[p3/thermo-validation.md](p3/thermo-validation.md)
+- P3.6 结构沙盒/通道/路线：[12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、
+  [route-browser](p3/route-browser.md)

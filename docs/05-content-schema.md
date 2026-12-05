@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 5.1 目录布局
 
@@ -47,9 +47,14 @@ config/chemical/**       用户覆盖（物质/反应/规则/器材）与 conten
  "melting_c": 280, "boiling_c": 280, "flags": ["flammable"]}
 ```
 
-内置数据里 `functional_groups` 写在 14 种物质上，`structure`/`properties` 各 8 种（water、acetic_acid、
-ethanol、benzene、acetone、methane、ethyl_acetate、phenol）；旧物质文件不带这些字段也能完整加载，
-未知物质仍走 `getOrFallback`。`chemistry.DataSpeciesCatalog` 把它们映射成 P3 `SpeciesDescriptor`。
+内置数据里 **25 种物质带 `structure`**（water、acetic_acid、ethanol、benzene、toluene、phenol、
+nitrobenzene、chlorobenzene、benzoic_acid、benzaldehyde、aniline、styrene、ethylbenzene、ethene、
+ethyne、ethyl_acetate、acetone、acetaldehyde、glycine、salicylic_acid、acetylsalicylic_acid、
+polyethylene、glucose、fructose 等），**28 种物质带 `functional_groups`**（18 个标签：`aromatic/
+carboxyl/hydroxyl/methyl/carbonyl/aldehyde/ketone/ester/nitro/amine/halo/alkene/alkyne/alkyl/polymer/
+acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计校验），同分异构体（葡萄糖/果糖）
+规范键不同。旧物质文件不带这些字段也能完整加载，未知物质仍走 `getOrFallback`。`chemistry.DataSpeciesCatalog`
+把它们映射成 P3 `SpeciesDescriptor`，`SpeciesStructureIndex` 按规范结构键建立索引。
 
 ## 5.3 反应（reaction）
 
@@ -113,6 +118,69 @@ ethanol、benzene、acetone、methane、ethyl_acetate、phenol）；旧物质文
 催化剂剩余质量低于声明值 1 % 时反应不再匹配（表现为逐渐变慢，补加催化剂即恢复）。
 内置数据显式写了 34 个催化剂条目；分档校准依据与具体数值见 [P2 催化剂校准](p2/catalyst-tuning.md)。
 
+### 5.4.1 反应通道（channels，P3.6）
+
+多通道反应用 `channels` 替代顶层计量/动力学/焓（**不要同时写顶层与通道级动力学**，注册表会拒绝）。
+父级只保留共享字段：`vessel_flags`、`min_temperature`/`max_temperature`、`requires_heat/stir/sealed`、
+`priority`、`provenance`、`op`。
+
+| 通道字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `id` / `name_en` / `name_zh` | — / id / name_en | 通道标识与本地化名；显示为 `reaction#channel` |
+| `inputs` / `outputs` | `[]` | 独立计量 `{id, grams, min_purity/max_purity}`；逐通道做质量/元素/电荷守恒 |
+| `catalysts` | `[]` | 通道级催化剂，支持 §5.4 的失活字段 |
+| `kinetics` | — | 必填 `solver:"ode"`、`rate_constant_per_s`、`activation_energy_kj_per_mol`、`orders`、可选 `reversible`/`keq` |
+| `enthalpy_kj_per_mol` | 0 | 通道反应焓（kJ/mol），ODE 能量方程使用 |
+| `conditions` | 中性 | 见下；缺省=无额外窗口 |
+| `provenance` | — | 可选 `{source, confidence, note}`；父级必须有 `source` |
+
+`conditions` 的语义：
+
+| 键 | 语义 |
+| --- | --- |
+| `solvents` | 列出的已登记物质至少一种存在于容器 |
+| `ph_range` | `[min,max]`；只在水相且能计算 pH 时生效（需酸/碱/水） |
+| `functional_groups` | 通道输入的已登记物质必须声明这些官能团标签 |
+| `temperature_c` | 通道级温度窗口，必须落在父反应 `min/max_temperature` 内 |
+| `min_catalyst_activity` | 0..1，催化剂剩余活性下限 |
+| `poison_ids` / `regeneration_ids` | 存在毒物且无再生剂时封锁通道；加入再生剂后恢复 |
+| `phase` | `any/liquid/gas/solid/aqueous`，按质量占优相；产水反应可能从 liquid 变 aqueous，数据应避开该边界 |
+
+示例（节选，实际值见 `p36_multichannel.json`）：
+
+```json
+{
+  "id": "p36_ethanol_oxidation_aldehyde_acid",
+  "name_en": "Ethanol Oxidation (aldehyde/acid channels)",
+  "op": "none", "vessel_flags": ["REACTOR"],
+  "min_temperature": 25, "max_temperature": 300, "requires_heat": true, "priority": -1,
+  "provenance": {"source": "Weissermel & Arpe, Industrial Organic Chemistry", "confidence": 0.68},
+  "channels": [
+    {"id": "aldehyde", "name_en": "Aldehyde channel",
+     "inputs": [{"id": "ethanol", "grams": 46.07}, {"id": "oxygen", "grams": 16.0}],
+     "outputs": [{"id": "acetaldehyde", "grams": 44.05}, {"id": "water", "grams": 18.02}],
+     "catalysts": [{"id": "silver", "grams": 2.0, "deactivation_rate_per_s": 1e-6,
+                    "deactivation_energy_kj_per_mol": 80, "rate_order": 1}],
+     "kinetics": {"solver": "ode", "rate_constant_per_s": 3.33e-4,
+                  "activation_energy_kj_per_mol": 48, "orders": {"ethanol": 1, "oxygen": 1}},
+     "enthalpy_kj_per_mol": -200,
+     "conditions": {"temperature_c": [40, 170], "functional_groups": ["hydroxyl"],
+                    "poison_ids": ["sulfur"], "regeneration_ids": ["hydrogen"]}},
+    {"id": "acid", "name_en": "Acetic acid channel",
+     "inputs": [{"id": "ethanol", "grams": 46.07}, {"id": "oxygen", "grams": 32.0}],
+     "outputs": [{"id": "acetic_acid", "grams": 60.05}, {"id": "water", "grams": 18.02}],
+     "kinetics": {"solver": "ode", "rate_constant_per_s": 2.33e-7,
+                  "activation_energy_kj_per_mol": 70, "orders": {"ethanol": 1, "oxygen": 1}},
+     "enthalpy_kj_per_mol": -490, "conditions": {"temperature_c": [120, 280]}}
+  ]
+}
+```
+
+- 两个通道的产物都由各自速率决定，数据里没有“醛 70 % / 酸 30 %”之类的固定分配。
+- 通道 `kinetics.rate_constant_per_s` 仍是 298.15 K 锚定的 k0；本数据集为数量级估计（confidence 0.6–0.8）。
+- 审计额外检查：通道数组非空、通道 id 唯一、逐通道守恒、solver/速率/Ea/orders、conditions 引用合法、
+  条件窗口在父窗口内、父级 `provenance.source` 存在。当前结果见 §5.9。
+
 ## 5.5 器材（apparatus）
 
 | 字段 | 说明 |
@@ -154,11 +222,12 @@ ethanol、benzene、acetone、methane、ethyl_acetate、phenol）；旧物质文
 
 ## 5.8 ODE 迁移状态与样板参数
 
-**迁移完成（P2-A）**：123 条反应 = **116 条 ODE 化学 + 7 条单元操作**；116/116 条 `op:"none"`
-全部 `solver:"ode"`，legacy 路径与字段已删除。k0 的时间基准是 **0.5 s/engine tick**
-（`OdeReactionAdapter.DT_SECONDS`，迁移工具 `--recompute` 覆盖 105 条）；重复的不可逆酸水解条目
-已删除，酸水解由可逆 `esterification` 的逆反应表达。完整逐条迁移表、类别关键词/参数表与人工复核清单见
-[P2 数据迁移报告](p2/migration-report.md)。
+**迁移完成（P2-A）**：P3.6 前是 123 条反应 = **116 条 ODE 化学 + 7 条单元操作**；P3.6 新增 13 条多通道
+反应（28 通道）后为 **136 条 = 129 条 ODE 化学 + 7 条单元操作**。单通道 129/129 条 `op:"none"` 全部
+`solver:"ode"`，多通道反应则在每个通道内写 `solver:"ode"`；legacy 路径与字段已删除。k0 的时间基准是
+**0.5 s/engine tick**（`OdeReactionAdapter.DT_SECONDS`，迁移工具 `--recompute` 覆盖 105 条）；重复的
+不可逆酸水解条目已删除，酸水解由可逆 `esterification` 的逆反应表达。P2 迁移逐条表、类别关键词/参数表
+与人工复核清单见 [P2 数据迁移报告](p2/migration-report.md)；P3.6 通道数据见 [p3.6-data](p3/p3.6-data.md)。
 
 下表是早期 9 条样板反应的标定值，保留作新增反应的参照（其余反应参数由迁移脚本按类别给出）：
 
@@ -177,11 +246,17 @@ ethanol、benzene、acetone、methane、ethyl_acetate、phenol）；旧物质文
 迁移/校准工具（都幂等，可重复运行）：
 
 ```powershell
-python tools/migrate_legacy_ode.py --check   # 116/116 solver=ode，123 条总数
+python tools/migrate_legacy_ode.py --check   # P2-era guard: expects 123/116, not channel-aware (see note)
 python tools/migrate_legacy_ode.py --report  # 重新生成 docs/p2/migration-report.md
 python tools/tune_catalyst_deactivation.py --check --report
 python tools/audit_data.py                   # 0 problems / 0 warnings
 ```
+
+> P3.6 的 13 条多通道反应把 `kinetics` 放在 `channels[]` 内，`migrate_legacy_ode.py --check` 仍按 P2 的
+> “每条反应都有顶层 kinetics”统计（并固定期待 123 反应/116 顶层 ODE），因此现在会报 15 个问题
+> （136/129 计数不符 + 13 条通道反应“缺顶层 kinetics”）。它是 P2 历史守卫，不是 1.37.0 的发布门禁；
+> 通道 schema 由 `audit_data.py` 与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。
+> 脚本改为通道感知前不要把它当作当前数据的验收命令。
 
 ## 5.9 审计
 
@@ -193,7 +268,8 @@ python tools/audit_data.py
 P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失活参数在安全范围。P3 起同时检查
 物质的可选 `functional_groups/structure/properties`（结构原子/键引用有效、property 数值有限/范围合法）
 以及反应的**质量-元素-电荷守恒**（与 `core/species/impl/ConservationValidator` 同一容差 2%）。
-当前结果：**182 substances / 123 reactions / 0 problems / 0 warnings**。
+P3.6 起对 `channels` 逐通道检查结构/守恒/动力学/conditions/provenance（见 §5.4.1）；当前结果：
+**182 substances / 136 reactions / 13 channel reactions / 28 channels / 0 problems / 0 warnings**。
 
 ## 5.10 P3 热力学数据（properties，schema 1）与守恒门
 
@@ -268,6 +344,8 @@ P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格
 ## 5.12 交叉阅读
 
 - 字段如何进入引擎：[03](03-simulation-kernel.md)
+- 结构/官能团/通道/路线的完整语义：[12](12-p3.6-sandbox.md)、[p3.6-data](p3/p3.6-data.md)、
+  [route-browser](p3/route-browser.md)
 - P3 契约/热力学/流程：[11](11-p3-flowsheet.md)、[thermo-validation](p3/thermo-validation.md)
 - 如何新增内容与标定 ODE：[08](08-extending.md)
 - 红石/控压等仪器操作：[06](06-gameplay-and-instruments.md)

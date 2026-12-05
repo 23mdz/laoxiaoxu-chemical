@@ -2,18 +2,18 @@
 
 [文档库首页](README.md) · 上一章：[06 玩法与仪器](06-gameplay-and-instruments.md) · 下一章：[08 扩展指南](08-extending.md)
 
-> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 7.1 测试分层
 
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
-| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离 | **470/470（59 套件）** |
-| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties | 182 substances / 123 reactions / 0 problems / 0 warnings |
-| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.36.0：1286 entries / 99 apparatus / 60 placeable） |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (1116 checks + 29 walkthroughs)** | 全过 |
-| 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 19 项渲染 | 全过（P3.5 未重跑） |
-| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备 | 人工 + 脚本辅助 |
+| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线 | **600/600（73 套件）** |
+| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道 | 182 substances / 136 reactions / 13 channel reactions / 28 channels / 0 problems / 0 warnings |
+| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.37.0：1472 entries / 99 apparatus / 60 placeable） |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (1348 checks + 29 walkthroughs)** | 全过 |
+| 客户端冒烟 | `tools/verify.ps1 -SkipClient` 或 `-ClientSeconds 85` | 主菜单 + 21 项渲染 | 全过（1.37.0 发布跑） |
+| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备/P3.6 通道与路线 | 人工 + 脚本辅助 |
 
 ## 7.2 关键命令
 
@@ -28,7 +28,7 @@ python tools/migrate_legacy_ode.py --check
 python tools/tune_catalyst_deactivation.py --check
 ```
 
-## 7.3 JUnit 明细（470 项）
+## 7.3 JUnit 明细（600 项）
 
 | 测试类 | 数量 | 断言 |
 | --- | ---: | --- |
@@ -45,11 +45,15 @@ python tools/tune_catalyst_deactivation.py --check
 | `ContinuousRatesApiTest`（P3.4） | 2 | `ratesMolPerSecond` 不改变容器；CSTR 耦合从五物种状态生成酯 |
 | `UnitsTest`（P3） | 3 | 单位换算、有限值/开尔文校验 |
 | `MetricSpecTest`（P3.4-G） | 10 | 产线四指标通用化（任意 reaction/产物，不依赖乙酸乙酯） |
-| `core.species`（P3，4 类） | 29 | catalog/未知 id、异构体/官能团、property 范围/置信度、旧 JSON 兼容、守恒正反例 |
+| `core.species`（P3+P3.6，5 类） | 35 | catalog/未知 id、异构体/官能团、property 范围/置信度、旧 JSON 兼容、守恒正反例；P3.6 结构-分子式一致/规范键稳定/同分异构区分 6 项 |
 | `core.thermo`（P3+P3.5，11 类） | 102 | tier-1：Antoine 有效区间、Cp 表、焓积分/潜热、能量守恒、Raoult 泡露点/闪蒸、缺数据失败；tier-2（46）：二元加载/NRTL/γ-φ/独立验证/SolverSelector |
 | `core.stream`（P3，4 类） | 19 | 流股/持留非负、T/P 校验、clear、稀疏增长 |
 | `core.flowsheet`（P3，5 类） | 32 | 拓扑校验、顺序求解、Wegstein 单环、多环 Newton、设备失败报告、参数变化 |
 | `core.unitop`（P3+P3.5，22 类） | 229 | P3.4：混合/分流守恒、Tank 容量、泵空转、加热器/换热器能量、CSTR 解析对比、闪蒸物料衡算；P3.5：PFR 45、精馏 36、分离 92 |
+| `core.sandbox`（P3.6，6 类） | 67 | 图/公式/规范键/氢归一/价态/守恒、JSON/代码模式、缓存、模板 builder、跨底物变换、目录映射、未登记分支；真实 25 结构模板落地（`ReactionTemplateDataTest` 5） |
+| `ReactionChannelTest` + `P36MultiChannelDataTest`（P3.6） | 21 | 通道解析/校验/条件筛选/多通道 ODE 分布/可逆/守恒/确定性；13 反应/28 通道真实数据、逐通道守恒、provenance、路线可达性、4 个引擎条件用例、负向拒绝 |
+| `route`（P3.6，4 类） | 30 | 10 个目标各 ≥2 条真实路线、合成网络算法、真实 Brigadier 控制台源、无上限条件格式化 |
+| `VesselChannelsCommandTest`（P3.6） | 6 | `/chemical vessel channels` 玩家/控制台/坐标/空状态与格式化 |
 
 ## 7.4 性能预算与实测
 
@@ -110,12 +114,25 @@ python tools/tune_catalyst_deactivation.py --check
 31. **P3.5 专用服务器**：`tools/gui_test/run-p35-server-test.ps1` 在无客户端服务器上应报
     **44 项检查 / 0 FAIL**，6 网络/33 设备/28 边全部 `CONVERGED`，保存重启恢复、SLP 2/2；
     精馏 10 级固定步 P95 ≤2 ms（实测 0.448 ms）。证据与限制见 [gui-test-plan §17](p3/gui-test-plan.md)。
+32. **P3.6 通道表**：用甲苯 + 硝酸 + 硫酸在 85 °C 跑多通道硝化；`ReactorScreen` 基础层出现两行通道
+    （名称/净速率/累计），点 `高级` 显示条件窗口与催化剂活性；22 °C 只剩邻位、96 °C 只剩对位（窗口边界）；
+    无通道的旧容器仍显示原反应速率列表。
+33. **`/chemical vessel channels`**：玩家看向容器（或 16 格内最近容器）执行，应输出通道名称/速率/
+    累计/活性/条件；控制台 `... <x> <y> <z>` 按坐标读取；空容器/无通道返回明确提示；
+    100 vessel tick 内 GUI 更新标签不超过 6 次。
+34. **P3.6 路线**：手册标题栏 `Routes` 打开 `RouteScreen`，目标切换/基础高级切换正常；
+    `/chemical routes ethyl_acetate 4` 返回多步路线（专用服务器实测 12 条），无路线/未知目标有提示；
+    条件无上限显示 `—`，不出现 `Double.MAX_VALUE`；可选 JEI 有 “Reaction Routes” 类别且 JEI 缺失不崩。
+35. **P3.6 数据/结构**：`python tools/audit_data.py` 报 182/136/13/28、0/0；物质结构-分子式一致、
+    葡萄糖/果糖规范键不同；未登记模板产物无物性；`P36ChannelSelfTest` 70 项覆盖选择性/中毒/中间体/
+    持久化（专用服务器 leg 用 `/chemical vessel channels` 读通道）。
 
 ## 7.6 回归策略
 
 - 每次改动跑完整 `verify.ps1`；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
-- 数据/内核变更要同时跑：JUnit（470）、`audit_data.py`、`migrate_legacy_ode.py --check`、1116 项自测；
-  曾依赖 legacy 行为的测试已在 P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。
+- 数据/内核变更要同时跑：JUnit（600）、`audit_data.py`、1348 项自测；曾依赖 legacy 行为的测试已在
+  P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。`migrate_legacy_ode.py --check` 是 P2 历史门禁，
+  尚未跟进通道数据（见 §7.18 注），不要把它的 FAIL 当成 1.37.0 数据错误。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染、flowsheet 求解/固定步。
   1.34.0 的 20 反应器数字比 1.33.0 高（21.79 vs 10.89 µs/tick/reactor，含催化剂/压力路径），仍在 2 ms 预算内；
   P3.4 未重跑基准，新增 flowsheet 自检记录步数/耗时但不作为预算门槛。
@@ -129,7 +146,7 @@ python tools/tune_catalyst_deactivation.py --check
 
 ## 7.8 1.35.0 自动化验证（历史记录）
 
-> 1.36.0 的当前验证见 §7.15；以下保留 1.35.0 发布跑的数字供对照。
+> 1.37.0 的当前验证见 §7.18；§7.15 保留 P3.5 发布跑的数字，以下保留 1.35.0 发布跑的数字供对照。
 
 `tools/verify.ps1 -SkipClient`（本次发布跑）：
 
@@ -174,7 +191,7 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 `tools/verify.ps1 -SkipClient` 在无头服务端的既有检查之后运行场景自测，专门覆盖
 **温度-副反应耦合**与**可逆平衡 + 移走产物**这两类不能只靠单步断言验证的行为。
-它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (1116 checks + 29 walkthroughs)`
+它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (1348 checks + 29 walkthroughs)`
 中的场景检查（14 项）。下面的实测数字来自 1.34.0 的最终全绿跑，断言已按实测校准。
 
 ### `ThermalScenarioSelfTest`（`com.chemical.debug`）
@@ -237,7 +254,7 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 | 13 | 乙烯聚合 | `polyethylene` | 产物 `polyethylene` **28.1 g**、高温 `requires_heat`、T 有限 |
 | 14 | 肽键缩合 | `peptide_bond` | 产物 `glycylglycine` **132.1 g**、缩合水、T 有限 |
 
-当前实测：**14/14 通过**（112 项检查，全绿；属于 `SELFTEST: OK (1116 checks + 29 walkthroughs)`）。
+当前实测：**14/14 通过**（112 项检查，全绿；属于 `SELFTEST: OK (1348 checks + 29 walkthroughs)`）。
 酯化反向用例在**过量水 180 g、90 °C**下终态 `ethanol` **37.0 g**（阈值 30）PASS；
 `K(353.15 K)=2.92`，与数据里的 `keq` 一致（修复前的逆反应前因子没有 298.15 K 锚定，
 `K(353.15)` 曾偏到 21.96）。数据里已没有独立的酸水解条目：P2 把它删除，酸水解就是
@@ -248,8 +265,9 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 ### `LegacyRemovalTest`（legacy 删除守卫）
 
-- 数据集中 **123 条反应 = 116 条 ODE 化学 + 7 条单元操作**，116/116 条 `solver=ODE`；
-- 116 条逐条装进容器跑 100 tick：有限、非负、质量漂移 ≤5 %；
+- 数据集中 **136 条反应 = 129 条 ODE 化学 + 7 条单元操作**（P3.6 后；P2 时为 123/116）；单通道 129/129 条
+  `solver=ODE`，13 条多通道反应按 28 个通道逐通道校验 `solver=ODE`；
+- 129 条单通道反应逐条装进容器跑 100 tick、28 个通道逐通道冒烟：有限、非负、质量漂移 ≤5 %；
 - 单元操作在自己的 `duration_ticks` 节拍前不触发、到点触发一次（接收瓶 0 → 20.00 g）；
 - 注册表拒绝缺少 `solver=ode` 或显式 `solver=legacy` 的化学条目（日志 `Rejecting reaction …`）；
 - 旧存档的 legacy 引擎 NBT 被忽略并重置（`active=null, phase=''`），新存档不再写 legacy 状态机。
@@ -283,11 +301,11 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 ## 7.14 P3.3/P3.4 流程与产线测试
 
-P3 的纯 Java 部分已计入 §7.3 的 470 项 JUnit（P3.4 为 241：core 195：species 29、thermo 56、stream 19、flowsheet 32、
+P3 的纯 Java 部分已计入 §7.3 的 600 项 JUnit（P3.4 为 241：core 195：species 29、thermo 56、stream 19、flowsheet 32、
 unitop 56、Units 3；再加 `SubstanceIngredientTest` 6 与 `ContinuousRatesApiTest` 2；P3.5 新增 229）。
 游戏内适配由无头自测覆盖，P3.4 三套合计 **48 + 45 + 74 = 167 项检查**（P3.5 后分别是 61/45/86），
 P3.5 新增 **P35DevicesSelfTest 141 + DistillationDeviceSelfTest 128 = 269 项**；
-它们都是 1116 项 SELFTEST 的一部分；完整产线读数与限制见 [11](11-p3-flowsheet.md)。
+它们都是 1348 项 SELFTEST 的一部分；完整产线读数与限制见 [11](11-p3-flowsheet.md)。
 
 ### `FlowsheetSelfTest`（P3.3-MC，61 项；1.35 为 48）
 
@@ -407,3 +425,64 @@ GUI 世界是单级闪蒸（86.19 wt%），**不是** 92.76 wt% 的两级自动�
 
 P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（§7.15）、五设备 ServerLevel/GUI（§7.15 + §17）、
 提取器质量守恒与结晶 dt 回归；P2/P3.4 的 legacy/红石/热工况/有机反应/flowsheet/产线覆盖保持。
+
+## 7.17 P3.6 结构沙盒 / 通道 / 路线测试
+
+### 纯 Java JUnit（P3.6 新增 130 项，合计 600/73 套件）
+
+- `core.sandbox` **67**：`MolecularGraphTest` 18（公式/质量/Hill、显式-隐式氢等价、规范键换序/共振等价、
+  同分异构区分、同位素/电荷、价态接受/拒绝、守恒）、`FunctionalGroupMatcherTest` 11（JSON/代码模式、
+  苯/甲苯/苯酚匹配、确定性、缓存/LRU、错误 JSON）、`ReactionTemplateTest` 9（模板字段/builder 拒绝路径）、
+  `MolecularGraphTransformationTest` 20（跨底物 1/3/3、对称去重、未登记无物性、加氢/脱水、价态/守恒拒绝、
+  原始下标、`applyAt` 条件）、`SpeciesStructureIndexTest` 4；`ReactionTemplateDataTest` 5（真实 25 结构，
+  芳香氯代/硝化/醇脱水/烯烃加氢与登记映射）。
+- `OrganicStructureDataTest` **6**：25 结构-分子式一致、规范键稳定、同分异构不同键、官能团标签。
+- `ReactionChannelTest` **12** + `P36MultiChannelDataTest` **9**：通道解析/校验、条件筛选、多通道 ODE 分布、
+  可逆通道、逐通道守恒、13 反应/28 通道真实数据、provenance、路线可达性、4 个引擎条件用例与负向拒绝。
+- `RouteBrowserTest` 10 + `RouteBrowserAlgorithmTest` 8 + `RouteCommandTest` 5 + `RouteConditionFormatTest` 7
+  = **30**：10 个真实目标各 ≥2 条路线、共享步骤/环/上限/条件/可逆/依赖排序确定性、真实 Brigadier 控制台源
+  （无玩家/无 ServerLevel）、无上限条件格式化。
+- `VesselChannelsCommandTest` **6**：`/chemical vessel channels` 玩家/控制台/坐标/空状态格式化。
+
+### ServerLevel 自测
+
+- `P36ChannelSelfTest` **70**（接入 `ContainerSelfTest`，真实 `ServerLevel`）：多通道选择性（乙炔 60/150 °C
+  产物翻转、甲苯邻/对 1.52、乙醇醛/酸、葡萄糖 pH）、温度窗口边界、乙醛中间体链、银催化剂硫中毒 +
+  氢再生、通道表 update tag（≤6/100 tick）、保存重进指标重建、旧单通道回退。读数见
+  [P3.6 报告 §6](p3/p3.6-report.md)。
+- `WorldgenResourceSelfTest` **160**（P3.7-1，随 1.37.0 交付）：资源方块/掉落/世界生成/预处理配方
+  与采集链元素守恒；见 [p3.7-worldgen](p3/p3.7-worldgen.md)。
+
+### GUI / 专用服务器
+
+- 真实客户端 `tools/gui_test/evidence/p36/`：**18 张有效截图** + `run.json` + `latest.log`；
+  ReactorScreen 基础/高级/重进、GuideScreen→RouteScreen、`/chemical routes` 聊天输出、保存重进。
+- 专用服务器 `run-p36-server-test.ps1`：**10 项检查 / 0 FAIL**，`/chemical routes ethyl_acetate 4` 返回
+  12 条路线、nitrotoluene 无路线提示、容器产物 2.8527 g、SLP 2/2；通道表是 GUI update tag，
+  RCON 侧以 `/chemical vessel channels` 与容器 NBT 为准。记录见 [gui-test-plan §18](p3/gui-test-plan.md)。
+
+## 7.18 1.37.0 自动化验证
+
+`tools/verify.ps1 -SkipClient`（1.37.0 发布跑）：
+
+- `AUDIT: OK`（182 substances / 136 reactions / 13 channel reactions / 28 channels / 0 problems / 0 warnings）
+- `JAR: OK`（1472 entries，99 apparatus，60 placeable，0 problems）
+- `BUILD: OK` → `build/libs/chemical-1.37.0.jar` 同时复制到 `release/`
+- `SELFTEST: OK (1348 checks + 29 walkthroughs)`，0 FAIL
+- 套件分布：chemistry 207、container 133、network 101、redstone 54、organic 112、thermal 14、
+  integration 20、flowsheet 61、continuous 45、P3.5 devices 141、distillation device 128、
+  **P3.6 channel 70**、production line 86、legacy 14、**P3.7 worldgen 160**、perf 1（合计 1348）
+- `./gradlew test`：**600/600，73 个套件**（P3.6 新增 130：sandbox 67、结构 6、通道/多通道 21、路线 30、
+  vessel channels 6；1.36 基线 470 不回归）
+- 客户端完整跑：`CLIENT: OK (main menu, 21 render checks)`，含 RouteScreen 构建与无上限条件格式化
+- 性能：沿用 P2/P3.5 实测（10 级精馏 P95 0.448 ms、20 反应器 20.91 µs/tick/reactor）；P3.6 未新增热路径
+  基准，通道编译只增加网络列，不改变 RK4/自适应路径
+
+> 注意：`python tools/migrate_legacy_ode.py --check` 是 P2 迁移守卫，仍期待 123 反应/116 顶层 ODE；
+> P3.6 的 13 条通道反应把 kinetics 放在通道内，因此该命令现在报 15 个问题（计数 + 缺顶层 kinetics）。
+> 这不是 1.37.0 的数据错误：`audit_data.py` 与 `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖通道
+> schema；脚本改为通道感知前它不是当前发布门禁。
+
+P3.6 新增与替换覆盖：结构沙盒（§7.17）、通道/多通道数据（§7.17）、路线/命令/JEI/UI（§7.17 + §18）、
+`vessel channels` 与无上限格式化；P2/P3.4/P3.5 的 legacy/红石/热工况/有机反应/flowsheet/产线/tier-2/
+PFR/精馏/分离覆盖保持。

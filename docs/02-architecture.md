@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[01 概览](01-overview.md) · 下一章：[03 仿真内核](03-simulation-kernel.md)
 
-> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 2.1 分层
 
@@ -46,16 +46,34 @@ P3.5 的 core 扩展保持同一方向：`core.thermo` 新增 NRTL/γ-φ/求解�
 `core.unitop.distillation`、`core.unitop.separation` 只依赖 core 契约与注入的 VLE/焓服务，
 不 import Minecraft；MC 侧仍只做端口映射、参数/面板与 Holdup 同步（§2.2）。
 
+P3.6 在批次侧增加两条与流程层并列的纯 Java 分支（都不进 tick 热路径做图搜索/预测）：
+
+```
+substances/*.json ──► DataSpeciesCatalog ──► SpeciesStructureIndex（规范结构键 → descriptor）
+                                                 ▲
+reactions/*.json ──► ReactionRegistry ──► Reaction.Channel[] + 反应模板（编目期校验）
+                                                 │
+                        reaction.route.RouteBrowser（实际网络构图，按查询计算）
+                                                 │
+                        command / JEI / RouteScreen / vessel channels（只读展示）
+```
+
+- `ReactionRegistry` 解析 `channels` 并逐通道校验计量/动力学/条件/守恒；`ReactionEngine`/
+  `OdeReactionAdapter` 每 tick 只把**当前合格**通道编译进 ODE 网络，通道指标随容器快照导出。
+- `core.sandbox`（分子图/匹配/模板/变换）与 `reaction.route`（路线发现）都是纯 Java、无 MC 依赖；
+  它们只在数据加载/命令/UI 时调用，不会在 tick 内做子图同构或路线搜索（见 [12](12-p3.6-sandbox.md)）。
+
 ## 2.2 包结构
 
 | 包 | 职责 |
 | --- | --- |
 | `com.chemical` | `ChemicalMod` 入口、`ChemicalRegistries`、`ChemConstants`（tick 秒数/开尔文偏移/温度上限/气体常数/快照上限） |
 | `com.chemical.sim` | **纯 Java 仿真内核**：`ReactionNetwork`（`double[][]` 化学计量）、`SimState`（`double[]` 摩尔数）、`Derivatives`、`Rk4Solver`、`OdeSolver`、`ImplicitEulerSolver`（BDF1 预研，非默认）、`ChemSolver`、`SimulationInput`。含催化剂一阶失活（298.15 K 锚定）、气相活度 `a_i=x_iP/P0` 与压力 boost；禁止 MC 依赖 |
-| `com.chemical.core` | **P3 纯 Java 流程契约**：`Units` 单位约定、`species`（SpeciesId/Phase/Descriptor/Catalog）、`thermo`（Cp/Antoine/焓/能量/VLE；P3.5 的 NRTL/γ-φ/`SolverSelector`）、`stream`（流股 mol/s、持留 mol）、`flowsheet`（PortSpec/FlowDevice/SolveReport/FlowSolver）、`unitop`（P3.4 8 个设备 + P3.5 PFR/精馏/萃取/结晶/干燥模型）。禁止 MC 依赖 |
+| `com.chemical.core` | **P3 纯 Java 流程契约**：`Units` 单位约定、`species`（SpeciesId/Phase/Descriptor/Catalog）、`thermo`（Cp/Antoine/焓/能量/VLE；P3.5 的 NRTL/γ-φ/`SolverSelector`）、`stream`（流股 mol/s、持留 mol）、`flowsheet`（PortSpec/FlowDevice/SolveReport/FlowSolver）、`unitop`（P3.4 8 个设备 + P3.5 PFR/精馏/萃取/结晶/干燥模型）、`sandbox`（P3.6 分子图/规范键/价态守恒/官能团匹配/反应模板/图变换/结构索引）。禁止 MC 依赖 |
+| `com.chemical.reaction.route` | **P3.6 路线发现（纯 Java）**：`RouteBrowser`/`RouteQuery`/`RouteFilter`/`RouteResult`/`RouteReport`；从 `ReactionRegistry` 的实际反应+通道+可逆逆向构图，反向 DFS 枚举多步路线（有上限/确定性） |
 | `com.chemical.api` | 公开数据记录：`Substance`、`SubstanceState` 等 |
-| `com.chemical.chemistry` | 规则与辅助：热力学、pH、能量平衡、安全、溶解度、分解、溶剂、热模型、`FluidTransport`、`Effects`（服务端粒子）；`DataSpeciesCatalog` 把 182 种物质映射为 P3 descriptor 并在注册表/审计中执行质量-元素-电荷守恒门 |
-| `com.chemical.reaction` | `Reaction`/`Reaction.Kinetics`/`Reaction.Catalyst`、`ReactionRegistry`（含物质候选索引；可逆反应同时按产物建索引）、ODE-only `ReactionEngine`（单元操作独立节拍）、`OdeReactionAdapter`（内核缓存）、`VesselReactionHost`、操作注册表 |
+| `com.chemical.chemistry` | 规则与辅助：热力学、pH、能量平衡、安全、溶解度、分解、溶剂、热模型、`FluidTransport`、`Effects`（服务端粒子）；`DataSpeciesCatalog` 把 182 种物质映射为 P3 descriptor 并在注册表/审计中执行质量-元素-电荷守恒门；P3.6 结构图/官能团也经该 catalog 进入 `SpeciesStructureIndex` |
+| `com.chemical.reaction` | `Reaction`/`Reaction.Kinetics`/`Reaction.Catalyst`/`Reaction.Channel`（P3.6，含 `ChannelConditions`）、`ReactionRegistry`（含物质候选索引；可逆反应同时按产物建索引；逐通道校验）、ODE-only `ReactionEngine`（单元操作独立节拍；每 tick 筛选合格通道）、`OdeReactionAdapter`（内核缓存；通道映射为独立步骤）、`VesselReactionHost`、操作注册表 |
 | `com.chemical.container` | 容器接口与实现、Capability、`ContainerTransfer`（携带纯度） |
 | `com.chemical.apparatus` | 器材类型/注册表、端口/密封、`ApparatusBehaviors`、网络与节点；网络内用 `NodeKind` 做类型分发、`NetworkPorts` 生成六面端口 |
 | `com.chemical.apparatus.flowsheet` | **P3 MC 适配层**：`FlowsheetCompiler`（世界图→PortGraph）、`FlowsheetScheduler`（固定步长/dirty/未加载暂停/commit）、`WorldFlowDevice`（三阶段 Holdup 同步）、`ProcessUnits`（P3.4 5 个 + P3.5 5 个连续方块的单元操作）、`WorldCstrReactionModel`（ODE 速率注入）、`ThermoAdapters` |
@@ -64,7 +82,7 @@ P3.5 的 core 扩展保持同一方向：`core.thermo` 新增 NRTL/γ-φ/求解�
 | `com.chemical.interaction` | 倒液/舀取/滴定/附件装配等交互 |
 | `com.chemical.client` / `menu` / `network` | 界面（含 `GuideScreen` 手册、`ProcessScreen` 连续设备面板、`PourScreen` 倒入量）、菜单（`ProcessMenu` 参数按钮/当前值）、网络包（C2S 设置/红石配置；S2C 走 BE update tag） |
 | `com.chemical.content` | `content_pack.json`、引用校验、缺失引用 |
-| `com.chemical.command` | `/chemical ...` 诊断与运维命令（`/chemistry ...` 为同一命令树的别名） |
+| `com.chemical.command` | `/chemical ...` 诊断与运维命令（`/chemistry ...` 为同一命令树的别名）；P3.6 增加 `routes` 与 `vessel channels`（通道指标/路线查询，服务端/RCON 可用） |
 | `com.chemical.debug` | 自测/性能/集成测试（无头服务端运行） |
 | `com.chemical.compat` | 可选 JEI / Create 兼容层 |
 | `art/`、`tools/` | 数据生成、模型生成、审计与验证脚本 |
@@ -97,6 +115,9 @@ P3.5 的 core 扩展保持同一方向：`core.thermo` 新增 NRTL/γ-φ/求解�
 
 - **服务端权威**：客户端永不推进反应；`getUpdateTag` 只发计算结果。
 - `simMoles`（前 12 种 id/mol，`ChemConstants.SNAPSHOT_SPECIES`）、`simRates`（前 6 条 id/rate mol/tick，`SNAPSHOT_RATES`）、`simDTdt`（K/tick）、`simFunnel`、`simCoolant`、`reactionProgress/activeReaction/reactionPhase`；机器/泵的控制模式、温度计（模式/设定值/回差）与滴加配置也走 update tag。
+- P3.6 通道表也走 update tag，但**有界**：每容器最多若干通道行（名称中英、净速率、累计产物 g、催化剂活性、条件摘要），
+  100 vessel tick 最多 6 次标签更新；客户端 `ReactorScreen` 基础层显示名称/速率/累计，高级层显示条件/活性。
+  通道表不写进 `data get`/RCON 可读的容器 NBT，服务端查询用 `/chemical vessel channels`。
 - 客户端 `VesselBlockEntity.load` 解析快照字段（包括反应进度），`getReactionProgress()/getActiveReaction()` 在客户端返回快照，不做化学/网络计算。
 - 管道/网络/端口**不写 NBT**（拓扑是瞬态的，靠脏标记重建）。
 

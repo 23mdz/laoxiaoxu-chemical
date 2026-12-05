@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[03 仿真内核](03-simulation-kernel.md) · 下一章：[05 数据格式](05-content-schema.md)
 
-> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 4.1 容器模型
 
@@ -138,6 +138,8 @@ MANUAL 忽略信号；`effectiveSpeedRpm()` 同时驱动管道流量、泵↔容
   - 容器 → `ReactorScreen`（温度、dT/dt、主/副速率、mol 列表、漏斗滑杆与模式、冷却水、温度计模式/设定值/回差）；
   - 夹套/泵 → `StatusScreen`（夹套只读；泵有转速/模式控制和**水桶槽 + 玩家物品栏**）。
 - 命令 `/chemical machine power`、`/chemical vessel dose` 已删除；请用 GUI。
+- P3.6 起，多通道反应的 `ReactorScreen` 增加通道表：基础层显示通道名/净速率/累计产物，点“高级”后显示
+  条件窗口与催化剂活性；无通道的旧容器保持原界面。通道表通过有界 update tag 同步，不是持久 NBT。
 - 同步：`getUpdateTag` 发送 `container + simMoles/simRates/simDTdt/simFunnel/simCoolant/reactionProgress`、
   温度计/滴加配置与机器/泵的控制模式；20 tick 签名节流（容器 revision 比较，不再每次序列化整个容器）；
   泵/夹套每 20 tick 在有变化时推送面板快照；客户端不跑化学。
@@ -192,6 +194,8 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 /chemical flowsheet compile                                   # 强制拓扑重编译
 /chemical flowsheet commit true|false                         # OBSERVE / commit 输运
 /chemical stream                                              # 边流股摘要（mol/s、g/s、T、P、组分数）
+/chemical routes <target> [maxSteps]                          # P3.6 路线发现（控制台/RCON/玩家）
+/chemical vessel channels [pos]                               # P3.6 按容器输出通道名称/速率/累计/活性/条件
 ```
 
 - `report` 打印 `SolveReport`：status/iterations/residual/耗时/failedDevices；`diagnostics` 打印
@@ -200,6 +204,9 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 - 参数变化（GUI 温度/压力/RPM/UA/段数/级数/K/N/f/R/D）会在下个固定步自动重解；拓扑变化重编译并保留 Holdup。
 - 设备所在区块卸载时整网络 `PAUSED_UNLOADED`（不强制加载），恢复后校验拓扑继续。
 - 无玩家时（控制台/RCON）`flowsheet`/`stream`/`commit` 对当前已加载的所有网络操作，输出格式与玩家路径兼容。
+- P3.6：`routes` 由实际反应网络计算（不是固定配方表），`maxSteps` 默认 4、范围 1–12，每次最多打印 3 条；
+  `vessel channels` 按命令触发扫描（玩家看向/最近 16 格，控制台按坐标或所有已加载容器），
+  不每 tick 扫描；通道表是 client update tag，因此这是服务端读取通道指标的唯一入口。
 
 ## 4.12 性能（实测 1.34.0；P3.4/P3.5 未重跑该管网基准）
 
@@ -217,5 +224,6 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 - 反应如何决定速率/温度/压力：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
 - 连续设备/PortGraph/产线：[11](11-p3-flowsheet.md)
 - P3.5 设备/精馏/分离：[P3.5 报告](p3/p3.5-report.md)、[精馏规格](p3/distillation-spec.md)
+- P3.6 结构沙盒/反应通道/路线：[12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、[路线浏览器](p3/route-browser.md)
 - 仪器操作流程与红石实验：[06](06-gameplay-and-instruments.md)
 - 如何新增器材/节点行为：[08](08-extending.md)

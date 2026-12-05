@@ -165,6 +165,11 @@ diethyl_ether: 30 routes (cap)   styrene: 18   [interestingTargets(3,2,8): 8 tar
 
 ### 最终验证
 
+> 以下数字是 P3.6-4 任务当时的快照（586 JUnit / SELFTEST 1117 / 20 render checks）。1.37.0 发布时
+> 全仓为 **600 JUnit / 1348 SELFTEST + 29 WF / 21 render checks**（P3.6-7 追加
+> `RouteConditionFormatTest` 7 项与 `VesselChannelsCommandTest` 6 项，并修复无上限条件格式化）；
+> 发布数字以 [P3.6 报告](p3.6-report.md) 与 [07 §7.18](../07-testing-and-performance.md) 为准。
+
 - `gradlew test`：**586/586** 通过（0 failure）。
 - `powershell -File tools/verify.ps1 -SkipClient`：
   **AUDIT OK（182 substances / 136 reactions / 13 channel reactions / 28 channels / 0 problems）/

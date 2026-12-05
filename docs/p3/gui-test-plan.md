@@ -1047,9 +1047,11 @@ task-47 复测使用 `-SkipSelfTest`，未重复跑完整 SELFTEST）：
 
 - `/chemical routes ethyl_acetate 4` 服务端/客户端命令返回 **12 条路线**；route 1 为 4 步
   （硝酸铵分解 → 蔗糖水解 → 发酵 → 乙酐乙酰化），原始原料 acetic_anhydride/ammonium_nitrate/sucrose。
-- **发现 UI/数据缺陷（未改代码）**：无上限温度条件的 RouteScreen/命令输出显示为
+- **发现 UI/数据缺陷（已在后续提交修复，未重跑 GUI）**：无上限温度条件的 RouteScreen/命令输出显示为
   `200-17976931348623157...000 C`（约 `Double.MAX_VALUE`），条件窗口没有做“无上限”格式化；
-  §18.6 列为未验证/缺陷。
+  P3.6-7（`ffb07c6`）已把无上限侧格式化为 `—`（客户端本地化“无上限”），并新增 `/chemical vessel channels`
+  作为服务端读取通道表的入口。本节截图早于该修复，因此仍显示原始数值；§18.6 将该项标注为“已修复、
+  未重跑 GUI”。
 - 默认 RouteScreen 的目标是乙酸（1/30），不是 ethyl_acetate；命令截图 24 因聊天滚动只显示尾部，
   完整命令输出在 `evidence/p36/server/rcon-transcript.txt`。
 
@@ -1084,8 +1086,9 @@ task-47 复测使用 `-SkipSelfTest`，未重复跑完整 SELFTEST）：
    命令与容器产物。
 2. 未测试旧式单通道 vessel 的 ReactorScreen 回退界面（无通道）对照截图。
 3. 未验证两个真实客户端/跨客户端同步；SLP 2/2 只是协议握手。
-4. RouteScreen 无上限条件显示 `Double.MAX_VALUE` 数值（约 1.797e308 C），是观察到的 UI/数据
-   格式化缺陷；未在本次修复范围。
+4. RouteScreen 无上限条件曾显示 `Double.MAX_VALUE` 数值（约 1.797e308 C），是观察到的 UI/数据
+   格式化缺陷；**P3.6-7（`ffb07c6`）已修复为 `—`/本地化“无上限”**，并有 `RouteConditionFormatTest`
+   与客户端渲染冒烟覆盖；本节未重跑该修复后的 GUI 截图。
 5. 未做专用服务器的通道累计 save/restart（GUI 侧做了保存重进；服务器侧只验证 routes/SLP）。
 6. 命令截图 24 仅显示聊天尾部；完整 12 条路线输出在 RCON transcript，未逐条渲染到 GUI。
 

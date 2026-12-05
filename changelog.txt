@@ -1,7 +1,113 @@
 # Chemical Changelog
 
-- Documentation: unified docs library (docs/README.md index + 01 overview ... 11 flowsheet);
+- Documentation: unified docs library (docs/README.md index + 01 overview ... 12 sandbox/channels/routes);
   data schema in 05, testing in 07, extending in 08
+
+## 1.37.0 (P3.6: molecular-graph sandbox, reaction channels and route discovery)
+
+### Molecular-graph sandbox (`core/sandbox`, pure Java)
+
+- New package `com.chemical.core.sandbox`: `Atom`/`Bond`/`MolecularGraph` (element/charge/implicit H/isotope,
+  bond order), `HydrogenNormalizer` (explicit terminal H folded into implicit H), `Canonicalizer`/
+  `CanonicalStructure` (1-WL refinement + individualisation, deterministic canonical key) and
+  `Aromaticity` (six-membered all-carbon Kekule rings normalised in the canonical key only).
+- `ElementTable`/`ValenceChecker`/`ConservationChecker`/`MolecularFormula`: common-element valence
+  (electron-parity for main group, common valence sets for metals), element/mass/charge conservation,
+  Hill formula and molar mass. They are catalogue quality gates, not a quantum valence model.
+- `FunctionalGroupPattern`/`FunctionalGroupMatcher`: code-builder or JSON patterns (element set, formal
+  charge range, implicit-H range, degree range, allowed bond orders), backtracking subgraph matching,
+  deterministic ordering and an LRU candidate/result cache. No fixed Java enum is the extension point.
+- `ReactionTemplate`/`SandboxTemplates`: substrate patterns, atom mapping, new atoms, bond add/remove/
+  order edits, atom edits, byproducts and condition metadata; three demo templates (aromatic chlorination,
+  alkene hydrogenation, alcohol dehydration). `MolecularGraphTransformation` enumerates sites, applies
+  the template, checks valence/conservation/canonicalisation and maps products onto `SpeciesCatalog`
+  by canonical structure key. Unregistered products stay `UNREGISTERED` with empty properties - no
+  fabricated physical data.
+- 25 registered structures (`water`, `acetic_acid`, `ethanol`, `benzene`, `toluene`, `phenol`, `nitrobenzene`,
+  `chlorobenzene`, `benzoic_acid`, `benzaldehyde`, `aniline`, `styrene`, `ethylbenzene`, `ethene`, `ethyne`,
+  `ethyl_acetate`, `acetone`, `acetaldehyde`, `glycine`, `salicylic_acid`, `aspirin`, `polyethylene`,
+  `glucose`, `fructose`, ...) and 28 substances with `functional_groups` (18 tags); structures are checked
+  against formula/molar mass and isomer canonical keys are distinct (glucose vs fructose).
+- Limitation: aromaticity normalisation only covers six-membered all-carbon Kekule rings; templates are
+  author-declared local patterns, not a reaction predictor; no quantum/DFT/MD or full stereochemistry.
+
+### Reaction channels (P3.6-2/2b/3)
+
+- `Reaction` gains optional `channels`: each channel has its own `id`/names/`inputs`/`outputs`/`catalysts`/
+  `kinetics`/`enthalpy_kj_per_mol`/`conditions`. Channels replace the top-level stoichiometry/kinetics;
+  a reaction without channels stays a single channel, so the old 123 reactions need no migration.
+- `Reaction.ChannelConditions`: solvent ids, pH range, required substrate functional groups, temperature
+  window, minimum catalyst activity, poison/regeneration ids and dominant phase. Conditions are declared
+  windows, not fixed product splits.
+- `ReactionRegistry` validates channel id uniqueness, per-channel mass/element/charge conservation,
+  ODE kinetics and parent-window containment (mixed top-level + channel kinetics is rejected).
+  `ReactionEngine`/`OdeReactionAdapter` compile every eligible channel into the same ODE network; the
+  product distribution follows the integrated rates (no hard-coded selectivity), reversible channels
+  expand into forward/reverse elementary steps, and poisons/regeneration gate channels at runtime.
+- Channel metrics: rate (mol/tick), cumulative extent (mol), cumulative product (g), catalyst activity and
+  condition summary per channel (`channelMetrics()`/`getChannelCumulativeMol()`); the reactor screen shows
+  a basic tier (name/rate/cumulative) and an advanced tier (conditions/activity) over a bounded update tag.
+- `data/chemical/reactions/p36_multichannel.json`: **13 multi-channel reactions / 28 channels** (toluene
+  nitration ortho/para, benzene nitration/sulfonation/chlorination, ethanol oxidation aldehyde/acid,
+  esterification/etherification/dehydration, glucose fermentation pH split, methanol carbonylation/oxidation,
+  toluene side-chain oxidation, ethyne partial/full hydrogenation, ethene hydration/esterification,
+  acetaldehyde oxidation/reduction, chlorobenzene ammonolysis/hydrolysis, benzene alkylation,
+  syngas hydrogenation). Parent reactions use `priority=-1` so legacy single-channel reactions stay primary.
+  Rate constants are order-of-magnitude estimates with provenance/confidence 0.6-0.8, not experimental fits.
+- Audit: channel structure/conservation/kinetics/conditions/provenance checks; result 182 substances /
+  136 reactions / 13 channel reactions / 28 channels / 0 problems / 0 warnings.
+
+### Route discovery, commands, JEI and UI (P3.6-4/6/7)
+
+- New `com.chemical.reaction.route` package: `RouteBrowser` builds hyperedges from the live registry
+  (single-channel reactions, every channel, reverse elementary steps), computes natural raw materials,
+  and enumerates routes by reverse DFS with deterministic dedup/ordering. `RouteQuery` caps `maxSteps`
+  1-12 (default 4), `maxRoutes` 1-200 (default 20) and a 200,000-node budget; capped results are marked
+  `truncated`. `RouteFilter` applies per-step temperature/pH/solvent/vessel-flag windows.
+- `/chemical routes <target> [maxSteps]` (console/RCON/command block/player): prints raw materials,
+  intermediates, catalysts, conditions and channel/reverse ids per step; clear messages for unknown
+  targets, targets that are raw materials and no-route cases; at most 3 routes are printed per query.
+- Optional JEI "Reaction Routes" category (80 targets max, 3 routes per target) computed once at
+  registration; JEI remains a compileOnly dependency and does not break startup when absent.
+- `GuideScreen` gains a Routes button opening `RouteScreen`: 30 targets, route tree with raw materials/
+  intermediates/catalysts, basic/advanced tiers (advanced adds conditions, catalysts, channel ids,
+  enthalpy, reversible marker), localised in en_us/zh_cn. Unbounded temperature/pressure sides are now
+  formatted as `—`/localised "no limit" instead of `Double.MAX_VALUE`.
+- `/chemical vessel channels [pos]`: looks at the vessel in front of the player or the nearest one within
+  16 blocks; console/RCON without coordinates reports every loaded vessel with channel metrics (on demand,
+  never per tick). Prints channel name, net rate, cumulative product, catalyst activity and conditions;
+  an explicit "no active reaction channels" message when empty. This is the server-side entry point,
+  because the GUI channel table is a client update tag.
+
+### P3.6 verification (1.37.0 release run)
+
+- `./gradlew test`: **600/600 in 73 suites** (P3.6 adds 130: sandbox 67, structure data 6, channels 12,
+  multi-channel data 9, routes 30, vessel-channels command 6).
+- `tools/verify.ps1 -SkipClient`: AUDIT OK (182/136/13/28, 0/0) / JAR OK (1472 entries) / BUILD OK
+  (`chemical-1.37.0.jar`) / **SELFTEST OK (1348 checks + 29 walkthroughs, 0 FAIL)**, including
+  `P36ChannelSelfTest` 70 checks and `WorldgenResourceSelfTest` 160 checks.
+- Client smoke test: **21 render checks** (adds RouteScreen construction and unbounded-condition formatting).
+- Real GUI evidence `tools/gui_test/evidence/p36/` (18 effective screenshots: ReactorScreen basic/advanced/
+  after re-entry, RouteScreen basic/advanced/next target, `/chemical routes` chat output, save/re-entry);
+  dedicated server `evidence/p36/server/` **10 checks / 0 FAIL**, `/chemical routes ethyl_acetate 4` returns
+  12 routes, SLP 2/2. Section 18 of `docs/p3/gui-test-plan.md` records the run and unverified items.
+- Known limits: channel cumulative metrics are session/engine snapshot values (restart from the current
+  session after save/re-entry, not cross-save history); RCON/data get cannot read the update-tag channel
+  table (use `/chemical vessel channels`); route raw-material sets default to data-derived natural roots,
+  so externally supplied feeds need an explicit set; route reachability is stoichiometric, not process
+  feasibility; no dual real client / long soak tests.
+- Housekeeping: `tools/migrate_legacy_ode.py --check` still targets the P2 baseline (123 reactions,
+  116 top-level ODE entries); the 13 channel reactions carry `kinetics` inside each channel, so the check
+  now reports them as missing top-level kinetics. It is a historical P2 guard, not part of the release
+  gate; the audit and `P36MultiChannelDataTest`/`ReactionChannelTest` cover the channel schema.
+
+### P3.7-1 resource worldgen (included in 1.37.0)
+
+- Salt ore/rock salt, limestone, sulfur ore and peat blocks generate in the overworld with biome/height
+  configuration and loot tables; raw-material items and preprocessing chains (salt -> brine/salt,
+  limestone -> CaO/CO2, sulfur -> SO2/H2SO4 feedstock, biomass -> sugar/ethanol feedstock) close the
+  survival entry loop. `WorldgenResourceSelfTest`: 160 checks, 0 failures. Details in
+  `docs/p3/p3.7-worldgen.md`; polymer products/uses/recycling (P3.7-2) remain to do.
 
 ## 1.36.0 (P3.5: thermodynamics tier 2, PFR, multistage distillation, extraction/crystallisation/drying)
 
