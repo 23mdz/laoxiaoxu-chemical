@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "solute": "potassium_nitrate",
+  "solvent": "water",
+  "property": "solubility_in_water",
+  "unit": "g_solute_per_100g_solvent",
+  "temperature_range_k": {
+    "min": 273.15,
+    "max": 373.15
+  },
+  "molar_masses": {
+    "solute": {
+      "value": 101.10,
+      "unit": "g/mol",
+      "source": "IUPAC 2021 standard atomic weights: K 39.0983 + N 14.0067 + 3*O 15.999 = 101.095 g/mol, rounded to 101.10 g/mol.",
+      "confidence": 0.99,
+      "estimate": false
+    },
+    "solvent": {
+      "value": 18.0153,
+      "unit": "g/mol",
+      "source": "IUPAC 2021 standard atomic weights: 2*H 1.00794 + O 15.9994 = 18.01528 g/mol, rounded to 18.0153 g/mol.",
+      "confidence": 0.99,
+      "estimate": false
+    }
+  },
+  "points": [
+    {"temperature_k": 273.15, "value": 13.3},
+    {"temperature_k": 283.15, "value": 20.9},
+    {"temperature_k": 293.15, "value": 31.6},
+    {"temperature_k": 303.15, "value": 45.8},
+    {"temperature_k": 313.15, "value": 63.9},
+    {"temperature_k": 323.15, "value": 85.5},
+    {"temperature_k": 333.15, "value": 110.0},
+    {"temperature_k": 343.15, "value": 138.0},
+    {"temperature_k": 353.15, "value": 169.0},
+    {"temperature_k": 363.15, "value": 202.0},
+    {"temperature_k": 373.15, "value": 246.0}
+  ],
+  "source": "Standard 0-100 degC solubility table for potassium nitrate in water (g KNO3 per 100 g water): 13.3, 20.9, 31.6, 45.8, 63.9, 85.5, 110, 138, 169, 202, 246. Widely reproduced textbook data table (e.g. the KNO3/NaCl solubility exercise tables published for secondary-school chemistry). Cross-checked against the in-game data/chemical/solubility/water.json (31.6 at 20 degC and 246 at 100 degC), which agrees exactly at both ends.",
+  "uncertainty": "About +-1 % on the tabulated values. Solubility rises steeply above 60 degC, so the interpolated 70-100 degC segment is the least certain; the steep slope is exactly why cooling crystallisation of KNO3 gives a high yield.",
+  "confidence": 0.9,
+  "estimate": false
+}
