@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "chemical:salt_ore",
+    "chemical:limestone",
+    "chemical:sulfur_ore"
+  ]
+}
