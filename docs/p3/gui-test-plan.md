@@ -1188,6 +1188,20 @@ tools/gui_test/evidence/p36/server/
 `latest.log`、`run.json`；`server/results.json`（7/6 FAIL）、`server/rcon-transcript.txt`、
 `server/slp-pings.json`。
 
+### 19.8 task-73 retry2（1.40.0 jar，仍未通过）
+
+证据 `tools/gui_test/evidence/p37/retry2/`（1.40.0 jar 2,392,172 B）。
+
+- 盐链：`10-brine-recipe` 网格 2 rock_salt+水瓶 → `14-salt-shift` 结果槽显示 **2×salt**；
+  但 `15-salt-inventory` 与 playerdata 仍无 `chemical:salt`，输出未取入背包 → **仍未通过**。
+- 回收：`20-fuel-recipe` 网格两个 waste 分栈，`21-fuel-shift` 输出槽为空；
+  playerdata 的 fuel 仍只有原有 2 个 → **仍未通过**。
+- 产品用途：`30-pipe-recipe`/`40-filter-recipe` 尝试 pipe/filter，playerdata 无新增 pipe/filter
+  消耗产物；只有原有物品 → **用途消耗未通过**。
+- JEI 不可用；这些截图只证明界面/配方可见，不证明消耗与取物。
+- 结论：task-73 的技能修复未成功；§19 仍为未通过。未改 Java/数据；Soak（task-72）正在运行，
+  本任务未 kill 其 java。
+
 ## 20 P3.9 最终 GUI / 多人 / soak / 性能验收（2026-12-05）
 
 P3.8 UI 提交 **22bf005**；详细记录见 **[p3.9-final.md](p3.9-final.md)**，证据
@@ -1211,10 +1225,13 @@ P3.8 UI 提交 **22bf005**；详细记录见 **[p3.9-final.md](p3.9-final.md)**�
 
 ### 20.2 多人 / soak / 性能（未通过）
 
-- **双客户端未验证**：本环境只有 1 个离线账号/1 个 HMCL 实例，未启动第二客户端；
-  连接/权威/同步/断线重连/卸载恢复与 SLP 均未在本轮执行。
-- **2h soak 未执行**：没有 2 小时不中断窗口；本轮 GUI 会话约 4 分钟。TPS/MSPT/GC/内存/
-  包量/活跃设备/NaN/守恒的 soak 数据为未验证。
+- **双客户端未验证**：本环境只有 1 个离线账号/1 个 HMCL 实例；尝试第二客户端在
+  authentication/Realms 阶段未进服，连接/权威/同步/断线重连/卸载恢复均未验证。
+- **2h soak 未完成**：后台 7200 s job 于 2026-12-05T15:52:38 启动，**577.9 s 后终止**
+  （10 samples），且世界为 **61 networks / 37 devices**、commit 报 61 network(s)，不是要求的
+  6 网络/33 设备，因此不是有效的 P3.9 soak。10 样本代理值：TPS mean 19.998（min 19.985）、
+  MSPT mean 1.134 ms（max 1.963）、堆 max 1,821,615 KB、YGC 40→48、FGC 0、GCT 0.313→0.357 s、
+  NIC 包量 proxy 2,258/min、NaN 无、后续每样本 0 新异常；这些不构成 2h 六网络验收。
 - **性能未在 P3.9 重测**：沿用 §17/task-47 的 10 级精馏 P95 **0.448 ms**、20 反应器
   **20.91 µs/tick/reactor**、网络 scale 230.07 µs、TPS ~19.6-20.05；P3.9 专门的 MSPT/趋势同步/
   分配/包量未测。
