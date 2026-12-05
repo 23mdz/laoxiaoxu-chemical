@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "chemical:biomass"
+    },
+    "title": {
+      "translate": "advancements.chemical.raw_biomass.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.raw_biomass.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:biomass"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:root"
+}

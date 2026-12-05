@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#chemical:peat_biomes",
+  "features": "chemical:peat_block",
+  "step": "underground_ores"
+}

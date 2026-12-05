@@ -61,6 +61,10 @@ public class ChemicalMod
     {
         IEventBus bus = context.getModEventBus();
 
+        // P3.7: common config of the world-gen resource density.
+        context.registerConfig(net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+                com.chemical.block.WorldgenResourceConfig.SPEC);
+
         SubstanceManager.loadBuiltin();
         ApparatusRegistry.loadBuiltin();
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
@@ -84,6 +88,7 @@ public class ChemicalMod
         ChemicalRegistries.registerGenericApparatus();
         ChemicalRegistries.registerMachines();
         ChemicalRegistries.registerContinuousProcess();
+        ChemicalRegistries.registerResources();
 
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -163,6 +168,7 @@ public class ChemicalMod
         ChemicalRegistries.BLOCK_ENTITIES.register(bus);
         ChemicalRegistries.MENUS.register(bus);
         ChemicalRegistries.TABS.register(bus);
+        ChemicalRegistries.PLACEMENT_MODIFIER_TYPES.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ChemicalMod::onMissingMappings);
 
         LOGGER.info("Chemical ready: {} substances, {} apparatus pieces, {} reactions",
@@ -328,6 +334,9 @@ public class ChemicalMod
                     });
             // P3.4 continuous process blocks (CSTR / flash / HX / tank / heater)
             for (var entry : ChemicalRegistries.PROCESS_ITEMS.values())
+                if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
+            // P3.7 world resources: ore blocks, then the raw / refined materials
+            for (var entry : ChemicalRegistries.RESOURCE_ITEMS)
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
                 })
                 .build());

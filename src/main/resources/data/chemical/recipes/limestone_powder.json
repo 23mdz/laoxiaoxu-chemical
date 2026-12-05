@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:limestone"
+    },
+    {
+      "item": "chemical:reagent_bottle"
+    }
+  ],
+  "result": {
+    "item": "chemical:reagent_bottle",
+    "count": 1,
+    "nbt": "{container:{contents:[{id:\"calcium_carbonate\",mass:100.0,purity:1.0,dissolved:false,ground:true}]}}"
+  }
+}

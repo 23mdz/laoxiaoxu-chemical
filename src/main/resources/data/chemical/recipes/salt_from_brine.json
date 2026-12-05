@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "chemical:substance",
+      "substance": "sodium_chloride",
+      "grams": 20.0
+    }
+  ],
+  "result": {
+    "item": "chemical:salt",
+    "count": 2
+  }
+}

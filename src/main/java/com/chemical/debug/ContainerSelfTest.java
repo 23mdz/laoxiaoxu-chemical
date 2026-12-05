@@ -154,6 +154,7 @@ public final class ContainerSelfTest
             ProductionLineSelfTest.run(server.overworld());
             PerfSelfTest.run();
             LegacyRemovalTest.run();
+            WorldgenResourceSelfTest.run(server.overworld());
             server.halt(false);
         }
     }

@@ -1,0 +1,47 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "chemical:block/sulfur_ore_side",
+    "side": "chemical:block/sulfur_ore_side",
+    "top": "chemical:block/sulfur_ore_top",
+    "crust": "chemical:block/sulfur_ore_crystal"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 15, 16],
+      "faces": {
+        "down": { "texture": "#side", "cullface": "down" },
+        "up": { "texture": "#top" },
+        "north": { "texture": "#side", "cullface": "north" },
+        "south": { "texture": "#side", "cullface": "south" },
+        "west": { "texture": "#side", "cullface": "west" },
+        "east": { "texture": "#side", "cullface": "east" }
+      }
+    },
+    {
+      "from": [2, 15, 2],
+      "to": [8, 16, 8],
+      "faces": {
+        "down": { "texture": "#crust" },
+        "up": { "texture": "#crust" },
+        "north": { "texture": "#crust" },
+        "south": { "texture": "#crust" },
+        "west": { "texture": "#crust" },
+        "east": { "texture": "#crust" }
+      }
+    },
+    {
+      "from": [10, 15, 10],
+      "to": [15, 16, 15],
+      "faces": {
+        "down": { "texture": "#crust" },
+        "up": { "texture": "#crust" },
+        "north": { "texture": "#crust" },
+        "south": { "texture": "#crust" },
+        "west": { "texture": "#crust" },
+        "east": { "texture": "#crust" }
+      }
+    }
+  ]
+}

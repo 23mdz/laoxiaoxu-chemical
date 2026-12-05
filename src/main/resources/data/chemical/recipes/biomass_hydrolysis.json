@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:biomass"
+    },
+    {
+      "type": "chemical:substance",
+      "substance": "water",
+      "grams": 480.0
+    }
+  ],
+  "result": {
+    "item": "chemical:reagent_bottle",
+    "count": 1,
+    "nbt": "{container:{contents:[{id:\"water\",mass:478.889,purity:1.0,dissolved:false,ground:false},{id:\"glucose\",mass:11.111,purity:1.0,dissolved:true,ground:false}]}}"
+  }
+}

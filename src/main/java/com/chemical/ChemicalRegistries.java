@@ -35,6 +35,10 @@ public final class ChemicalRegistries
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ChemicalMod.MODID);
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
             DeferredRegister.create(ForgeRegistries.MENU_TYPES, ChemicalMod.MODID);
+    /** P3.7: placement modifier whose count comes from the common config. */
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.placement.PlacementModifierType<?>>
+            PLACEMENT_MODIFIER_TYPES = DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE,
+                    ChemicalMod.MODID);
 
 
     /** Apparatus id -> handheld glassware item (non-placeable). */
@@ -95,6 +99,28 @@ public final class ChemicalRegistries
             CONTINUOUS_PROCESS_BLOCK_ENTITY;
     /** Parameter/diagnostics menu of the continuous process blocks. */
     public static RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.ProcessMenu>> PROCESS_MENU;
+
+    // ------------------------------------------------- P3.7 world resources ----
+    /** Salt (halite) ore block generated in overworld stone. */
+    public static RegistryObject<Block> SALT_ORE_BLOCK;
+    /** Limestone block generated as large overworld veins. */
+    public static RegistryObject<Block> LIMESTONE_BLOCK;
+    /** Sulfur ore block generated deep in the overworld. */
+    public static RegistryObject<Block> SULFUR_ORE_BLOCK;
+    /** Peat lens block generated in the upper soil of wet biomes. */
+    public static RegistryObject<Block> PEAT_BLOCK;
+    /** Raw / refined material items (block items included), in creative order. */
+    public static final java.util.List<RegistryObject<Item>> RESOURCE_ITEMS = new java.util.ArrayList<>();
+    /** Material item handles (null-safe convenience for recipes / tests / docs). */
+    public static RegistryObject<Item> ROCK_SALT_ITEM;
+    public static RegistryObject<Item> SALT_ITEM;
+    public static RegistryObject<Item> SULFUR_ITEM;
+    public static RegistryObject<Item> PEAT_ITEM;
+    public static RegistryObject<Item> STRAW_ITEM;
+    public static RegistryObject<Item> BIOMASS_ITEM;
+    /** {@code chemical:resource_density} placement modifier. */
+    public static RegistryObject<net.minecraft.world.level.levelgen.placement.PlacementModifierType<
+            com.chemical.block.ResourceDensityPlacement>> RESOURCE_DENSITY;
 
     private ChemicalRegistries()
     {
@@ -202,6 +228,95 @@ public final class ChemicalRegistries
         PROTECTIVE_COATING_ITEM = ITEMS.register("protective_coating",
                 () -> new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()));
         com.chemical.item.SubstanceIngredient.registerSerializer();
+    }
+
+    /**
+     * P3.7 survivable world resources: four generator blocks (salt ore,
+     * limestone, sulfur ore, peat), the material items they drop / process into,
+     * and the config-driven {@code chemical:resource_density} placement
+     * modifier. Every block ships a loot table under
+     * {@code data/chemical/loot_tables/blocks/} and a configured/placed feature +
+     * Forge biome modifier under {@code data/chemical/worldgen} /
+     * {@code data/chemical/forge/biome_modifier}.
+     */
+    public static void registerResources()
+    {
+        net.minecraft.world.level.block.Block.Properties saltProps =
+                net.minecraft.world.level.block.Block.Properties.of()
+                        .mapColor(net.minecraft.world.level.material.MapColor.STONE)
+                        .strength(3.0f, 3.0f)
+                        .requiresCorrectToolForDrops()
+                        .sound(net.minecraft.world.level.block.SoundType.STONE);
+        net.minecraft.world.level.block.Block.Properties limestoneProps =
+                net.minecraft.world.level.block.Block.Properties.of()
+                        .mapColor(net.minecraft.world.level.material.MapColor.SAND)
+                        .strength(1.8f, 4.0f)
+                        .requiresCorrectToolForDrops()
+                        .sound(net.minecraft.world.level.block.SoundType.STONE);
+        net.minecraft.world.level.block.Block.Properties sulfurProps =
+                net.minecraft.world.level.block.Block.Properties.of()
+                        .mapColor(net.minecraft.world.level.material.MapColor.STONE)
+                        .strength(2.8f, 3.0f)
+                        .requiresCorrectToolForDrops()
+                        .sound(net.minecraft.world.level.block.SoundType.STONE);
+        net.minecraft.world.level.block.Block.Properties peatProps =
+                net.minecraft.world.level.block.Block.Properties.of()
+                        .mapColor(net.minecraft.world.level.material.MapColor.DIRT)
+                        .strength(0.7f, 0.8f)
+                        .requiresCorrectToolForDrops()
+                        .sound(net.minecraft.world.level.block.SoundType.GRASS);
+
+        SALT_ORE_BLOCK = BLOCKS.register("salt_ore",
+                () -> new Block(saltProps));
+        LIMESTONE_BLOCK = BLOCKS.register("limestone",
+                () -> new Block(limestoneProps));
+        SULFUR_ORE_BLOCK = BLOCKS.register("sulfur_ore",
+                () -> new Block(sulfurProps));
+        PEAT_BLOCK = BLOCKS.register("peat_block",
+                () -> new Block(peatProps));
+
+        RESOURCE_ITEMS.add(ITEMS.register("salt_ore",
+                () -> new com.chemical.item.ResourceBlockItem(SALT_ORE_BLOCK.get(),
+                        new Item.Properties())));
+        RESOURCE_ITEMS.add(ITEMS.register("limestone",
+                () -> new com.chemical.item.ResourceBlockItem(LIMESTONE_BLOCK.get(),
+                        new Item.Properties())));
+        RESOURCE_ITEMS.add(ITEMS.register("sulfur_ore",
+                () -> new com.chemical.item.ResourceBlockItem(SULFUR_ORE_BLOCK.get(),
+                        new Item.Properties())));
+        RESOURCE_ITEMS.add(ITEMS.register("peat_block",
+                () -> new com.chemical.item.ResourceBlockItem(PEAT_BLOCK.get(),
+                        new Item.Properties())));
+
+        ROCK_SALT_ITEM = ITEMS.register("rock_salt",
+                () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
+        SALT_ITEM = ITEMS.register("salt",
+                () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
+        SULFUR_ITEM = ITEMS.register("sulfur",
+                () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
+        PEAT_ITEM = ITEMS.register("peat",
+                () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
+        STRAW_ITEM = ITEMS.register("straw",
+                () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
+        BIOMASS_ITEM = ITEMS.register("biomass",
+                () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
+        RESOURCE_ITEMS.add(ROCK_SALT_ITEM);
+        RESOURCE_ITEMS.add(SALT_ITEM);
+        RESOURCE_ITEMS.add(SULFUR_ITEM);
+        RESOURCE_ITEMS.add(PEAT_ITEM);
+        RESOURCE_ITEMS.add(STRAW_ITEM);
+        RESOURCE_ITEMS.add(BIOMASS_ITEM);
+
+        RESOURCE_DENSITY = PLACEMENT_MODIFIER_TYPES.register("resource_density",
+                () -> new net.minecraft.world.level.levelgen.placement.PlacementModifierType<
+                        com.chemical.block.ResourceDensityPlacement>()
+                {
+                    @Override
+                    public com.mojang.serialization.Codec<com.chemical.block.ResourceDensityPlacement> codec()
+                    {
+                        return com.chemical.block.ResourceDensityPlacement.CODEC.codec();
+                    }
+                });
     }
 
     public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)
