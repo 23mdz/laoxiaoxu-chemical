@@ -52,7 +52,7 @@ public final class TopologyOverlay
 
     private static final int PANEL_X = 6;
     private static final int PANEL_Y = 6;
-    private static final int PANEL_WIDTH = 224;
+    private static final int PANEL_WIDTH = 280;
     private static final int LINE_HEIGHT = 10;
 
     private static final int COLOR_TITLE = 0xFFF5D04E;

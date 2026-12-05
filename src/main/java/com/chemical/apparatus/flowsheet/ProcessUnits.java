@@ -11,6 +11,7 @@ import com.chemical.core.stream.StreamApi.MaterialStream;
 import com.chemical.core.stream.StreamApi.MutableMaterialStream;
 import com.chemical.core.stream.impl.ArrayInventory;
 import com.chemical.core.stream.impl.ArrayMaterialStream;
+import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
@@ -633,6 +634,8 @@ final class ProcessUnits
         private final ArrayMaterialStream vapour = new ArrayMaterialStream();
         private final ArrayMaterialStream liquid = new ArrayMaterialStream();
         private FlashDrumDevice device;
+        /** Last flash was single phase: "vapour"/"liquid", null for two phases. */
+        private String singlePhaseState;
         /**
          * Mass routed by the last evaluation of the current fixed step. A
          * recycle solver evaluates the unit more than once per step; the
@@ -706,6 +709,7 @@ final class ProcessUnits
             MetricSpec spec = targets.spec();
             String target = spec == null ? "" : spec.targetProduct();
             double feedTargetFraction = spec == null ? 0.0 : moleFraction(feed, target);
+            singlePhaseState = null;
             try
             {
                 if (vleFlow > 0.0)
@@ -718,6 +722,12 @@ final class ProcessUnits
                     parameters.put(FlashDrumDevice.PARAMETER_PRESSURE, owner.pressurePa());
                     device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
                             Map.of("feed", vleFeed), outputs, flow.holdup(), parameters));
+                    SinglePhaseFlashException.State state = device.lastSinglePhaseState();
+                    if (state != null)
+                    {
+                        singlePhaseState = state == SinglePhaseFlashException.State.SUPERHEATED_VAPOUR
+                                ? "vapour" : "liquid";
+                    }
                 }
             }
             catch (DeviceException exception)
@@ -793,7 +803,15 @@ final class ProcessUnits
             values.put("feed_total_g", format(feedMassTotal, 2));
             values.put("vapour_total_g", format(vapourMassTotal, 2));
             values.put("liquid_total_g", format(liquidMassTotal, 2));
-            owner.publish("flashed", values, List.of());
+            List<String> flashDiagnostics = new ArrayList<>();
+            if (singlePhaseState != null)
+            {
+                values.put("single_phase", singlePhaseState);
+                flashDiagnostics.add("FLASH_SINGLE_PHASE: feed is entirely "
+                        + ("vapour".equals(singlePhaseState) ? "superheated vapour" : "subcooled liquid")
+                        + "; all material is routed to the " + singlePhaseState + " outlet");
+            }
+            owner.publish("flashed", values, flashDiagnostics);
         }
 
         private static void copyState(MaterialStream source, MutableMaterialStream target, Phase phase)

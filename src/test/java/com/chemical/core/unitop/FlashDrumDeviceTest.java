@@ -48,15 +48,45 @@ class FlashDrumDeviceTest
     }
 
     @Test
-    void subcooledLiquidFeedIsReportedAsSinglePhase()
+    void subcooledLiquidFeedIsRoutedToTheLiquidOutlet() throws Exception
     {
         UnitOpTestFixtures.Rig rig = new UnitOpTestFixtures.Rig();
         rig.input("feed", UnitOpTestFixtures.stream(Phase.LIQUID, 300.0, ATM_PA,
                 flows(WATER, 1.0)));
         rig.output("vapour", "liquid");
 
-        assertDiagnostic(UnitOpDiagnostics.FLASH_SINGLE_PHASE,
-                () -> rig.evaluate(new FlashDrumDevice("flash", vleModel()), 1.0));
+        FlashDrumDevice flash = new FlashDrumDevice("flash", vleModel());
+        rig.evaluate(flash, 1.0);
+
+        ArrayMaterialStream vapour = rig.out("vapour");
+        ArrayMaterialStream liquid = rig.out("liquid");
+        assertEquals(com.chemical.core.thermo.impl.SinglePhaseFlashException.State.SUBCOOLED_LIQUID,
+                flash.lastSinglePhaseState(), "single-phase state is reported, not thrown");
+        assertEquals(1.0, liquid.totalMolarFlow(), 1.0e-9, "all feed leaves as liquid");
+        assertEquals(0.0, vapour.totalMolarFlow(), 1.0e-9, "no fabricated vapour split");
+        assertEquals(Phase.LIQUID, liquid.phase());
+        assertEquals(Phase.GAS, vapour.phase());
+    }
+
+    @Test
+    void superheatedVapourFeedIsRoutedToTheVapourOutlet() throws Exception
+    {
+        UnitOpTestFixtures.Rig rig = new UnitOpTestFixtures.Rig();
+        rig.input("feed", UnitOpTestFixtures.stream(Phase.GAS, 370.0, 50_000.0,
+                flows(WATER, 1.0)));
+        rig.output("vapour", "liquid");
+
+        FlashDrumDevice flash = new FlashDrumDevice("flash", vleModel());
+        rig.evaluate(flash, 1.0);
+
+        ArrayMaterialStream vapour = rig.out("vapour");
+        ArrayMaterialStream liquid = rig.out("liquid");
+        assertEquals(com.chemical.core.thermo.impl.SinglePhaseFlashException.State.SUPERHEATED_VAPOUR,
+                flash.lastSinglePhaseState(), "single-phase state is reported, not thrown");
+        assertEquals(1.0, vapour.totalMolarFlow(), 1.0e-9, "all feed leaves as vapour");
+        assertEquals(0.0, liquid.totalMolarFlow(), 1.0e-9, "no fabricated liquid split");
+        assertEquals(Phase.GAS, vapour.phase());
+        assertEquals(Phase.LIQUID, liquid.phase());
     }
 
     @Test

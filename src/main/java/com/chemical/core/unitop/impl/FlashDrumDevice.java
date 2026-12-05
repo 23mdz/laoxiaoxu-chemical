@@ -36,8 +36,10 @@ import java.util.Set;
  *
  * <p>Failures are explicit diagnostics, never a fabricated split:</p>
  * <ul>
- *   <li>single-phase feed (subcooled liquid / superheated vapour) raises
- *       {@link UnitOpDiagnostics#FLASH_SINGLE_PHASE};</li>
+ *   <li>a single-phase feed (subcooled liquid / superheated vapour) is routed
+ *       entirely to its physical outlet (liquid / vapour) and reported as
+ *       {@link UnitOpDiagnostics#FLASH_SINGLE_PHASE}; it is not a failure, so a
+ *       plant stays converged and the material is conserved;</li>
  *   <li>missing/out-of-range property data or a non-converged VLE solve raises
  *       {@link UnitOpDiagnostics#FLASH_NOT_AVAILABLE};</li>
  *   <li>a model split outside {@code 0 < beta < 1} raises
@@ -57,6 +59,8 @@ public final class FlashDrumDevice extends AbstractFlowDevice
     private static final double SPLIT_TOLERANCE = 1.0e-12;
 
     private final ThermoApi.VleModel vleModel;
+    /** Single-phase state of the last evaluation, or null after a two-phase flash. */
+    private SinglePhaseFlashException.State lastSinglePhaseState;
 
     public FlashDrumDevice(String id, ThermoApi.VleModel vleModel)
     {
@@ -72,9 +76,19 @@ public final class FlashDrumDevice extends AbstractFlowDevice
         return vleModel;
     }
 
+    /**
+     * Single-phase state of the last evaluation ({@link SinglePhaseFlashException.State}),
+     * or {@code null} when the last flash produced a genuine two-phase split.
+     */
+    public SinglePhaseFlashException.State lastSinglePhaseState()
+    {
+        return lastSinglePhaseState;
+    }
+
     @Override
     protected void evaluateDevice(DeviceContext context) throws DeviceException
     {
+        lastSinglePhaseState = null;
         MaterialStream feed = requireInput(context, "feed");
         verifyStream(feed, "flash drum feed");
         double feedFlow = feed.totalMolarFlow();
@@ -108,7 +122,11 @@ public final class FlashDrumDevice extends AbstractFlowDevice
         }
         catch (SinglePhaseFlashException exception)
         {
-            throw failure(UnitOpDiagnostics.FLASH_SINGLE_PHASE, exception.getMessage());
+            // A single-phase feed has no vapour/liquid split; route the whole
+            // material to its physical outlet instead of failing the plant.
+            lastSinglePhaseState = exception.state();
+            routeSinglePhase(context, feed, exception.state(), temperatureK, pressurePa);
+            return;
         }
         catch (ThermoException exception)
         {
@@ -176,6 +194,32 @@ public final class FlashDrumDevice extends AbstractFlowDevice
                             + "(0, 1); the VLE split is inconsistent with the feed", beta));
         }
         return beta;
+    }
+
+    /**
+     * Routes an all-vapour or all-liquid feed to the matching outlet without
+     * inventing a split. The vapour/liquid compositions are the feed itself, so
+     * the material flow (and therefore its mass) is conserved exactly.
+     */
+    private void routeSinglePhase(DeviceContext context,
+                                  MaterialStream feed,
+                                  SinglePhaseFlashException.State state,
+                                  double temperatureK,
+                                  double pressurePa)
+    {
+        LinkedHashMap<SpeciesId, Double> flows = new LinkedHashMap<>();
+        for (SpeciesId species : feed.components())
+        {
+            double flow = feed.molarFlow(species);
+            if (flow > 0.0 && Double.isFinite(flow)) flows.put(species, flow);
+        }
+        MutableMaterialStream vapourOut = output(context, "vapour");
+        MutableMaterialStream liquidOut = output(context, "liquid");
+        boolean vapour = state == SinglePhaseFlashException.State.SUPERHEATED_VAPOUR;
+        if (vapourOut != null)
+            writeStream(vapourOut, vapour ? flows : Map.of(), temperatureK, pressurePa, Phase.GAS);
+        if (liquidOut != null)
+            writeStream(liquidOut, vapour ? Map.of() : flows, temperatureK, pressurePa, Phase.LIQUID);
     }
 
     private void verifyMaterialBalance(Map<SpeciesId, Double> feed,

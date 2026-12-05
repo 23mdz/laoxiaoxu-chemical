@@ -1442,13 +1442,16 @@ public final class ProductionLineSelfTest
         }
         double savedPressure = line.flash.setting(ContinuousProcessBlockEntity.PRESSURE_PA);
         // 101 kPa is far above the bubble point of the reactor liquid at 25 C:
-        // the flash must refuse to invent a split
+        // the flash routes the single-phase liquid to its liquid outlet and
+        // reports FLASH_SINGLE_PHASE instead of failing the plant
         line.flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 101_325.0);
         tickNetwork(TICKS_PER_STEP * 3);
         FlowsheetRun failed = runAt(line);
-        boolean runReports = failed != null && failed.status() == SolveStatus.DEVICE_FAILED
-                && hasCode(failed.diagnostics(), "FLASH_SINGLE_PHASE");
-        check("single-phase flash surfaces FLASH_SINGLE_PHASE in the solve diagnostics", runReports);
+        boolean runReports = failed != null && failed.status() == SolveStatus.CONVERGED
+                && "liquid".equals(line.flash.metrics().get("single_phase"))
+                && line.flash.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.contains("FLASH_SINGLE_PHASE"));
+        check("single-phase flash stays converged and reports FLASH_SINGLE_PHASE", runReports);
         String panel = String.join(" | ", line.flash.diagnostics());
         check("flash device panel shows the failure reason (" + panel + ")",
                 panel.contains("FLASH_SINGLE_PHASE"));

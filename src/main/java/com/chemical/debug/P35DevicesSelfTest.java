@@ -116,6 +116,7 @@ public final class P35DevicesSelfTest
             extractorLine();
             crystallizerLine();
             dryerLine();
+            flashSinglePhaseLine();
             multiInletLine();
             extractorTargetIsolation();
             parameterLabels();
@@ -1473,6 +1474,179 @@ public final class P35DevicesSelfTest
     }
 
     /** GUI parameter labels of the new P3.5 parameters carry their values. */
+    // ------------------------------------------------ flash single phase ----
+
+    private static final int FLASH_Z = 10;
+
+    private static BlockPos flashFeedTank() { return at(2, 0, FLASH_Z); }
+    private static BlockPos flashPump() { return at(3, 0, FLASH_Z); }
+    private static BlockPos flashDrum() { return at(4, 0, FLASH_Z); }
+    private static BlockPos flashVapourTank() { return at(4, 1, FLASH_Z); }
+    private static BlockPos flashLiquidTank() { return at(5, 0, FLASH_Z); }
+
+    /**
+     * P3.9-14: a single-phase flash is a physical state, not a plant failure.
+     * The whole feed leaves through the matching outlet (vapour for superheated
+     * vapour, liquid for subcooled liquid), the adapter publishes
+     * FLASH_SINGLE_PHASE, the run stays CONVERGED and the material balance is
+     * closed. Two-phase operation must keep working afterwards, and only a real
+     * invalid parameter may fail the device.
+     */
+    private static void flashSinglePhaseLine()
+    {
+        ChemicalMod.LOGGER.info("--- flash drum single-phase line ---");
+        place("process_tank", flashFeedTank(), Direction.EAST);
+        placePump(flashPump(), Direction.WEST);
+        place("flash_drum", flashDrum(), Direction.EAST);
+        place("process_tank", flashVapourTank(), Direction.EAST);
+        place("process_tank", flashLiquidTank(), Direction.EAST);
+        ContinuousProcessBlockEntity feed = processAt(flashFeedTank());
+        ContinuousProcessBlockEntity flash = processAt(flashDrum());
+        ContinuousProcessBlockEntity vapour = processAt(flashVapourTank());
+        ContinuousProcessBlockEntity liquid = processAt(flashLiquidTank());
+        PumpBlockEntity pump = pumpAt(flashPump());
+        if (feed == null || flash == null || vapour == null || liquid == null || pump == null)
+        {
+            check("flash single-phase line built", false);
+            return;
+        }
+        charge(feed, 25.0, "ethanol", 2.0, "ethyl_acetate", 1.0);
+        vapour.getContainer().clear();
+        liquid.getContainer().clear();
+        pump.getTank().clear();
+        pump.setSpeedRpm(2);
+        flash.setTargetTemperatureC(20.0);
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 5_700.0);
+        FlowsheetRun run = compileLine(flashFeedTank(), flashDrum());
+        checkCompiled("flash single-phase line", run, 5, 5);
+        check("flash single-phase line accepts commit mode", enableCommit(flashDrum()));
+        double startMass = flashRigMass();
+        tickNetwork(TICKS_PER_STEP);
+        run = runAt(flashDrum());
+        flash = processAt(flashDrum());
+        double endMass = flashRigMass();
+        if (run == null || flash == null)
+        {
+            check("flash all-vapour run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("flash all vapour", run);
+        check("all-vapour flash keeps the network CONVERGED (" + run.status() + ")",
+                run.status() == SolveStatus.CONVERGED);
+        check("all-vapour flash reports single_phase=vapour ("
+                        + flash.metrics().get("single_phase") + ")",
+                "vapour".equals(flash.metrics().get("single_phase")));
+        check("all-vapour flash publishes FLASH_SINGLE_PHASE",
+                flash.diagnostics().stream().anyMatch(line -> line.contains("FLASH_SINGLE_PHASE")));
+        check("all-vapour flash routes the whole feed to the vapour outlet ("
+                        + fmt(vapour.getContainer().getTotalMass(), 3) + " g, liquid "
+                        + fmt(liquid.getContainer().getTotalMass(), 3) + " g)",
+                vapour.getContainer().getTotalMass() > 0.1
+                        && liquid.getContainer().getTotalMass() < 1.0e-6);
+        check("all-vapour flash conserves world mass (drift "
+                        + fmt(endMass - startMass, 4) + " g)",
+                Math.abs(endMass - startMass) < 1.0e-6);
+
+        // all-liquid: water at 25 C / 1 atm is subcooled liquid
+        charge(feed, 25.0, "water", 1_000.0);
+        vapour.getContainer().clear();
+        liquid.getContainer().clear();
+        flash.setTargetTemperatureC(25.0);
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 101_325.0);
+        tickNetwork(TICKS_PER_STEP * 6);
+        run = runAt(flashDrum());
+        flash = processAt(flashDrum());
+        if (run == null || flash == null)
+        {
+            check("flash all-liquid run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("flash all liquid", run);
+        check("all-liquid flash keeps the network CONVERGED (" + run.status() + ")",
+                run.status() == SolveStatus.CONVERGED);
+        check("all-liquid flash reports single_phase=liquid ("
+                        + flash.metrics().get("single_phase") + ")",
+                "liquid".equals(flash.metrics().get("single_phase")));
+        check("all-liquid flash routes the whole feed to the liquid outlet ("
+                        + fmt(liquid.getContainer().getTotalMass(), 2) + " g)",
+                liquid.getContainer().getTotalMass() > 10.0
+                        && vapour.getContainer().getTotalMass() < 1.0);
+        check("all-liquid flash publishes FLASH_SINGLE_PHASE",
+                flash.diagnostics().stream().anyMatch(line -> line.contains("FLASH_SINGLE_PHASE")));
+
+        // two-phase: the genuine P3.4-line flash state (20 C / 5.7 kPa) must
+        // still split into vapour and liquid
+        charge(feed, 80.0, "ethanol", 44.093, "acetic_acid", 1_585.018,
+                "ethyl_acetate", 1_036.338, "water", 211.949, "sulfuric_acid", 135.595);
+        vapour.getContainer().clear();
+        liquid.getContainer().clear();
+        flash.setTargetTemperatureC(20.0);
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 5_700.0);
+        tickNetwork(TICKS_PER_STEP);
+        run = runAt(flashDrum());
+        flash = processAt(flashDrum());
+        if (run == null || flash == null)
+        {
+            check("flash two-phase run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("flash two phase", run);
+        check("two-phase flash keeps the network CONVERGED (" + run.status() + ")",
+                run.status() == SolveStatus.CONVERGED);
+        check("two-phase flash does not report a single phase (single_phase="
+                        + flash.metrics().get("single_phase") + ")",
+                flash.metrics().get("single_phase") == null);
+        check("two-phase flash reports a 0..1 vapour fraction ("
+                        + flash.metrics().get("vapour_fraction") + ")",
+                metric(flash, "vapour_fraction") > 0.0 && metric(flash, "vapour_fraction") < 1.0);
+        check("two-phase flash does not publish FLASH_SINGLE_PHASE",
+                flash.diagnostics().stream().noneMatch(line -> line.contains("FLASH_SINGLE_PHASE")));
+
+        // recovery: back to the all-vapour state on the same running device
+        charge(feed, 25.0, "ethanol", 2.0, "ethyl_acetate", 1.0);
+        flash.setTargetTemperatureC(20.0);
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 5_700.0);
+        tickNetwork(TICKS_PER_STEP);
+        run = runAt(flashDrum());
+        flash = processAt(flashDrum());
+        check("flash recovers to single_phase=vapour after two phases ("
+                        + (flash == null ? "no device" : flash.metrics().get("single_phase")) + ")",
+                flash != null && "vapour".equals(flash.metrics().get("single_phase"))
+                        && run != null && run.status() == SolveStatus.CONVERGED);
+
+        // only a genuinely invalid parameter may fail the device
+        charge(feed, 25.0, "water", 100.0);
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 0.0);
+        tickNetwork(TICKS_PER_STEP);
+        run = runAt(flashDrum());
+        flash = processAt(flashDrum());
+        if (run != null) logRun("flash invalid parameter", run);
+        check("flash with an invalid pressure fails explicitly ("
+                        + (run == null ? "no run" : run.status()) + ")",
+                run != null && run.status() == SolveStatus.DEVICE_FAILED);
+        check("flash invalid pressure reports INVALID_PARAMETER",
+                run != null && hasCode(run.diagnostics(), "INVALID_PARAMETER"));
+        flash.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 101_325.0);
+        charge(feed, 25.0, "water", 1_000.0);
+        flash.setTargetTemperatureC(25.0);
+        tickNetwork(TICKS_PER_STEP * 2);
+        run = runAt(flashDrum());
+        check("flash recovers after the invalid parameter is corrected ("
+                        + (run == null ? "no run" : run.status()) + ")",
+                run != null && run.status() == SolveStatus.CONVERGED);
+    }
+
+    private static double flashRigMass()
+    {
+        double mass = 0.0;
+        for (BlockPos pos : List.of(flashFeedTank(), flashDrum(), flashVapourTank(), flashLiquidTank()))
+        {
+            ContinuousProcessBlockEntity be = processAt(pos);
+            if (be != null) mass += be.getContainer().getTotalMass();
+        }
+        return mass + pumpMass(flashPump());
+    }
+
     // ------------------------------------ multi-inlet (pump pass-through) ----
 
     /**

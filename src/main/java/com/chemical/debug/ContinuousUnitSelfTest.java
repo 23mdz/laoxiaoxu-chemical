@@ -606,13 +606,18 @@ public final class ContinuousUnitSelfTest
                         liquid.getContainer().getTotalMass()) + " g captured)",
                 Math.abs(routedLiquid - liquid.getContainer().getTotalMass()) < 1.0);
 
-        // single-phase feed must be an explicit diagnostic, not a fabricated split
+        // single-phase feed is routed to the matching outlet and reported, not
+        // turned into a fabricated split or a plant failure
         drum.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 200_000.0);
         chargeEthanolWater(feed, 1.0, 70.0);
         tickNetwork(TICKS_PER_STEP * 3);
-        FlowsheetRun failed = runAt(flashBase());
-        boolean reported = failed != null && hasCode(failed.diagnostics(), "FLASH_SINGLE_PHASE");
-        check("single-phase flash reports FLASH_SINGLE_PHASE instead of splitting", reported);
+        FlowsheetRun singlePhase = runAt(flashBase());
+        boolean reported = singlePhase != null
+                && singlePhase.status() == SolveStatus.CONVERGED
+                && "liquid".equals(drum.metrics().get("single_phase"))
+                && drum.diagnostics().stream()
+                .anyMatch(line -> line.contains("FLASH_SINGLE_PHASE"));
+        check("single-phase flash routes the feed and reports FLASH_SINGLE_PHASE", reported);
         drum.setSetting(ContinuousProcessBlockEntity.PRESSURE_PA, 45_000.0);
         tickNetwork(TICKS_PER_STEP * 3);
         FlowsheetRun recovered = runAt(flashBase());
