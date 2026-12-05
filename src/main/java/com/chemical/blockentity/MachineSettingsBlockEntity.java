@@ -1,6 +1,7 @@
 package com.chemical.blockentity;
 
 import com.chemical.block.MagneticStirrerBlock;
+import com.chemical.core.save.SaveCategory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -282,6 +283,8 @@ public class MachineSettingsBlockEntity extends BlockEntity
     public void load(CompoundTag tag)
     {
         super.load(tag);
+        if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
+            BlockEntitySave.migrate(SaveCategory.MACHINE_SETTINGS, tag);
         if (tag.contains("targetTemperature"))
             targetTemperature = Math.max(MIN_TEMPERATURE, Math.min(MAX_TEMPERATURE,
                     tag.getDouble("targetTemperature")));
@@ -301,12 +304,14 @@ public class MachineSettingsBlockEntity extends BlockEntity
         tag.putInt("rpm", rpm);
         tag.putInt("powerWatts", powerWatts);
         tag.putByte("controlMode", controlMode.id());
+        BlockEntitySave.stamp(SaveCategory.MACHINE_SETTINGS, tag);
     }
 
     @Override
     public CompoundTag getUpdateTag()
     {
         CompoundTag tag = super.getUpdateTag();
+        BlockEntitySave.markUpdateTag(tag);
         tag.putDouble("targetTemperature", targetTemperature);
         tag.putInt("rpm", rpm);
         tag.putInt("powerWatts", powerWatts);

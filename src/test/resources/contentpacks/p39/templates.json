@@ -1,0 +1,90 @@
+{
+  "templates": [
+    {
+      "id": "p39_amide_condensation",
+      "name": "Secondary amine amide condensation",
+      "description": "R2N-H + R'C(=O)OH -> R2N-C(=O)R' + H2O",
+      "substrates": [
+        {
+          "key": "amine",
+          "pattern": "p39_secondary_amine",
+          "reactant": 0
+        },
+        {
+          "key": "acid",
+          "pattern": "p39_carboxylic_acid",
+          "reactant": 1
+        }
+      ],
+      "map": [
+        {
+          "from": "n",
+          "to": "p_n"
+        },
+        {
+          "from": "c",
+          "to": "p_c"
+        },
+        {
+          "from": "o1",
+          "to": "p_o"
+        }
+      ],
+      "new_atoms": [],
+      "bonds": [
+        {
+          "op": "add",
+          "first": "p_n",
+          "second": "p_c",
+          "order": 1
+        }
+      ],
+      "atoms": [
+        {
+          "op": "implicit_h",
+          "atom": "p_n",
+          "delta": -1
+        }
+      ],
+      "byproducts": [
+        {
+          "id": "water",
+          "substance_id": "water",
+          "graph": {
+            "atoms": [
+              {
+                "element": "O"
+              },
+              {
+                "element": "H"
+              },
+              {
+                "element": "H"
+              }
+            ],
+            "bonds": [
+              {
+                "first": 0,
+                "second": 1,
+                "order": 1
+              },
+              {
+                "first": 0,
+                "second": 2,
+                "order": 1
+              }
+            ]
+          }
+        }
+      ],
+      "conditions": {
+        "temperature_k": [
+          380,
+          460
+        ],
+        "catalyst": "sulfuric_acid",
+        "note": "amide condensation, water removed"
+      }
+    }
+  ]
+}

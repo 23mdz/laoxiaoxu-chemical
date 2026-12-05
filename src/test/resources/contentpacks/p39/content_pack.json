@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "disabled": [],
+  "removed": [],
+  "content": {
+    "substances": [
+      "substances.json"
+    ],
+    "functional_groups": [
+      "patterns.json"
+    ],
+    "reaction_templates": [
+      "templates.json"
+    ],
+    "reactions": [
+      "reactions.json"
+    ],
+    "routes": [
+      "routes.json"
+    ]
+  }
+}

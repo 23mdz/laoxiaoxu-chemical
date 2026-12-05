@@ -8,6 +8,7 @@ import com.chemical.apparatus.network.NetworkPort;
 import com.chemical.apparatus.network.NetworkPorts;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.apparatus.network.NodeKind;
+import com.chemical.core.save.SaveCategory;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -322,6 +323,7 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
     public CompoundTag getUpdateTag()
     {
         CompoundTag tag = super.getUpdateTag();
+        BlockEntitySave.markUpdateTag(tag);
         tag.put("tank", tank.serializeNBT());
         tag.putInt("speed_rpm", speedRpm);
         tag.putByte("control_mode", controlMode.id());
@@ -400,6 +402,8 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
     public void load(CompoundTag tag)
     {
         super.load(tag);
+        if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
+            BlockEntitySave.migrate(SaveCategory.PUMP, tag);
         if (tag.contains("tank"))
         {
             tank.deserializeNBT(tag.getCompound("tank"));
@@ -424,5 +428,6 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         tag.put("tank", tank.serializeNBT());
         tag.putInt("speed_rpm", speedRpm);
         tag.putByte("control_mode", controlMode.id());
+        BlockEntitySave.stamp(SaveCategory.PUMP, tag);
     }
 }

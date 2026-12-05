@@ -13,6 +13,7 @@ import com.chemical.block.PumpBlock;
 import com.chemical.block.VesselBlock;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
+import com.chemical.core.save.SaveCategory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -588,6 +589,8 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public void load(CompoundTag tag)
     {
         super.load(tag);
+        if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
+            BlockEntitySave.migrate(SaveCategory.CONTINUOUS_PROCESS, tag);
         if (tag.contains(TAG_CONTAINER)) container.deserializeNBT(tag.getCompound(TAG_CONTAINER));
         if (tag.contains(TAG_SETTINGS))
         {
@@ -635,12 +638,14 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             settingTag.putDouble(entry.getKey(), entry.getValue());
         tag.put(TAG_SETTINGS, settingTag);
         tag.putString("status", status);
+        BlockEntitySave.stamp(SaveCategory.CONTINUOUS_PROCESS, tag);
     }
 
     @Override
     public CompoundTag getUpdateTag()
     {
         CompoundTag tag = super.getUpdateTag();
+        BlockEntitySave.markUpdateTag(tag);
         tag.putInt("kind", kind.ordinal());
         tag.putString("status", status);
         CompoundTag settingTag = new CompoundTag();

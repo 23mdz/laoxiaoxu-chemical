@@ -1,0 +1,60 @@
+{
+  "patterns": [
+    {
+      "id": "p39_secondary_amine",
+      "name": "Secondary amine (R2N-H)",
+      "description": "nitrogen with one hydrogen and two carbon neighbours",
+      "atoms": [
+        {
+          "label": "n",
+          "element": "N",
+          "charge": 0,
+          "implicit_h": {
+            "min": 1,
+            "max": 2
+          },
+          "degree": 2
+        }
+      ],
+      "bonds": []
+    },
+    {
+      "id": "p39_carboxylic_acid",
+      "name": "Carboxylic acid (C(=O)OH)",
+      "description": "carbonyl carbon bonded to a hydroxyl oxygen carrying one hydrogen",
+      "atoms": [
+        {
+          "label": "c",
+          "element": "C",
+          "charge": 0,
+          "degree": 3
+        },
+        {
+          "label": "o1",
+          "element": "O",
+          "charge": 0,
+          "degree": 1
+        },
+        {
+          "label": "o2",
+          "element": "O",
+          "charge": 0,
+          "implicit_h": 1,
+          "degree": 1
+        }
+      ],
+      "bonds": [
+        {
+          "first": "c",
+          "second": "o1",
+          "order": 2
+        },
+        {
+          "first": "c",
+          "second": "o2",
+          "order": 1
+        }
+      ]
+    }
+  ]
+}

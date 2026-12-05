@@ -1,0 +1,165 @@
+{
+  "reactions": [
+    {
+      "id": "p39_nitroethane_hydrogenation",
+      "name_en": "Nitroethane reduction (two channels)",
+      "name_zh": "Nitroethane reduction (two channels)",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 200,
+      "requires_heat": true,
+      "priority": 1,
+      "channels": [
+        {
+          "id": "catalytic",
+          "name_en": "Catalytic hydrogenation",
+          "name_zh": "Catalytic hydrogenation",
+          "inputs": [
+            {
+              "id": "p39_nitroethane",
+              "grams": 75.07,
+              "min_purity": 0.9
+            },
+            {
+              "id": "hydrogen",
+              "grams": 6.048
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethylamine",
+              "grams": 45.08
+            },
+            {
+              "id": "water",
+              "grams": 36.04
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "nickel",
+              "grams": 2.0,
+              "min_purity": 0.9,
+              "deactivation_rate_per_s": 1e-07,
+              "deactivation_energy_kj_per_mol": 60.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.002,
+            "activation_energy_kj_per_mol": 55,
+            "orders": {
+              "p39_nitroethane": 1,
+              "hydrogen": 3
+            }
+          },
+          "enthalpy_kj_per_mol": -420.0,
+          "conditions": {
+            "temperature_c": [
+              60,
+              120
+            ],
+            "min_catalyst_activity": 0.2
+          }
+        },
+        {
+          "id": "iron_acid",
+          "name_en": "Iron/acid reduction",
+          "name_zh": "Iron/acid reduction",
+          "inputs": [
+            {
+              "id": "p39_nitroethane",
+              "grams": 75.07,
+              "min_purity": 0.9
+            },
+            {
+              "id": "hydrogen",
+              "grams": 6.048
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethylamine",
+              "grams": 45.08
+            },
+            {
+              "id": "water",
+              "grams": 36.04
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "iron",
+              "grams": 4.0,
+              "min_purity": 0.9,
+              "deactivation_rate_per_s": 2e-07,
+              "deactivation_energy_kj_per_mol": 70.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.0012,
+            "activation_energy_kj_per_mol": 70,
+            "orders": {
+              "p39_nitroethane": 1,
+              "hydrogen": 3
+            }
+          },
+          "enthalpy_kj_per_mol": -410.0,
+          "conditions": {
+            "temperature_c": [
+              80,
+              150
+            ],
+            "min_catalyst_activity": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "p39_ethylamine_ethylation",
+      "name_en": "Ethylamine ethylation",
+      "name_zh": "Ethylamine ethylation",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 40,
+      "max_temperature": 180,
+      "requires_heat": true,
+      "priority": 0,
+      "inputs": [
+        {
+          "id": "ethylamine",
+          "grams": 45.08,
+          "min_purity": 0.9
+        },
+        {
+          "id": "ethene",
+          "grams": 28.05
+        }
+      ],
+      "outputs": [
+        {
+          "id": "p39_diethylamine",
+          "grams": 73.14
+        }
+      ],
+      "kinetics": {
+        "solver": "ode",
+        "rate_constant_per_s": 0.0008,
+        "activation_energy_kj_per_mol": 70,
+        "orders": {
+          "ethylamine": 1,
+          "ethene": 1
+        }
+      },
+      "enthalpy_kj_per_mol": -95.0
+    }
+  ]
+}

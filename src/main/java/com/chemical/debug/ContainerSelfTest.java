@@ -158,6 +158,7 @@ public final class ContainerSelfTest
             PolymerProductSelfTest.run(server.overworld());
             SurvivalEconomySelfTest.run(server.overworld());
             ControllerSelfTest.run(server.overworld());
+            SaveMigrationSelfTest.run(server.overworld());
             server.halt(false);
         }
     }

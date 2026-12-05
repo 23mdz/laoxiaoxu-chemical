@@ -1,0 +1,17 @@
+{
+  "routes": [
+    {
+      "id": "p39_diethylamine_route",
+      "target": "p39_diethylamine",
+      "raw_materials": [
+        "p39_nitroethane",
+        "hydrogen",
+        "ethene"
+      ],
+      "steps": [
+        "p39_nitroethane_hydrogenation",
+        "p39_ethylamine_ethylation"
+      ]
+    }
+  ]
+}

@@ -1,43 +1,145 @@
 package com.chemical.content;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Manifest of a content pack: {@code data/chemical/content_pack.json} (mods /
- * data packs) or {@code config/chemical/content_pack.json}.
+ * Manifest of a content pack: {@code content_pack.json} (a data pack / mod
+ * resource / standalone pack directory) or {@code config/chemical/content_pack.json}.
  *
+ * <p>Schema 1 (the original format) only deletes content:</p>
  * <pre>
  * {"schema_version": 1, "disabled": ["water"], "removed": ["some_reaction"]}
  * </pre>
  *
- * Both lists delete built-in entries; {@code override} is file-based (a later
- * same-id JSON replaces an earlier one). Manifests from several packs are
- * merged; a manifest with a newer {@code schema_version} is rejected so a
- * future format cannot silently corrupt the registry.
+ * <p>Schema 2 adds a {@code content} section that declares standalone content
+ * files, each path relative to the manifest's own directory:</p>
+ * <pre>
+ * {
+ *   "schema_version": 2,
+ *   "disabled": [],
+ *   "removed": [],
+ *   "content": {
+ *     "substances":         ["substances.json"],
+ *     "functional_groups":  ["patterns.json"],
+ *     "reaction_templates": ["templates.json"],
+ *     "reactions":          ["reactions.json"],
+ *     "routes":             ["routes.json"]
+ *   }
+ * }
+ * </pre>
+ *
+ * <p>{@code disabled}/{@code removed}/{@code content} are merged across packs
+ * (ids and paths are unioned in order). A manifest with a {@code schema_version}
+ * newer than {@link #CURRENT_SCHEMA} is parsed but {@link #isSupported()}
+ * returns false; the loader rejects it instead of misreading a future format.
+ * A schema 1 manifest must not carry a {@code content} section (rejected by
+ * {@link #parse(JsonObject)}) so old files keep their exact meaning.</p>
+ *
+ * <p>Content paths are validated lexically here: relative, not absolute, no
+ * {@code ..} segment and no control characters. Filesystem-level containment
+ * (symlink escape, existence, size) is enforced by {@link ContentPack}.</p>
  */
-public record ContentPackManifest(int schemaVersion, List<String> disabled, List<String> removed)
+public record ContentPackManifest(int schemaVersion,
+                                  List<String> disabled,
+                                  List<String> removed,
+                                  Map<String, List<String>> content)
 {
     /** Current manifest format version. */
-    public static final int CURRENT_SCHEMA = 1;
+    public static final int CURRENT_SCHEMA = 2;
+
+    /** Content section key for substance entries (same format as {@code builtin.json}). */
+    public static final String SUBSTANCES = "substances";
+    /** Content section key for functional-group patterns ({@code {"patterns":[...]}}). */
+    public static final String FUNCTIONAL_GROUPS = "functional_groups";
+    /** Content section key for reaction templates. */
+    public static final String REACTION_TEMPLATES = "reaction_templates";
+    /** Content section key for reactions ({@code {"reactions":[...]}}). */
+    public static final String REACTIONS = "reactions";
+    /** Content section key for route declarations. */
+    public static final String ROUTES = "routes";
+
+    /** Every content kind a schema 2 manifest may declare, in canonical order. */
+    public static final List<String> CONTENT_KINDS =
+            List.of(SUBSTANCES, FUNCTIONAL_GROUPS, REACTION_TEMPLATES, REACTIONS, ROUTES);
+
+    public ContentPackManifest
+    {
+        disabled = disabled == null ? List.of() : List.copyOf(disabled);
+        removed = removed == null ? List.of() : List.copyOf(removed);
+        Map<String, List<String>> copy = new LinkedHashMap<>();
+        if (content != null)
+        {
+            for (Map.Entry<String, List<String>> entry : content.entrySet())
+            {
+                if (entry.getKey() == null || entry.getKey().isBlank())
+                    throw new IllegalArgumentException("content kind must not be blank");
+                copy.put(entry.getKey(), entry.getValue() == null ? List.of() : List.copyOf(entry.getValue()));
+            }
+        }
+        content = Collections.unmodifiableMap(copy);
+    }
+
+    /** Schema 1 compatible constructor (no content section). */
+    public ContentPackManifest(int schemaVersion, List<String> disabled, List<String> removed)
+    {
+        this(schemaVersion, disabled, removed, Map.of());
+    }
 
     public static ContentPackManifest empty()
     {
-        return new ContentPackManifest(CURRENT_SCHEMA, List.of(), List.of());
+        return new ContentPackManifest(CURRENT_SCHEMA, List.of(), List.of(), Map.of());
     }
 
+    /**
+     * Parses one manifest object.
+     *
+     * @throws IllegalArgumentException on a malformed manifest (bad version,
+     *         content section on schema 1, unknown content kind, bad path)
+     */
     public static ContentPackManifest parse(JsonObject o)
     {
-        int version = o.has("schema_version") ? o.get("schema_version").getAsInt() : CURRENT_SCHEMA;
-        return new ContentPackManifest(version, list(o, "disabled"), list(o, "removed"));
+        if (o == null) throw new IllegalArgumentException("manifest must be a JSON object");
+        int version = CURRENT_SCHEMA;
+        if (o.has("schema_version") && !o.get("schema_version").isJsonNull())
+        {
+            try
+            {
+                version = o.get("schema_version").getAsInt();
+            }
+            catch (RuntimeException e)
+            {
+                throw new IllegalArgumentException("schema_version must be an integer: " + e.getMessage());
+            }
+        }
+        if (version < 1)
+            throw new IllegalArgumentException("schema_version must be >= 1, got " + version);
+        Map<String, List<String>> content = Map.of();
+        if (o.has("content") && !o.get("content").isJsonNull())
+        {
+            if (version < 2)
+                throw new IllegalArgumentException("a content section requires schema_version >= 2, got " + version);
+            content = parseContent(o.get("content"));
+        }
+        return new ContentPackManifest(version, list(o, "disabled"), list(o, "removed"), content);
     }
 
-    /** Merges two manifests (ids are unioned, order preserved). */
+    /**
+     * Merges two manifests: ids and content paths are unioned in order (no v2
+     * content is lost when a v1 manifest is merged in), and the result keeps the
+     * lower schema version (preserving the pre-v2 merge semantics).
+     */
     public static ContentPackManifest merge(ContentPackManifest a, ContentPackManifest b)
     {
         if (a == null) return b == null ? empty() : b;
@@ -46,13 +148,106 @@ public record ContentPackManifest(int schemaVersion, List<String> disabled, List
         disabled.addAll(b.disabled);
         Set<String> removed = new LinkedHashSet<>(a.removed);
         removed.addAll(b.removed);
+
+        Map<String, List<String>> content = new LinkedHashMap<>();
+        for (String kind : CONTENT_KINDS)
+        {
+            Set<String> paths = new LinkedHashSet<>(a.contentPaths(kind));
+            paths.addAll(b.contentPaths(kind));
+            if (!paths.isEmpty()) content.put(kind, List.copyOf(paths));
+        }
         return new ContentPackManifest(Math.min(a.schemaVersion, b.schemaVersion),
-                List.copyOf(disabled), List.copyOf(removed));
+                List.copyOf(disabled), List.copyOf(removed), content);
     }
 
     public boolean isSupported()
     {
         return schemaVersion <= CURRENT_SCHEMA;
+    }
+
+    /** True when a schema 2 manifest declares at least one content file. */
+    public boolean hasContent()
+    {
+        return !content.isEmpty();
+    }
+
+    /** Declared relative paths of one content kind, in declaration order. */
+    public List<String> contentPaths(String kind)
+    {
+        if (kind == null) return List.of();
+        return content.getOrDefault(kind, List.of());
+    }
+
+    private static Map<String, List<String>> parseContent(JsonElement element)
+    {
+        if (!element.isJsonObject())
+            throw new IllegalArgumentException("content must be a JSON object");
+        Map<String, List<String>> content = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet())
+        {
+            String kind = entry.getKey();
+            if (!CONTENT_KINDS.contains(kind))
+                throw new IllegalArgumentException("unknown content kind '" + kind
+                        + "' (expected one of " + CONTENT_KINDS + ")");
+            content.put(kind, parsePaths(entry.getValue(), "content." + kind));
+        }
+        return content;
+    }
+
+    private static List<String> parsePaths(JsonElement element, String where)
+    {
+        if (element == null || !element.isJsonArray())
+            throw new IllegalArgumentException(where + " must be an array of file paths");
+        JsonArray array = element.getAsJsonArray();
+        Set<String> unique = new LinkedHashSet<>();
+        for (int i = 0; i < array.size(); i++)
+        {
+            JsonElement item = array.get(i);
+            if (item == null || !item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString())
+                throw new IllegalArgumentException(where + "[" + i + "] must be a string");
+            unique.add(validateRelativePath(item.getAsString(), where + "[" + i + "]"));
+        }
+        return List.copyOf(unique);
+    }
+
+    /**
+     * Lexically validates one relative content path.
+     *
+     * @return the trimmed path as written in the manifest
+     */
+    static String validateRelativePath(String raw, String where)
+    {
+        if (raw == null) throw new IllegalArgumentException(where + " must be a string");
+        String text = raw.trim();
+        if (text.isEmpty()) throw new IllegalArgumentException(where + " must not be blank");
+        for (int i = 0; i < text.length(); i++)
+            if (text.charAt(i) < 0x20)
+                throw new IllegalArgumentException(where + " contains a control character");
+        Path path;
+        try
+        {
+            path = Path.of(text);
+        }
+        catch (InvalidPathException e)
+        {
+            throw new IllegalArgumentException(where + " is not a valid path: " + e.getMessage());
+        }
+        if (path.isAbsolute() || path.getRoot() != null)
+            throw new IllegalArgumentException(where + " must be a relative path: " + text);
+        // Windows drive-relative paths ("C:foo") have no root but are not pack-relative.
+        if (text.matches("^[A-Za-z]:.*"))
+            throw new IllegalArgumentException(where + " must not use a drive letter: " + text);
+        List<String> segments = new ArrayList<>();
+        for (Path part : path) segments.add(part.toString());
+        if (segments.isEmpty())
+            throw new IllegalArgumentException(where + " must not be blank");
+        for (String segment : segments)
+            if ("..".equals(segment))
+                throw new IllegalArgumentException(where + " must not contain a '..' segment: " + text);
+        Path normalized = path.normalize();
+        if (normalized.getNameCount() == 0 || normalized.startsWith(".."))
+            throw new IllegalArgumentException(where + " escapes the pack directory: " + text);
+        return text;
     }
 
     private static List<String> list(JsonObject o, String key)

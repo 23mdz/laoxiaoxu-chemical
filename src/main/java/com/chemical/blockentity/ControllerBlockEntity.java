@@ -1,5 +1,6 @@
 package com.chemical.blockentity;
 
+import com.chemical.core.save.SaveCategory;
 import com.chemical.core.telemetry.PidController;
 import com.chemical.core.telemetry.TrendRecorder;
 import com.chemical.telemetry.TrendSource;
@@ -656,6 +657,8 @@ public class ControllerBlockEntity extends BlockEntity implements TrendSource
     public void load(CompoundTag tag)
     {
         super.load(tag);
+        if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
+            BlockEntitySave.migrate(SaveCategory.CONTROLLER, tag);
         if (tag.contains("setpointC")) setpointC = clamp(tag.getDouble("setpointC"),
                 MIN_SETPOINT_C, MAX_SETPOINT_C);
         if (tag.contains("kp")) kp = clamp(tag.getDouble("kp"), 0.0, MAX_GAIN);
@@ -707,12 +710,14 @@ public class ControllerBlockEntity extends BlockEntity implements TrendSource
         tag.putByte("pvSource", pvSource.id());
         tag.putDouble("integralTerm", pid.integralTerm());
         tag.putLong("controlSteps", controlSteps);
+        BlockEntitySave.stamp(SaveCategory.CONTROLLER, tag);
     }
 
     @Override
     public CompoundTag getUpdateTag()
     {
         CompoundTag tag = super.getUpdateTag();
+        BlockEntitySave.markUpdateTag(tag);
         tag.putDouble("setpointC", setpointC);
         tag.putDouble("kp", kp);
         tag.putDouble("ki", ki);

@@ -13,6 +13,7 @@ import com.chemical.apparatus.network.NetworkPort;
 import com.chemical.apparatus.network.NetworkPorts;
 import com.chemical.apparatus.network.NodeKind;
 import com.chemical.apparatus.network.NetworkScheduler;
+import com.chemical.core.save.SaveCategory;
 import net.minecraft.core.Direction;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -1351,6 +1352,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public void load(CompoundTag tag)
     {
         super.load(tag);
+        // P3.9: pre-versioning saves are migrated on a copy and only committed
+        // when the whole chain succeeds, so a bad tag can never lose contents
+        if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
+            BlockEntitySave.migrate(SaveCategory.VESSEL, tag);
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
@@ -1481,12 +1486,14 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);
+        BlockEntitySave.stamp(SaveCategory.VESSEL, tag);
     }
 
     @Override
     public CompoundTag getUpdateTag()
     {
         CompoundTag tag = super.getUpdateTag();
+        BlockEntitySave.markUpdateTag(tag);
         tag.put("container", container.serializeNBT());
         tag.putString("apparatus", resolveApparatusId());
         tag.putBoolean("lampLit", lampLit);
