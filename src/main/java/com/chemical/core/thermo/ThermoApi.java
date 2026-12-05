@@ -116,4 +116,98 @@ public final class ThermoApi
         /** Isothermal flash; returns the split composition at given T and P. */
         VleResult flash(Map<SpeciesId, Double> feedMoleFractions, double temperatureK, double pressurePa);
     }
+
+    /**
+     * Liquid-liquid equilibrium boundary. Implementations are explicit about
+     * whether they are a simplified distribution-coefficient model or a full
+     * activity-based LLE; callers must not treat a simplified model as rigorous.
+     */
+    public interface LleModel
+    {
+        /** Distribution coefficient K = c_extract / c_raffinate for one solute. */
+        java.util.OptionalDouble distributionCoefficient(SpeciesId solute, double temperatureK);
+
+        /** One equilibrium stage; components not handled by the model must fail explicitly. */
+        LleSplit split(Map<SpeciesId, Double> feedMoleFractions,
+                       Map<SpeciesId, Double> solventMoleFractions,
+                       double temperatureK,
+                       double pressurePa);
+
+        record LleSplit(Map<SpeciesId, Double> extract, Map<SpeciesId, Double> raffinate)
+        {
+            public LleSplit
+            {
+                extract = Map.copyOf(extract);
+                raffinate = Map.copyOf(raffinate);
+            }
+        }
+    }
+
+    /** Solid-liquid equilibrium / solubility model for crystallisation. */
+    public interface SolubilityModel
+    {
+        /**
+         * Solubility of a solute in a solvent mixture, expressed as mole fraction
+         * of the solute in the saturated liquid. Empty when unknown/out of range.
+         */
+        java.util.OptionalDouble saturatedMoleFraction(SpeciesId solute,
+                                                       double temperatureK,
+                                                       Map<SpeciesId, Double> solventMoleFractions);
+    }
+
+    /** Crystalliser boundary: amount of solid formed from a liquid feed. */
+    public interface CrystallizationModel
+    {
+        CrystallizationResult crystallize(Map<SpeciesId, Double> feedMoleFractions,
+                                          double temperatureK,
+                                          double pressurePa,
+                                          double feedMoles);
+
+        record CrystallizationResult(Map<SpeciesId, Double> solidMoles,
+                                     Map<SpeciesId, Double> motherLiquorMoles)
+        {
+            public CrystallizationResult
+            {
+                solidMoles = Map.copyOf(solidMoles);
+                motherLiquorMoles = Map.copyOf(motherLiquorMoles);
+            }
+        }
+    }
+
+    /** Dryer boundary: moisture removal and energy demand. */
+    public interface DryerModel
+    {
+        DryerResult dry(Map<SpeciesId, Double> wetMoles,
+                        double inletTemperatureK,
+                        double pressurePa,
+                        double heatDutyW,
+                        double residenceSeconds);
+
+        record DryerResult(Map<SpeciesId, Double> driedMoles,
+                           double evaporatedWaterMoles,
+                           double outletTemperatureK,
+                           double energyUsedJ)
+        {
+            public DryerResult
+            {
+                if (!Double.isFinite(evaporatedWaterMoles) || !Double.isFinite(outletTemperatureK)
+                        || !Double.isFinite(energyUsedJ))
+                    throw new IllegalArgumentException("dryer result must be finite");
+                driedMoles = Map.copyOf(driedMoles);
+            }
+        }
+    }
+
+    /** Explicit EOS boundary; P3.5 uses ideal gas unless a model is provided. */
+    public interface EquationOfStateModel
+    {
+        double compressibilityFactor(double temperatureK, double pressurePa,
+                                     Map<SpeciesId, Double> composition);
+
+        default double fugacityCoefficient(double temperatureK, double pressurePa,
+                                           Map<SpeciesId, Double> composition)
+        {
+            return compressibilityFactor(temperatureK, pressurePa, composition);
+        }
+    }
 }
