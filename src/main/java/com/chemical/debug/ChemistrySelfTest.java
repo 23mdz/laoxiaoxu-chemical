@@ -820,16 +820,32 @@ public final class ChemistrySelfTest
         check("sulfur dioxide + water is reversible", so2.isPresent() && so2.get().kinetics() != null
                 && so2.get().kinetics().reversible());
 
-        // P2: every stoichiometric entry must be integrated by the ODE kernel
+        // P2/P3.6: every stoichiometric entry must be integrated by the ODE kernel;
+        // a channel reaction carries the kinetics on its channels instead of the
+        // top level, so both shapes are counted as ODE coverage.
         int ode = 0;
         int total = 0;
+        int channels = 0;
         for (Reaction r : ReactionRegistry.all())
         {
             if (r.isOperation()) continue;
             total++;
+            if (r.hasChannels())
+            {
+                boolean allOde = true;
+                for (Reaction.Channel channel : r.channels())
+                {
+                    channels++;
+                    if (channel.kinetics() == null || channel.kinetics().solver() != Reaction.Solver.ODE)
+                        allOde = false;
+                }
+                if (allOde) ode++;
+                continue;
+            }
             if (r.kinetics() != null && r.kinetics().solver() == Reaction.Solver.ODE) ode++;
         }
-        check("all " + total + " stoichiometric reactions use solver=ode (" + ode + ")", total > 100 && ode == total);
+        check("all " + total + " stoichiometric reactions use solver=ode (" + ode + "; "
+                + channels + " channels)", total > 100 && ode == total);
 
         // reversible esterification driven from the product side: the reverse
         // elementary step produces ethanol, but the ester is not fully consumed

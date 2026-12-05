@@ -19,10 +19,12 @@ import java.util.Set;
  *
  * <p>Checks:
  * <ul>
- *   <li>the shipped data set is 123 reactions: 116 stoichiometric + 7 unit
- *       operations, and every stoichiometric one declares {@code solver = "ode"};</li>
- *   <li>every stoichiometric reaction can be loaded into a vessel and ticked
- *       briefly without NaN/negative mass or a mass drift above 5 %;</li>
+ *   <li>the shipped data set is 136 reactions: 129 stoichiometric + 7 unit
+ *       operations, and every stoichiometric one runs on {@code solver = "ode"}
+ *       (a channel reaction may carry the kinetics on its 28 channels);</li>
+ *   <li>every stoichiometric reaction and every channel can be loaded into a
+ *       vessel and ticked briefly without NaN/negative mass or a mass drift above
+ *       5 %;</li>
  *   <li>unit operations keep their own tick path: nothing happens before their
  *       {@code duration_ticks} period and the operation fires once when it is
  *       reached;</li>
@@ -34,9 +36,10 @@ import java.util.Set;
  */
 public final class LegacyRemovalTest
 {
-    private static final int EXPECTED_TOTAL = 123;
-    private static final int EXPECTED_OP_NONE = 116;
+    private static final int EXPECTED_TOTAL = 136;
+    private static final int EXPECTED_OP_NONE = 129;
     private static final int EXPECTED_OP = 7;
+    private static final int EXPECTED_CHANNELS = 28;
     private static final int SMOKE_TICKS = 100;
     private static final int SMOKE_CAPACITY_ML = 400_000;
     private static final double MAX_MASS_DRIFT = 0.05;
@@ -79,6 +82,7 @@ public final class LegacyRemovalTest
         int opNone = 0;
         int operations = 0;
         int ode = 0;
+        int channels = 0;
         for (Reaction reaction : ReactionRegistry.all())
         {
             total++;
@@ -88,6 +92,20 @@ public final class LegacyRemovalTest
                 continue;
             }
             opNone++;
+            if (reaction.hasChannels())
+            {
+                // P3.6-3: a channel reaction carries its kinetics per channel
+                boolean allOde = true;
+                for (Reaction.Channel channel : reaction.channels())
+                {
+                    channels++;
+                    if (channel.kinetics() == null || channel.kinetics().solver() != Reaction.Solver.ODE
+                            || !OdeReactionAdapter.supports(reaction))
+                        allOde = false;
+                }
+                if (allOde) ode++;
+                continue;
+            }
             if (reaction.kinetics() != null
                     && reaction.kinetics().solver() == Reaction.Solver.ODE
                     && OdeReactionAdapter.supports(reaction)) ode++;
@@ -97,14 +115,18 @@ public final class LegacyRemovalTest
                 opNone == EXPECTED_OP_NONE);
         check("data set has " + EXPECTED_OP + " unit operations (loaded " + operations + ")",
                 operations == EXPECTED_OP);
+        check("data set has " + EXPECTED_CHANNELS + " reaction channels (loaded " + channels + ")",
+                channels == EXPECTED_CHANNELS);
         check("all " + EXPECTED_OP_NONE + " stoichiometric reactions are solver=ODE ("
                 + ode + ")", ode == EXPECTED_OP_NONE);
     }
 
     /**
-     * Short-tick sweep over every stoichiometric reaction: load the declared
-     * batch at a temperature inside the reaction window and check the kernel
+     * Short-tick sweep over every stoichiometric reaction and every channel: load
+     * the declared batch at a temperature inside the window and check the kernel
      * keeps every amount finite and non-negative without a mass drift above 5 %.
+     * A channel reaction is exercised once per channel, because its kinetic steps
+     * only exist at the channel level.
      */
     private static void odeSmokeSweep()
     {
@@ -114,61 +136,84 @@ public final class LegacyRemovalTest
         {
             if (reaction.isOperation()) continue;
             exercised++;
-            SimpleChemicalContainer container = new SimpleChemicalContainer(SMOKE_CAPACITY_ML);
-            for (Reaction.Amount input : reaction.inputs())
+            if (reaction.hasChannels())
             {
-                container.insert(input.id(), input.grams());
-                container.setPurity(input.id(), purityFor(input));
-            }
-            for (Reaction.Amount catalyst : reaction.catalysts())
-            {
-                container.insert(catalyst.id(), catalyst.grams());
-                container.setPurity(catalyst.id(), purityFor(catalyst));
+                for (Reaction.Channel channel : reaction.channels())
+                {
+                    double low = Math.max(reaction.minTemperature(), channel.conditions().minTemperature());
+                    double high = Math.min(reaction.maxTemperature(), channel.conditions().maxTemperature());
+                    if (!(high > low)) high = low + 50.0;
+                    double temperature = Math.min(high - 0.1, low + 25.0);
+                    String failure = smokeOne(reaction.id() + "#" + channel.id(), reaction.vesselFlags(),
+                            channel.inputs(), channel.catalysts(), temperature,
+                            CONSUMING_PSEUDO.contains(reaction.id()));
+                    if (failure != null) failures.add(failure);
+                }
+                continue;
             }
             double temperature = reaction.minTemperature() + 25.0;
             if (Double.isFinite(reaction.maxTemperature()) && reaction.maxTemperature() < Double.MAX_VALUE)
                 temperature = Math.min(temperature, reaction.maxTemperature() - 0.1);
             temperature = Math.max(reaction.minTemperature(), temperature);
-            container.setTemperature(temperature);
-
-            Set<String> flags = new LinkedHashSet<>(reaction.vesselFlags());
-            flags.add("MIXES");
-            StubHost host = new StubHost(container, flags)
-                    .withStirring(true)
-                    .withHeated(true)
-                    .withHeaterPower(600.0);
-            ReactionEngine engine = new ReactionEngine(host);
-            double initialMass = trackedMass(container, reaction);
-            boolean finite = true;
-            boolean consumingPseudo = CONSUMING_PSEUDO.contains(reaction.id());
-            for (int tick = 0; tick < SMOKE_TICKS; tick++)
-            {
-                // isothermal smoke run: the sweep checks kernel/mass sanity, not a
-                // thermal runaway, so the batch is held at its window temperature
-                container.setTemperature(temperature);
-                engine.tick();
-                if (!Double.isFinite(container.getTemperature())
-                        || container.getTemperature() < 0 || container.getTemperature() > 2000)
-                    finite = false;
-                for (double mass : container.getContents().values())
-                    if (!Double.isFinite(mass) || mass < 0) finite = false;
-            }
-            double finalMass = trackedMass(container, reaction);
-            double drift = Math.abs(finalMass - initialMass) / Math.max(1e-9, initialMass);
-            // the two pure-consumption pseudo reactions are expected to shrink the
-            // batch (that is what they do); every stoichiometric reaction must not
-            boolean massOk = consumingPseudo || drift <= MAX_MASS_DRIFT;
-            boolean ok = finite && Double.isFinite(finalMass) && massOk;
-            if (!ok)
-                failures.add(reaction.id() + " (mass " + String.format("%.2f", initialMass) + " -> "
-                        + String.format("%.2f", finalMass) + " g, drift "
-                        + String.format("%.2f", 100.0 * drift) + "%, finite=" + finite + ")");
+            String failure = smokeOne(reaction.id(), reaction.vesselFlags(), reaction.inputs(),
+                    reaction.catalystSpecs(), temperature, CONSUMING_PSEUDO.contains(reaction.id()));
+            if (failure != null) failures.add(failure);
         }
         check("all " + exercised + " stoichiometric reactions survive a " + SMOKE_TICKS
                 + "-tick ODE smoke run (finite, non-negative, <=5% mass drift)",
                 exercised == EXPECTED_OP_NONE && failures.isEmpty());
         if (!failures.isEmpty())
             ChemicalMod.LOGGER.error("[FAIL] ODE smoke failures: {}", failures);
+    }
+
+    /** Runs one batch/channel smoke case; returns a failure description or null. */
+    private static String smokeOne(String label, List<String> carriedFlags,
+                                   List<Reaction.Amount> inputs, List<Reaction.Catalyst> catalysts,
+                                   double temperature, boolean consumingPseudo)
+    {
+        SimpleChemicalContainer container = new SimpleChemicalContainer(SMOKE_CAPACITY_ML);
+        for (Reaction.Amount input : inputs)
+        {
+            container.insert(input.id(), input.grams());
+            container.setPurity(input.id(), purityFor(input));
+        }
+        for (Reaction.Catalyst catalyst : catalysts)
+        {
+            container.insert(catalyst.id(), catalyst.grams());
+            if (catalyst.purity() > 0) container.setPurity(catalyst.id(), Math.min(1.0, catalyst.purity() + 0.02));
+        }
+        container.setTemperature(temperature);
+
+        Set<String> flags = new LinkedHashSet<>(carriedFlags);
+        flags.add("MIXES");
+        StubHost host = new StubHost(container, flags)
+                .withStirring(true)
+                .withHeated(true)
+                .withHeaterPower(600.0);
+        ReactionEngine engine = new ReactionEngine(host);
+        double initialMass = trackedMass(container, catalysts);
+        boolean finite = true;
+        for (int tick = 0; tick < SMOKE_TICKS; tick++)
+        {
+            // isothermal smoke run: the sweep checks kernel/mass sanity, not a
+            // thermal runaway, so the batch is held at its window temperature
+            container.setTemperature(temperature);
+            engine.tick();
+            if (!Double.isFinite(container.getTemperature())
+                    || container.getTemperature() < 0 || container.getTemperature() > 2000)
+                finite = false;
+            for (double mass : container.getContents().values())
+                if (!Double.isFinite(mass) || mass < 0) finite = false;
+        }
+        double finalMass = trackedMass(container, catalysts);
+        double drift = Math.abs(finalMass - initialMass) / Math.max(1e-9, initialMass);
+        // the two pure-consumption pseudo reactions are expected to shrink the
+        // batch (that is what they do); every stoichiometric reaction must not
+        boolean massOk = consumingPseudo || drift <= MAX_MASS_DRIFT;
+        if (finite && Double.isFinite(finalMass) && massOk) return null;
+        return label + " (mass " + String.format("%.2f", initialMass) + " -> "
+                + String.format("%.2f", finalMass) + " g, drift "
+                + String.format("%.2f", 100.0 * drift) + "%, finite=" + finite + ")";
     }
 
     /** Assay used by the sweep: satisfy the declared gate without changing the data. */
@@ -185,10 +230,10 @@ public final class LegacyRemovalTest
      * deactivation consumes the decaying species, so only the non-catalyst mass
      * is expected to be conserved by the reaction itself.
      */
-    private static double trackedMass(SimpleChemicalContainer container, Reaction reaction)
+    private static double trackedMass(SimpleChemicalContainer container, List<Reaction.Catalyst> catalysts)
     {
         double total = container.getTotalMass();
-        for (Reaction.Catalyst catalyst : reaction.catalystSpecs())
+        for (Reaction.Catalyst catalyst : catalysts)
             total -= container.getMass(catalyst.id());
         return total;
     }

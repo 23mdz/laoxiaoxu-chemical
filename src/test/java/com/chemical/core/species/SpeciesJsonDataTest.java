@@ -348,6 +348,9 @@ class SpeciesJsonDataTest
                 String op = reaction.has("op") ? reaction.get("op").getAsString() : "none";
                 if (!"none".equalsIgnoreCase(op)) continue;
                 if (PSEUDO_REACTIONS.contains(id)) continue;
+                // P3.6-3 channel reactions keep their stoichiometry on the channels:
+                // their per-channel balance is checked by P36MultiChannelDataTest.
+                if (reaction.has("channels")) continue;
                 List<Amount> inputs = amounts(reaction.getAsJsonArray("inputs"));
                 List<Amount> outputs = amounts(reaction.getAsJsonArray("outputs"));
                 ConservationValidator.Report report = catalog.checkReaction(inputs, outputs);
@@ -356,8 +359,9 @@ class SpeciesJsonDataTest
                     failures.add(file.getFileName() + ":" + id + " -> " + report.summary());
             }
         }
-        assertEquals(123, total, "reaction count must stay at 123");
-        assertEquals(114, checked, "unit operations and the 2 pseudo reactions are excluded");
+        assertEquals(136, total, "reaction count: 123 legacy + 13 P3.6-3 multi-channel reactions");
+        assertEquals(114, checked,
+                "legacy stoichiometric steps only; unit operations, pseudo reactions and channels are excluded");
         assertTrue(failures.isEmpty(), String.join("\n", failures));
     }
 
@@ -376,6 +380,7 @@ class SpeciesJsonDataTest
     private static List<Amount> amounts(JsonArray array)
     {
         List<Amount> out = new ArrayList<>();
+        if (array == null) return out;
         for (JsonElement element : array)
         {
             JsonObject amount = element.getAsJsonObject();

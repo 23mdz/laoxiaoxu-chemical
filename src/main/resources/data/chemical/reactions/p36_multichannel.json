@@ -1,0 +1,1774 @@
+{
+  "note": "P3.6-3 multi-channel reactions. Every channel carries its own stoichiometry, ODE kinetics, enthalpy and environment window; channels of one reaction compete in the same ODE network, so the product distribution is decided by the rate laws. The legacy single-channel reactions are untouched.",
+  "reactions": [
+    {
+      "id": "p36_toluene_nitration_o_p",
+      "name_en": "Toluene Nitration (ortho/para channels)",
+      "name_zh": "甲苯硝化（邻/对位通道）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 15,
+      "max_temperature": 120,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.7,
+        "note": "The catalog registers one lumped nitrotoluene species; the ortho/para split is carried by the competing channel kinetics (no fixed selectivity in the data)."
+      },
+      "channels": [
+        {
+          "id": "ortho",
+          "name_en": "Ortho channel",
+          "name_zh": "邻位通道",
+          "inputs": [
+            {
+              "id": "toluene",
+              "grams": 92.14,
+              "min_purity": 0.9
+            },
+            {
+              "id": "nitric_acid",
+              "grams": 63.01,
+              "min_purity": 0.68
+            }
+          ],
+          "outputs": [
+            {
+              "id": "nitrotoluene",
+              "grams": 137.14
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1,
+              "min_purity": 0.9
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00145,
+            "activation_energy_kj_per_mol": 62,
+            "orders": {
+              "toluene": 1,
+              "nitric_acid": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -118,
+          "conditions": {
+            "temperature_c": [
+              15,
+              95
+            ],
+            "min_catalyst_activity": 0.25,
+            "functional_groups": [
+              "aromatic"
+            ]
+          },
+          "provenance": {
+            "source": "Nitration of toluene o/p ratio ~1.5-1.7 at 30-60 C, mixed acid (H2SO4)",
+            "confidence": 0.7
+          }
+        },
+        {
+          "id": "para",
+          "name_en": "Para channel",
+          "name_zh": "对位通道",
+          "inputs": [
+            {
+              "id": "toluene",
+              "grams": 92.14,
+              "min_purity": 0.9
+            },
+            {
+              "id": "nitric_acid",
+              "grams": 63.01,
+              "min_purity": 0.68
+            }
+          ],
+          "outputs": [
+            {
+              "id": "nitrotoluene",
+              "grams": 137.14
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1,
+              "min_purity": 0.9
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00083,
+            "activation_energy_kj_per_mol": 64,
+            "orders": {
+              "toluene": 1,
+              "nitric_acid": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -122,
+          "conditions": {
+            "temperature_c": [
+              25,
+              110
+            ],
+            "min_catalyst_activity": 0.25,
+            "functional_groups": [
+              "aromatic"
+            ]
+          },
+          "provenance": {
+            "source": "Nitration of toluene; para channel slightly more temperature sensitive",
+            "confidence": 0.65
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_benzene_electrophilic_substitution",
+      "name_en": "Benzene Electrophilic Substitution Competition",
+      "name_zh": "苯亲电取代竞争（硝化/磺化/氯代）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 25,
+      "max_temperature": 200,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.72,
+        "note": "Three competing electrophiles on one substrate; the observed product split follows the temperature/catalyst windows, never a fixed ratio."
+      },
+      "channels": [
+        {
+          "id": "nitration",
+          "name_en": "Nitration channel",
+          "name_zh": "硝化通道",
+          "inputs": [
+            {
+              "id": "benzene",
+              "grams": 78.11,
+              "min_purity": 0.9
+            },
+            {
+              "id": "nitric_acid",
+              "grams": 63.01,
+              "min_purity": 0.68
+            }
+          ],
+          "outputs": [
+            {
+              "id": "nitrobenzene",
+              "grams": 123.11
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 8.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1,
+              "min_purity": 0.9
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.000837,
+            "activation_energy_kj_per_mol": 60,
+            "orders": {
+              "benzene": 1,
+              "nitric_acid": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -117,
+          "conditions": {
+            "temperature_c": [
+              45,
+              95
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Mixed-acid benzene nitration, 45-95 C",
+            "confidence": 0.75
+          }
+        },
+        {
+          "id": "sulfonation",
+          "name_en": "Sulfonation channel",
+          "name_zh": "磺化通道",
+          "inputs": [
+            {
+              "id": "benzene",
+              "grams": 78.11
+            },
+            {
+              "id": "sulfuric_acid",
+              "grams": 98.08
+            }
+          ],
+          "outputs": [
+            {
+              "id": "benzenesulfonic_acid",
+              "grams": 158.17
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 7.88e-07,
+            "activation_energy_kj_per_mol": 75,
+            "orders": {
+              "benzene": 1,
+              "sulfuric_acid": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -80,
+          "conditions": {
+            "temperature_c": [
+              110,
+              190
+            ]
+          },
+          "provenance": {
+            "source": "Benzene sulfonation with concentrated sulfuric acid, 110-190 C",
+            "confidence": 0.7
+          }
+        },
+        {
+          "id": "chlorination",
+          "name_en": "Chlorination channel",
+          "name_zh": "氯代通道",
+          "inputs": [
+            {
+              "id": "benzene",
+              "grams": 78.11
+            },
+            {
+              "id": "chlorine",
+              "grams": 70.9
+            }
+          ],
+          "outputs": [
+            {
+              "id": "chlorobenzene",
+              "grams": 112.56
+            },
+            {
+              "id": "hydrogen_chloride",
+              "grams": 36.46
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "iron_trichloride",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00285,
+            "activation_energy_kj_per_mol": 45,
+            "orders": {
+              "benzene": 1,
+              "chlorine": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -100,
+          "conditions": {
+            "temperature_c": [
+              30,
+              80
+            ],
+            "functional_groups": [
+              "aromatic"
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Friedel-Crafts chlorination over FeCl3, 30-80 C",
+            "confidence": 0.75
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_ethanol_oxidation_aldehyde_acid",
+      "name_en": "Ethanol Oxidation (aldehyde/acid channels)",
+      "name_zh": "乙醇氧化（醛/酸通道）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 25,
+      "max_temperature": 300,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.68,
+        "note": "Partial vs total oxidation channels; silver is poisoned by sulfur and regenerated by hydrogen."
+      },
+      "channels": [
+        {
+          "id": "aldehyde",
+          "name_en": "Aldehyde channel",
+          "name_zh": "乙醛通道",
+          "inputs": [
+            {
+              "id": "ethanol",
+              "grams": 46.07
+            },
+            {
+              "id": "oxygen",
+              "grams": 16.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "acetaldehyde",
+              "grams": 44.05
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "silver",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.000333,
+            "activation_energy_kj_per_mol": 48,
+            "orders": {
+              "ethanol": 1,
+              "oxygen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -200,
+          "conditions": {
+            "temperature_c": [
+              40,
+              170
+            ],
+            "functional_groups": [
+              "hydroxyl"
+            ],
+            "poison_ids": [
+              "sulfur"
+            ],
+            "regeneration_ids": [
+              "hydrogen"
+            ]
+          },
+          "provenance": {
+            "source": "Silver-catalysed ethanol dehydrogenation/oxidation to acetaldehyde",
+            "confidence": 0.7
+          }
+        },
+        {
+          "id": "acid",
+          "name_en": "Acetic acid channel",
+          "name_zh": "乙酸通道",
+          "inputs": [
+            {
+              "id": "ethanol",
+              "grams": 46.07
+            },
+            {
+              "id": "oxygen",
+              "grams": 32.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "acetic_acid",
+              "grams": 60.05
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "manganese_dioxide",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 2.33e-07,
+            "activation_energy_kj_per_mol": 70,
+            "orders": {
+              "ethanol": 1,
+              "oxygen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -490,
+          "conditions": {
+            "temperature_c": [
+              120,
+              280
+            ]
+          },
+          "provenance": {
+            "source": "Mn-catalysed deep oxidation of ethanol to acetic acid, 120-280 C",
+            "confidence": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_esterification_side_reactions",
+      "name_en": "Ethyl Acetate Esterification Side Reactions",
+      "name_zh": "乙酸乙酯酯化副反应（醚化/脱水）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 50,
+      "max_temperature": 300,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.74,
+        "note": "The side reactions only open at higher temperature, so the selectivity follows the temperature/catalyst windows."
+      },
+      "channels": [
+        {
+          "id": "esterification",
+          "name_en": "Esterification channel",
+          "name_zh": "酯化通道",
+          "inputs": [
+            {
+              "id": "ethanol",
+              "grams": 46.07,
+              "min_purity": 0.9
+            },
+            {
+              "id": "acetic_acid",
+              "grams": 60.05,
+              "min_purity": 0.95
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethyl_acetate",
+              "grams": 88.11
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1,
+              "min_purity": 0.9
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 4.58e-05,
+            "activation_energy_kj_per_mol": 60,
+            "orders": {
+              "ethanol": 1,
+              "acetic_acid": 1
+            },
+            "reversible": true,
+            "keq": 4.0
+          },
+          "enthalpy_kj_per_mol": -5,
+          "conditions": {
+            "temperature_c": [
+              100,
+              150
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Acid-catalysed esterification, reversible Keq ~4 at 298 K",
+            "confidence": 0.8
+          }
+        },
+        {
+          "id": "etherification",
+          "name_en": "Etherification channel",
+          "name_zh": "醚化通道",
+          "inputs": [
+            {
+              "id": "ethanol",
+              "grams": 92.14,
+              "min_purity": 0.9
+            }
+          ],
+          "outputs": [
+            {
+              "id": "diethyl_ether",
+              "grams": 74.12
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1,
+              "min_purity": 0.9
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.45e-08,
+            "activation_energy_kj_per_mol": 90,
+            "orders": {
+              "ethanol": 2
+            }
+          },
+          "enthalpy_kj_per_mol": -10,
+          "conditions": {
+            "temperature_c": [
+              140,
+              240
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Intermolecular dehydration of ethanol to diethyl ether, 140-240 C",
+            "confidence": 0.72
+          }
+        },
+        {
+          "id": "dehydration",
+          "name_en": "Dehydration channel",
+          "name_zh": "脱水通道",
+          "inputs": [
+            {
+              "id": "ethanol",
+              "grams": 46.07,
+              "min_purity": 0.9
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethene",
+              "grams": 28.05
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1,
+              "min_purity": 0.9
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.5e-10,
+            "activation_energy_kj_per_mol": 105,
+            "orders": {
+              "ethanol": 1
+            }
+          },
+          "enthalpy_kj_per_mol": 45,
+          "conditions": {
+            "temperature_c": [
+              170,
+              300
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Intramolecular dehydration of ethanol to ethene, 170-300 C",
+            "confidence": 0.75
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_glucose_fermentation_competition",
+      "name_en": "Glucose Fermentation Competition",
+      "name_zh": "葡萄糖发酵竞争（乙醇/乳酸）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 10,
+      "max_temperature": 60,
+      "requires_heat": false,
+      "priority": -1,
+      "provenance": {
+        "source": "Industrial biotechnology reviews on fermentative ethanol/lactic acid production",
+        "confidence": 0.76,
+        "note": "Both routes consume one glucose; the pH window and temperature decide which organism wins."
+      },
+      "channels": [
+        {
+          "id": "ethanol",
+          "name_en": "Ethanol fermentation",
+          "name_zh": "乙醇发酵",
+          "inputs": [
+            {
+              "id": "glucose",
+              "grams": 180.16
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethanol",
+              "grams": 92.14
+            },
+            {
+              "id": "carbon_dioxide",
+              "grams": 88.0
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00504,
+            "activation_energy_kj_per_mol": 50,
+            "orders": {
+              "glucose": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -68,
+          "conditions": {
+            "temperature_c": [
+              20,
+              45
+            ],
+            "ph_range": [
+              4.0,
+              5.5
+            ],
+            "phase": "aqueous"
+          },
+          "provenance": {
+            "source": "Yeast alcoholic fermentation of glucose (pH 4-5.5, 20-45 C)",
+            "confidence": 0.8
+          }
+        },
+        {
+          "id": "lactic",
+          "name_en": "Lactic acid fermentation",
+          "name_zh": "乳酸发酵",
+          "inputs": [
+            {
+              "id": "glucose",
+              "grams": 180.16
+            }
+          ],
+          "outputs": [
+            {
+              "id": "lactic_acid",
+              "grams": 180.16
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00207,
+            "activation_energy_kj_per_mol": 55,
+            "orders": {
+              "glucose": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -73,
+          "conditions": {
+            "temperature_c": [
+              30,
+              50
+            ],
+            "ph_range": [
+              5.5,
+              7.5
+            ],
+            "phase": "aqueous"
+          },
+          "provenance": {
+            "source": "Homofermentative lactic acid bacteria (pH 5.5-7.5, 30-50 C)",
+            "confidence": 0.75
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_methanol_carbonylation_oxidation",
+      "name_en": "Methanol Carbonylation and Oxidation",
+      "name_zh": "甲醇羰化与氧化",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 120,
+      "max_temperature": 460,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Ullmann's Encyclopedia of Industrial Chemistry, industrial process entries",
+        "confidence": 0.66,
+        "note": "One carbon and one oxygen are added to the C1 building block through two different routes."
+      },
+      "channels": [
+        {
+          "id": "acetic_acid",
+          "name_en": "Carbonylation channel",
+          "name_zh": "羰化通道",
+          "inputs": [
+            {
+              "id": "methanol",
+              "grams": 32.04
+            },
+            {
+              "id": "carbon_monoxide",
+              "grams": 28.01
+            }
+          ],
+          "outputs": [
+            {
+              "id": "acetic_acid",
+              "grams": 60.05
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "nickel",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.8e-06,
+            "activation_energy_kj_per_mol": 60,
+            "orders": {
+              "methanol": 1,
+              "carbon_monoxide": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -135,
+          "conditions": {
+            "temperature_c": [
+              150,
+              230
+            ],
+            "solvents": [
+              "methanol"
+            ],
+            "min_catalyst_activity": 0.25
+          },
+          "provenance": {
+            "source": "Methanol carbonylation (Reppe/Monsanto-type process, Ni family catalysts)",
+            "confidence": 0.65
+          }
+        },
+        {
+          "id": "formaldehyde",
+          "name_en": "Oxidation channel",
+          "name_zh": "氧化通道",
+          "inputs": [
+            {
+              "id": "methanol",
+              "grams": 32.04
+            },
+            {
+              "id": "oxygen",
+              "grams": 16.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "formaldehyde",
+              "grams": 30.03
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "copper",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.92e-06,
+            "activation_energy_kj_per_mol": 45,
+            "orders": {
+              "methanol": 1,
+              "oxygen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -156,
+          "conditions": {
+            "temperature_c": [
+              220,
+              450
+            ],
+            "phase": "gas"
+          },
+          "provenance": {
+            "source": "Copper/silver-catalysed methanol oxidation to formaldehyde, 220-450 C",
+            "confidence": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_toluene_oxidation_aldehyde_acid",
+      "name_en": "Toluene Oxidation (aldehyde/acid channels)",
+      "name_zh": "甲苯氧化（醛/酸通道）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 100,
+      "max_temperature": 300,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.68,
+        "note": "The aldehyde channel is the partial-oxidation window; the acid channel needs more oxygen and a higher temperature."
+      },
+      "channels": [
+        {
+          "id": "benzaldehyde",
+          "name_en": "Benzaldehyde channel",
+          "name_zh": "苯甲醛通道",
+          "inputs": [
+            {
+              "id": "toluene",
+              "grams": 92.14
+            },
+            {
+              "id": "oxygen",
+              "grams": 32.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "benzaldehyde",
+              "grams": 106.12
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "manganese_dioxide",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 5.45e-06,
+            "activation_energy_kj_per_mol": 60,
+            "orders": {
+              "toluene": 1,
+              "oxygen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -423,
+          "conditions": {
+            "temperature_c": [
+              120,
+              220
+            ],
+            "solvents": [
+              "toluene"
+            ]
+          },
+          "provenance": {
+            "source": "Selective side-chain oxidation of toluene to benzaldehyde (Mn/Co catalysts)",
+            "confidence": 0.65
+          }
+        },
+        {
+          "id": "benzoic_acid",
+          "name_en": "Benzoic acid channel",
+          "name_zh": "苯甲酸通道",
+          "inputs": [
+            {
+              "id": "toluene",
+              "grams": 184.28
+            },
+            {
+              "id": "oxygen",
+              "grams": 96.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "benzoic_acid",
+              "grams": 244.24
+            },
+            {
+              "id": "water",
+              "grams": 36.04
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "manganese_dioxide",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 7.01e-09,
+            "activation_energy_kj_per_mol": 85,
+            "orders": {
+              "toluene": 2,
+              "oxygen": 3
+            }
+          },
+          "enthalpy_kj_per_mol": -1440,
+          "conditions": {
+            "temperature_c": [
+              180,
+              290
+            ]
+          },
+          "provenance": {
+            "source": "Liquid-phase air oxidation of toluene to benzoic acid, 180-290 C",
+            "confidence": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_ethyne_partial_hydrogenation",
+      "name_en": "Ethyne Hydrogenation (ethene/ethane channels)",
+      "name_zh": "乙炔加氢（乙烯/乙烷通道）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 15,
+      "max_temperature": 230,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Kirk-Othmer Encyclopedia of Chemical Technology, platform-chemical processes",
+        "confidence": 0.68,
+        "note": "Partial vs full hydrogenation; the same catalyst charge serves both channels."
+      },
+      "channels": [
+        {
+          "id": "ethene",
+          "name_en": "Partial hydrogenation",
+          "name_zh": "部分加氢",
+          "inputs": [
+            {
+              "id": "ethyne",
+              "grams": 26.04
+            },
+            {
+              "id": "hydrogen",
+              "grams": 2.016
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethene",
+              "grams": 28.05
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "nickel",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00241,
+            "activation_energy_kj_per_mol": 40,
+            "orders": {
+              "ethyne": 1,
+              "hydrogen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -174,
+          "conditions": {
+            "temperature_c": [
+              20,
+              120
+            ],
+            "solvents": [
+              "hexane"
+            ],
+            "min_catalyst_activity": 0.3,
+            "poison_ids": [
+              "sulfur"
+            ],
+            "regeneration_ids": [
+              "hydrogen"
+            ]
+          },
+          "provenance": {
+            "source": "Selective (partial) hydrogenation of acetylene over Ni, 20-120 C",
+            "confidence": 0.7
+          }
+        },
+        {
+          "id": "ethane",
+          "name_en": "Full hydrogenation",
+          "name_zh": "完全加氢",
+          "inputs": [
+            {
+              "id": "ethyne",
+              "grams": 26.04
+            },
+            {
+              "id": "hydrogen",
+              "grams": 4.032
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethane",
+              "grams": 30.07
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "nickel",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 2.82e-06,
+            "activation_energy_kj_per_mol": 65,
+            "orders": {
+              "ethyne": 1,
+              "hydrogen": 2
+            }
+          },
+          "enthalpy_kj_per_mol": -311,
+          "conditions": {
+            "temperature_c": [
+              100,
+              220
+            ],
+            "solvents": [
+              "hexane"
+            ],
+            "min_catalyst_activity": 0.3
+          },
+          "provenance": {
+            "source": "Complete hydrogenation of acetylene to ethane over Ni, 100-220 C",
+            "confidence": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_ethene_addition_competition",
+      "name_en": "Ethene Addition Competition (hydration/esterification)",
+      "name_zh": "乙烯加成竞争（水合/酯化）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 70,
+      "max_temperature": 310,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.72,
+        "note": "The same olefin is hydrated to ethanol or esterified with acetic acid depending on the medium."
+      },
+      "channels": [
+        {
+          "id": "hydration",
+          "name_en": "Hydration channel",
+          "name_zh": "水合通道",
+          "inputs": [
+            {
+              "id": "ethene",
+              "grams": 28.05
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethanol",
+              "grams": 46.07
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "phosphoric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 5.31e-08,
+            "activation_energy_kj_per_mol": 75,
+            "orders": {
+              "ethene": 1,
+              "water": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -44,
+          "conditions": {
+            "temperature_c": [
+              150,
+              300
+            ],
+            "solvents": [
+              "water"
+            ],
+            "min_catalyst_activity": 0.25
+          },
+          "provenance": {
+            "source": "Direct ethene hydration over phosphoric acid, 150-300 C",
+            "confidence": 0.75
+          }
+        },
+        {
+          "id": "esterification",
+          "name_en": "Acetic acid addition",
+          "name_zh": "醋酸加成通道",
+          "inputs": [
+            {
+              "id": "ethene",
+              "grams": 28.05
+            },
+            {
+              "id": "acetic_acid",
+              "grams": 60.05
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethyl_acetate",
+              "grams": 88.11
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "sulfuric_acid",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 2e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.06e-06,
+            "activation_energy_kj_per_mol": 85,
+            "orders": {
+              "ethene": 1,
+              "acetic_acid": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -47,
+          "conditions": {
+            "temperature_c": [
+              80,
+              180
+            ],
+            "functional_groups": [
+              "carboxyl"
+            ],
+            "min_catalyst_activity": 0.25
+          },
+          "provenance": {
+            "source": "Acid-catalysed addition of acetic acid to ethene (ethyl acetate route)",
+            "confidence": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_acetaldehyde_oxidation_reduction",
+      "name_en": "Acetaldehyde Oxidation/Reduction Channels",
+      "name_zh": "乙醛氧化/还原通道",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 25,
+      "max_temperature": 210,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.72,
+        "note": "Oxidation and reduction channels of the same aldehyde; the windows only overlap slightly."
+      },
+      "channels": [
+        {
+          "id": "oxidation",
+          "name_en": "Oxidation channel",
+          "name_zh": "氧化通道",
+          "inputs": [
+            {
+              "id": "acetaldehyde",
+              "grams": 44.05
+            },
+            {
+              "id": "oxygen",
+              "grams": 16.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "acetic_acid",
+              "grams": 60.05
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "manganese_dioxide",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.000762,
+            "activation_energy_kj_per_mol": 52,
+            "orders": {
+              "acetaldehyde": 1,
+              "oxygen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -292,
+          "conditions": {
+            "temperature_c": [
+              40,
+              120
+            ]
+          },
+          "provenance": {
+            "source": "Liquid-phase oxidation of acetaldehyde to acetic acid, 40-120 C",
+            "confidence": 0.75
+          }
+        },
+        {
+          "id": "reduction",
+          "name_en": "Reduction channel",
+          "name_zh": "还原通道",
+          "inputs": [
+            {
+              "id": "acetaldehyde",
+              "grams": 44.05
+            },
+            {
+              "id": "hydrogen",
+              "grams": 2.016
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethanol",
+              "grams": 46.07
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "nickel",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 9.16e-06,
+            "activation_energy_kj_per_mol": 62,
+            "orders": {
+              "acetaldehyde": 1,
+              "hydrogen": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -85,
+          "conditions": {
+            "temperature_c": [
+              90,
+              200
+            ]
+          },
+          "provenance": {
+            "source": "Catalytic hydrogenation of acetaldehyde to ethanol, 90-200 C",
+            "confidence": 0.75
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_chlorobenzene_ammonolysis_hydrolysis",
+      "name_en": "Chlorobenzene Ammonolysis/Hydrolysis",
+      "name_zh": "氯苯氨解/水解",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 160,
+      "max_temperature": 390,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.7,
+        "note": "Two nucleophiles compete for the same aryl chloride at different temperature windows."
+      },
+      "channels": [
+        {
+          "id": "aniline",
+          "name_en": "Ammonolysis channel",
+          "name_zh": "氨解通道",
+          "inputs": [
+            {
+              "id": "chlorobenzene",
+              "grams": 112.56
+            },
+            {
+              "id": "ammonia",
+              "grams": 17.03
+            }
+          ],
+          "outputs": [
+            {
+              "id": "aniline",
+              "grams": 93.13
+            },
+            {
+              "id": "hydrogen_chloride",
+              "grams": 36.46
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "copper",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.32e-09,
+            "activation_energy_kj_per_mol": 95,
+            "orders": {
+              "chlorobenzene": 1,
+              "ammonia": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -67,
+          "conditions": {
+            "temperature_c": [
+              180,
+              280
+            ]
+          },
+          "provenance": {
+            "source": "Dow-type ammonolysis of chlorobenzene over copper, 180-280 C",
+            "confidence": 0.7
+          }
+        },
+        {
+          "id": "phenol",
+          "name_en": "Hydrolysis channel",
+          "name_zh": "水解通道",
+          "inputs": [
+            {
+              "id": "chlorobenzene",
+              "grams": 112.56
+            },
+            {
+              "id": "sodium_hydroxide",
+              "grams": 40.0
+            }
+          ],
+          "outputs": [
+            {
+              "id": "phenol",
+              "grams": 94.11
+            },
+            {
+              "id": "sodium_chloride",
+              "grams": 58.44
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 2.99e-12,
+            "activation_energy_kj_per_mol": 105,
+            "orders": {
+              "chlorobenzene": 1,
+              "sodium_hydroxide": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -203,
+          "conditions": {
+            "temperature_c": [
+              280,
+              380
+            ]
+          },
+          "provenance": {
+            "source": "Alkaline hydrolysis of chlorobenzene (Dow phenol process), 280-380 C",
+            "confidence": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_benzene_alkylation_competition",
+      "name_en": "Benzene Alkylation Competition (methyl/ethyl)",
+      "name_zh": "苯烷基化竞争（甲基化/乙基化）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 15,
+      "max_temperature": 170,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Weissermel & Arpe, Industrial Organic Chemistry, 4th ed. (chapters on aromatics, alcohols, oxidation)",
+        "confidence": 0.72,
+        "note": "Methyl vs ethyl electrophile; the product split follows the temperature window."
+      },
+      "channels": [
+        {
+          "id": "methylation",
+          "name_en": "Methylation channel",
+          "name_zh": "甲基化通道",
+          "inputs": [
+            {
+              "id": "benzene",
+              "grams": 78.11
+            },
+            {
+              "id": "chloromethane",
+              "grams": 50.49
+            }
+          ],
+          "outputs": [
+            {
+              "id": "toluene",
+              "grams": 92.14
+            },
+            {
+              "id": "hydrogen_chloride",
+              "grams": 36.46
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "aluminium_chloride",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 0.00158,
+            "activation_energy_kj_per_mol": 55,
+            "orders": {
+              "benzene": 1,
+              "chloromethane": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -9,
+          "conditions": {
+            "temperature_c": [
+              20,
+              90
+            ],
+            "functional_groups": [
+              "aromatic"
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Friedel-Crafts methylation of benzene with chloromethane/AlCl3",
+            "confidence": 0.7
+          }
+        },
+        {
+          "id": "ethylation",
+          "name_en": "Ethylation channel",
+          "name_zh": "乙基化通道",
+          "inputs": [
+            {
+              "id": "benzene",
+              "grams": 78.11
+            },
+            {
+              "id": "ethene",
+              "grams": 28.05
+            }
+          ],
+          "outputs": [
+            {
+              "id": "ethylbenzene",
+              "grams": 106.17
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "aluminium_chloride",
+              "grams": 5.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 1.9e-05,
+            "activation_energy_kj_per_mol": 70,
+            "orders": {
+              "benzene": 1,
+              "ethene": 1
+            }
+          },
+          "enthalpy_kj_per_mol": -114,
+          "conditions": {
+            "temperature_c": [
+              60,
+              160
+            ],
+            "functional_groups": [
+              "aromatic"
+            ],
+            "min_catalyst_activity": 0.2
+          },
+          "provenance": {
+            "source": "Friedel-Crafts ethylation of benzene with ethene/AlCl3",
+            "confidence": 0.75
+          }
+        }
+      ]
+    },
+    {
+      "id": "p36_syngas_hydrogenation_competition",
+      "name_en": "Syngas Hydrogenation Competition",
+      "name_zh": "合成气加氢竞争（甲醇/甲烷）",
+      "op": "none",
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 150,
+      "max_temperature": 470,
+      "requires_heat": true,
+      "priority": -1,
+      "provenance": {
+        "source": "Kirk-Othmer Encyclopedia of Chemical Technology, platform-chemical processes",
+        "confidence": 0.7,
+        "note": "Biomass-derived syngas can be hydrogenated to methanol (chemical route) or methane (SNG)."
+      },
+      "channels": [
+        {
+          "id": "methanol",
+          "name_en": "Methanol channel",
+          "name_zh": "甲醇通道",
+          "inputs": [
+            {
+              "id": "carbon_monoxide",
+              "grams": 28.01
+            },
+            {
+              "id": "hydrogen",
+              "grams": 4.032
+            }
+          ],
+          "outputs": [
+            {
+              "id": "methanol",
+              "grams": 32.04
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "copper",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 4.43e-08,
+            "activation_energy_kj_per_mol": 75,
+            "orders": {
+              "carbon_monoxide": 1,
+              "hydrogen": 2
+            }
+          },
+          "enthalpy_kj_per_mol": -128,
+          "conditions": {
+            "temperature_c": [
+              180,
+              280
+            ],
+            "min_catalyst_activity": 0.3
+          },
+          "provenance": {
+            "source": "Cu/ZnO-type methanol synthesis from syngas, 180-280 C",
+            "confidence": 0.75
+          }
+        },
+        {
+          "id": "methane",
+          "name_en": "Methanation channel",
+          "name_zh": "甲烷化通道",
+          "inputs": [
+            {
+              "id": "carbon_monoxide",
+              "grams": 28.01
+            },
+            {
+              "id": "hydrogen",
+              "grams": 6.048
+            }
+          ],
+          "outputs": [
+            {
+              "id": "methane",
+              "grams": 16.04
+            },
+            {
+              "id": "water",
+              "grams": 18.02
+            }
+          ],
+          "catalysts": [
+            {
+              "id": "nickel",
+              "grams": 2.0,
+              "deactivation_rate_per_s": 1e-06,
+              "deactivation_energy_kj_per_mol": 80.0,
+              "rate_order": 1
+            }
+          ],
+          "kinetics": {
+            "solver": "ode",
+            "rate_constant_per_s": 9.31e-11,
+            "activation_energy_kj_per_mol": 85,
+            "orders": {
+              "carbon_monoxide": 1,
+              "hydrogen": 3
+            }
+          },
+          "enthalpy_kj_per_mol": -250,
+          "conditions": {
+            "temperature_c": [
+              280,
+              450
+            ],
+            "min_catalyst_activity": 0.3
+          },
+          "provenance": {
+            "source": "Nickel-catalysed syngas methanation, 280-450 C",
+            "confidence": 0.75
+          }
+        }
+      ]
+    }
+  ]
+}

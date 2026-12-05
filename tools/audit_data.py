@@ -198,8 +198,11 @@ def check_balance(fname, r, substances):
     rid = r.get("id")
     if rid in BALANCE_WHITELIST:
         return
-    inputs = r.get("inputs", [])
-    outputs = r.get("outputs", [])
+    check_balance_side(fname, rid, r.get("inputs", []), r.get("outputs", []), substances)
+
+
+def check_balance_side(fname, label, inputs, outputs, substances):
+    """Mass, element and charge conservation of one stoichiometric step."""
     left = moles_of(inputs, substances)
     right = moles_of(outputs, substances)
     if not left or not right:
@@ -211,7 +214,7 @@ def check_balance(fname, r, substances):
     mass_off = abs(left_mass - right_mass) / mass_scale
     if mass_off > MASS_RELATIVE_TOLERANCE:
         problems.append(
-            f"{fname}:{rid}: mass not conserved ({left_mass:.6g} g in, "
+            f"{fname}:{label}: mass not conserved ({left_mass:.6g} g in, "
             f"{right_mass:.6g} g out, {mass_off:.1%} off)")
 
     left_atoms = atom_totals(left)
@@ -222,7 +225,7 @@ def check_balance(fname, r, substances):
         scale = max(l, rr, 1e-12)
         if abs(l - rr) / scale > ELEMENT_RELATIVE_TOLERANCE:
             problems.append(
-                f"{fname}:{rid}: element {element} not conserved ({l:.9g} vs {rr:.9g} mol, "
+                f"{fname}:{label}: element {element} not conserved ({l:.9g} vs {rr:.9g} mol, "
                 f"{abs(l - rr) / scale:.1%} off)")
 
     left_charge = sum(moles * substance_charge(sub) for sub, moles in left)
@@ -230,7 +233,7 @@ def check_balance(fname, r, substances):
     total_moles = sum(moles for _, moles in left) + sum(moles for _, moles in right)
     if abs(left_charge - right_charge) > CHARGE_RELATIVE_TOLERANCE * max(total_moles, 1.0):
         problems.append(
-            f"{fname}:{rid}: charge not conserved ({left_charge:.9g} vs {right_charge:.9g} mol e-)")
+            f"{fname}:{label}: charge not conserved ({left_charge:.9g} vs {right_charge:.9g} mol e-)")
 
 
 def check_substance_schema(fname, sub):
@@ -495,12 +498,12 @@ def check_kinetics(fname, r, substances):
                 f"(got {holder['enthalpy_kj_per_mol']!r}); negative is allowed")
 
 
-def check_catalysts(fname, r):
+def check_catalysts(fname, r, label=None):
     """P2: optional explicit catalyst deactivation parameters must be sane."""
     catalysts = r.get("catalysts")
     if not catalysts:
         return
-    rid = r.get("id")
+    rid = label if label is not None else r.get("id")
     for index, catalyst in enumerate(catalysts):
         if not isinstance(catalyst, dict):
             continue
@@ -522,8 +525,217 @@ def check_catalysts(fname, r):
                 problems.append(f"{where}: rate_order must be an int >= 1 (got {order!r})")
 
 
+# P3.6-3 channel reactions -----------------------------------------------------
+
+CHANNEL_PHASES = {"any", "liquid", "gas", "solid", "aqueous"}
+
+
+def check_provenance(fname, label, holder, required):
+    """P3.6-3: optional/required provenance block ({source, confidence, note})."""
+    where = f"{fname}:{label}:provenance"
+    provenance = holder.get("provenance")
+    if provenance is None:
+        if required:
+            problems.append(f"{where}: missing provenance (source is required for channel reactions)")
+        return
+    if not isinstance(provenance, dict):
+        problems.append(f"{where}: must be an object")
+        return
+    source = provenance.get("source")
+    if not isinstance(source, str) or not source.strip():
+        problems.append(f"{where}:source must be a non-empty string")
+    confidence = provenance.get("confidence")
+    if confidence is not None and (not finite_number(confidence) or not 0.0 <= confidence <= 1.0):
+        problems.append(f"{where}:confidence must be a number within 0..1 (got {confidence!r})")
+    note = provenance.get("note")
+    if note is not None and (not isinstance(note, str) or not note.strip()):
+        problems.append(f"{where}:note must be a non-empty string when present")
+
+
+def check_string_list(fname, label, value, field):
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        problems.append(f"{fname}:{label}:{field} must be an array")
+        return []
+    out = []
+    for index, item in enumerate(value):
+        if not isinstance(item, str) or not item.strip():
+            problems.append(f"{fname}:{label}:{field}[{index}] must be a non-empty string")
+        else:
+            out.append(item.strip())
+    return out
+
+
+def check_channel_conditions(fname, label, conditions, substances, functional_groups,
+                             parent_min_t, parent_max_t):
+    """P3.6-3 environment window of one channel; unknown references are problems."""
+    if conditions is None:
+        return
+    where = f"{fname}:{label}:conditions"
+    if not isinstance(conditions, dict):
+        problems.append(f"{where}: must be an object")
+        return
+    solvents = check_string_list(fname, label, conditions.get("solvents", conditions.get("solvent_ids")),
+                                 "conditions.solvents")
+    for solvent in solvents:
+        if solvent not in substances:
+            problems.append(f"{fname}:{label}:conditions: unknown solvent '{solvent}'")
+    groups = check_string_list(fname, label, conditions.get("functional_groups"),
+                               "conditions.functional_groups")
+    for group in groups:
+        if group not in functional_groups:
+            problems.append(
+                f"{fname}:{label}:conditions: functional group '{group}' is declared by no substance")
+    poisons = check_string_list(fname, label, conditions.get("poison_ids"), "conditions.poison_ids")
+    regenerations = check_string_list(fname, label, conditions.get("regeneration_ids"),
+                                      "conditions.regeneration_ids")
+    for substance in poisons + regenerations:
+        if substance not in substances:
+            problems.append(f"{fname}:{label}:conditions: unknown substance '{substance}'")
+
+    ph_range = conditions.get("ph_range")
+    if ph_range is not None:
+        if (not isinstance(ph_range, list) or not 1 <= len(ph_range) <= 2
+                or not all(finite_number(v) for v in ph_range)):
+            problems.append(f"{where}:ph_range must contain one or two numbers")
+        else:
+            lo = ph_range[0]
+            hi = ph_range[1] if len(ph_range) == 2 else ph_range[0]
+            if not (0.0 <= lo <= hi <= 14.0):
+                problems.append(f"{where}:ph_range must satisfy 0 <= min <= max <= 14")
+
+    temperature = conditions.get("temperature_c")
+    if temperature is not None:
+        if (not isinstance(temperature, list) or not 1 <= len(temperature) <= 2
+                or not all(finite_number(v) for v in temperature)):
+            problems.append(f"{where}:temperature_c must contain one or two numbers")
+        else:
+            lo = temperature[0]
+            hi = temperature[1] if len(temperature) == 2 else temperature[0]
+            if not lo <= hi:
+                problems.append(f"{where}:temperature_c minimum exceeds maximum")
+            if finite_number(parent_min_t) and lo < parent_min_t:
+                problems.append(
+                    f"{where}:temperature_c[{lo}] is below the parent min_temperature {parent_min_t}")
+            if finite_number(parent_max_t) and hi > parent_max_t:
+                problems.append(
+                    f"{where}:temperature_c[{hi}] is above the parent max_temperature {parent_max_t}")
+
+    activity = conditions.get("min_catalyst_activity")
+    if activity is not None and (not finite_number(activity) or not 0.0 <= activity <= 1.0):
+        problems.append(f"{where}:min_catalyst_activity must be a number within 0..1")
+    phase = conditions.get("phase")
+    if phase is not None and (not isinstance(phase, str) or phase.strip().lower() not in CHANNEL_PHASES):
+        problems.append(f"{where}:phase must be one of {sorted(CHANNEL_PHASES)} (got {phase!r})")
+
+
+def check_channels(fname, r, substances, functional_groups):
+    """P3.6-3 multi-channel reaction: independent stoichiometry/kinetics per channel."""
+    rid = r.get("id")
+    channels = r.get("channels")
+    if channels is None:
+        return 0
+    if not isinstance(channels, list) or not channels:
+        problems.append(f"{fname}:{rid}:channels must be a non-empty array")
+        return 0
+    if str(r.get("op", "none")).lower() != "none":
+        problems.append(f"{fname}:{rid}: channels are only valid for op=none")
+    for key in ("inputs", "outputs", "catalysts"):
+        if r.get(key):
+            problems.append(f"{fname}:{rid}: channels replace the top-level {key}")
+    if r.get("kinetics") is not None:
+        problems.append(f"{fname}:{rid}: channels replace the top-level kinetics")
+    if r.get("enthalpy_kj_per_mol") is not None:
+        problems.append(f"{fname}:{rid}: enthalpy_kj_per_mol must be declared per channel")
+    check_provenance(fname, rid, r, required=True)
+
+    parent_min_t = r.get("min_temperature")
+    parent_max_t = r.get("max_temperature")
+    identifiers = {}
+    for index, channel in enumerate(channels):
+        if not isinstance(channel, dict):
+            problems.append(f"{fname}:{rid}:channels[{index}] must be an object")
+            continue
+        cid = channel.get("id")
+        if not isinstance(cid, str) or not cid.strip():
+            problems.append(f"{fname}:{rid}:channels[{index}]: id must be a non-empty string")
+            cid = f"#{index}"
+        elif cid in identifiers:
+            problems.append(f"{fname}:{rid}: duplicate channel id '{cid}'")
+        identifiers[cid] = channel
+        label = f"{rid}#{cid}"
+        inputs = channel.get("inputs", [])
+        outputs = channel.get("outputs", [])
+        for key in ("inputs", "outputs", "catalysts"):
+            if key in channel and not isinstance(channel[key], list):
+                problems.append(f"{fname}:{label}:{key} must be an array")
+        if not isinstance(inputs, list) or not inputs:
+            problems.append(f"{fname}:{label}: channel has no inputs")
+        for key in ("inputs", "catalysts", "outputs"):
+            for a in channel.get(key, []):
+                if not isinstance(a, dict):
+                    problems.append(f"{fname}:{label}:{key}: entry must be an object")
+                    continue
+                need_id = a.get("id")
+                if need_id not in substances:
+                    problems.append(f"{fname}:{label}:{key}: unknown substance '{need_id}'")
+                if not finite_number(a.get("grams")) or a.get("grams") <= 0:
+                    problems.append(f"{fname}:{label}:{key}: grams must be a finite number > 0")
+        balance_whitelisted = label in BALANCE_WHITELIST or rid in BALANCE_WHITELIST
+        if not balance_whitelisted and isinstance(inputs, list) and isinstance(outputs, list):
+            check_balance_side(fname, label, inputs, outputs, substances)
+        check_channel_kinetics(fname, label, channel, substances)
+        check_catalysts(fname, channel, label)
+        check_channel_conditions(fname, label, channel.get("conditions"), substances,
+                                 functional_groups, parent_min_t, parent_max_t)
+        enthalpy = channel.get("enthalpy_kj_per_mol")
+        if not finite_number(enthalpy):
+            problems.append(
+                f"{fname}:{label}:enthalpy_kj_per_mol must be a finite number "
+                f"(got {enthalpy!r}); negative is allowed")
+        check_provenance(fname, label, channel, required=False)
+    return len(channels)
+
+
+def check_channel_kinetics(fname, label, channel, substances):
+    """ODE kinetics of one channel: same gates as a top-level reaction."""
+    where = f"{fname}:{label}:kinetics"
+    if not channel.get("outputs"):
+        problems.append(f"{fname}:{label}: no outputs (a channel must declare its product side)")
+    kinetics = channel.get("kinetics")
+    if not isinstance(kinetics, dict):
+        problems.append(f"{where}: missing kinetics (P3.6 channels require solver=ode)")
+        return
+    if str(kinetics.get("solver", "")).lower() != "ode":
+        problems.append(f"{where}: solver must be 'ode' (got {kinetics.get('solver')!r})")
+    k0 = kinetics.get("rate_constant_per_s")
+    if not finite_number(k0) or k0 <= 0:
+        problems.append(f"{where}: rate_constant_per_s must be a finite number > 0 (got {k0!r})")
+    ea = kinetics.get("activation_energy_kj_per_mol")
+    if not finite_number(ea) or ea <= 0:
+        problems.append(f"{where}: activation_energy_kj_per_mol must be a finite number > 0 (got {ea!r})")
+    orders = kinetics.get("orders")
+    if orders is not None:
+        if not isinstance(orders, dict):
+            problems.append(f"{where}: orders must be an object (got {type(orders).__name__})")
+        else:
+            for sid, exponent in orders.items():
+                if sid not in substances:
+                    problems.append(f"{where}:orders: unknown substance '{sid}'")
+                if not isinstance(exponent, int) or isinstance(exponent, bool) or exponent < 0:
+                    problems.append(f"{where}:orders:{sid}: exponent must be an int >= 0 (got {exponent!r})")
+    if kinetics.get("reversible") is True:
+        keq = kinetics.get("keq", kinetics.get("equilibrium_constant"))
+        if not finite_number(keq) or keq <= 0:
+            problems.append(f"{where}: reversible channel needs a positive keq (got {keq!r})")
+    if "enthalpy_kj_per_mol" in kinetics:
+        problems.append(f"{where}: enthalpy_kj_per_mol must be declared at the channel level")
+
+
 def main() -> int:
     substances = {}
+    functional_groups = set()
     for f in sorted((DATA / "substances").glob("*.json")):
         doc = load_json(f)
         if isinstance(doc, dict):
@@ -536,6 +748,9 @@ def main() -> int:
             if isinstance(s, dict) and s.get("id"):
                 substances[s["id"]] = s
                 check_substance_schema(f.name, s)
+                for group in s.get("functional_groups", []):
+                    if isinstance(group, str):
+                        functional_groups.add(group)
     if not substances:
         problems.append("no substances loaded")
         return 1
@@ -546,6 +761,8 @@ def main() -> int:
                 problems.append(f"{where}: unknown substance '{i}'")
 
     reactions = 0
+    channel_reactions = 0
+    channels = 0
     for f in sorted(DATA.glob("reactions/*.json")):
         doc = load_json(f)
         if not doc:
@@ -557,6 +774,11 @@ def main() -> int:
                     need([a.get("id")], f"{f.name}:{r.get('id')}:{key}")
             if r.get("op", "none") not in ("none", "filter", "extract", "distill", "recrystallize", "dissolve", "cool_crystallize", "refine"):
                 problems.append(f"{f.name}:{r.get('id')}: unknown op '{r.get('op')}'")
+            declared_channels = r.get("channels")
+            if declared_channels is not None:
+                channel_reactions += 1
+                channels += check_channels(f.name, r, substances, functional_groups)
+                continue
             if r.get("op", "none") == "none" and not r.get("inputs") and not r.get("outputs"):
                 problems.append(f"{f.name}:{r.get('id')}: empty stoichiometric reaction")
             check_kinetics(f.name, r, substances)
@@ -625,7 +847,8 @@ def main() -> int:
     for f in sorted(DATA.glob("recipes/*.json")):
         load_json(f)
 
-    print(f"substances={len(substances)} reactions={reactions} problems={len(problems)} warnings={len(warnings)}")
+    print(f"substances={len(substances)} reactions={reactions} channel_reactions={channel_reactions} "
+          f"channels={channels} problems={len(problems)} warnings={len(warnings)}")
     for p in problems[:40]:
         print("  -", p)
     for w in warnings[:20]:
