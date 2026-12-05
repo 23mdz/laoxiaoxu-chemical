@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[05 数据格式](05-content-schema.md) · 下一章：[07 测试与性能](07-testing-and-performance.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 6.1 基础操作
 
@@ -17,7 +17,7 @@
 | 密封 | 带密封附件（塞子/冷凝管等）；`sneak + 空手` 切换密封或拆最后附件 |
 | 管道 | 管道自动连接相邻管道/泵/容器；泵对相邻容器按 EXTRACT/INSERT 抽/送，管道网络按液位迟滞自动循环；泵贴冷却夹套旁、RPM>0 且泵储罐有水（或能自吸相邻水源）时，夹套自动按 `flow = min(2 L/s, 有效RPM×2/300)` 循环，**与 EXTRACT/INSERT 模式无关** |
 | 反应面板 | 空手右键容器，或配置手杖右键 |
-| 连续流程设备 | 放置 `cstr_reactor`/`flash_drum`/`heat_exchanger`/`process_tank`/`process_heater`；空手或配置手杖右键打开 `ProcessScreen`，用 `-`/`+` 改温度/压力/热负荷/冷却/UA；默认 OBSERVE 只显示，`/chemical flowsheet commit true` 才真正输运（§6.14） |
+| 连续流程设备 | P3.4：`cstr_reactor`/`flash_drum`/`heat_exchanger`/`process_tank`/`process_heater`；P3.5：`pfr_reactor`/`extractor`/`crystallizer`/`dryer`/`distillation_column`。空手或配置手杖右键打开 `ProcessScreen`，用 `-`/`+` 改温度/压力/热负荷/冷却/UA/段数/级数/N/f/R/D；默认 OBSERVE 只显示，`/chemical flowsheet commit true` 才真正输运（§6.14/§6.15） |
 | 温度计 | 装 `thermometer` 附件后输出 0–15 红石：LINEAR（20–400 °C 线性）或 SWITCH（设定值 + 回差锁存，用于闭环控温，§6.8） |
 | 研钵 | 空手右键研钵把其中固体磨成粉末（`ground` 随容器 NBT 保存）；粉末在 ≥20 °C 即可溶解，未研磨固体仍需要 ≥60 °C |
 | 天平 | 手持任意化学容器右键天平：显示总质量 / 体积 / 物质种类 |
@@ -57,12 +57,14 @@
 3. 加热；`DistillationNode` 每 10 tick 转移轻组分，冷凝效率由附件决定。
 4. 无接收瓶且无管道时不会连续蒸馏；`op:distill` 是单机兼容模式。
 
-## 6.5 过滤/萃取/结晶
+## 6.5 过滤/萃取/结晶/干燥
 
 - 过滤：漏斗/布氏漏斗 + 抽滤瓶；固体+液体时 `FilterNode`/`op:filter` 分离。
-- 萃取：分液漏斗（`SEPARATES`），按密度分层舀出。
-- 结晶：加热浓缩（`evaporate_water` 伪反应/蒸馏）→ 冷却到 30°C 以下（`cool_crystallize`）→ 过滤。
+- 萃取：分液漏斗（`SEPARATES`），按密度分层舀出；连续萃取用 `extractor`（§6.15）。
+- 结晶：加热浓缩（`evaporate_water` 伪反应/蒸馏）→ 冷却到 30°C 以下（`cool_crystallize`）→ 过滤；
+  连续结晶用 `crystallizer`（§6.15）。
 - 重结晶：`recrystallize` 需要水 + 过饱和 + 纯度 <0.98。
+- 连续干燥：`dryer`（§6.15）用热负荷蒸发湿料中的水，干料/蒸汽分开。
 
 ## 6.6 冷却水循环
 
@@ -138,6 +140,11 @@
 | 产线不动/流量全 0 | 是否执行了 `/chemical flowsheet commit true`（默认 OBSERVE 只显示）；泵是否运行、是否有 `NO_FLOW`/`INSUFFICIENT_HEAD`；设备是否连在同一个网络 |
 | 闪蒸面板状态 error | 压力高于泡点=单相进料（`FLASH_SINGLE_PHASE`），降低压力或确认进料温度/组成；缺 Antoine 数据的物种按不挥发走液相 |
 | CSTR 面板无反应 | 温度是否在数据窗口、催化剂是否还在、`requires_heat/stir/sealed` 是否满足；连续 CSTR 不评估 pH/输入纯度门槛（§11.10） |
+| PFR 报 `PFR_NO_HOLDUP` | 先给 PFR 预充液体持留（倒入或上游灌满），空设备不会自己建持留 |
+| 精馏塔报 `DIST_UNSUPPORTED_MODE` | 只支持 CMO + 全凝器 + 平衡再沸器；检查 cmo=1、冷凝器类型、再沸器类型 |
+| 精馏塔 xD 达不到 0.80 | 冻结设计（N=10/f=5/R=2/1 atm）本身受限，见 §6.15 与 [精馏规格](p3/distillation-spec.md)，不是操作错误 |
+| 精馏塔报 `DIST_TEMPERATURE_OUT_OF_RANGE`/`DIST_VLE_UNAVAILABLE` | 塔温超出 Antoine/NRTL 公共窗口或缺 pair；不静默外推，先检查进料/压力/数据 |
+| 结晶器/萃取器/干燥器报 SEP_* | 缺溶解度数据、缺溶剂、缺进料或参数非法；按面板诊断补料/改参数，设备不会伪造产率 |
 | 泵不吸水/水桶加不进去 | 泵储罐 2 L、自动补水到 1 L；若手动灌到 >1 L，先用空桶或容器取出一部分；确认泵只接受水 |
 | 比较器不随温度变 | 容器必须装 `thermometer` 附件，且比较器在容器旁 |
 | 旧存档显示 missing | 内容被删除；用 `vessel export/clear` 处理（`/chemical` 或 `/chemistry`） |
@@ -148,6 +155,8 @@
 - **控压平衡**：同一气相可逆反应分别在常压、+200 kPa 下跑到平衡，用面板 mol 对比转化率（Le Chatelier）。
 - **红石自动控温**：把 §6.8 的闭环接到乌洛托品/酯化装置，比较手动 vs 自动的温度带与产物。
 - **全 ODE 曲线**：任选 [05 §5.8](05-content-schema.md) 的样板反应，观察 dT/dt 与正/逆速率随温度的变化。
+- **PFR vs CSTR**：同一进料分别走 `pfr_reactor`（段数 5 → 20 → 100）与 `cstr_reactor`，比较出口转化率随段数/停留时间的收敛。
+- **精馏 R 单变量**：固定 N/f/D/P，只改回流比 1.5/2/3，观察 xD 单调升高（0.74659 → 0.75935 → 0.77429）及共沸上限。
 - 修改冷却水流量与加热功率，记录同一装置的产物分布差异。
 
 ## 6.12 示例实验台（ch-test 存档内）
@@ -216,3 +225,53 @@ P3.4 的第一条完整产线把“批次烧瓶”升级成连续设备；设备
 - 两级闪蒸自动化自检：产品 266.0 g、纯度 **92.76 wt%**、Xsp 0.7069、Xov 0.4076、S 1.0003；
 - 回收开/关：回收线把闪蒸液相送回原料罐，线内多保留约 1.08 kg 酯；关闭回收会把未反应物排进废液罐。
 - 以上是模型读数，不是 GUI 逐位复现；GUI 验收记录与未验证项见 [P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)。
+
+## 6.15 P3.5 连续设备：PFR / 精馏 / 萃取 / 结晶 / 干燥
+
+P3.5 的 5 个设备都走同一条 flowsheet 路径：放置后默认 **OBSERVE**（只求解/显示），
+`/chemical flowsheet commit true` 后才真正输运。右键设备打开 `ProcessScreen`：基础区显示参数
+（按钮当前值，`-`/`+` 生效）与状态，`高级`/`Advanced` 区显示 metrics、诊断；精馏塔另有逐级 x/y/T 剖面。
+详细模型/读数见 [11 §11.8](11-p3-flowsheet.md) 与 [P3.5 报告](p3/p3.5-report.md)。
+
+### PFR（`pfr_reactor`，3000 mL）
+
+1. 任意面接进料泵/上游设备、任意面接产品罐；**先给 PFR 预充液体持留**（右键倒入或上游灌满），
+   没有持留会报 `PFR_NO_HOLDUP`。
+2. 面板设温度（默认 80 °C）、段数 1–100（默认 20）；段数越高越接近理想 PFR。
+3. commit 后看停留时间（约 4 s @ 默认装料/流量）、出口温度与目标产物流量；改段数/温度对比出口组成。
+4. 参考：真实客户端 GUI 把段数 20→25，产品罐收到 2816.63 g（其中乙酸乙酯 860.97 g）。
+
+### 精馏塔（`distillation_column`，6000 mL）
+
+1. 任意面接进料（可用泵+原料罐），`up` 面接馏出液罐、下方接釜液罐；回流是塔内部流股，**不需要也不应该**
+   再接外部回流线。
+2. 面板设 N（默认 10）、feedStage（默认 5）、R（默认 2）、D（默认 0.154 mol/s）、压力（1 atm）、
+   冷凝器温度（默认 25 °C）；这些是标准案例冻结值。
+3. commit 后看 status=`separating`、xD/xB、Qc/Qr、迭代与残差；高级区看逐级 x/y/T 剖面。
+   `cmo=false`/部分冷凝会显示 `DIST_UNSUPPORTED_MODE`；缺 NRTL pair/超温窗口显示 `DIST_VLE_UNAVAILABLE`/
+   `DIST_TEMPERATURE_OUT_OF_RANGE`，不会静默退回理想。
+4. **目标限制（如实）**：冻结设计（N=10、f=5、R=2）达不到 x_D ≥0.80；D\*=0.154 mol/s 是 interim 冻结值。
+   标准案例读数 x_D=0.759347、x_B=0.216384；GUI 世界进料更大时按 D/F=0.154 运行，绝对热负荷不同。
+
+### 萃取器（`extractor`，4000 mL）
+
+1. 顶部/正面接溶剂入口，顶部接 extract 出口，底部接 raffinate 出口；原料从其余面进入。
+2. 面板设温度、级数 1–50、分配系数 K（默认 1，内置测试常用 3–6）与压力。
+3. commit 后看萃取率、extract/raffinate 流量与质量；缺溶剂显示 `SEP_EXTRACTOR_NO_SOLVENT`。
+   简化模型：错流 + 显式 K，不是严格 LLE。
+
+### 结晶器（`crystallizer`，4000 mL）
+
+1. 任意入口接原料，顶部接蒸汽/真空，底部接固体出口，前/侧接母液出口。
+2. 面板设温度（默认 20 °C）、蒸发量 g/s（0 = 纯冷却）与压力；溶质由溶解度数据自动识别。
+3. commit 后看固体流量、结晶量、母液组成与能量账；缺溶解度数据报
+   `SEP_CRYSTALLIZER_NOT_AVAILABLE`，不伪造产率。
+
+### 干燥器（`dryer`，2000 mL）
+
+1. 任意入口接湿料，顶部接蒸汽排空，前/侧接干料产品。
+2. 面板设热负荷 W（默认 50 kW）与压力；commit 后看蒸发量、进出口含水率、能耗。
+3. 只蒸发最易挥发组分（水）；缺数据/非法压力报 `INVALID_PARAMETER`。
+
+> 5 个设备都会保存 Holdup/settings 并在重进后恢复；`commit` 是内存开关，重进后回到 OBSERVE，需要重新开启。
+> 真实 GUI 5 设备验收（51 张截图）与专用服务器 44/0 的读数见 [gui-test-plan §17](p3/gui-test-plan.md)。

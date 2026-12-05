@@ -3,6 +3,162 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 11 flowsheet);
   data schema in 05, testing in 07, extending in 08
 
+## 1.36.0 (P3.5: thermodynamics tier 2, PFR, multistage distillation, extraction/crystallisation/drying)
+
+### Thermodynamics tier 2 (NRTL / gamma-phi / VLE)
+
+- `core/thermo/impl/NrtlActivityModel`: `tau_ij = a_ij + b_ij/T` (a dimensionless, b in K),
+  `alpha_ij = alpha_ji` fixed at 0.3, **asymmetric**; binary closed form plus the multicomponent
+  general formula (checked against each other to 1e-12). Missing pairs, out-of-window temperatures,
+  invalid compositions and non-finite G all fail explicitly; the energy form `g_ij` is converted once
+  at the loader (`b = g/R`, `a = 0`) and mixing g with a/b is rejected.
+- New `data/chemical/properties/binary/`: index + 4 pairs. Water-ethanol NRTL (11 fit points,
+  3 held-out points and the 1 atm azeotrope as independent validation; max |dT| 0.152 K, max |dy|
+  0.0039, azeotrope T = 351.3565 K / dx = +0.0152); water-acetic acid `provisional_estimate`
+  (confidence 0.2, 0 fit points, not for design); benzene-toluene explicit **ideal baseline**
+  (T = 336.5722 K and y = 0.73521 at 40 kPa, <= 1e-9 K from Raoult); ethanol-ethyl acetate
+  single azeotrope anchor (b not identifiable).
+- `GammaPhiVleModel`: `y_i P = x_i gamma_i Psat_i` with **phi = 1 stated explicitly** in
+  `ASSUMPTIONS`; bubble/dew/isothermal flash/azeotrope, convergence exceptions. Exact calls reject
+  missing pairs/Antoine data/out-of-window; an **explicitly named ideal fallback API** returns
+  `EXPLICIT IDEAL APPROXIMATION` warnings instead of silently falling back.
+- `SolverSelector`: RK4 stability bound `|lambda| h <= 2.78`, safety factor 0.5, override vocabulary
+  `auto/rk4/bdf1`, `bdf2`/`radau` rejected (not implemented); rigid k = 1e5 1/s test shows RK4
+  collapsing and BDF1 taking the full step (A = 1/5001). The selector is a strategy object; the
+  default solver is still RK4.
+- JUnit: 46 new tier-2 tests (`core.thermo` 102 total).
+
+### PFR (tanks-in-series)
+
+- New `core/unitop/pfr/PfrDevice`: 1-100 segments (default 20), per-segment inventory/temperature/
+  reaction rate through the `CstrReactionModel` callback, isothermal/adiabatic/constant-duty energy
+  boundaries, pressure interface, inlet/outlet/residence-time accessors and structured diagnostics
+  (`PFR_NO_HOLDUP`, segment/flow/temperature failures).
+- Convergence (first order A->B, k = 0.2 1/s, tau = 5 s): X = 0.598122 / 0.614457 / 0.623111 /
+  0.628525 / 0.630289 for N = 5/10/20/50/100 versus the analytic 0.632121; error falls first order
+  in 1/N (err(50)/err(100) = 1.96) and N = 100 is within **0.183 %** of the ideal PFR.
+- JUnit: 45 PFR tests (analytic comparison, segment convergence, series-CSTR limit, energy/mass
+  conservation, determinism, diagnostics).
+
+### Distillation (CMO equilibrium stages)
+
+- New `core/unitop/distillation/**`: CMO equilibrium-stage column, total condenser (not counted in
+  N), independent partial-vaporisation equilibrium reboiler (total VLE boundaries N+1), Wang-Henke
+  tridiagonal + per-stage bubble point, total condensate x_D = y_1, deterministic initial profile,
+  diagnostics (`DIST_UNSUPPORTED_MODE`, `DIST_*` family). `cmo=false`, partial condensers and
+  non-equilibrium reboilers are **rejected**, never silently downgraded.
+- Deterministic offline D scan (standard case F = 1 mol/s, z = 0.30, saturated liquid, 1 atm, N = 10,
+  f = 5, R = 2): 201 candidates evaluated (main D/F 0.20-0.45 step 0.002 plus a low-end extension);
+  OK = 106, temperature out of range = 85, not converged = 10. Feasible D/F = **[0.050, 0.260]**
+  (upper edge refined to 0.2611 mol/s); best x_D = 0.7613, best x_B = 0.1379. The frozen design
+  **cannot meet x_D >= 0.80 and x_B <= 0.05** - a design limit (f = 5), not missing data. The
+  standard case freezes **D* = 0.154 mol/s (interim)** and records the demo target as not reached;
+  f = 10 gives x_D ~ 0.8002 only as design-improvement evidence.
+- Standard case (D* = 0.154 mol/s): **x_D = 0.759347, x_B = 0.216384** (91.55 / 37.93 wt%),
+  T_D/T_B = 351.6131/356.0200 K, D/B = 0.154/0.846, L_r/V_r/L_s/V_s = 0.308/0.462/1.308/0.462 mol/s,
+  **Qc = -18.152 kW, Qr = +18.485 kW, R_E = 0.303 kW, eps_E = 1.64 %** (<= 5%),
+  r_T = 3.14e-8 K, r_M = 1.13e-9, r_All = 3.53e-10; 49 cold-start iterations (3 warm), 0 fallbacks;
+  stages 5-10 are a stripping pinch. R = 1.5/2/3 gives x_D = 0.74659/0.75935/0.77429 (monotone).
+- Data: ethanol liquid Cp validity 351.5 -> 380 K, a 380 K Watson vaporisation anchor and Antoine
+  366.63 -> 373.65 K, all marked `estimate=true` with source/uncertainty/valid range (no silent
+  extrapolation).
+- Performance: dedicated-server fixed-step 10-stage column **P95 0.448 ms** (was 15.324 ms,
+  ~34x faster), avg 0.3036 ms, P99 0.878 ms; core hot path avg 0.170-0.188 ms, P95 0.219-0.253 ms,
+  ~27.7-28.4 KiB/solve. `DistillationFastVle` uses bracket-guarded Newton bubble points, a
+  deterministic warm start and post-convergence polishing without copying formulas or changing
+  tolerances.
+- JUnit: 36 distillation tests (synthetic alpha = 2.5 appendix B, standard case, D-scan determinism,
+  R single-variable, energy closure, failure diagnostics, microbenchmark).
+
+### Extraction / crystallisation / drying
+
+- New `core/unitop/separation/**`: `ExtractorDevice` (cross-current, 1-50 stages, explicit K(T),
+  simplified LLE), `CrystallizerDevice` (solubility-table cooling/simplified evaporation, solid and
+  mother-liquor outlets, no fixed split), `DryerDevice` (convective drying of the most volatile
+  component, wet/dried outlets, mass/energy closure).
+- New solubility data `data/chemical/properties/solubility/` (NaCl, KNO3, sucrose) with source/unit/
+  temperature range/confidence; missing data fails (`SEP_CRYSTALLIZER_NOT_AVAILABLE`), no fabricated
+  yields.
+- World acceptance: extractor X = 0.6417, 5000 -> 5000 g, long-run drift 0.00 g; crystalliser solid
+  96.9 g/s / 290.7 g captured, energy account -73175.66 W with 0.0000 W residual; dryer 148.2 g
+  evaporated, product 65.6 g NaCl, moisture 0.88328 -> 0.19429, energy 360000/360000 J and the world
+  loses exactly the vented vapour.
+- Fixed during this wave: pump through-flow mass conservation (`FlowPlanner` pump edges are fixed
+  flow sources; extractor 120 s drift -989.51 -> 0.0000 g) and the crystalliser material-balance dt
+  unit (consistent at dt = 0.1/0.5/1/2 s, regression test).
+- JUnit: 92 separation tests (mass/energy, solvent ratio, cooling, mother liquor, dt normalisation,
+  missing data/infeasible diagnostics).
+
+### Minecraft devices and GUI
+
+- 5 new blocks with custom non-cube models/textures, facing + active blockstates and live status
+  feedback: `pfr_reactor` 3000 mL (any-face in/out, pre-charged holdup), `extractor` 4000 mL
+  (solvent top/front inlet, extract top, raffinate bottom), `crystallizer` 4000 mL (vapour top,
+  solid bottom, mother liquor front/side), `dryer` 2000 mL (wet any inlet, vapour top, dried
+  front/side), `distillation_column` 6000 mL (feed in, distillate top, bottoms bottom, reflux is an
+  internal CMO stream).
+- Extended `ProcessScreen`: PFR segments/residence time, extractor stages/K, crystalliser
+  temperature/evaporation, dryer duty/moisture, column N/feed stage/R/D/condenser plus the per-stage
+  x/y/T profile, advanced metrics and diagnostics; basic/advanced information split; current-value
+  parameter buttons. Recipes, creative tab, lang and JEI info included; dropped items keep
+  holdup/settings and reload restores them.
+- Flowsheet path: all five are `NetworkNode`s with six TUBE faces, default OBSERVE,
+  `/chemical flowsheet commit true` transport, `PAUSED_UNLOADED`, save/reload.
+- Real-client GUI acceptance (ch-test, `p3-gui-line`): 5 devices, 51 valid screenshots; PFR
+  segments 20->25 -> product tank 2816.63 g (ester 860.97 g); extractor K 6->6.5 -> extract
+  9086.79 g; crystalliser target 10->5 C -> solid 729.04 g KNO3; dryer duty 120->125 kW -> 300.00 g
+  NaCl + 21.95 g water at 85.6 C; column R 2.00->2.25 -> distillate 171.51 g (88.9 wt% ethanol),
+  bottoms 886.45 g (45.2 wt%), Qc/Qr ~ -18.15/+18.46 kW. Save/reload restores products and settings.
+- Dedicated server (`run-p35-server-test.ps1`, no client): 5 P3.5 rigs + the P3.4 line = 6 networks /
+  33 devices / 28 edges all CONVERGED; 120 s committed run -> **44 checks / 0 FAIL**, PFR +0.0122 g,
+  extractor 0.0000 g, crystalliser 0, dryer open boundary (678.05 g vented), column 0; save + full
+  restart restores all holdups; SLP 2/2.
+
+### Performance
+
+- 10-stage distillation fixed step: **P95 0.448 ms** (target <= 2 ms) versus 15.324 ms before the
+  optimisation; 6-network fixed step P95 5.945 ms.
+- 20 reactors x 100 ticks: **20.91 us/tick/reactor**; 20 networks / 100 nodes avg 230.07 us,
+  worst 1883 us; single network avg 5.11 us; server ~19.6 TPS in the sampled window, no full GC.
+  Allocation rate was not instrumented (GC counts are not an allocation measurement).
+
+### Verification
+
+- `./gradlew test`: **470/470 in 59 suites** (1.35's 241 + 229 P3.5 tests: tier-2 46, PFR 45,
+  distillation 36, separation 92, generic `MetricSpecTest` 10).
+- `tools/verify.ps1 -SkipClient`: **SELFTEST: OK (1116 checks + 29 walkthroughs), 0 FAIL**;
+  suite PASS counts: chemistry 207, container 133, network 101, redstone 54, organic 112, thermal 14,
+  integration 20, flowsheet 61, continuous 45, P3.5 devices 141, distillation device 128, production
+  line 86, legacy 13, perf 1. Data audit 182 substances / 123 reactions / 0 problems / 0 warnings;
+  jar 1286 entries, 99 apparatus, 60 placeable; build produces `chemical-1.36.0.jar`.
+- Client smoke test remains at 19 render checks (historical run; the P3.5 devices/panels were not
+  added to `ClientRenderSelfTest`).
+- Documentation: new [docs/p3/p3.5-report.md](docs/p3/p3.5-report.md),
+  [docs/p3/thermo-validation.md](docs/p3/thermo-validation.md),
+  [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md),
+  [docs/p3/performance-baseline.md](docs/p3/performance-baseline.md); GUI/server record in
+  [docs/p3/gui-test-plan.md](docs/p3/gui-test-plan.md) section 17; all docs bumped to 1.36.0.
+
+### Known limits (honest)
+
+- The frozen distillation design is design-limited (x_D 0.759347 < 0.80 target, D* = 0.154 mol/s
+  interim); meeting 0.80/0.05 needs a design change (e.g. feed stage 10) or a different separation
+  (pressure-swing/extractive/azeotropic), not tolerance widening.
+- Distillation is **CMO, not rigorous MESH**: no stage hydraulics/flooding/pressure drop/efficiency/
+  dynamic holdup/control; Qc/Qr are post-hoc boundaries, phi = 1 and liquid mixing enthalpy is
+  ignored.
+- Separation models are simplified: extraction is cross-current with an explicit K (not rigorous
+  LLE), crystallisation is a solubility-table cooling/evaporation model, drying evaporates only the
+  most volatile component.
+- Tier-2 data cover only four binary pairs: water-acetic acid is provisional (not for design),
+  ethanol-ethyl acetate only has an azeotrope anchor, and the high-temperature ethanol Cp/lambda/
+  Antoine range is an explicit estimate extension.
+- Not verified: two real graphical clients / cross-client sync (SLP 2/2 only), >120 s long soak,
+  allocation-rate instrumentation, the GUI overview screenshot camera orientation (03), and the new
+  devices/panels in the 19 client render checks.
+- The world rig runs the column at D/F = 0.154 (F = 1.4187 mol/s) so its absolute Qc/Qr differ from
+  the F = 1 mol/s core standard case even though the compositions agree.
+
 ## 1.35.0 (P3.4: flowsheet simulation and the first continuous production line)
 
 ### Core contracts (pure Java, no Minecraft imports)

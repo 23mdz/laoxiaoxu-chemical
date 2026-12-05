@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[03 仿真内核](03-simulation-kernel.md) · 下一章：[05 数据格式](05-content-schema.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 4.1 容器模型
 
@@ -33,7 +33,7 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 | `PumpBlockEntity` | 泵；2 L 储罐（自动补水到 1 L，留水桶空间）；控制模式 MANUAL/REDSTONE_ANALOG/REDSTONE_SWITCH；有效 RPM 决定流量预算；可作网络节点 |
 | `CoolingJacketBlockEntity` | 冷却夹套；500 mL 冷却液；与相邻容器换热；可倒入/舀出冷却水；进液/回水；泵循环读泵的**有效** RPM |
 | `MachineSettingsBlockEntity` | 加热套/搅拌器设置：目标温度、RPM、功率、控制模式；配置手杖打开 GUI；读档时 clamp |
-| `ContinuousProcessBlockEntity` | **P3.4 连续设备**：CSTR/闪蒸/换热器/储罐/加热器共用；六面 TUBE 端口（`NetworkNode`）；保存 Holdup/settings，同步 metrics/diagnostics 面板；参数按钮显示当前值 |
+| `ContinuousProcessBlockEntity` | **P3.4 + P3.5 连续设备**：CSTR/闪蒸/换热器/储罐/加热器与 PFR/萃取器/结晶器/干燥器/精馏塔共用；六面 TUBE 端口（`NetworkNode`）；保存 Holdup/settings，同步 metrics/diagnostics 面板；参数按钮显示当前值 |
 
 ## 4.4 管网
 
@@ -144,7 +144,7 @@ MANUAL 忽略信号；`effectiveSpeedRpm()` 同时驱动管道流量、泵↔容
 
 ## 4.9 连续流程设备（P3.4）
 
-5 个连续设备与容器/泵/管道共用同一套六面 TUBE 端口和网络发现，区别是物料以 **mol/s 流股**在设备间
+5 个 P3.4 连续设备与容器/泵/管道共用同一套六面 TUBE 端口和网络发现，区别是物料以 **mol/s 流股**在设备间
 输运，而不是批次容器内容；物理模型在 `core/unitop`，世界侧只保存 Holdup/参数/面板。
 
 | 方块 | 容量 | 端口约定 | 面板参数 | 物理 |
@@ -164,33 +164,58 @@ MANUAL 忽略信号；`effectiveSpeedRpm()` 同时驱动管道流量、泵↔容
   `/chemical flowsheet commit true` 后由连续设备模型真正输运，旧 flow pass 暂停，避免同一物料被搬两次。
   完整产线示例见 [11](11-p3-flowsheet.md)。
 
-## 4.10 流程命令与诊断
+## 4.10 P3.5 连续流程设备
+
+P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`ContinuousProcessBlockEntity` 与 flowsheet
+调度路径；区别是 blockstate 带水平朝向 `facing` 与 `active`，模型/纹理为原创（非 `cube_all`），
+`ProcessScreen` 增加对应参数/高级指标区。
+
+| 方块 | 容量 | 端口约定 | 面板参数 | 物理 |
+| --- | ---: | --- | --- | --- |
+| `pfr_reactor` | 3000 mL | 任意面进/出；需预充持留 | 温度、段数 1–100、压力 | `PfrDevice` 串联 CSTR，逐段反应/能量 |
+| `extractor` | 4000 mL | solvent 顶/前入口、extract 顶出口、raffinate 底出口 | 温度、级数 1–50、分配 K、压力 | 错流萃取 + 显式 K(T)，物料闭合 |
+| `crystallizer` | 4000 mL | 蒸汽顶、固体底、母液前/侧 | 温度、蒸发 g/s、压力 | 溶解度表冷却/简化蒸发，固/母液两出口 |
+| `dryer` | 2000 mL | 湿料任意入口、蒸汽顶、干料前/侧 | 热负荷 W、压力 | 对流干燥，湿/干两出口与能量账 |
+| `distillation_column` | 6000 mL | feed 任意入口、distillate 顶、bottoms 底；回流为内部端口 | N、feedStage、R、D、压力、冷凝器温度、CMO/全凝/平衡再沸器 | CMO 平衡级 + Wang-Henke，逐级 x/y/T |
+
+- 5 个设备都默认 **OBSERVE**，`/chemical flowsheet commit true` 后输运；区块卸载整网络
+  `PAUSED_UNLOADED`；破坏掉落带 `process` NBT、重放/读档恢复 Holdup/settings。
+- 精馏塔的 `reflux` 是**设备内部 CMO 流股**（全凝器在模型内部返回），不是外部边；把内部回流
+  再接一条外部边会重复计质量。`cmo=false`/部分冷凝/非平衡再沸器返回 `DIST_UNSUPPORTED_MODE`。
+- 设备读数、端口证据与专用服务器结果见 [11 §11.8](11-p3-flowsheet.md) 与
+  [P3.5 报告](p3/p3.5-report.md)。
+
+## 4.11 流程命令与诊断
 
 ```powershell
-/chemical flowsheet [info|devices|edges|report|diagnostics]   # 看向产线任一设备
+/chemical flowsheet [info|devices|edges|report|diagnostics]   # 看向产线任一设备；控制台/RCON 对已加载网络
 /chemical flowsheet compile                                   # 强制拓扑重编译
 /chemical flowsheet commit true|false                         # OBSERVE / commit 输运
 /chemical stream                                              # 边流股摘要（mol/s、g/s、T、P、组分数）
 ```
 
 - `report` 打印 `SolveReport`：status/iterations/residual/耗时/failedDevices；`diagnostics` 打印
-  `NO_FLOW`、`FLASH_SINGLE_PHASE`、`TANK_OVERFLOW`、`PUMP_DRY_RUN` 等玩家可见诊断。
-- 参数变化（GUI 温度/压力/RPM/UA）会在下个固定步自动重解；拓扑变化（放/拆方块）重编译并保留 Holdup。
+  `NO_FLOW`、`FLASH_SINGLE_PHASE`、`TANK_OVERFLOW`、`PUMP_DRY_RUN`、`SEP_EXTRACTOR_NO_SOLVENT`、
+  `SEP_CRYSTALLIZER_NOT_AVAILABLE`、`SEP_DRYER_NO_FEED`、`DIST_*` 等玩家可见诊断。
+- 参数变化（GUI 温度/压力/RPM/UA/段数/级数/K/N/f/R/D）会在下个固定步自动重解；拓扑变化重编译并保留 Holdup。
 - 设备所在区块卸载时整网络 `PAUSED_UNLOADED`（不强制加载），恢复后校验拓扑继续。
+- 无玩家时（控制台/RCON）`flowsheet`/`stream`/`commit` 对当前已加载的所有网络操作，输出格式与玩家路径兼容。
 
-## 4.11 性能（实测 1.34.0；P3.4 未重跑基准）
+## 4.12 性能（实测 1.34.0；P3.4/P3.5 未重跑该管网基准）
 
 | 场景 | 结果 |
 | --- | --- |
 | 单网络 tick | avg 1.32 µs，worst 19 µs |
 | 20 网络 / 100 节点 | avg 60.68 µs/tick，worst 992 µs（预算 2000） |
-| 20 反应器 × 100 tick | 21.79 µs/tick/reactor |
+| 20 反应器 × 100 tick | 21.79 µs/tick/reactor（P3.5 复测 20.91） |
 | 空闲容器 | 3.5 µs/tick |
 | RK4 | 0.58 µs/step，0.01 B/step |
+| 10 级精馏固定步 | P95 0.448 ms（P3.5 服务器实测，见 [performance-baseline](p3/performance-baseline.md)） |
 
-## 4.12 交叉阅读
+## 4.13 交叉阅读
 
 - 反应如何决定速率/温度/压力：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
 - 连续设备/PortGraph/产线：[11](11-p3-flowsheet.md)
+- P3.5 设备/精馏/分离：[P3.5 报告](p3/p3.5-report.md)、[精馏规格](p3/distillation-spec.md)
 - 仪器操作流程与红石实验：[06](06-gameplay-and-instruments.md)
 - 如何新增器材/节点行为：[08](08-extending.md)

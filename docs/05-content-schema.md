@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 5.1 目录布局
 
@@ -10,6 +10,8 @@
 src/main/resources/data/chemical/
   substances/*.json        物质（数组或 {"substances":[...]}）
   properties/*.json        P3 tier-1 热力学（index.json + 每物种 Cp/Antoine/汽化焓/生成焓）
+  properties/binary/*.json P3.5 二元 NRTL/ideal 数据（index + 4 pair）
+  properties/solubility/*.json P3.5 溶解度数据（index + NaCl/KNO3/蔗糖）
   reactions/*.json         反应（{"reactions":[...]}）
   acidity/ thermo/ safety/ azeotropes/ passivation/ indicators/ rules/
                            规则表；rules/ 内为 decomposition.json 与 solubility_rules.json
@@ -216,9 +218,56 @@ P3.1 把物质内容 schema 扩到 v2（新增可选 `functional_groups/structur
 `audit_data.py` 用同一容差复算，`BALANCE_WHITELIST` 只保留历史已核对的例外。`op!="none"` 单元操作与
 `evaporate_water`/`dry_contents` 两条纯消耗 pseudo 反应不参与化学计量守恒门。
 
-## 5.11 交叉阅读
+## 5.11 P3.5 二元 VLE 与溶解度数据
+
+P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格校验；缺文件/缺方向/越界都显式失败，
+设备不会静默退回 ideal 或伪造产率。
+
+### 5.11.1 二元活度数据（`properties/binary/`）
+
+`index.json` 声明 `schema/dataset/units/pairs`；每个 pair 文件包含：
+
+| 字段 | 说明 |
+| --- | --- |
+| `pair` / `species` | 两个物种 id（顺序与方向有关，NRTL 非对称） |
+| `model` | `nrtl` 或 `ideal`（ideal 必须 τ=0，非零 τ 被拒绝） |
+| `alpha` | NRTL 非对称参数（内置数据固定 0.3；ideal 下无效） |
+| `directions` | `first->second` 与 `second->first` 两个方向，各含 `a`/`b`（τ = a + b/T）或能量形式 `g_ij_j_per_mol` |
+| `temperature_min_k` / `temperature_max_k` | pair 的有效温度窗口；与两个物种 Antoine 窗口取交集 |
+| `source` / `confidence` / `uncertainty` | 来源与置信度（0..1） |
+| `fit` / `validation` | 分开记录：拟合点/方法，与独立验证点（`independent: true/false`） |
+
+- 同一方向同时写 `g_ij_j_per_mol` 与 `a`/`b` 会被拒绝；能量形式只在加载层换算 `b = g/R`。
+- 缺方向、缺来源、单位错误、α 非法、T 范围反置、重复 pair、ideal 带非零 τ 都会拒绝加载。
+- 内置 4 对：水-乙醇（NRTL，拟合+独立验证）、水-乙酸（provisional estimate）、苯-甲苯（ideal 基准）、
+  乙醇-乙酸乙酯（共沸锚点）。验证数值见 [thermo-validation.md](p3/thermo-validation.md)。
+
+```json
+{"pair": ["water", "ethanol"], "model": "nrtl", "alpha": 0.3,
+ "directions": {"first->second": {"a": -5.281482, "b": 1786.681176},
+                "second->first": {"a": 4.883421, "b": -1000.072519}},
+ "temperature_min_k": 351.0, "temperature_max_k": 369.0,
+ "source": "...", "confidence": 0.75, "fit": {"...": "..."}, "validation": [{"...": "..."}]}
+```
+
+### 5.11.2 溶解度数据（`properties/solubility/`）
+
+`index.json` + 每物质一个文件（`sodium_chloride`/`potassium_nitrate`/`sucrose`）：
+
+| 字段 | 说明 |
+| --- | --- |
+| `solute` / `solvent` / `unit` | 溶质/溶剂与单位（g solute / 100 g solvent 等，按文件声明） |
+| `points` | `{temperature_k, solubility}` 点表；模型在点之间插值，范围外显式失败 |
+| `source` / `confidence` / `uncertainty` | 来源/置信度/不确定度 |
+| `temperature_min_k` / `temperature_max_k` | 有效区间 |
+
+- `CrystallizerDevice` 用该表计算饱和浓度与冷却/蒸发结晶量；没有该溶质数据时返回
+  `SEP_CRYSTALLIZER_NOT_AVAILABLE`，不得用固定比例或估计值蒙混。
+- 数据只覆盖 NaCl/KNO₃/蔗糖三种溶质；其它溶质要新增数据文件后才能建结晶流程。
+
+## 5.12 交叉阅读
 
 - 字段如何进入引擎：[03](03-simulation-kernel.md)
-- P3 契约/热力学/流程：[11](11-p3-flowsheet.md)
+- P3 契约/热力学/流程：[11](11-p3-flowsheet.md)、[thermo-validation](p3/thermo-validation.md)
 - 如何新增内容与标定 ODE：[08](08-extending.md)
 - 红石/控压等仪器操作：[06](06-gameplay-and-instruments.md)

@@ -1,4 +1,9 @@
-# P3.5 performance baseline (1.35.0)
+# P3.5 performance baseline (1.35.0 code line)
+
+> Recorded from the P3.5-6a dedicated-server / GUI acceptance run before the 1.36.0 version bump;
+> the shipped `chemical-1.36.0.jar` is built from the same code line, so these numbers are the
+> P3.5 milestone baseline. The final release run (`verify.ps1 -SkipClient`) is 1116 SELFTEST checks
+> + 29 walkthroughs, 470 JUnit and 44/0 server checks (see [P3.5 report](p3.5-report.md)).
 
 Recorded 2026-12-05 from the P3.5-6a dedicated-server / GUI acceptance run
 (`tools/gui_test/run-p35-server-test.ps1`, evidence

@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[01 概览](01-overview.md) · 下一章：[03 仿真内核](03-simulation-kernel.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 2.1 分层
 
@@ -31,15 +31,20 @@ apparatus/network (世界节点/边)
 apparatus/flowsheet (FlowsheetScheduler 固定 10 tick = 0.5 s；OBSERVE/commit；PAUSED_UNLOADED)
         │ FlowDevice.evaluate(DeviceContext)
         ▼
-core/{flowsheet,unitop} (SequentialSolver / Wegstein / Newton；8 个纯 Java 单元操作)
+core/{flowsheet,unitop} (SequentialSolver / Wegstein / Newton；P3.4 8 个 + P3.5 PFR/精馏/萃取/结晶/干燥)
         │ MaterialStream (mol/s) + Inventory (mol)
         ▼
-core/{species,thermo,stream} (catalog、理想热力学、数组流股)
+core/{species,thermo,stream} (catalog、tier-1 + tier-2 NRTL/γ-φ 热力学、数组流股)
 ```
 
-连续方块（`cstr_reactor/flash_drum/heat_exchanger/process_tank/process_heater`）既是 `NetworkNode`
+连续方块（P3.4：`cstr_reactor/flash_drum/heat_exchanger/process_tank/process_heater`；
+P3.5：`pfr_reactor/extractor/crystallizer/dryer/distillation_column`）既是 `NetworkNode`
 （继承六面 TUBE 端口/拓扑发现），又由 `ContinuousProcessBlockEntity` 保存世界侧 Holdup 与面板；
 物理计算全部在 core，边界只做单位换算与 Holdup 同步（[11](11-p3-flowsheet.md)）。
+
+P3.5 的 core 扩展保持同一方向：`core.thermo` 新增 NRTL/γ-φ/求解器选择，`core.unitop.pfr`、
+`core.unitop.distillation`、`core.unitop.separation` 只依赖 core 契约与注入的 VLE/焓服务，
+不 import Minecraft；MC 侧仍只做端口映射、参数/面板与 Holdup 同步（§2.2）。
 
 ## 2.2 包结构
 
@@ -47,14 +52,14 @@ core/{species,thermo,stream} (catalog、理想热力学、数组流股)
 | --- | --- |
 | `com.chemical` | `ChemicalMod` 入口、`ChemicalRegistries`、`ChemConstants`（tick 秒数/开尔文偏移/温度上限/气体常数/快照上限） |
 | `com.chemical.sim` | **纯 Java 仿真内核**：`ReactionNetwork`（`double[][]` 化学计量）、`SimState`（`double[]` 摩尔数）、`Derivatives`、`Rk4Solver`、`OdeSolver`、`ImplicitEulerSolver`（BDF1 预研，非默认）、`ChemSolver`、`SimulationInput`。含催化剂一阶失活（298.15 K 锚定）、气相活度 `a_i=x_iP/P0` 与压力 boost；禁止 MC 依赖 |
-| `com.chemical.core` | **P3 纯 Java 流程契约**：`Units` 单位约定、`species`（SpeciesId/Phase/Descriptor/Catalog）、`thermo`（Cp/Antoine/焓/能量/VLE）、`stream`（流股 mol/s、持留 mol）、`flowsheet`（PortSpec/FlowDevice/SolveReport/FlowSolver）、`unitop`（8 个设备模型）。禁止 MC 依赖 |
+| `com.chemical.core` | **P3 纯 Java 流程契约**：`Units` 单位约定、`species`（SpeciesId/Phase/Descriptor/Catalog）、`thermo`（Cp/Antoine/焓/能量/VLE；P3.5 的 NRTL/γ-φ/`SolverSelector`）、`stream`（流股 mol/s、持留 mol）、`flowsheet`（PortSpec/FlowDevice/SolveReport/FlowSolver）、`unitop`（P3.4 8 个设备 + P3.5 PFR/精馏/萃取/结晶/干燥模型）。禁止 MC 依赖 |
 | `com.chemical.api` | 公开数据记录：`Substance`、`SubstanceState` 等 |
 | `com.chemical.chemistry` | 规则与辅助：热力学、pH、能量平衡、安全、溶解度、分解、溶剂、热模型、`FluidTransport`、`Effects`（服务端粒子）；`DataSpeciesCatalog` 把 182 种物质映射为 P3 descriptor 并在注册表/审计中执行质量-元素-电荷守恒门 |
 | `com.chemical.reaction` | `Reaction`/`Reaction.Kinetics`/`Reaction.Catalyst`、`ReactionRegistry`（含物质候选索引；可逆反应同时按产物建索引）、ODE-only `ReactionEngine`（单元操作独立节拍）、`OdeReactionAdapter`（内核缓存）、`VesselReactionHost`、操作注册表 |
 | `com.chemical.container` | 容器接口与实现、Capability、`ContainerTransfer`（携带纯度） |
 | `com.chemical.apparatus` | 器材类型/注册表、端口/密封、`ApparatusBehaviors`、网络与节点；网络内用 `NodeKind` 做类型分发、`NetworkPorts` 生成六面端口 |
-| `com.chemical.apparatus.flowsheet` | **P3 MC 适配层**：`FlowsheetCompiler`（世界图→PortGraph）、`FlowsheetScheduler`（固定步长/dirty/未加载暂停/commit）、`WorldFlowDevice`（三阶段 Holdup 同步）、`ProcessUnits`（5 个连续方块的单元操作）、`WorldCstrReactionModel`（ODE 速率注入）、`ThermoAdapters` |
-| `com.chemical.block` / `blockentity` | 方块与方块实体：容器、管道、泵、夹套、机器、通用器材、5 个连续流程设备；每个方块 `getDrops` 保证掉落。机器/泵带 `ControlMode`（MANUAL/ANALOG/SWITCH），容器带 `ThermoMode`（LINEAR/SWITCH）与 `DoseControlMode`（MANUAL/REDSTONE），信号瞬态、不入 NBT |
+| `com.chemical.apparatus.flowsheet` | **P3 MC 适配层**：`FlowsheetCompiler`（世界图→PortGraph）、`FlowsheetScheduler`（固定步长/dirty/未加载暂停/commit）、`WorldFlowDevice`（三阶段 Holdup 同步）、`ProcessUnits`（P3.4 5 个 + P3.5 5 个连续方块的单元操作）、`WorldCstrReactionModel`（ODE 速率注入）、`ThermoAdapters` |
+| `com.chemical.block` / `blockentity` | 方块与方块实体：容器、管道、泵、夹套、机器、通用器材、P3.4 5 个 + P3.5 5 个连续流程设备；每个方块 `getDrops` 保证掉落。机器/泵带 `ControlMode`（MANUAL/ANALOG/SWITCH），容器带 `ThermoMode`（LINEAR/SWITCH）与 `DoseControlMode`（MANUAL/REDSTONE），信号瞬态、不入 NBT |
 | `com.chemical.item` | 器材物品、玻璃仪器、配置手杖、实验手册（`LabManualItem`） |
 | `com.chemical.interaction` | 倒液/舀取/滴定/附件装配等交互 |
 | `com.chemical.client` / `menu` / `network` | 界面（含 `GuideScreen` 手册、`ProcessScreen` 连续设备面板、`PourScreen` 倒入量）、菜单（`ProcessMenu` 参数按钮/当前值）、网络包（C2S 设置/红石配置；S2C 走 BE update tag） |

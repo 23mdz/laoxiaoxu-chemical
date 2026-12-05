@@ -2,18 +2,18 @@
 
 [文档库首页](README.md) · 上一章：[06 玩法与仪器](06-gameplay-and-instruments.md) · 下一章：[08 扩展指南](08-extending.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 7.1 测试分层
 
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
-| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop | **241/241** |
+| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离 | **470/470（59 套件）** |
 | 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties | 182 substances / 123 reactions / 0 problems / 0 warnings |
-| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.35.0：1132 entries / 99 apparatus / 60 placeable） |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (822 checks + 29 walkthroughs)** | 全过 |
-| 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 19 项渲染 | 全过 |
-| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线 | 人工 + 脚本辅助 |
+| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.36.0：1286 entries / 99 apparatus / 60 placeable） |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (1116 checks + 29 walkthroughs)** | 全过 |
+| 客户端冒烟 | `tools/verify.ps1 -ClientSeconds 85` | 主菜单 + 19 项渲染 | 全过（P3.5 未重跑） |
+| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备 | 人工 + 脚本辅助 |
 
 ## 7.2 关键命令
 
@@ -28,7 +28,7 @@ python tools/migrate_legacy_ode.py --check
 python tools/tune_catalyst_deactivation.py --check
 ```
 
-## 7.3 JUnit 明细（241 项）
+## 7.3 JUnit 明细（470 项）
 
 | 测试类 | 数量 | 断言 |
 | --- | ---: | --- |
@@ -44,23 +44,27 @@ python tools/tune_catalyst_deactivation.py --check
 | `SubstanceIngredientTest`（P3.4） | 6 | `protective_coating` 配方谓词：物质/质量/多条目/JSON 往返/非法拒绝 |
 | `ContinuousRatesApiTest`（P3.4） | 2 | `ratesMolPerSecond` 不改变容器；CSTR 耦合从五物种状态生成酯 |
 | `UnitsTest`（P3） | 3 | 单位换算、有限值/开尔文校验 |
+| `MetricSpecTest`（P3.4-G） | 10 | 产线四指标通用化（任意 reaction/产物，不依赖乙酸乙酯） |
 | `core.species`（P3，4 类） | 29 | catalog/未知 id、异构体/官能团、property 范围/置信度、旧 JSON 兼容、守恒正反例 |
-| `core.thermo`（P3，6 类） | 56 | Antoine 有效区间、Cp 表、焓积分/潜热、能量守恒、Raoult 泡露点/闪蒸、缺数据失败 |
+| `core.thermo`（P3+P3.5，11 类） | 102 | tier-1：Antoine 有效区间、Cp 表、焓积分/潜热、能量守恒、Raoult 泡露点/闪蒸、缺数据失败；tier-2（46）：二元加载/NRTL/γ-φ/独立验证/SolverSelector |
 | `core.stream`（P3，4 类） | 19 | 流股/持留非负、T/P 校验、clear、稀疏增长 |
 | `core.flowsheet`（P3，5 类） | 32 | 拓扑校验、顺序求解、Wegstein 单环、多环 Newton、设备失败报告、参数变化 |
-| `core.unitop`（P3，10 类） | 56 | 混合/分流守恒、Tank 容量、泵空转、加热器/换热器能量、CSTR 解析对比、闪蒸物料衡算/单相失败 |
+| `core.unitop`（P3+P3.5，22 类） | 229 | P3.4：混合/分流守恒、Tank 容量、泵空转、加热器/换热器能量、CSTR 解析对比、闪蒸物料衡算；P3.5：PFR 45、精馏 36、分离 92 |
 
 ## 7.4 性能预算与实测
 
-| 场景 | 预算 | 实测（1.34.0；P3.4 未重跑基准） |
+| 场景 | 预算 | 实测 |
 | --- | --- | --- |
-| RK4 单步 | <5 µs | **0.58 µs**（0.01 B/step） |
-| 单网络 tick | <2 ms | avg **1.32 µs** / worst 19 µs |
-| 20 网络 / 100 节点 | <2 ms | avg **60.68 µs** / worst 992 µs |
-| 20 反应器 × 100 tick | <2 ms/tick/reactor | **21.79 µs**/tick/reactor |
-| 空闲容器 tick | — | 3.5 µs/tick（20,000 tick 70.2 ms） |
+| RK4 单步 | <5 µs | **0.58 µs**（0.01 B/step，P2） |
+| 单网络 tick | <2 ms | avg **1.32 µs** / worst 19 µs（P2） |
+| 20 网络 / 100 节点 | <2 ms | avg **230.07 µs** / worst 1883 µs（P3.5 自测；P2 为 60.68 µs） |
+| 20 反应器 × 100 tick | <2 ms/tick/reactor | **20.91 µs**/tick/reactor（P3.5 自测） |
+| 空闲容器 tick | — | 3.5 µs/tick（P2） |
+| **10 级精馏固定步** | **≤2 ms** | **P95 0.448 ms**（avg 0.3036 ms，P99 0.878 ms，服务器 120 s 窗口） |
+| 6 网络固定步 | — | n=720，avg 1.0356 ms，P95 5.945 ms |
+| 精馏核心求解（微基准） | — | 热固定步 avg 0.170–0.188 ms、P95 0.219–0.253 ms、~27.7–28.4 KiB/solve |
 
-保持性能的机制：网络脏重建/重叠合并/休眠、节点存在性 20 tick 巡检、20 tick 签名同步（容器 revision 比较，不序列化 NBT）、反应物质候选索引（不再扫描全部 123 条）、ODE 内核按内容集合缓存、按 tick 缓存邻接方块/机器/夹套查询、流量 pass 复用 id 列表、容器方块渲染按 revision 缓存填充/颜色/状态与搅拌转速快照。P2 新增的催化剂浓度/失活与气相活度都是预分配数组上的乘加，没有热路径分配；无气相物种的网络跳过压力 pass。
+保持性能的机制：网络脏重建/重叠合并/休眠、节点存在性 20 tick 巡检、20 tick 签名同步（容器 revision 比较，不序列化 NBT）、反应物质候选索引（不再扫描全部 123 条）、ODE 内核按内容集合缓存、按 tick 缓存邻接方块/机器/夹套查询、流量 pass 复用 id 列表、容器方块渲染按 revision 缓存填充/颜色/状态与搅拌转速快照。P2 新增的催化剂浓度/失活与气相活度都是预分配数组上的乘加，没有热路径分配；无气相物种的网络跳过压力 pass。P3.5 精馏用带区间保护的 Newton 泡点 + 确定性热启动 + 收敛后抛光，把服务器固定步 P95 从 15.324 ms 降到 0.448 ms（约 34×），精度/残差不变；详细 profiling 见 [performance-baseline](p3/performance-baseline.md)。
 
 ## 7.5 进游戏验收清单
 
@@ -94,11 +98,23 @@ python tools/tune_catalyst_deactivation.py --check
     改 CSTR 温度/泵 RPM/闪蒸压力/UA 后重解结果变化；保存重进后 Holdup/参数/产品恢复。
 26. **保护涂层（剩余人工项）**：铁锭 + 容器中 10 g 乙酸乙酯合成 2 个 `protective_coating`，
     再用它合成闪蒸罐/换热器；P3.4 发布只做了数据/自检校验，**GUI 手工合成未验证**。
+27. **P3.5 设备放置/面板**：放 `pfr_reactor`/`extractor`/`crystallizer`/`dryer`/`distillation_column`，
+    空手右键打开 `ProcessScreen`；基础区参数按钮显示当前值，高级区 metrics/诊断非空；精馏塔显示逐级 x/y/T。
+28. **PFR**：预充持留后设段数 5/20/100，commit 后停留时间/出口温度/目标产物流量可读，段数增加转化率逼近极限；
+    空 PFR 报 `PFR_NO_HOLDUP`，预充后恢复。
+29. **精馏塔**：feed/distillate/bottoms 接罐，commit 后 status=`separating`、xD/xB 与 Qc/Qr 可读；
+    改 R（1.5/2/3）后 xD 单调变化；改 `cmo=false`/部分冷凝报 `DIST_UNSUPPORTED_MODE`，恢复后重新 CONVERGED；
+    保存重进后塔持留/参数/视镜液位恢复。
+30. **萃取/结晶/干燥**：extractor 缺溶剂报 `SEP_EXTRACTOR_NO_SOLVENT`、补溶剂恢复；crystallizer 缺溶解度数据报
+    `SEP_CRYSTALLIZER_NOT_AVAILABLE`；dryer 改热负荷后蒸发量/含水率变化；三者物料/能量账在面板可见。
+31. **P3.5 专用服务器**：`tools/gui_test/run-p35-server-test.ps1` 在无客户端服务器上应报
+    **44 项检查 / 0 FAIL**，6 网络/33 设备/28 边全部 `CONVERGED`，保存重启恢复、SLP 2/2；
+    精馏 10 级固定步 P95 ≤2 ms（实测 0.448 ms）。证据与限制见 [gui-test-plan §17](p3/gui-test-plan.md)。
 
 ## 7.6 回归策略
 
 - 每次改动跑完整 `verify.ps1`；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
-- 数据/内核变更要同时跑：JUnit（241）、`audit_data.py`、`migrate_legacy_ode.py --check`、822 项自测；
+- 数据/内核变更要同时跑：JUnit（470）、`audit_data.py`、`migrate_legacy_ode.py --check`、1116 项自测；
   曾依赖 legacy 行为的测试已在 P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染、flowsheet 求解/固定步。
   1.34.0 的 20 反应器数字比 1.33.0 高（21.79 vs 10.89 µs/tick/reactor，含催化剂/压力路径），仍在 2 ms 预算内；
@@ -111,7 +127,9 @@ python tools/tune_catalyst_deactivation.py --check
 - 内核统计：`rejectedSteps/minStepHits/nanGuards/lastH`（调试/异常时）。
 - 压力：`Derivatives.pressureTotalKpa()` 可在调试中读出当前总压（含 boost）。
 
-## 7.8 1.35.0 自动化验证
+## 7.8 1.35.0 自动化验证（历史记录）
+
+> 1.36.0 的当前验证见 §7.15；以下保留 1.35.0 发布跑的数字供对照。
 
 `tools/verify.ps1 -SkipClient`（本次发布跑）：
 
@@ -156,8 +174,8 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 `tools/verify.ps1 -SkipClient` 在无头服务端的既有检查之后运行场景自测，专门覆盖
 **温度-副反应耦合**与**可逆平衡 + 移走产物**这两类不能只靠单步断言验证的行为。
-它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (822 checks + 29 walkthroughs)`
-中的场景检查。下面的实测数字来自 1.34.0 的最终全绿跑，断言已按实测校准。
+它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (1116 checks + 29 walkthroughs)`
+中的场景检查（14 项）。下面的实测数字来自 1.34.0 的最终全绿跑，断言已按实测校准。
 
 ### `ThermalScenarioSelfTest`（`com.chemical.debug`）
 
@@ -219,7 +237,7 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 | 13 | 乙烯聚合 | `polyethylene` | 产物 `polyethylene` **28.1 g**、高温 `requires_heat`、T 有限 |
 | 14 | 肽键缩合 | `peptide_bond` | 产物 `glycylglycine` **132.1 g**、缩合水、T 有限 |
 
-当前实测：**14/14 通过**（112 项检查，全绿 `SELFTEST: OK (822 checks + 29 walkthroughs)`）。
+当前实测：**14/14 通过**（112 项检查，全绿；属于 `SELFTEST: OK (1116 checks + 29 walkthroughs)`）。
 酯化反向用例在**过量水 180 g、90 °C**下终态 `ethanol` **37.0 g**（阈值 30）PASS；
 `K(353.15 K)=2.92`，与数据里的 `keq` 一致（修复前的逆反应前因子没有 298.15 K 锚定，
 `K(353.15)` 曾偏到 21.96）。数据里已没有独立的酸水解条目：P2 把它删除，酸水解就是
@@ -265,12 +283,15 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 ## 7.14 P3.3/P3.4 流程与产线测试
 
-P3 的纯 Java 部分已计入 §7.3 的 241 项 JUnit（core 195：species 29、thermo 56、stream 19、flowsheet 32、
-unitop 56、Units 3；再加 `SubstanceIngredientTest` 6 与 `ContinuousRatesApiTest` 2，共 203 项）。
-游戏内适配由三个无头自测覆盖，合计 **48 + 45 + 74 = 167 项检查**，
-是 822 项 SELFTEST 的一部分；完整产线读数与限制见 [11](11-p3-flowsheet.md)。
+P3 的纯 Java 部分已计入 §7.3 的 470 项 JUnit（P3.4 为 241：core 195：species 29、thermo 56、stream 19、flowsheet 32、
+unitop 56、Units 3；再加 `SubstanceIngredientTest` 6 与 `ContinuousRatesApiTest` 2；P3.5 新增 229）。
+游戏内适配由无头自测覆盖，P3.4 三套合计 **48 + 45 + 74 = 167 项检查**（P3.5 后分别是 61/45/86），
+P3.5 新增 **P35DevicesSelfTest 141 + DistillationDeviceSelfTest 128 = 269 项**；
+它们都是 1116 项 SELFTEST 的一部分；完整产线读数与限制见 [11](11-p3-flowsheet.md)。
 
-### `FlowsheetSelfTest`（P3.3-MC，48 项）
+### `FlowsheetSelfTest`（P3.3-MC，61 项；1.35 为 48）
+
+> 1.36 的检查计数随 flowsheet/设备覆盖扩展为 61，下面的场景与断言不变。
 
 - 世界图（2 容器 + 1 泵 + 1 管道）编译成 4 设备/3 边，`CONVERGED`；
 - commit 模式接管输运：容器 A→B 质量守恒，泵/管道 Holdup 排空，旧网络 `flow` pass 暂停；
@@ -292,7 +313,9 @@ unitop 56、Units 3；再加 `SubstanceIngredientTest` 6 与 `ContinuousRatesApi
 - 设备破坏/重放/保存重进、固定步确定性（delta=0）、ProcessScreen update tag 往返后
   metrics/diagnostics/参数标签仍非空，瞬时面板不写磁盘。
 
-### `ProductionLineSelfTest`（P3.4-C/C2，74 项）
+### `ProductionLineSelfTest`（P3.4-C/C2，86 项；1.35 为 74）
+
+> 1.36 的检查计数随通用指标/泵流源回归扩展为 86，主回收线读数不变。
 
 - 6 条线并行（主回收、回收关闭、重复、等摩尔、72 °C、短停留），8 设备 + 两级闪蒸 + 回流/废液对照；
 - 主回收线：Xsp=0.7069、Xov=0.4076、Y=8.03 mol%（246.8 g）、S=1.0003、P=**92.76 wt%**，
@@ -311,3 +334,76 @@ unitop 56、Units 3；再加 `SubstanceIngredientTest` 6 与 `ContinuousRatesApi
 闪蒸压力/HX UA 经 GUI 修改并 `/data get` 确认、commit 后产品罐增重、保存重进后 Holdup/参数恢复；
 P3.4-E 复测 ProcessScreen metrics/diagnostics、参数当前值与泵 20 RPM 显示三项修复。
 GUI 世界是单级闪蒸（86.19 wt%），**不是** 92.76 wt% 的两级自动化口径。
+
+## 7.15 P3.5 热力学 / PFR / 精馏 / 分离测试
+
+### 纯 Java JUnit（P3.5 新增 229）
+
+| 套件 | 项数 | 覆盖要点 |
+| --- | ---: | --- |
+| `core.thermo` tier-2 | 46 | 二元数据加载/双向/能量形式换算/拒绝坏数据；NRTL 二元 vs 多元、方向、γ、温度、缺 pair/越界；γ-φ 泡/露/闪蒸/共沸/物料衡算/缺参失败/ideal fallback；独立验证误差；SolverSelector 选择/override/BDF2 拒绝/刚性 RK4 vs BDF1 |
+| `pfr` | 45 | 一阶解析 PFR 对比、5/10/20/50/100 段收敛（1/N 首阶）、串联 CSTR 极限、参数化速率、等温/绝热/定热负荷、质量/能量守恒、确定性、PT/段数诊断 |
+| `distillation` | 36 | 合成 α=2.5 复现规格附录 B（x_D=0.810119、x_B=0.025320）、标准案例、D 扫描确定性、R 单变量、CMO 恒等式、能量闭合、失败诊断、性能微基准 |
+| `separation` | 92 | 萃取守恒/萃取率随溶剂比与温度/缺溶剂；结晶产率随冷却/母液/能量/dt 归一化/不可行；干燥水分、能量、缺数据；溶解度/LLE 数据加载 |
+| `apparatus.flowsheet.MetricSpecTest` | 10 | 四指标由任意 reaction/产物通用推导，不依赖乙酸乙酯 |
+
+`core.thermo` 合计 **102**；`core.unitop` 合计 **229**（P3.4 56 + P3.5 173）。
+
+### `P35DevicesSelfTest`（PFR/萃取/结晶/干燥，141 项）
+
+- PFR（4 节点/4 设备）：compile `CONVERGED`，停留 **3.998289 s**、段数 20、80.00 °C，持留相酯 **140.9 g**、
+  产品罐酯 **486.5 g**，进/出质量流 187.87/187.86 g/s，整线 3567.92→3567.83 g；保存重进持留 751.13 g/80.00 °C；
+  段数参数 20→25 生效；空设备报 `PFR_NO_HOLDUP`，面板显示 error，预充后恢复。
+- 萃取（7 节点/7 设备）：萃取率 **X=0.6417**，extract 676.5 g / raffinate 658.2 g，物料闭合 0.000000 g/s，
+  5000→5000 g；240 步等速/差速泵长跑 drift **0.00 g**（差速：feed 569.0、solvent 2639.8、extract 1400.3、
+  raffinate 390.9 g）；缺溶剂 `SEP_EXTRACTOR_NO_SOLVENT`，补溶剂恢复。
+- 结晶（5 节点/5 设备）：KNO₃/水路线，固体 **96.9 g/s**、生成 290.7 g，物料闭合 0，
+  能量账 **−73175.66 W**、残差 0.0000 W，1900→1900 g；缺溶解度 `SEP_CRYSTALLIZER_NOT_AVAILABLE`。
+- 干燥（4 节点/4 设备）：蒸发 **148.2 g**、产品 **65.6 g NaCl**，含水率 **0.88328→0.19429**，
+  湿 218.71 = 干 70.49 + 汽 148.22 g，能量 360000/360000 J；世界恰好失去排空蒸汽 148.2 g；
+  非法压力 `INVALID_PARAMETER`。
+- 四台设备都验证：OBSERVE 不写世界、commit 输运、保存重进、面板 update tag（15–24 行 metrics）、
+  `PAUSED_UNLOADED`、诊断显示与恢复。
+
+### `DistillationDeviceSelfTest`（精馏塔设备，128 项）
+
+- 标准案例（5 节点/5 设备，feed/distillate/bottoms + 内部 reflux 端口）：现场进料泡点 **81.722 °C**；
+  F=1.418725、D=0.218484、B=1.200241 mol/s（D/F **0.15400**），xD **0.75935**、xB **0.21638**，
+  Qc **−25.7533 kW**、Qr **26.2250 kW**，物料残差 0、能量残差 **1.64 %**；馏出液罐 17.18 g、釜液罐 57.83 g；
+  整线 4057.40→4057.40 g；world 与 core 的 xD/xB/D/B/Qc/Qr/stage-1 逐项一致。
+- R 灵敏度：R=1.5/2.0/3.0 → xD 0.74659/0.75935/0.77429、xB 0.21871/0.21638/0.21366（单调），
+  迭代 39/49/65 均 ≤300；热启动允许 world 迭代数更少，检查改为收敛状态+残差+结果一致（不再要求迭代次数相等）。
+- 诊断/恢复：`DIST_UNSUPPORTED_MODE`（cmo=false、部分冷凝、非平衡再沸器）、`DIST_INVALID_INPUT`
+  （全凝器温度高于露点、D≥F）、`DIST_VLE_UNAVAILABLE`（缺 water/NRTL pair）；停泵 idle、恢复后重新分离。
+- 保存/卸载：塔持留 3000.00 g、温度 82.87 °C、settings/掉落实体/视镜液位（2）恢复；`PAUSED_UNLOADED` 后恢复。
+- 面板标签：Stages/Feed stage/Reflux ratio/Distillate D/Condenser 当前值，标题本地化，active/facing blockstate。
+
+### GUI / 专用服务器（§17）
+
+- 真实客户端 `tools/gui_test/evidence/p35/`：5 设备、**51 张有效截图** + `run.json` + `latest.log`；
+  PFR 产品 2816.63 g、extractor extract 9086.79 g、crystallizer 固体 729.04 g、dryer 300 g NaCl+21.95 g 水、
+  distillation 馏出液 171.51 g（88.9 wt%），保存重进恢复。
+- 专用服务器 `run-p35-server-test.ps1`：6 网络/33 设备/28 边全 `CONVERGED`，120 s commit，
+  **44 项检查 / 0 FAIL**；extractor drift 0.0000 g、PFR +0.0122 g、distillation 0；保存重启恢复、SLP 2/2；
+  10 级精馏固定步 P95 **0.448 ms**。
+
+## 7.16 1.36.0 自动化验证
+
+`tools/verify.ps1 -SkipClient`（本次发布跑）：
+
+- `AUDIT: OK`（182 substances / 123 reactions / 0 problems / 0 warnings）
+- `JAR: OK`（1286 entries，99 apparatus，60 placeable，0 problems）
+- `BUILD: OK` → `build/libs/chemical-1.36.0.jar` 同时复制到 `release/`
+- `SELFTEST: OK (1116 checks + 29 walkthroughs)`，0 FAIL
+- 套件分布：chemistry 207、container 133、network 101、redstone 54、organic 112、thermal 14、
+  integration 20、flowsheet 61、continuous 45、P3.5 devices 141、distillation device 128、
+  production line 86、legacy 13、perf 1
+- `./gradlew test`：**470/470，59 个套件**（1.35 的 241 + P3.5 229：thermo 46、PFR 45、精馏 36、
+  分离 92、`MetricSpecTest` 10）
+- 客户端完整跑（`-ClientSeconds 85`，历史运行）：`CLIENT: OK (main menu, 19 render checks)`；
+  P3.5 新增设备/面板未纳入 `ClientRenderSelfTest`，本次发布未重跑客户端
+- 性能：10 级精馏固定步 P95 **0.448 ms**（目标 ≤2 ms）、20 反应器 **20.91 µs/tick/reactor**、
+  6 网络固定步 P95 5.945 ms；详细数据见 [performance-baseline](p3/performance-baseline.md)
+
+P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（§7.15）、五设备 ServerLevel/GUI（§7.15 + §17）、
+提取器质量守恒与结晶 dt 回归；P2/P3.4 的 legacy/红石/热工况/有机反应/flowsheet/产线覆盖保持。

@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 下一章：[02 架构](02-architecture.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 1.1 项目定位
 
@@ -36,10 +36,15 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
     `duration_ticks` 节拍执行（见 [05 §5.8](05-content-schema.md)）。
 - **99 件器材**（60 件可放置）：烧杯/烧瓶/冷凝管/分馏柱/滴加漏斗/分液漏斗/布氏漏斗/抽滤瓶/加热套/搅拌器/泵/管道/夹套等。
 - **管网**：管道是节点（250 mL 缓冲），泵按有效 RPM 推流量；泵储罐 2 L（自动补水到 1 L 留出水桶空间），夹套通过式换热，蒸馏经管道送到接收瓶。
-- **流程仿真（P3）**：`com.chemical.core` 的 species/thermo/stream/flowsheet/unitop 纯 Java 契约；5 个连续设备
+- **流程仿真（P3）**：`com.chemical.core` 的 species/thermo/stream/flowsheet/unitop 纯 Java 契约；P3.4 的 5 个连续设备
   （CSTR/真空闪蒸/管壳换热器/原料产品储罐/在线加热器）由固定步长 flowsheet 调度器驱动；第一条完整产线
   乙醇 + 乙酸 → 乙酸乙酯（两级闪蒸、回收、92.76 wt% 自动化口径），`chemical:protective_coating` 作为
   闪蒸罐/换热器的进阶材料（见 [11](11-p3-flowsheet.md)）。
+- **P3.5 单元操作与热力学 tier-2**：活塞流反应器（串联 CSTR 1–100 段）、多级精馏（CMO 平衡级、
+  标准案例 xD=0.759347/xB=0.216384、D\*=0.154 mol/s 设计受限）、液液萃取、冷却/蒸发结晶、对流干燥；
+  NRTL 活度系数（τ=a+b/T）与 γ-φ 泡/露点/闪蒸/共沸，4 个二元对与 3 种溶解度数据；对应 5 个新方块
+  `pfr_reactor`/`extractor`/`crystallizer`/`dryer`/`distillation_column` 与扩展 `ProcessScreen`
+  （见 [P3.5 报告](p3/p3.5-report.md) / [11 §11.8](11-p3-flowsheet.md)）。
 - **试剂获取**：`/chemical give substance <id> [克数] [纯度]` 填充手持容器或直接发放试剂瓶；所有方块被破坏时都会掉落自身（容器保留内容物）。
 - **纯度/溶解态随数据持久化**：倒液、读档、重新放置、滴加漏斗都保留 assay，不再被重置为 100 %。
 - **反应物理**：ODE 连续速率/温度/平衡（可逆反应按 Van't Hoff 变化）、催化剂失活（298.15 K 锚定的
@@ -65,13 +70,18 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 | phase（阶段） | `ode` / `operating` / `idle` / `finished`，供面板显示 |
 | 催化剂失活 | 催化剂按浓度参与速率并按 `k_d(T)` 一阶衰减；补加催化剂试剂恢复活性 |
 | 流程（flowsheet） | 世界装置图编译出的设备/边有向图；`PortGraph` + `FlowSolver` 在固定步长上求解 |
-| 连续设备 | P3.4 的 CSTR/闪蒸罐/换热器/储罐/加热器，物料以 mol/s 流股在设备间输运（不是批次容器） |
+| 连续设备 | P3.4 的 CSTR/闪蒸罐/换热器/储罐/加热器与 P3.5 的 PFR/萃取器/结晶器/干燥器/精馏塔；物料以 mol/s 流股在设备间输运（不是批次容器） |
+| 活度模型 / γ-φ | NRTL 给出液相活度系数，`y_iP = x_iγ_iPsat_i`（φ=1）；缺参数显式失败，ideal 只走单独命名 API |
+| 精馏（CMO） | 恒摩尔流平衡级模型；N 只数塔内平衡级，全凝器不计、再沸器为独立边界；不是严格 MESH |
+| PFR | 串联 CSTR 近似（1–100 段），逐段持留/温度/反应速率；段数越多越接近理想 PFR |
 | 产线指标 | 单程转化率、总流程转化率、收率、选择性、纯度；口径见 [11 §11.7](11-p3-flowsheet.md) |
 
 ## 1.5 版本与兼容
 
-- 当前发布：`chemical-1.35.0`；历史版本见 [09](09-changelog-and-roadmap.md)。
+- 当前发布：`chemical-1.36.0`；历史版本见 [09](09-changelog-and-roadmap.md)。
 - 旧存档：新字段有默认；删除内容时容器保留 id+质量，面板显示 missing，可用 `/chemistry vessel export|clear` 处理。
 - 旧 API：保留至少一个大版本并在 [08](08-extending.md) 标注稳定性；1.34.0 删除的旧引擎/字段/API 列在 [09 §9.4](09-changelog-and-roadmap.md)。
 - 1.35.0 是 **P3.4 里程碑**：新增 core 流程契约、5 个连续设备与产线内容，数据/旧存档向后兼容；
   新增 JSON 字段均可缺省，不需要迁移旧数据包（见 [09 §9.5](09-changelog-and-roadmap.md)）。
+- 1.36.0 是 **P3.5 里程碑**：新增 tier-2 热力学、PFR/精馏/萃取/结晶/干燥 5 个设备与数据文件，属于新增内容；
+  旧数据包/旧存档不需要迁移（见 [09 §9.6](09-changelog-and-roadmap.md)）。

@@ -154,7 +154,9 @@ ln γ_i = Q_i/D_i + Σ_j x_j G_ij (τ_ij − Q_j/D_j) / D_j
 - **乙醇-乙酸乙酯只有单一共沸锚点**：b 不可辨识、无独立验证；置信度 0.4，仅覆盖低压泡点/共沸的定性行为。
 - **苯-甲苯是 ideal 基准而非相关式**；且 1 atm 混合泡点超出 tier-1 苯 Antoine 窗口（354.07 K），只能用较低压力做定量案例。
 - **乙醇-水拟合依赖经典 VLE 表**：表本身约有 0.01–0.02 摩尔分数散布；共沸组成误差 +0.015 与 γ 敏感性一致，属于数据/拟合精度范围，不是数值 bug。
-- 未实现：多级精馏（见 [distillation-spec.md](distillation-spec.md)）、LLE、压力对液相参考态的修正（Poynting）、气相 EOS。
+- 本任务（P3.5-1）未实现：多级精馏、LLE、压力对液相参考态的修正（Poynting）、气相 EOS。
+  其中多级精馏随后由 P3.5-3b 实现（CMO，见 [distillation-spec.md](distillation-spec.md)），
+  LLE/Poynting/EOS 仍未实现。
 
 ## 9. 测试与复现
 

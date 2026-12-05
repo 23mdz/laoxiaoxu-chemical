@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[07 测试与性能](07-testing-and-performance.md) · 下一章：[09 版本与路线](09-changelog-and-roadmap.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 8.1 加物质
 
@@ -16,8 +16,9 @@
 
 **P2 起没有 legacy 路径**：`op` 缺省/`"none"` 的反应必须写 `kinetics.solver = "ode"`，
 否则注册表拒绝该条目（日志 `Rejecting reaction …: op=none requires kinetics.solver=ode`）。
-P3.4 的连续 CSTR 直接复用同一份反应 JSON 与 ODE 速率内核（`WorldCstrReactionModel`），
-因此新反应不需要为连续设备再写一份数据；CSTR 只额外要求 `REACTOR`/`MIXES` 与温度/催化剂门槛（[11 §11.6](11-p3-flowsheet.md)）。
+P3.4 的连续 CSTR 与 P3.5 的 PFR 直接复用同一份反应 JSON 与 ODE 速率内核（`WorldCstrReactionModel`），
+因此新反应不需要为连续设备再写一份数据；CSTR/PFR 只额外要求 `REACTOR`/`MIXES` 与温度/催化剂门槛
+（[11 §11.6](11-p3-flowsheet.md)、[11 §11.8](11-p3-flowsheet.md)）。
 最小 ODE 样板：
 
 ```json
@@ -134,6 +135,8 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 | `NetworkNodeBehavior`、`ReactionOperation` | 稳定（1.21+） |
 | `core.species` / `core.thermo` / `core.stream` / `core.flowsheet` 契约 | **稳定（P3 冻结）**：`SpeciesCatalog`、`ThermoApi.*`、`MaterialStream/Inventory`、`PortSpec/FlowDevice/SolveReport` |
 | `core.unitop.impl.*` 设备与 `CstrReactionModel` | 实验（1.35 P3.4）：可新增设备/参数，接口扩展会标注 |
+| `core.unitop.pfr` / `distillation` / `separation`（P3.5） | 实验（1.36）：模型/诊断码可扩展，`FlowDevice`/`ThermoApi` 契约不变 |
+| P3.5 二元 VLE / 溶解度数据（`properties/binary`、`properties/solubility`） | 稳定 schema（1.36）：新增数据只需加文件，不改加载器 |
 | `apparatus.flowsheet.*`（`FlowsheetScheduler`/`WorldFlowDevice`/`ProcessUnits`） | 实验（1.35 P3.4，MC 适配层可随方块模型演进） |
 | `compat.jei.*`、`compat.CreateCompat` | 实验 |
 
@@ -151,8 +154,8 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 - 新器材/行为：自测（无头）暴露最小用例在 `com.chemical.debug`；新控制/红石逻辑参考 `RedstoneControlTest`。
 - 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
-- 发布前：`./gradlew test`（241 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
-  （822 checks + 29 walkthroughs）全绿；产线改动再加 GUI/专用服务器验收记录。
+- 发布前：`./gradlew test`（470 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
+  （1116 checks + 29 walkthroughs）全绿；产线/设备改动再加 GUI/专用服务器验收记录。
 
 ## 8.10 P3 流程扩展（unitop / 设备 / 产线）
 
@@ -173,3 +176,22 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
 4. **测试要求**：新增设备至少覆盖守恒/能量、失败诊断、`ServerLevel` 编译/求解、保存重进；
    新产线补四指标（单程/总流程转化率、收率、选择性、纯度）与回收开/关对照，并把读数写进文档，
    不放宽断言糊弄。环境限制（专用服务器/双客户端/GUI）要如实标注“未验证”。
+
+## 8.11 P3.5 扩展点（热力学 / PFR / 精馏 / 分离）
+
+1. **二元活度数据**（`data/chemical/properties/binary/*.json`）：新增 pair 只需加文件并在 `index.json`
+   登记；必须双向、写明 `a`/`b`（或能量形式 g）、α、T 窗口、source/confidence，`fit`/`validation` 分开；
+   不要为了“能算”把缺参数写成 ideal。加载器的严格校验与拒绝规则见 [05 §5.11](05-content-schema.md)。
+2. **溶解度数据**（`data/chemical/properties/solubility/*.json`）：新增溶质要给出 `points`
+   （温度-溶解度点表）、单位、来源、有效区间；`CrystallizerDevice` 缺数据时显式失败，不用固定比例。
+3. **新 VLE/活度实现**：实现 `ThermoApi.VleModel`/`ActivityModel`，通过构造注入设备，不要复制公式到
+   设备内部；缺数据必须抛 `MissingThermoDataException`/`VleConvergenceException`，ideal 近似只能走
+   单独命名 API 并在结果里带 warning。
+4. **新反应器/分离设备**：PFR 可换用新的离散/求解策略，但必须保留 `FlowDevice` 契约、物料/能量闭合、
+   确定性；精馏若扩展为严格 MESH 必须新增独立模式（**不得原地改写 CMO 语义**），并继续用
+   [精馏规格](p3/distillation-spec.md) 的 D 扫描/验收框架做确定性验证。
+5. **新 MC 设备**：在 `ContinuousProcessBlockEntity.Kind` 追加枚举（保持旧存档 ordinal 稳定）、
+   `ProcessUnits.create` 映射、`ProcessScreen` 参数行/高级指标、recipes/lang/JEI；方块要有原创模型/
+   纹理与朝向/active 状态，禁止 `cube_all` 占位；测试至少覆盖放置/参数/commit/保存重进/诊断。
+6. **性能**：精馏类设备的热路径不要每次 `new` Map/对象；优先复用数组与确定性热启动。
+   10 级塔固定步预算 ≤2 ms（P3.5 实测 P95 0.448 ms），新增设备要报告 avg/P95 与精度是否变化。

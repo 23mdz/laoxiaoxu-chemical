@@ -2,16 +2,21 @@
 
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
-- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 5 continuous process blocks (CSTR, flash drum, heat exchanger, tank, inline heater)
+Current release: **chemical-1.36.0** (P3.5 milestone; Forge 1.20.1-47.4.28, Java 17).
+
+- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics
 - 182 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
 - 123 realistic reactions/operations (116 continuous ODE reactions + 7 unit operations) gated by assay (purity), temperature, pressure and vessel flags: esterification (reversible, acid hydrolysis is its reverse step), transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - **Chemistry is always continuous ODE now** (P2): the legacy one-shot settlement engine is gone; every stoichiometric reaction must declare `kinetics.solver = "ode"` and is integrated together with the others in the vessel. Unit operations keep a separate duration beat
 - **Catalyst deactivation**: catalysts act as a rate-law concentration and decay first-order (298.15 K anchored; `deactivation_rate_per_s` / `deactivation_energy_kj_per_mol` / `rate_order`), so high-temperature runs slowly lose activity until more catalyst is added
 - **Pressure coupling**: gas species use the dimensionless activity `a_i = x_i P / P0`; the gas pressure is always included and the compressor adds +200 kPa on top. Pressurising shifts gas equilibria the Le Chatelier way (3A->B conversion 0.50/0.70/0.83 at 0/100/300 kPa; A->2B 0.30/0.22/0.16)
 - **Flowsheet production line (P3.4)**: `com.chemical.core` gives species/thermo/stream/flowsheet/unitop as pure-Java contracts; a PortGraph compiler, sequential solver (Wegstein recycle, damped Newton multi-loop) and a fixed 0.5 s scheduler drive five continuous blocks (CSTR, vacuum flash drum, shell-and-tube heat exchanger, process tank, inline heater). The first complete line (ethanol + acetic acid -> ethyl acetate) reaches **92.76 wt%** product purity in the two-stage automated acceptance run (8-block GUI line: 86.19 wt%), with recycle on/off comparison, element conservation, determinism and save/reload. `/chemical flowsheet` and `/chemical stream` expose topology/streams; `chemical:protective_coating` (iron + 10 g ethyl acetate) gates the flash drum and heat exchanger recipes
+- **P3.5 thermodynamics tier 2**: NRTL activity coefficients (`tau_ij = a_ij + b_ij/T`, asymmetric), gamma-phi bubble/dew/flash/azeotrope with **phi = 1 stated explicitly**, four binary pairs (water-ethanol fitted with 3 independent validation points + the azeotrope, benzene-toluene ideal baseline, water-acetic acid provisional estimate, ethanol-ethyl acetate azeotrope anchor) and a solubility data set (NaCl, KNO3, sucrose). Missing pairs/ranges fail explicitly; the ideal fallback is a separately named API that returns a warning
+- **P3.5 unit operations**: tubular PFR (tanks-in-series, 1-100 segments; 100 segments within 0.183 % of the analytic PFR), CMO equilibrium-stage distillation (total condenser + independent equilibrium reboiler, Wang-Henke; standard case **xD = 0.759347, xB = 0.216384**, D\* = 0.154 mol/s, Qc/Qr = -18.152/+18.485 kW, energy residual 1.64 %), cross-current extraction, cooling/evaporative crystallisation and convective drying. The frozen distillation design is **design-limited** (xD < 0.80 target; interim D\*), documented honestly rather than tuned
+- **P3.5 performance**: 10-stage distillation fixed step **P95 0.448 ms** (was 15.324 ms) on the dedicated server, 20 reactors **20.91 us/tick/reactor**; the pump through-flow mass bug (extractor 120 s drift -989.5 g -> 0 g) and the crystalliser dt unit bug are fixed
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (241); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default (`-Dchemical.solver=implicit` selector hook)
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (470); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
 - Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a two-chapter guide with a 5 s particle hologram preview; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
@@ -34,7 +39,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - Visible reaction state: bubbling / reflux drips / precipitate crystals as particles (server-broadcast, so they also show on dedicated servers)
 - Reaction conditions: pH and pressure windows gate whether a reaction can run
 - Differentiated glassware: cylindrical/pear/pressure-equalising funnels and a thermometer-port distillation head
-- Performance budget self-test: 20 active reactors stay at ~22 us/tick/reactor (budget 2 ms); 20 networks / 100 nodes at ~61 us/tick
+- Performance budget self-test: 20 active reactors at **20.91 us/tick/reactor** (budget 2 ms); 20 networks / 100 nodes at ~230 us/tick; the 10-stage distillation column's fixed step is **P95 0.448 ms**
 - `/chemical` debug commands (also reachable as `/chemistry`): dump substance/reaction, debug reactor/network/panel/pour, reload data tables, `give substance` for reagents
 - Reactor status GUI (right-click empty hand): substances, temperature, pressure, pH, progress, warnings
 - Burette titration with a numeric pH endpoint
@@ -51,7 +56,7 @@ A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forg
 - Gases must be sealed in - otherwise they **leak with particle effects and hazards**
 - Create-style modular equipment: mounted apparatus are 3D models that depend on their vessel and drop when it is dismantled
 - Create-style plumbing: pipes are buffers (250 mL each), pumps circulate fluid through the player's pipe layout; a pump tank holds 2 L of water and self-primes from an adjacent water block up to 1 L
-- Full documentation index: [docs/README.md](docs/README.md); P2 migration/catalyst reports in [docs/p2/](docs/p2/migration-report.md); P3 flowsheet/production line in [docs/11](docs/11-p3-flowsheet.md) and [P3.4 report](docs/p3/p3.4-report.md)
+- Full documentation index: [docs/README.md](docs/README.md); P2 migration/catalyst reports in [docs/p2/](docs/p2/migration-report.md); P3 flowsheet/production line in [docs/11](docs/11-p3-flowsheet.md), [P3.4 report](docs/p3/p3.4-report.md) and [P3.5 report](docs/p3/p3.5-report.md); distillation spec in [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md)
 - Everything is data-driven and replaceable - see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); testing checklist in [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
 
 ## Play loop (creative)
@@ -102,8 +107,8 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (822 checks + 29 walkthroughs)`;
-`./gradlew test` runs 241 JUnit tests, and the client smoke test reports 19 render checks.
+A green run currently reports `SELFTEST: OK (1116 checks + 29 walkthroughs)`;
+`./gradlew test` runs 470 JUnit tests in 59 suites, and the client smoke test reports 19 render checks.
 
 ## Data files
 
@@ -112,7 +117,7 @@ A green run currently reports `SELFTEST: OK (822 checks + 29 walkthroughs)`;
 | apparatus | `assets/chemical/apparatus/builtin.json` (generated by `art/data_gen.py`) |
 | substances | `data/chemical/substances/builtin.json` |
 | reactions | `data/chemical/reactions/organic.json` |
-| thermodynamics | `data/chemical/properties/*.json` (P3 tier-1 Cp / Antoine / vaporisation / formation enthalpy) |
+| thermodynamics | `data/chemical/properties/*.json` (tier-1 Cp / Antoine / vaporisation / formation enthalpy), `properties/binary/*.json` (P3.5 NRTL/ideal pairs), `properties/solubility/*.json` (P3.5 solubility tables) |
 | textures / models | generated by `art/mcgen.py apparatus` + `art/gen_block_models.py` |
 
 ## Project layout
@@ -120,7 +125,7 @@ A green run currently reports `SELFTEST: OK (822 checks + 29 walkthroughs)`;
 ```
 com.chemical
   ChemConstants shared physical/protocol constants
-  core          P3 pure-Java contracts: Units, species, thermo, stream, flowsheet, unitop
+  core          P3 pure-Java contracts: Units, species, thermo (tier-1 + P3.5 NRTL/gamma-phi), stream, flowsheet, unitop (P3.4 + P3.5 PFR/distillation/separation)
   api           Substance, SubstanceState (public API)
   chemistry     SubstanceManager, FormulaParser, FluidTransport, PressureModel, rules, DataSpeciesCatalog
   apparatus     ApparatusType, ApparatusRegistry (data-driven), NodeKind
@@ -135,5 +140,5 @@ com.chemical
   menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu / ProcessMenu, GuideScreen, ProcessScreen, PourScreen
   command       /chemical (alias /chemistry) diagnostics + /chemical flowsheet|stream
   network       ChemicalNetwork (C2S settings/redstone packets)
-  debug         self-test suites (legacy removal, redstone control, thermal scenarios, organic types, flowsheet, continuous units, production line)
+  debug         self-test suites (legacy removal, redstone control, thermal scenarios, organic types, flowsheet, continuous units, production line, P3.5 devices, distillation column)
 ```

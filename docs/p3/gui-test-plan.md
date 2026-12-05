@@ -867,6 +867,10 @@ tools/gui_test/evidence/server/line2/
 
 ## 17 P3.5-6a 五台新设备 GUI / 专用服务器 / 性能验收（2026-12-05）
 
+> 本节记录的运行使用 P3.5 代码线（当时 `gradle.properties` 仍是 1.35.0、部署 jar 为
+> `chemical-1.35.0.jar`）；该代码线随后以 **1.36.0** 发布，最终 SELFTEST/JUnit 数字见
+> [P3.5 里程碑报告](p3.5-report.md) §2。
+
 代码基线 **dfbee9e**（P3.5-5b：PFR / extractor / crystallizer / dryer / distillation column 的 block、
 GUI、模型与 ServerLevel 测试）。本节用真实客户端（ch-test）与 dedicated server（RCON，无客户端）
 验收五台设备，并记录性能。
@@ -977,9 +981,11 @@ task-47 复测使用 `-SkipSelfTest`，未重复跑完整 SELFTEST）：
   （场景 datapack 对测试区 forceload，chunk 不会 unload；与 §15/§16 同因），无其它 FAIL。
   `production line tests done, 0 failure(s)`；P3.5 devices 0；distillation 0。
 - 20 反应器性能行 **20.91 µs/tick/reactor**；网络规模 230.07 µs avg/worst1883 µs（首轮基线）。
-- JUnit **465** 是代码交付门槛，本任务未重跑（任务范围只做 in-server SELFTEST；代码提交信息给出 465）。
+- JUnit **465** 是 task-45 时的代码交付门槛，本任务未重跑（最终 1.36.0 发布为 **470/470**，见
+  [P3.5 里程碑报告](p3.5-report.md) §2）。
 - 既有批次/器材/红石/手册/flowsheet 测试均包含在 SELFTEST 中且通过（除上述 4 个已知 unload 项）。
 - task-46/47 的 Java 修复之后未再跑完整 SELFTEST；task-47 的 44/0 是设备/性能 rig 的复测。
+  最终 1.36.0 发布跑为 **1116 checks + 29 walkthroughs / 0 FAIL**。
 
 ### 17.6 未验证项 / 阻塞项
 
@@ -988,7 +994,8 @@ task-47 复测使用 `-SkipSelfTest`，未重复跑完整 SELFTEST）：
   * extractor 120 s 质量漂移：−989.51 g → **0.0000 g**（task-47 `FlowPlanner` 泵吸/排流源修复，
     §17.3 PASS）。两处都不是通过修改 rig 脚本/放宽门槛得到的。
 - 未验证：两个真实图形客户端/跨客户端同步（仅 SLP 2/2）、分配率（无 agent）、>120 s 更长时间、
-  GUI 概览截图相机朝向（03），以及 task-46/47 后的完整 SELFTEST/JUnit 465。
+  GUI 概览截图相机朝向（03），以及 task-46/47 后的完整 SELFTEST/JUnit（最终 1.36.0 发布补齐：
+  1116/29 与 470/470，见 [P3.5 里程碑报告](p3.5-report.md)）。
 - **清理**：服务器均 RCON stop，端口 25568/25578 释放，无残留 java/Minecraft 客户端；未跑
   verify.ps1、未 kill 其它 java；`run/server.properties` 等已从备份还原。本任务未改 Java/数据；
   task-46（精馏优化）与 task-47（FlowPlanner）的 Java 修复是另外两个任务，未 commit。

@@ -2,12 +2,13 @@
 
 [文档库首页](README.md) · 上一章：[10 实验剧本](10-thermal-demo.md) · 附录：[P3.4 里程碑报告](p3/p3.4-report.md)
 
-> 适用版本：`chemical-1.35.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.36.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
-本章说明 P3.1–P3.4 建立的分层流程仿真：纯 Java 的 core 契约与实现、世界装置图如何编译成
-PortGraph、顺序求解器与 Wegstein 回收环、5 个连续设备（CSTR/闪蒸/换热器/储罐/加热器）、第一条
-乙酸乙酯完整产线，以及测试、证据与已知限制。P3.4 只做**稳态/固定步长**流程，动态批次反应仍由
-[03 仿真内核](03-simulation-kernel.md) 的 ODE 网络负责，两者共用同一套反应数据与速率内核。
+本章说明 P3.1–P3.5 建立的分层流程仿真：纯 Java 的 core 契约与实现、世界装置图如何编译成
+PortGraph、顺序求解器与 Wegstein 回收环、P3.4 的 5 个连续设备（CSTR/闪蒸/换热器/储罐/加热器）、
+第一条乙酸乙酯完整产线，以及 P3.5 的 tier-2 热力学（NRTL/γ-φ）、PFR、多级精馏、萃取/结晶/干燥
+与对应 5 个 MC 设备；最后是测试、证据与已知限制。P3.4/P3.5 只做**稳态/固定步长**流程，动态批次反应
+仍由 [03 仿真内核](03-simulation-kernel.md) 的 ODE 网络负责，两者共用同一套反应数据与速率内核。
 
 ## 11.1 分层架构与硬边界
 
@@ -68,15 +69,16 @@ P3 core 统一使用 SI 形式（`com.chemical.core.Units`），GUI/存档边界
 | 包 | 关键契约 | 主要实现 / 数据 |
 | --- | --- | --- |
 | `core.species` | `SpeciesId`、`Phase`、`FunctionalGroup`、`MolecularGraph`、`PropertyValue`、`SpeciesDescriptor`、`SpeciesCatalog` | `chemistry.DataSpeciesCatalog`（把 182 种物质映射为 descriptor，旧 JSON 缺字段仍可加载）；`core/species/impl/DataSpeciesCatalog`、`ConservationValidator` |
-| `core.thermo` | `HeatCapacityModel`、`VaporPressureModel`、`EnthalpyService`、`EnergyBalanceModel`、`ActivityModel`、`VleModel` | `TableHeatCapacityModel`、`AntoineVaporPressureModel`、`IdealEnthalpyService`、`IdealEnergyBalanceModel`、`RaoultVleModel`；`data/chemical/properties/*.json` 提供 water/ethanol/ethyl_acetate/benzene/toluene 的 Antoine、液相 Cp、汽化焓、生成焓 |
+| `core.thermo` | `HeatCapacityModel`、`VaporPressureModel`、`EnthalpyService`、`EnergyBalanceModel`、`ActivityModel`、`VleModel`；P3.5：`NrtlActivityModel`、`GammaPhiVleModel`、`BinaryVleDataLoader`、`SolverSelector` | `TableHeatCapacityModel`、`AntoineVaporPressureModel`、`IdealEnthalpyService`、`IdealEnergyBalanceModel`、`RaoultVleModel`；`data/chemical/properties/*.json` 提供 water/ethanol/ethyl_acetate/benzene/toluene 的 Antoine、液相 Cp、汽化焓、生成焓；`properties/binary/*.json` 提供 4 个二元 pair |
 | `core.stream` | `MaterialStream`/`MutableMaterialStream`（mol/s）、`Inventory`（mol）、`StreamTable`、`EnergyFlow` | `ArrayMaterialStream`、`ArrayInventory`、`SimpleStreamTable`（数组、稀疏、零分配读取） |
 | `core.flowsheet` | `PortSpec`/`PortEdge`/`FlowDevice`/`DeviceContext`/`SolveReport`/`Flowsheet`/`FlowSolver`、`DeviceException`、`Diagnostic` | `CompiledFlowsheet`、`PortGraphBuilder`、`SequentialSolver`、`RecycleSolver`、`DirtyState` |
-| `core.unitop` | 8 个纯 Java 单元操作，全部实现 `FlowDevice` | `MixerDevice`、`SplitterDevice`、`TankDevice`、`PumpDevice`、`HeaterDevice`、`HeatExchangerDevice`、`CstrDevice`、`FlashDrumDevice`；失败码见 `UnitOpDiagnostics` |
+| `core.unitop` | P3.4 8 个 + P3.5 5 个纯 Java 单元操作，全部实现 `FlowDevice` | `MixerDevice`、`SplitterDevice`、`TankDevice`、`PumpDevice`、`HeaterDevice`、`HeatExchangerDevice`、`CstrDevice`、`FlashDrumDevice`；`PfrDevice`、`DistillationColumnDevice`、`ExtractorDevice`、`CrystallizerDevice`、`DryerDevice`；失败码见 `UnitOpDiagnostics`/`PfrDiagnostics`/`DistillationDiagnostics`/`SeparationDiagnostics` |
 
-热力学是 **tier-1 理想模型**：Cp 用常数/分段表，Antoine 只在声明的有效区间内使用，
-Raoult 定律做泡点/露点/等温闪蒸；缺数据或超范围时返回 `Optional.empty`/抛
-`MissingThermoDataException`，绝不外推或静默 clamp。反应热已包含在物种生成焓里，设备只做
-`H_out = H_in ± Q`，不重复加反应热。
+热力学有两档：**tier-1 理想模型**（Cp 常数/分段表、Antoine 只在声明的有效区间内使用、Raoult 定律做
+泡点/露点/等温闪蒸）与 P3.5 **tier-2**（NRTL 活度系数 + γ-φ 泡/露点/闪蒸/共沸，φ=1 显式）。缺数据或
+超范围时返回 `Optional.empty`/抛 `MissingThermoDataException`，绝不外推或静默 clamp。反应热已包含在
+物种生成焓里，设备只做 `H_out = H_in ± Q`，不重复加反应热。tier-2 的数值/验证见
+[thermo-validation](p3/thermo-validation.md)。
 
 ## 11.4 世界装置图 → PortGraph
 
@@ -120,7 +122,7 @@ Raoult 定律做泡点/露点/等温闪蒸；缺数据或超范围时返回 `Opt
 | 空闲 | 无变化/无流动时休眠，不推进固定步 |
 | 模式 | 默认 **OBSERVE**（只求解/报告，不搬物料）；`/chemical flowsheet commit true` 交给设备模型真正输运，并暂停旧管网 flow pass |
 
-## 11.6 连续设备（5 个方块 / 8 个 core 单元操作）
+## 11.6 P3.4 连续设备（5 个方块 / 8 个 core 单元操作）
 
 | 方块 id | 容量 | 端口约定 | 参数 | 对应 core 设备 |
 | --- | ---: | --- | --- | --- |
@@ -220,7 +222,124 @@ Raoult 定律做泡点/露点/等温闪蒸；缺数据或超范围时返回 `Opt
 GUI 世界没有重建两级闪蒸，因此 **92.76 wt% 只由 `ProductionLineSelfTest` 自动化口径给出**，
 不要把它说成 GUI 实测值。
 
-## 11.8 生存用途：`chemical:protective_coating`
+## 11.8 P3.5：热力学 tier-2、PFR、精馏、萃取 / 结晶 / 干燥
+
+P3.5 在 P3.4 的同一套 `FlowDevice`/`PortGraph`/固定步调度上增加 5 个 core 设备、tier-2 热力学与
+5 个 MC 方块。完整交付/证据/限制见 [P3.5 里程碑报告](p3/p3.5-report.md)。
+
+### 11.8.1 热力学 tier-2（NRTL / γ-φ）
+
+- `NrtlActivityModel`：τij = aij + bij/T（a 无量纲、b 为 K），α 固定 0.3，双向非对称；二元闭式与多元
+  通式都在 JUnit 中互校。缺 pair/超温/非法组成显式失败，不静默退回 ideal；能量形式 `g_ij` 仅在加载层
+  换算 `b=g/R`。
+- `properties/binary/` 4 个 pair：水-乙醇（NRTL，11 点拟合 + 3 留出点 + 共沸点独立验证）、
+  水-乙酸（provisional estimate，不用于设计）、苯-甲苯（ideal 基准）、乙醇-乙酸乙酯（共沸单点锚定）。
+  水-乙醇独立验证最大 |ΔT| **0.152 K**、|Δy| **0.0039**；共沸 T=351.3565 K、Δx=+0.0152。详见
+  [thermo-validation](p3/thermo-validation.md)。
+- `GammaPhiVleModel`：`y_iP = x_iγ_iPsat_i`，φ=1 显式；泡/露点/等温闪蒸/共沸；缺参精确调用失败，
+  ideal 近似是单独命名 API 且结果带 warning。
+- `SolverSelector`：RK4 边界 |λ|h≤2.78、安全系数 0.5，override `auto/rk4/bdf1`，BDF2/Radau 显式拒绝；
+  默认求解器仍是 RK4，选择器尚未接入默认路径。刚性 k=1e5 s⁻¹、dt=0.05 s：RK4 崩溃、BDF1 整步稳定
+  （A=1/5001）。
+
+### 11.8.2 PFR（串联 CSTR）
+
+`PfrDevice` 把管式反应器离散成 1–100 个串联 CSTR（默认 20）；每段独立持留/温度/反应速率，复用
+`CstrReactionModel`，可选等温/绝热/定热负荷；入口/出口/停留时间/压力接口与诊断齐全。
+一阶 A→B（kτ=1，解析 X=0.632121）的收敛：
+
+| 段数 N | 5 | 10 | 20 | 50 | 100 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| X | 0.598122 | 0.614457 | 0.623111 | 0.628525 | 0.630289 |
+| \|X−X_PFR\| | 0.033998 | 0.017664 | 0.009010 | 0.003596 | 0.001832 |
+
+误差随 N 一阶下降（err(50)/err(100)≈1.96），100 段与理想 PFR 差 **0.183 %**。
+世界读数（4 节点/4 设备）：停留 **3.998289 s**、80.00 °C、持留相酯 140.9 g、产品罐酯 486.5 g、
+整体 3567.92→3567.83 g；保存重进持留 751.13 g 保留。
+
+### 11.8.3 精馏塔（CMO 平衡级）
+
+模型等级、方程与验收冻结在 [精馏规格](p3/distillation-spec.md)：**简化平衡级 + 恒摩尔流（CMO）**，
+N 只数塔内平衡级，全凝器不计、再沸器为独立部分汽化边界（总 VLE 边界 N+1）；`cmo=false`/部分冷凝/
+非平衡再沸器一律 `DIST_UNSUPPORTED_MODE`。
+
+**D 确定性扫描**（F=1、z=0.3、饱和液、1 atm、N=10、f=5、R=2）：201 个候选（含低端扩展），
+**OK=106**、温度越界 85、不收敛 10；可行 **D/F ∈ [0.050, 0.260]**，上边界细化至 0.2611 mol/s；
+最高 x_D=0.7613、最低 x_B=0.1379，**不存在**同时达到 x_D≥0.80 / x_B≤0.05 的稳态——这是冻结设计
+（f=5）受限，不是数据缺失。冻结 **D\*=0.154 mol/s（interim）**，demo 目标标记“未达”；f=10 的
+x_D≈0.8002 仅作设计改进证据。
+
+**标准案例实测**（F=1 mol/s）：
+
+| 项 | 值 |
+| --- | --- |
+| x_D / x_B | **0.759347 / 0.216384**（91.55 / 37.93 wt%） |
+| T_D / T_B | 351.6131 / 356.0200 K |
+| D / B；L_r / V_r / L_s / V_s | 0.154 / 0.846；0.308 / 0.462 / 1.308 / 0.462 mol/s |
+| Qc / Qr / R_E / ε_E | **−18.152 / +18.485 kW / 0.303 kW / 1.64 %**（≤5%） |
+| 迭代（冷/热） | 49 / 3（热启动，收敛后抛光；0 回退） |
+| 诊断 | `OK` + `DIST_COMPOSITION_EXTRAPOLATION`（x_D 略超 NRTL 拟合上限 0.7472） |
+
+R 单变量（只改 R）：x_D 0.74659 → 0.75935 → 0.77429、x_B 0.21871 → 0.21638 → 0.21366（R=1.5/2/3），
+单调、不越过共沸上限。世界设备（5 节点/5 设备，feed/distillate/bottoms + 内部回流端口）现场进料
+泡点 81.722 °C，F=1.418725、D=0.218484（D/F=0.154），xD/xB 与 core 一致，Qc/Qr = −25.7533/+26.2250 kW
+（进料流量更大，绝对热负荷不同）；馏出液罐 17.18 g、釜液罐 57.83 g；整线 4057.40→4057.40 g；
+保存重进塔持留 3000.00 g/82.87 °C 恢复。
+
+为让 1 atm 塔温可算，乙醇数据做了显式 estimate 扩展：Cp 上限 351.5→**380 K**、汽化焓补 380 K
+Watson 锚点、Antoine 上限 366.63→**373.65 K**（带 source/uncertainty/estimate）。性能：服务器 120 s
+固定步 n=120 avg **0.3036 ms**、**P95 0.448 ms**、P99 0.878 ms（目标 ≤2 ms；优化前 P95 15.324 ms，
+约 34×）；核心求解热路径 avg 0.17–0.19 ms、P95 0.22–0.25 ms、~28 KiB/solve（见
+[performance-baseline](p3/performance-baseline.md)）。诊断：缺 VLE/超温/干板/断汽/不收敛/共沸/
+过指定/能量缺数据都显式返回 `DIST_*`，不写未收敛产品。
+
+### 11.8.4 萃取 / 结晶 / 干燥
+
+| 设备 | 模型（简化，明确写入注释/文档） | 世界读数（`P35DevicesSelfTest`） |
+| --- | --- | --- |
+| `ExtractorDevice` | 错流 1–50 级 + 显式分配系数 K(T)（简化 LLE） | 7 节点，X=**0.6417**；extract 676.5 g / raffinate 658.2 g；物料闭合 0.000000 g/s；5000→5000 g；240 步差速泵长跑 drift **0.00 g** |
+| `CrystallizerDevice` | 溶解度表冷却/简化蒸发；固/母液两出口；禁固定比例 | 5 节点，KNO₃/水；固体 **96.9 g/s**、生成 290.7 g；物料闭合 0；能量 −73175.66 W、残差 0.0000 W；1900→1900 g |
+| `DryerDevice` | 对流干燥，蒸发最易挥发组分（水）；湿/干两出口 | 4 节点；蒸发 **148.2 g**、产品 **65.6 g NaCl**；含水率 0.88328→0.19429；能量 360000/360000 J；世界恰好失去 148.2 g 蒸汽 |
+
+三个设备都验证 OBSERVE 不写世界、commit 输运、`PAUSED_UNLOADED`、保存重进与诊断恢复
+（`SEP_EXTRACTOR_NO_SOLVENT`、`SEP_CRYSTALLIZER_NOT_AVAILABLE`/`INFEASIBLE`、`SEP_DRYER_NO_FEED`）。
+P3.5 波次修复两个缺陷：`FlowPlanner` 让泵吸入/排出预算不一致导致水-only 泵罐丢弃非水余量
+（extractor 120 s drift −989.51→0.0000 g）；`CrystallizerDevice.verifyMaterialBalance` 的 dt 量纲
+（dt=0.1/0.5/1/2 s 现在一致，有回归 JUnit）。
+
+### 11.8.5 5 个 MC 设备、端口与 GUI
+
+全部复用 `ContinuousProcessBlock`/`ContinuousProcessBlockEntity` 与网络发现；blockstate 带朝向与
+active，原创模型/纹理（管式 PFR、混合澄清槽、结晶罐、干燥器、精馏塔体/冷凝器/再沸器 + 发光/回流/
+液位/视镜反馈，不使用 `cube_all`）。
+
+| 方块 | 容量 | 端口（语义） | 主要参数 |
+| --- | ---: | --- | --- |
+| `pfr_reactor` | 3000 mL | 任意面进/出，需预充持留 | 温度、段数、压力 |
+| `extractor` | 4000 mL | solvent 顶/前入口、extract 顶出口、raffinate 底出口 | 温度、级数、K、压力 |
+| `crystallizer` | 4000 mL | 蒸汽顶、固体底、母液前/侧 | 温度、蒸发 g/s、压力 |
+| `dryer` | 2000 mL | 湿料任意入口、蒸汽顶、干料前/侧 | 热负荷 W、压力 |
+| `distillation_column` | 6000 mL | feed 任意入口、distillate 顶、bottoms 底；回流内部 | N、feedStage、R、D、压力、冷凝器温度 |
+
+`ProcessScreen` 扩展：基础参数行（当前值、`-`/`+`）、高级 metrics/诊断；精馏塔另有逐级 x/y/T 剖面。
+真实客户端验收（ch-test，51 张有效截图）：PFR 段数 20→25、产品 2816.63 g；extractor K 6→6.5、
+extract 9086.79 g；crystallizer 温度 10→5 ℃、固体 729.04 g；dryer 热负荷 120→125 kW、产品 300 g NaCl
++21.95 g 水；distillation R 2→2.25、馏出液 171.51 g（88.9 wt%）；保存重进恢复。专用服务器
+（6 网络/33 设备/28 边，120 s commit）：PFR +0.0122 g、extractor 0.0000 g、crystallizer 0、
+dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保存重启恢复、SLP 2/2。
+证据路径 `tools/gui_test/evidence/p35/**`、记录见 [gui-test-plan §17](p3/gui-test-plan.md)。
+
+### 11.8.6 P3.5 测试与限制
+
+- `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** 项游戏内检查；JUnit 新增 **229**
+  （tier-2 46、PFR 45、精馏 36、分离 92、通用指标 10），全仓 **470/470**（59 套件）；
+  SELFTEST **1116 checks + 29 WF / 0 FAIL**。
+- 限制：标准案例设计受限（xD 0.759347 < 0.80、D\* interim）；精馏是 CMO 不是 MESH（无水力学/
+  液泛/压降/级效率/动态持留，φ=1、混合焓忽略）；分离是简化模型（萃取显式 K、结晶溶解度表、
+  干燥只蒸发最易挥发组分）；tier-2 只有 4 个二元对且部分为 provisional/单锚点；乙醇高温物性是
+  estimate 扩展；双客户端/长期浸泡/分配率未验证。完整列表见 [P3.5 报告 §8](p3/p3.5-report.md)。
+
+## 11.9 生存用途：`chemical:protective_coating`
 
 - 配方（无序合成）：`minecraft:iron_ingot` + 容器中的 **10 g `ethyl_acetate`**（`chemical:substance`
   配方类型，按容器内物质扣料）→ **2 × `chemical:protective_coating`**。
@@ -229,27 +348,29 @@ GUI 世界没有重建两级闪蒸，因此 **92.76 wt% 只由 `ProductionLineSe
   记录该进度。
 - 配方与进度只做数据/服务端校验（自检断言配方加载、耗酯、拒空容器、产 2 个），**未在 GUI 中手工合成验证**。
 
-## 11.9 测试、命令与证据
+## 11.10 测试、命令与证据
 
 ### 自动化
 
 | 层 | 覆盖 | 结果 |
 | --- | --- | --- |
-| JUnit（`./gradlew test`） | P3 新增 203 项（core 195：species 29、thermo 56、stream 19、flowsheet 32、unitop 56、Units 3；及 `SubstanceIngredientTest` 6、`ContinuousRatesApiTest` 2）+ 原有 38 项 | **241/241** |
-| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **822 checks / 29 WF / 0 FAIL** |
-| 其中 P3.3/P3.4 | `FlowsheetSelfTest` **48**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **74** | 全 PASS |
+| JUnit（`./gradlew test`） | 1.35 的 241 项 + P3.5 新增 229（tier-2 46、PFR 45、精馏 36、分离 92、`MetricSpecTest` 10） | **470/470（59 套件）** |
+| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **1116 checks / 29 WF / 0 FAIL** |
+| 其中 P3.3/P3.4 | `FlowsheetSelfTest` **61**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **86** | 全 PASS |
+| 其中 P3.5 | `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** | 全 PASS |
 | 数据审计 | 182 substances / 123 reactions | 0 problems / 0 warnings |
-| 客户端冒烟 | 主菜单 + 19 项渲染检查 | 全过（历史运行，P3.4 未把 ProcessScreen/设备加入 ClientRenderSelfTest） |
+| 客户端冒烟 | 主菜单 + 19 项渲染检查 | 全过（历史运行，P3.4/P3.5 未把 ProcessScreen/新设备加入 ClientRenderSelfTest） |
 
 关键自检读数：60 RPM 设计流量 200 mL/s、300 RPM 1000 mL/s 且水从 A 容器输运到 B 容器；
 CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪蒸 β=0.832、气相富乙醇
 （y=0.534 vs x=0.332）、物料平衡差 0.002 g；换热器热侧 Q=11975 W vs UA/LMTD 11974 W；
-加热器温升 5.98 K vs 预期 5.98 K；产线指标见 §11.7。
+加热器温升 5.98 K vs 预期 5.98 K；产线指标见 §11.7；P3.5 读数见 §11.8 与
+[P3.5 报告](p3/p3.5-report.md)。
 
 ### 命令
 
 ```powershell
-/chemical flowsheet [info|devices|edges|report|diagnostics]   # 看向产线任一设备
+/chemical flowsheet [info|devices|edges|report|diagnostics]   # 看向产线任一设备；控制台/RCON 对已加载网络
 /chemical flowsheet compile                                   # 强制重编译拓扑
 /chemical flowsheet commit true|false                         # 观察/提交输运
 /chemical stream                                              # 边流股摘要（mol/s、g/s、T、P、组分数）
@@ -261,30 +382,37 @@ CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪�
   `measurements.json`；8 设备/8 边的真实 GUI 参数修改、commit 输运、保存重进。
 - `tools/gui_test/evidence/line/reverify/`：27 张截图 + `run.json`；ProcessScreen metrics/diagnostics、
   参数当前值、泵 20 RPM 显示三项修复的复测。
-- 记录与未验证项见 [P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)。
+- `tools/gui_test/evidence/p35/`：5 个 P3.5 设备 **51 张有效截图** + `run.json` + `latest.log`；
+  PFR 段数/萃取 K/结晶温度/干燥热负荷/精馏 R 的真实 GUI 修改、commit 输运、保存重进。
+- `tools/gui_test/evidence/p35/server/`：专用服务器 `results.json`（**44/0**）、`rcon-transcript.txt`、
+  控制台日志；首轮 2 FAIL 的基线在 `task45-baseline-server/`。
+- 记录与未验证项见 [P3 GUI 测试计划 §13/§14/§17](p3/gui-test-plan.md)。
 
-## 11.10 已知限制（如实）
+## 11.11 已知限制（如实）
 
 | 限制 | 说明 / 影响 |
 | --- | --- |
-| 专用服务器未重跑 P3.4 产线 | P3.3 的专用服务器验收不能直接外推到连续产线；标记未验证 |
-| 双真实客户端未验证 | ch-test 单实例限制；客户端间同步只有协议级模拟记录 |
+| 精馏标准案例设计受限 | 冻结 N=10/f=5/R=2/1 atm 达不到 x_D≥0.80、x_B≤0.05；D\*=0.154 mol/s 是 interim；99 wt% 需要变压/萃取/共沸精馏 |
+| 精馏是 CMO 不是 MESH | 省逐级能量方程，Qc/Qr 是事后边界；无水力学/液泛/压降/级效率/HETP/动态持留/控制；φ=1、混合焓忽略 |
+| 分离模型简化 | 萃取=显式 K 的错流（非严格 LLE）；结晶=溶解度表冷却/简化蒸发；干燥只蒸发最易挥发组分；无传质/传热动力学 |
+| tier-2 数据覆盖有限 | 4 个二元对；水-乙酸 provisional、不得用于设计；乙醇-乙酸乙酯仅共沸锚点；乙醇 Cp/λ/Antoine 高温段是 estimate 扩展 |
+| 双真实客户端未验证 | ch-test 单实例限制；P3.5 只有 SLP 2/2，客户端间同步无真实双端记录 |
 | 涂层配方 GUI 未验证 | `protective_coating` 只做了数据/自检校验，没在真实 GUI 手工合成 |
 | 泵滑条精确 20→x→20 未做 | `guiScale=2` 下每个物理像素约 3.49 RPM，无法精确点回 20；§14 以场景实际 20 RPM 与标签一致为准 |
-| GUI 产线是单级闪蒸 | GUI 纯度 86.19 wt%；92.76 wt% 是两级闪蒸自动化口径，GUI 世界未重建第二级 |
+| GUI 产线是单级闪蒸 | P3.4 乙酸乙酯线纯度 86.19 wt%；92.76 wt% 是两级闪蒸自动化口径；P3.5 只新增了精馏塔，未把该产线重建为精馏版 |
 | 连续 CSTR 无 pH/assay 门槛 | 连续模式的 mol 基流股没有纯度；pH 窗口不评估，输入纯度门槛不应用（已在代码注释与本节记录） |
-| tier-1 理想热力学 | Raoult/Antoine 无活度系数、无共沸精馏；两级平衡级不等于精馏塔 |
-| 无 PFR/多级精馏/萃取/结晶 | 列入 P3.5：活塞流反应器、多级精馏、液液萃取、结晶器 |
-| 气相体积稀释与压力功 | 连续设备按 mol 流/持留计算，不做体积 ODE；气体体积稀释未建模 |
-| 性能数字沿用 P2 | 20 反应器 `21.79 µs/tick/reactor`、RK4 `0.58 µs/step`、单网络 `1.32 µs` 保留；P3.4 未做独立性能基准 |
+| 气相体积稀释与压力功 | 连续设备按 mol 流/持留计算，不做体积 ODE；气体体积稀释未建模；**无 EOS/Poynting/气相缔合** |
 | 两相闪蒸的数值边界 | 起泡点控制器把压力保持在两相窗口内；单相/缺数据是错误诊断而不是自动退回 |
+| 长期/客户端覆盖不足 | >120 s 长期浸泡、分配率插桩、GUI 概览截图相机朝向（03）、新设备未纳入 19 项客户端 render checks |
 
-## 11.11 交叉阅读
+## 11.12 交叉阅读
 
 - 纯 Java 内核数学、RK4、催化剂/压力：[03 仿真内核](03-simulation-kernel.md)
 - 装置/管网/红石与连续设备端口：[04 装置与管网](04-apparatus-network.md)
-- 数据 schema（P3 可选字段、properties、守恒）：[05 数据格式](05-content-schema.md)
+- 数据 schema（P3 可选字段、properties、二元 VLE/溶解度、守恒）：[05 数据格式](05-content-schema.md)
 - 玩法操作与产线实验：[06 玩法与仪器](06-gameplay-and-instruments.md)
 - 测试细节与验收清单：[07 测试与性能](07-testing-and-performance.md)
 - 扩展 unitop/新增设备：[08 扩展指南](08-extending.md)
 - P3.4 里程碑报告：[p3/p3.4-report.md](p3/p3.4-report.md)
+- P3.5 里程碑报告：[p3/p3.5-report.md](p3/p3.5-report.md)；精馏规格：[p3/distillation-spec.md](p3/distillation-spec.md)；
+  热力学验证：[p3/thermo-validation.md](p3/thermo-validation.md)
