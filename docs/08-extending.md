@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[07 测试与性能](07-testing-and-performance.md) · 下一章：[09 版本与路线](09-changelog-and-roadmap.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 8.1 加物质
 
@@ -141,6 +141,12 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 | `core.sandbox.*`（P3.6） | 实验（1.37）：图/模式/模板/变换 API 可扩展，行为确定性不保证跨大版本 |
 | `reaction.route.*`（P3.6） | 实验（1.37）：路线 API/上限可调整，`RouteResult` 状态语义保持 |
 | 物质 `structure`/`functional_groups`（P3.6） | 稳定 schema（1.37）：可选字段，缺省不影响加载；结构必须与分子式一致 |
+| `core.polymer` 描述符/目录（P3.7） | 稳定 schema：新增聚合物只需 `data/chemical/polymer/*.json`；描述符字段校验失败拒绝，不造物性 |
+| `core.telemetry`（`TrendRecorder`/`PidController`，P3.8） | 稳定（纯 Java，构造期校验；容量/通道上限固定） |
+| 控制器 PV 源/菜单按钮（P3.8） | 实验：PV 源枚举与按钮 id 可扩展；先用 `ControllerSelfTest` 覆盖 |
+| `com.chemical.api` 1.0.0、`DeviceModelProvider`/`PropertyProvider` SPI（P3.9） | **稳定**：只增不改；破坏性变更升 MAJOR；ServiceLoader 文件 + 手工注册 + 有界报告 |
+| `core.save` schema/迁移（P3.9） | 稳定（纯 Java）：新增字段按分类加 v2→v3 迁移；禁止缺口/重复 fromVersion |
+| 内容包 schema v2（P3.9） | 稳定：`content` 段声明文件；v1 disabled/removed 语义不变 |
 | `apparatus.flowsheet.*`（`FlowsheetScheduler`/`WorldFlowDevice`/`ProcessUnits`） | 实验（1.35 P3.4，MC 适配层可随方块模型演进） |
 | `compat.jei.*`、`compat.CreateCompat` | 实验 |
 
@@ -165,8 +171,9 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 - 新器材/行为：自测（无头）暴露最小用例在 `com.chemical.debug`；新控制/红石逻辑参考 `RedstoneControlTest`。
 - 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
-- 发布前：`./gradlew test`（600 项）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
-  （1348 checks + 29 walkthroughs）全绿；产线/设备/通道/路线改动再加 GUI/专用服务器验收记录。
+- 发布前：`./gradlew test`（747 项/89 套件）、`python tools/audit_data.py`、`tools/verify.ps1 -SkipClient`
+  （1979 checks + 29 walkthroughs，客户端 22 render checks）全绿；产线/设备/通道/路线/存档/内容包改动
+  再加 GUI/专用服务器验收记录。
 
 ## 8.10 P3 流程扩展（unitop / 设备 / 产线）
 
@@ -232,4 +239,47 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
    无上限用 `—`/本地化“无上限”。
 7. **测试要求**：结构/模板 → `core.sandbox` JUnit + `ReactionTemplateDataTest`；通道 → 解析/条件/守恒/
    分布 JUnit + `P36ChannelSelfTest` ServerLevel；路线 → 数据/算法/命令 JUnit；UI → `ClientRenderSelfTest`。
-   全部改动跑 `audit_data.py` + `gradlew test` + `verify.ps1 -SkipClient`（600/1348 基线）。
+   全部改动跑 `audit_data.py` + `gradlew test` + `verify.ps1 -SkipClient`（747/1979 基线）。
+
+## 8.13 P3.9 扩展点：内容包 v2、公共 API 与存档 schema
+
+### 8.13.1 内容包 v2
+
+- 在内容包目录写 `content_pack.json`：`schema_version: 2` + `content` 段声明文件（见
+  [05 §5.7.2](05-content-schema.md)）；文件必须同目录、`.json`、无路径逃逸。
+- 反应条目复用 `{"reactions":[...]}`（支持 `channels`）；物质同 `builtin.json` 条目；
+  官能团用 `{"patterns":[...]}`；模板/路线用内容包小格式。
+- 校验是**先全量后原子注册**：任一引用/数值/步骤错误 → 整包拒绝且无残留；报告最多 64 条。
+- 不要用 v1 清单写 `content` 段（会被明确拒绝）；不要依赖 `datapacks/` 目录。
+
+### 8.13.2 公共 API 与 ServiceLoader
+
+- 稳定面：`com.chemical.api` 全包 + `core.*.*Api`（`SpeciesApi`/`StreamApi`/`FlowsheetApi`/`ThermoApi`）；
+  `core` 的 impl/unitop/thermo 实现与数据适配器是内部实现。
+- 新增设备模型：实现 `DeviceModelProvider`（`modelId()` 合法 id + `create(deviceId, parameters)` 返回纯 Java
+  `FlowsheetApi.FlowDevice`），在 `META-INF/services/com.chemical.api.DeviceModelProvider` 注册；
+  不需要 import Minecraft。`ApiExtensions.deviceModel(id)` 查询。
+- 新增物性：实现 `SpeciesApi.PropertyProvider` 并注册 `META-INF/services/com.chemical.core.species.SpeciesApi$PropertyProvider`；
+  provider 抛异常/返回非有限值会被隔离并写 `ExtensionReport`，不会拖垮查询。
+- 手工注册 `registerDeviceModel`/`registerPropertyProvider` 可用于测试；重复 id 取第一个并记 failure。
+- 版本策略：`ApiVersion` 1.0.0；只增不改不删，弃用至少保留一个 MINOR，破坏性变更升 MAJOR。
+  `CoreNoMinecraftTest` 会扫描 `core/**` 与 `api/**` 禁止 MC 引用（唯一豁免 `PolymerCatalog`，历史数据资源适配器）。
+
+### 8.13.3 存档 schema 扩展
+
+- 新增持久字段：在对应分类把 `SaveSchema` 升到 v3 并写 v2→v3 迁移 + defaults（只填缺失键）；
+  不要直接改 v2 语义。
+- 瞬态字段不要写 NBT；网络 update tag 已带 `chemical_update_tag`，迁移会跳过。
+- 迁移失败/未来版本必须原样保留原 tag；新迁移要补 `LegacySaveMigrationTest` 风格 fixture 与
+  `SaveMigrationSelfTest` 的真实 ServerLevel round-trip。
+
+## 8.14 P3.7/P3.8 扩展点
+
+- **资源 worldgen**：新增资源按 `configured_feature`/`placed_feature`/`forge:biome_modifier`/loot table/
+  `RawMaterials` 五件套添加；密度从 `ResourceDensityConfig` 读，不要硬编码在 JSON。
+- **聚合物**：往 `data/chemical/polymer/*.json` 加描述符；必须与已登记物质公式/密度一致，
+  非实测 Mn/Mw/PDI 必须标 `ESTIMATED` 并写 note；产品配方用 `PolymerProductSelfTest` 的守恒断言。
+- **趋势/控制器**：`TrendSources.resolve` 添加新设备类型；控制器 PV 源在 `PvSource` 枚举/菜单按钮扩展，
+  并补 `ControllerSelfTest`（闭环、故障、趋势、update tag）用例。
+- **流程查看器**：新指标/诊断应进入 `BalanceSnapshot` 的设备行/诊断行并保持每包上限；GUI/叠加/命令
+  必须共用同一快照，不允许各自重新求解。

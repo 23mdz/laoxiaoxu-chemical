@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 下一章：[02 架构](02-architecture.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 1.1 项目定位
 
@@ -56,6 +56,20 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 - **P3.7-1 资源世界生成（1.37.0 已含）**：盐岩/石灰石/硫矿/泥炭在主世界生成，配合原料物品与
   预处理链（盐→盐水/盐、石灰石→CaO/CO₂、硫→SO₂/H₂SO₄ 原料、生物质→糖/乙醇原料）闭合生存入口
   （见 [p3.7-worldgen](p3/p3.7-worldgen.md)）。
+- **P3.7 聚合物/产品/生存经济（1.40.0）**：纯 Java `PolymerDescriptor`（PE/PS 的 DP/PDI、模型 Mn/Mw、
+  Tg、密度、力学、加工/回收属性）；10 个产品物品 + 可放置 `polymer_insulation_block`；9 条设备/建筑替代
+  配方真实消耗产品；机械/热解/溶剂三条回收闭环逐元素守恒；`SurvivalEconomySelfTest` 在真实 ServerLevel
+  上闭合三条生存链（生物质→乙醇→乙酸乙酯→涂层；盐/石灰石/硫→盐水/盐/CaO/SO₂/H₂SO₄/HCl；乙醇→乙烯→
+  聚乙烯 800.0 g→产品/回收），**303 checks**（见 [13](13-p3.7-economy.md) / [p3.7-economy](p3/p3.7-economy.md)）。
+- **P3.8 趋势/PID/流程可视化（1.40.0）**：固定容量零分配 `TrendRecorder`、按订阅采样的
+  `TrendService`（200 样本/包、400 样本后重同步）；`controller` 方块用离散 PID（抗饱和/测量微分/
+  无扰切换/锁存故障）输出 0–15 红石，真实闭环 **40.193 °C**（设定 40 °C、末 60 s 带宽 **0.193 °C**、
+  61 checks）；`BalanceSnapshot` 同时驱动 StreamTableScreen（三页/基础/高级）、`TopologyOverlay`
+  （`B` 键）与 `/chemical balance`；实验手册扩到 3 章/10 页（见 [14](14-p3.8-visualization.md)）。
+- **P3.9 存档/内容包/API（1.40.0）**：五个持久化 block entity 写 `data_version` 并按纯 Java 迁移链
+  v1→v2（失败保留原 tag、update tag 不迁移；真实旧档 round-trip **41 PASS**）；内容包 schema v2 可声明
+  物质/官能团/模板/反应/路线并原子加载；`com.chemical.api` 1.0.0 + ServiceLoader `DeviceModelProvider`/
+  `PropertyProvider` 扩展（见 [P3.9 报告](p3/p3.9-report.md) / [p3.9-save-api](p3/p3.9-save-api.md)）。
 - **试剂获取**：`/chemical give substance <id> [克数] [纯度]` 填充手持容器或直接发放试剂瓶；所有方块被破坏时都会掉落自身（容器保留内容物）。
 - **纯度/溶解态随数据持久化**：倒液、读档、重新放置、滴加漏斗都保留 assay，不再被重置为 100 %。
 - **反应物理**：ODE 连续速率/温度/平衡（可逆反应按 Van't Hoff 变化）、催化剂失活（298.15 K 锚定的
@@ -93,7 +107,8 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 
 ## 1.5 版本与兼容
 
-- 当前发布：`chemical-1.37.0`；历史版本见 [09](09-changelog-and-roadmap.md)。
+- 当前发布：`chemical-1.40.0`；历史版本见 [09](09-changelog-and-roadmap.md)。1.38.0/1.39.0 **未单独发行**，
+  P3.7/P3.8/P3.9 合并为 1.40.0 一次交付。
 - 旧存档：新字段有默认；删除内容时容器保留 id+质量，面板显示 missing，可用 `/chemistry vessel export|clear` 处理。
 - 旧 API：保留至少一个大版本并在 [08](08-extending.md) 标注稳定性；1.34.0 删除的旧引擎/字段/API 列在 [09 §9.4](09-changelog-and-roadmap.md)。
 - 1.35.0 是 **P3.4 里程碑**：新增 core 流程契约、5 个连续设备与产线内容，数据/旧存档向后兼容；
@@ -103,3 +118,7 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 - 1.37.0 是 **P3.6 里程碑**：新增结构沙盒、反应通道（13 反应/28 通道）、路线发现/命令/JEI/RouteScreen 与
   `/chemical vessel channels`；物质结构/官能团与反应通道均为可选字段，旧数据包/旧存档不需要迁移
   （见 [09 §9.7](09-changelog-and-roadmap.md)）。同版包含 P3.7-1 资源世界生成。
+- 1.40.0 是 **P3.7–P3.9 合并里程碑**：新增资源/聚合物/产品/回收与生存经济（P3.7）、趋势/PID/流程
+  可视化（P3.8）、存档 v2 迁移/内容包 v2/公共 API 1.0.0（P3.9）。旧存档自动迁移（失败原样保留）；
+  内容包 v1 语义不变（v1 声明 `content` 段被拒绝）；API 只增不改。1.38.0/1.39.0 未单独发行
+  （见 [09 §9.8](09-changelog-and-roadmap.md) 与 [P3.9 报告](p3/p3.9-report.md)）。

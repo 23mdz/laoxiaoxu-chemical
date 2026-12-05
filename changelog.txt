@@ -1,7 +1,152 @@
 # Chemical Changelog
 
-- Documentation: unified docs library (docs/README.md index + 01 overview ... 12 sandbox/channels/routes);
+- Documentation: unified docs library (docs/README.md index + 01 overview ... 14 visualisation);
   data schema in 05, testing in 07, extending in 08
+
+## 1.40.0 (P3.7-P3.9: survival economy, process control/visualisation, save/API stability)
+
+> **Release note:** 1.38.0 and 1.39.0 were **not released separately**. The P3.7, P3.8 and P3.9 work
+> was developed and verified together in the same working tree, so 1.40.0 is the single merged
+> delivery (P3.7-1 resource worldgen had already shipped inside 1.37.0). There are no separate
+> 1.38.0/1.39.0 jars or save-format steps to install; the changelog keeps the three milestone blocks
+> below for review.
+
+### P3.7: polymer model, products, recycling and the survival economy
+
+- **Resource worldgen (P3.7-1, also in 1.37.0)**: four overworld resources
+  (`salt_ore` y -16..72, `limestone` y -48..48, `sulfur_ore` y -56..24, `peat_block` below the
+  surface in forest/taiga/swamp biomes) with hand-written models, programmatic 16x16 textures,
+  real loot tables, six raw-material items (`rock_salt`, `salt`, `sulfur`, `peat`, `straw`,
+  `biomass`), four advancements and seven preprocessing recipes (brine/salt, ground CaCO3/S,
+  biomass, glucose solution, straw). Density is configured in `config/chemical-common.toml`
+  (`density_multiplier` 0..8 plus per-resource veins/chunk) and only affects newly generated chunks.
+  `RawMaterials` is the single source of truth for the declared composition and element conservation.
+- **Polymer descriptors (`core/polymer`)**: immutable pure-Java `PolymerDescriptor` with category,
+  monomer, repeat unit, DP/PDI, Mn/Mw, crosslink fraction, Tg, density, mechanical properties,
+  processing methods and recycling routes. Mn/Mw/PDI are model values (DP x repeat-unit mass,
+  Mw = Mn x PDI) explicitly marked `ESTIMATED` with a mandatory note; the data audit re-derives them.
+  `PolymerCatalog` loads `data/chemical/polymer/*.json` plus `config/chemical/polymer/*.json`,
+  validates against the substance registry and reloads with `/chemical reload`.
+- **Ten product items + one real block**: `polymer_sheet`, `polymer_pipe`, `synthetic_fiber`,
+  `filter_membrane`, `polymer_grease`, `polymer_coating`, `polymer_adhesive`, `plastic_fuel`
+  (1600-tick furnace fuel), `plastic_waste`, `polystyrene_waste` and the placeable
+  `polymer_insulation_block`. Nine alternative machine/building recipes consume them
+  (`pump_polymer`, `process_tank_polymer`, `heat_exchanger_polymer`, `extractor_polymer`,
+  `distillation_column_polymer`, `cstr_reactor_polymer`, `magnetic_stirrer_polymer`,
+  `flash_drum_polymer`, `dryer_polymer`); the original recipes stay untouched.
+- **Three closed recycling loops**: mechanical regrind (sheet -> waste -> 2 sheets),
+  pyrolysis (2 waste -> 2 plastic fuel, C8H16 surrogate with identical C:H), and PS solvent recovery
+  (coating -> polystyrene waste + 100 g acetone -> adhesive). All steps are mass/element exact and
+  asserted recipe-by-recipe by `PolymerProductSelfTest` (221 checks).
+- **Survival economy end-to-end (P3.7-3)**: `SurvivalEconomySelfTest` runs on a real `ServerLevel`
+  from the real loot tables, real recipes, real vessels/ODE reactions and real item capabilities,
+  with no mock engine and no creative items. Three chains close with element conservation:
+  biomass -> glucose -> ethanol -> ethyl acetate -> protective coating (9.781 g ethanol ->
+  11.00 g ethyl acetate -> 2 coatings), salt/limestone/sulfur -> brine/salt, CaO, SO2/SO3/
+  H2SO4/HCl (Cl2 109.0 g, H2SO4 9.265 g, HCl 3.724 g), ethanol -> ethene (2.800 g) ->
+  polyethylene (800.0 g) -> products/recycling. A 7-round fixpoint proves 26 items / 36 substances
+  reachable; `salt_powder` and `iron_trichloride` recipes close two data gaps. 303 checks / 0 failure.
+- **P3.7 GUI (partial)**: the four resources were mined in a natural world with playerdata evidence,
+  but the salt chain (2x salt output did not enter the inventory) and the recycling craft were not
+  confirmed; no JEI screenshots and the dedicated-server run failed before its checks. Documented in
+  `docs/p3/gui-test-plan.md` §19.
+
+### P3.8: trend recording, PID controller and flow visualisation
+
+- **`core/telemetry/TrendRecorder`** (pure Java): fixed-capacity ring (default 600 samples at 1 Hz,
+  1-16 channels, 1-86400 capacity), zero allocation per sample, interval throttling, monotonic
+  sequences, incremental `readSince`/`Subscription` cursors, non-finite rejection and a
+  backwards-time reset. **`PidController`**: discrete PID on simulation time with output clamping,
+  conditional-integration anti-windup, derivative on measurement, bumpless manual/auto transfer,
+  latched sensor fault with safe output and validation.
+- **`controller` block**: faced instrument panel with a lit `active` state and a 0..15 analogue
+  redstone output on every side. It finds the nearest vessel/process device in a 5x5x5 box (five PV
+  sources), runs the PID once per second (0.05 s/tick simulated clock, clamped 0.05..5 s) and
+  quantises the output to `round(out*15/100)`. The heating mantle below it scales its wattage in
+  `REDSTONE_ANALOG` mode, closing a real-block loop; missing/out-of-range sensors latch a fault
+  (0 %/signal 0). Persisted: setpoint, gains, mode, limits, PV source, integral and step count.
+- **`TrendService` + S2C protocol**: subscription-only sampling (nothing runs unobserved), vessel
+  4-channel / process-device 3-channel / controller 5-channel sources, 1 Hz sampling, bounded packets
+  (`MAX_SAMPLES_PER_PACKET=200`), initial replay then incremental pushes, lossy re-sync after 400
+  samples of backlog. Trend history is deliberately not persisted.
+- **`BalanceSnapshot` and three viewers**: one immutable snapshot (material/energy summaries,
+  device/stream/component/diagnostic rows with explicit budgets) feeds the `StreamTableScreen`
+  (Streams/Devices/Balance tabs, basic/advanced), the `TopologyOverlay` HUD (`B`, 12 devices/
+  6 streams/22 rows, stale after 5 s) and `/chemical balance [pos]|ui`. `StreamSnapshotRequestC2S`
+  (id 10) is range/cooldown-limited (64 blocks, 10 ticks) and `StreamSnapshotS2C` (id 11) is
+  hard-bounded on every decoded count; there is no push subscription.
+- **Ponder chapter 3**: the lab manual grows to 3 chapters / 10 pages / 9 controls, adding
+  distillation, PID and flow diagnostics pages with their own diagrams and particle holograms.
+- **Verified numbers**: `ControllerSelfTest` **61 checks / 0 failure**; closed loop settles at
+  **40.193 °C** (setpoint 40 °C) with a **0.193 °C** band over the last 60 s; 201 trend samples at
+  1 Hz with a 208-sample initial replay. Real GUI: **17 screenshots** in
+  `tools/gui_test/evidence/p39/` (stream table, overlay, guide chapter 3, controller screen,
+  save/re-enter).
+
+### P3.9: versioned saves, content pack v2 and a stable public API
+
+- **Save schema v2 (`core/save`)**: every persistent block entity stamps `data_version`; tags
+  without the key are treated as v1 and migrated through an explicit chain
+  (`SaveSchema`/`SaveMigration`/`MigrationRegistry`/`MigrationReport`, pure Java). Five categories
+  (vessel, continuous_process, controller, pump, machine_settings) get v1->v2 defaults and guards
+  (clamps, NaN/Inf fallback, string/list caps, transient keys removed, 1 L pump tank promoted to 2 L).
+  Migration happens on a scratch copy: success merges, failure/future version leaves the original
+  tag byte-identical and falls back to defensive loading. Network update tags are explicitly not
+  migrated (`chemical_update_tag=true`).
+- **Real old-save round trip**: a dedicated-server self-test injects versionless legacy tags into
+  five real block entities, migrates, checks content, saves (`data_version=2`), forces region-file
+  write, round-trips the compressed NBT from disk, unloads and re-loads the block entities and
+  verifies idempotence: **41 `[PASS]`, 0 failures**.
+- **Content pack schema v2**: manifests can declare `content` files for substances, functional
+  groups, reaction templates, reactions (with channels) and routes. Paths are manifest-relative,
+  `.json` only, with `..`/absolute/symlink escape rejection, atomic validate-then-register, per-pack
+  limits (256 files, 1 MiB/file, 2000 entries), bounded reports and v1 disabled/removed semantics
+  unchanged. A two-channel, two-reaction, two-step-route test pack exercises the loader.
+- **Public API `1.0.0` (`com.chemical.api`)**: stable `com.chemical.api` plus `core.*.*Api`
+  interfaces; `DeviceModelProvider` and `SpeciesApi.PropertyProvider` are discovered through
+  `ServiceLoader` (`META-INF/services`), can be registered manually, and are isolated per provider
+  with a bounded `ExtensionReport`. Compatibility policy: additive only, deprecations survive at
+  least one MINOR, breaking changes bump MAJOR. `CoreNoMinecraftTest` proves `core/**` and
+  `com.chemical.api` do not reference Minecraft.
+- **Test/verification**: the full `gradlew test` run is **89 suites / 747 tests / 0 failures**
+  (660 baseline + 87: save 29, content 47, API 11). `tools/verify.ps1 -SkipClient`:
+  AUDIT/JAR/BUILD OK and **SELFTEST PASS=1979 FAIL=0 with 29 walkthroughs**; client smoke:
+  **22 render checks**.
+
+### Verification summary
+
+| item | 1.40.0 result |
+| --- | --- |
+| version / jar | `1.40.0` / `release/chemical-1.40.0.jar` |
+| JUnit | **747 tests / 89 suites / 0 failures** |
+| headless selftest | **1979 checks / 0 FAIL / 29 walkthroughs** (`AUDIT/JAR/BUILD/SELFTEST` all OK) |
+| client render smoke | **22 checks** (adds the stream table/overlay check) |
+| P3.7 | worldgen 160, polymer 221, survival economy 303 (chains A/B/C true) |
+| P3.8 | controller 61, closed loop 40.193 °C ± 0.193, 17 GUI screenshots |
+| P3.9 | save migration 41 PASS; content pack v2 + API 1.0.0 |
+| data audit | substances=182 reactions=136 (13 multi-channel / 28 channels) polymers=2, 0 problems/0 warnings |
+
+### Known unverified (as of 1.40.0)
+
+- Two real clients (multiplayer sync, disconnect/reconnect, chunk reload on the client side) were
+  not run; there is one offline account/one client instance in this environment.
+- The 2-hour soak (TPS/MSPT/GC/memory/packet counts/NaN/conservation) was not run; the longest
+  P3.9 GUI session was about 4 minutes. Performance numbers are inherited from the P3.5/task-47
+  run: 10-stage distillation P95 **0.448 ms**, 20 reactors **20.91 µs/tick/reactor**.
+- P3.7 GUI salt chain and recycling craft are not confirmed (§19 of `gui-test-plan.md`);
+  the ServerLevel economy self-test (303) is the authoritative evidence for those chains.
+- Content pack hot injection in a running game/client was only covered by the pure-Java
+  `loadDirectory(Path)` test; the FML entry points were not exercised by a client restart.
+- 1.38.0/1.39.0 were not released; no separate jars exist.
+
+### Compatibility
+
+- Old saves (1.35/1.36/1.37/P3.8 format, no `data_version`) migrate to v2 in place; on failure the
+  tag is preserved and the normal defensive load still runs.
+- Content pack v1 keeps its disabled/removed semantics; a v1 manifest that declares `content` is
+  rejected explicitly (use `schema_version: 2`).
+- `com.chemical.api` starts at 1.0.0: additive-only, and the content-pack schema / save
+  `data_version` evolve independently from the API version.
 
 ## 1.37.0 (P3.6: molecular-graph sandbox, reaction channels and route discovery)
 

@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[01 概览](01-overview.md) · 下一章：[03 仿真内核](03-simulation-kernel.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 2.1 分层
 
@@ -63,27 +63,44 @@ reactions/*.json ──► ReactionRegistry ──► Reaction.Channel[] + 反�
 - `core.sandbox`（分子图/匹配/模板/变换）与 `reaction.route`（路线发现）都是纯 Java、无 MC 依赖；
   它们只在数据加载/命令/UI 时调用，不会在 tick 内做子图同构或路线搜索（见 [12](12-p3.6-sandbox.md)）。
 
+P3.7–P3.9 继续沿“纯 Java 契约 + MC 适配层”分层，新增三条互不侵入的边界：
+
+```
+P3.7  data/chemical/polymer/*.json ──► core.polymer.PolymerDescriptor/Catalog（纯 Java）
+      资料/产品/配方仍走 item/block + RecipeManager；生存链由 debug 自测在 ServerLevel 上验证
+
+P3.8  Vessel/Process/Controller BE ──► core.telemetry.TrendRecorder/PidController（纯 Java）
+      telemetry.TrendService 只做订阅/采样/打包；network.BalanceSnapshot 只读 flowsheet
+      client 只渲染 TrendClientCache / StreamClientCache，不推进任何化学或控制
+
+P3.9  旧 NBT ──► blockentity.load() 前置 core.save 迁移（scratch copy，失败原样保留）
+      content.ContentPackManifest v2 ──► 原子校验/注册；api.ApiExtensions ← ServiceLoader SPI
+```
+
+共同约束：`core.polymer`、`core.telemetry`、`core.save`、`content`、`com.chemical.api` 都不 import
+Minecraft（`CoreNoMinecraftTest` 扫描）；迁移/趋势/快照都不在 ODE 热路径上。
+
 ## 2.2 包结构
 
 | 包 | 职责 |
 | --- | --- |
 | `com.chemical` | `ChemicalMod` 入口、`ChemicalRegistries`、`ChemConstants`（tick 秒数/开尔文偏移/温度上限/气体常数/快照上限） |
 | `com.chemical.sim` | **纯 Java 仿真内核**：`ReactionNetwork`（`double[][]` 化学计量）、`SimState`（`double[]` 摩尔数）、`Derivatives`、`Rk4Solver`、`OdeSolver`、`ImplicitEulerSolver`（BDF1 预研，非默认）、`ChemSolver`、`SimulationInput`。含催化剂一阶失活（298.15 K 锚定）、气相活度 `a_i=x_iP/P0` 与压力 boost；禁止 MC 依赖 |
-| `com.chemical.core` | **P3 纯 Java 流程契约**：`Units` 单位约定、`species`（SpeciesId/Phase/Descriptor/Catalog）、`thermo`（Cp/Antoine/焓/能量/VLE；P3.5 的 NRTL/γ-φ/`SolverSelector`）、`stream`（流股 mol/s、持留 mol）、`flowsheet`（PortSpec/FlowDevice/SolveReport/FlowSolver）、`unitop`（P3.4 8 个设备 + P3.5 PFR/精馏/萃取/结晶/干燥模型）、`sandbox`（P3.6 分子图/规范键/价态守恒/官能团匹配/反应模板/图变换/结构索引）。禁止 MC 依赖 |
+| `com.chemical.core` | **P3 纯 Java 流程契约**：`Units` 单位约定、`species`（SpeciesId/Phase/Descriptor/Catalog）、`thermo`（Cp/Antoine/焓/能量/VLE；P3.5 的 NRTL/γ-φ/`SolverSelector`）、`stream`（流股 mol/s、持留 mol）、`flowsheet`（PortSpec/FlowDevice/SolveReport/FlowSolver）、`unitop`（P3.4 8 个设备 + P3.5 PFR/精馏/萃取/结晶/干燥模型）、`sandbox`（P3.6 分子图/规范键/价态守恒/官能团匹配/反应模板/图变换/结构索引）、`polymer`（P3.7 描述符/目录）、`telemetry`（P3.8 TrendRecorder/PidController）、`save`（P3.9 SaveData/SaveSchema/MigrationRegistry/报告）。禁止 MC 依赖 |
 | `com.chemical.reaction.route` | **P3.6 路线发现（纯 Java）**：`RouteBrowser`/`RouteQuery`/`RouteFilter`/`RouteResult`/`RouteReport`；从 `ReactionRegistry` 的实际反应+通道+可逆逆向构图，反向 DFS 枚举多步路线（有上限/确定性） |
-| `com.chemical.api` | 公开数据记录：`Substance`、`SubstanceState` 等 |
+| `com.chemical.api` | **公共稳定 API 1.0.0（P3.9）**：`Substance`、`SubstanceState`、`ApiVersion`、`ApiExtensions`（ServiceLoader 发现/隔离）、`DeviceModelProvider`、`SpeciesApi.PropertyProvider`；兼容策略只增不改 |
 | `com.chemical.chemistry` | 规则与辅助：热力学、pH、能量平衡、安全、溶解度、分解、溶剂、热模型、`FluidTransport`、`Effects`（服务端粒子）；`DataSpeciesCatalog` 把 182 种物质映射为 P3 descriptor 并在注册表/审计中执行质量-元素-电荷守恒门；P3.6 结构图/官能团也经该 catalog 进入 `SpeciesStructureIndex` |
 | `com.chemical.reaction` | `Reaction`/`Reaction.Kinetics`/`Reaction.Catalyst`/`Reaction.Channel`（P3.6，含 `ChannelConditions`）、`ReactionRegistry`（含物质候选索引；可逆反应同时按产物建索引；逐通道校验）、ODE-only `ReactionEngine`（单元操作独立节拍；每 tick 筛选合格通道）、`OdeReactionAdapter`（内核缓存；通道映射为独立步骤）、`VesselReactionHost`、操作注册表 |
 | `com.chemical.container` | 容器接口与实现、Capability、`ContainerTransfer`（携带纯度） |
 | `com.chemical.apparatus` | 器材类型/注册表、端口/密封、`ApparatusBehaviors`、网络与节点；网络内用 `NodeKind` 做类型分发、`NetworkPorts` 生成六面端口 |
 | `com.chemical.apparatus.flowsheet` | **P3 MC 适配层**：`FlowsheetCompiler`（世界图→PortGraph）、`FlowsheetScheduler`（固定步长/dirty/未加载暂停/commit）、`WorldFlowDevice`（三阶段 Holdup 同步）、`ProcessUnits`（P3.4 5 个 + P3.5 5 个连续方块的单元操作）、`WorldCstrReactionModel`（ODE 速率注入）、`ThermoAdapters` |
-| `com.chemical.block` / `blockentity` | 方块与方块实体：容器、管道、泵、夹套、机器、通用器材、P3.4 5 个 + P3.5 5 个连续流程设备；每个方块 `getDrops` 保证掉落。机器/泵带 `ControlMode`（MANUAL/ANALOG/SWITCH），容器带 `ThermoMode`（LINEAR/SWITCH）与 `DoseControlMode`（MANUAL/REDSTONE），信号瞬态、不入 NBT |
+| `com.chemical.block` / `blockentity` | 方块与方块实体：容器、管道、泵、夹套、机器、通用器材、P3.4 5 个 + P3.5 5 个连续流程设备、P3.7 资源方块/聚合物产品/绝缘块、P3.8 `controller`；每个方块 `getDrops` 保证掉落。机器/泵带 `ControlMode`（MANUAL/ANALOG/SWITCH），容器带 `ThermoMode`（LINEAR/SWITCH）与 `DoseControlMode`（MANUAL/REDSTONE），信号瞬态、不入 NBT；五个持久化 BE 在 `load()` 前置 P3.9 迁移 |
 | `com.chemical.item` | 器材物品、玻璃仪器、配置手杖、实验手册（`LabManualItem`） |
 | `com.chemical.interaction` | 倒液/舀取/滴定/附件装配等交互 |
-| `com.chemical.client` / `menu` / `network` | 界面（含 `GuideScreen` 手册、`ProcessScreen` 连续设备面板、`PourScreen` 倒入量）、菜单（`ProcessMenu` 参数按钮/当前值）、网络包（C2S 设置/红石配置；S2C 走 BE update tag） |
-| `com.chemical.content` | `content_pack.json`、引用校验、缺失引用 |
-| `com.chemical.command` | `/chemical ...` 诊断与运维命令（`/chemistry ...` 为同一命令树的别名）；P3.6 增加 `routes` 与 `vessel channels`（通道指标/路线查询，服务端/RCON 可用） |
-| `com.chemical.debug` | 自测/性能/集成测试（无头服务端运行） |
+| `com.chemical.client` / `menu` / `network` | 界面（含 `GuideScreen` 三章手册、`ProcessScreen` 连续设备面板、`StreamTableScreen` 流股/设备/平衡三页、`TopologyOverlay` HUD、`ControllerScreen`、`PourScreen` 倒入量）、菜单（`ProcessMenu` 参数按钮/当前值、`ControllerMenu` 参数按钮）、网络包（C2S 设置/红石/流股快照请求；S2C 趋势批次/流股快照；其余 BE 状态走 update tag） |
+| `com.chemical.content` | `content_pack.json`（P3.9 schema v2：substances/functional_groups/reaction_templates/reactions/routes）、`ContentPackManifest`/`ContentPackLoader`/`ContentPackRegistry`、引用校验、缺失引用、原子注册与有界 `ContentPackLoadReport` |
+| `com.chemical.command` | `/chemical ...` 诊断与运维命令（`/chemistry ...` 为同一命令树的别名）；P3.6 增加 `routes` 与 `vessel channels`，P3.8 增加 `balance [pos]|ui` |
+| `com.chemical.debug` | 自测/性能/集成测试（无头服务端运行）：P3.7 worldgen/polymer/economy、P3.8 controller、P3.9 save migration 等 |
 | `com.chemical.compat` | 可选 JEI / Create 兼容层 |
 | `art/`、`tools/` | 数据生成、模型生成、审计与验证脚本 |
 
@@ -102,11 +119,19 @@ reactions/*.json ──► ReactionRegistry ──► Reaction.Channel[] + 反�
    - 每 6 tick 粒子效果（服务端广播），每 5 tick 相邻容器热传导；温度计变化时推送红石更新。
 5. **同步**：每 20 tick 比较容器 revision + 温度/密封/反应/附件签名；变化时发 `getUpdateTag`（容器 + 面板字段）。客户端只更新渲染缓存。
    连续设备的 `getUpdateTag` 额外带 `settings/metrics/diagnostics`，客户端 `load()` 恢复面板，重进存档不丢显示。
+6. **P3.8 服务端附加 tick**：`TrendService` 挂在既有 `LevelTickEvent` 上，每 tick 推进 0.05 s 时钟，
+   只对“有玩家 GUI 订阅”的设备每 20 tick 采一个点并限量发 `TrendDataS2C`；
+   `/chemical balance`/流股 GUI 走请求-应答（`StreamSnapshotRequestC2S` → `StreamSnapshotS2C`），
+   没有订阅时不计算、不推送。控制器的 PID 每 20 tick 跑一次，步长取自身模拟时钟差。
 
 ## 2.4 数据加载与热重载
 
 - 启动：`SubstanceManager` / `ReactionRegistry` / `ApparatusRegistry` / 规则注册表加载内置 + `config/chemical/**`；
-  `ContentPackLoader` 合并各模组 `data/chemical/content_pack.json` 与配置清单后删除内容。
+  `ContentPackLoader` 合并各模组 `data/chemical/content_pack.json` 与配置清单后删除内容。P3.9 起
+  schema v2 清单还会按文件声明加载 substances/functional_groups/reaction_templates/reactions/routes，
+  先全量校验再原子注册；v1 清单的 disabled/removed 语义不变。
+- 聚合物数据（P3.7）：`PolymerCatalog` 读取 `data/chemical/polymer/*.json` 与
+  `config/chemical/polymer/*.json`，校验失败只记录并跳过，不修复、不猜。
 - `/chemical reload`（等价 `/chemistry reload`）：重载物质/反应/规则/器材定义与内容包，清空 ODE 内核缓存并刷新端口表；方块/物品注册保持冻结。
 - `/chemical audit content`：手动跑 `ReferenceValidator`，启动时也会自动跑并写日志。
 - 被删内容：容器保留 id+质量；`missingContentIds()`/`hasMissingContent()`；面板警告；`/chemical vessel export|clear`。
@@ -120,16 +145,26 @@ reactions/*.json ──► ReactionRegistry ──► Reaction.Channel[] + 反�
   通道表不写进 `data get`/RCON 可读的容器 NBT，服务端查询用 `/chemical vessel channels`。
 - 客户端 `VesselBlockEntity.load` 解析快照字段（包括反应进度），`getReactionProgress()/getActiveReaction()` 在客户端返回快照，不做化学/网络计算。
 - 管道/网络/端口**不写 NBT**（拓扑是瞬态的，靠脏标记重建）。
+- P3.8 趋势与流股快照都不写存档：趋势是实时诊断，流股快照按请求实时构造；客户端缓存
+  （`TrendClientCache`/`StreamClientCache`）过期后显示 stale，不冒充实时值。
+- P3.9 存档版本：服务端 `load()` 先迁移 `data_version`，网络 update tag 打
+  `chemical_update_tag=true` 并**跳过迁移**（面板瞬态值不属于存档格式）。
 
 ## 2.6 失败隔离
 
 - `ReactionEngine` 抛异常时只记录一次 `engineFaultLogged`，容器内容保留，服务端 tick 不崩。
 - 未知物质/器材 id：注册表 `getOrFallback`，绝不抛异常；占位显示。
 - 数据包坏文件：加载时日志记录并跳过，不影响其他内容。
+- 存档迁移失败/未来版本：原 NBT 逐字节保留，只记有界错误，随后走防御式 load；绝不半写。
+- 内容包 v2 校验失败：全局注册表无包内残留（先校验后原子注册）。
+- API 扩展抛异常/返回非法值：`ApiExtensions` 隔离该 provider 并写入有界 `ExtensionReport`，查询路径不崩。
 
 ## 2.7 交叉阅读
 
 - 内核数学与 API：[03-simulation-kernel.md](03-simulation-kernel.md)
 - 流程分层/unitop/求解器：[11-p3-flowsheet.md](11-p3-flowsheet.md)
 - 管网/仪器细节：[04-apparatus-network.md](04-apparatus-network.md)
-- JSON 字段：[05-content-schema.md](05-content-schema.md)
+- JSON 字段与内容包 v2：[05-content-schema.md](05-content-schema.md)
+- P3.7 聚合物/经济：[13-p3.7-economy.md](13-p3.7-economy.md)
+- P3.8 趋势/PID/可视化：[14-p3.8-visualization.md](14-p3.8-visualization.md)
+- P3.9 存档/内容包/API：[p3/p3.9-report.md](p3/p3.9-report.md)

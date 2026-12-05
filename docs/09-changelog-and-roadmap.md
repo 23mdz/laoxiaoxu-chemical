@@ -2,9 +2,12 @@
 
 [文档库首页](README.md) · 上一章：[08 扩展指南](08-extending.md) · 下一章：[10 实验剧本](10-thermal-demo.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 9.1 版本要点
+
+> 1.38.0 与 1.39.0 **未单独发行**：P3.7/P3.8/P3.9 在同一工作树开发、合并验证，1.40.0 是唯一交付版本；
+> 没有 1.38/1.39 的 jar 或存档格式步骤，表中不单列这两行。
 
 | 版本 | 要点 |
 | --- | --- |
@@ -36,6 +39,8 @@
 | 1.36.0 | **P3.5：热力学 tier-2 + PFR/多级精馏/萃取/结晶/干燥 + 5 个 MC 设备**。热力学：`NrtlActivityModel`（τ=a+b/T、α=0.3、双向非对称）、`GammaPhiVleModel`（γ-φ、φ=1 显式）、4 个二元 pair（水-乙醇拟合+独立验证、水-乙酸 provisional、苯-甲苯 ideal、乙醇-乙酸乙酯共沸锚点）、`SolverSelector`（RK4/BDF1，BDF2 未实现）；PFR 串联 CSTR 1–100 段，100 段与解析 PFR 差 0.183 %（1/N 一阶收敛）；精馏 CMO 平衡级 + Wang-Henke + D 确定性扫描（201 候选，D/F 可行 0.050–0.260），标准案例 **xD=0.759347/xB=0.216384**、D\*=0.154 mol/s（interim，**设计受限未达 0.80/0.05**）、Qc/Qr=−18.152/+18.485 kW、εE=1.64 %；萃取/结晶/干燥模型与溶解度数据；5 方块 `pfr_reactor`/`extractor`/`crystallizer`/`dryer`/`distillation_column` + 原创模型/纹理/ProcessScreen 扩展；性能 10 级精馏固定步 **P95 0.448 ms**（优化前 15.324 ms）、20 反应器 20.91 µs/tick/reactor；修复泵穿流质量守恒（extractor 120 s drift −989.5→0 g）与结晶器 dt 单位；测试：JUnit **470**、SELFTEST **1116 checks + 29 WF**、GUI 5 设备 51 图 + 专用服务器 **44/0**；文档 [P3.5 报告](p3/p3.5-report.md)、[thermo-validation](p3/thermo-validation.md)、[distillation-spec](p3/distillation-spec.md)、[performance-baseline](p3/performance-baseline.md) |
 | 1.37.0 | **P3.6：结构沙盒 + 反应通道 + 路线发现**。`core/sandbox`（纯 Java）：分子图/氢归一/Kekulé 芳香规范键（1-WL+individualization）、价态/元素/质量/电荷守恒、JSON/builder 官能团子图匹配 + LRU、`ReactionTemplate`/`SandboxTemplates`（芳香氯代/烯烃加氢/醇脱水）、`MolecularGraphTransformation`、25 结构/28 官能团物质与 `SpeciesStructureIndex` 登记映射（未登记不造物性）；`Reaction.channels`（每通道独立计量/动力学/焓/催化剂/条件：溶剂/pH/官能团/温度/活性/毒物再生/相态），全部合格通道进同一 ODE 网络、无固定选择性，通道指标/中间体链/中毒再生；**13 条多通道反应/28 通道**（`p36_multichannel.json`），旧 123 条零改动；路线发现 `reaction.route`（实际网络构图、反向 DFS、条件过滤、`maxSteps`≤12/`maxRoutes`≤200/节点预算 20 万、测试/演示常以 30 条为上限）、`/chemical routes`、可选 JEI 路线类别、`RouteScreen`（基础/高级、无上限 `—`）、`/chemical vessel channels`（服务端通道表）、ReactorScreen 通道表；真实 GUI 18 图/服务器 10-0/证据 p36；测试：JUnit **600/73 套件**（P3.6 +130）、SELFTEST **1348 checks + 29 WF/0 FAIL**（`P36ChannelSelfTest` 70）、客户端 **21**；同版交付 P3.7-1 资源 worldgen（160 checks，[p3.7-worldgen](p3/p3.7-worldgen.md)）；文档 [12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、[p3.6-design](p3/p3.6-design.md)、[p3.6-data](p3/p3.6-data.md)、[route-browser](p3/route-browser.md) |
 
+| 1.40.0 | **P3.7–P3.9 合并里程碑（1.38.0/1.39.0 未单独发行）**。P3.7：`core/polymer` 描述符（PE/PS 的 DP/PDI、模型 Mn/Mw、Tg/密度/力学/加工/回收，估算值强制 note）、10 个产品物品 + `polymer_insulation_block`、9 条设备替代配方、机械/热解/溶剂三条回收闭环、三条生存链（生物质→涂层；盐/石灰/硫→H₂SO₄/HCl；乙醇→乙烯→PE 800 g→回收）；`SurvivalEconomySelfTest` **303/0**（A/B/C=true），`PolymerProductSelfTest` **221/0**，worldgen **160/0**。P3.8：`TrendRecorder`/`TrendService`（600×1 Hz、200 样本/包、有界重同步）、`PidController` + `controller` 方块（0–15 红石、1 s 周期、无扰切换/锁存故障）、真实闭环 **40.193 °C/±0.193 °C**（61 checks）、`BalanceSnapshot` + StreamTable/Overlay/`/chemical balance`、Ponder 第 3 章（3 章/10 页）、真实 GUI **17 图**。P3.9：存档 `data_version` v1→v2 迁移（失败原样保留，真实旧档 **41 PASS**）、内容包 schema v2（原子注册/限额/路径守卫）、`com.chemical.api` 1.0.0 + ServiceLoader SPI、`CoreNoMinecraftTest`；测试 **747 JUnit/89 套件**、SELFTEST **1979/29**、客户端 **22**；未验证双客户端/2 h soak/P3.7 GUI 盐链回收/内容包热注入（见 [p3.9-report](p3/p3.9-report.md)） |
+
 完整逐版 changelog 见根目录 [changelog.txt](../changelog.txt)。
 
 ## 9.2 当前已知限制
@@ -54,13 +59,18 @@
 | 双真实客户端/涂层配方 GUI 未验证 | 客户端间同步只有协议级模拟（P3.5 只有 SLP 2/2）；`protective_coating` 只做了数据/自检校验 | 后续 GUI harness 扩展 |
 | 泵滑条精确 20→x→20 未做 | `guiScale=2` 下每个物理像素约 3.49 RPM，合成点击无法精确回 20 | GUI 测试工具改进 |
 | 连续 CSTR 无 pH/assay 门槛 | mol 基流股没有纯度；pH 窗口不评估、输入纯度门槛不应用 | 后续把纯度/离子强度带入流股 |
-| P3.5 长期/客户端覆盖不足 | >120 s 长期浸泡、分配率插桩、GUI 概览截图相机朝向（03）；P3.5 设备当时未纳入 19 项客户端 render checks（1.37.0 为 21 项，仍非全覆盖） | 后续补长期/客户端测试 |
+| P3.5 长期/客户端覆盖不足 | >120 s 长期浸泡、分配率插桩、GUI 概览截图相机朝向（03）；P3.5 设备当时未纳入 19 项客户端 render checks（1.40.0 为 22 项，仍非全覆盖） | 后续补长期/客户端测试 |
 | P3.6 芳香归一只是规范键近似 | 只归一“六元全碳环 + 3 个交替双键”的 Kekulé 写法；杂芳环/稠环/Hückel/互变异构/共振形式不归一，同一化学物不同写法可能被视为不同结构 | 明确记为编目层限制；不扩展为通用芳香性模型 |
 | P3.6 模板不是反应预测器 | 只执行作者显式模板；无环感知/保护基/完整立体化学；C=C 模式会匹配芳香环 Kekulé 双键（苯乙烯加氢产生未登记环加氢产物）；副产物静态声明、不追踪原子来源；未登记产物无物性 | 模板需人工审定；后续可加保护基/环感知模式 |
 | P3.6 通道累计是右端点快照 | 通道累计/累计产物是会话/引擎快照值，保存重进后重新累计；GUI 通道表是 client update tag，`data get`/RCON 读不到（用 `/chemical vessel channels`） | 已记录为设计边界；跨存档历史累计未实现 |
 | P3.6 route 原料集合语义 | 默认根集合是“数据中不会生成的物种”；需要外部供应的原料要显式传入集合；路线只保证化学计量可达，不保证同一容器能依次满足跨步骤条件 | 运行期条件仍由通道筛选判定；UI/JEI 用默认根集合 |
 | P3.6 GUI/服务器覆盖不足 | 无双真实客户端/跨客户端同步（仅 SLP 2/2）；服务端未做通道累计保存/重启；RouteScreen 长路线/多目标可读性未压测；176 px 面板通道名截断 | 后续 GUI harness 与布局改进 |
 | `migrate_legacy_ode.py --check` 未跟进通道 | 该 P2 检查仍期待 123 反应/116 顶层 ODE，把 13 条通道反应（kinetics 在通道内）报为缺失；不是发布门禁，audit/JUnit 覆盖通道 schema | 后续把脚本改为通道感知或明确标为历史检查 |
+| P3.7 GUI 盐链/回收未确认 | 真实 GUI 只验证了四种资源挖掘与产品存在；盐→精制盐输出未进背包、2 waste→2 fuel 未确认；专用服务器脚本当轮失败 | ServerLevel economy 303 为权威证据；后续 GUI harness 重测（§19） |
+| P3.7 聚合物 Mn/Mw/PDI 是模型值 | DP/PDI 圆整、物性为名义中值，不是 GPC/树脂 datasheet；只覆盖 PE/PS | 显式标 `ESTIMATED` + note；后续接实测数据再改 basis |
+| 双真实客户端仍未验证 | P3.9 只有单离线账号/单客户端；连接/权威/断线重连/卸载恢复/SLP 未跑 | 后续完整 GUI harness；SLP 不替代真实客户端 |
+| 2 h soak 未执行 | P3.9 GUI 会话约 4 分钟；TPS/MSPT/GC/内存/包量/NaN/守恒无 soak 数据；P3.9 专用性能未重测 | 补长窗口 soak；性能数字仍按 P3.5/task-47 实测（0.448 ms/20.91 µs） |
+| P3.9 内容包热注入未验证 | 内容包 v2 的 FML 入口只做代码级实现；JUnit 只测无 FML 的 `loadDirectory(Path)`，未在真实客户端重启中注入坏包 | 后续客户端重启验收 |
 | 内置器材按 id 注册 | 外观/模型独立；运行时器材用通用方块 | 已接受 |
 | 内置数据没有 `port_type` | 端口标准/漏气诊断只对自定义数据生效（默认全部 GROUND_JOINT/TUBE，彼此都能配对） | 后续为部分器材补 FLANGE/TUBE/THERMOMETER 数据 |
 | 单元操作是固定节拍 | 7 条 op 按 `duration_ticks` 执行一次，不受温度/功率影响 | 后续把 op 参数化 |
@@ -80,12 +90,18 @@ D\*=0.154 设计受限）、萃取/结晶/干燥、5 个 MC 设备与原创美�
 `Reaction.channels` 多通道（13 反应/28 通道）、路线发现 + `/chemical routes` + JEI 类别 + `RouteScreen` +
 `/chemical vessel channels`、ReactorScreen 通道路由；JUnit 600 / SELFTEST 1348 / 客户端 21；真实 GUI
 18 图 + 服务器 10/0。
-**P3.7 进行中**：P3.7-1 资源世界生成已随 1.37.0 交付（盐岩/石灰石/硫矿/泥炭 + 原料/预处理链，160 checks）；
-P3.7-2 聚合物描述/产品用途/回收待做（见 [p3.7-worldgen](p3/p3.7-worldgen.md) 与 task 范围）。
+**P3.7 已完成（1.40.0）**：P3.7-1 资源世界生成（盐岩/石灰石/硫矿/泥炭 + 原料/预处理链，160 checks，
+随 1.37.0 交付）、P3.7-2 聚合物/产品/回收（PE/PS 描述符、10 产品 + 绝缘块、9 条设备配方、三条闭环，
+221 checks）、P3.7-3 三条生存链（303 checks，A/B/C=true）。
+**P3.8 已完成（1.40.0）**：TrendRecorder/TrendService、PID 控制器与真实闭环 40.193 °C/±0.193 °C（61 checks）、
+StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 图。
+**P3.9 已完成（1.40.0）**：存档 v2 迁移（真实旧档 41 PASS）、内容包 v2、公共 API 1.0.0/SPI、
+`CoreNoMinecraftTest`；747 JUnit / 1979 SELFTEST / 22 客户端。
 后续建议：
 
-1. **P3.7 完成**：`PolymerDescriptor`（类别/单体/DP/Mn/Mw/PDI/交联/Tg/密度/力学/回收属性）、≥5 类塑料/
-   纤维/橡胶/涂料/燃料等产品进入真实配方，塑料废料再加工/裂解/溶剂回收闭环与元素守恒。
+1. **验证补齐（优先级最高）**：双真实客户端（连接/权威/同步/断线重连/卸载恢复）、2 h soak
+   （TPS/MSPT/GC/内存/包量/NaN/守恒）、P3.7 GUI 盐链/回收、内容包游戏内热注入；P3.9 专用性能/趋势同步
+   包量重测。见 [p3.9-report](p3/p3.9-report.md) 的未验证清单。
 2. **精馏设计改进**：重新评估进料级/级数/R（当前设计受限），目标 x_D≥0.80；99 wt% 需变压/萃取/共沸精馏
    或膜/吸附，必须作为独立案例并重新做 D 扫描/验收。
 3. **严格 MESH 与分离升级**：每级能量方程、塔板水力学/压降/效率、动态持留；萃取严格 LLE、
@@ -181,7 +197,27 @@ P3.7-2 聚合物描述/产品用途/回收待做（见 [p3.7-worldgen](p3/p3.7-w
     [12](12-p3.6-sandbox.md)、[p3.6-design](p3/p3.6-design.md)、[p3.6-data](p3/p3.6-data.md)、
     [route-browser](p3/route-browser.md)。P3.7-1 见 [p3.7-worldgen](p3/p3.7-worldgen.md)。
 
-## 9.8 维护提醒
+## 9.8 迁移指南（1.37 → 1.40）
+
+1. **1.38.0/1.39.0 不存在**：直接从 1.37.0 升到 1.40.0；P3.7/P3.8/P3.9 的改动全部包含在 1.40.0。
+2. **存档自动迁移**：1.35/1.36/1.37/P3.8 格式（无 `data_version`）第一次加载时按 v1→v2 迁移；
+   容器内容/纯度/溶解态/附件/设置保留。迁移失败或来自更新版本时原 NBT 逐字节保留并走防御式加载。
+   迁移只在服务端 `load()` 执行，update tag 不迁移。细节见 [p3.9-save-api §2](p3/p3.9-save-api.md)。
+3. **数据无需迁移**：P3.7-2/P3.8/P3.9 只新增数据文件与可选字段（聚合物描述符、内容包 v2 `content` 段）；
+   旧物质/反应/内容包 v1 原样加载。v1 清单声明 `content` 段会被拒绝，改用 `schema_version: 2`。
+4. **新增内容**：4 资源方块/6 原料物品/worldgen（1.37 已有）、10 聚合物产品 + 绝缘块、`controller` 方块、
+   StreamTable/TopologyOverlay、内容包 v2、`com.chemical.api` 1.0.0；旧存档不回溯生成资源，新世界/
+   未加载区块按配置生成。
+5. **API/扩展**：`com.chemical.api` 1.0.0 只增不改；ServiceLoader 文件为
+   `META-INF/services/com.chemical.api.DeviceModelProvider` 与
+   `.../com.chemical.core.species.SpeciesApi$PropertyProvider`；内容包/存档版本与 API 版本独立演进。
+6. **验证**：`./gradlew test`（**747/89 套件**）、`audit_data.py`（182/136/13/28/polymers=2，0/0）、
+   `tools/verify.ps1 -SkipClient`（**1979 checks + 29 walkthroughs**），客户端 22 render checks；
+   证据见 [07 §7.19](07-testing-and-performance.md) 与 [p3.9-report](p3/p3.9-report.md)。
+7. 未验证项（双客户端、2 h soak、P3.7 GUI 盐链/回收、内容包热注入）见 §9.2 与 [p3.9-report](p3/p3.9-report.md)；
+   不要把它们当作已通过的发布门禁。
+
+## 9.9 维护提醒
 
 - 本页只写“版本要点 + 当前限制 + 路线”，不写具体实现细节；细节在 01–08、11–12 与 p3/ 报告。
 - 每次发布更新版本表与根 `changelog.txt`，并同步 [README](README.md) 的当前版本/测试数字。

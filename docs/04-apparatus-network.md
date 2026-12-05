@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[03 仿真内核](03-simulation-kernel.md) · 下一章：[05 数据格式](05-content-schema.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 4.1 容器模型
 
@@ -34,6 +34,7 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 | `CoolingJacketBlockEntity` | 冷却夹套；500 mL 冷却液；与相邻容器换热；可倒入/舀出冷却水；进液/回水；泵循环读泵的**有效** RPM |
 | `MachineSettingsBlockEntity` | 加热套/搅拌器设置：目标温度、RPM、功率、控制模式；配置手杖打开 GUI；读档时 clamp |
 | `ContinuousProcessBlockEntity` | **P3.4 + P3.5 连续设备**：CSTR/闪蒸/换热器/储罐/加热器与 PFR/萃取器/结晶器/干燥器/精馏塔共用；六面 TUBE 端口（`NetworkNode`）；保存 Holdup/settings，同步 metrics/diagnostics 面板；参数按钮显示当前值 |
+| `ControllerBlockEntity` | **P3.8 PID 控制器**：扫描自身 5×5×5 内最近容器/连续设备读 PV（5 种源）；每 20 tick 跑一次 PID，输出量化成 0–15 模拟红石；锁存传感器故障；保存 SP/增益/模式/限幅/PV 源/积分/步数，信号与趋势是瞬态；`getUpdateTag` 推送面板值 |
 
 ## 4.4 管网
 
@@ -196,6 +197,8 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 /chemical stream                                              # 边流股摘要（mol/s、g/s、T、P、组分数）
 /chemical routes <target> [maxSteps]                          # P3.6 路线发现（控制台/RCON/玩家）
 /chemical vessel channels [pos]                               # P3.6 按容器输出通道名称/速率/累计/活性/条件
+/chemical balance [pos]                                       # P3.8 流程快照文本（与 GUI 同一 BalanceSnapshot）
+/chemical balance ui [pos]                                    # P3.8 打开 StreamTableScreen（仅玩家）
 ```
 
 - `report` 打印 `SolveReport`：status/iterations/residual/耗时/failedDevices；`diagnostics` 打印
@@ -207,6 +210,43 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 - P3.6：`routes` 由实际反应网络计算（不是固定配方表），`maxSteps` 默认 4、范围 1–12，每次最多打印 3 条；
   `vessel channels` 按命令触发扫描（玩家看向/最近 16 格，控制台按坐标或所有已加载容器），
   不每 tick 扫描；通道表是 client update tag，因此这是服务端读取通道指标的唯一入口。
+- P3.8：`balance` 只读地构造 `BalanceSnapshot`（不 solve/commit）；锚点须在玩家 64 格内、每玩家
+  10 tick 最多一次请求；输出与 GUI/叠加层完全一致。`balance ui` 必须在客户端线程打开屏幕，
+  因此仅玩家可用；控制台/RCON 用坐标形式。
+
+## 4.13 P3.7/P3.8 新方块、控制器与流程面板
+
+### 4.13.1 P3.7 资源与产品方块
+
+- 资源方块：`salt_ore`、`limestone`、`sulfur_ore`、`peat_block`——完整方块、手写 `elements` 模型
+  （非 `cube_all`），真实 loot table（盐/硫/泥炭每块 2 件，石灰石 1 件），挖掘工具标签
+  `mineable/pickaxe|shovel`，`RawMaterials` 声明成分并参与元素守恒。
+- 产品方块：`polymer_insulation_block`（200 g PE + 100 g PS + 100 g 丙酮）可放置、掉落自身，
+  并作为 `distillation_column_polymer`/`dryer_polymer` 的材料。
+- 产品物品（10 个）都不是装饰：9 条设备/建筑替代配方会真实消耗；`plastic_fuel` 是可燃 1600 tick
+  的熔炉燃料。
+
+### 4.13.2 `controller` 方块（P3.8）
+
+- 水平朝向仪表面板，`active` 状态有亮屏模型；六个面都返回 0–15 模拟信号（方块状态/比较器）。
+- 传感器：每 control step 扫描自身 5×5×5 内最近的容器或连续流程设备；PV 源
+  `VESSEL_TEMPERATURE`（默认）/`VESSEL_PRESSURE`/`VESSEL_MASS`/`PROCESS_TEMPERATURE`/`PROCESS_LEVEL`；
+  无设备=无传感器（故障）。
+- 控制：每 20 tick 一次 PID，步长取自身模拟时钟（0.05 s/tick，clamp 0.05–5 s）；输出
+  `round(out×15/100)` 写入方块并通知邻居；下方加热套在 `REDSTONE_ANALOG` 模式按 `signal/15`
+  缩放功率。600 W 加热套一档 40 W，实测闭环 40.193 °C / ±0.193 °C。
+- 面板（`ControllerMenu`/`ControllerScreen`）：SP ±5 °C、Kp ±0.5、Ki ±0.05、Kd ±0.5、
+  手动输出 ±5 %、AUTO/MANUAL、故障确认、PV 源切换；显示 PV/SP/OUT 趋势与信号条。
+  持久化 SP/增益/模式/限幅/PV 源/积分/步数；信号、PV/OUT 面板与趋势是瞬态。
+
+### 4.13.3 流程查看器（P3.8）
+
+- `StreamTableScreen`：380×216，Streams/Devices/Balance 三页，基础/高级两层；入口是连续设备
+  ProcessScreen 的 **Streams** 按钮、反应釜 **S** 按钮或 `/chemical balance ui`。
+- `TopologyOverlay`：屏幕空间 HUD（不画世界几何/方块标签），`B` 键或流程表 Overlay 按钮开关；
+  12 设备/6 流股/22 行上限，数据每 20 tick 请求一次、5 s 后标记 stale。
+- 两者与 `/chemical balance` 共用 `BalanceSnapshot`：同一数值不会在 GUI/叠加/命令之间分叉；
+  预算截断显式显示（`+N more`/`N device(s) not shown`）。
 
 ## 4.12 性能（实测 1.34.0；P3.4/P3.5 未重跑该管网基准）
 
@@ -219,11 +259,14 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 | RK4 | 0.58 µs/step，0.01 B/step |
 | 10 级精馏固定步 | P95 0.448 ms（P3.5 服务器实测，见 [performance-baseline](p3/performance-baseline.md)） |
 
-## 4.13 交叉阅读
+## 4.14 交叉阅读
 
 - 反应如何决定速率/温度/压力：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
 - 连续设备/PortGraph/产线：[11](11-p3-flowsheet.md)
 - P3.5 设备/精馏/分离：[P3.5 报告](p3/p3.5-report.md)、[精馏规格](p3/distillation-spec.md)
 - P3.6 结构沙盒/反应通道/路线：[12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、[路线浏览器](p3/route-browser.md)
+- P3.7 资源/聚合物/经济：[13](13-p3.7-economy.md)、[p3.7-worldgen](p3/p3.7-worldgen.md)
+- P3.8 趋势/PID/流程可视化：[14](14-p3.8-visualization.md)、[p3.8-telemetry-pid](p3/p3.8-telemetry-pid.md)
+- P3.9 存档/内容包/API：[p3.9-report](p3/p3.9-report.md)
 - 仪器操作流程与红石实验：[06](06-gameplay-and-instruments.md)
 - 如何新增器材/节点行为：[08](08-extending.md)

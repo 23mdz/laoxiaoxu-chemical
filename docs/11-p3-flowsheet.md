@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[10 实验剧本](10-thermal-demo.md) · 附录：[P3.4 里程碑报告](p3/p3.4-report.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 本章说明 P3.1–P3.5 建立的分层流程仿真：纯 Java 的 core 契约与实现、世界装置图如何编译成
 PortGraph、顺序求解器与 Wegstein 回收环、P3.4 的 5 个连续设备（CSTR/闪蒸/换热器/储罐/加热器）、
@@ -354,13 +354,14 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 
 | 层 | 覆盖 | 结果 |
 | --- | --- | --- |
-| JUnit（`./gradlew test`） | 1.35 的 241 项 + P3.5 新增 229（tier-2 46、PFR 45、精馏 36、分离 92、`MetricSpecTest` 10）+ P3.6 新增 130（sandbox 67、结构 6、通道/多通道 21、路线 30、vessel channels 6） | **600/600（73 套件）** |
-| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **1348 checks / 29 WF / 0 FAIL** |
+| JUnit（`./gradlew test`） | 1.35 的 241 + P3.5 新增 229 + P3.6 新增 130 + P3.7/P3.8 用例 + P3.9 新增 87（save 29、content 47、API 11） | **747/747（89 套件）** |
+| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **1979 checks / 29 WF / 0 FAIL** |
 | 其中 P3.3/P3.4 | `FlowsheetSelfTest` **61**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **86** | 全 PASS |
 | 其中 P3.5 | `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** | 全 PASS |
-| 其中 P3.6/P3.7 | `P36ChannelSelfTest` **70**、`WorldgenResourceSelfTest` **160** | 全 PASS |
-| 数据审计 | 182 substances / 136 reactions / 13 channel reactions / 28 channels | 0 problems / 0 warnings |
-| 客户端冒烟 | 主菜单 + 21 项渲染检查 | 全过（1.37.0 含 RouteScreen/无上限格式化） |
+| 其中 P3.6/P3.7 | `P36ChannelSelfTest` **70**、`WorldgenResourceSelfTest` **160**、`PolymerProductSelfTest` **221**、`SurvivalEconomySelfTest` **303** | 全 PASS |
+| 其中 P3.8/P3.9 | `ControllerSelfTest` **61**（闭环 40.193 °C/±0.193）、`SaveMigrationSelfTest` **41** | 全 PASS |
+| 数据审计 | 182 substances / 136 reactions / 13 channel reactions / 28 channels / polymers=2 | 0 problems / 0 warnings |
+| 客户端冒烟 | 主菜单 + 22 项渲染检查 | 全过（1.40.0 含 StreamTable/TopologyOverlay 一项） |
 
 关键自检读数：60 RPM 设计流量 200 mL/s、300 RPM 1000 mL/s 且水从 A 容器输运到 B 容器；
 CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪蒸 β=0.832、气相富乙醇
@@ -440,3 +441,29 @@ P3.6 的结构沙盒、反应通道与路线发现属于**批次/数据层**，�
   热力学验证：[p3/thermo-validation.md](p3/thermo-validation.md)
 - P3.6 结构沙盒/通道/路线：[12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、
   [route-browser](p3/route-browser.md)
+
+## 11.14 P3.8/P3.9 对流程层的补充
+
+### 11.14.1 流股/平衡快照（P3.8-2）
+
+`com.chemical.network.BalanceSnapshot` 把已解 flowsheet 的只读视图固定成一份不可变快照：
+
+- 设备行：id/kind/坐标/status、T/P、持液 mol/g、顶组分、泵 RPM、质量/焓进出（由已解边聚合）、
+  该设备自己发布的 mass/energy residual、duty、最多 10 个 `MetricRow`；
+- 流股行：边 id、from.port → to.port、present、总 mol/s+g/s、T/P、相态、最多 8 个组分行；
+- 汇总：inventory（Σ持液）、circulation（Σ边流）、物料闭合（max |mass_balance_g_s|）、
+  能量闭合（max |energy_balance_w|，单位约定“正=进入设备”）；未发布指标的设备不按 0 计入。
+- 构造只读：不 solve、不 commit；找不到网络返回 `NO_NETWORK`。
+- 三个查看器共用它：`StreamTableScreen`（GUI）、`TopologyOverlay`（HUD）、`/chemical balance`；
+  分页/行数/字符数都有硬上限且截断显式。
+
+这部分不改变 `FlowDevice`/`ThermoApi`/`PortSpec`/`SolveReport` 契约，也不改变求解器；
+它只是把结果读出来。真实 GUI 17 张证据见 [p3.9-final](p3/p3.9-final.md)。
+
+### 11.14.2 公共 API 与存档（P3.9）
+
+- `com.chemical.api` 1.0.0 把 `FlowsheetApi`/`StreamApi`/`ThermoApi`/`SpeciesApi` 等纯 Java 契约
+  定为稳定面，新增 `DeviceModelProvider`/`PropertyProvider` ServiceLoader 扩展；`core` 的实现包仍是内部。
+- 存档 `data_version=2` 的迁移不改变 flowsheet 契约；连续设备的 `kind`/已知数值 settings/P3.5 键
+  在迁移时补默认并 clamp，Holdup/面板字段保留。
+- 内容包 v2 的 reactions/routes 仍走既有加载器，不进入 flowsheet 的 tick 路径。

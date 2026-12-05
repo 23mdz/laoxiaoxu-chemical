@@ -11,6 +11,11 @@
 > **P3.6-6 补充（2026-12-05）**：多通道反应 ReactorScreen、GuideScreen/RouteScreen 与
 > `/chemical routes` 的真实 GUI + dedicated-server 验收见 **§18**（通道表 GUI-only、无上限条件
 > 显示 `Double.MAX_VALUE` 的 UI 缺陷已列为未验证）。
+> **P3.7-4 补充（2026-12-05）**：自然资源挖掘/产品链真实 GUI 验收见 **§19**；retry 已取得四种资源
+> （playerdata 有 rock_salt/limestone/sulfur/peat），但盐输出未进背包、回收链未产出、服务器
+> forceload 后重连/compileJava 失败；**仍未通过，不标 complete**。
+> **P3.9-2 补充（2026-12-05）**：P3.8 StreamTable/TopologyOverlay/Guide 第3章/Controller GUI 通过，
+> 双客户端/2h soak/P3.9 性能未完成，详见 **§20** 与 `p3.9-final.md`。
 > §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
 > 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
 >
@@ -1110,4 +1115,108 @@ tools/gui_test/evidence/p36/server/
 复现：`powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p36-gui-test.ps1`
 （需要 1.36.0 jar + ch-test 世界）；服务端：
 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p36-server-test.ps1`。
+
+## 19 P3.7-4 自然资源→产品 GUI/服务器验收（2026-12-05）
+
+代码基线 **b106fa7**（worldgen 资源块/掉落/原料）与 **450116a**（聚合物产品/用途/回收）。
+本节只记录**实际发生并有截图/NBT 证据**的部分；未完成的链路和服务器检查明确列为未验证。
+
+### 19.1 世界与资源
+
+- 使用 p37-worldgen 提供的自然世界快照 `tools/logs/p37-worldgen-world`（DataVersion 3465，
+  seed 2277460091755406748），复制为 ch-test 存档 `p37-worldgen` 并 patch cheats；
+  资源坐标为 region 文件反解的自然方块，不是 `/setblock`。
+- 实际挖掘坐标（本轮使用）：salt_ore `(16609,29,16351)`、limestone `(16616,-2,16350)`、
+  sulfur_ore `(16607,-30,16351)`、peat_block `(16608,59,16366)`。
+- 客户端 jar `chemical-1.37.0.jar` 2,114,245 B（含 `ResourceMaterialItem`/`RawMaterials`/
+  `WorldgenResourceConfig` 类）；证据 `tools/gui_test/evidence/p37/`。
+
+### 19.2 真实鼠标挖掘（部分通过）
+
+| 资源 | 结果 | 证据 |
+| --- | --- | --- |
+| salt_ore | **成功**：自然方块处真实左键挖掘；读档 playerdata Inventory 为 `chemical:rock_salt` ×2 | `10-salt-before.png`、`11-salt-mined.png`、`50-resource-drops.png` |
+| limestone | **成功**：Inventory 有 `chemical:limestone` ×1 | `30/31-limestone-*.png`、playerdata |
+| sulfur_ore | **成功**：Inventory 有 `chemical:sulfur` ×4 | `40/41-sulfur-*.png`、playerdata |
+| peat_block | **成功（retry）**：站 (16608.5,64,16366.5) 向下挖 3 格；playerdata 有 `chemical:peat` ×2 | `20/21-peat-*.png`、`22-peat-inventory.png`、playerdata |
+
+- 四种资源 **全部取得**（salt/limestone/sulfur/peat），且有 playerdata NBT 实证；peat 首次失败是
+  挖错层（deepslate），retry 已修正。
+- `51-advancements.png` 只拍到进度树的根视图，未显示 raw_salt/limestone/sulfur/biomass 图标；
+  四个 raw 进度未逐项截图。
+
+### 19.3 盐→盐水→精制盐（未通过）
+
+- 工作台 `61-brine-recipe.png`（2 rock_salt + 480 g 水试剂瓶）；`64-salt-cursor.png` 显示
+  **2×salt 输出**；`65-salt-stored.png` 输出槽已空，但 `66-salt-inventory.png`/playerdata **仍无
+  `chemical:salt`**（只有 rock_salt×2 + 水试剂瓶）。输出未成功拖入背包，
+  **实际消耗与获得精制盐未确认**，本链按未通过上报。
+
+### 19.4 产品用途 / 回收 / JEI / 进度
+
+- `70-products.png` 为有效背包截图（playerdata 有 sheet/pipe/adhesive/coating/filter/insulation/
+  waste/fuel 共 8 类）；`74`–`78` 的 tooltip 截图覆盖胶黏剂、涂料、燃料等类别与回收提示。
+  这只能证明**产品存在/类别/提示可见**，不能证明配方消耗。
+- 回收链 `71-recycle-recipe.png` 网格中 2 waste，但 `72-fuel-stored.png` 输出槽为空；
+  playerdata 的 fuel 是 `give` 的 2 个，不是本回收合成产物 → **回收消耗未确认**。
+- 产品用途/回收配方还有 task-57 `PolymerProductSelfTest` **221/0** 数据/自测覆盖，但不是本轮 GUI。
+- 客户端 **未安装 JEI**；只尝试原版进度界面（`51-advancements.png`），未做 JEI 截图。
+
+### 19.5 专用服务器
+
+- 本轮重写 `run-p37-server-test.ps1`：forceload 成功（“Marked [1037,1021]…to be force loaded”），
+  但随后 RCON 重连代码把已 dispose 的 NetworkStream 当活连接，报
+  “Cannot access a disposed object”；修正为脚本作用域重连后，下一次启动在 `compileJava` 阶段失败
+  （工作树有其它代理未提交 Java 改动，非本任务代码），0 checks。
+- 因此本轮**没有**独立验证服务器 worldgen 方块/掉落/SLP 2/2；`results.json` 只有 2 项 forceload
+  前检查（0 FAIL），不能作为通过。task-57 的 `WorldgenResourceSelfTest 160/0`、
+  `PolymerProductSelfTest 221/0` 仍是上游证据，不能替代本轮失败。
+- SLP 解析已改为 BOM 清理 + 数组计数，但依赖服务器真正启动；本轮未取得有效 SLP 结果。
+
+### 19.6 未验证 / 阻塞项
+
+1. **盐链**：2×salt 输出未进背包（playerdata 无 salt），未通过。
+2. **回收**：2 waste→2 fuel 输出槽为空，未确认消耗；产品 5 类用途只证明物品/提示，不是配方消耗。
+3. **专用服务器**：forceload 后 RCON 重连/compileJava 失败，worldgen/掉落/SLP 未独立验证。
+4. JEI 未安装；进度只拍到根视图；四个 raw 进度未逐项截图。
+- 结论：本轮仍**未完全通过**，不标 complete；四种资源挖掘 + playerdata 是新增的可靠证据。
+
+### 19.7 证据
+
+`tools/gui_test/evidence/p37/`：`10/11-salt-*`、`20/21-peat-*`、`30/31-limestone-*`、
+`40/41-sulfur-*`、`50-resource-drops`、`51-advancements`、`60-65-*craft*`、`70-72-*`（无效）、
+`latest.log`、`run.json`；`server/results.json`（7/6 FAIL）、`server/rcon-transcript.txt`、
+`server/slp-pings.json`。
+
+## 20 P3.9 最终 GUI / 多人 / soak / 性能验收（2026-12-05）
+
+P3.8 UI 提交 **22bf005**；详细记录见 **[p3.9-final.md](p3.9-final.md)**，证据
+`tools/gui_test/evidence/p39/`（17 张截图 + `latest.log` + `run.json`）。
+
+### 20.1 真实 GUI（通过）
+
+客户端 jar `chemical-1.37.0.jar` 2,292,086 B（SHA-256
+`9FED59A5D4523A8D9E92D86C641C1E49E5A56B2F83B8921BEDD31533FC44B296`），世界
+`p3-gui-line`，1280x720/guiScale=2。
+
+- StreamTableScreen：`11-stream-streams-basic`（8 设备/8 边、6 流股、mol/s+g/s）、
+  `12-stream-devices-basic`、`13-stream-balance-basic`（持液 191.6368 mol/11046.855 g、
+  循环 6.4895 mol/s、加热 10724.20 W）、`14-stream-balance-advanced`、`15-stream-streams-advanced`；
+  3 个 Tab + 普通/高级均可见。高级层的逐设备 Δ质量/Δ能量在该观测时刻显示 `-`（未生成趋势值）。
+- TopologyOverlay：按 **B**，`20-topology-overlay`（CONVERGED/8 设备/8 边/8 设备状态/6 流股）。
+- GuideScreen 第 3 章三页：`31`/`32`/`33`（精馏塔/PID/诊断）。
+- ControllerScreen：`40-controller`（SP 50.0、Kp 8.00、Ki 0.250、Kd 0.00、PV/SP/OUT 趋势；
+  独立控制器显示“2 格内没有传感器”故障，属预期）。未验证改 PID 参数后的闭环。
+- 保存重进：`50`/`51`/`52`，StreamTableScreen 重新打开且同一 8 设备网络/6 流股恢复。
+
+### 20.2 多人 / soak / 性能（未通过）
+
+- **双客户端未验证**：本环境只有 1 个离线账号/1 个 HMCL 实例，未启动第二客户端；
+  连接/权威/同步/断线重连/卸载恢复与 SLP 均未在本轮执行。
+- **2h soak 未执行**：没有 2 小时不中断窗口；本轮 GUI 会话约 4 分钟。TPS/MSPT/GC/内存/
+  包量/活跃设备/NaN/守恒的 soak 数据为未验证。
+- **性能未在 P3.9 重测**：沿用 §17/task-47 的 10 级精馏 P95 **0.448 ms**、20 反应器
+  **20.91 µs/tick/reactor**、网络 scale 230.07 µs、TPS ~19.6-20.05；P3.9 专门的 MSPT/趋势同步/
+  分配/包量未测。
+- 结论：GUI 部分通过；完整 P3.9 验收 **未完成**，不标 complete。
 

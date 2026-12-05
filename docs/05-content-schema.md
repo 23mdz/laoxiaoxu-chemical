@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.37.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
 ## 5.1 目录布局
 
@@ -210,15 +210,50 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
 
 ## 5.7 内容包（content_pack.json）
 
+### 5.7.1 v1 清单（语义不变）
+
 ```json
 {"schema_version": 1, "disabled": ["water"], "removed": ["some_reaction"]}
 ```
 
 - 来源：各模组 jar 内 `data/chemical/content_pack.json` + `config/chemical/content_pack.json`，按顺序合并（id 并集）。
-- `schema_version` 大于当前（1）会拒绝并告警。
+- `schema_version` 大于当前（P3.9 为 **2**）会拒绝并告警；v1 声明 `content` 段会被拒绝。
 - 删除后旧容器保留 id+质量，面板 missing；`/chemical vessel export|clear` 处理。
 - 同 id JSON 文件按加载顺序覆盖（内置 → config → 内容包模组）。世界存档 `datapacks/` 不参与。
 - 游戏内获取试剂：`/chemical give substance <id> [克数] [纯度]`（填充手持容器或发放试剂瓶）。
+
+### 5.7.2 v2 清单（P3.9）
+
+```json
+{
+  "schema_version": 2,
+  "disabled": [],
+  "removed": [],
+  "content": {
+    "substances": ["substances.json"],
+    "functional_groups": ["patterns.json"],
+    "reaction_templates": ["templates.json"],
+    "reactions": ["reactions.json"],
+    "routes": ["routes.json"]
+  }
+}
+```
+
+- 路径相对 manifest 所在目录；只允许 `.json` 普通文件；绝对路径、盘符、`..`、控制字符、
+  realpath 符号链接逃逸都被拒绝。
+- 多个 manifest 的删除列表与内容路径按序并集去重；未来 schema 在 loader 层拒绝并记录，不影响启动。
+- 载荷复用既有公开加载 API：substances 同 `builtin.json` 条目（`SubstanceManager.parseSubstance`
+  + `DataSpeciesCatalog.parseExtras`）、functional groups 同 `PatternJson` 的 `{"patterns":[...]}`、
+  reactions 同 `{"reactions":[...]}`（完整支持 `channels`）；templates/routes 为内容包小格式。
+- **先全量校验再原子注册**：引用物质必须在包内或全局已注册、id 唯一、数值有限、路线步骤可达；
+  校验失败时全局 `SubstanceManager`/`ReactionRegistry`/`ContentPackRegistry` 无包内残留。
+- 限额：`MAX_FILES_PER_PACK=256`、`MAX_FILE_BYTES=1 MiB`、`MAX_CONTENT_ENTRIES=2000`；
+  `ContentPackLoadReport` 最多 64 条并标记 `truncated`。
+- 加载入口：`config/chemical/contentpacks/<name>/content_pack.json`、声明了 content 的 mod
+  `data/chemical/content_pack.json`（同级文件尽力读取）、`config/chemical/content_pack.json`。
+  失败只写日志/报告，不抛出；`loadDirectory(Path)` 是无 FML 的同一原子路径（JUnit 使用）。
+  测试包 `src/test/resources/contentpacks/p39/`：4 物质、2 模式、1 模板、2 条反应（含 2 通道）、
+  1 条两步路线。<br>**未验证**：真实客户端重启时的游戏内热注入（只做了纯 Java 目录加载）。
 
 ## 5.8 ODE 迁移状态与样板参数
 
@@ -268,8 +303,10 @@ python tools/audit_data.py
 P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失活参数在安全范围。P3 起同时检查
 物质的可选 `functional_groups/structure/properties`（结构原子/键引用有效、property 数值有限/范围合法）
 以及反应的**质量-元素-电荷守恒**（与 `core/species/impl/ConservationValidator` 同一容差 2%）。
-P3.6 起对 `channels` 逐通道检查结构/守恒/动力学/conditions/provenance（见 §5.4.1）；当前结果：
-**182 substances / 136 reactions / 13 channel reactions / 28 channels / 0 problems / 0 warnings**。
+P3.6 起对 `channels` 逐通道检查结构/守恒/动力学/conditions/provenance（见 §5.4.1）；P3.7 起还校验聚合物
+描述符（公式/摩尔质量/密度/DP/PDI/估算 note）。当前结果：
+**182 substances / 136 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings**；
+`jar_audit.py`：**1647 entries / 99 apparatus / 60 placeable / 0 problems / 0 warnings**（1.40.0）。
 
 ## 5.10 P3 热力学数据（properties，schema 1）与守恒门
 
@@ -341,11 +378,42 @@ P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格
   `SEP_CRYSTALLIZER_NOT_AVAILABLE`，不得用固定比例或估计值蒙混。
 - 数据只覆盖 NaCl/KNO₃/蔗糖三种溶质；其它溶质要新增数据文件后才能建结晶流程。
 
-## 5.12 交叉阅读
+## 5.13 P3.7 聚合物数据与 P3.9 存档版本
+
+### 5.13.1 聚合物描述符（`data/chemical/polymer/*.json`）
+
+每个文件是 `{ "polymers": [ ... ] }`，一个条目对应一种已登记物质：
+
+| 字段 | 说明 |
+| --- | --- |
+| `substance` | 已登记物质 id（`polyethylene` / `polystyrene`），必须与物质公式/密度一致 |
+| `category` / `monomer` | `THERMOPLASTIC`/`THERMOSET`/`ELASTOMER`；单体物质 id |
+| `repeat_unit_formula` / `repeat_unit_molar_mass_g_per_mol` | 重复单元；质量与公式 1 % 内一致 |
+| `degree_of_polymerization` / `polydispersity_index` | DP≥1、PDI≥1 |
+| `mn_basis` / `mw_basis` / `pdi_basis` | `MEASURED`/`DERIVED`/`ESTIMATED`；非 `MEASURED` 必须带 `note` |
+| `crosslink_fraction` / `glass_transition_celsius` / `density_g_per_cm3` | 交联/Tg/密度，范围校验 |
+| `mechanical` / `processing` / `recycling` / `note` | 力学（强度/伸长/模量+依据）、加工方式、回收路线、说明 |
+
+- Mn/Mw 由 DP×重复单元质量与 PDI 计算；`audit_data.py` 重算并拒绝“无 note 的估算”冒充测量。
+- 出厂两份数据：PE（DP 1200、PDI 4.0、Mn 33665、Mw 134659、Tg −120 °C、0.94 g/cm³）、
+  PS（DP 800、PDI 2.2、Mn 83322、Mw 183308、Tg 100 °C、1.05 g/cm³）。
+- 内容包/配置追加：`config/chemical/polymer/*.json`；坏文件记录并跳过，不修复。
+- 当前审计：`polymers=2 problems=0 warnings=0`。
+
+### 5.13.2 存档 `data_version`（P3.9）
+
+- 五个持久化 block entity（vessel/continuous_process/controller/pump/machine_settings）在持久化 tag
+  写 `data_version`；缺键 = v1，当前 v2。网络 update tag 写 `chemical_update_tag=true` 并跳过迁移。
+- 迁移规则/默认值/守卫在 [p3.9-save-api §2](p3/p3.9-save-api.md)，不改变任何 JSON schema；
+  玩家内容（容器质量/纯度/溶解态/附件/设置）在迁移后保留。
+
+## 5.14 交叉阅读
 
 - 字段如何进入引擎：[03](03-simulation-kernel.md)
 - 结构/官能团/通道/路线的完整语义：[12](12-p3.6-sandbox.md)、[p3.6-data](p3/p3.6-data.md)、
   [route-browser](p3/route-browser.md)
+- P3.7 聚合物数据/产品/回收：[13](13-p3.7-economy.md)、[p3.7-polymer](p3/p3.7-polymer.md)
+- P3.9 内容包 v2/存档迁移/API：[p3.9-save-api](p3/p3.9-save-api.md)、[p3.9-report](p3/p3.9-report.md)
 - P3 契约/热力学/流程：[11](11-p3-flowsheet.md)、[thermo-validation](p3/thermo-validation.md)
 - 如何新增内容与标定 ODE：[08](08-extending.md)
 - 红石/控压等仪器操作：[06](06-gameplay-and-instruments.md)

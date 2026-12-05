@@ -2,7 +2,7 @@
 
 A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
 
-Current release: **chemical-1.37.0** (P3.6 milestone; Forge 1.20.1-47.4.28, Java 17).
+Current release: **chemical-1.40.0** (P3.7-P3.9 milestone: survival economy, process control/visualisation and save/API stability; Forge 1.20.1-47.4.28, Java 17). 1.38.0/1.39.0 were not released separately - 1.40.0 is the single merged delivery.
 
 - 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics
 - 182 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
@@ -17,11 +17,15 @@ Current release: **chemical-1.37.0** (P3.6 milestone; Forge 1.20.1-47.4.28, Java
 - **P3.6 molecular-graph sandbox**: 25 registered structures and 28 substances with functional-group tags; deterministic canonical graph keys (Kekule aromatic normalisation), valence/element/mass/charge checks, JSON/builder-extensible functional-group subgraph matching, reusable `ReactionTemplate`s (aromatic chlorination, alkene hydrogenation, alcohol dehydration) and `MolecularGraphTransformation` that maps products onto registered species (unregistered products expose no fabricated properties)
 - **P3.6 reaction channels**: the same substrate can run several channels with independent stoichiometry, kinetics, enthalpy, catalysts and conditions (solvent, pH, functional groups, temperature, catalyst activity, poisons/regeneration, phase). All eligible channels are integrated in the same ODE network, so the product distribution follows the rates - there is no fixed selectivity. Channel-level rates/cumulative product/activity are shown in the reactor screen (basic/advanced tiers) and by `/chemical vessel channels`
 - **P3.6 route discovery**: `RouteBrowser` computes multi-step routes from the live reaction network (including channels and reverse steps), never from a fixed list; `/chemical routes <target> [maxSteps]`, an optional JEI "Reaction Routes" category, and a client route screen reached from the lab manual. Conditions/catalysts/intermediates are listed per step; route counts are bounded and marked `truncated` when capped
-- **P3.7-1 resource worldgen (included in 1.37.0)**: salt ore/rock salt, limestone, sulfur ore and peat blocks generate in the overworld; raw materials and preprocessing chains (salt -> brine/salt, limestone -> CaO/CO2, sulfur -> SO2/H2SO4 feedstock, biomass -> sugar/ethanol feedstock) close the survival entry loop
+- **P3.7-1 resource worldgen (also shipped in 1.37.0)**: salt ore/rock salt, limestone, sulfur ore and peat blocks generate in the overworld; raw materials and preprocessing chains (salt -> brine/salt, limestone -> CaO/CO2, sulfur -> SO2/H2SO4 feedstock, biomass -> sugar/ethanol feedstock) close the survival entry loop
+- **P3.7 polymers and the survival economy**: a pure-Java polymer descriptor model (PE/PS: DP/PDI, model Mn/Mw, Tg, density, mechanics, processing, recycling) plus ten product items and a placeable insulation block; nine alternative machine/building recipes consume the products, and three closed recycling loops (mechanical regrind, pyrolysis fuel, PS solvent recovery) are mass/element exact. `SurvivalEconomySelfTest` closes three full chains on a real server: biomass -> ethanol -> ethyl acetate -> coating, salt/limestone/sulfur -> brine/salt/CaO/SO2/H2SO4/HCl, and ethanol -> ethene -> polyethylene (800.0 g) -> products/recycling (**303 checks, chains A/B/C true**)
+- **P3.8 trend recording and the PID controller**: a fixed-capacity zero-allocation `TrendRecorder`, a subscription-only `TrendService` that streams bounded initial/incremental batches (200 samples/packet, lossy re-sync after 400), and a `controller` block with a discrete PID (anti-windup, derivative on measurement, bumpless auto/manual, latched sensor fault) driving a 0-15 analogue redstone signal. A real-block loop through a heating mantle settles at **40.193 C** (setpoint 40 C, last-60 s band **0.193 C**, 61 checks)
+- **P3.8 flow visualisation**: one immutable `BalanceSnapshot` feeds the `StreamTableScreen` (Streams / Devices / Balance tabs, basic/advanced), the `TopologyOverlay` HUD (`B` key, 12 devices / 6 streams / stale after 5 s) and `/chemical balance [pos]|ui`; the lab manual gains chapter 3 (distillation / PID / diagnostics, 3 chapters / 10 pages / 9 controls). Real GUI evidence: 17 screenshots in `tools/gui_test/evidence/p39/`
+- **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (600); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
-- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a two-chapter guide with a 5 s particle hologram preview; fully client-side
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**747 tests in 89 suites**, 1.40.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
+- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a three-chapter guide (3 chapters / 10 pages / 9 controls) with 5 s particle hologram previews; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
 - Pump flow driven by (effective) RPM, cooling jacket through-flow, bounded snapshot sync; optional JEI information categories and a Create compat skeleton
@@ -60,7 +64,7 @@ Current release: **chemical-1.37.0** (P3.6 milestone; Forge 1.20.1-47.4.28, Java
 - Gases must be sealed in - otherwise they **leak with particle effects and hazards**
 - Create-style modular equipment: mounted apparatus are 3D models that depend on their vessel and drop when it is dismantled
 - Create-style plumbing: pipes are buffers (250 mL each), pumps circulate fluid through the player's pipe layout; a pump tank holds 2 L of water and self-primes from an adjacent water block up to 1 L
-- Full documentation index: [docs/README.md](docs/README.md); P2 migration/catalyst reports in [docs/p2/](docs/p2/migration-report.md); P3 flowsheet/production line in [docs/11](docs/11-p3-flowsheet.md), [P3.4 report](docs/p3/p3.4-report.md) and [P3.5 report](docs/p3/p3.5-report.md); distillation spec in [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md); P3.6 sandbox/channels/routes in [docs/12](docs/12-p3.6-sandbox.md), [P3.6 report](docs/p3/p3.6-report.md), [design](docs/p3/p3.6-design.md), [data](docs/p3/p3.6-data.md) and [route browser](docs/p3/route-browser.md)
+- Full documentation index: [docs/README.md](docs/README.md); P2 migration/catalyst reports in [docs/p2/](docs/p2/migration-report.md); P3 flowsheet/production line in [docs/11](docs/11-p3-flowsheet.md), [P3.4 report](docs/p3/p3.4-report.md) and [P3.5 report](docs/p3/p3.5-report.md); distillation spec in [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md); P3.6 sandbox/channels/routes in [docs/12](docs/12-p3.6-sandbox.md), [P3.6 report](docs/p3/p3.6-report.md), [design](docs/p3/p3.6-design.md), [data](docs/p3/p3.6-data.md) and [route browser](docs/p3/route-browser.md); P3.7 polymer/economy in [docs/13](docs/13-p3.7-economy.md) and [p3.7-economy](docs/p3/p3.7-economy.md); P3.8 control/visualisation in [docs/14](docs/14-p3.8-visualization.md) and [p3.8-telemetry-pid](docs/p3/p3.8-telemetry-pid.md); P3.9 save/content-pack/API report in [p3.9-report](docs/p3/p3.9-report.md)
 - Everything is data-driven and replaceable - see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); testing checklist in [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
 
 ## Play loop (creative)
@@ -92,6 +96,10 @@ Ready-to-follow recipes are in [docs/06-gameplay-and-instruments.md](docs/06-gam
 | channel switching | ethanol + oxygen at 60 C -> acetaldehyde (Ag); at 130 C -> acetic acid (MnO2); glucose fermentation flips between ethanol (pH 4-5.5) and lactic acid (pH 5.5-7.5) |
 | catalyst poisoning | silver catalyst + sulfur blocks the aldehyde channel; adding hydrogen regenerates it |
 | route planning | `/chemical routes ethyl_acetate 4` or the lab manual -> Routes screen lists multi-step routes with raw materials, intermediates, conditions and catalysts |
+| salt / sulfur / lime | mine salt_ore/limestone/sulfur_ore -> grind -> brine/electrolysis, calcination, contact process (SO2 -> SO3 -> H2SO4), HCl |
+| biomass -> coating | peat/straw -> biomass -> glucose -> ethanol -> ethyl acetate -> `protective_coating` (survival chain A) |
+| polymers / recycling | ethene -> polyethylene -> sheets/pipes/fibre/filter/insulation; waste -> regrind, pyrolysis fuel or PS solvent recovery |
+| PID temperature loop | controller beside a heating mantle, vessel as sensor, setpoint 40 C -> 0-15 redstone holds 40.19 C / +/-0.19 C |
 
 ## Building
 
@@ -115,8 +123,10 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (1348 checks + 29 walkthroughs)`;
-`./gradlew test` runs 600 JUnit tests in 73 suites, and the client smoke test reports 21 render checks.
+A green run currently reports `SELFTEST: OK (1979 checks + 29 walkthroughs)`;
+`./gradlew test` runs 747 JUnit tests in 89 suites, and the client smoke test reports 22 render checks.
+Not verified in this environment: two real clients / multiplayer sync, a 2-hour soak, P3.7 GUI salt+recycling
+crafts, and content-pack hot injection in a running client (see `docs/p3/p3.9-report.md`).
 
 > `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: it still expects the pre-P3.6
 > 123 reactions / 116 top-level ODE entries and therefore reports the 13 multi-channel reactions
@@ -131,6 +141,8 @@ A green run currently reports `SELFTEST: OK (1348 checks + 29 walkthroughs)`;
 | apparatus | `assets/chemical/apparatus/builtin.json` (generated by `art/data_gen.py`) |
 | substances | `data/chemical/substances/builtin.json` |
 | reactions | `data/chemical/reactions/organic.json` + `p36_multichannel.json` (13 multi-channel reactions / 28 channels) |
+| polymers | `data/chemical/polymer/polyethylene.json` + `polystyrene.json` (descriptors) |
+| worldgen resources | `data/chemical/worldgen/{configured_feature,placed_feature}/*.json` + `data/chemical/forge/biome_modifier/*.json` + loot tables/tags; density in `config/chemical-common.toml` |
 | thermodynamics | `data/chemical/properties/*.json` (tier-1 Cp / Antoine / vaporisation / formation enthalpy), `properties/binary/*.json` (P3.5 NRTL/ideal pairs), `properties/solubility/*.json` (P3.5 solubility tables) |
 | textures / models | generated by `art/mcgen.py apparatus` + `art/gen_block_models.py` |
 
@@ -139,20 +151,22 @@ A green run currently reports `SELFTEST: OK (1348 checks + 29 walkthroughs)`;
 ```
 com.chemical
   ChemConstants shared physical/protocol constants
-  core          P3 pure-Java contracts: Units, species, thermo (tier-1 + P3.5 NRTL/gamma-phi), stream, flowsheet, unitop (P3.4 + P3.5 PFR/distillation/separation); P3.6 sandbox (molecular graph canonicalisation, functional-group matcher, reaction templates, graph transformation)
-  api           Substance, SubstanceState (public API)
+  core          P3 pure-Java contracts: Units, species, thermo (tier-1 + P3.5 NRTL/gamma-phi), stream, flowsheet, unitop (P3.4 + P3.5 PFR/distillation/separation); P3.6 sandbox (molecular graph canonicalisation, functional-group matcher, reaction templates, graph transformation); P3.7 polymer descriptors; P3.8 telemetry (TrendRecorder/PidController); P3.9 save schema/migration
+  api           stable 1.0.0: Substance, SubstanceState, DeviceModelProvider/PropertyProvider SPI, ApiVersion
+  content       content pack manifest/loader v2 (substances, patterns, templates, reactions, routes)
   chemistry     SubstanceManager, FormulaParser, FluidTransport, PressureModel, rules, DataSpeciesCatalog
   apparatus     ApparatusType, ApparatusRegistry (data-driven), NodeKind
   apparatus/flowsheet  FlowsheetCompiler, FlowsheetScheduler, WorldFlowDevice, ProcessUnits, WorldCstrReactionModel
   container     IChemicalContainer, SimpleChemicalContainer, capability
   reaction      Reaction(.Kinetics/.Catalyst/.Channel), ReactionRegistry, ReactionEngine, OdeReactionAdapter; route discovery (RouteBrowser/RouteQuery/RouteReport)
   sim           OdeSolver, Rk4Solver, ImplicitEulerSolver (experimental), ChemSolver, Derivatives, ReactionNetwork
-  block         VesselBlock, PipeBlock, PumpBlock, HeatingMantleBlock, ContinuousProcessBlock, ...
-  blockentity   VesselBlockEntity, PumpBlockEntity, CoolingJacketBlockEntity, MachineSettingsBlockEntity, ContinuousProcessBlockEntity
-  apparatus/network  NetworkScheduler, TopologyScanner, NetworkPorts, nodes
-  item          GlasswareItem, VesselItem, ConfigWandItem, LabManualItem, protective coating
-  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu / ProcessMenu, GuideScreen, ProcessScreen, PourScreen
-  command       /chemical (alias /chemistry) diagnostics + /chemical flowsheet|stream|routes|vessel channels
-  network       ChemicalNetwork (C2S settings/redstone packets)
-  debug         self-test suites (legacy removal, redstone control, thermal scenarios, organic types, flowsheet, continuous units, production line, P3.5 devices, distillation column, P3.6 channels, P3.7 worldgen)
+  telemetry     TrendService, TrendSources, TrendClientCache, S2C trend packet
+  block         VesselBlock, PipeBlock, PumpBlock, HeatingMantleBlock, ContinuousProcessBlock, ControllerBlock, resource blocks, polymer products
+  blockentity   VesselBlockEntity, PumpBlockEntity, CoolingJacketBlockEntity, MachineSettingsBlockEntity, ContinuousProcessBlockEntity, ControllerBlockEntity
+  apparatus/network  NetworkScheduler, TopologyScanner, NetworkPorts, BalanceSnapshot, nodes
+  item          GlasswareItem, VesselItem, ConfigWandItem, LabManualItem, protective coating, raw materials, polymer products
+  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu / ProcessMenu / ControllerMenu, GuideScreen, ProcessScreen, StreamTableScreen, TopologyOverlay, PourScreen
+  command       /chemical (alias /chemistry) diagnostics + /chemical flowsheet|stream|balance|routes|vessel channels
+  network       ChemicalNetwork (C2S settings/redstone/stream snapshot + S2C trend/stream snapshot packets)
+  debug         self-test suites (legacy removal, redstone control, thermal scenarios, organic types, flowsheet, continuous units, production line, P3.5 devices, distillation column, P3.6 channels, P3.7 worldgen/polymer/economy, P3.8 controller, P3.9 save migration)
 ```
