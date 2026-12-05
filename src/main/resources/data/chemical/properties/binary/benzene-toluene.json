@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "pair": ["benzene", "toluene"],
+  "model": "ideal",
+  "formula": "tau_ij = a_ij + b_ij/T_K",
+  "alpha_formula": "alpha_ij = alpha_ji",
+  "alpha": 0.3,
+  "alpha_source": "Declared for schema completeness only: with tau = 0 the non-randomness factor cancels (G_ij = 1) and the model is exactly Raoult's law.",
+  "temperature_range_k": {
+    "min": 300.0,
+    "max": 390.0
+  },
+  "units": {
+    "a": "dimensionless",
+    "b": "K",
+    "alpha": "dimensionless",
+    "temperature": "K"
+  },
+  "directions": {
+    "benzene->toluene": {
+      "a": 0.0,
+      "b": 0.0,
+      "source": "Ideal-solution baseline: gamma_benzene = 1. Benzene/toluene is the classic near-ideal aromatic pair used as a baseline; no interaction parameters are fitted or needed.",
+      "uncertainty": "Ideal assumption; real mixtures deviate by roughly 1-5 % in activity coefficient near 1 atm. Explicitly a baseline, not a correlation.",
+      "confidence": 0.9
+    },
+    "toluene->benzene": {
+      "a": 0.0,
+      "b": 0.0,
+      "source": "Ideal-solution baseline: gamma_toluene = 1 (symmetric tau = 0).",
+      "uncertainty": "Ideal assumption; see the forward direction. The pair is used to prove that the NRTL machinery reduces exactly to Raoult's law, not as an experimental correlation.",
+      "confidence": 0.9
+    }
+  },
+  "fit": {
+    "kind": "ideal_baseline",
+    "source": "Ideal-solution assumption for benzene-toluene; the reference is the tier-1 Raoult/Antoine model, and the NRTL path must reproduce it to numerical tolerance.",
+    "point_count": 0,
+    "method": "No regression: tau_ij = tau_ji = 0, therefore G_ij = G_ji = 1 and gamma_i = 1 exactly.",
+    "residual": "gamma_i = 1 exactly; the only comparison is model consistency with RaoultVleModel (see validation note).",
+    "uncertainty": "Ideal-solution baseline; expected 1-5 % activity-coefficient deviation from real data, which is exactly why this pair is labelled the baseline and not a fit.",
+    "confidence": 0.9,
+    "estimate": true
+  },
+  "source": "Ideal-solution baseline for benzene-toluene, the classic near-ideal aromatic pair. Effective temperature window is further limited by the tier-1 Antoine ranges (benzene 287.7-354.07 K, toluene 308.52-384.66 K), so bubble/ flash work near 1 atm at intermediate compositions is outside the Antoine window and fails explicitly.",
+  "uncertainty": "Baseline only. No independent experimental validation point is declared; the check is that the ideal NRTL pair reproduces the tier-1 Raoult model exactly.",
+  "confidence": 0.9,
+  "estimate": true,
+  "validation": {
+    "independent": false,
+    "source": "Model-consistency baseline: the ideal NRTL pair must reproduce RaoultVleModel (gamma = 1) and independent bubble/dew round trips. No experimental data are claimed.",
+    "points": []
+  }
+}

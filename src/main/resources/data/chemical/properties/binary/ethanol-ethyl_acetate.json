@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "pair": ["ethyl_acetate", "ethanol"],
+  "model": "nrtl",
+  "formula": "tau_ij = a_ij + b_ij/T_K",
+  "alpha_formula": "alpha_ij = alpha_ji",
+  "alpha": 0.3,
+  "alpha_source": "Standard NRTL non-randomness factor 0.3, as used for the other alcohol/ester pairs in the source correlations.",
+  "temperature_range_k": {
+    "min": 292.77,
+    "max": 350.3
+  },
+  "units": {
+    "a": "dimensionless",
+    "b": "K",
+    "alpha": "dimensionless",
+    "temperature": "K"
+  },
+  "directions": {
+    "ethyl_acetate->ethanol": {
+      "a": 0.336675,
+      "b": 0.0,
+      "source": "Two parameters calibrated in-project from the commonly reported 101.325 kPa ethyl-acetate/ethanol minimum-boiling azeotrope (T = 71.8 degC = 344.95 K, x_ethanol = 0.46). With alpha fixed at 0.3 the two azeotrope conditions gamma_1*Psat_1 = P and gamma_2*Psat_2 = P determine tau_12 and tau_21.",
+      "uncertainty": "One isobaric point gives two constraints, so the temperature dependence b_ij is not identifiable; b = 0 is declared, not fitted. This is a calibration anchor, not an independent validation (confidence 0.4).",
+      "confidence": 0.4
+    },
+    "ethanol->ethyl_acetate": {
+      "a": 0.609273,
+      "b": 0.0,
+      "source": "Same azeotrope-anchored calibration as the ethyl_acetate->ethanol direction.",
+      "uncertainty": "Same single-anchor limitation; positive deviation from Raoult's law is reproduced, and an interior azeotrope at 1 atm exists, but no independent VLE point is available to quantify the error (confidence 0.4).",
+      "confidence": 0.4
+    }
+  },
+  "fit": {
+    "kind": "single_point_calibration",
+    "source": "Reported 1 atm ethyl acetate/ethanol azeotrope: T = 71.8 degC (344.95 K), 30.8 wt% ethanol = x_ethanol 0.46 (a standard azeotrope table entry used in separation-process references).",
+    "point_count": 1,
+    "method": "Two unknowns (tau_12, tau_21), two azeotrope equations gamma_1*Psat_1 = P and gamma_2*Psat_2 = P at x_ethyl_acetate = 0.54, T = 344.95 K, alpha = 0.3, b_12 = b_21 = 0 by declaration.",
+    "residual": "Exact at the anchor by construction (0 K, 0 mole fraction) with no remaining degrees of freedom; therefore the anchor is not an independent validation point.",
+    "uncertainty": "No temperature dependence and no independent VLE dataset; treat the pair as provisional (confidence 0.4). The component order matters: ethyl acetate is component 1.",
+    "confidence": 0.4,
+    "estimate": true
+  },
+  "source": "Azeotrope-anchored provisional NRTL pair for ethyl acetate/ethanol. The alternative literature parameter set found during research is not used because its published validity window is 100-700 kPa and it predicted a 1 atm azeotrope at 66.5 degC (about 5 K low), so it was not credited with more confidence than this transparent anchor.",
+  "uncertainty": "Provisional calibration to one azeotrope point; no independent quantitative validation. Phase behaviour is qualitatively correct (positive deviation, minimum-boiling azeotrope near x_ethanol = 0.46).",
+  "confidence": 0.4,
+  "estimate": true,
+  "validation": {
+    "independent": false,
+    "source": "The 101.325 kPa azeotrope is the calibration anchor, so it is reproduced by construction; no independent validation dataset is available. Listed here only so the reproduction can be checked numerically.",
+    "points": [
+      {
+        "kind": "azeotrope",
+        "temperature_k": 344.95,
+        "pressure_pa": 101325.0,
+        "liquid_mole_fraction": {"ethyl_acetate": 0.54, "ethanol": 0.46},
+        "vapour_mole_fraction": {"ethyl_acetate": 0.54, "ethanol": 0.46},
+        "temperature_tolerance_k": 0.01,
+        "composition_tolerance": 0.001,
+        "note": "calibration anchor, not independent validation."
+      }
+    ]
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "pair": ["ethanol", "water"],
+  "model": "nrtl",
+  "formula": "tau_ij = a_ij + b_ij/T_K",
+  "alpha_formula": "alpha_ij = alpha_ji",
+  "alpha": 0.3,
+  "alpha_source": "Fixed non-randomness factor alpha = 0.3, the standard NRTL value used for alcohol-water systems in the source correlations; no attempt was made to tune it (one less free parameter, all fit freedom left to the four tau parameters).",
+  "temperature_range_k": {
+    "min": 351.0,
+    "max": 369.0
+  },
+  "units": {
+    "a": "dimensionless",
+    "b": "K",
+    "alpha": "dimensionless",
+    "temperature": "K"
+  },
+  "directions": {
+    "ethanol->water": {
+      "a": -5.281482,
+      "b": 1786.681176,
+      "source": "Fitted in-project to 11 of the 14 isobaric ethanol(1)-water(2) VLE points of the classic 101.325 kPa table (78.41-95.5 degC; the table is reproduced in standard textbook compilations, e.g. Perry's Chemical Engineers' Handbook VLE tables). Fit variables: a12, b12, a21, b21 at fixed alpha = 0.3; 3 points were held out before fitting and are listed under validation.",
+      "uncertainty": "Fit residual on the 11 fitted points: max |Delta y| = 0.79 % (0.0079 mole fraction), max |Delta P/P| = 1.71 % against the tier-1 Antoine curves; residual RMS of the log residuals = 0.0043.",
+      "confidence": 0.75
+    },
+    "water->ethanol": {
+      "a": 4.883421,
+      "b": -1000.072519,
+      "source": "Same in-project fit as the ethanol->water direction (11 isobaric points at 101.325 kPa, alpha = 0.3, three held-out points reserved for validation).",
+      "uncertainty": "Same fit statistics as the forward direction; the strongly asymmetric tau pair is genuine (ethanol is surface-active in water) and is not interchangeable with the reverse direction.",
+      "confidence": 0.75
+    }
+  },
+  "fit": {
+    "kind": "fit_in_project",
+    "source": "Classic isobaric ethanol(1)-water(2) VLE table at 101.325 kPa: T = 78.41-95.50 degC, x_ethanol = 0.0190-0.7472, 14 points. 11 points used for the fit; 3 points held out for independent validation (x_ethanol = 0.1661, 0.5079, 0.6763). The azeotrope at x_ethanol = 0.8943, T = 78.17 degC is kept out of the fit and used only as validation.",
+    "point_count": 11,
+    "method": "Least squares on ln(y_pred/y_obs) and 0.5*ln(P_pred/101325 Pa) at the observed T, four parameters (a12, b12, a21, b21), alpha fixed at 0.3, Nelder-Mead simplex.",
+    "residual": "max |Delta y| = 0.0079 mole fraction (0.79 %), max |Delta P/P| = 0.0171 (1.71 %), RMS log residual 0.00425",
+    "uncertainty": "The source VLE table itself carries roughly 0.01-0.02 mole-fraction scatter; the fit is not extrapolated outside [351.0, 369.0] K and the last 0.5 K at the low end were added only to include the azeotrope.",
+    "confidence": 0.75,
+    "estimate": true
+  },
+  "source": "In-project NRTL regression of the classic 1 atm ethanol-water VLE table (see fit.source); alpha = 0.3 as in standard alcohol-water NRTL correlations. Cross-checked against the independently reported 1 atm azeotrope at x_ethanol = 0.8943, T = 78.17 degC.",
+  "uncertainty": "Correlation, not a first-principles prediction. Independent validation errors are reported in docs/p3/thermo-validation.md and asserted by ThermoValidationTest. Do not extrapolate outside the declared window.",
+  "confidence": 0.75,
+  "estimate": true,
+  "validation": {
+    "independent": true,
+    "source": "Azeotrope and three held-out isobaric points (not used by the fit). Standard ethanol-water 1 atm azeotrope data: x_ethanol = y_ethanol = 0.8943, T = 78.17 degC (351.32 K).",
+    "points": [
+      {
+        "kind": "azeotrope",
+        "temperature_k": 351.32,
+        "pressure_pa": 101325.0,
+        "liquid_mole_fraction": {"ethanol": 0.8943, "water": 0.1057},
+        "vapour_mole_fraction": {"ethanol": 0.8943, "water": 0.1057},
+        "temperature_tolerance_k": 0.5,
+        "composition_tolerance": 0.03,
+        "note": "minimum-boiling azeotrope: the model must reproduce the temperature to 0.5 K and the composition to 0.03 mole fraction."
+      },
+      {
+        "kind": "vle_point",
+        "temperature_k": 357.25,
+        "pressure_pa": 101325.0,
+        "liquid_mole_fraction": {"ethanol": 0.1661, "water": 0.8339},
+        "vapour_mole_fraction": {"ethanol": 0.5089, "water": 0.4911},
+        "temperature_tolerance_k": 1.0,
+        "composition_tolerance": 0.02,
+        "note": "held out from the fit (84.10 degC, x_ethanol = 0.1661)."
+      },
+      {
+        "kind": "vle_point",
+        "temperature_k": 352.95,
+        "pressure_pa": 101325.0,
+        "liquid_mole_fraction": {"ethanol": 0.5079, "water": 0.4921},
+        "vapour_mole_fraction": {"ethanol": 0.6564, "water": 0.3436},
+        "temperature_tolerance_k": 1.0,
+        "composition_tolerance": 0.02,
+        "note": "held out from the fit (79.80 degC, x_ethanol = 0.5079)."
+      },
+      {
+        "kind": "vle_point",
+        "temperature_k": 351.89,
+        "pressure_pa": 101325.0,
+        "liquid_mole_fraction": {"ethanol": 0.6763, "water": 0.3237},
+        "vapour_mole_fraction": {"ethanol": 0.7385, "water": 0.2615},
+        "temperature_tolerance_k": 1.0,
+        "composition_tolerance": 0.02,
+        "note": "held out from the fit (78.74 degC, x_ethanol = 0.6763)."
+      }
+    ]
+  }
+}
