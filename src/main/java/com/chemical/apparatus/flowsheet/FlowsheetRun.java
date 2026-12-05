@@ -40,6 +40,12 @@ public final class FlowsheetRun
     private static final int MAX_INNER_SUBSTEPS = 16;
     /** Target fill of the tightest device per numeric substep (safety margin). */
     private static final double INNER_CAPACITY_MARGIN = 0.8;
+    /**
+     * Player-visible diagnostic when the planned flow cannot be absorbed by a
+     * downstream container: the step is skipped instead of failing the plant or
+     * dropping the excess material (P3.9-9).
+     */
+    public static final String CODE_OUTLET_CAPACITY_FULL = "OUTLET_CAPACITY_FULL";
 
     private final Map<String, ArrayInventory> holdups = new LinkedHashMap<>();
     private String anchor = "";
@@ -66,6 +72,7 @@ public final class FlowsheetRun
     private long lastSolveNanos;
     private String parameterSignature = "";
     private Map<String, Double> designFlows = Map.of();
+    private boolean capacityBlocked;
     private boolean dormantSolved;
     private int invalidCompileTicks;
     private boolean recompileRequested;
@@ -321,6 +328,7 @@ public final class FlowsheetRun
                             + " numerical substeps for device holdup capacity", null));
         }
         double innerDt = FlowsheetScheduler.FIXED_STEP_SECONDS / innerSteps;
+        capacityBlocked = false;
         boolean converged = true;
         for (int inner = 0; inner < innerSteps && converged; inner++)
         {
@@ -354,6 +362,25 @@ public final class FlowsheetRun
             }
             catch (DeviceException exception)
             {
+                if ("CAPACITY_EXCEEDED".equals(exception.diagnosticCode()))
+                {
+                    // P3.9-9: a downstream container is full. This is a controlled
+                    // pause, not a plant failure: the failed sub-interval was never
+                    // committed, so no material is dropped, and the same run
+                    // resumes when the container is drained.
+                    converged = false;
+                    capacityBlocked = true;
+                    status = SolveStatus.CONVERGED;
+                    String deviceId = exception.deviceId();
+                    diagnostics.add(new Diagnostic(CODE_OUTLET_CAPACITY_FULL,
+                            "outlet capacity full" + (deviceId == null ? "" : " at '" + deviceId + "'")
+                                    + "; the network pauses and keeps its holdup (no material is dropped)",
+                            deviceId));
+                    report = new SolveReport(SolveStatus.CONVERGED, stepCount, 0.0, lastSolveNanos,
+                            deviceId == null ? List.of() : List.of(deviceId),
+                            List.copyOf(diagnostics));
+                    break;
+                }
                 converged = false;
                 status = SolveStatus.DEVICE_FAILED;
                 diagnostics.add(new Diagnostic(exception.diagnosticCode() == null
@@ -519,6 +546,12 @@ public final class FlowsheetRun
     public List<Diagnostic> diagnostics()
     {
         return stepDiagnostics;
+    }
+
+    /** True while the last fixed step was skipped because a container was full. */
+    public boolean capacityBlocked()
+    {
+        return capacityBlocked;
     }
 
     public int stepCount()

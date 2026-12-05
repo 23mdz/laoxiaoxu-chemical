@@ -691,6 +691,86 @@ public final class P35DevicesSelfTest
         extractorLongRun("equal pumps", 2, 2, 240);
         extractorLongRun("differential pumps", 2, 5, 240);
         extractorStarvedPhase();
+        extractorCapacityFullPhase();
+    }
+
+    /**
+     * P3.9-9: a full product container must pause the network with an explicit
+     * diagnostic and keep all material, not fail with CAPACITY_EXCEEDED and not
+     * drop the stream. Draining the container resumes the same run.
+     */
+    private static void extractorCapacityFullPhase()
+    {
+        ChemicalMod.LOGGER.info("--- extractor product-tank capacity pause ---");
+        ContinuousProcessBlockEntity feed = processAt(extractFeedTank());
+        ContinuousProcessBlockEntity solvent = processAt(extractSolventTank());
+        ContinuousProcessBlockEntity extract = processAt(extractTank());
+        PumpBlockEntity feedPump = pumpAt(extractFeedPump());
+        PumpBlockEntity solventPump = pumpAt(extractSolventPump());
+        if (feed == null || solvent == null || extract == null
+                || feedPump == null || solventPump == null)
+        {
+            check("extractor capacity-pause setup", false);
+            return;
+        }
+        charge(feed, 25.0, "water", EXTRACT_FEED_WATER_G, "acetic_acid", EXTRACT_FEED_ACID_G);
+        charge(solvent, 25.0, "ethyl_acetate", EXTRACT_SOLVENT_G);
+        extract.getContainer().clear();
+        feedPump.getTank().clear();
+        solventPump.getTank().clear();
+        feedPump.setSpeedRpm(2);
+        solventPump.setSpeedRpm(2);
+        FlowsheetScheduler.setCommitMode(level, extractor(), true);
+        NetworkScheduler.invalidate(level, extractor());
+        tickNetwork(2);
+        tickNetwork(TICKS_PER_STEP * 2);
+        // fill the extract tank to its capacity: the next fixed step cannot be
+        // absorbed by the product tank any more
+        double leftover = extract.getContainer().insert("ethyl_acetate", 20_000.0);
+        double startWorld = extractorRigMass();
+        int startSteps = runAt(extractor()).stepCount();
+        tickNetwork(TICKS_PER_STEP * 6);
+        FlowsheetRun blocked = runAt(extractor());
+        double endWorld = extractorRigMass();
+        if (blocked == null)
+        {
+            check("extractor capacity-pause run exists", false);
+            return;
+        }
+        check("full extract tank keeps the network CONVERGED (" + blocked.status() + ")",
+                blocked.status() == SolveStatus.CONVERGED);
+        check("full extract tank reports a controlled pause (capacityBlocked="
+                        + blocked.capacityBlocked() + ")",
+                blocked.capacityBlocked());
+        check("full extract tank publishes OUTLET_CAPACITY_FULL",
+                hasCode(blocked.diagnostics(), FlowsheetRun.CODE_OUTLET_CAPACITY_FULL));
+        check("full extract tank does not lose world mass (drift "
+                        + fmt(endWorld - startWorld, 3) + " g)",
+                Math.abs(endWorld - startWorld) < 1.0e-6);
+        check("full extract tank does not advance simulation steps ("
+                        + startSteps + " -> " + blocked.stepCount() + ")",
+                blocked.stepCount() == startSteps);
+        check("full extract tank keeps its filled holdup (" + fmt(leftover, 1) + " g rejected)",
+                leftover > 0.0);
+        int blockedSteps = blocked.stepCount();
+
+        // drain the product tank: the same run must resume automatically
+        extract.getContainer().clear();
+        tickNetwork(TICKS_PER_STEP * 6);
+        FlowsheetRun resumed = runAt(extractor());
+        if (resumed == null)
+        {
+            check("extractor capacity-pause resume setup", false);
+            return;
+        }
+        check("drained extract tank resumes the network (" + resumed.status() + ")",
+                resumed.status() == SolveStatus.CONVERGED && !resumed.capacityBlocked());
+        check("drained extract tank advances simulation steps ("
+                        + blockedSteps + " -> " + resumed.stepCount() + ")",
+                resumed.stepCount() > blockedSteps);
+        check("drained extract tank accepts product again ("
+                        + fmt(extract.getContainer().getTotalMass(), 1) + " g)",
+                extract.getContainer().getTotalMass() > 1.0);
     }
 
     /**

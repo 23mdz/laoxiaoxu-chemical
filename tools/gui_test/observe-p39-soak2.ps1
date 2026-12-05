@@ -14,13 +14,14 @@ $jdk = "F:\mod\tools\jdk17\bin"
 $started = Get-Date
 $deadline = $started.AddSeconds($DurationSeconds)
 $samples = New-Object System.Collections.ArrayList
-$lastPackets = $null
+$script:lastPackets = $null
 function OneSample {
     $ctx = Connect-Rcon -Password $RconPassword -Port $RconPort -TimeoutMs 10000
     try {
         $dev = Send-RconCommand $ctx "chemical flowsheet devices"
         $forge = Send-RconCommand $ctx "forge tps"
         $game = Send-RconCommand $ctx "time query gametime"
+        $extract = Send-RconCommand $ctx "data get block 29 201 4 container"
         $now = Get-Date
         $pid0 = (Get-NetTCPConnection -LocalPort $GamePort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
         $proc = if ($pid0) { Get-Process -Id $pid0 -ErrorAction SilentlyContinue } else { $null }
@@ -29,8 +30,8 @@ function OneSample {
         $vals = if ($lines.Count) { @(($lines[-1] -split '\s+') | Where-Object { $_ }) } else { @() }
         $nic = (Get-NetAdapterStatistics -ErrorAction SilentlyContinue | Measure-Object -Property ReceivedUnicastPackets, SentUnicastPackets -Sum)
         $packets = 0; foreach ($x in $nic) { $packets += [double]$x.Sum }
-        $delta = if ($null -ne $lastPackets) { [long]$packets - [long]$lastPackets } else { $null }
-        $lastPackets = $packets
+        $delta = if ($null -ne $script:lastPackets) { [long]$packets - [long]$script:lastPackets } else { $null }
+        $script:lastPackets = $packets
         $ticks = [regex]::Match($game, 'The time is (\d+)').Groups[1].Value
         $tps = if ($script:lastTicks -and $ticks) { [math]::Round(([double]$ticks - [double]$script:lastTicks) / (($now - $script:lastTime).TotalSeconds), 3) } else { $null }
         $script:lastTicks = $ticks; $script:lastTime = $now
@@ -43,7 +44,8 @@ function OneSample {
             converged = ([regex]::Matches($dev, 'status=CONVERGED')).Count
             networks = [regex]::Match($dev, 'flowsheet networks: (\d+)').Groups[1].Value
             nan = ($dev -match 'NaN')
-            heap_used_kb = if ($vals.Count -ge 8) { [int]$vals[7] } else { $null }
+            heap_used_kb = if ($vals.Count -ge 8) { [int]$vals[2] + [int]$vals[3] + [int]$vals[5] + [int]$vals[7] } else { $null }
+            extract_mass_g = if ($extract -match 'mass:\s*([0-9eE+\-.]+)d') { [math]::Round([double]::Parse($Matches[1], [System.Globalization.CultureInfo]::InvariantCulture), 4) } else { $null }
             ygc = if ($vals.Count -ge 13) { [int]$vals[12] } else { $null }
             ygct = if ($vals.Count -ge 14) { [double]$vals[13] } else { $null }
             fgc = if ($vals.Count -ge 15) { [int]$vals[14] } else { $null }

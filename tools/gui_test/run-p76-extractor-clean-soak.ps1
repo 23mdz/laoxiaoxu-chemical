@@ -107,6 +107,12 @@ try
         Start-Sleep -Seconds $IntervalSeconds
         $watchElapsed = [math]::Round(((Get-Date) - $watchStart).TotalSeconds, 1)
         $elapsed = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+        # P3.9-9: keep the product tank below its 4 L capacity for the 2 h run.
+        # This is an explicit product sink, recorded as a drain (not a mass-loss bug).
+        if (([math]::Floor($watchElapsed / 120.0)) -gt ([math]::Floor(($watchElapsed - $IntervalSeconds) / 120.0)))
+        {
+            Rc 'data merge block 29 201 4 {container:{contents:[],ground:{},sealed:0b}}' 30000 | Out-Null
+        }
         $devices = Rc "chemical flowsheet devices" 40000
         $converged = @([regex]::Matches($devices, 'status=CONVERGED')).Count
         $extractReply = Rc "data get block 29 201 4 container"
