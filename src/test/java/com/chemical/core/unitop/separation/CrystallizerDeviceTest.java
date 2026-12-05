@@ -383,6 +383,124 @@ class CrystallizerDeviceTest
                 () -> rig.evaluate(cooling(KNO3), 1.0));
     }
 
+    @Test
+    void materialBalanceClosesForAnyStepSize() throws Exception
+    {
+        double expected = expectedCrystallised(KNO3, TEMPERATURE_60C_K, TEMPERATURE_20C_K, FEED_FLOW);
+        for (double dtSeconds : new double[] {0.1, 0.5, 1.0, 2.0})
+        {
+            Rig rig = rig(saturatedFeed(KNO3, TEMPERATURE_60C_K, FEED_FLOW));
+            rig.param(CrystallizerDevice.PARAMETER_TEMPERATURE, TEMPERATURE_20C_K);
+            CrystallizerDevice device = cooling(KNO3);
+            // Regression: a non-unit step size must not trip
+            // SEP_CRYSTALLIZER_MATERIAL_BALANCE_FAILED.
+            rig.evaluate(device, dtSeconds);
+
+            double solidFlow = rig.out("solid").molarFlow(KNO3);
+            double motherFlow = rig.out("mother_liquor").totalMolarFlow();
+            assertEquals(expected, solidFlow, 1.0e-12, "crystal rate at dt = " + dtSeconds + " s");
+            assertEquals(FEED_FLOW - expected, motherFlow, 1.0e-12,
+                    "mother-liquor rate at dt = " + dtSeconds + " s");
+            assertEquals(FEED_FLOW, solidFlow + motherFlow, 1.0e-12,
+                    "the per-second material balance closes at dt = " + dtSeconds + " s");
+            assertEquals(FEED_FLOW * dtSeconds, (solidFlow + motherFlow) * dtSeconds, 1.0e-12,
+                    "the per-step material balance closes at dt = " + dtSeconds + " s");
+            assertEquals(expected, device.lastSolidFlow(), 1.0e-12,
+                    "the reported solid rate is step-size independent");
+        }
+    }
+
+    @Test
+    void stepSizeDoesNotChangeThePhysicalResult() throws Exception
+    {
+        Rig atHalfSecond = rig(saturatedFeed(KNO3, TEMPERATURE_60C_K, FEED_FLOW));
+        atHalfSecond.param(CrystallizerDevice.PARAMETER_TEMPERATURE, TEMPERATURE_20C_K);
+        CrystallizerDevice halfDevice = cooling(KNO3);
+        atHalfSecond.evaluate(halfDevice, 0.5);
+
+        Rig atOneSecond = rig(saturatedFeed(KNO3, TEMPERATURE_60C_K, FEED_FLOW));
+        atOneSecond.param(CrystallizerDevice.PARAMETER_TEMPERATURE, TEMPERATURE_20C_K);
+        CrystallizerDevice oneDevice = cooling(KNO3);
+        atOneSecond.evaluate(oneDevice, 1.0);
+
+        assertRelative(oneDevice.lastSolidFlow(), halfDevice.lastSolidFlow(), 1.0e-12,
+                "solid rate is the same at dt = 0.5 s and dt = 1.0 s");
+        assertRelative(oneDevice.lastMotherLiquorFlow(), halfDevice.lastMotherLiquorFlow(), 1.0e-12,
+                "mother-liquor rate is the same at dt = 0.5 s and dt = 1.0 s");
+        assertEquals(oneDevice.lastTemperatureK(), halfDevice.lastTemperatureK(), 1.0e-12);
+        assertEquals(moleFractionOf(atOneSecond.out("mother_liquor"), KNO3),
+                moleFractionOf(atHalfSecond.out("mother_liquor"), KNO3), 1.0e-12,
+                "mother-liquor composition is step-size independent");
+
+        double expected = expectedCrystallised(KNO3, TEMPERATURE_60C_K, TEMPERATURE_20C_K, FEED_FLOW);
+        assertEquals(expected, halfDevice.lastSolidFlow(), 1.0e-12,
+                "the balance-driven yield is unchanged by dt");
+        double feedSalt = entry(KNO3).saturatedMoleFraction(TEMPERATURE_60C_K).orElseThrow() * FEED_FLOW;
+        assertFlowsEqual(flows(KNO3, feedSalt - expected, WATER, FEED_FLOW - feedSalt),
+                atHalfSecond.out("mother_liquor"), 1.0e-12,
+                "the mother-liquor rate is identical at half a step size");
+    }
+
+    @Test
+    void evaporativeBalanceClosesForNonUnitStepSizes() throws Exception
+    {
+        double evaporatedFlow = 1.0;
+        double feedSalt = entry(KNO3).saturatedMoleFraction(TEMPERATURE_60C_K).orElseThrow() * FEED_FLOW;
+        double remainingMoles = FEED_FLOW - evaporatedFlow;
+        double saturated = entry(KNO3).saturatedMoleFraction(TEMPERATURE_60C_K).orElseThrow();
+        double expected = remainingMoles * (feedSalt / remainingMoles - saturated) / (1.0 - saturated);
+
+        for (double dtSeconds : new double[] {0.5, 2.0})
+        {
+            CrystallizerDevice device = new CrystallizerDevice("crystalliser",
+                    new SolubilityCrystallizationModel(solubilityModel(), KNO3), WATER, null);
+            Rig rig = rig(saturatedFeed(KNO3, TEMPERATURE_60C_K, FEED_FLOW));
+            rig.param(CrystallizerDevice.PARAMETER_TEMPERATURE, TEMPERATURE_60C_K);
+            rig.param(CrystallizerDevice.PARAMETER_EVAPORATIVE, 1.0);
+            rig.param(CrystallizerDevice.PARAMETER_EVAPORATED_SOLVENT, evaporatedFlow);
+            rig.evaluate(device, dtSeconds);
+
+            assertEquals(expected, device.lastSolidFlow(), 1.0e-12,
+                    "evaporative crystal rate at dt = " + dtSeconds + " s");
+            assertEquals(evaporatedFlow, rig.out("vapour").molarFlow(WATER), 1.0e-12,
+                    "vapour rate at dt = " + dtSeconds + " s");
+            assertEquals(FEED_FLOW, rig.out("solid").totalMolarFlow()
+                    + rig.out("mother_liquor").totalMolarFlow() + rig.out("vapour").totalMolarFlow(), 1.0e-12,
+                    "material balance with vapour at dt = " + dtSeconds + " s");
+        }
+    }
+
+    @Test
+    void energyAccountIsStepSizeInvariant() throws Exception
+    {
+        SeparationTestFixtures.StubEnthalpy enthalpy = new SeparationTestFixtures.StubEnthalpy();
+        enthalpy.liquid(WATER, 0.0, 75.3);
+        enthalpy.liquid(KNO3, 0.0, 100.0);
+        enthalpy.solid(KNO3, -20_000.0, 90.0);
+
+        Rig atHalfSecond = rig(saturatedFeed(KNO3, TEMPERATURE_60C_K, FEED_FLOW));
+        atHalfSecond.param(CrystallizerDevice.PARAMETER_TEMPERATURE, TEMPERATURE_20C_K);
+        CrystallizerDevice halfDevice = new CrystallizerDevice("crystalliser",
+                new SolubilityCrystallizationModel(solubilityModel(), KNO3), null, enthalpy);
+        atHalfSecond.evaluate(halfDevice, 0.5);
+
+        Rig atOneSecond = rig(saturatedFeed(KNO3, TEMPERATURE_60C_K, FEED_FLOW));
+        atOneSecond.param(CrystallizerDevice.PARAMETER_TEMPERATURE, TEMPERATURE_20C_K);
+        CrystallizerDevice oneDevice = new CrystallizerDevice("crystalliser",
+                new SolubilityCrystallizationModel(solubilityModel(), KNO3), null, enthalpy);
+        atOneSecond.evaluate(oneDevice, 1.0);
+
+        assertRelative(oneDevice.lastDutyW(), halfDevice.lastDutyW(), 1.0e-12,
+                "the duty is a rate and must not depend on the solve step");
+        assertTrue(halfDevice.lastDutyW() < 0.0, "cooling duty is negative");
+    }
+
+    private static double moleFractionOf(ArrayMaterialStream stream, SpeciesId species)
+    {
+        double total = stream.totalMolarFlow();
+        return total > 0.0 ? stream.molarFlow(species) / total : 0.0;
+    }
+
     /** Convenience: JUnit's assertDoesNotThrow needs a throwing lambda and the checked exception type. */
     private static void assertDoesNotThrow(ThrowingRunnable body)
     {

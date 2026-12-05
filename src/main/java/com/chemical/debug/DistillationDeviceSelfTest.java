@@ -24,6 +24,7 @@ import com.chemical.core.stream.impl.ArrayMaterialStream;
 import com.chemical.core.stream.impl.SimpleStreamTable;
 import com.chemical.core.unitop.distillation.DistillationColumnDevice;
 import com.chemical.core.unitop.distillation.DistillationResult;
+import com.chemical.core.unitop.distillation.DistillationSolver;
 import com.chemical.core.unitop.distillation.StandardDistillationCase;
 import com.chemical.menu.ProcessMenu;
 import net.minecraft.core.BlockPos;
@@ -702,9 +703,67 @@ public final class DistillationDeviceSelfTest
                         + unit.metrics().get("qr_kw") + " vs "
                         + fmt(result.reboilerDutyW() / 1000.0, 4) + " kW)",
                 Math.abs(metric(unit, "qr_kw") - result.reboilerDutyW() / 1000.0) < 1.0e-3);
-        check(name + " iterations match the core device ("
-                        + unit.metrics().get("iterations") + " vs " + result.iterations() + ")",
-                Math.abs(metric(unit, "iterations") - result.iterations()) < 1.0e-9);
+        // convergence state and residual agreement: the in-world column keeps a
+        // warm-started solver, so its iteration count may be far below a cold
+        // core solve. That is a performance property, not a result difference;
+        // the converged products/residuals below must still agree.
+        boolean worldConverged = run.status() == SolveStatus.CONVERGED
+                && "separating".equals(unit.status())
+                && Double.isFinite(metric(unit, "xD"))
+                && Double.isFinite(metric(unit, "xB"));
+        check(name + " converges like the core device (world " + run.status() + ", core "
+                        + (result.converged() ? "CONVERGED" : "FAILED") + ")",
+                worldConverged && result.converged());
+        int worldIterations = (int) Math.round(metric(unit, "iterations"));
+        int coreIterations = result.iterations();
+        ChemicalMod.LOGGER.info("[DIST-core] {}: iterations world={} core={} "
+                        + "(warm start is allowed to differ; results compared instead)",
+                name, worldIterations, coreIterations);
+        check(name + " reports a bounded iteration count (world " + worldIterations + ", core "
+                        + coreIterations + ", cap " + DistillationSolver.MAX_OUTER_ITERATIONS + ")",
+                worldIterations >= 1 && worldIterations <= DistillationSolver.MAX_OUTER_ITERATIONS
+                        && coreIterations >= 1 && coreIterations <= DistillationSolver.MAX_OUTER_ITERATIONS);
+        check(name + " material residual matches the core device ("
+                        + unit.metrics().get("material_residual") + " vs "
+                        + fmt(result.materialResidual(), 3) + ")",
+                Double.isFinite(metric(unit, "material_residual"))
+                        && Math.abs(metric(unit, "material_residual")
+                        - result.materialResidual()) < 2.0e-3);
+        check(name + " temperature residual matches the core device ("
+                        + unit.metrics().get("temperature_residual") + " vs "
+                        + fmt(result.temperatureResidual(), 3) + ")",
+                Double.isFinite(metric(unit, "temperature_residual"))
+                        && Math.abs(metric(unit, "temperature_residual")
+                        - result.temperatureResidual()) < 2.0e-3);
+        check(name + " composition residual matches the core device ("
+                        + unit.metrics().get("composition_residual") + " vs "
+                        + fmt(result.compositionResidual(), 3) + ")",
+                Double.isFinite(metric(unit, "composition_residual"))
+                        && Math.abs(metric(unit, "composition_residual")
+                        - result.compositionResidual()) < 2.0e-3);
+        if (result.energyAvailable())
+        {
+            check(name + " energy residual matches the core device ("
+                            + unit.metrics().get("relative_energy_residual") + " vs "
+                            + fmt(result.relativeEnergyResidual(), 3) + ")",
+                    Double.isFinite(metric(unit, "relative_energy_residual"))
+                            && Math.abs(metric(unit, "relative_energy_residual")
+                            - result.relativeEnergyResidual()) < 5.0e-3);
+        }
+        else
+        {
+            check(name + " reports the same missing energy data as the core device",
+                    "0".equals(unit.metrics().get("energy_available")));
+        }
+        check(name + " core material residual is within 1e-6 mol/s ("
+                        + fmt(result.materialResidual(), 6) + ")",
+                result.materialResidual() <= 1.0e-6);
+        if (result.energyAvailable())
+        {
+            check(name + " core energy residual is within 5% ("
+                            + fmt(result.relativeEnergyResidual(), 4) + ")",
+                    result.relativeEnergyResidual() <= 0.05);
+        }
         if (!result.stages().isEmpty())
         {
             DistillationResult.Stage firstStage = result.stages().get(0);
