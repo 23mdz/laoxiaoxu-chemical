@@ -73,6 +73,7 @@ $properties = @(
     "initial-disabled-packs=",
     "initial-enabled-packs=vanilla,file/p3_gui_test",
     "level-name=$LevelName",
+    "pause-when-empty-seconds=0",
     "level-seed=chemicalp3",
     "level-type=minecraft\:normal",
     "max-chained-neighbor-updates=1000000",

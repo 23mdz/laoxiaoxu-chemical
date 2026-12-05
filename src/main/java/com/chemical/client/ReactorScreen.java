@@ -366,7 +366,9 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             for (int i = 0; i < rows; i++)
             {
                 String rate = formatChannelRate(vessel.getSimChannelRates().get(i));
-                graphics.drawString(font, fitted(Component.literal(channelName(vessel, i)),
+                String label = showChannelAdvanced
+                        ? channelName(vessel, i) : channelShortName(vessel, i);
+                graphics.drawString(font, fitted(Component.literal(label),
                                 "  " + rate + " mol/tick  "
                                         + String.format("%.2f", vessel.getSimChannelProductGrams().get(i)) + " g", 12),
                         leftPos + 12, y, 0xB0B0B8, false);
@@ -408,7 +410,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         }
 
         // contents (the channel table takes precedence, so fewer rows fit)
-        int contentRows = vessel.hasSimChannelMetrics() ? 4 : 8;
+        int contentRows = vessel.hasSimChannelMetrics() ? 3 : 8;
         graphics.drawString(font, Component.translatable("chemical.reactor.contents"), leftPos + 10, y, 0xE8E8F8, false);
         y += 12;
         int shown = 0;
@@ -519,6 +521,19 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         String reaction = reactionId == null || reactionId.isEmpty()
                 ? "" : reactionName(reactionId).getString();
         return reaction.isEmpty() ? name : reaction + " · " + name;
+    }
+
+    /**
+     * Short channel label for the basic tier: the channel id after '#'
+     * (e.g. ortho/para) keeps two competing channels distinguishable in the
+     * 176 px panel; the advanced tier shows the authored name.
+     */
+    private static String channelShortName(VesselBlockEntity vessel, int index)
+    {
+        String id = vessel.getSimChannelIds().get(index);
+        if (id == null || id.isEmpty()) return "?";
+        int hash = id.lastIndexOf('#');
+        return hash >= 0 && hash + 1 < id.length() ? id.substring(hash + 1) : id;
     }
 
     /** Compact channel rate: scientific for trace rates, fixed otherwise. */

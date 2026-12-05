@@ -45,8 +45,8 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu>
     {
         super(menu, inventory, title);
         imageWidth = 340;
-        imageHeight = 222;
-        inventoryLabelY = 230;
+        imageHeight = 240;
+        inventoryLabelY = 248;
     }
 
     @Override
@@ -214,7 +214,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu>
     private void drawStatus(GuiGraphics graphics, ControllerBlockEntity be)
     {
         int x = leftPos + 8;
-        int y = topPos + 152;
+        int y = topPos + 188;
         if (be == null)
         {
             graphics.drawString(font, Component.translatable("chemical.controller.no_data"), x, y,
@@ -222,7 +222,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu>
             return;
         }
         String pv = Double.isFinite(be.pvValue())
-                ? String.format(Locale.ROOT, "%.2f", be.pvValue()) : "?";
+                ? String.format(Locale.ROOT, "%.2f", be.pvValue()) : "—";
         graphics.drawString(font, Component.translatable("chemical.controller.pv").getString()
                 + ": " + pv, x, y, COLOUR_PV, false);
         graphics.drawString(font, Component.translatable("chemical.controller.sp").getString()
@@ -242,7 +242,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu>
 
         // analogue output bar, 0..15
         int barX = x;
-        int barY = topPos + 190;
+        int barY = topPos + 226;
         graphics.fill(barX, barY, barX + 148, barY + 5, 0xFF1A1A20);
         int fill = (int) Math.round(148.0 * be.analogSignal() / 15.0);
         if (fill > 0) graphics.fill(barX, barY, barX + fill, barY + 5,

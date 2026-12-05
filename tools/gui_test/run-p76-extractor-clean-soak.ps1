@@ -78,7 +78,10 @@ try
     $feedCharge = 'data merge block 26 201 4 {container:{capacity:10000,temperature:25.0,pressureBoostKpa:0.0,sealed:0b,' +
         'contents:[{id:"water",mass:9000.0,purity:1.0,dissolved:0b,ground:0b},' +
         '{id:"acetic_acid",mass:1000.0,purity:1.0,dissolved:0b,ground:0b}]}}'
+    $solventCharge = 'data merge block 28 202 3 {container:{capacity:4000,temperature:25.0,pressureBoostKpa:0.0,sealed:0b,' +
+        'contents:[{id:"ethyl_acetate",mass:4000.0,purity:1.0,dissolved:0b,ground:0b}]}}'
     Rc $feedCharge | Out-Null
+    Rc $solventCharge | Out-Null
     Rc 'data merge block 27 201 4 {speed_rpm:2}' | Out-Null
     Rc 'data merge block 28 202 4 {speed_rpm:2}' | Out-Null
     Rc 'data merge block 28 201 4 {solute:"acetic_acid"}' | Out-Null
@@ -112,6 +115,14 @@ try
         if (([math]::Floor($watchElapsed / 120.0)) -gt ([math]::Floor(($watchElapsed - $IntervalSeconds) / 120.0)))
         {
             Rc 'data merge block 29 201 4 {container:{contents:[],ground:{},sealed:0b}}' 30000 | Out-Null
+        }
+        # P3.9: the 2 h rig also replenishes feed/solvent (a real plant feed
+        # make-up stream); otherwise the 4 L solvent tank is exhausted after
+        # ~18 min at 2 RPM and the extractor correctly reports SEP_EXTRACTOR_NO_SOLVENT.
+        if (([math]::Floor($watchElapsed / 600.0)) -gt ([math]::Floor(($watchElapsed - $IntervalSeconds) / 600.0)))
+        {
+            Rc $feedCharge 30000 | Out-Null
+            Rc $solventCharge 30000 | Out-Null
         }
         $devices = Rc "chemical flowsheet devices" 40000
         $converged = @([regex]::Matches($devices, 'status=CONVERGED')).Count
