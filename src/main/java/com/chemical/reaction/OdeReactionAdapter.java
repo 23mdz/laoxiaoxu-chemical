@@ -50,6 +50,16 @@ public final class OdeReactionAdapter
     private static final double HEAT_LOSS_W_PER_K = 1.5;
     private static final double EXCHANGER_UA_W_PER_K = 200.0;
 
+    /**
+     * Separator between a reaction id and a channel id in a compiled spec id
+     * ({@code reactionId#channelId}). Reserved for channel specs; a legacy
+     * reaction id containing {@code #} would collide with a channel spec of the
+     * same name, so data ids should not use it.
+     */
+    public static final String CHANNEL_SEPARATOR = "#";
+    /** Suffix of the reverse elementary step of a channel spec (legacy reactions keep {@code _reverse}). */
+    public static final String CHANNEL_REVERSE_SUFFIX = "~reverse";
+
     private OdeReactionAdapter()
     {
     }
@@ -75,7 +85,7 @@ public final class OdeReactionAdapter
     private static volatile int dataVersion;
 
     /** Per-step result for diagnostics / panel. */
-    public record OdeResult(double conversion, double dtPerTickK, String primaryId,
+    public record OdeResult(double conversion, double dtPerTickK, String primaryId, String primaryChannelId,
                             Map<String, Double> ratesMolPerTick, int rejectedSteps, int minStepHits)
     {
     }
@@ -83,9 +93,272 @@ public final class OdeReactionAdapter
     public static boolean supports(Reaction reaction)
     {
         // P2: every op == "none" reaction carries ODE kinetics; the engine only
-        // integrates chemistry through this adapter (no legacy fallback)
-        return reaction.kinetics() != null
-                && reaction.kinetics().solver() == Reaction.Solver.ODE;
+        // integrates chemistry through this adapter (no legacy fallback).
+        // P3.6-2: a channel reaction carries its kinetics on the channels instead.
+        if (reaction == null) return false;
+        if (reaction.kinetics() != null && reaction.kinetics().solver() == Reaction.Solver.ODE)
+            return true;
+        for (Reaction.Channel channel : reaction.channels())
+            if (channel.kinetics() != null && channel.kinetics().solver() == Reaction.Solver.ODE)
+                return true;
+        return false;
+    }
+
+    /** Compiled spec id of one channel: {@code reactionId#channelId}. */
+    public static String channelSpecId(Reaction reaction, Reaction.Channel channel)
+    {
+        return reaction.id() + CHANNEL_SEPARATOR + channel.id();
+    }
+
+    /**
+     * Channels of {@code reaction} that qualify in {@code container} right now,
+     * in declaration order. A reaction without channels returns an empty list
+     * (its legacy single channel is handled by the caller).
+     *
+     * <p>Every declared condition must hold: solvent ids present, aqueous pH
+     * window, functional groups on the present channel inputs, channel
+     * temperature window, catalyst activity/poisoning/regeneration and the
+     * dominant phase. Reactant presence (or, for a reversible channel, the
+     * whole product side) and the declared assay gates are checked too.</p>
+     */
+    public static List<Reaction.Channel> eligibleChannels(Reaction reaction, IChemicalContainer container)
+    {
+        return eligibleChannels(reaction, container, container == null ? 0.0 : container.getTemperature());
+    }
+
+    /** Eligible channels evaluated at an explicit temperature (CSTR substep). */
+    public static List<Reaction.Channel> eligibleChannels(Reaction reaction, IChemicalContainer container,
+                                                          double temperatureC)
+    {
+        if (reaction == null || container == null || reaction.channels().isEmpty()) return List.of();
+        List<Reaction.Channel> eligible = new ArrayList<>();
+        for (Reaction.Channel channel : reaction.channels())
+            if (channelEligible(channel, container, temperatureC)) eligible.add(channel);
+        return eligible;
+    }
+
+    /**
+     * First eligible channel of {@code reaction} in declaration order, or empty
+     * for a legacy single-channel reaction / when no channel qualifies. This is
+     * the channel whose conversion drives the batch progress bar.
+     */
+    public static java.util.Optional<Reaction.Channel> primaryChannel(Reaction reaction,
+                                                                      IChemicalContainer container)
+    {
+        List<Reaction.Channel> channels = eligibleChannels(reaction, container);
+        return channels.isEmpty()
+                ? java.util.Optional.empty()
+                : java.util.Optional.of(channels.get(0));
+    }
+
+    /** True when one channel qualifies in the given container/temperature. */
+    public static boolean channelEligible(Reaction.Channel channel, IChemicalContainer container,
+                                          double temperatureC)
+    {
+        if (channel == null || container == null) return false;
+        if (channel.kinetics() == null || channel.kinetics().solver() != Reaction.Solver.ODE) return false;
+        if (!channelConditionsSatisfied(channel.conditions(), channel, container, temperatureC)) return false;
+        if (!channel.forwardInputsPresent(container.getContents())
+                && !channel.productSidePresent(container.getContents())) return false;
+        if (!channelAssayGatesSatisfied(channel, container)) return false;
+        for (Reaction.Catalyst catalyst : channel.catalysts())
+            if (!catalystPresent(container, catalyst)) return false;
+        return true;
+    }
+
+    /** Presence gate of a channel catalyst after deactivation (1 % of the declared charge). */
+    public static boolean catalystPresent(IChemicalContainer container, Reaction.Catalyst catalyst)
+    {
+        double threshold = Math.max(1e-9, catalyst.grams() * 0.01);
+        return container.getMass(catalyst.id()) > threshold;
+    }
+
+    /**
+     * Assay gates of a fresh channel charge, mirroring the legacy reaction
+     * gates: once any declared product is present the "assay follows
+     * composition" model owns purity, so the gates only gate the start.
+     */
+    private static boolean channelAssayGatesSatisfied(Reaction.Channel channel, IChemicalContainer container)
+    {
+        for (Reaction.Amount output : channel.outputs())
+            if (container.getMass(output.id()) > 1e-12) return true;
+        for (Reaction.Amount input : channel.inputs())
+        {
+            double purity = container.getPurity(input.id());
+            if (input.purity() > 0 && purity + 1e-6 < input.purity()) return false;
+            if (purity > input.maxPurity() + 1e-6) return false;
+        }
+        for (Reaction.Catalyst catalyst : channel.catalysts())
+            if (catalyst.purity() > 0 && container.getPurity(catalyst.id()) + 1e-6 < catalyst.purity())
+                return false;
+        return true;
+    }
+
+    /**
+     * Environment window of one channel. This is the engine/adapter-side
+     * screening of P3.6-2: a channel that does not match the current solvent,
+     * pH, functional groups, temperature, catalyst state or phase is simply not
+     * compiled, so it cannot consume or produce anything.
+     */
+    private static boolean channelConditionsSatisfied(Reaction.ChannelConditions conditions,
+                                                      Reaction.Channel channel,
+                                                      IChemicalContainer container,
+                                                      double temperatureC)
+    {
+        Reaction.ChannelConditions cond = conditions == null ? Reaction.ChannelConditions.ANY : conditions;
+        if (temperatureC < cond.minTemperature() || temperatureC > cond.maxTemperature()) return false;
+
+        if (!cond.solventIds().isEmpty())
+        {
+            boolean solventPresent = false;
+            for (String solvent : cond.solventIds())
+                if (container.getMass(solvent) > 1e-9)
+                {
+                    solventPresent = true;
+                    break;
+                }
+            if (!solventPresent) return false;
+        }
+
+        if (cond.restrictsPh())
+        {
+            var ph = com.chemical.chemistry.PhCalculator.estimate(container);
+            if (ph.isEmpty() || ph.getAsDouble() < cond.minPh() || ph.getAsDouble() > cond.maxPh())
+                return false;
+        }
+
+        if (cond.phase() != Reaction.ChannelConditions.Phase.ANY
+                && dominantPhase(container) != cond.phase()) return false;
+
+        if (!cond.functionalGroups().isEmpty())
+        {
+            Set<String> present = new LinkedHashSet<>();
+            for (Reaction.Amount input : channel.inputs())
+            {
+                if (container.getMass(input.id()) <= 1e-12) continue;
+                var extras = SubstanceManager.extras(input.id());
+                if (extras.isPresent()) present.addAll(extras.get().functionalGroups());
+            }
+            if (!present.containsAll(cond.functionalGroups())) return false;
+        }
+
+        boolean poisoned = false;
+        for (String poison : cond.poisonIds())
+            if (container.getMass(poison) > 1e-9)
+            {
+                poisoned = true;
+                break;
+            }
+        if (poisoned)
+        {
+            boolean regenerating = false;
+            for (String regeneration : cond.regenerationIds())
+                if (container.getMass(regeneration) > 1e-9)
+                {
+                    regenerating = true;
+                    break;
+                }
+            if (!regenerating) return false;
+        }
+
+        if (cond.minCatalystActivity() > 0.0)
+            for (Reaction.Catalyst catalyst : channel.catalysts())
+            {
+                double activity = catalyst.grams() > 0
+                        ? container.getMass(catalyst.id()) / catalyst.grams() : 1.0;
+                if (activity + 1e-9 < cond.minCatalystActivity()) return false;
+            }
+        return true;
+    }
+
+    /** Dominant aggregation phase of the container (largest total mass), or {@code null} when empty. */
+    public static Reaction.ChannelConditions.Phase dominantPhase(IChemicalContainer container)
+    {
+        if (container == null) return null;
+        double liquid = 0, gas = 0, solid = 0;
+        for (var entry : container.getContents().entrySet())
+        {
+            double mass = entry.getValue();
+            if (!(mass > 0)) continue;
+            switch (SubstanceManager.getOrFallback(entry.getKey()).state())
+            {
+                case LIQUID -> liquid += mass;
+                case GAS -> gas += mass;
+                case SOLID -> solid += mass;
+            }
+        }
+        if (liquid <= 0 && gas <= 0 && solid <= 0) return null;
+        if (liquid >= gas && liquid >= solid)
+        {
+            boolean aqueous = container.getMass("water") > 1e-6
+                    && liquid >= gas && liquid >= solid;
+            return aqueous && liquid > 1e-9
+                    ? Reaction.ChannelConditions.Phase.AQUEOUS
+                    : Reaction.ChannelConditions.Phase.LIQUID;
+        }
+        return gas >= solid
+                ? Reaction.ChannelConditions.Phase.GAS
+                : Reaction.ChannelConditions.Phase.SOLID;
+    }
+
+    /**
+     * One compiled kinetic step: a legacy reaction or one of its eligible
+     * channels. All numbers the kernel needs are captured, so the compile path
+     * does not branch on the source type.
+     */
+    private record Source(String specId, Reaction reaction, Reaction.Channel channel,
+                          List<Reaction.Amount> inputs, List<Reaction.Amount> outputs,
+                          List<Reaction.Catalyst> catalysts, Reaction.Kinetics kinetics,
+                          double enthalpyKj)
+    {
+        static Source legacy(Reaction reaction)
+        {
+            return new Source(reaction.id(), reaction, null, reaction.inputs(), reaction.outputs(),
+                    reaction.catalystSpecs(), reaction.kinetics(), reaction.enthalpyKj());
+        }
+
+        static Source channel(Reaction reaction, Reaction.Channel channel)
+        {
+            return new Source(channelSpecId(reaction, channel), reaction, channel,
+                    channel.inputs(), channel.outputs(), channel.catalysts(),
+                    channel.kinetics(), channel.enthalpyKj());
+        }
+
+        String reverseSpecId()
+        {
+            return channel == null ? specId + "_reverse" : specId + CHANNEL_REVERSE_SUFFIX;
+        }
+
+        boolean reversible()
+        {
+            return kinetics != null && kinetics.reversible() && !outputs.isEmpty();
+        }
+    }
+
+    /**
+     * Flattens the eligible ODE reactions into the kinetic steps compiled into
+     * the network: one legacy step per reaction without channels, one step per
+     * eligible channel otherwise. All steps of the same tick share one network,
+     * so the product distribution is decided by their competing rates.
+     */
+    private static List<Source> sources(IChemicalContainer container, List<Reaction> reactions,
+                                        double temperatureC)
+    {
+        List<Source> sources = new ArrayList<>();
+        if (reactions == null) return sources;
+        for (Reaction reaction : reactions)
+        {
+            if (reaction == null) continue;
+            if (reaction.channels().isEmpty())
+            {
+                if (reaction.kinetics() != null && reaction.kinetics().solver() == Reaction.Solver.ODE)
+                    sources.add(Source.legacy(reaction));
+                continue;
+            }
+            for (Reaction.Channel channel : eligibleChannels(reaction, container, temperatureC))
+                sources.add(Source.channel(reaction, channel));
+        }
+        return sources;
     }
 
     /** Invalidates every cached kernel (data reload). */
@@ -96,6 +369,12 @@ public final class OdeReactionAdapter
 
     /**
      * Advances all given ODE reactions by {@link #DT_SECONDS}.
+     *
+     * <p>Each reaction is compiled as one legacy step (no channels) or as one
+     * step per currently eligible channel; every step of the tick shares the
+     * same network. Channel gating and the compiled step set are re-evaluated
+     * on every call, so a temperature/solvent/pH change can activate or retire
+     * a channel between ticks.</p>
      *
      * @param container   reactor contents
      * @param reactions   eligible ODE reactions (already gated by flags/temperature/conditions)
@@ -113,16 +392,20 @@ public final class OdeReactionAdapter
                                  IChemicalContainer dosing, double doseMlPerTick,
                                  double[] limitingReference, KernelCache cache)
     {
-        if (reactions.isEmpty() || primary == null) return null;
+        if (container == null || reactions == null || reactions.isEmpty() || primary == null) return null;
+
+        List<Source> sources = sources(container, reactions, container.getTemperature());
+        if (sources.isEmpty()) return null;
+        Source primarySource = primarySource(sources, primary);
 
         Set<String> ids = new LinkedHashSet<>(container.getContents().keySet());
-        for (Reaction reaction : reactions)
+        for (Source source : sources)
         {
-            for (Reaction.Amount input : reaction.inputs()) ids.add(input.id());
-            for (Reaction.Amount output : reaction.outputs()) ids.add(output.id());
+            for (Reaction.Amount input : source.inputs()) ids.add(input.id());
+            for (Reaction.Amount output : source.outputs()) ids.add(output.id());
             // catalysts are rate-law species (and deactivate), so they need a slot
             // in the network even when they are not a stoichiometric participant
-            for (Reaction.Catalyst catalyst : reaction.catalystSpecs()) ids.add(catalyst.id());
+            for (Reaction.Catalyst catalyst : source.catalysts()) ids.add(catalyst.id());
         }
         ids.removeIf(id -> SubstanceManager.get(id).isEmpty());
         // a one-species network is legitimate: a pseudo reaction such as
@@ -130,8 +413,8 @@ public final class OdeReactionAdapter
         if (ids.isEmpty()) return null;
 
         KernelCache kernel = cache == null ? new KernelCache() : cache;
-        String key = kernelKey(ids, reactions);
-        if (!key.equals(kernel.key)) rebuild(kernel, key, ids, reactions);
+        String key = kernelKey(ids, sources);
+        if (!key.equals(kernel.key)) rebuild(kernel, key, ids, sources);
         if (kernel.solver == null) return null;
 
         SimState state = kernel.state;
@@ -163,10 +446,11 @@ public final class OdeReactionAdapter
         if (injecting)
             fillInjection(input, dosing, doseMlPerTick, container, kernel.index);
 
-        // limiting-reactant reference for the primary reaction
+        // limiting-reactant reference for the primary kinetic step (the primary
+        // reaction's first eligible channel, else the first compiled step)
         double limiting = Double.POSITIVE_INFINITY;
         int limitingIndex = -1;
-        for (Reaction.Amount amount : primary.inputs())
+        for (Reaction.Amount amount : primarySource.inputs())
         {
             Integer slot = kernel.index.get(amount.id());
             if (slot == null) continue;
@@ -203,9 +487,11 @@ public final class OdeReactionAdapter
         container.setTemperature(com.chemical.ChemConstants.clampTemperature(
                 state.temperatureK() - com.chemical.ChemConstants.KELVIN_OFFSET));
         // output assay: the ODE state does not carry purity, so apply the
-        // declared output purity as an upper bound when it is lower
-        for (Reaction reaction : reactions)
-            for (Reaction.Amount output : reaction.outputs())
+        // declared output purity as an upper bound when it is lower. Channel
+        // outputs use their channel's declaration (declared routes are not
+        // honoured by the continuous kernel, exactly like a legacy reaction).
+        for (Source source : sources)
+            for (Reaction.Amount output : source.outputs())
                 if (output.purity() > 0 && container.getPurity(output.id()) > output.purity())
                     container.setPurity(output.id(), output.purity());
 
@@ -216,15 +502,16 @@ public final class OdeReactionAdapter
         double volume = state.volumeL();
         for (int i = 0; i < kernel.specIds.size() && i < kernelRates.length; i++)
         {
-            // kernel rate is mol/(L s); multiply by V and 0.05 s/tick
-            rates.merge(kernel.specIds.get(i), kernelRates[i] * volume * 0.05, Double::sum);
+            // kernel rate is mol/(L s); multiply by V and the integration window
+            // (DT_SECONDS) to report the extent consumed/produced in this tick
+            rates.merge(kernel.specIds.get(i), kernelRates[i] * volume * DT_SECONDS, Double::sum);
         }
 
         double conversion = 0.0;
         if (limitingReference != null && limitingReference[0] > 0 && limitingIndex >= 0)
         {
             double coefficient = 0;
-            for (Reaction.Amount amount : primary.inputs())
+            for (Reaction.Amount amount : primarySource.inputs())
             {
                 if (kernel.index.get(amount.id()) == limitingIndex)
                 {
@@ -241,7 +528,17 @@ public final class OdeReactionAdapter
 
         Rk4Solver rk = (Rk4Solver) kernel.solver.solver();
         return new OdeResult(conversion, (afterT - beforeT) * (1.0 / DT_SECONDS) * 0.05,
-                primary.id(), rates, rk.rejectedSteps(), rk.minStepHits());
+                primarySource.reaction().id(),
+                primarySource.channel() == null ? "" : primarySource.channel().id(),
+                rates, rk.rejectedSteps(), rk.minStepHits());
+    }
+
+    /** Primary kinetic step: the primary reaction's first compiled step, else the first one. */
+    private static Source primarySource(List<Source> sources, Reaction primary)
+    {
+        for (Source source : sources)
+            if (source.reaction().id().equals(primary.id())) return source;
+        return sources.get(0);
     }
 
     /**
@@ -278,19 +575,22 @@ public final class OdeReactionAdapter
         if (container == null || reactions == null || reactions.isEmpty()) return Map.of();
         if (!Double.isFinite(temperatureK) || temperatureK <= 0.0) return Map.of();
 
+        List<Source> sources = sources(container, reactions, temperatureK - 273.15);
+        if (sources.isEmpty()) return Map.of();
+
         Set<String> ids = new LinkedHashSet<>(container.getContents().keySet());
-        for (Reaction reaction : reactions)
+        for (Source source : sources)
         {
-            for (Reaction.Amount input : reaction.inputs()) ids.add(input.id());
-            for (Reaction.Amount output : reaction.outputs()) ids.add(output.id());
-            for (Reaction.Catalyst catalyst : reaction.catalystSpecs()) ids.add(catalyst.id());
+            for (Reaction.Amount input : source.inputs()) ids.add(input.id());
+            for (Reaction.Amount output : source.outputs()) ids.add(output.id());
+            for (Reaction.Catalyst catalyst : source.catalysts()) ids.add(catalyst.id());
         }
         ids.removeIf(id -> SubstanceManager.get(id).isEmpty());
         if (ids.isEmpty()) return Map.of();
 
         KernelCache kernel = cache == null ? new KernelCache() : cache;
-        String key = kernelKey(ids, reactions);
-        if (!key.equals(kernel.key)) rebuild(kernel, key, ids, reactions);
+        String key = kernelKey(ids, sources);
+        if (!key.equals(kernel.key)) rebuild(kernel, key, ids, sources);
         if (kernel.solver == null || kernel.network == null) return Map.of();
 
         double volumeL = Math.max(0.001, container.getTotalVolume() / 1000.0);
@@ -327,24 +627,24 @@ public final class OdeReactionAdapter
         return rates;
     }
 
-    /** Identity of a compiled kernel: species set + reaction set + data version. */
-    private static String kernelKey(Set<String> ids, List<Reaction> reactions)
+    /** Identity of a compiled kernel: species set + compiled step set + data version. */
+    private static String kernelKey(Set<String> ids, List<Source> sources)
     {
         List<String> sortedIds = new ArrayList<>(ids);
         Collections.sort(sortedIds);
-        List<String> sortedReactions = new ArrayList<>(reactions.size());
-        for (Reaction reaction : reactions) sortedReactions.add(reaction.id());
-        Collections.sort(sortedReactions);
+        List<String> sortedSpecs = new ArrayList<>(sources.size());
+        for (Source source : sources) sortedSpecs.add(source.specId());
+        Collections.sort(sortedSpecs);
         StringBuilder key = new StringBuilder(64);
         key.append(dataVersion).append('|');
         for (String id : sortedIds) key.append(id).append(',');
         key.append('|');
-        for (String id : sortedReactions) key.append(id).append(',');
+        for (String id : sortedSpecs) key.append(id).append(',');
         return key.toString();
     }
 
     /** Recompiles species, stoichiometry, solver and scratch state for a new key. */
-    private static void rebuild(KernelCache kernel, String key, Set<String> ids, List<Reaction> reactions)
+    private static void rebuild(KernelCache kernel, String key, Set<String> ids, List<Source> sources)
     {
         kernel.key = key;
         kernel.solver = null;
@@ -366,21 +666,21 @@ public final class OdeReactionAdapter
         Set<String> gasIds = new LinkedHashSet<>();
         for (Species compiled : species)
             if (compiled.gas()) gasIds.add(compiled.id());
-        for (Reaction reaction : reactions)
+        for (Source source : sources)
         {
-            ReactionSpec forward = specOf(reaction, false, index.keySet(), gasIds);
+            ReactionSpec forward = specOf(source, false, index.keySet(), gasIds);
             if (forward != null)
             {
                 specs.add(forward);
-                specIds.add(reaction.id());
+                specIds.add(source.specId());
             }
-            if (reaction.kinetics().reversible() && !reaction.outputs().isEmpty())
+            if (source.reversible())
             {
-                ReactionSpec reverse = specOf(reaction, true, index.keySet(), gasIds);
+                ReactionSpec reverse = specOf(source, true, index.keySet(), gasIds);
                 if (reverse != null)
                 {
                     specs.add(reverse);
-                    specIds.add(reaction.id() + "_reverse");
+                    specIds.add(source.reverseSpecId());
                 }
             }
         }
@@ -402,8 +702,8 @@ public final class OdeReactionAdapter
     }
 
     /**
-     * Builds a ReactionSpec from the JSON reaction, optionally the reversed
-     * elementary step.
+     * Builds a ReactionSpec from one compiled step (legacy reaction or channel),
+     * optionally the reversed elementary step.
      *
      * @param known  species ids compiled into the network; catalyst entries that
      *               do not resolve to a substance are dropped so a bad data pack
@@ -411,16 +711,16 @@ public final class OdeReactionAdapter
      * @param gasIds species that use the gas-activity rate law (needed for the
      *               concentration-to-activity equilibrium conversion)
      */
-    private static ReactionSpec specOf(Reaction reaction, boolean reverse, Set<String> known,
+    private static ReactionSpec specOf(Source source, boolean reverse, Set<String> known,
                                        Set<String> gasIds)
     {
-        Reaction.Kinetics kinetics = reaction.kinetics();
+        Reaction.Kinetics kinetics = source.kinetics();
         Map<String, Double> reactants = new LinkedHashMap<>();
         Map<String, Double> products = new LinkedHashMap<>();
-        for (Reaction.Amount input : reaction.inputs())
+        for (Reaction.Amount input : source.inputs())
             reactants.merge(input.id(),
                     input.grams() / SubstanceManager.getOrFallback(input.id()).molarMass(), Double::sum);
-        for (Reaction.Amount output : reaction.outputs())
+        for (Reaction.Amount output : source.outputs())
             products.merge(output.id(),
                     output.grams() / SubstanceManager.getOrFallback(output.id()).molarMass(), Double::sum);
         // a pseudo reaction (evaporation / drying) has no products: it only
@@ -440,7 +740,7 @@ public final class OdeReactionAdapter
         double eaJ = kinetics.eaKj() * 1000.0;
         double pre = kinetics.k0() * Math.exp(eaJ
                 / (com.chemical.ChemConstants.GAS_CONSTANT * 298.15));
-        double enthalpy = reaction.enthalpyKj() * 1000.0;
+        double enthalpy = source.enthalpyKj() * 1000.0;
         Map<String, Double> orders = new LinkedHashMap<>();
         if (!kinetics.orders().isEmpty())
             for (var entry : kinetics.orders().entrySet()) orders.put(entry.getKey(), (double) entry.getValue());
@@ -451,7 +751,7 @@ public final class OdeReactionAdapter
         // plus its first-order deactivation (kJ/mol -> J/mol)
         Map<String, Double> catalystOrders = new LinkedHashMap<>();
         Map<String, double[]> deactivations = new LinkedHashMap<>();
-        for (Reaction.Catalyst catalyst : reaction.catalystSpecs())
+        for (Reaction.Catalyst catalyst : source.catalysts())
         {
             if (!known.contains(catalyst.id())) continue;
             if (catalyst.rateOrder() > 0)
@@ -505,7 +805,7 @@ public final class OdeReactionAdapter
             pre = 1e6;
         }
         if (pre <= 0) pre = 1e-30;
-        String id = reaction.id() + (reverse ? "_reverse" : "");
+        String id = reverse ? source.reverseSpecId() : source.specId();
         return new ReactionSpec(id, reactants, products, orders, pre, eaJ, enthalpy,
                 catalystOrders, deactivations);
     }

@@ -67,7 +67,7 @@ public final class ReactionRegistry
         PRIORITY.addAll(REACTIONS.values());
         PRIORITY.sort(Comparator
                 .comparingInt(Reaction::priority).reversed()
-                .thenComparing(Comparator.comparingInt((Reaction r) -> r.inputs().size() + r.catalysts().size()).reversed())
+                .thenComparing(Comparator.comparingInt((Reaction r) -> complexity(r)).reversed())
                 .thenComparing(Comparator.comparingDouble(Reaction::minTemperature).reversed())
                 .thenComparing(Comparator.comparingDouble(Reaction::maxTemperature))
                 .thenComparing(Reaction::id));
@@ -82,8 +82,12 @@ public final class ReactionRegistry
             Reaction reaction = PRIORITY.get(i);
             ORDER.put(reaction.id(), i);
             Set<String> consumed = new LinkedHashSet<>();
-            for (Reaction.Amount input : reaction.inputs()) consumed.add(input.id());
-            for (Reaction.Catalyst catalyst : reaction.catalystSpecs()) consumed.add(catalyst.id());
+            // P3.6-2: channel inputs/catalysts are candidate keys too, otherwise a
+            // reaction whose only stoichiometry lives in its channels would never
+            // be reached when a channel reactant is present
+            addConsumed(consumed, reaction.inputs(), reaction.catalystSpecs());
+            for (Reaction.Channel channel : reaction.channels())
+                addConsumed(consumed, channel.inputs(), channel.catalysts());
             if (consumed.isEmpty()) noInputs.add(reaction);
             // A reversible reaction can be driven from its product side, so its
             // outputs are candidate keys too (otherwise pouring only the ester +
@@ -91,11 +95,12 @@ public final class ReactionRegistry
             // the reverse elementary step could never start). NO_INPUTS above
             // stays based on true inputs only.
             Set<String> indexed = consumed;
-            if (reaction.kinetics() != null && reaction.kinetics().reversible()
-                    && !reaction.outputs().isEmpty())
+            if (hasReversibleSide(reaction))
             {
                 indexed = new LinkedHashSet<>(consumed);
-                for (Reaction.Amount output : reaction.outputs()) indexed.add(output.id());
+                addProduced(indexed, reaction.outputs());
+                for (Reaction.Channel channel : reaction.channels())
+                    if (channel.reversible()) addProduced(indexed, channel.outputs());
             }
             for (String id : indexed)
                 bySubstance.computeIfAbsent(id, key -> new ArrayList<>()).add(reaction);
@@ -104,6 +109,36 @@ public final class ReactionRegistry
         BY_SUBSTANCE.putAll(bySubstance);
         NO_INPUTS.clear();
         NO_INPUTS.addAll(noInputs);
+    }
+
+    /** Ordering hint: number of declared reactants (top level + channels). */
+    private static int complexity(Reaction reaction)
+    {
+        int size = reaction.inputs().size() + reaction.catalysts().size();
+        for (Reaction.Channel channel : reaction.channels())
+            size += channel.inputs().size() + channel.catalysts().size();
+        return size;
+    }
+
+    private static void addConsumed(Set<String> ids, List<Reaction.Amount> inputs,
+                                    List<Reaction.Catalyst> catalysts)
+    {
+        for (Reaction.Amount input : inputs) ids.add(input.id());
+        for (Reaction.Catalyst catalyst : catalysts) ids.add(catalyst.id());
+    }
+
+    private static void addProduced(Set<String> ids, List<Reaction.Amount> outputs)
+    {
+        for (Reaction.Amount output : outputs) ids.add(output.id());
+    }
+
+    private static boolean hasReversibleSide(Reaction reaction)
+    {
+        if (reaction.kinetics() != null && reaction.kinetics().reversible()
+                && !reaction.outputs().isEmpty()) return true;
+        for (Reaction.Channel channel : reaction.channels())
+            if (channel.reversible() && !channel.outputs().isEmpty()) return true;
+        return false;
     }
 
     /**
@@ -147,6 +182,9 @@ public final class ReactionRegistry
     {
         for (Reaction.Amount output : reaction.outputs())
             if (output.id().equals(id)) return true;
+        for (Reaction.Channel channel : reaction.channels())
+            for (Reaction.Amount output : channel.outputs())
+                if (output.id().equals(id)) return true;
         return false;
     }
 
@@ -156,6 +194,13 @@ public final class ReactionRegistry
             if (input.id().equals(id)) return true;
         for (Reaction.Catalyst catalyst : reaction.catalystSpecs())
             if (catalyst.id().equals(id)) return true;
+        for (Reaction.Channel channel : reaction.channels())
+        {
+            for (Reaction.Amount input : channel.inputs())
+                if (input.id().equals(id)) return true;
+            for (Reaction.Catalyst catalyst : channel.catalysts())
+                if (catalyst.id().equals(id)) return true;
+        }
         return false;
     }
 
@@ -274,16 +319,6 @@ public final class ReactionRegistry
         if (o.has("kinetics"))
             kinetics = parseKinetics(o.getAsJsonObject("kinetics"), id, op);
 
-        // P2: no legacy single-shot chemistry. An op == none entry without ODE
-        // kinetics (or with an explicit non-ode solver) is rejected instead of
-        // being silently registered with unreachable data.
-        if (!"none".equalsIgnoreCase(op) && kinetics == null) kinetics = null;
-        if ("none".equalsIgnoreCase(op) && kinetics == null)
-        {
-            ChemicalMod.LOGGER.error("Rejecting reaction {}: op=none requires kinetics.solver=ode", id);
-            return null;
-        }
-
         Reaction.Condition conditions = null;
         if (o.has("ph_range") || o.has("pressure_range_kpa"))
         {
@@ -303,27 +338,274 @@ public final class ReactionRegistry
             conditions = new Reaction.Condition(minPh, maxPh, minP, maxP);
         }
         List<Reaction.Amount> outputs = o.has("outputs") ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
-        // P3 conservation gate: mass, element and charge balance must hold before
-        // a reaction is published. Unit operations and the two pure-consumption
-        // pseudo reactions are exempt (they are not stoichiometric chemistry).
-        if ("none".equalsIgnoreCase(op) && !outputs.isEmpty()
-                && !"evaporate_water".equals(id) && !"dry_contents".equals(id))
+
+        // P3.6-2: optional reaction channels. Each channel is parsed and
+        // validated on its own (stoichiometry + element/mass/charge balance) and
+        // replaces the top-level kinetic step; a reaction without channels keeps
+        // the legacy single-channel behaviour below.
+        List<Reaction.Channel> channels = List.of();
+        if (o.has("channels") && !o.get("channels").isJsonNull())
         {
-            var reactants = new java.util.ArrayList<com.chemical.chemistry.DataSpeciesCatalog.Amount>();
-            for (Reaction.Amount a : inputs) reactants.add(new com.chemical.chemistry.DataSpeciesCatalog.Amount(a.id(), a.grams()));
-            var products = new java.util.ArrayList<com.chemical.chemistry.DataSpeciesCatalog.Amount>();
-            for (Reaction.Amount a : outputs) products.add(new com.chemical.chemistry.DataSpeciesCatalog.Amount(a.id(), a.grams()));
-            var report = com.chemical.chemistry.DataSpeciesCatalog.fromRegistered().checkReaction(reactants, products);
-            if (!report.conserved())
+            JsonElement channelsElement = o.get("channels");
+            if (!channelsElement.isJsonArray())
             {
-                ChemicalMod.LOGGER.error("Rejecting reaction {}: conservation violation {}", id, report);
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channels must be an array", id);
                 return null;
+            }
+            try
+            {
+                channels = parseChannels(channelsElement.getAsJsonArray(), id, op);
+            }
+            catch (RuntimeException e)
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: bad channel data ({})", id, e.getMessage());
+                return null;
+            }
+            if (channels == null) return null;
+        }
+
+        if (!channels.isEmpty())
+        {
+            if (!"none".equalsIgnoreCase(op))
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channels are only valid for op=none", id);
+                return null;
+            }
+            // The channels are the only kinetic steps: a default top-level step
+            // would run next to them and silently double the stoichiometry.
+            if (o.has("kinetics") || !inputs.isEmpty() || !outputs.isEmpty()
+                    || !catalysts.isEmpty() || !catalystSpecs.isEmpty())
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channels replace "
+                        + "top-level inputs/outputs/catalysts/kinetics", id);
+                return null;
+            }
+        }
+        else
+        {
+            // P2: no legacy single-shot chemistry. An op == none entry without ODE
+            // kinetics (or with an explicit non-ode solver) is rejected instead of
+            // being silently registered with unreachable data.
+            if (!"none".equalsIgnoreCase(op) && kinetics == null) kinetics = null;
+            if ("none".equalsIgnoreCase(op) && kinetics == null)
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: op=none requires kinetics.solver=ode", id);
+                return null;
+            }
+            // P3 conservation gate: mass, element and charge balance must hold before
+            // a reaction is published. Unit operations and the two pure-consumption
+            // pseudo reactions are exempt (they are not stoichiometric chemistry).
+            if ("none".equalsIgnoreCase(op) && !outputs.isEmpty()
+                    && !"evaporate_water".equals(id) && !"dry_contents".equals(id))
+            {
+                if (!conserved(inputs, outputs))
+                {
+                    ChemicalMod.LOGGER.error("Rejecting reaction {}: conservation violation", id);
+                    return null;
+                }
             }
         }
         int priority = o.has("priority") ? o.get("priority").getAsInt() : 0;
         return new Reaction(id, nameEn, nameZh, op, inputs, catalysts, flags, minTemp, maxTemp,
                 heat, stir, sealed, duration, enthalpyKj, kinetics, conditions, outputs,
-                priority, catalystSpecs);
+                priority, catalystSpecs, channels);
+    }
+
+    /**
+     * Parses the {@code channels} array. A channel declares its own id, names,
+     * inputs, outputs, catalysts, {@code kinetics} (mandatory, {@code solver =
+     * "ode"}) and optional {@code conditions}. Every channel must be a valid
+     * stoichiometric step: at least one input, unit-resolvable substances with
+     * positive amounts, and an element/mass/charge-conserving output side
+     * (reusing the same gate as top-level reactions).
+     *
+     * @return the channels, or {@code null} (logged) when any channel is invalid
+     */
+    private static List<Reaction.Channel> parseChannels(JsonArray arr, String reactionId, String op)
+    {
+        List<Reaction.Channel> out = new ArrayList<>();
+        Set<String> seenIds = new LinkedHashSet<>();
+        int index = 0;
+        for (JsonElement el : arr)
+        {
+            index++;
+            if (!el.isJsonObject())
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channel #{} is not an object",
+                        reactionId, index);
+                return null;
+            }
+            JsonObject o = el.getAsJsonObject();
+            String channelId = o.has("id") ? o.get("id").getAsString() : "channel_" + index;
+            if (channelId.isBlank() || !seenIds.add(channelId))
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: duplicate/blank channel id '{}'",
+                        reactionId, channelId);
+                return null;
+            }
+            String nameEn = o.has("name_en") ? o.get("name_en").getAsString()
+                    : o.has("name") ? o.get("name").getAsString() : channelId;
+            String nameZh = o.has("name_zh") ? o.get("name_zh").getAsString() : nameEn;
+            List<Reaction.Amount> inputs = o.has("inputs")
+                    ? parseAmounts(o.getAsJsonArray("inputs"), true) : List.of();
+            List<Reaction.Amount> outputs = o.has("outputs")
+                    ? parseAmounts(o.getAsJsonArray("outputs"), false) : List.of();
+            List<Reaction.Catalyst> catalysts = o.has("catalysts")
+                    ? parseCatalysts(o.getAsJsonArray("catalysts")) : List.of();
+            String where = reactionId + "#" + channelId;
+            if (inputs.isEmpty())
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channel {} has no inputs",
+                        reactionId, channelId);
+                return null;
+            }
+            if (!o.has("kinetics"))
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channel {} requires kinetics.solver=ode",
+                        reactionId, channelId);
+                return null;
+            }
+            Reaction.Kinetics kinetics = parseKinetics(o.getAsJsonObject("kinetics"), where, op);
+            if (kinetics == null) return null;
+            double enthalpyKj = o.has("enthalpy_kj_per_mol")
+                    ? o.get("enthalpy_kj_per_mol").getAsDouble() : 0.0;
+            Reaction.ChannelConditions conditions = Reaction.ChannelConditions.ANY;
+            if (o.has("conditions"))
+            {
+                if (!o.get("conditions").isJsonObject()) throw new IllegalArgumentException(
+                        "channel " + channelId + ": conditions must be an object");
+                conditions = parseChannelConditions(o.getAsJsonObject("conditions"), where);
+            }
+            if (!outputs.isEmpty() && !conserved(inputs, outputs))
+            {
+                ChemicalMod.LOGGER.error("Rejecting reaction {}: channel {} fails "
+                        + "element/mass conservation", reactionId, channelId);
+                return null;
+            }
+            out.add(new Reaction.Channel(channelId, nameEn, nameZh, inputs, outputs,
+                    catalysts, kinetics, enthalpyKj, conditions));
+        }
+        if (out.isEmpty())
+        {
+            // "channels": [] is not a channel declaration: the reaction falls
+            // back to the legacy single-channel gate instead.
+            return List.of();
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * Parses the optional {@code conditions} block of one channel.
+     *
+     * <pre>
+     * "conditions": {
+     *   "solvents": ["water"], "ph_range": [2, 7],
+     *   "functional_groups": ["aromatic"], "temperature_c": [20, 90],
+     *   "min_catalyst_activity": 0.25, "poison_ids": ["sulfur"],
+     *   "regeneration_ids": ["hydrogen"], "phase": "liquid"
+     * }
+     * </pre>
+     *
+     * @throws IllegalArgumentException on a malformed window (rejected by the caller)
+     */
+    private static Reaction.ChannelConditions parseChannelConditions(JsonObject o, String where)
+    {
+        List<String> solvents = stringList(o, "solvents", where);
+        if (solvents.isEmpty()) solvents = stringList(o, "solvent_ids", where);
+        List<String> groups = stringList(o, "functional_groups", where);
+        List<String> poisons = stringList(o, "poison_ids", where);
+        List<String> regenerations = stringList(o, "regeneration_ids", where);
+        double minPh = 0.0, maxPh = 14.0;
+        if (o.has("ph_range"))
+        {
+            double[] range = numberRange(o.get("ph_range"), "ph_range", where);
+            minPh = range[0];
+            maxPh = range[1];
+        }
+        double minT = Reaction.ChannelConditions.MIN_TEMPERATURE_C;
+        double maxT = Reaction.ChannelConditions.MAX_TEMPERATURE_C;
+        if (o.has("temperature_c"))
+        {
+            double[] range = numberRange(o.get("temperature_c"), "temperature_c", where);
+            minT = range[0];
+            maxT = range[1];
+        }
+        else
+        {
+            if (o.has("min_temperature")) minT = o.get("min_temperature").getAsDouble();
+            if (o.has("max_temperature")) maxT = o.get("max_temperature").getAsDouble();
+        }
+        double minCatalystActivity = o.has("min_catalyst_activity")
+                ? o.get("min_catalyst_activity").getAsDouble() : 0.0;
+        Reaction.ChannelConditions.Phase phase = Reaction.ChannelConditions.Phase.ANY;
+        if (o.has("phase"))
+        {
+            try
+            {
+                phase = Reaction.ChannelConditions.Phase.valueOf(
+                        o.get("phase").getAsString().trim().toUpperCase(java.util.Locale.ROOT));
+            }
+            catch (IllegalArgumentException e)
+            {
+                throw new IllegalArgumentException(where + ": unknown phase '"
+                        + o.get("phase").getAsString() + "'");
+            }
+        }
+        if (!(minPh >= 0.0 && maxPh <= 14.0 && minPh <= maxPh))
+            throw new IllegalArgumentException(where + ": ph_range must be within 0..14");
+        if (!(Double.isFinite(minT) && Double.isFinite(maxT) && minT <= maxT))
+            throw new IllegalArgumentException(where + ": invalid temperature range");
+        if (!(Double.isFinite(minCatalystActivity) && minCatalystActivity >= 0.0
+                && minCatalystActivity <= 1.0))
+            throw new IllegalArgumentException(where + ": min_catalyst_activity must be within 0..1");
+        return new Reaction.ChannelConditions(solvents, minPh, maxPh, groups, minT, maxT,
+                minCatalystActivity, poisons, regenerations, phase);
+    }
+
+    private static List<String> stringList(JsonObject o, String field, String where)
+    {
+        if (!o.has(field) || o.get(field).isJsonNull()) return List.of();
+        JsonElement element = o.get(field);
+        if (!element.isJsonArray())
+            throw new IllegalArgumentException(where + ": " + field + " must be an array");
+        List<String> out = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray())
+        {
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString())
+                throw new IllegalArgumentException(where + ": " + field + " must contain strings");
+            String value = item.getAsString().trim();
+            if (value.isEmpty())
+                throw new IllegalArgumentException(where + ": " + field + " must not contain blanks");
+            out.add(value);
+        }
+        return List.copyOf(out);
+    }
+
+    private static double[] numberRange(JsonElement element, String field, String where)
+    {
+        if (!element.isJsonArray())
+            throw new IllegalArgumentException(where + ": " + field + " must be an array");
+        JsonArray array = element.getAsJsonArray();
+        if (array.isEmpty() || array.size() > 2)
+            throw new IllegalArgumentException(where + ": " + field + " needs one or two numbers");
+        double first = array.get(0).getAsDouble();
+        double second = array.size() > 1 ? array.get(1).getAsDouble() : first;
+        return new double[]{first, second};
+    }
+
+    /** Mass/element/charge conservation gate shared by top-level reactions and channels. */
+    private static boolean conserved(List<Reaction.Amount> inputs, List<Reaction.Amount> outputs)
+    {
+        var reactants = new java.util.ArrayList<com.chemical.chemistry.DataSpeciesCatalog.Amount>();
+        for (Reaction.Amount a : inputs)
+            reactants.add(new com.chemical.chemistry.DataSpeciesCatalog.Amount(a.id(), a.grams()));
+        var products = new java.util.ArrayList<com.chemical.chemistry.DataSpeciesCatalog.Amount>();
+        for (Reaction.Amount a : outputs)
+            products.add(new com.chemical.chemistry.DataSpeciesCatalog.Amount(a.id(), a.grams()));
+        var report = com.chemical.chemistry.DataSpeciesCatalog.fromRegistered()
+                .checkReaction(reactants, products);
+        if (!report.conserved()) ChemicalMod.LOGGER.error("Conservation violation: {}", report);
+        return report.conserved();
     }
 
     /**

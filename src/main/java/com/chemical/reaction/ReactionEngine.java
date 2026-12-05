@@ -123,6 +123,49 @@ public class ReactionEngine
     private double matchedAtTemp = Double.NaN;
     private int ticksSinceMatch;
 
+    /**
+     * Channels that took part in the last ODE step (declaration order). Used by
+     * {@link #channelMetrics()} so the GUI/metrics can show one entry per
+     * channel; a legacy single-channel reaction contributes no entry.
+     */
+    private List<ActiveChannel> lastActiveChannels = List.of();
+    /** Net extent rate of each channel in the last ODE step, mol/tick, keyed by channel spec id. */
+    private final java.util.Map<String, Double> lastChannelRates = new java.util.LinkedHashMap<>();
+    /** Cumulative net extent of each channel since {@link #load}, mol, keyed by channel spec id. */
+    private final java.util.Map<String, Double> channelCumulativeMol = new java.util.LinkedHashMap<>();
+    /** Last primary channel spec id, so a channel switch resets the conversion reference. */
+    private String lastPrimaryChannelKey = "";
+
+    /**
+     * One channel that was compiled into the last ODE network.
+     *
+     * @param reactionId parent reaction id
+     * @param channel    the channel itself
+     */
+    public record ActiveChannel(String reactionId, Reaction.Channel channel)
+    {
+    }
+
+    /**
+     * Per-channel metric snapshot. Channel rates are net extents (forward minus
+     * reverse) in mol per engine tick; the cumulative values integrate those
+     * per-tick rates over the run since the engine loaded (a deterministic
+     * production total, not a solver-internal extent).
+     * {@code cumulativeProductGrams} is the mass those extents correspond to
+     * using the channel's declared output amounts (clamped at zero for a
+     * net-reverse channel), {@code cumulativeProductsGrams} breaks that mass
+     * down by product id, {@code catalystActivity} is the smallest remaining
+     * fraction of the channel's declared catalyst charges (1 when it declares
+     * none / fresh).
+     */
+    public record ChannelMetric(String reactionId, String channelId, String nameEn, String nameZh,
+                                double rateMolPerTick, double cumulativeExtentMol,
+                                double cumulativeProductGrams,
+                                java.util.Map<String, Double> cumulativeProductsGrams,
+                                double catalystActivity)
+    {
+    }
+
     public ReactionEngine(Host host)
     {
         this.host = host;
@@ -141,6 +184,10 @@ public class ReactionEngine
     /** Advance one tick. Returns the reaction/operation that finished, if any. */
     public Optional<Reaction> tick()
     {
+        // transient per-tick channel diagnostics; cumulative extents survive
+        lastChannelRates.clear();
+        lastActiveChannels = List.of();
+
         IChemicalContainer container = host.getContainer();
         if (container.isEmpty())
         {
@@ -209,6 +256,18 @@ public class ReactionEngine
             lastReactionId = primary.id();
             odeLimitingInitial = 0;
         }
+        // The progress bar follows the primary reaction's first eligible channel.
+        // A channel switch (temperature/solvent/pH moved the window) restarts the
+        // limiting-reactant reference instead of comparing against another channel.
+        Reaction.Channel primaryChannel = OdeReactionAdapter.primaryChannel(primary, container).orElse(null);
+        String primaryKey = primaryChannel == null
+                ? primary.id()
+                : primary.id() + OdeReactionAdapter.CHANNEL_SEPARATOR + primaryChannel.id();
+        if (!primaryKey.equals(lastPrimaryChannelKey))
+        {
+            lastPrimaryChannelKey = primaryKey;
+            odeLimitingInitial = 0;
+        }
         odeActive = true;
         double[] reference = {odeLimitingInitial};
         lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
@@ -221,6 +280,7 @@ public class ReactionEngine
             reset();
             return Optional.empty();
         }
+        accumulateChannelMetrics();
         totalDuration = 100;
         progress = (int) Math.round(Math.max(0.0, lastOde.conversion()) * 100);
         phase = lastOde.conversion() >= 0.999 ? "finished" : "ode";
@@ -934,6 +994,15 @@ public class ReactionEngine
             // A fresh charge must also honour the declared assay gates; once the
             // reaction is running the "assay follows composition" model would
             // otherwise stop it as soon as it produces a solvent.
+            //
+            // P3.6-2: a channel reaction is matched only when at least one of its
+            // channels passes the channel conditions (solvent/pH/functional
+            // groups/temperature/catalyst state/phase) and has its reactants.
+            if (!r.channels().isEmpty())
+            {
+                if (OdeReactionAdapter.eligibleChannels(r, container).isEmpty()) continue;
+                return r;
+            }
             if (!inputsPresent(r, container)) continue;
             if (!assayGatesSatisfied(r, container)) continue;
             boolean catalystsOk = true;
@@ -999,6 +1068,7 @@ public class ReactionEngine
     private java.util.List<Reaction> eligibleOdeReactions(IChemicalContainer container)
     {
         java.util.List<Reaction> result = new java.util.ArrayList<>();
+        java.util.List<ActiveChannel> activeChannels = new java.util.ArrayList<>();
         var passivation = com.chemical.chemistry.PassivationRegistry
                 .activeRule(container, container.getTemperature());
         for (Reaction r : ReactionRegistry.candidatesFor(container.getContents().keySet()))
@@ -1027,6 +1097,18 @@ public class ReactionEngine
             }
             if (passivation != null && consumesAcid(r, passivation.acid())
                     && consumes(r, passivation.metal())) continue;
+            if (!r.channels().isEmpty())
+            {
+                // P3.6-2 channel screening: only reactions with at least one
+                // currently eligible channel enter the network, and every eligible
+                // channel is compiled as its own competing kinetic step.
+                var eligible = OdeReactionAdapter.eligibleChannels(r, container);
+                if (eligible.isEmpty()) continue;
+                for (Reaction.Channel channel : eligible)
+                    activeChannels.add(new ActiveChannel(r.id(), channel));
+                result.add(r);
+                continue;
+            }
             if (!inputsPresent(r, container)) continue;
             if (!assayGatesSatisfied(r, container)) continue;
             boolean catalystsOk = true;
@@ -1034,7 +1116,87 @@ public class ReactionEngine
                 if (!catalystPresent(container, catalyst)) catalystsOk = false;
             if (catalystsOk) result.add(r);
         }
+        lastActiveChannels = java.util.List.copyOf(activeChannels);
         return result;
+    }
+
+    /**
+     * Updates the per-channel rate/cumulative metrics from the last ODE step.
+     * Channel specs use {@code reactionId#channelId}; the reverse step of a
+     * reversible channel is netted into the same channel entry, so
+     * {@code rateMolPerTick} is the channel's net extent rate.
+     */
+    private void accumulateChannelMetrics()
+    {
+        lastChannelRates.clear();
+        if (lastOde == null) return;
+        String reverseSuffix = OdeReactionAdapter.CHANNEL_REVERSE_SUFFIX;
+        for (var entry : lastOde.ratesMolPerTick().entrySet())
+        {
+            String id = entry.getKey();
+            if (id.indexOf(OdeReactionAdapter.CHANNEL_SEPARATOR) < 0) continue;
+            boolean reverse = id.endsWith(reverseSuffix);
+            String base = reverse ? id.substring(0, id.length() - reverseSuffix.length()) : id;
+            double signed = reverse ? -entry.getValue() : entry.getValue();
+            lastChannelRates.merge(base, signed, Double::sum);
+            channelCumulativeMol.merge(base, signed, Double::sum);
+        }
+    }
+
+    /**
+     * Per-channel rate/cumulative metrics for the last ODE tick, one entry per
+     * channel that was compiled into the network (legacy single-channel
+     * reactions contribute no entry and keep using
+     * {@link #getLastOdeRatesMolPerTick()}). This is the API the GUI/metrics can
+     * poll; the generic {@code PlantIndicators} four-indicator computation is
+     * unaffected (it works on streams, not on channels).
+     */
+    public java.util.List<ChannelMetric> channelMetrics()
+    {
+        IChemicalContainer container = host.getContainer();
+        java.util.List<ChannelMetric> metrics = new java.util.ArrayList<>(lastActiveChannels.size());
+        for (ActiveChannel active : lastActiveChannels)
+        {
+            String specId = active.reactionId() + OdeReactionAdapter.CHANNEL_SEPARATOR
+                    + active.channel().id();
+            double rate = lastChannelRates.getOrDefault(specId, 0.0);
+            double cumulative = channelCumulativeMol.getOrDefault(specId, 0.0);
+            // net extents beyond zero are the mass actually produced by the channel
+            double productGrams = cumulative > 0 ? cumulative * active.channel().totalOutputGrams() : 0.0;
+            java.util.Map<String, Double> byProduct = new java.util.LinkedHashMap<>();
+            if (cumulative > 0)
+                for (Reaction.Amount output : active.channel().outputs())
+                    byProduct.merge(output.id(), cumulative * output.grams(), Double::sum);
+            metrics.add(new ChannelMetric(active.reactionId(), active.channel().id(),
+                    active.channel().nameEn(), active.channel().nameZh(),
+                    rate, cumulative, productGrams, java.util.Collections.unmodifiableMap(byProduct),
+                    catalystActivity(container, active.channel())));
+        }
+        return java.util.List.copyOf(metrics);
+    }
+
+    /** Smallest remaining fraction of the channel's declared catalyst charges (1 = fresh/none). */
+    private static double catalystActivity(IChemicalContainer container, Reaction.Channel channel)
+    {
+        if (container == null) return 1.0;
+        double activity = 1.0;
+        for (Reaction.Catalyst catalyst : channel.catalysts())
+            if (catalyst.grams() > 0)
+                activity = Math.min(activity,
+                        Math.max(0.0, container.getMass(catalyst.id()) / catalyst.grams()));
+        return activity;
+    }
+
+    /** Net channel extent rates of the last ODE step, mol/tick, keyed by {@code reactionId#channelId}. */
+    public java.util.Map<String, Double> getChannelRatesMolPerTick()
+    {
+        return java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(lastChannelRates));
+    }
+
+    /** Cumulative net channel extents since load, mol, keyed by {@code reactionId#channelId}. */
+    public java.util.Map<String, Double> getChannelCumulativeMol()
+    {
+        return java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(channelCumulativeMol));
     }
 
     /**
@@ -1100,6 +1262,10 @@ public class ReactionEngine
         odeLimitingInitial = 0;
         odeActive = false;
         lastOde = null;
+        lastActiveChannels = List.of();
+        lastChannelRates.clear();
+        channelCumulativeMol.clear();
+        lastPrimaryChannelKey = "";
     }
 
     /** Phase for the status screen. */

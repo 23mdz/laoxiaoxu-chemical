@@ -10,7 +10,12 @@ reactions conserve mass, every element and formal charge.
 
 P3 species checks: the optional ``functional_groups``, ``structure``
 (atoms/bonds) and ``properties`` fields are validated when present; old
-substance entries without them still load.
+substance entries without them still load. P3.6 additionally cross-checks an
+authored structure against the declared ``molar_mass`` and applies the same
+approximate valence gate as ``core/sandbox/ElementTable``/``ValenceChecker``
+(common element table only) plus a connectivity check: a structure must be one
+connected atom graph with no isolated atom, and every bond-order sum must be a
+plausible closed-shell valence for the element and formal charge.
 
 The legacy one-shot fields (duration-only settlement, side products, thermal
 windows, serial steps, ...) are no longer modelled or validated: the engine
@@ -42,6 +47,66 @@ CHARGE_RELATIVE_TOLERANCE = 1e-9
 
 ELEMENT_RE = re.compile(r"([A-Z][a-z]?)(\d*)")
 STATE_ANNOTATION_RE = re.compile(r"\((?:aq|s|l|g|solid|liquid|gas|aqueous)\)", re.IGNORECASE)
+
+# Approximate structure gate mirroring core/sandbox/ElementTable:
+# symbol -> (rule, valence electrons, max bond order sum, common valence states).
+# rule "electron": non-bonding electrons = valence_electrons - bond_order_sum - charge
+# must be non-negative and even (main-group non-metals, expanded octet allowed up
+# to max bond order sum). rule "states": the bond order sum must be one of the
+# listed common states, or zero with a non-zero charge (free ion).
+STRUCTURE_RULES = {
+    "H": ("electron", 1, 1, ()),
+    "B": ("electron", 3, 4, ()),
+    "C": ("electron", 4, 4, ()),
+    "N": ("electron", 5, 4, ()),
+    "O": ("electron", 6, 3, ()),
+    "F": ("electron", 7, 2, ()),
+    "Si": ("electron", 4, 6, ()),
+    "P": ("electron", 5, 6, ()),
+    "S": ("electron", 6, 6, ()),
+    "Cl": ("electron", 7, 7, ()),
+    "Se": ("electron", 6, 6, ()),
+    "Br": ("electron", 7, 7, ()),
+    "Te": ("electron", 6, 6, ()),
+    "I": ("electron", 7, 7, ()),
+    "Li": ("states", 1, 1, (1,)),
+    "Na": ("states", 1, 1, (1,)),
+    "K": ("states", 1, 1, (1,)),
+    "Rb": ("states", 1, 1, (1,)),
+    "Cs": ("states", 1, 1, (1,)),
+    "Mg": ("states", 2, 2, (2,)),
+    "Ca": ("states", 2, 2, (2,)),
+    "Sr": ("states", 2, 2, (2,)),
+    "Ba": ("states", 2, 2, (2,)),
+    "Al": ("states", 3, 6, (3,)),
+    "Fe": ("states", 8, 6, (2, 3)),
+    "Cu": ("states", 11, 6, (1, 2)),
+    "Zn": ("states", 12, 6, (2,)),
+    "Ag": ("states", 11, 6, (1,)),
+    "Ni": ("states", 10, 6, (2,)),
+    "Co": ("states", 9, 6, (2, 3)),
+    "Mn": ("states", 7, 7, (2, 4, 7)),
+    "Cr": ("states", 6, 6, (2, 3, 6)),
+    "Pb": ("states", 4, 6, (2, 4)),
+    "Sn": ("states", 4, 6, (2, 4)),
+    "Hg": ("states", 2, 4, (1, 2)),
+    "Au": ("states", 11, 4, (1, 3)),
+    "Pt": ("states", 10, 6, (2, 4)),
+    "Ti": ("states", 4, 6, (3, 4)),
+}
+
+# Atomic masses used by the structure molar-mass cross-check (same table as
+# ElementTable; standard atomic weights rounded to three decimals).
+ATOMIC_MASSES = {
+    "H": 1.008, "B": 10.81, "C": 12.011, "N": 14.007, "O": 15.999, "F": 18.998,
+    "Si": 28.085, "P": 30.974, "S": 32.06, "Cl": 35.45, "Se": 78.971,
+    "Br": 79.904, "Te": 127.60, "I": 126.904,
+    "Li": 6.94, "Na": 22.990, "K": 39.098, "Rb": 85.468, "Cs": 132.905,
+    "Mg": 24.305, "Ca": 40.078, "Sr": 87.62, "Ba": 137.327, "Al": 26.982,
+    "Fe": 55.845, "Cu": 63.546, "Zn": 65.38, "Ag": 107.868, "Ni": 58.693,
+    "Co": 58.933, "Mn": 54.938, "Cr": 51.996, "Pb": 207.2, "Sn": 118.710,
+    "Hg": 200.592, "Au": 196.967, "Pt": 195.084, "Ti": 47.867,
+}
 
 problems = []
 warnings = []
@@ -196,11 +261,11 @@ def check_substance_schema(fname, sub):
             problems.append(f"{where}:structure: must be an object")
         else:
             atoms = structure.get("atoms")
+            atom_records = []
             if not isinstance(atoms, list) or not atoms:
                 problems.append(f"{where}:structure.atoms: must be a non-empty array")
                 atoms = []
             else:
-                counts = {}
                 for i, atom in enumerate(atoms):
                     if not isinstance(atom, dict):
                         problems.append(f"{where}:structure.atoms[{i}]: must be an object")
@@ -208,17 +273,23 @@ def check_substance_schema(fname, sub):
                     element = atom.get("element")
                     if not isinstance(element, str) or not element.strip():
                         problems.append(f"{where}:structure.atoms[{i}]: element must be a non-empty string")
-                    else:
-                        counts[element] = counts.get(element, 0) + 1
+                        element = None
                     charge = atom.get("formal_charge", 0)
                     if not isinstance(charge, int) or isinstance(charge, bool):
                         problems.append(
                             f"{where}:structure.atoms[{i}]: formal_charge must be an integer")
+                        charge = 0
+                    atom_records.append((element, charge))
+                counts = {}
+                for element, _ in atom_records:
+                    if element is not None:
+                        counts[element] = counts.get(element, 0) + 1
                 if counts and counts != composition:
                     problems.append(
                         f"{where}:structure atoms {counts} do not match formula "
                         f"'{formula}' {composition}")
             bonds = structure.get("bonds")
+            bond_records = []
             if bonds is not None:
                 if not isinstance(bonds, list):
                     problems.append(f"{where}:structure.bonds: must be an array")
@@ -247,6 +318,9 @@ def check_substance_schema(fname, sub):
                     if key in seen:
                         problems.append(f"{where}:structure.bonds[{i}]: duplicate bond {first}-{second}")
                     seen.add(key)
+                    bond_records.append((first, second, order))
+            if atom_records:
+                check_structure_graph(where, atom_records, bond_records, sub.get("molar_mass"))
 
     properties = sub.get("properties")
     if properties is not None:
@@ -290,6 +364,87 @@ def check_substance_schema(fname, sub):
 
 def finite_number(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def check_structure_graph(where, atom_records, bond_records, molar_mass):
+    """P3.6 authored structure gate: connected graph, common valences, molar mass.
+
+    ``atom_records`` is a list of ``(element, formal_charge)`` pairs (already
+    type-checked by the caller) and ``bond_records`` a list of
+    ``(first, second, order)`` triples. Rules mirror the Java structure sandbox
+    (``ElementTable``/``ValenceChecker``); this is a data-quality gate, not a
+    quantum-chemistry model.
+    """
+    count = len(atom_records)
+    bond_order_sums = [0] * count
+    adjacency = [[] for _ in range(count)]
+    for first, second, order in bond_records:
+        if first < 0 or second < 0 or first >= count or second >= count or first == second:
+            continue
+        bond_order_sums[first] += order
+        bond_order_sums[second] += order
+        adjacency[first].append(second)
+        adjacency[second].append(first)
+
+    if count:
+        seen = {0}
+        stack = [0]
+        while stack:
+            current = stack.pop()
+            for neighbour in adjacency[current]:
+                if neighbour not in seen:
+                    seen.add(neighbour)
+                    stack.append(neighbour)
+        if len(seen) != count:
+            problems.append(
+                f"{where}:structure: atom graph is disconnected "
+                f"({len(seen)}/{count} atoms reachable)")
+
+    computed_mass = 0.0
+    mass_known = True
+    for index, (element, charge) in enumerate(atom_records):
+        if element is None:
+            mass_known = False
+            continue
+        rule = STRUCTURE_RULES.get(element)
+        if rule is None:
+            problems.append(
+                f"{where}:structure.atoms[{index}]: element '{element}' is not in the structure "
+                "element table")
+            mass_known = False
+            continue
+        computed_mass += ATOMIC_MASSES[element]
+        kind, valence_electrons, max_bonds, states = rule
+        connections = bond_order_sums[index]
+        if connections == 0 and not (kind == "states" and charge != 0):
+            problems.append(
+                f"{where}:structure.atoms[{index}]: isolated atom ({element}) has no bonds")
+        if connections > max_bonds:
+            problems.append(
+                f"{where}:structure.atoms[{index}]: {element} bond-order sum {connections} "
+                f"exceeds the accepted maximum {max_bonds}")
+            continue
+        if kind == "electron":
+            non_bonding = valence_electrons - connections - charge
+            if non_bonding < 0:
+                problems.append(
+                    f"{where}:structure.atoms[{index}]: {element} with charge {charge} and "
+                    f"bond-order sum {connections} would need {-non_bonding} more valence electron(s)")
+            elif non_bonding % 2 != 0:
+                problems.append(
+                    f"{where}:structure.atoms[{index}]: {element} has an odd non-bonding "
+                    f"electron count ({non_bonding})")
+        elif not (connections == 0 and charge != 0) and connections not in states:
+            problems.append(
+                f"{where}:structure.atoms[{index}]: {element} bond-order sum {connections} "
+                f"is not one of the common states {list(states)}")
+
+    if mass_known and finite_number(molar_mass) and molar_mass > 0:
+        tolerance = max(0.1, 0.001 * molar_mass)
+        if abs(computed_mass - molar_mass) > tolerance:
+            problems.append(
+                f"{where}:structure molar mass {computed_mass:.3f} g/mol does not match the "
+                f"declared molar_mass {molar_mass}")
 
 
 def check_kinetics(fname, r, substances):

@@ -737,7 +737,47 @@
     "boiling_c": 111,
     "flags": [
       "flammable"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "methyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 1, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1},
+        {"first": 6, "second": 12, "order": 1},
+        {"first": 6, "second": 13, "order": 1},
+        {"first": 6, "second": 14, "order": 1}
+      ]
+    }
   },
   {
     "id": "acetone",
@@ -864,7 +904,65 @@
     "molar_mass": 180.16,
     "melting_c": 146,
     "boiling_c": 290,
-    "flags": []
+    "flags": [],
+    "functional_groups": [
+      "hydroxyl",
+      "carbonyl",
+      "aldehyde"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 1},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 1},
+        {"first": 0, "second": 6, "order": 2},
+        {"first": 1, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1},
+        {"first": 0, "second": 12, "order": 1},
+        {"first": 1, "second": 13, "order": 1},
+        {"first": 2, "second": 14, "order": 1},
+        {"first": 3, "second": 15, "order": 1},
+        {"first": 4, "second": 16, "order": 1},
+        {"first": 5, "second": 17, "order": 1},
+        {"first": 5, "second": 18, "order": 1},
+        {"first": 7, "second": 19, "order": 1},
+        {"first": 8, "second": 20, "order": 1},
+        {"first": 9, "second": 21, "order": 1},
+        {"first": 10, "second": 22, "order": 1},
+        {"first": 11, "second": 23, "order": 1}
+      ]
+    }
   },
   {
     "id": "sucrose",
@@ -966,7 +1064,24 @@
     ],
     "functional_groups": [
       "alkene"
-    ]
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 0, "second": 2, "order": 1},
+        {"first": 0, "second": 3, "order": 1},
+        {"first": 1, "second": 4, "order": 1},
+        {"first": 1, "second": 5, "order": 1}
+      ]
+    }
   },
   {
     "id": "ethyne",
@@ -984,7 +1099,20 @@
     ],
     "functional_groups": [
       "alkyne"
-    ]
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 3},
+        {"first": 0, "second": 2, "order": 1},
+        {"first": 1, "second": 3, "order": 1}
+      ]
+    }
   },
   {
     "id": "formaldehyde",
@@ -1019,7 +1147,30 @@
     "flags": [
       "toxic",
       "flammable"
-    ]
+    ],
+    "functional_groups": [
+      "carbonyl",
+      "aldehyde"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 2},
+        {"first": 0, "second": 3, "order": 1},
+        {"first": 0, "second": 4, "order": 1},
+        {"first": 0, "second": 5, "order": 1},
+        {"first": 1, "second": 6, "order": 1}
+      ]
+    }
   },
   {
     "id": "ethyl_acetate",
@@ -1379,7 +1530,45 @@
     "boiling_c": 211,
     "flags": [
       "toxic"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "nitro"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "N", "formal_charge": 1},
+        {"element": "O"},
+        {"element": "O", "formal_charge": -1},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 2},
+        {"first": 6, "second": 8, "order": 1},
+        {"first": 1, "second": 9, "order": 1},
+        {"first": 2, "second": 10, "order": 1},
+        {"first": 3, "second": 11, "order": 1},
+        {"first": 4, "second": 12, "order": 1},
+        {"first": 5, "second": 13, "order": 1}
+      ]
+    }
   },
   {
     "id": "zinc_sulfate",
@@ -1532,7 +1721,49 @@
     "functional_groups": [
       "aromatic",
       "methyl"
-    ]
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 3, "second": 7, "order": 1},
+        {"first": 1, "second": 8, "order": 1},
+        {"first": 2, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1},
+        {"first": 6, "second": 12, "order": 1},
+        {"first": 6, "second": 13, "order": 1},
+        {"first": 6, "second": 14, "order": 1},
+        {"first": 7, "second": 15, "order": 1},
+        {"first": 7, "second": 16, "order": 1},
+        {"first": 7, "second": 17, "order": 1}
+      ]
+    }
   },
   {
     "id": "styrene",
@@ -1547,7 +1778,49 @@
     "boiling_c": 145,
     "flags": [
       "flammable"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "alkene"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 2},
+        {"first": 1, "second": 8, "order": 1},
+        {"first": 2, "second": 9, "order": 1},
+        {"first": 3, "second": 10, "order": 1},
+        {"first": 4, "second": 11, "order": 1},
+        {"first": 5, "second": 12, "order": 1},
+        {"first": 6, "second": 13, "order": 1},
+        {"first": 7, "second": 14, "order": 1},
+        {"first": 7, "second": 15, "order": 1}
+      ]
+    }
   },
   {
     "id": "aniline",
@@ -1563,7 +1836,45 @@
     "flags": [
       "toxic",
       "base"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "amine"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "N"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 1, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1},
+        {"first": 6, "second": 12, "order": 1},
+        {"first": 6, "second": 13, "order": 1}
+      ]
+    }
   },
   {
     "id": "benzoic_acid",
@@ -1578,7 +1889,47 @@
     "boiling_c": 249,
     "flags": [
       "acid"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "carboxyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 2},
+        {"first": 6, "second": 8, "order": 1},
+        {"first": 1, "second": 9, "order": 1},
+        {"first": 2, "second": 10, "order": 1},
+        {"first": 3, "second": 11, "order": 1},
+        {"first": 4, "second": 12, "order": 1},
+        {"first": 5, "second": 13, "order": 1},
+        {"first": 8, "second": 14, "order": 1}
+      ]
+    }
   },
   {
     "id": "naphthalene",
@@ -1669,7 +2020,46 @@
     "molar_mass": 106.12,
     "melting_c": -26,
     "boiling_c": 179,
-    "flags": []
+    "flags": [],
+    "functional_groups": [
+      "aromatic",
+      "carbonyl",
+      "aldehyde"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 2},
+        {"first": 1, "second": 8, "order": 1},
+        {"first": 2, "second": 9, "order": 1},
+        {"first": 3, "second": 10, "order": 1},
+        {"first": 4, "second": 11, "order": 1},
+        {"first": 5, "second": 12, "order": 1},
+        {"first": 6, "second": 13, "order": 1}
+      ]
+    }
   },
   {
     "id": "cyclohexanone",
@@ -1822,7 +2212,36 @@
     "boiling_c": 233,
     "flags": [
       "acid"
-    ]
+    ],
+    "functional_groups": [
+      "amine",
+      "carboxyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "N"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 0, "second": 2, "order": 1},
+        {"first": 1, "second": 3, "order": 2},
+        {"first": 1, "second": 4, "order": 1},
+        {"first": 2, "second": 5, "order": 1},
+        {"first": 2, "second": 6, "order": 1},
+        {"first": 0, "second": 7, "order": 1},
+        {"first": 0, "second": 8, "order": 1},
+        {"first": 4, "second": 9, "order": 1}
+      ]
+    }
   },
   {
     "id": "alanine",
@@ -2245,7 +2664,41 @@
     "flags": [
       "toxic",
       "flammable"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "halo"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "Cl"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 1, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1}
+      ]
+    }
   },
   {
     "id": "ethylbenzene",
@@ -2264,7 +2717,49 @@
     "functional_groups": [
       "aromatic",
       "alkyl"
-    ]
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 1},
+        {"first": 1, "second": 8, "order": 1},
+        {"first": 2, "second": 9, "order": 1},
+        {"first": 3, "second": 10, "order": 1},
+        {"first": 4, "second": 11, "order": 1},
+        {"first": 5, "second": 12, "order": 1},
+        {"first": 6, "second": 13, "order": 1},
+        {"first": 6, "second": 14, "order": 1},
+        {"first": 7, "second": 15, "order": 1},
+        {"first": 7, "second": 16, "order": 1},
+        {"first": 7, "second": 17, "order": 1}
+      ]
+    }
   },
   {
     "id": "benzenesulfonic_acid",
@@ -2672,7 +3167,50 @@
     "boiling_c": 211,
     "flags": [
       "acid"
-    ]
+    ],
+    "functional_groups": [
+      "aromatic",
+      "hydroxyl",
+      "carboxyl"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 2},
+        {"first": 6, "second": 8, "order": 1},
+        {"first": 1, "second": 9, "order": 1},
+        {"first": 2, "second": 10, "order": 1},
+        {"first": 3, "second": 11, "order": 1},
+        {"first": 4, "second": 12, "order": 1},
+        {"first": 5, "second": 13, "order": 1},
+        {"first": 8, "second": 14, "order": 1},
+        {"first": 9, "second": 15, "order": 1}
+      ]
+    }
   },
   {
     "id": "sodium_thiosulfate",
@@ -2753,7 +3291,65 @@
     "molar_mass": 180.16,
     "melting_c": 103,
     "boiling_c": 103,
-    "flags": []
+    "flags": [],
+    "functional_groups": [
+      "hydroxyl",
+      "carbonyl",
+      "ketone"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 1},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 1},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 1},
+        {"first": 1, "second": 6, "order": 2},
+        {"first": 0, "second": 7, "order": 1},
+        {"first": 2, "second": 8, "order": 1},
+        {"first": 3, "second": 9, "order": 1},
+        {"first": 4, "second": 10, "order": 1},
+        {"first": 5, "second": 11, "order": 1},
+        {"first": 0, "second": 12, "order": 1},
+        {"first": 0, "second": 13, "order": 1},
+        {"first": 2, "second": 14, "order": 1},
+        {"first": 3, "second": 15, "order": 1},
+        {"first": 4, "second": 16, "order": 1},
+        {"first": 5, "second": 17, "order": 1},
+        {"first": 5, "second": 18, "order": 1},
+        {"first": 7, "second": 19, "order": 1},
+        {"first": 8, "second": 20, "order": 1},
+        {"first": 9, "second": 21, "order": 1},
+        {"first": 10, "second": 22, "order": 1},
+        {"first": 11, "second": 23, "order": 1}
+      ]
+    }
   },
   {
     "id": "ethane",
@@ -3113,7 +3709,10 @@
     "molar_mass": 28.05,
     "melting_c": 115,
     "boiling_c": 115,
-    "flags": []
+    "flags": [],
+    "functional_groups": [
+      "polymer"
+    ]
   },
   {
     "id": "aluminium_hydroxide",
@@ -3170,6 +3769,59 @@
     "molar_mass": 180.16,
     "melting_c": 136,
     "boiling_c": 140,
-    "flags": []
+    "flags": [],
+    "functional_groups": [
+      "aromatic",
+      "carboxyl",
+      "ester"
+    ],
+    "structure": {
+      "atoms": [
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "O"},
+        {"element": "C"},
+        {"element": "C"},
+        {"element": "O"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"},
+        {"element": "H"}
+      ],
+      "bonds": [
+        {"first": 0, "second": 1, "order": 2},
+        {"first": 1, "second": 2, "order": 1},
+        {"first": 2, "second": 3, "order": 2},
+        {"first": 3, "second": 4, "order": 1},
+        {"first": 4, "second": 5, "order": 2},
+        {"first": 5, "second": 0, "order": 1},
+        {"first": 0, "second": 6, "order": 1},
+        {"first": 6, "second": 7, "order": 2},
+        {"first": 6, "second": 8, "order": 1},
+        {"first": 1, "second": 9, "order": 1},
+        {"first": 9, "second": 10, "order": 1},
+        {"first": 10, "second": 12, "order": 2},
+        {"first": 10, "second": 11, "order": 1},
+        {"first": 2, "second": 13, "order": 1},
+        {"first": 3, "second": 14, "order": 1},
+        {"first": 4, "second": 15, "order": 1},
+        {"first": 5, "second": 16, "order": 1},
+        {"first": 8, "second": 17, "order": 1},
+        {"first": 11, "second": 18, "order": 1},
+        {"first": 11, "second": 19, "order": 1},
+        {"first": 11, "second": 20, "order": 1}
+      ]
+    }
   }
 ]
