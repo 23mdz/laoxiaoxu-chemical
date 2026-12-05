@@ -116,6 +116,21 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private final java.util.List<Double> simEntryMoles = new java.util.ArrayList<>();
     private final java.util.List<String> simRateIds = new java.util.ArrayList<>();
     private final java.util.List<Double> simRates = new java.util.ArrayList<>();
+    /**
+     * P3.6-5 channel metric snapshot (server -> client update tag). One entry per
+     * channel that was compiled into the last ODE network; empty for a legacy
+     * single-channel reaction, which keeps the old reactor interface.
+     */
+    private static final int SNAPSHOT_CHANNELS = 8;
+    private final java.util.List<String> simChannelReactionIds = new java.util.ArrayList<>();
+    private final java.util.List<String> simChannelIds = new java.util.ArrayList<>();
+    private final java.util.List<String> simChannelNamesEn = new java.util.ArrayList<>();
+    private final java.util.List<String> simChannelNamesZh = new java.util.ArrayList<>();
+    private final java.util.List<String> simChannelConditions = new java.util.ArrayList<>();
+    private final java.util.List<Double> simChannelRates = new java.util.ArrayList<>();
+    private final java.util.List<Double> simChannelCumulativeMol = new java.util.ArrayList<>();
+    private final java.util.List<Double> simChannelProductGrams = new java.util.ArrayList<>();
+    private final java.util.List<Double> simChannelCatalystActivity = new java.util.ArrayList<>();
     /** Read-only views so the screen can never corrupt the panel state. */
     private final java.util.List<String> simEntryIdsView =
             java.util.Collections.unmodifiableList(simEntryIds);
@@ -125,6 +140,24 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             java.util.Collections.unmodifiableList(simRateIds);
     private final java.util.List<Double> simRatesView =
             java.util.Collections.unmodifiableList(simRates);
+    private final java.util.List<String> simChannelReactionIdsView =
+            java.util.Collections.unmodifiableList(simChannelReactionIds);
+    private final java.util.List<String> simChannelIdsView =
+            java.util.Collections.unmodifiableList(simChannelIds);
+    private final java.util.List<String> simChannelNamesEnView =
+            java.util.Collections.unmodifiableList(simChannelNamesEn);
+    private final java.util.List<String> simChannelNamesZhView =
+            java.util.Collections.unmodifiableList(simChannelNamesZh);
+    private final java.util.List<String> simChannelConditionsView =
+            java.util.Collections.unmodifiableList(simChannelConditions);
+    private final java.util.List<Double> simChannelRatesView =
+            java.util.Collections.unmodifiableList(simChannelRates);
+    private final java.util.List<Double> simChannelCumulativeMolView =
+            java.util.Collections.unmodifiableList(simChannelCumulativeMol);
+    private final java.util.List<Double> simChannelProductGramsView =
+            java.util.Collections.unmodifiableList(simChannelProductGrams);
+    private final java.util.List<Double> simChannelCatalystActivityView =
+            java.util.Collections.unmodifiableList(simChannelCatalystActivity);
     /** Cached port seal (the GUI reads it every frame). */
     private SealState cachedPortSeal = SealState.OPEN;
     /** Cached "content was deleted" flag, keyed by the container revision. */
@@ -528,6 +561,62 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return simRatesView;
     }
 
+    /** True when the last ODE tick compiled reaction channels (P3.6-2). */
+    public boolean hasSimChannelMetrics()
+    {
+        return !simChannelIds.isEmpty();
+    }
+
+    public java.util.List<String> getSimChannelReactionIds()
+    {
+        return simChannelReactionIdsView;
+    }
+
+    public java.util.List<String> getSimChannelIds()
+    {
+        return simChannelIdsView;
+    }
+
+    public java.util.List<String> getSimChannelNamesEn()
+    {
+        return simChannelNamesEnView;
+    }
+
+    public java.util.List<String> getSimChannelNamesZh()
+    {
+        return simChannelNamesZhView;
+    }
+
+    /** Declared condition window of each channel, e.g. {@code T 40-170 C · groups=hydroxyl}. */
+    public java.util.List<String> getSimChannelConditions()
+    {
+        return simChannelConditionsView;
+    }
+
+    /** Net extent rate of each channel, mol per engine tick. */
+    public java.util.List<Double> getSimChannelRates()
+    {
+        return simChannelRatesView;
+    }
+
+    /** Cumulative net extent of each channel since the engine loaded, mol. */
+    public java.util.List<Double> getSimChannelCumulativeMol()
+    {
+        return simChannelCumulativeMolView;
+    }
+
+    /** Cumulative product mass of each channel, grams. */
+    public java.util.List<Double> getSimChannelProductGrams()
+    {
+        return simChannelProductGramsView;
+    }
+
+    /** Remaining fraction of each channel's declared catalyst charge (1 = fresh/none). */
+    public java.util.List<Double> getSimChannelCatalystActivity()
+    {
+        return simChannelCatalystActivityView;
+    }
+
     public double getSimFunnelMl()
     {
         return simFunnelMl;
@@ -793,7 +882,84 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         result = 31 * result + Long.hashCode(Math.round(thermoSetpointC * 10.0));
         result = 31 * result + Long.hashCode(Math.round(thermoHysteresisC * 10.0));
         result = 31 * result + Boolean.hashCode(thermoLatched);
+        // P3.6-5: channel metrics change while a multi-channel reaction competes,
+        // so the dashboard must refresh when they do (still throttled to one
+        // snapshot per 20 ticks by the ticker, never every tick)
+        result = 31 * result + channelSignature();
         return result;
+    }
+
+    /** Cheap signature of the channel metric snapshot carried by the update tag. */
+    private int channelSignature()
+    {
+        java.util.List<ReactionEngine.ChannelMetric> channels = engine.channelMetrics();
+        int result = channels.size();
+        for (ReactionEngine.ChannelMetric metric : channels)
+        {
+            result = 31 * result + metric.channelId().hashCode();
+            result = 31 * result + Long.hashCode(Math.round(metric.rateMolPerTick() * 1.0e6));
+            result = 31 * result + Long.hashCode(Math.round(metric.cumulativeExtentMol() * 1.0e6));
+            result = 31 * result + Long.hashCode(Math.round(metric.catalystActivity() * 1000.0));
+        }
+        return result;
+    }
+
+    /** Clears the channel snapshot lists (both the update tag and the client load replace them). */
+    private void clearChannelSnapshot()
+    {
+        simChannelReactionIds.clear();
+        simChannelIds.clear();
+        simChannelNamesEn.clear();
+        simChannelNamesZh.clear();
+        simChannelConditions.clear();
+        simChannelRates.clear();
+        simChannelCumulativeMol.clear();
+        simChannelProductGrams.clear();
+        simChannelCatalystActivity.clear();
+    }
+
+    /**
+     * Human-readable condition window of one channel for the advanced reactor
+     * panel tier. Resolved from the registry (read-only); empty when the
+     * reaction/channel is not registered any more.
+     */
+    private static String describeChannelConditions(String reactionId, String channelId)
+    {
+        var reaction = com.chemical.reaction.ReactionRegistry.get(reactionId);
+        if (reaction.isEmpty()) return "";
+        com.chemical.reaction.Reaction.Channel found = null;
+        for (com.chemical.reaction.Reaction.Channel channel : reaction.get().channels())
+            if (channel.id().equals(channelId))
+            {
+                found = channel;
+                break;
+            }
+        if (found == null) return "";
+        var c = found.conditions();
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (c.restrictsTemperature())
+        {
+            String min = c.minTemperature() > com.chemical.reaction.Reaction.ChannelConditions.MIN_TEMPERATURE_C
+                    ? String.format("%.0f", c.minTemperature()) : "";
+            String max = c.maxTemperature() < com.chemical.reaction.Reaction.ChannelConditions.MAX_TEMPERATURE_C
+                    ? String.format("%.0f", c.maxTemperature()) : "";
+            if (!min.isEmpty() && !max.isEmpty()) parts.add("T " + min + "-" + max + " C");
+            else if (!min.isEmpty()) parts.add("T >=" + min + " C");
+            else parts.add("T <=" + max + " C");
+        }
+        if (!c.solventIds().isEmpty()) parts.add("solvent=" + String.join(",", c.solventIds()));
+        if (c.restrictsPh())
+            parts.add("pH " + String.format("%.1f", c.minPh()) + "-" + String.format("%.1f", c.maxPh()));
+        if (!c.functionalGroups().isEmpty())
+            parts.add("groups=" + String.join(",", c.functionalGroups()));
+        if (c.minCatalystActivity() > 0)
+            parts.add("catalyst>=" + Math.round(c.minCatalystActivity() * 100.0) + "%");
+        if (!c.poisonIds().isEmpty()) parts.add("poison=" + String.join(",", c.poisonIds()));
+        if (!c.regenerationIds().isEmpty())
+            parts.add("regen=" + String.join(",", c.regenerationIds()));
+        if (c.phase() != com.chemical.reaction.Reaction.ChannelConditions.Phase.ANY)
+            parts.add("phase=" + c.phase().name().toLowerCase(java.util.Locale.ROOT));
+        return String.join(" · ", parts);
     }
 
     /** Snapshots sent so far (diagnostics / self-test). */
@@ -1227,6 +1393,25 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
                 simRates.add(rates.getCompound(i).getDouble("rate"));
             }
         }
+        clearChannelSnapshot();
+        if (tag.contains("simChannels"))
+        {
+            net.minecraft.nbt.ListTag channels =
+                    tag.getList("simChannels", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int i = 0; i < channels.size() && i < SNAPSHOT_CHANNELS; i++)
+            {
+                net.minecraft.nbt.CompoundTag channel = channels.getCompound(i);
+                simChannelReactionIds.add(channel.getString("reaction"));
+                simChannelIds.add(channel.getString("id"));
+                simChannelNamesEn.add(channel.getString("name_en"));
+                simChannelNamesZh.add(channel.getString("name_zh"));
+                simChannelConditions.add(channel.getString("conditions"));
+                simChannelRates.add(channel.getDouble("rate"));
+                simChannelCumulativeMol.add(channel.getDouble("cumulative_mol"));
+                simChannelProductGrams.add(channel.getDouble("product_g"));
+                simChannelCatalystActivity.add(channel.getDouble("catalyst_activity"));
+            }
+        }
         if (tag.contains("simFunnel"))
         {
             simFunnelMl = tag.getCompound("simFunnel").getDouble("ml");
@@ -1342,6 +1527,40 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             rates.add(item);
         }
         tag.put("simRates", rates);
+        // P3.6-5: reaction channel metrics. Only present for a multi-channel
+        // reaction; a legacy vessel sends no simChannels tag and the client keeps
+        // the old reactor interface. The list is capped so the snapshot stays
+        // bounded no matter how many channels a data pack declares.
+        net.minecraft.nbt.ListTag channelsTag = new net.minecraft.nbt.ListTag();
+        clearChannelSnapshot();
+        int channelCount = 0;
+        for (ReactionEngine.ChannelMetric metric : engine.channelMetrics())
+        {
+            if (channelCount++ >= SNAPSHOT_CHANNELS) break;
+            net.minecraft.nbt.CompoundTag channel = new net.minecraft.nbt.CompoundTag();
+            channel.putString("reaction", metric.reactionId());
+            channel.putString("id", metric.channelId());
+            channel.putString("name_en", metric.nameEn());
+            channel.putString("name_zh", metric.nameZh());
+            channel.putString("conditions",
+                    describeChannelConditions(metric.reactionId(), metric.channelId()));
+            channel.putDouble("rate", metric.rateMolPerTick());
+            channel.putDouble("cumulative_mol", metric.cumulativeExtentMol());
+            channel.putDouble("product_g", metric.cumulativeProductGrams());
+            channel.putDouble("catalyst_activity", metric.catalystActivity());
+            channelsTag.add(channel);
+            // the server-side getters expose the same payload the client receives
+            simChannelReactionIds.add(metric.reactionId());
+            simChannelIds.add(metric.channelId());
+            simChannelNamesEn.add(metric.nameEn());
+            simChannelNamesZh.add(metric.nameZh());
+            simChannelConditions.add(describeChannelConditions(metric.reactionId(), metric.channelId()));
+            simChannelRates.add(metric.rateMolPerTick());
+            simChannelCumulativeMol.add(metric.cumulativeExtentMol());
+            simChannelProductGrams.add(metric.cumulativeProductGrams());
+            simChannelCatalystActivity.add(metric.catalystActivity());
+        }
+        tag.put("simChannels", channelsTag);
         if (hasDosingFunnel())
         {
             net.minecraft.nbt.CompoundTag funnel = new net.minecraft.nbt.CompoundTag();

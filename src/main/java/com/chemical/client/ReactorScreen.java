@@ -35,6 +35,9 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
     private com.chemical.client.ReactorScreen.DoseSlider doseSlider;
     private net.minecraft.client.gui.components.Button valveButton;
     private boolean clientValveOpen = true;
+    /** P3.6-5: advanced channel tier (client-side only; the vessel stays authoritative). */
+    private net.minecraft.client.gui.components.Button channelTierButton;
+    private boolean showChannelAdvanced;
 
     // ------------------------------------------------- P2-E control state ----
     private VesselBlockEntity.ThermoMode thermoMode = VesselBlockEntity.ThermoMode.LINEAR;
@@ -77,6 +80,30 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
                     .build();
             addRenderableWidget(valveButton);
         }
+        // P3.6-5: multi-channel reactions get a basic/advanced tier toggle; a
+        // legacy single-channel vessel keeps the old interface untouched.
+        if (vessel != null && vessel.hasSimChannelMetrics()) installChannelTierControl();
+    }
+
+    /** Basic/advanced tier of the channel table (bottom-left, above the warnings). */
+    private void installChannelTierControl()
+    {
+        channelTierButton = net.minecraft.client.gui.components.Button.builder(
+                        channelTierLabel(), b ->
+                        {
+                            showChannelAdvanced = !showChannelAdvanced;
+                            b.setMessage(channelTierLabel());
+                        })
+                .bounds(leftPos + 8, topPos + imageHeight - 20, 64, 16)
+                .build();
+        addRenderableWidget(channelTierButton);
+    }
+
+    private Component channelTierLabel()
+    {
+        return Component.translatable(showChannelAdvanced
+                ? "chemical.reactor.channel_basic"
+                : "chemical.reactor.channel_advanced");
     }
 
     /** Thermometer mode + setpoint / hysteresis buttons (row 1). */
@@ -249,6 +276,11 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         }
         var container = vessel.getContainer();
 
+        // channels can start after the screen was opened (e.g. reagents poured
+        // while watching): create the tier toggle lazily so the advanced tier is
+        // still reachable without closing the panel
+        if (channelTierButton == null && vessel.hasSimChannelMetrics()) installChannelTierControl();
+
         graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
         if (thermoControlsInstalled)
             graphics.drawString(font, Component.translatable("chemical.reactor.thermo_summary",
@@ -311,8 +343,43 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         }
         y += 4;
 
-        // ODE rates
-        if (!vessel.getSimRateIds().isEmpty())
+        // P3.6-5: reaction channel table. Basic tier: channel name, net rate and
+        // cumulative product. Advanced tier: additionally the catalyst activity
+        // and the declared condition window of every channel. A vessel without
+        // channel metrics falls back to the legacy reaction-rate list below.
+        if (vessel.hasSimChannelMetrics())
+        {
+            graphics.drawString(font, Component.translatable("chemical.reactor.channels"),
+                    leftPos + 10, y, 0xE8E8F8, false);
+            y += 11;
+            int channelCount = vessel.getSimChannelIds().size();
+            int rows = showChannelAdvanced ? channelCount : Math.min(4, channelCount);
+            for (int i = 0; i < rows; i++)
+            {
+                String rate = formatChannelRate(vessel.getSimChannelRates().get(i));
+                graphics.drawString(font, fitted(Component.literal(channelName(vessel, i)),
+                                "  " + rate + " mol/tick  "
+                                        + String.format("%.2f", vessel.getSimChannelProductGrams().get(i)) + " g", 12),
+                        leftPos + 12, y, 0xB0B0B8, false);
+                y += 10;
+                if (showChannelAdvanced)
+                {
+                    String line = Component.translatable("chemical.reactor.channel_activity",
+                            String.format("%.0f%%", vessel.getSimChannelCatalystActivity().get(i) * 100.0))
+                            .getString();
+                    String conditions = vessel.getSimChannelConditions().get(i);
+                    if (conditions != null && !conditions.isEmpty()) line += " · " + conditions;
+                    graphics.drawString(font, fitted(Component.literal(line), "", 14),
+                            leftPos + 14, y, 0x8C94A4, false);
+                    y += 10;
+                }
+            }
+            if (channelCount > rows)
+                graphics.drawString(font, Component.translatable("chemical.reactor.channels_more",
+                        channelCount - rows), leftPos + 12, y, 0x808088, false);
+            y += 13;
+        }
+        else if (!vessel.getSimRateIds().isEmpty())
         {
             graphics.drawString(font, Component.translatable("chemical.reactor.rates"),
                     leftPos + 10, y, 0xE8E8F8, false);
@@ -331,13 +398,14 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             y += 2;
         }
 
-        // contents
+        // contents (the channel table takes precedence, so fewer rows fit)
+        int contentRows = vessel.hasSimChannelMetrics() ? 4 : 8;
         graphics.drawString(font, Component.translatable("chemical.reactor.contents"), leftPos + 10, y, 0xE8E8F8, false);
         y += 12;
         int shown = 0;
         if (!vessel.getSimEntryIds().isEmpty())
         {
-            for (int i = 0; i < vessel.getSimEntryIds().size() && shown < 8; i++, shown++)
+            for (int i = 0; i < vessel.getSimEntryIds().size() && shown < contentRows; i++, shown++)
             {
                 graphics.drawString(font, fitted(substanceName(vessel.getSimEntryIds().get(i)),
                                 String.format("  %.3f mol", vessel.getSimEntryMoles().get(i)), 12),
@@ -349,7 +417,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         {
             for (var entry : container.getContents().entrySet())
             {
-                if (shown++ >= 8) break;
+                if (shown++ >= contentRows) break;
                 var substance = SubstanceManager.get(entry.getKey());
                 Component name = substance.isEmpty() || substance.get().hasFlag("placeholder")
                         ? Component.literal(entry.getKey() + " (missing)")
@@ -382,8 +450,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
                     leftPos + 10, y, 0x90C0E0, false);
         }
 
-        // warnings
-        int wy = topPos + imageHeight - 12;
+        // warnings (leave room for the channel tier button when channels are shown)
+        int wy = topPos + imageHeight - 12 - (vessel.hasSimChannelMetrics() ? 20 : 0);
         if (pressure > SafetyRegistry.pressureLimitKpa())
             wy = drawWarning(graphics, wy, Component.translatable("chemical.reactor.warn_overpressure"));
         if (Safety.isBumping(container, vessel.isStirredByMachine()))
@@ -420,6 +488,37 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         return net.minecraft.client.resources.language.I18n.exists(key)
                 ? Component.translatable(key)
                 : Component.literal(substanceId);
+    }
+
+    /**
+     * Display name of a compiled reaction channel: {@code reaction label · channel
+     * name}. The channel name comes from the server update tag in both authored
+     * languages, so the client picks the one matching its locale without
+     * registering a lang key per data-pack channel.
+     */
+    private String channelName(VesselBlockEntity vessel, int index)
+    {
+        String reactionId = vessel.getSimChannelReactionIds().get(index);
+        String channelId = vessel.getSimChannelIds().get(index);
+        String language = minecraft != null && minecraft.getLanguageManager() != null
+                ? minecraft.getLanguageManager().getSelected() : "en_us";
+        boolean chinese = language != null
+                && language.toLowerCase(java.util.Locale.ROOT).startsWith("zh");
+        String authored = chinese ? vessel.getSimChannelNamesZh().get(index)
+                : vessel.getSimChannelNamesEn().get(index);
+        String name = authored == null || authored.isBlank() ? channelId : authored;
+        String reaction = reactionId == null || reactionId.isEmpty()
+                ? "" : reactionName(reactionId).getString();
+        return reaction.isEmpty() ? name : reaction + " · " + name;
+    }
+
+    /** Compact channel rate: scientific for trace rates, fixed otherwise. */
+    private static String formatChannelRate(double rate)
+    {
+        if (!Double.isFinite(rate)) return "--";
+        double magnitude = Math.abs(rate);
+        if (magnitude > 0.0 && magnitude < 1.0e-3) return String.format("%.2e", rate);
+        return String.format("%.4f", rate);
     }
 
     /**
