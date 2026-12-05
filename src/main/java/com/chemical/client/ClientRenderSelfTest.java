@@ -4,6 +4,8 @@ import com.chemical.ChemicalMod;
 import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.apparatus.AttachmentShape;
 import com.chemical.apparatus.ApparatusType;
+import com.chemical.reaction.Reaction;
+import com.chemical.reaction.route.RouteConditions;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Matrix4f;
@@ -190,9 +192,52 @@ public final class ClientRenderSelfTest
             failures++;
             ChemicalMod.LOGGER.error("[CLIENT-FAIL] route screen threw while building controls/routes", e);
         }
-        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s)",
+        // P3.6-7: an unbounded condition window (Double.MAX_VALUE sentinel) must
+        // render with the localized "no limit" marker and never leak the
+        // 1.79e308 sentinel into the GUI.
+        int conditionPass = 0;
+        try
+        {
+            RouteConditions unbounded = new RouteConditions(
+                    20.0, Double.MAX_VALUE, 0.0, 14.0, 0.0, Double.MAX_VALUE,
+                    java.util.List.of(), java.util.List.of(), 0.0,
+                    java.util.List.of(), java.util.List.of(),
+                    Reaction.ChannelConditions.Phase.ANY, java.util.List.of("REACTOR"));
+            RouteConditions pressureOnly = new RouteConditions(
+                    Reaction.ChannelConditions.MIN_TEMPERATURE_C,
+                    Reaction.ChannelConditions.MAX_TEMPERATURE_C,
+                    0.0, 14.0, 50.0, Double.MAX_VALUE,
+                    java.util.List.of(), java.util.List.of(), 0.0,
+                    java.util.List.of(), java.util.List.of(),
+                    Reaction.ChannelConditions.Phase.ANY, java.util.List.of());
+            String en = RouteScreen.conditionText(unbounded, "—");
+            String zh = RouteScreen.conditionText(unbounded, "无上限");
+            String pressure = RouteScreen.conditionText(pressureOnly, "—");
+            boolean ok = en.contains("20..— C") && zh.contains("20..无上限 C")
+                    && pressure.contains("50..— kPa")
+                    && !en.contains("E308") && !zh.contains("E308")
+                    && !en.contains("17976931348623157");
+            if (ok)
+            {
+                conditionPass = 1;
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] route condition formatting - '{}' / '{}' / '{}'",
+                        en, zh, pressure);
+            }
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] route condition formatting - '{}' / '{}' / '{}'",
+                        en, zh, pressure);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failures++;
+            ChemicalMod.LOGGER.error("[CLIENT-FAIL] route condition formatting threw", e);
+        }
+        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s), {} condition check(s)",
                 attachable, representatives.size(), vertices, failures, redstoneControls, guideControls,
-                routeControls, routeTargets);
+                routeControls, routeTargets, conditionPass);
     }
 
     /** Vertex sink that counts and validates emitted coordinates. */

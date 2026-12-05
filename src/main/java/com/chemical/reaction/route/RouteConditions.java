@@ -160,17 +160,47 @@ public record RouteConditions(
     }
 
     /**
+     * Default marker for an unbounded side of a declared window. The console
+     * command, JEI and docs use this; the client screen passes a language-aware
+     * marker through {@link #summary(String)} instead.
+     */
+    public static final String UNBOUNDED = "—";
+
+    /**
      * Condition summary in English, used by the console command, JEI and docs.
      * Empty for a step that declares no window at all.
      */
     public String summary()
     {
+        return summary(UNBOUNDED);
+    }
+
+    /**
+     * Condition summary with a caller-supplied marker for an unbounded side
+     * (used by the client screen for its localized "no limit" wording).
+     *
+     * <p>The declared windows use sentinels for an open end
+     * ({@link Reaction.ChannelConditions#MIN_TEMPERATURE_C},
+     * {@link Double#MAX_VALUE} for temperature, {@code 0} /
+     * {@link Double#MAX_VALUE} for pressure). A sentinel must never be printed
+     * as a number: {@code Double.MAX_VALUE} would format to a 300-digit value
+     * such as {@code 1.797e308} in the GUI and command output. An open side is
+     * rendered as the marker instead, e.g. {@code 20..— C}.</p>
+     *
+     * @param unbounded marker for an open upper/lower bound; blank falls back to {@link #UNBOUNDED}
+     */
+    public String summary(String unbounded)
+    {
+        String open = unbounded == null || unbounded.isBlank() ? UNBOUNDED : unbounded;
         List<String> parts = new ArrayList<>();
         if (restrictsTemperature())
-            parts.add(num(minTemperatureC) + "-" + num(maxTemperatureC) + " C");
+            parts.add(range(minTemperatureC, maxTemperatureC,
+                    minTemperatureC <= Reaction.ChannelConditions.MIN_TEMPERATURE_C,
+                    maxTemperatureC >= Reaction.ChannelConditions.MAX_TEMPERATURE_C, open) + " C");
         if (restrictsPh()) parts.add("pH " + num(minPh) + "-" + num(maxPh));
         if (restrictsPressure())
-            parts.add(num(minPressureKpa) + "-" + num(maxPressureKpa) + " kPa");
+            parts.add(range(minPressureKpa, maxPressureKpa,
+                    minPressureKpa <= 0.0, maxPressureKpa >= Double.MAX_VALUE, open) + " kPa");
         if (!solventIds.isEmpty()) parts.add("solvent " + String.join("/", solventIds));
         if (!functionalGroups.isEmpty())
             parts.add("groups " + String.join("/", functionalGroups));
@@ -187,6 +217,20 @@ public record RouteConditions(
             parts.add("phase " + phase.name().toLowerCase(Locale.ROOT));
         if (!vesselFlags.isEmpty()) parts.add("flags " + String.join("/", vesselFlags));
         return String.join("; ", parts);
+    }
+
+    /**
+     * Formats one declared range. A finite range keeps the compact
+     * {@code min-max} shape; an open side uses {@code min..marker} /
+     * {@code marker..max} so temperature and pressure are handled identically.
+     */
+    private static String range(double min, double max, boolean minUnset, boolean maxUnset,
+                                String unbounded)
+    {
+        if (minUnset && maxUnset) return unbounded;
+        if (maxUnset) return num(min) + ".." + unbounded;
+        if (minUnset) return unbounded + ".." + num(max);
+        return num(min) + "-" + num(max);
     }
 
     /** Sorted union of every substance id this window mentions. */

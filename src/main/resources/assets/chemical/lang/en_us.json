@@ -654,6 +654,7 @@
   "chemical.route.intermediates": "Intermediates: %s",
   "chemical.route.catalysts": "Catalysts: %s",
   "chemical.route.conditions": "Conditions: %s",
+  "chemical.route.unbounded": "—",
   "chemical.route.channel": "Channel: %s",
   "chemical.route.enthalpy": "Enthalpy: %s kJ/mol",
   "chemical.route.reversible": "Reversible (reverse elementary step modelled)",

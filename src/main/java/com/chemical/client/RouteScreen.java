@@ -4,6 +4,7 @@ import com.chemical.api.Substance;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.reaction.route.Route;
 import com.chemical.reaction.route.RouteBrowser;
+import com.chemical.reaction.route.RouteConditions;
 import com.chemical.reaction.route.RouteResult;
 import com.chemical.reaction.route.RouteStep;
 import net.minecraft.client.Minecraft;
@@ -300,6 +301,7 @@ public final class RouteScreen extends Screen
         lines.add("");
 
         int index = 1;
+        String unbounded = Component.translatable("chemical.route.unbounded").getString();
         for (RouteStep step : route.steps())
         {
             String stepName = chinese ? step.nameZh() : step.nameEn();
@@ -308,7 +310,7 @@ public final class RouteScreen extends Screen
             lines.add(Component.translatable("chemical.route.step", index).getString() + " " + flow);
             if (advanced)
             {
-                String conditions = step.conditions().summary();
+                String conditions = conditionText(step.conditions(), unbounded);
                 if (!conditions.isEmpty())
                     lines.add("   " + Component.translatable("chemical.route.conditions", conditions).getString());
                 if (!step.catalysts().isEmpty())
@@ -342,6 +344,16 @@ public final class RouteScreen extends Screen
         return SubstanceManager.get(id)
                 .map(substance -> chinese ? nameZh(substance) : substance.nameEn())
                 .orElse(id);
+    }
+
+    /**
+     * P3.6-7: renders a step's condition window for the screen (and the client
+     * render smoke). The marker for an unbounded side is supplied by the caller
+     * from lang, so the UI never prints the {@code Double.MAX_VALUE} sentinel.
+     */
+    public static String conditionText(RouteConditions conditions, String unboundedMarker)
+    {
+        return conditions == null ? "" : conditions.summary(unboundedMarker);
     }
 
     private static String nameZh(Substance substance)

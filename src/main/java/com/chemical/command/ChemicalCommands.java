@@ -12,13 +12,22 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
@@ -32,6 +41,16 @@ public final class ChemicalCommands
     private static final int ROUTE_COMMAND_MAX_ROUTES = 20;
     /** Routes printed per invocation (the rest are counted in the header). */
     private static final int ROUTE_COMMAND_PRINTED_ROUTES = 3;
+    /** Vessel headers printed by one {@code /chemical vessel channels} invocation. */
+    private static final int VESSEL_CHANNEL_MAX_VESSELS = 24;
+    /** Player fallback radius: "nearest vessel" only makes sense close by. */
+    private static final double VESSEL_CHANNEL_NEAREST_RANGE = 16.0;
+    /** Chunk radius scanned around a player for the nearest-vessel fallback. */
+    private static final int VESSEL_CHANNEL_NEAREST_CHUNKS = 2;
+    /** Chunk radius scanned around spawn when a console lists all loaded vessels. */
+    private static final int VESSEL_CHANNEL_SPAWN_CHUNKS = 10;
+    /** Upper bound for the per-player chunk scan (commands must stay cheap). */
+    private static final int VESSEL_CHANNEL_PLAYER_CHUNKS = 10;
 
     private ChemicalCommands()
     {
@@ -76,7 +95,12 @@ public final class ChemicalCommands
                                                                 com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "purity"))))))))
                 .then(Commands.literal("vessel")
                         .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
-                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource()))))
+                        .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource())))
+                        .then(Commands.literal("channels")
+                                .executes(ctx -> vesselChannels(ctx.getSource(), null))
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> vesselChannels(ctx.getSource(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos"))))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource())))
@@ -233,6 +257,329 @@ public final class ChemicalCommands
             source.sendSuccess(() -> Component.literal("cleared " + removed + " missing substance(s)"), false);
         return 1;
     }
+
+    // ------------------------------------------------------- vessel channels --
+
+    /**
+     * One channel row of the vessel report. Values are copied from
+     * {@link VesselBlockEntity}'s P3.6-5 snapshot so the formatting can be unit
+     * tested without a running level and the command does not touch the block
+     * entity while sending messages.
+     */
+    static record VesselChannelView(String reactionId, String channelId, String nameEn, String nameZh,
+                                    double rateMolPerTick, double cumulativeMol, double productGrams,
+                                    double catalystActivity, String conditions)
+    {
+    }
+
+    /**
+     * {@code /chemical vessel channels [pos]}.
+     *
+     * <p>A player reports the looked-at vessel, or the nearest one within
+     * {@value #VESSEL_CHANNEL_NEAREST_RANGE} blocks. A console/RCON source with
+     * no coordinates reports every loaded vessel with channel metrics (scanned
+     * on demand: spawn area, online players' loaded chunks and forced chunks;
+     * nothing runs per tick). Coordinates address one vessel from any source.
+     * An explicit position or player fallback with no channels prints a clear
+     * "no active reaction channels" message.</p>
+     */
+    private static int vesselChannels(CommandSourceStack source, BlockPos target)
+    {
+        ServerLevel level = source.getLevel();
+        if (level == null)
+        {
+            source.sendFailure(Component.literal(
+                    "no server level in this command source: run vessel channels from a player, "
+                            + "the server console/RCON or with coordinates"));
+            return 0;
+        }
+        if (target != null)
+        {
+            if (!level.isLoaded(target))
+            {
+                source.sendFailure(Component.literal("chunk at " + target.toShortString()
+                        + " is not loaded in " + level.dimension().location()));
+                return 0;
+            }
+            if (!(level.getBlockEntity(target) instanceof VesselBlockEntity vessel))
+            {
+                source.sendFailure(Component.literal("no vessel at " + target.toShortString()
+                        + " in " + level.dimension().location()));
+                return 0;
+            }
+            return reportOneVessel(source, level, vessel,
+                    "vessel at " + target.toShortString());
+        }
+        ServerPlayer player = source.getPlayer();
+        if (player != null)
+        {
+            VesselBlockEntity looked = lookedAtVesselOrNull(player);
+            if (looked != null)
+                return reportOneVessel(source, level, looked,
+                        "looked-at vessel at " + looked.getBlockPos().toShortString());
+            VesselBlockEntity nearest = nearestVessel(level, player);
+            if (nearest == null)
+            {
+                source.sendFailure(Component.literal("look at a vessel or stand within "
+                        + (int) VESSEL_CHANNEL_NEAREST_RANGE + " blocks of one"));
+                return 0;
+            }
+            return reportOneVessel(source, level, nearest,
+                    "nearest vessel at " + nearest.getBlockPos().toShortString());
+        }
+        List<ServerLevel> levels = new ArrayList<>();
+        if (source.getServer() != null)
+            for (ServerLevel candidate : source.getServer().getAllLevels()) levels.add(candidate);
+        if (levels.isEmpty()) levels.add(level);
+        return reportLoadedVessels(source, levels);
+    }
+
+    /** Reports one vessel's channel snapshot (or its empty state) and returns the channel count. */
+    private static int reportOneVessel(CommandSourceStack source, ServerLevel level,
+                                       VesselBlockEntity vessel, String label)
+    {
+        List<VesselChannelView> channels = channelViews(vessel);
+        List<String> lines = vesselChannelLines(label + " in " + level.dimension().location(), channels);
+        if (channels.isEmpty())
+        {
+            source.sendFailure(Component.literal(lines.get(0)));
+            for (int i = 1; i < lines.size(); i++)
+            {
+                String extra = lines.get(i);
+                source.sendSuccess(() -> Component.literal(extra), false);
+            }
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return channels.size();
+    }
+
+    /** Console/RCON path: every loaded vessel with channel metrics, across all server levels. */
+    private static int reportLoadedVessels(CommandSourceStack source, List<ServerLevel> levels)
+    {
+        int checked = 0;
+        int withChannels = 0;
+        int printed = 0;
+        for (ServerLevel level : levels)
+        {
+            for (VesselBlockEntity vessel : loadedVessels(level))
+            {
+                checked++;
+                List<VesselChannelView> channels = channelViews(vessel);
+                if (channels.isEmpty()) continue;
+                withChannels++;
+                if (printed >= VESSEL_CHANNEL_MAX_VESSELS) continue;
+                for (String line : vesselChannelLines(vesselLabel(level, vessel), channels))
+                    source.sendSuccess(() -> Component.literal(line), false);
+                printed++;
+            }
+        }
+        if (checked == 0)
+        {
+            source.sendFailure(Component.literal("no loaded vessel found in " + levels.size()
+                    + " level(s) (searched spawn chunks, players' chunks and forced chunks)"));
+            return 0;
+        }
+        if (withChannels == 0)
+        {
+            source.sendFailure(Component.literal("no active reaction channels in " + checked
+                    + " loaded vessel(s) on " + levels.size()
+                    + " level(s) (per-channel metrics exist only while a multi-channel reaction "
+                    + "is compiled and running)"));
+            return 0;
+        }
+        if (withChannels > printed)
+        {
+            int notShown = withChannels - printed;
+            source.sendSuccess(() -> Component.literal("... " + notShown
+                    + " vessel(s) with channels not shown"), false);
+        }
+        return withChannels;
+    }
+
+    private static String vesselLabel(ServerLevel level, VesselBlockEntity vessel)
+    {
+        BlockPos pos = vessel.getBlockPos();
+        return "vessel at " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ()
+                + " in " + level.dimension().location();
+    }
+
+    /** The vessel under the crosshair, or {@code null}; never throws when there is no player. */
+    private static VesselBlockEntity lookedAtVesselOrNull(ServerPlayer player)
+    {
+        HitResult hit = player.pick(8.0, 0.0f, false);
+        if (hit instanceof BlockHitResult bhr
+                && player.level().getBlockEntity(bhr.getBlockPos()) instanceof VesselBlockEntity vessel)
+            return vessel;
+        return null;
+    }
+
+    /** Nearest vessel in the player's loaded neighbourhood (command-triggered scan only). */
+    private static VesselBlockEntity nearestVessel(ServerLevel level, ServerPlayer player)
+    {
+        ChunkPos center = player.chunkPosition();
+        VesselBlockEntity best = null;
+        double bestDistance = VESSEL_CHANNEL_NEAREST_RANGE * VESSEL_CHANNEL_NEAREST_RANGE;
+        for (int cx = center.x - VESSEL_CHANNEL_NEAREST_CHUNKS;
+             cx <= center.x + VESSEL_CHANNEL_NEAREST_CHUNKS; cx++)
+        {
+            for (int cz = center.z - VESSEL_CHANNEL_NEAREST_CHUNKS;
+                 cz <= center.z + VESSEL_CHANNEL_NEAREST_CHUNKS; cz++)
+            {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (BlockEntity blockEntity : chunk.getBlockEntities().values())
+                {
+                    if (!(blockEntity instanceof VesselBlockEntity vessel)) continue;
+                    BlockPos pos = vessel.getBlockPos();
+                    double distance = player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5,
+                            pos.getZ() + 0.5);
+                    if (distance <= bestDistance)
+                    {
+                        bestDistance = distance;
+                        best = vessel;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Loaded vessels of a level for the player-less command. Loaded chunk
+     * positions are not exposed by the vanilla chunk map, so the scan covers the
+     * areas that keep chunks loaded: each online player's view distance, the
+     * shared spawn area and the forced-chunk set. Uses {@code getChunkNow} (no
+     * chunk loading, no ticking) and runs only when the command is executed.
+     */
+    private static List<VesselBlockEntity> loadedVessels(ServerLevel level)
+    {
+        Map<BlockPos, VesselBlockEntity> found = new LinkedHashMap<>();
+        int playerRadius = Math.min(VESSEL_CHANNEL_PLAYER_CHUNKS,
+                Math.max(2, level.getServer().getPlayerList().getViewDistance()));
+        for (ServerPlayer player : level.players())
+        {
+            ChunkPos chunk = player.chunkPosition();
+            collectChunkArea(level, chunk.x, chunk.z, playerRadius, found);
+        }
+        BlockPos spawn = level.getSharedSpawnPos();
+        collectChunkArea(level, spawn.getX() >> 4, spawn.getZ() >> 4,
+                VESSEL_CHANNEL_SPAWN_CHUNKS, found);
+        var forced = level.getForcedChunks().longIterator();
+        while (forced.hasNext())
+        {
+            long packed = forced.nextLong();
+            LevelChunk chunk = level.getChunkSource()
+                    .getChunkNow(ChunkPos.getX(packed), ChunkPos.getZ(packed));
+            if (chunk != null) collectVessels(chunk, found);
+        }
+        return new ArrayList<>(found.values());
+    }
+
+    private static void collectChunkArea(ServerLevel level, int centerX, int centerZ, int radius,
+                                         Map<BlockPos, VesselBlockEntity> found)
+    {
+        for (int cx = centerX - radius; cx <= centerX + radius; cx++)
+            for (int cz = centerZ - radius; cz <= centerZ + radius; cz++)
+            {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk != null) collectVessels(chunk, found);
+            }
+    }
+
+    private static void collectVessels(LevelChunk chunk, Map<BlockPos, VesselBlockEntity> found)
+    {
+        for (BlockEntity blockEntity : chunk.getBlockEntities().values())
+            if (blockEntity instanceof VesselBlockEntity vessel)
+                found.putIfAbsent(vessel.getBlockPos(), vessel);
+    }
+
+    /** Copies a vessel's parallel channel-snapshot lists into plain views. */
+    private static List<VesselChannelView> channelViews(VesselBlockEntity vessel)
+    {
+        if (!vessel.hasSimChannelMetrics()) return List.of();
+        List<String> reactionIds = vessel.getSimChannelReactionIds();
+        List<String> channelIds = vessel.getSimChannelIds();
+        List<String> namesEn = vessel.getSimChannelNamesEn();
+        List<String> namesZh = vessel.getSimChannelNamesZh();
+        List<String> conditions = vessel.getSimChannelConditions();
+        List<Double> rates = vessel.getSimChannelRates();
+        List<Double> cumulative = vessel.getSimChannelCumulativeMol();
+        List<Double> products = vessel.getSimChannelProductGrams();
+        List<Double> activities = vessel.getSimChannelCatalystActivity();
+        int count = Math.min(
+                Math.min(Math.min(reactionIds.size(), channelIds.size()),
+                        Math.min(namesEn.size(), namesZh.size())),
+                Math.min(Math.min(conditions.size(), rates.size()),
+                        Math.min(Math.min(cumulative.size(), products.size()), activities.size())));
+        List<VesselChannelView> views = new ArrayList<>(count);
+        for (int i = 0; i < count; i++)
+        {
+            views.add(new VesselChannelView(reactionIds.get(i), channelIds.get(i),
+                    namesEn.get(i), namesZh.get(i), rates.get(i), cumulative.get(i),
+                    products.get(i), activities.get(i), conditions.get(i)));
+        }
+        return List.copyOf(views);
+    }
+
+    /**
+     * One vessel's report lines. Kept pure (plain views) so the command output
+     * can be tested headlessly: a channel line names the channel and reports its
+     * rate, cumulative product, catalyst activity and declared conditions.
+     */
+    static List<String> vesselChannelLines(String label, List<VesselChannelView> channels)
+    {
+        List<String> lines = new ArrayList<>();
+        if (channels == null || channels.isEmpty())
+        {
+            lines.add(label + ": no active reaction channels");
+            lines.add("  (per-channel metrics are reported only while a multi-channel reaction "
+                    + "is compiled and running)");
+            return lines;
+        }
+        lines.add(label + ": " + channels.size() + " active reaction channel(s)");
+        for (VesselChannelView view : channels) lines.add(vesselChannelLine(view));
+        return lines;
+    }
+
+    /** One channel row: {@code reaction#channel "name": rate ..., cumulative ...}. */
+    static String vesselChannelLine(VesselChannelView view)
+    {
+        String conditions = view.conditions() == null || view.conditions().isBlank()
+                ? "none" : view.conditions();
+        return String.format(Locale.ROOT,
+                "  %s#%s \"%s\": rate %s mol/tick, cumulative %s g (%s mol), "
+                        + "catalyst activity %s, conditions %s",
+                view.reactionId(), view.channelId(), view.nameEn(),
+                formatRate(view.rateMolPerTick()), formatGrams(view.productGrams()),
+                formatMol(view.cumulativeMol()), formatPercent(view.catalystActivity()),
+                conditions);
+    }
+
+    /** Rate formatting: small rates keep scientific notation, common rates four decimals. */
+    static String formatRate(double value)
+    {
+        if (!Double.isFinite(value)) return "n/a";
+        if (value == 0.0) return "0";
+        if (Math.abs(value) < 1.0e-3) return String.format(Locale.ROOT, "%.3e", value);
+        return String.format(Locale.ROOT, "%.4f", value);
+    }
+
+    static String formatGrams(double value)
+    {
+        return Double.isFinite(value) ? String.format(Locale.ROOT, "%.3f", value) : "n/a";
+    }
+
+    static String formatMol(double value)
+    {
+        return Double.isFinite(value) ? String.format(Locale.ROOT, "%.4f", value) : "n/a";
+    }
+
+    static String formatPercent(double value)
+    {
+        return Double.isFinite(value) ? String.format(Locale.ROOT, "%.1f%%", value * 100.0) : "n/a";
+    }
+
 
     private static int giveApparatus(CommandSourceStack source, String id)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException

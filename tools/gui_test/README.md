@@ -2,9 +2,10 @@
 
 Repeatable harness for the P3.3 flowsheet work, the P3.4-C ethyl-acetate
 production line, the P3.4-E GUI re-checks, the P3.4-H/J dedicated-server line
-tests and the P3.5-6a five-device acceptance: a real Minecraft client driven by
-synthetic mouse/keyboard input, plus an isolated dedicated server driven over
-RCON. Nothing here changes game code, data or the player's survival save.
+tests, the P3.5-6a five-device acceptance and the P3.6-6 channel/route browser:
+a real Minecraft client driven by synthetic mouse/keyboard input, plus an
+isolated dedicated server driven over RCON. Nothing here changes game code, data
+or the player's survival save.
 
 The current scenario (P3.4-C, 2026-12-05) is the **first complete production
 line**: feed tank -> pump -> heater -> CSTR -> flash drum -> condenser/HX ->
@@ -31,6 +32,8 @@ but is no longer built by the world load function.
 | `run-server-line-test-console.ps1` | **P3.4-J console/RCON commit re-check**: isolated level `p3_gui_line2_server`, RCON `chemical flowsheet` (8 devices / 8 edges / CONVERGED), `chemical flowsheet commit true`, 150 s sampling of all eight containers (product gain + non-catalyst mass conservation), save/restart recovery, two SLP pings. Writes `evidence/server/line2/` |
 | `run-p35-gui-test.ps1` | **P3.5-6a GUI acceptance (real client)**: enters `p3-gui-line`, resets the five P3.5 rigs, opens each device GUI with the mouse, changes one parameter, commits, reads running metrics/data in the GUI and feed/product containers, saves/re-enters. Writes `evidence/p35/` |
 | `run-p35-server-test.ps1` | **P3.5-6a dedicated-server/perf acceptance (no client)**: six networks (P3.4 line + five P3.5 rigs), topology/status, commit, 120 s sampling, per-rig conservation, distillation P95/P99, JVM/GC/CPU, save/restart, SLP x2, and (unless `-SkipSelfTest`) a `CHEMICAL_SELFTEST=1` smoke/20-reactor leg. Writes `evidence/p35/server/` |
+| `run-p36-gui-test.ps1` | **P3.6-6 real GUI (no server)**: builds a toluene-nitration beaker (toluene/nitric acid/sulfuric acid/water on a heating mantle), opens ReactorScreen basic/advanced channel tables, GuideScreen -> RouteScreen basic/advanced, runs `/chemical routes ethyl_acetate 4`, saves/re-enters. Writes `evidence/p36/` |
+| `run-p36-server-test.ps1` | **P3.6-6 dedicated server (no client)**: RCON places/charges the vessel, waits for nitrotoluene, reads vessel NBT, runs `/chemical routes`, SLP x2. Writes `evidence/p36/server/` |
 | `scenario/read_line_save.py` | reads the line block entities directly from the Anvil region files into `world-state.json` (independent of screenshots) |
 | `scenario/measure.py` | combines `world-state.json` with the values transcribed from the `/data get` and `/chemical stream` screenshots into `measurements.json` |
 | `scenario/line_charge.py` | charge calculation for the line (same basis as `ProductionLineSelfTest`) |
@@ -84,6 +87,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p35-gui-t
 # 9. P3.5-6a dedicated server + performance (no client, ~8-10 min including the
 #    full CHEMICAL_SELFTEST leg; add -SkipSelfTest to reuse an earlier smoke log)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p35-server-test.ps1
+
+# 10. P3.6-6 channel/route real GUI (~7 min, client world p3-gui-line)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p36-gui-test.ps1
+
+# 11. P3.6-6 channel/route dedicated server (no client, ~3 min)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p36-server-test.ps1
 ```
 
 The dedicated-server script runs Leg A (datapack line over RCON + restart + two
@@ -215,6 +224,13 @@ the planner gates the design flow to zero and reports `INSUFFICIENT_HEAD`.
   The dedicated-server RCON `chemical flowsheet` response for six networks is
   over the vanilla 4 KiB packet cap, so `run-p35-server-test.ps1` parses the
   compact `flowsheet devices`/`report` views instead.
+- **P3.6 channel table is GUI-only (see §18).** `VesselBlockEntity` sends the
+  channel names/rates/cumulative/activity/conditions in the client update tag;
+  `data get`/RCON exposes only the vessel contents and `active` reaction, not the
+  channel table. `run-p36-server-test.ps1` therefore verifies routes, vessel
+  products and SLP, and states this boundary explicitly. The RouteScreen/command
+  also shows `Double.MAX_VALUE`-sized upper bounds (e.g. `200-1.797e308 C`) for
+  conditions without an upper limit — an observed UI/data formatting defect.
 - Another agent may run `gradlew test/compileJava` in the same checkout; a
   concurrent `clean` can remove dev classes under a running `runServer`. The
   dedicated-server script waits for a 30 s quiet window before each boot, but

@@ -654,6 +654,7 @@
   "chemical.route.intermediates": "中间体：%s",
   "chemical.route.catalysts": "催化剂：%s",
   "chemical.route.conditions": "条件：%s",
+  "chemical.route.unbounded": "无上限",
   "chemical.route.channel": "通道：%s",
   "chemical.route.enthalpy": "焓变：%s kJ/mol",
   "chemical.route.reversible": "可逆（已建模逆向基元步）",

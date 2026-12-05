@@ -8,6 +8,9 @@
 > **P3.5-6a 补充（2026-12-05）**：PFR/extractor/crystallizer/dryer/distillation 五台新设备的真实 GUI、
 > dedicated-server、全量冒烟与性能，见 **§17**（首轮两个阻塞项经 task-46/47 修复后复测 **44/0**：
 > 精馏 P95 0.448 ms、extractor drift 0.0 g；首轮证据保留在 `evidence/p35/task45-baseline-server/`）。
+> **P3.6-6 补充（2026-12-05）**：多通道反应 ReactorScreen、GuideScreen/RouteScreen 与
+> `/chemical routes` 的真实 GUI + dedicated-server 验收见 **§18**（通道表 GUI-only、无上限条件
+> 显示 `Double.MAX_VALUE` 的 UI 缺陷已列为未验证）。
 > §1–§12 仍是 P3.3 "容器→泵→容器" 网络的历史记录，其场景脚本已由产线布景取代（`scenario/datapack`
 > 现在搭建产线，旧的 `build_rig` 函数保留但不再由世界加载函数调用）。
 >
@@ -58,6 +61,8 @@
 | `run-server-line-test-console.ps1` | P3.4-J 控制台 commit 复测（§16）：独立世界 `p3_gui_line2_server`，RCON 执行 flowsheet/stream/commit true，150 s 采样 8 容器、非催化守恒、重启恢复、SLP 2 次；输出 `evidence/server/line2/` |
 | `run-p35-gui-test.ps1` | P3.5-6a 五台新设备真实 GUI 验收（§17）：`p3-gui-line` 世界，逐台开 GUI/改参数/commit、读运行指标与容器、保存重进；输出 `evidence/p35/` |
 | `run-p35-server-test.ps1` | P3.5-6a 专用服务器+性能（§17）：6 网络、commit、120 s、各装置守恒、精馏 P95/P99、JVM/GC/CPU、保存重启、SLP 2 次；可选 `CHEMICAL_SELFTEST` 冒烟/20 反应器；输出 `evidence/p35/server/` |
+| `run-p36-gui-test.ps1` | P3.6-6 真实 GUI（§18）：甲苯硝化多通道 ReactorScreen 基础/高级、GuideScreen→RouteScreen 基础/高级、`/chemical routes`、保存重进；输出 `evidence/p36/` |
+| `run-p36-server-test.ps1` | P3.6-6 专用服务器（§18）：RCON 放置/装料 vessel、`/chemical routes`、容器产物、SLP 2 次；输出 `evidence/p36/server/` |
 | `scenario/read_line_save.py` | 直接读 Anvil region 文件，把产线 8 个 block entity 的容器/参数/泵速存成 `world-state.json`（不经截图） |
 | `scenario/measure.py` | 由 `world-state.json` + `data get`/`chemical stream` 截图转录值生成 `measurements.json`（单程转化率、闪蒸 β、纯度） |
 | `scenario/line_charge.py` | 产线装料计算（与 `ProductionLineSelfTest` 同基准：8000 mL 新鲜液 + 3000 mL 80 ℃ 平衡液） |
@@ -1001,3 +1006,105 @@ task-47 复测使用 `-SkipSelfTest`，未重复跑完整 SELFTEST）：
   task-46（精馏优化）与 task-47（FlowPlanner）的 Java 修复是另外两个任务，未 commit。
 - **验收状态**：GUI、五台设备、专用服务器、重启/SLP、性能均通过（task-47 复测 **44/0**）；
   首轮失败证据保留在 `evidence/p35/task45-baseline-server/`。
+
+## 18 P3.6-6 通道 / 路线真实 GUI + 服务器验收（2026-12-05）
+
+代码基线 **5775d6b**（P3.6-5：ReactorScreen 通道表；P3.6-4：RouteScreen 与 `/chemical routes`）。
+真实 ch-test 客户端 + 无客户端 dedicated server；证据 `tools/gui_test/evidence/p36/`。
+
+### 18.1 测试装置与客户端
+
+- 客户端世界 `p3-gui-line`，jar `chemical-1.36.0.jar`（1,971,791 B，SHA256
+  `A6C71F34BF5DB7F2345CE71316D5499A5FB5F6CA71D505F55105127482095565`），1280×720、guiScale=2。
+- 在 (40,201,0) 放 `chemical:beaker`（容量 5000 mL，密封）+ 下方 `heating_mantle`；装入
+  **甲苯 9.214 g + 硝酸 6.301 g + 硫酸 50 g + 水 1000 g**，装料目标 85 ℃；加热套先设 22 ℃/0 W，
+  避免默认 250 ℃ 在装料期间把硝酸分解；装料后再设 85 ℃/0 W。`02c-charge.png` 的 data get 显示
+  此时 48.2 ℃（低温装料态），运行 35 s 后容器 **nitrotoluene 12.76 g**、toluene 0.64 g、
+  硝酸 0.44 g，active=`toluene_nitration`，pH 0.30；GUI 打开时温度 63.1 ℃。
+
+### 18.2 ReactorScreen
+
+| 截图 | 内容 |
+| --- | --- |
+| `10-reactor-basic.png` | 基础层：温度 63.1 ℃、压力 --、pH 0.30、体积 1039/5000 mL、密封；反应名“甲苯的硝化”；**反应通道**两行：`甲苯...` 2.68e-07 mol/tick、`甲苯...` 1.68e-07 mol/tick，累计 0.00 g；下方内容物（硝酸/硝基甲苯/硫酸/甲苯/水） |
+| `11-reactor-advanced.png` | 点“高级”后：两通道显示 **催化剂活性 100%**、条件窗口 **T 15-95 ℃** / **T 25-110 ℃**（176 px 面板宽度导致通道名/条件尾部被截断），累计仍 0.00 g |
+| `41-reactor-after-reentry.png` | 保存重进后通道表恢复：温度 78.4 ℃，两通道 5.74e-07 / 3.71e-07 mol/tick，**累计 0.01 g**（累计按会话/引擎快照重置后重新累积，不是持久历史值） |
+
+- 基础表确认“名称（截断显示）/净速率/累计”三列语义；高级表确认条件与催化剂活性。通道名在
+  176 px 面板中被 `...` 截断，完整名称只能从 lang/数据包读取，这是 UI 布局限制（不伪造）。
+- 无通道的旧 vessel 界面仍使用原有单反应速率显示；本节未构造旧式单通道 vessel 的对照截图，
+  该点列为未验证（见 §18.6）。
+
+### 18.3 GuideScreen → RouteScreen
+
+| 截图 | 内容 |
+| --- | --- |
+| `20-guide.png` | 手持 `chemical:lab_manual` 右键打开化学实验手册；标题栏右侧“反应路线”入口 |
+| `21-routescreen-basic.png` | 点击“反应路线”打开 RouteScreen：目标 **乙酸（1/30）**、路线 **1/4 · 4 步**、原料/中间体/催化剂、四步反应树 |
+| `22-routescreen-advanced.png` | 点“高级”：每步显示条件窗口、催化剂与焓变；按钮变“基础” |
+| `23-routescreen-next-target.png` | “目标 >”切换到下一目标（同一 RouteScreen） |
+| `24-routes-command.png` | 关闭界面后 `/chemical routes ethyl_acetate 4` 的聊天输出尾部（conditions/intermediates，12 条路线中 9 条未显示） |
+
+- `/chemical routes ethyl_acetate 4` 服务端/客户端命令返回 **12 条路线**；route 1 为 4 步
+  （硝酸铵分解 → 蔗糖水解 → 发酵 → 乙酐乙酰化），原始原料 acetic_anhydride/ammonium_nitrate/sucrose。
+- **发现 UI/数据缺陷（未改代码）**：无上限温度条件的 RouteScreen/命令输出显示为
+  `200-17976931348623157...000 C`（约 `Double.MAX_VALUE`），条件窗口没有做“无上限”格式化；
+  §18.6 列为未验证/缺陷。
+- 默认 RouteScreen 的目标是乙酸（1/30），不是 ethyl_acetate；命令截图 24 因聊天滚动只显示尾部，
+  完整命令输出在 `evidence/p36/server/rcon-transcript.txt`。
+
+### 18.4 保存重进
+
+保存停止→回到标题→重进 `p3-gui-line`：
+- 容器/反应继续（41：78.4 ℃，nitrotoluene 0.093 mol；42 data get 可见）；
+- ReactorScreen 通道表恢复；**累计从 0.00 g 变 0.01 g**，说明累计是会话内/引擎快照值，重进后
+  从当前会话重新累计，不是跨存档历史；
+- GuideScreen/RouteScreen 重进后仍可打开并显示同一路线（`44-routes-after-reentry.png`）。
+
+### 18.5 专用服务器（无客户端）
+
+`tools/gui_test/run-p36-server-test.ps1`：level `p3_gui_p36_server`，端口 25570/25580，
+`gradlew runServer`，无客户端。RCON 放置同一 beaker/加热套并装料，35 s 后：
+
+- 容器 NBT 可读：toluene 9.214、nitric_acid 6.301、sulfuric_acid 50、water 1000 → 反应后
+  **nitrotoluene 2.8527 g**（`data get block`）；`engine` 路径只返回 `data_version:2`（ODE 状态
+  不在 `data get` 的保存标签中）。
+- `/chemical routes ethyl_acetate 4`：**12 条路线**，route 1 的 4 条边均打印 conditions/catalyst；
+  `/chemical routes nitrotoluene 3`：当前原料在 3 步内无路线（预期，因为服务器只做了容器装料，
+  未把原料加入全局“可用原料”集合）。
+- **通道表本身是 client update tag（GUI-only）**，`data get`/RCON 读不到名称/净速率/累计/活性；
+  服务器侧只能验证容器产物、active reaction 与 routes 命令输出。这是当前实现边界，不写成
+  “RCON 读取通道指标已通过”。
+- SLP **2/2** 握手成功（1.20.1，0/8 online）；服务器 RCON stop，端口释放。
+- 服务端结果：**10 项检查 / 0 FAIL**。
+
+### 18.6 未验证项
+
+1. 通道表（名称/速率/累计/活性/条件）只有 GUI，RCON/data get 不可见；服务端验收只覆盖 routes
+   命令与容器产物。
+2. 未测试旧式单通道 vessel 的 ReactorScreen 回退界面（无通道）对照截图。
+3. 未验证两个真实客户端/跨客户端同步；SLP 2/2 只是协议握手。
+4. RouteScreen 无上限条件显示 `Double.MAX_VALUE` 数值（约 1.797e308 C），是观察到的 UI/数据
+   格式化缺陷；未在本次修复范围。
+5. 未做专用服务器的通道累计 save/restart（GUI 侧做了保存重进；服务器侧只验证 routes/SLP）。
+6. 命令截图 24 仅显示聊天尾部；完整 12 条路线输出在 RCON transcript，未逐条渲染到 GUI。
+
+### 18.7 证据索引
+
+```
+tools/gui_test/evidence/p36/
+  run.json, latest.log                 客户端运行（408 s，jar 哈希）
+  02b-mantle.png / 02c-charge.png      加热套/装料（85 ℃ 附近）
+  03-vessel-debug.png                  容器/active=toluene_nitration
+  10/11/41-reactor-*.png               基础/高级/重进通道表
+  20-guide.png, 21/22/23-routescreen-* 手册/路线基础/高级/下一目标
+  24-routes-command.png                /chemical routes ethyl_acetate 4 聊天尾部
+  40/42/43/44-*.png                    重进后的世界/容器/路线
+tools/gui_test/evidence/p36/server/
+  results.json, rcon-transcript.txt, console.log, slp-pings.json
+```
+
+复现：`powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p36-gui-test.ps1`
+（需要 1.36.0 jar + ch-test 世界）；服务端：
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools/gui_test/run-p36-server-test.ps1`。
+

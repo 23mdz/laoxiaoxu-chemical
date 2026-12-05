@@ -380,6 +380,31 @@ class RouteBrowserTest
     }
 
     @Test
+    void conditionSummariesNeverPrintUnboundedSentinels()
+    {
+        int checked = 0;
+        for (RouteStep step : browser.steps())
+        {
+            RouteConditions conditions = step.conditions();
+            String summary = conditions.summary();
+            checked++;
+            assertFalse(summary.contains("E308"), step.id() + " leaked a sentinel: " + summary);
+            assertFalse(summary.contains("17976931348623157"),
+                    step.id() + " leaked Double.MAX_VALUE: " + summary);
+            assertTrue(summary.length() < 200, step.id() + " condition text is too long: " + summary);
+            if (conditions.restrictsTemperature()
+                    && conditions.maxTemperatureC() >= Reaction.ChannelConditions.MAX_TEMPERATURE_C)
+                assertTrue(summary.contains("..— C"), step.id()
+                        + " unbounded upper temperature must use the marker: " + summary);
+            if (conditions.restrictsPressure()
+                    && conditions.maxPressureKpa() >= Double.MAX_VALUE)
+                assertTrue(summary.contains("..— kPa"), step.id()
+                        + " unbounded upper pressure must use the marker: " + summary);
+        }
+        assertTrue(checked > 100, "the shipped network must expose many condition windows, got " + checked);
+    }
+
+    @Test
     void interestingTargetsAreBoundedForUi()
     {
         long start = System.nanoTime();
