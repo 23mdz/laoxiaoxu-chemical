@@ -127,8 +127,9 @@ def main():
         "data merge block 26 201 4 {" + contents(
             [("water", 900.0), ("acetic_acid", 100.0)], 10000, 25.0) + "}",
         "data merge block 27 201 4 {speed_rpm:60,tank:" + tank_empty(2000) + "}",
-        "data merge block 28 201 4 {" + empty(4000, 25.0) + "," + settings(
-            target_temperature_c=25.0, stages=3.0, extract_k=6.0, pressure_pa=101325.0) + "}",
+        "data merge block 28 201 4 {solute:\"acetic_acid\"," + empty(4000, 25.0) + ","
+                + settings(target_temperature_c=25.0, stages=3.0, extract_k=6.0,
+                           pressure_pa=101325.0) + "}",
         "data merge block 29 201 4 {" + empty(10000) + "}",
         "data merge block 28 200 4 {" + empty(10000) + "}",
         "data merge block 28 202 3 {" + contents([("ethyl_acetate", 4000.0)], 10000, 25.0) + "}",

@@ -1,5 +1,6 @@
 package com.chemical.apparatus.flowsheet;
 
+import com.chemical.api.Substance;
 import com.chemical.blockentity.ContinuousProcessBlockEntity;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceContext;
@@ -84,7 +85,7 @@ final class ProcessUnits
             case HEATER -> new Heater(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
-            case EXTRACTOR -> new Extractor(be, targets);
+            case EXTRACTOR -> new Extractor(be);
             case CRYSTALLIZER -> new Crystallizer(be, targets);
             case DRYER -> new Dryer(be, targets);
             case DISTILLATION -> new Distillation(be, targets);
@@ -326,25 +327,56 @@ final class ProcessUnits
     }
 
     /**
-     * Deterministic default solute of a separation unit: the plant's declared
-     * target product when the feed contains it, otherwise the feed component
-     * with the smallest mole fraction (the trace impurity a separation stage
-     * removes). No substance id is hard-coded here.
+     * Tier-1 liquid-liquid extractor support. The world extractor carries one
+     * explicit distribution coefficient K, so a component only has extraction
+     * data when it is a known condensed substance (a permanent gas cannot be
+     * split by the liquid-liquid model). There is no per-species LLE table: the
+     * configured K is the device's data and auto mode must never guess a
+     * solute for which the model has no phase pair.
      */
-    static String defaultSolute(MetricSpec.Context targets, MaterialStream feed)
+    static boolean hasExtractionData(String substanceId)
+    {
+        if (substanceId == null || substanceId.isBlank()) return false;
+        Substance substance;
+        try
+        {
+            substance = SubstanceManager.getOrFallback(substanceId);
+        }
+        catch (RuntimeException exception)
+        {
+            return false;
+        }
+        return substance != null && substance.molarMass() > 0.0 && !substance.state().isGas();
+    }
+
+    /**
+     * Deterministic auto solute of the extractor. It deliberately ignores the
+     * plant target context: that target describes the reaction an upstream
+     * reactor runs and must never override a separator's own configuration.
+     *
+     * <p>Candidates are feed components that are not the dominant carrier, do
+     * not already belong to the solvent stream (they would not leave the feed
+     * phase) and have tier-1 extraction data. The smallest mole fraction (the
+     * trace impurity a separation stage removes) wins.</p>
+     */
+    static String autoSolute(MaterialStream feed, MaterialStream solvent)
     {
         Map<String, Double> fractions = streamFractions(feed);
         if (fractions.isEmpty()) return null;
-        MetricSpec spec = targets == null ? null : targets.spec();
-        if (spec != null && fractions.containsKey(spec.targetProduct())) return spec.targetProduct();
+        String carrier = dominantComponent(feed);
+        Map<String, Double> solventFractions = streamFractions(solvent);
         String best = null;
         double bestFraction = Double.POSITIVE_INFINITY;
         for (Map.Entry<String, Double> entry : fractions.entrySet())
         {
+            String substanceId = entry.getKey();
+            if (substanceId.equals(carrier) || entry.getValue() <= 0.0) continue;
+            if (solventFractions.containsKey(substanceId)) continue;
+            if (!hasExtractionData(substanceId)) continue;
             if (entry.getValue() < bestFraction)
             {
                 bestFraction = entry.getValue();
-                best = entry.getKey();
+                best = substanceId;
             }
         }
         return best;
@@ -1102,10 +1134,22 @@ final class ProcessUnits
      * attached is counted as discharged in the metrics, so material never
      * disappears silently.</p>
      */
+    /**
+     * Multi-stage liquid-liquid extractor. The solute is the block entity's own
+     * {@code solute} parameter; auto mode selects only a feed component with
+     * tier-1 extraction data that the configured solvent can actually take out
+     * (never the plant target, which describes an upstream reactor). Ports:
+     * two inlets = feed + solvent (the top face is the solvent), {@code up} /
+     * {@code east} = extract, {@code down} = raffinate.
+     *
+     * <p>When the feed is empty but the solvent still flows, the solvent is
+     * routed through the extract outlet with an explicit {@code
+     * SEP_EXTRACTOR_NO_FEED} diagnostic instead of failing the plant: a starved
+     * extractor must never become a mass sink (P3.9-7 soak).</p>
+     */
     static final class Extractor implements ProcessUnit
     {
         private final ContinuousProcessBlockEntity owner;
-        private final MetricSpec.Context targets;
         private final ArrayMaterialStream feed = new ArrayMaterialStream();
         private final ArrayMaterialStream solvent = new ArrayMaterialStream();
         private final ArrayMaterialStream extract = new ArrayMaterialStream();
@@ -1115,10 +1159,9 @@ final class ProcessUnits
         private double deviceK = Double.NaN;
         private ExtractorDevice device;
 
-        Extractor(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
+        Extractor(ContinuousProcessBlockEntity owner)
         {
             this.owner = owner;
-            this.targets = targets == null ? new MetricSpec.Context() : targets;
         }
 
         @Override
@@ -1138,6 +1181,7 @@ final class ProcessUnits
             totals.begin(flow.stepOrdinal());
             boolean feedFlowing = feed.totalMolarFlow() > 1.0e-12;
             boolean solventFlowing = solvent.totalMolarFlow() > 1.0e-12;
+            String configured = owner.solute();
             if (!feedFlowing && !solventFlowing)
             {
                 for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
@@ -1145,14 +1189,77 @@ final class ProcessUnits
                 totals.record("extract_g", 0.0);
                 totals.record("raffinate_g", 0.0);
                 totals.record("discharged_g", 0.0);
-                publishIdle();
+                publishIdle(configured);
                 return;
             }
-            String solute = defaultSolute(targets, feedFlowing ? feed : solvent);
-            if (solute == null) solute = dominantComponent(solvent);
+            String extractPort = pickPort(context.outputStreams().keySet(), "up", facing,
+                    "east", "down", "west", "north", "south");
+            String raffinatePort = pickPort(context.outputStreams().keySet(), "down", facing,
+                    "east", "west", "north", "south", "up");
+            if (raffinatePort != null && raffinatePort.equals(extractPort)) raffinatePort = null;
+            if (raffinatePort == null && extractPort == null)
+            {
+                for (String port : new TreeSet<>(context.outputStreams().keySet()))
+                {
+                    extractPort = port;
+                    break;
+                }
+            }
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (!feedFlowing)
+            {
+                // solvent-only state: pass the solvent through the extract
+                // outlet so the upstream pump's mass stays in the world
+                extract.clear();
+                raffinate.clear();
+                copyStream(solvent, extract);
+                if (extractPort == null)
+                    throw new DeviceException(flow.id(), "SEP_EXTRACTOR_NO_OUTLET",
+                            "extractor '" + flow.id() + "' has no outlet to route the solvent through");
+                routed.put(extractPort, extract);
+                route(context, routed);
+                double stepSolvent = massFlowGramsPerSecond(solvent) * context.dtSeconds();
+                totals.record("feed_g", 0.0);
+                totals.record("extract_g", stepSolvent);
+                totals.record("raffinate_g", 0.0);
+                totals.record("discharged_g", 0.0);
+                LinkedHashMap<String, String> values = new LinkedHashMap<>();
+                values.put("temperature_k", format(owner.targetTemperatureK(), 2));
+                values.put("stages", String.valueOf(owner.stageCount()));
+                values.put("distribution_k", format(owner.extractK(), 3));
+                values.put("solute", configured.isEmpty() ? "auto" : configured);
+                values.put("feed_mol_s", "0.000000");
+                values.put("solvent_mol_s", format(solvent.totalMolarFlow(), 6));
+                values.put("extract_mol_s", format(extract.totalMolarFlow(), 6));
+                values.put("raffinate_mol_s", "0.000000");
+                values.put("feed_g_s", format(massFlowGramsPerSecond(solvent), 3));
+                values.put("extract_g_s", format(massFlowGramsPerSecond(extract), 3));
+                values.put("raffinate_g_s", "0.000");
+                values.put("discharged_g_s", "0.000");
+                values.put("mass_balance_g_s", "0.000000");
+                values.put("feed_total_g", format(totals.get("feed_g"), 3));
+                values.put("extract_total_g", format(totals.get("extract_g"), 3));
+                values.put("raffinate_total_g", format(totals.get("raffinate_g"), 3));
+                values.put("discharged_total_g", format(totals.get("discharged_g"), 3));
+                values.put("level_pct", format(levelPercent(owner), 1));
+                owner.publish("bypass", values, List.of(
+                        "SEP_EXTRACTOR_NO_FEED: no feed; the solvent bypasses to the extract outlet"));
+                return;
+            }
+            String solute = configured.isEmpty() ? autoSolute(feed, solvent) : configured;
             if (solute == null)
-                throw new DeviceException(flow.id(), "SEP_EXTRACTOR_NO_FEED",
-                        "extractor '" + flow.id() + "' has no feed component to extract");
+                throw separatorError(flow, "SEP_EXTRACTOR_NO_SOLUTE",
+                        "extractor '" + flow.id() + "' auto mode found no feed component with "
+                                + "liquid-liquid distribution data; set the device's solute parameter "
+                                + "or feed a separable solute");
+            if (!streamFractions(feed).containsKey(solute))
+                throw separatorError(flow, "SEP_EXTRACTOR_SOLUTE_ABSENT",
+                        "extractor '" + flow.id() + "' configured solute '" + solute
+                                + "' is not present in the feed stream");
+            if (!hasExtractionData(solute))
+                throw separatorError(flow, "SEP_EXTRACTOR_NO_SOLUTE_DATA",
+                        "extractor '" + flow.id() + "' solute '" + solute
+                                + "' has no liquid-liquid distribution data");
             double k = owner.extractK();
             if (device == null || !solute.equals(deviceSolute) || Math.abs(k - deviceK) > 1.0e-12)
             {
@@ -1181,20 +1288,6 @@ final class ProcessUnits
                         "stages", owner.stageCount()), errorLines(exception));
                 throw exception;
             }
-            String extractPort = pickPort(context.outputStreams().keySet(), "up", facing,
-                    "east", "down", "west", "north", "south");
-            String raffinatePort = pickPort(context.outputStreams().keySet(), "down", facing,
-                    "east", "west", "north", "south", "up");
-            if (raffinatePort != null && raffinatePort.equals(extractPort)) raffinatePort = null;
-            if (raffinatePort == null && extractPort == null)
-            {
-                for (String port : new TreeSet<>(context.outputStreams().keySet()))
-                {
-                    extractPort = port;
-                    break;
-                }
-            }
-            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
             if (extractPort != null) routed.put(extractPort, extract);
             if (raffinatePort != null) routed.put(raffinatePort, raffinate);
             route(context, routed);
@@ -1242,9 +1335,21 @@ final class ProcessUnits
             owner.publish("extracting", values, List.of());
         }
 
-        private void publishIdle()
+        /**
+         * Publishes a separator configuration error on the GUI panel (visible in
+         * the block entity metrics/diagnostics) and returns the exception the
+         * evaluate method must throw.
+         */
+        private DeviceException separatorError(WorldFlowDevice flow, String code, String message)
         {
-            owner.publish("idle", panel("feed_mol_s", "0", "solvent_mol_s", "0",
+            owner.publish("error", panel("error", code), List.of(code + ": " + message));
+            return new DeviceException(flow.id(), code, message);
+        }
+
+        private void publishIdle(String configured)
+        {
+            owner.publish("idle", panel("solute", configured.isEmpty() ? "auto" : configured,
+                    "feed_mol_s", "0", "solvent_mol_s", "0",
                     "extract_mol_s", "0", "raffinate_mol_s", "0",
                     "extract_total_g", format(totals.get("extract_g"), 3),
                     "raffinate_total_g", format(totals.get("raffinate_g"), 3),
@@ -1255,8 +1360,11 @@ final class ProcessUnits
         @Override
         public String describe()
         {
+            String solute = owner.solute().isEmpty()
+                    ? (deviceSolute == null ? "auto" : "auto:" + deviceSolute)
+                    : owner.solute();
             return "extractor stages=" + owner.stageCount() + " K=" + format(owner.extractK(), 3)
-                    + " solute=" + (deviceSolute == null ? "auto" : deviceSolute);
+                    + " solute=" + solute;
         }
     }
 

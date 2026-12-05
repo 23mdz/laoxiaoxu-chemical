@@ -117,6 +117,7 @@ public final class P35DevicesSelfTest
             crystallizerLine();
             dryerLine();
             multiInletLine();
+            extractorTargetIsolation();
             parameterLabels();
         }
         catch (RuntimeException exception)
@@ -582,6 +583,7 @@ public final class P35DevicesSelfTest
         unit.setTargetTemperatureC(25.0);
         unit.setSetting(ContinuousProcessBlockEntity.STAGES, 3.0);
         unit.setSetting(ContinuousProcessBlockEntity.EXTRACT_K, 6.0);
+        unit.setSolute("acetic_acid");
         PumpBlockEntity feedPump = pumpAt(extractFeedPump());
         if (feedPump != null) feedPump.setSpeedRpm(60);
         PumpBlockEntity solventPump = pumpAt(extractSolventPump());
@@ -646,6 +648,8 @@ public final class P35DevicesSelfTest
         checkActive("extractor", extractor(), true);
         panelSync("extractor", unit);
         saveReload("extractor", extractor());
+        check("extractor solute parameter survives save/reload",
+                "acetic_acid".equals(processAt(extractor()).solute()));
 
         // the scheduler's unload pause must keep the holdup and resume cleanly
         check("extractor run can be paused for an unloaded chunk",
@@ -686,6 +690,7 @@ public final class P35DevicesSelfTest
         // pass-through case of two pumps that do not share one budget.
         extractorLongRun("equal pumps", 2, 2, 240);
         extractorLongRun("differential pumps", 2, 5, 240);
+        extractorStarvedPhase();
     }
 
     /**
@@ -723,6 +728,7 @@ public final class P35DevicesSelfTest
         unit.setTargetTemperatureC(25.0);
         unit.setSetting(ContinuousProcessBlockEntity.STAGES, 3.0);
         unit.setSetting(ContinuousProcessBlockEntity.EXTRACT_K, 6.0);
+        unit.setSolute("acetic_acid");
         FlowsheetScheduler.setCommitMode(level, extractor(), true);
         NetworkScheduler.invalidate(level, extractor());
         tickNetwork(2);
@@ -813,6 +819,260 @@ public final class P35DevicesSelfTest
         PumpBlockEntity solventPump = pumpAt(extractSolventPump());
         if (solventPump != null) mass += solventPump.getTank().getMass(species);
         return mass;
+    }
+
+    /**
+     * P3.9-7 soak regression: an extractor whose feed tank ran dry while the
+     * solvent pump still runs must not fail the plant. It routes the solvent
+     * through the extract outlet (mass stays in the world) and publishes the
+     * explicit {@code SEP_EXTRACTOR_NO_FEED} diagnostic.
+     */
+    private static void extractorStarvedPhase()
+    {
+        ChemicalMod.LOGGER.info("--- extractor starved feed (solvent bypass) ---");
+        ContinuousProcessBlockEntity feed = processAt(extractFeedTank());
+        ContinuousProcessBlockEntity solvent = processAt(extractSolventTank());
+        ContinuousProcessBlockEntity unit = processAt(extractor());
+        ContinuousProcessBlockEntity extract = processAt(extractTank());
+        PumpBlockEntity feedPump = pumpAt(extractFeedPump());
+        PumpBlockEntity solventPump = pumpAt(extractSolventPump());
+        if (feed == null || solvent == null || unit == null || extract == null
+                || feedPump == null || solventPump == null)
+        {
+            check("extractor starved-feed setup", false);
+            return;
+        }
+        charge(feed, 25.0, "water", EXTRACT_FEED_WATER_G, "acetic_acid", EXTRACT_FEED_ACID_G);
+        charge(solvent, 25.0, "ethyl_acetate", EXTRACT_SOLVENT_G);
+        extract.getContainer().clear();
+        feedPump.getTank().clear();
+        solventPump.getTank().clear();
+        feedPump.setSpeedRpm(2);
+        solventPump.setSpeedRpm(2);
+        unit.setSolute("acetic_acid");
+        FlowsheetScheduler.setCommitMode(level, extractor(), true);
+        NetworkScheduler.invalidate(level, extractor());
+        tickNetwork(2);
+        tickNetwork(TICKS_PER_STEP * 2);
+        // the feed tank runs dry, the solvent pump keeps running
+        feed.getContainer().clear();
+        double startWorld = extractorRigMass();
+        double startExtract = extract.getContainer().getTotalMass();
+        double startSolvent = solvent.getContainer().getMass("ethyl_acetate");
+        tickNetwork(TICKS_PER_STEP * 20);
+        FlowsheetRun run = runAt(extractor());
+        unit = processAt(extractor());
+        double endWorld = extractorRigMass();
+        double endExtract = extract.getContainer().getTotalMass();
+        double endSolvent = solvent.getContainer().getMass("ethyl_acetate");
+        if (run == null || unit == null)
+        {
+            check("extractor starved-feed run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("extractor starved feed", run);
+        double moved = startSolvent - endSolvent;
+        double gained = endExtract - startExtract;
+        check("extractor with an empty feed keeps the run CONVERGED (" + run.status() + ")",
+                run.status() == SolveStatus.CONVERGED);
+        check("extractor with an empty feed does not lose world mass (drift "
+                        + fmt(endWorld - startWorld, 3) + " g)",
+                Math.abs(endWorld - startWorld) < 1.0);
+        check("extractor with an empty feed bypasses the solvent to the extract tank ("
+                        + fmt(moved, 1) + " g moved, " + fmt(gained, 1) + " g received)",
+                moved > 1.0 && Math.abs(moved - gained) < 1.0);
+        check("extractor with an empty feed reports SEP_EXTRACTOR_NO_FEED",
+                unit.diagnostics().stream().anyMatch(line -> line.contains("SEP_EXTRACTOR_NO_FEED")));
+        check("extractor with an empty feed keeps its configured solute ("
+                        + unit.metrics().get("solute") + ")",
+                "acetic_acid".equals(unit.metrics().get("solute")));
+        check("extractor with an empty feed publishes the bypass status (" + unit.status() + ")",
+                "bypass".equals(unit.status()));
+
+        // auto mode with no separable component must be an explicit diagnostic,
+        // not a silent solvent pick
+        unit.setSolute("");
+        charge(feed, 25.0, "water", EXTRACT_FEED_WATER_G, "ethyl_acetate", 100.0);
+        charge(solvent, 25.0, "ethyl_acetate", EXTRACT_SOLVENT_G);
+        NetworkScheduler.invalidate(level, extractor());
+        tickNetwork(TICKS_PER_STEP * 3);
+        FlowsheetRun autoRun = runAt(extractor());
+        if (autoRun == null)
+        {
+            check("extractor auto-no-solute run exists", false);
+            return;
+        }
+        if (autoRun.status() != SolveStatus.DEVICE_FAILED) logRun("extractor auto no solute", autoRun);
+        check("extractor auto mode without a separable feed component fails explicitly ("
+                        + autoRun.status() + ")",
+                autoRun.status() == SolveStatus.DEVICE_FAILED);
+        check("extractor auto mode without a separable feed component reports "
+                        + "SEP_EXTRACTOR_NO_SOLUTE",
+                hasCode(autoRun.diagnostics(), "SEP_EXTRACTOR_NO_SOLUTE"));
+        unit.setSolute("acetic_acid");
+        charge(feed, 25.0, "water", EXTRACT_FEED_WATER_G, "acetic_acid", EXTRACT_FEED_ACID_G);
+        tickNetwork(TICKS_PER_STEP * 3);
+        FlowsheetRun recoveredRun = runAt(extractor());
+        check("extractor recovers after auto mode finds a separable solute ("
+                        + (recoveredRun == null ? "no run" : recoveredRun.status()) + ")",
+                recoveredRun != null && recoveredRun.status() == SolveStatus.CONVERGED);
+    }
+
+    // --------------------------------- extractor solute vs plant target ----
+
+    private static final int TARGET_Z = 2;
+    private static BlockPos targetFeedTank() { return at(1, 0, TARGET_Z); }
+    private static BlockPos targetFeedPump() { return at(2, 0, TARGET_Z); }
+    private static BlockPos targetCstr() { return at(3, 0, TARGET_Z); }
+    private static BlockPos targetCollector() { return at(4, 0, TARGET_Z); }
+    private static BlockPos targetExtractPump() { return at(5, 0, TARGET_Z); }
+    private static BlockPos targetExtractor() { return at(6, 0, TARGET_Z); }
+    private static BlockPos targetSolventPump() { return at(6, 1, TARGET_Z); }
+    private static BlockPos targetSolventTank() { return at(6, 1, TARGET_Z - 1); }
+    private static BlockPos targetExtractTank() { return at(7, 0, TARGET_Z); }
+    private static BlockPos targetRaffinateTank() { return at(6, -1, TARGET_Z); }
+
+    /**
+     * P3.9-7: the extractor's solute comes from its own {@code solute} parameter
+     * (or from auto mode), never from the plant's shared target, even when an
+     * upstream CSTR in the same flowsheet runs esterification
+     * (target = ethyl_acetate). Auto mode must pick a feed component with
+     * extraction data that the solvent can actually take out.
+     */
+    private static void extractorTargetIsolation()
+    {
+        ChemicalMod.LOGGER.info("--- extractor solute vs plant target ---");
+        place("process_tank", targetFeedTank(), Direction.EAST);
+        placePump(targetFeedPump(), Direction.WEST);
+        place("cstr_reactor", targetCstr(), Direction.NORTH);
+        place("process_tank", targetCollector(), Direction.EAST);
+        placePump(targetExtractPump(), Direction.WEST);
+        place("extractor", targetExtractor(), Direction.EAST);
+        place("process_tank", targetSolventTank(), Direction.EAST);
+        placePump(targetSolventPump(), Direction.NORTH);
+        place("process_tank", targetExtractTank(), Direction.EAST);
+        place("process_tank", targetRaffinateTank(), Direction.EAST);
+        ContinuousProcessBlockEntity feed = processAt(targetFeedTank());
+        ContinuousProcessBlockEntity cstr = processAt(targetCstr());
+        ContinuousProcessBlockEntity collector = processAt(targetCollector());
+        ContinuousProcessBlockEntity extractorBE = processAt(targetExtractor());
+        ContinuousProcessBlockEntity solvent = processAt(targetSolventTank());
+        PumpBlockEntity feedPump = pumpAt(targetFeedPump());
+        PumpBlockEntity extractPump = pumpAt(targetExtractPump());
+        PumpBlockEntity solventPump = pumpAt(targetSolventPump());
+        if (feed == null || cstr == null || collector == null || extractorBE == null
+                || solvent == null || feedPump == null || extractPump == null
+                || solventPump == null)
+        {
+            check("extractor target-isolation line built", false);
+            return;
+        }
+        // the P3.4-C line charge: esterification mixture + sulfuric acid catalyst
+        charge(feed, 20.0, "ethanol", 1_563.313, "acetic_acid", 6_113.107,
+                "sulfuric_acid", 361.760);
+        charge(cstr, 80.0, "ethanol", 44.093, "acetic_acid", 1_585.018,
+                "ethyl_acetate", 1_036.338, "water", 211.949, "sulfuric_acid", 135.595);
+        cstr.setTargetTemperatureC(80.0);
+        cstr.setSetting(ContinuousProcessBlockEntity.CONTROLLER_MAX_W, 50_000.0);
+        charge(solvent, 25.0, "ethyl_acetate", 2_000.0);
+        extractorBE.setTargetTemperatureC(25.0);
+        extractorBE.setSetting(ContinuousProcessBlockEntity.STAGES, 3.0);
+        extractorBE.setSetting(ContinuousProcessBlockEntity.EXTRACT_K, 6.0);
+        extractorBE.setSolute("acetic_acid");
+        feedPump.setSpeedRpm(20);
+        extractPump.setSpeedRpm(20);
+        solventPump.setSpeedRpm(5);
+        FlowsheetRun run = compileLine(targetFeedTank(), targetExtractor());
+        checkCompiled("extractor target-isolation line", run, 10, 10);
+        check("extractor target-isolation line accepts commit mode",
+                enableCommit(targetExtractor()));
+        tickNetwork(TICKS_PER_STEP * 6);
+        run = runAt(targetExtractor());
+        cstr = processAt(targetCstr());
+        extractorBE = processAt(targetExtractor());
+        if (run == null || cstr == null || extractorBE == null)
+        {
+            check("extractor target-isolation run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("extractor target isolation", run);
+        String plantTarget = cstr.metrics().get("target_species");
+        check("upstream CSTR publishes the ethyl-acetate plant target ("
+                        + plantTarget + ")",
+                "ethyl_acetate".equals(plantTarget));
+        check("extractor keeps its configured acetic-acid solute with target=ethyl_acetate ("
+                        + extractorBE.metrics().get("solute") + ")",
+                "acetic_acid".equals(extractorBE.metrics().get("solute")));
+        check("extractor stays CONVERGED with target=ethyl_acetate (" + run.status() + ")",
+                run.status() == SolveStatus.CONVERGED);
+        check("extractor target-isolation line runs the extracting status ("
+                        + extractorBE.status() + ")",
+                "extracting".equals(extractorBE.status()));
+
+        // auto mode: feed contains the plant target/solvent as a trace (the CSTR
+        // product) but the solvent phase is ethyl acetate. It must pick the
+        // acetic acid that actually distributes, not ethyl acetate.
+        extractorBE.setSolute("");
+        feedPump.setSpeedRpm(0);
+        charge(collector, 25.0, "water", 900.0, "acetic_acid", 100.0, "ethyl_acetate", 10.0);
+        tickNetwork(TICKS_PER_STEP * 4);
+        run = runAt(targetExtractor());
+        extractorBE = processAt(targetExtractor());
+        if (run == null || extractorBE == null)
+        {
+            check("extractor auto-solute run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("extractor auto solute", run);
+        check("extractor auto mode ignores target=ethyl_acetate and picks acetic_acid ("
+                        + extractorBE.metrics().get("solute") + ")",
+                "acetic_acid".equals(extractorBE.metrics().get("solute")));
+        check("extractor auto mode stays CONVERGED (" + run.status() + ")",
+                run.status() == SolveStatus.CONVERGED);
+
+        // explicit solute is device NBT, including the dropped item and update tag
+        extractorBE.setSolute("acetic_acid");
+        CompoundTag saved = extractorBE.saveWithoutMetadata();
+        CompoundTag item = extractorBE.saveProcessData();
+        CompoundTag update = extractorBE.getUpdateTag();
+        check("extractor stores the configured solute in its own NBT (saved '"
+                        + saved.getString("solute") + "', update '" + update.getString("solute")
+                        + "', item '" + item.getString("solute") + "')",
+                "acetic_acid".equals(saved.getString("solute"))
+                        && "acetic_acid".equals(update.getString("solute"))
+                        && "acetic_acid".equals(item.getString("solute")));
+        ContinuousProcessBlockEntity dropped = new ContinuousProcessBlockEntity(
+                targetExtractor().east(), level.getBlockState(targetExtractor()));
+        dropped.loadProcessData(item);
+        check("extractor dropped item keeps the configured solute ("
+                        + dropped.solute() + ")", "acetic_acid".equals(dropped.solute()));
+
+        // explicit solute that is not in the feed must be an explicit diagnostic
+        extractorBE.setSolute("benzene");
+        tickNetwork(TICKS_PER_STEP * 3);
+        run = runAt(targetExtractor());
+        extractorBE = processAt(targetExtractor());
+        if (run == null || extractorBE == null)
+        {
+            check("extractor missing-solute run exists", false);
+            return;
+        }
+        if (run.status() != SolveStatus.CONVERGED) logRun("extractor missing solute", run);
+        check("extractor with an absent configured solute fails explicitly ("
+                        + run.status() + ")", run.status() == SolveStatus.DEVICE_FAILED);
+        check("extractor with an absent configured solute reports SEP_EXTRACTOR_SOLUTE_ABSENT",
+                hasCode(run.diagnostics(), "SEP_EXTRACTOR_SOLUTE_ABSENT"));
+        check("extractor absent-solute diagnostic reaches the GUI panel ("
+                        + extractorBE.metrics().get("error") + ")",
+                "SEP_EXTRACTOR_SOLUTE_ABSENT".equals(extractorBE.metrics().get("error"))
+                        && extractorBE.diagnostics().stream()
+                        .anyMatch(line -> line.contains("SEP_EXTRACTOR_SOLUTE_ABSENT")));
+        extractorBE.setSolute("acetic_acid");
+        tickNetwork(TICKS_PER_STEP * 3);
+        run = runAt(targetExtractor());
+        check("extractor recovers after the configured solute returns ("
+                        + (run == null ? "no run" : run.status()) + ")",
+                run != null && run.status() == SolveStatus.CONVERGED);
     }
 
     private static double pumpMass(BlockPos pos)
@@ -1059,7 +1319,8 @@ public final class P35DevicesSelfTest
     {
         return fmt(be.targetTemperatureC(), 3) + "/" + fmt(be.pressurePa(), 3) + "/"
                 + fmt(be.heatDutyW(), 3) + "/" + be.segmentCount() + "/" + be.stageCount()
-                + "/" + fmt(be.extractK(), 6) + "/" + fmt(be.evaporationGPerS(), 6);
+                + "/" + fmt(be.extractK(), 6) + "/" + fmt(be.evaporationGPerS(), 6)
+                + "/" + be.solute();
     }
 
     /** Breaks the block, re-places it and reloads the saved NBT + dropped item. */

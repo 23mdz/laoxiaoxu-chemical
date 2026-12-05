@@ -156,10 +156,13 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
 
     private static final String TAG_SETTINGS = "settings";
     private static final String TAG_CONTAINER = "container";
+    private static final String TAG_SOLUTE = "solute";
 
     private final Kind kind;
     private final SimpleChemicalContainer container;
     private final Map<String, Double> settings = new LinkedHashMap<>();
+    /** Separation-unit solute override: "" = auto, otherwise a substance id. */
+    private String solute = "";
     private final Map<String, String> metrics = new LinkedHashMap<>();
     private final List<String> diagnostics = new ArrayList<>();
     private String status = "idle";
@@ -240,6 +243,31 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         if (Math.abs(settings.getOrDefault(key, Double.NaN) - value) < 1e-9) return;
         settings.put(key, value);
         commit();
+    }
+
+    /**
+     * Configured solute id of a separation device ({@code ""} = auto). It is
+     * stored as a plain device parameter (NBT {@code solute}) so a separator
+     * never has to derive its solute from a plant-wide target.
+     */
+    public String solute()
+    {
+        return solute;
+    }
+
+    public void setSolute(String substanceId)
+    {
+        String normalized = normalizeSolute(substanceId);
+        if (normalized.equals(solute)) return;
+        solute = normalized;
+        commit();
+    }
+
+    private static String normalizeSolute(String substanceId)
+    {
+        if (substanceId == null) return "";
+        String normalized = substanceId.trim().toLowerCase(Locale.ROOT);
+        return normalized.matches("[a-z0-9_]+") ? normalized : "";
     }
 
     public double targetTemperatureC()
@@ -449,6 +477,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         int hash = status.hashCode();
         for (Map.Entry<String, String> entry : metrics.entrySet())
             hash = 31 * hash + entry.getKey().hashCode() + 17 * entry.getValue().hashCode();
+        hash = 31 * hash + solute.hashCode();
         hash = 31 * hash + (int) Math.round(container.getTemperature() * 10.0);
         return hash;
     }
@@ -463,6 +492,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         for (Map.Entry<String, Double> entry : settings.entrySet())
             settingTag.putDouble(entry.getKey(), entry.getValue());
         tag.put(TAG_SETTINGS, settingTag);
+        tag.putString(TAG_SOLUTE, solute);
         return tag;
     }
 
@@ -477,6 +507,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
                 if (Double.isFinite(settingTag.getDouble(key))) settings.put(key, settingTag.getDouble(key));
         }
         if (tag.contains("status")) status = tag.getString("status");
+        solute = normalizeSolute(tag.getString(TAG_SOLUTE));
         readPanel(tag);
         setChanged();
     }
@@ -599,6 +630,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
                 if (Double.isFinite(settingTag.getDouble(key))) settings.put(key, settingTag.getDouble(key));
         }
         if (tag.contains("status")) status = tag.getString("status");
+        solute = normalizeSolute(tag.getString(TAG_SOLUTE));
         // the update tag (and only the update tag) carries the transient panel;
         // a save-game tag never does, so a client receives the live metrics and
         // diagnostics here while the disk format stays clean
@@ -638,6 +670,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             settingTag.putDouble(entry.getKey(), entry.getValue());
         tag.put(TAG_SETTINGS, settingTag);
         tag.putString("status", status);
+        tag.putString(TAG_SOLUTE, solute);
         BlockEntitySave.stamp(SaveCategory.CONTINUOUS_PROCESS, tag);
     }
 
@@ -652,6 +685,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         for (Map.Entry<String, Double> entry : settings.entrySet())
             settingTag.putDouble(entry.getKey(), entry.getValue());
         tag.put(TAG_SETTINGS, settingTag);
+        tag.putString(TAG_SOLUTE, solute);
         CompoundTag metricTag = new CompoundTag();
         for (Map.Entry<String, String> entry : metrics.entrySet())
             metricTag.putString(entry.getKey(), entry.getValue());

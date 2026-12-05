@@ -1227,13 +1227,15 @@ P3.8 UI 提交 **22bf005**；详细记录见 **[p3.9-final.md](p3.9-final.md)**�
 
 - **双客户端未验证**：本环境只有 1 个离线账号/1 个 HMCL 实例；尝试第二客户端在
   authentication/Realms 阶段未进服，连接/权威/同步/断线重连/卸载恢复均未验证。
-- **2h soak 未完成**：后台 7200 s job 于 2026-12-05T15:52:38 启动，**577.9 s 后终止**
-  （10 samples），且世界为 **61 networks / 37 devices**、commit 报 61 network(s)，不是要求的
-  6 网络/33 设备，因此不是有效的 P3.9 soak。10 样本代理值：TPS mean 19.998（min 19.985）、
-  MSPT mean 1.134 ms（max 1.963）、堆 max 1,821,615 KB、YGC 40→48、FGC 0、GCT 0.313→0.357 s、
-  NIC 包量 proxy 2,258/min、NaN 无、后续每样本 0 新异常；这些不构成 2h 六网络验收。
+- **2h clean soak 完成（7204.3 s / 120 samples）**：world `p39_soak_clean`，6 网络/33 设备，
+  commit ON；5 项 monitor checks 全 PASS。TPS mean **20.000**（min 19.987）、MSPT mean **0.649 ms**
+  （max 0.897）、堆 mean **1,579,049 KB**（max 1,585,796 KB）、CPU 349,437 ms/7204 s≈4.85% 单核、
+  sidecar GC YGC 96→156、FGC 0、GCT 0.494 s、NaN 无。**但 `network@28,200,4`（extractor）状态
+  `DEVICE_FAILED`（steps=49/sim=24.5 s），全程只有 5/6 CONVERGED**；包量与完整守恒 drift 未被
+  clean monitor 采集，未验证。
 - **性能未在 P3.9 重测**：沿用 §17/task-47 的 10 级精馏 P95 **0.448 ms**、20 反应器
   **20.91 µs/tick/reactor**、网络 scale 230.07 µs、TPS ~19.6-20.05；P3.9 专门的 MSPT/趋势同步/
   分配/包量未测。
-- 结论：GUI 部分通过；完整 P3.9 验收 **未完成**，不标 complete。
+- 结论：GUI 通过；2h soak 完成但有 1 个 extractor 网络失败，双客户端/包量/完整守恒未验证，
+  P3.9 整体仍为 partial，不标 complete。
 
