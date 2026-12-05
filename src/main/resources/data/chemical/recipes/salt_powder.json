@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:salt"
+    },
+    {
+      "item": "chemical:salt"
+    },
+    {
+      "item": "chemical:reagent_bottle"
+    }
+  ],
+  "result": {
+    "item": "chemical:reagent_bottle",
+    "count": 1,
+    "nbt": "{container:{contents:[{id:\"sodium_chloride\",mass:20.0,purity:1.0,dissolved:false,ground:true}]}}"
+  }
+}

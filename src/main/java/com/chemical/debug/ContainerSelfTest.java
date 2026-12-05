@@ -156,6 +156,8 @@ public final class ContainerSelfTest
             LegacyRemovalTest.run();
             WorldgenResourceSelfTest.run(server.overworld());
             PolymerProductSelfTest.run(server.overworld());
+            SurvivalEconomySelfTest.run(server.overworld());
+            ControllerSelfTest.run(server.overworld());
             server.halt(false);
         }
     }
