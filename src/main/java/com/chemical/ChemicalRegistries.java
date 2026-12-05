@@ -210,16 +210,20 @@ public final class ChemicalRegistries
         return ITEMS.register(id, () -> new BlockItem(ro.get(), new Item.Properties()));
     }
 
-    /** Registers the five P3.4 continuous process blocks and their items. */
+    /** Registers the five P3.4 continuous process blocks, their items and the P3.5 devices. */
     public static void registerContinuousProcess()
     {
         for (com.chemical.blockentity.ContinuousProcessBlockEntity.Kind kind
                 : com.chemical.blockentity.ContinuousProcessBlockEntity.Kind.values())
         {
             String id = kind.blockId();
-            RegistryObject<Block> block = BLOCKS.register(id, () -> kind.directional()
-                    ? new com.chemical.block.P35ProcessBlock(kind)
-                    : new com.chemical.block.ContinuousProcessBlock(kind));
+            RegistryObject<Block> block = BLOCKS.register(id, () -> switch (kind)
+            {
+                case DISTILLATION -> new com.chemical.block.DistillationColumnBlock(kind);
+                default -> kind.directional()
+                        ? new com.chemical.block.P35ProcessBlock(kind)
+                        : new com.chemical.block.ContinuousProcessBlock(kind);
+            });
             PROCESS_BLOCKS.add(block);
             PROCESS_ITEMS.put(id, ITEMS.register(id,
                     () -> new BlockItem(block.get(), new Item.Properties())));

@@ -213,6 +213,11 @@ public class ChemicalMod
             for (var block : ChemicalRegistries.VESSEL_BLOCKS.values())
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
                         block.get(), net.minecraft.client.renderer.RenderType.cutout());
+            // the distillation sight glass is a cutout texture, not an opaque cube
+            var distillationItem = ChemicalRegistries.PROCESS_ITEMS.get("distillation_column");
+            if (distillationItem != null && distillationItem.get() instanceof net.minecraft.world.item.BlockItem distillation)
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                        distillation.getBlock(), net.minecraft.client.renderer.RenderType.cutout());
             // the cooling jacket and the generic runtime apparatus also use the
             // transparent glass texture, otherwise they render as opaque cubes
             if (ChemicalRegistries.COOLING_JACKET_BLOCK != null)

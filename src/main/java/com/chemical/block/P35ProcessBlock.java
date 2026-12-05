@@ -83,6 +83,7 @@ public class P35ProcessBlock extends ContinuousProcessBlock
             case EXTRACTOR -> extractorParticles(level, random, x, y, z);
             case CRYSTALLIZER -> crystallizerParticles(level, random, x, y, z);
             case DRYER -> dryerParticles(level, random, x, y, z);
+            case DISTILLATION -> distillationParticles(level, random, x, y, z, facing);
             default -> { }
         }
     }
@@ -143,6 +144,39 @@ public class P35ProcessBlock extends ContinuousProcessBlock
             spawn(level, ParticleTypes.SMOKE,
                     x + (random.nextDouble() - 0.5) * 0.5, y + 0.6,
                     z + (random.nextDouble() - 0.5) * 0.5, 0.0, 0.015, 0.0);
+    }
+
+    /**
+     * Distillation column: vapour at the condenser head, reflux droplets running
+     * down the column wall and a faint warm shimmer at the reboiler. At most two
+     * particles per animateTick are spawned, so a large column hall stays cheap.
+     */
+    private static void distillationParticles(Level level, RandomSource random, double x, double y, double z,
+                                              Direction facing)
+    {
+        double side = 0.34;
+        if (random.nextInt(3) != 0)
+        {
+            // overhead vapour leaving the total condenser
+            spawn(level, ParticleTypes.CLOUD,
+                    x + (random.nextDouble() - 0.5) * 0.3,
+                    y + 0.95, z + (random.nextDouble() - 0.5) * 0.3,
+                    0.0, 0.012, 0.0);
+        }
+        if (random.nextInt(4) == 0)
+        {
+            // reflux dripping back from the condenser into the column
+            double px = x + facing.getStepX() * side - facing.getStepZ() * side;
+            double pz = z + facing.getStepZ() * side + facing.getStepX() * side;
+            spawn(level, ParticleTypes.DRIPPING_WATER, px, y + 0.78, pz, 0.0, -0.02, 0.0);
+        }
+        if (random.nextInt(6) == 0)
+        {
+            // reboiler warmth at the base
+            spawn(level, ParticleTypes.SMOKE,
+                    x + (random.nextDouble() - 0.5) * 0.5, y + 0.18,
+                    z + (random.nextDouble() - 0.5) * 0.5, 0.0, 0.01, 0.0);
+        }
     }
 
     private static void spawn(Level level, ParticleOptions type, double x, double y, double z,

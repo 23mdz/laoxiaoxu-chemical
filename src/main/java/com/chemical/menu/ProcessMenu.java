@@ -51,6 +51,14 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_EVAPORATION = 9;
     /** Dryer heat duty, shown and stepped in kW. */
     public static final int PARAMETER_DRYER_DUTY = 10;
+    /** Distillation column feed stage (1-based from the top). */
+    public static final int PARAMETER_FEED_STAGE = 11;
+    /** Distillation column reflux ratio R = L_r / D. */
+    public static final int PARAMETER_REFLUX_RATIO = 12;
+    /** Distillation column distillate molar flow D, mol/s. */
+    public static final int PARAMETER_DISTILLATE_FLOW = 13;
+    /** Distillation column total-condenser temperature, degrees C. */
+    public static final int PARAMETER_CONDENSER = 14;
 
     public final BlockPos blockPos;
 
@@ -80,10 +88,15 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_COOLANT_FLOW -> be.coolantFlowLps();
             case PARAMETER_UA -> be.uaWPerK();
             case PARAMETER_SEGMENTS -> be.segmentCount();
-            case PARAMETER_STAGES -> be.stageCount();
+            case PARAMETER_STAGES -> be.deviceKind() == ContinuousProcessBlockEntity.Kind.DISTILLATION
+                    ? be.columnStageCount() : be.stageCount();
             case PARAMETER_EXTRACT_K -> be.extractK();
             case PARAMETER_EVAPORATION -> be.evaporationGPerS();
             case PARAMETER_DRYER_DUTY -> be.heatDutyW() / 1000.0;
+            case PARAMETER_FEED_STAGE -> be.columnFeedStage();
+            case PARAMETER_REFLUX_RATIO -> be.refluxRatio();
+            case PARAMETER_DISTILLATE_FLOW -> be.distillateFlowMolPerS();
+            case PARAMETER_CONDENSER -> be.condenserTemperatureC();
             default -> 0.0;
         };
     }
@@ -105,6 +118,10 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_EXTRACT_K -> String.format(java.util.Locale.ROOT, "%.2f", value);
             case PARAMETER_EVAPORATION -> String.format(java.util.Locale.ROOT, "%.1f g/s", value);
             case PARAMETER_DRYER_DUTY -> String.format(java.util.Locale.ROOT, "%.1f kW", value);
+            case PARAMETER_FEED_STAGE -> String.format(java.util.Locale.ROOT, "%d", (int) Math.round(value));
+            case PARAMETER_REFLUX_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
+            case PARAMETER_DISTILLATE_FLOW -> String.format(java.util.Locale.ROOT, "%.3f mol/s", value);
+            case PARAMETER_CONDENSER -> String.format(java.util.Locale.ROOT, "%.0f C", value);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -126,7 +143,15 @@ public class ProcessMenu extends AbstractContainerMenu
             "dried_mol_s", "feed_g_s", "extract_g_s", "raffinate_g_s", "solid_g_s",
             "mother_liquor_g_s", "vapour_g_s", "dried_g_s", "discharged_g_s",
             "duty_w", "inlet_moisture_fraction", "outlet_moisture_fraction",
-            "energy_used_j", "energy_supplied_j", "temperature_k", "outlet_temp_k", "level_pct");
+            "energy_used_j", "energy_supplied_j", "temperature_k", "outlet_temp_k", "level_pct",
+            // P3.5 distillation column rows
+            "xD", "xB", "product_species", "distillate_mol_s", "bottoms_mol_s", "qc_kw", "qr_kw",
+            "feed_stage", "reflux_ratio", "distillate_flow_mol_s", "reflux_mol_s", "boilup_mol_s",
+            "pressure_kpa", "condenser_c", "condenser_actual_c", "subcooling_k", "iterations",
+            "fallbacks", "temperature_residual", "composition_residual", "material_residual",
+            "overall_material_residual", "relative_energy_residual", "energy_available",
+            "distillate_composition", "bottoms_composition", "stage_profile", "warnings",
+            "feed_total_g", "distillate_total_g", "bottoms_total_g");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -164,7 +189,8 @@ public class ProcessMenu extends AbstractContainerMenu
         if (value == null || value.isBlank())
             return net.minecraft.network.chat.Component.literal("-");
         if ("target_species".equals(key) || "limiting_reactant".equals(key)
-                || "solute".equals(key) || "carrier".equals(key) || "moisture".equals(key))
+                || "solute".equals(key) || "carrier".equals(key) || "moisture".equals(key)
+                || "product_species".equals(key))
         {
             String id = value.trim();
             if (id.indexOf(':') < 0 && !id.contains(" ")) // a bare substance id
@@ -202,14 +228,32 @@ public class ProcessMenu extends AbstractContainerMenu
                     Math.max(0.0, be.uaWPerK() + stepSign * 50.0));
             case 6 -> be.setSetting(ContinuousProcessBlockEntity.SEGMENT_COUNT,
                     Math.max(1.0, Math.min(100.0, Math.round(be.segmentCount() + stepSign * 5.0))));
-            case 7 -> be.setSetting(ContinuousProcessBlockEntity.STAGES,
-                    Math.max(1.0, Math.min(50.0, Math.round(be.stageCount() + stepSign))));
+            case 7 -> {
+                if (be.deviceKind() == ContinuousProcessBlockEntity.Kind.DISTILLATION)
+                    be.setSetting(ContinuousProcessBlockEntity.STAGE_COUNT,
+                            Math.max(1.0, Math.min(200.0,
+                                    Math.round(be.columnStageCount() + stepSign))));
+                else
+                    be.setSetting(ContinuousProcessBlockEntity.STAGES,
+                            Math.max(1.0, Math.min(50.0, Math.round(be.stageCount() + stepSign))));
+            }
             case 8 -> be.setSetting(ContinuousProcessBlockEntity.EXTRACT_K,
                     Math.max(0.01, Math.min(100.0, be.extractK() + stepSign * 0.5)));
             case 9 -> be.setSetting(ContinuousProcessBlockEntity.EVAPORATION_G_PER_S,
                     Math.max(0.0, Math.min(1000.0, be.evaporationGPerS() + stepSign * 5.0)));
             case 10 -> be.setSetting(ContinuousProcessBlockEntity.HEAT_DUTY_W,
                     Math.max(0.0, Math.min(1_000_000.0, be.heatDutyW() + stepSign * 5_000.0)));
+            case 11 -> be.setSetting(ContinuousProcessBlockEntity.FEED_STAGE,
+                    Math.max(1.0, Math.min((double) be.columnStageCount(),
+                            Math.round(be.columnFeedStage() + stepSign))));
+            case 12 -> be.setSetting(ContinuousProcessBlockEntity.REFLUX_RATIO,
+                    Math.max(0.0, Math.min(20.0, be.refluxRatio() + stepSign * 0.25)));
+            case 13 -> be.setSetting(ContinuousProcessBlockEntity.DISTILLATE_FLOW,
+                    Math.max(0.0, Math.min(1_000.0,
+                            Math.round((be.distillateFlowMolPerS() + stepSign * 0.01) * 1_000.0)
+                                    / 1_000.0)));
+            case 14 -> be.setSetting(ContinuousProcessBlockEntity.CONDENSER_C,
+                    Math.max(-20.0, Math.min(250.0, be.condenserTemperatureC() + stepSign * 5.0)));
             default -> { return false; }
         }
         return true;

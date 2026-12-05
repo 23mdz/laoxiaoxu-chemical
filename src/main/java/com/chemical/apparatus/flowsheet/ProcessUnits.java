@@ -16,6 +16,9 @@ import com.chemical.core.unitop.impl.HeatExchangerDevice;
 import com.chemical.core.unitop.impl.HeaterDevice;
 import com.chemical.core.unitop.pfr.PfrDevice;
 import com.chemical.core.unitop.pfr.PfrResult;
+import com.chemical.core.unitop.distillation.DistillationColumnDevice;
+import com.chemical.core.unitop.distillation.DistillationDiagnostics;
+import com.chemical.core.unitop.distillation.DistillationResult;
 import com.chemical.core.unitop.separation.CrystallizerDevice;
 import com.chemical.core.unitop.separation.DryerDevice;
 import com.chemical.core.unitop.separation.ExtractorDevice;
@@ -84,6 +87,7 @@ final class ProcessUnits
             case EXTRACTOR -> new Extractor(be, targets);
             case CRYSTALLIZER -> new Crystallizer(be, targets);
             case DRYER -> new Dryer(be, targets);
+            case DISTILLATION -> new Distillation(be, targets);
         };
     }
 
@@ -1588,6 +1592,307 @@ final class ProcessUnits
         {
             return "dryer duty=" + format(owner.heatDutyW(), 0) + " W moisture="
                     + (deviceMoisture == null ? "auto" : deviceMoisture);
+        }
+    }
+
+    // ------------------------------------------------------- DISTILLATION ----
+
+    /**
+     * P3.5 equilibrium-stage distillation column.
+     *
+     * <p>Ports: the {@code feed} stream is the merge of every connected input
+     * face; the top outlet (default {@code up}) is the net distillate and the
+     * bottom outlet (default {@code down}) is the bottoms. Any further outlet is
+     * left zero. The four semantic device ports are
+     * {@link ContinuousProcessBlockEntity#DISTILLATION_PORTS}: the reflux is an
+     * <b>internal</b> CMO stream of the frozen core model, so it is reported in
+     * the metrics (and drawn by the model) but never routed as an external
+     * material edge - duplicating it would create mass.</p>
+     *
+     * <p>The physics is the pure-Java
+     * {@link DistillationColumnDevice} with the exact NRTL gamma-phi VLE and the
+     * tier-1 ideal enthalpy basis, i.e. the same model as the frozen standard
+     * case. Unsupported modes ({@code cmo = 0}, a partial condenser, a
+     * non-equilibrium reboiler, an ideal fallback) and missing property data are
+     * rejected by the core with {@code DIST_*} diagnostics and no product is
+     * written.</p>
+     *
+     * <p>The column is a steady-state pass-through unit: feed in = distillate +
+     * bottoms out. The block's container is the column's liquid inventory shown
+     * by the sight glass (it is chargeable/droppable and survives save/reload)
+     * and is deliberately not part of the pass-through mass balance.</p>
+     */
+    static final class Distillation implements ProcessUnit
+    {
+        /** Stage rows published to the GUI/update tag (the rest is summarised). */
+        private static final int PROFILE_STAGES_PUBLISHED = 14;
+
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream distillate = new ArrayMaterialStream();
+        private final ArrayMaterialStream bottoms = new ArrayMaterialStream();
+        private final StepTotals totals = new StepTotals();
+        private DistillationColumnDevice device;
+        private DistillationResult last;
+
+        Distillation(ContinuousProcessBlockEntity owner, MetricSpec.Context targets)
+        {
+            this.owner = owner;
+        }
+
+        private DistillationColumnDevice device(WorldFlowDevice flow)
+        {
+            if (device == null)
+                device = new DistillationColumnDevice(flow.id(),
+                        ThermoAdapters.distillationVle(), ThermoAdapters.distillationEnthalpy());
+            return device;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), feed);
+            totals.begin(flow.stepOrdinal());
+            if (!(feed.totalMolarFlow() > 1.0e-12))
+            {
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                totals.record("feed_g", 0.0);
+                totals.record("distillate_g", 0.0);
+                totals.record("bottoms_g", 0.0);
+                totals.record("discharged_g", 0.0);
+                owner.publish("idle", panel(
+                        "xD", "-",
+                        "xB", "-",
+                        "stages", owner.columnStageCount(),
+                        "feed_stage", owner.columnFeedStage(),
+                        "reflux_ratio", format(owner.refluxRatio(), 2),
+                        "distillate_flow_mol_s", format(owner.distillateFlowMolPerS(), 6),
+                        "level_pct", format(levelPercent(owner), 1)), List.of());
+                return;
+            }
+
+            LinkedHashMap<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(DistillationColumnDevice.PARAMETER_STAGE_COUNT,
+                    (double) owner.columnStageCount());
+            parameters.put(DistillationColumnDevice.PARAMETER_FEED_STAGE,
+                    (double) owner.columnFeedStage());
+            parameters.put(DistillationColumnDevice.PARAMETER_REFLUX_RATIO, owner.refluxRatio());
+            parameters.put(DistillationColumnDevice.PARAMETER_DISTILLATE_FLOW,
+                    owner.distillateFlowMolPerS());
+            parameters.put(DistillationColumnDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            // the frozen core owns the supported mode set and the exact DIST_*
+            // rejection of cmo = 0 / partial condenser / non-equilibrium reboiler
+            parameters.put(DistillationColumnDevice.PARAMETER_CMO,
+                    owner.cmoEnabled() ? 1.0 : 0.0);
+            parameters.put(DistillationColumnDevice.PARAMETER_CONDENSER_TOTAL,
+                    owner.totalCondenser() ? 1.0 : 0.0);
+            parameters.put(DistillationColumnDevice.PARAMETER_REBOILER_PARTIAL,
+                    owner.equilibriumReboiler() ? 1.0 : 0.0);
+
+            distillate.clear();
+            bottoms.clear();
+            DistillationResult result;
+            try
+            {
+                device(flow).evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of("feed", feed),
+                        Map.of("distillate", distillate, "bottoms", bottoms),
+                        flow.holdup(), parameters));
+                result = device(flow).lastResult();
+            }
+            catch (DeviceException exception)
+            {
+                // a failed solve never leaves a half-written product behind
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "feed_mol_s", format(feed.totalMolarFlow(), 6),
+                        "stages", owner.columnStageCount(),
+                        "feed_stage", owner.columnFeedStage(),
+                        "reflux_ratio", format(owner.refluxRatio(), 2),
+                        "distillate_flow_mol_s", format(owner.distillateFlowMolPerS(), 6)),
+                        errorLines(exception));
+                throw exception;
+            }
+            last = result;
+
+            // a total condenser cannot run above the overhead dew point: the
+            // setpoint is a real operating boundary, not a hidden model input
+            double actualCondenserC = result.distillateTemperatureK() - 273.15;
+            double condenserSetpointC = owner.condenserTemperatureC();
+            if (condenserSetpointC > actualCondenserC + 1.0)
+            {
+                DeviceException unsupported = new DeviceException(flow.id(),
+                        DistillationDiagnostics.DIST_INVALID_INPUT,
+                        String.format(java.util.Locale.ROOT,
+                                "total-condenser temperature %.2f C is above the overhead dew point %.2f C; "
+                                        + "a total condenser cannot operate there (partial condensation is not modelled)",
+                                condenserSetpointC, actualCondenserC));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                owner.publish("error", panel("error", unsupported.diagnosticCode(),
+                        "condenser_c", format(condenserSetpointC, 2),
+                        "condenser_actual_c", format(actualCondenserC, 2)),
+                        errorLines(unsupported));
+                throw unsupported;
+            }
+
+            String facing = facingName(owner);
+            String distillatePort = pickPort(context.outputStreams().keySet(), "up", facing,
+                    "east", "west", "north", "south", "down");
+            String bottomsPort = pickPort(context.outputStreams().keySet(), "down",
+                    "east", "west", "north", "south", facing, "up");
+            if (bottomsPort != null && bottomsPort.equals(distillatePort)) bottomsPort = null;
+            if (distillatePort == null && bottomsPort == null)
+            {
+                TreeSet<String> sorted = new TreeSet<>(context.outputStreams().keySet());
+                java.util.Iterator<String> iterator = sorted.iterator();
+                if (iterator.hasNext()) distillatePort = iterator.next();
+                if (iterator.hasNext()) bottomsPort = iterator.next();
+            }
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (distillatePort != null) routed.put(distillatePort, distillate);
+            if (bottomsPort != null) routed.put(bottomsPort, bottoms);
+            route(context, routed);
+
+            double stepFeed = massFlowGramsPerSecond(feed) * context.dtSeconds();
+            double stepDistillate = massFlowGramsPerSecond(distillate) * context.dtSeconds();
+            double stepBottoms = massFlowGramsPerSecond(bottoms) * context.dtSeconds();
+            double stepDischarged = 0.0;
+            if (distillatePort == null) stepDischarged += stepDistillate;
+            if (bottomsPort == null) stepDischarged += stepBottoms;
+            totals.record("feed_g", stepFeed);
+            totals.record("distillate_g", stepDistillate);
+            totals.record("bottoms_g", stepBottoms);
+            totals.record("discharged_g", stepDischarged);
+
+            publish(result, condenserSetpointC, actualCondenserC, stepDischarged,
+                    context.dtSeconds(), distillatePort, bottomsPort);
+        }
+
+        private void publish(DistillationResult result, double condenserSetpointC,
+                             double actualCondenserC, double stepDischarged, double dtSeconds,
+                             String distillatePort, String bottomsPort)
+        {
+            List<String> warnings = new ArrayList<>();
+            SpeciesId light = result.lightComponent();
+            String lightId = light == null ? null : light.value();
+            double xD = light == null ? 0.0
+                    : result.distillateComposition().getOrDefault(light, 0.0);
+            double xB = light == null ? 0.0
+                    : result.bottomsComposition().getOrDefault(light, 0.0);
+            for (String warning : result.warnings())
+                warnings.add("warning: " + warning);
+            if (result.compositionExtrapolation())
+                warnings.add("warning: " + DistillationDiagnostics.DIST_COMPOSITION_EXTRAPOLATION
+                        + " stage/product composition lies outside the declared activity fit range");
+            if (!result.nonVolatileSpecies().isEmpty())
+                warnings.add("warning: treated as non-volatile (no Antoine/activity data): "
+                        + result.nonVolatileSpecies());
+            if (result.feedPressureMismatch())
+                warnings.add("warning: feed pressure differs from the column pressure");
+            if (!result.energyAvailable())
+                warnings.add("warning: " + DistillationDiagnostics.DIST_ENTHALPY_UNAVAILABLE
+                        + " Qc/Qr are not available for this feed");
+            if (distillatePort == null || bottomsPort == null)
+                warnings.add("warning: " + String.format(java.util.Locale.ROOT,
+                        "%.3f g/s product leaves the column without a receiving port",
+                        stepDischarged / Math.max(dtSeconds, 1.0e-12)));
+
+            LinkedHashMap<String, String> values = new LinkedHashMap<>();
+            values.put("xD", format(xD, 5));
+            values.put("xB", format(xB, 5));
+            if (lightId != null) values.put("product_species", lightId);
+            values.put("distillate_mol_s", format(result.distillateFlow(), 6));
+            values.put("bottoms_mol_s", format(result.bottomsFlow(), 6));
+            values.put("qc_kw", format(result.condenserDutyW() / 1000.0, 4));
+            values.put("qr_kw", format(result.reboilerDutyW() / 1000.0, 4));
+            values.put("stages", String.valueOf(result.stageCount()));
+            values.put("feed_stage", String.valueOf(result.feedStage()));
+            values.put("reflux_ratio", format(owner.refluxRatio(), 3));
+            values.put("distillate_flow_mol_s", format(owner.distillateFlowMolPerS(), 6));
+            values.put("reflux_mol_s", format(result.refluxLiquidFlow(), 6));
+            values.put("boilup_mol_s", format(result.rectifyingVapourFlow(), 6));
+            values.put("feed_mol_s", format(result.feedMolarFlow(), 6));
+            values.put("pressure_kpa", format(owner.pressurePa() / 1000.0, 2));
+            values.put("condenser_c", format(condenserSetpointC, 2));
+            values.put("condenser_actual_c", format(actualCondenserC, 2));
+            values.put("subcooling_k", format(actualCondenserC - condenserSetpointC, 2));
+            values.put("iterations", String.valueOf(result.iterations()));
+            values.put("fallbacks", String.valueOf(result.fallbackCount()));
+            values.put("temperature_residual", format(result.temperatureResidual(), 3));
+            values.put("composition_residual", format(result.compositionResidual(), 3));
+            values.put("material_residual", format(result.materialResidual(), 3));
+            values.put("overall_material_residual", format(result.overallMaterialResidual(), 3));
+            values.put("relative_energy_residual", format(result.relativeEnergyResidual(), 3));
+            values.put("energy_available", result.energyAvailable() ? "1" : "0");
+            values.put("mode", "CMO / total condenser / equilibrium reboiler");
+            values.put("distillate_composition", compositionSummary(result.distillateComposition()));
+            values.put("bottoms_composition", compositionSummary(result.bottomsComposition()));
+            values.put("stage_profile", stageProfile(result));
+            values.put("warnings", String.valueOf(warnings.size()));
+            values.put("discharged_g_s", format(stepDischarged / Math.max(dtSeconds, 1.0e-12), 4));
+            values.put("feed_total_g", format(totals.get("feed_g"), 3));
+            values.put("distillate_total_g", format(totals.get("distillate_g"), 3));
+            values.put("bottoms_total_g", format(totals.get("bottoms_g"), 3));
+            values.put("level_pct", format(levelPercent(owner), 1));
+            owner.publish("separating", values, warnings);
+        }
+
+        /** Deterministic "species=fraction, ..." summary sorted by species id. */
+        private static String compositionSummary(Map<SpeciesId, Double> composition)
+        {
+            java.util.TreeMap<String, Double> sorted = new java.util.TreeMap<>();
+            for (Map.Entry<SpeciesId, Double> entry : composition.entrySet())
+                sorted.put(entry.getKey().value(), entry.getValue());
+            StringBuilder builder = new StringBuilder();
+            for (Map.Entry<String, Double> entry : sorted.entrySet())
+            {
+                if (builder.length() > 0) builder.append(", ");
+                builder.append(entry.getKey()).append('=').append(format(entry.getValue(), 5));
+            }
+            return builder.toString();
+        }
+
+        /** "stage:x/y/T;..." for the GUI profile (first {@value #PROFILE_STAGES_PUBLISHED} stages). */
+        private static String stageProfile(DistillationResult result)
+        {
+            SpeciesId light = result.lightComponent();
+            StringBuilder builder = new StringBuilder();
+            int published = Math.min(PROFILE_STAGES_PUBLISHED, result.stages().size());
+            for (int index = 0; index < published; index++)
+            {
+                DistillationResult.Stage stage = result.stages().get(index);
+                if (builder.length() > 0) builder.append(';');
+                double x = light == null ? 0.0
+                        : stage.liquidMoleFractions().getOrDefault(light, 0.0);
+                double y = light == null ? 0.0
+                        : stage.vapourMoleFractions().getOrDefault(light, 0.0);
+                builder.append(stage.index()).append(':')
+                        .append(format(x, 5)).append('/')
+                        .append(format(y, 5)).append('/')
+                        .append(format(stage.temperatureK() - 273.15, 2));
+            }
+            return builder.toString();
+        }
+
+        @Override
+        public void commit(WorldFlowDevice flow)
+        {
+            // the block inventory is the column's liquid holdup shown by the
+            // sight glass: keep it at the reboiler temperature, the hottest
+            // liquid a real column inventory would see
+            if (last != null && Double.isFinite(last.bottomsTemperatureK()))
+                owner.getContainer().setTemperature(
+                        Math.max(0.0, last.bottomsTemperatureK() - 273.15));
+        }
+
+        @Override
+        public String describe()
+        {
+            return "distillation N=" + owner.columnStageCount()
+                    + " f=" + owner.columnFeedStage()
+                    + " R=" + format(owner.refluxRatio(), 2)
+                    + " D=" + format(owner.distillateFlowMolPerS(), 4) + " mol/s"
+                    + " P=" + format(owner.pressurePa() / 1000.0, 1) + " kPa";
         }
     }
 

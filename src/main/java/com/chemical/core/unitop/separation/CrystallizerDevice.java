@@ -282,8 +282,8 @@ public final class CrystallizerDevice extends AbstractFlowDevice
                     "the crystallisation model converted the entire feed to solid; no mother liquor "
                             + "remains to carry the crystalliser outlet");
 
-        verifyMaterialBalance(feedAmounts, solidMoles, motherMoles, evaporatedMolesPerSecond
-                * context.dtSeconds());
+        verifyMaterialBalance(feedAmounts, solidMoles, motherMoles,
+                evaporatedMolesPerSecond * context.dtSeconds(), context.dtSeconds());
 
         LinkedHashMap<SpeciesId, Double> solidFlows = toFlows(solidMoles, context.dtSeconds());
         LinkedHashMap<SpeciesId, Double> motherFlows = toFlows(motherMoles, context.dtSeconds());
@@ -360,21 +360,31 @@ public final class CrystallizerDevice extends AbstractFlowDevice
         return dutyW;
     }
 
-    private void verifyMaterialBalance(Map<SpeciesId, Double> feed,
+    /**
+     * Verifies the component material balance of one solve step.
+     *
+     * <p>The feed is a stream (mol/s) while the crystallisation model returns
+     * amounts (mol) for the step, so the feed is converted with
+     * {@code n_i = flow_i * dt} before the comparison: the balance must close for
+     * every step size, not only for {@code dt = 1 s}.</p>
+     */
+    private void verifyMaterialBalance(Map<SpeciesId, Double> feedFlows,
                                        Map<SpeciesId, Double> solidMoles,
                                        Map<SpeciesId, Double> motherMoles,
-                                       double evaporatedMoles) throws DeviceException
+                                       double evaporatedMoles,
+                                       double dtSeconds) throws DeviceException
     {
         double scale = 0.0;
-        for (double amount : feed.values()) scale += amount;
+        for (double flow : feedFlows.values()) scale += flow;
+        scale *= dtSeconds;
         double tolerance = MATERIAL_BALANCE_TOLERANCE * Math.max(1.0, scale);
-        Set<SpeciesId> species = new LinkedHashSet<>(feed.keySet());
+        Set<SpeciesId> species = new LinkedHashSet<>(feedFlows.keySet());
         species.addAll(solidMoles.keySet());
         species.addAll(motherMoles.keySet());
         if (evaporationSolvent != null) species.add(evaporationSolvent);
         for (SpeciesId component : species)
         {
-            double input = feed.getOrDefault(component, 0.0);
+            double input = feedFlows.getOrDefault(component, 0.0) * dtSeconds;
             double output = solidMoles.getOrDefault(component, 0.0)
                     + motherMoles.getOrDefault(component, 0.0);
             if (evaporationSolvent != null && evaporationSolvent.equals(component))
@@ -382,9 +392,10 @@ public final class CrystallizerDevice extends AbstractFlowDevice
             if (Math.abs(input - output) > tolerance)
             {
                 throw failure(SeparationDiagnostics.SEP_CRYSTALLIZER_MATERIAL_BALANCE_FAILED,
-                        String.format(Locale.ROOT, "crystalliser material balance is not closed for %s: "
-                                + "in %.12f mol, solid+mother+vapour %.12f mol (tolerance %.1e)",
-                                component, input, output, tolerance));
+                        String.format(Locale.ROOT, "crystalliser material balance is not closed for %s over "
+                                        + "dt = %.6f s: in %.12f mol, solid+mother+vapour %.12f mol "
+                                        + "(tolerance %.1e)",
+                                component, dtSeconds, input, output, tolerance));
             }
         }
     }

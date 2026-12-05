@@ -1,0 +1,124 @@
+{
+  "variants": {
+    "facing=north,active=false,level=0": {
+      "model": "chemical:block/distillation_column"
+    },
+    "facing=north,active=false,level=1": {
+      "model": "chemical:block/distillation_column_l1"
+    },
+    "facing=north,active=false,level=2": {
+      "model": "chemical:block/distillation_column_l2"
+    },
+    "facing=north,active=false,level=3": {
+      "model": "chemical:block/distillation_column_l3"
+    },
+    "facing=north,active=true,level=0": {
+      "model": "chemical:block/distillation_column_active"
+    },
+    "facing=north,active=true,level=1": {
+      "model": "chemical:block/distillation_column_l1_active"
+    },
+    "facing=north,active=true,level=2": {
+      "model": "chemical:block/distillation_column_l2_active"
+    },
+    "facing=north,active=true,level=3": {
+      "model": "chemical:block/distillation_column_l3_active"
+    },
+    "facing=east,active=false,level=0": {
+      "model": "chemical:block/distillation_column",
+      "y": 90
+    },
+    "facing=east,active=false,level=1": {
+      "model": "chemical:block/distillation_column_l1",
+      "y": 90
+    },
+    "facing=east,active=false,level=2": {
+      "model": "chemical:block/distillation_column_l2",
+      "y": 90
+    },
+    "facing=east,active=false,level=3": {
+      "model": "chemical:block/distillation_column_l3",
+      "y": 90
+    },
+    "facing=east,active=true,level=0": {
+      "model": "chemical:block/distillation_column_active",
+      "y": 90
+    },
+    "facing=east,active=true,level=1": {
+      "model": "chemical:block/distillation_column_l1_active",
+      "y": 90
+    },
+    "facing=east,active=true,level=2": {
+      "model": "chemical:block/distillation_column_l2_active",
+      "y": 90
+    },
+    "facing=east,active=true,level=3": {
+      "model": "chemical:block/distillation_column_l3_active",
+      "y": 90
+    },
+    "facing=south,active=false,level=0": {
+      "model": "chemical:block/distillation_column",
+      "y": 180
+    },
+    "facing=south,active=false,level=1": {
+      "model": "chemical:block/distillation_column_l1",
+      "y": 180
+    },
+    "facing=south,active=false,level=2": {
+      "model": "chemical:block/distillation_column_l2",
+      "y": 180
+    },
+    "facing=south,active=false,level=3": {
+      "model": "chemical:block/distillation_column_l3",
+      "y": 180
+    },
+    "facing=south,active=true,level=0": {
+      "model": "chemical:block/distillation_column_active",
+      "y": 180
+    },
+    "facing=south,active=true,level=1": {
+      "model": "chemical:block/distillation_column_l1_active",
+      "y": 180
+    },
+    "facing=south,active=true,level=2": {
+      "model": "chemical:block/distillation_column_l2_active",
+      "y": 180
+    },
+    "facing=south,active=true,level=3": {
+      "model": "chemical:block/distillation_column_l3_active",
+      "y": 180
+    },
+    "facing=west,active=false,level=0": {
+      "model": "chemical:block/distillation_column",
+      "y": 270
+    },
+    "facing=west,active=false,level=1": {
+      "model": "chemical:block/distillation_column_l1",
+      "y": 270
+    },
+    "facing=west,active=false,level=2": {
+      "model": "chemical:block/distillation_column_l2",
+      "y": 270
+    },
+    "facing=west,active=false,level=3": {
+      "model": "chemical:block/distillation_column_l3",
+      "y": 270
+    },
+    "facing=west,active=true,level=0": {
+      "model": "chemical:block/distillation_column_active",
+      "y": 270
+    },
+    "facing=west,active=true,level=1": {
+      "model": "chemical:block/distillation_column_l1_active",
+      "y": 270
+    },
+    "facing=west,active=true,level=2": {
+      "model": "chemical:block/distillation_column_l2_active",
+      "y": 270
+    },
+    "facing=west,active=true,level=3": {
+      "model": "chemical:block/distillation_column_l3_active",
+      "y": 270
+    }
+  }
+}

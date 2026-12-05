@@ -49,6 +49,13 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
     @Override
     protected void init()
     {
+        // the distillation column needs more room for the stage profile; the
+        // generic P3.4/P3.5 panels keep their compact layout
+        ContinuousProcessBlockEntity beforeInit = blockEntity();
+        boolean distillation = beforeInit != null
+                && beforeInit.deviceKind() == com.chemical.blockentity.ContinuousProcessBlockEntity.Kind.DISTILLATION;
+        imageWidth = distillation ? 340 : 300;
+        imageHeight = distillation ? 224 : 176;
         super.init();
         parameterLabels.clear();
         ContinuousProcessBlockEntity be = blockEntity();
@@ -59,7 +66,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         }).bounds(leftPos + imageWidth - 78, topPos + 6, 70, 16).build();
         addRenderableWidget(advancedToggle);
         if (be == null) return;
-        int y = topPos + 26;
+        int y = topPos + (distillation ? 24 : 26);
         switch (be.deviceKind())
         {
             case CSTR -> row(y, ProcessMenu.PARAMETER_TEMPERATURE, "chemical.process.temperature");
@@ -101,6 +108,17 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 y = row(y, ProcessMenu.PARAMETER_DRYER_DUTY, "chemical.process.duty");
                 y = row(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
             }
+            case DISTILLATION ->
+            {
+                // tower parameters: N, feed stage, R, D, P, total condenser
+                y = rowCompact(y, ProcessMenu.PARAMETER_STAGES, "chemical.process.stages");
+                y = rowCompact(y, ProcessMenu.PARAMETER_FEED_STAGE, "chemical.process.feed_stage");
+                y = rowCompact(y, ProcessMenu.PARAMETER_REFLUX_RATIO, "chemical.process.reflux_ratio");
+                y = rowCompact(y, ProcessMenu.PARAMETER_DISTILLATE_FLOW,
+                        "chemical.process.distillate_flow");
+                y = rowCompact(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
+                y = rowCompact(y, ProcessMenu.PARAMETER_CONDENSER, "chemical.process.condenser");
+            }
         }
         refreshParameterLabels();
     }
@@ -125,6 +143,22 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         addRenderableWidget(Button.builder(Component.literal("+"), b -> click(parameter * 2 + 1))
                 .bounds(leftPos + 134, y, 18, 18).build());
         return y + 22;
+    }
+
+    /** Compact row used by the distillation column (six parameters fit one column). */
+    private int rowCompact(int y, int parameter, String labelKey)
+    {
+        ContinuousProcessBlockEntity be = blockEntity();
+        double value = be == null ? 0.0 : ProcessMenu.parameterValue(be, parameter);
+        Button label = Button.builder(ProcessMenu.parameterLabel(parameter, labelKey, value), b -> { })
+                .bounds(leftPos + 8, y, 104, 16).build();
+        parameterLabels.put(parameter, label);
+        addRenderableWidget(label);
+        addRenderableWidget(Button.builder(Component.literal("-"), b -> click(parameter * 2))
+                .bounds(leftPos + 116, y, 16, 16).build());
+        addRenderableWidget(Button.builder(Component.literal("+"), b -> click(parameter * 2 + 1))
+                .bounds(leftPos + 136, y, 16, 16).build());
+        return y + 19;
     }
 
     @Override
@@ -164,6 +198,10 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case ProcessMenu.PARAMETER_EXTRACT_K -> "chemical.process.extract_k";
             case ProcessMenu.PARAMETER_EVAPORATION -> "chemical.process.evaporation";
             case ProcessMenu.PARAMETER_DRYER_DUTY -> "chemical.process.duty";
+            case ProcessMenu.PARAMETER_FEED_STAGE -> "chemical.process.feed_stage";
+            case ProcessMenu.PARAMETER_REFLUX_RATIO -> "chemical.process.reflux_ratio";
+            case ProcessMenu.PARAMETER_DISTILLATE_FLOW -> "chemical.process.distillate_flow";
+            case ProcessMenu.PARAMETER_CONDENSER -> "chemical.process.condenser";
             default -> "chemical.process.value";
         };
     }
@@ -188,6 +226,11 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         ContinuousProcessBlockEntity be = blockEntity();
         graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
         if (be == null) return;
+        if (be.deviceKind() == com.chemical.blockentity.ContinuousProcessBlockEntity.Kind.DISTILLATION)
+        {
+            renderDistillation(graphics, be);
+            return;
+        }
         int metricsX = leftPos + 166;
         int y = topPos + 26;
         int statusColor = "error".equals(be.status()) ? 0xE88080 : 0x9CE89C;
@@ -228,11 +271,160 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         }
     }
 
+    /** Curated basic rows of the distillation column. */
+    private static final String[] DISTILLATION_BASIC_METRICS = {
+            "product_species", "xD", "xB", "distillate_mol_s", "bottoms_mol_s",
+            "qc_kw", "qr_kw", "feed_mol_s", "reflux_mol_s"};
+
+    /**
+     * Distillation panel: tower parameters on the left, products/heat duties and
+     * (advanced tier) the per-stage x/y/T profile on the right. The basic tier
+     * keeps the operating numbers; the advanced tier adds the stage table, the
+     * reboiler/condenser residuals and the documented port conventions.
+     */
+    private void renderDistillation(GuiGraphics graphics, ContinuousProcessBlockEntity be)
+    {
+        int infoX = leftPos + 160;
+        int infoWidth = leftPos + imageWidth - 8 - infoX;
+        int y = topPos + 22;
+        int statusColor = "error".equals(be.status()) ? 0xE88080 : 0x9CE89C;
+        drawClipped(graphics, Component.translatable("chemical.process.status", be.status()).getString(),
+                infoX, y, statusColor, infoWidth);
+        y += 12;
+        if (showAdvanced)
+        {
+            drawClipped(graphics, Component.translatable("chemical.process.stage_profile").getString(),
+                    infoX + 22, y, 0xA0A8B8, infoWidth);
+            y += 11;
+            y = drawStageTable(graphics, be, infoX, y);
+            y += 2;
+            String distillate = be.metrics().get("distillate_mol_s");
+            String bottoms = be.metrics().get("bottoms_mol_s");
+            if (distillate != null && bottoms != null)
+            {
+                drawClipped(graphics, "D=" + distillate + "  B=" + bottoms + " mol/s",
+                        infoX, y, 0xC8C8D8, infoWidth);
+                y += 10;
+            }
+            String qc = be.metrics().get("qc_kw");
+            String qr = be.metrics().get("qr_kw");
+            if (qc != null && qr != null)
+            {
+                drawClipped(graphics, "Qc=" + qc + "  Qr=" + qr + " kW", infoX, y, 0xC8C8D8, infoWidth);
+                y += 10;
+            }
+            String iterations = be.metrics().get("iterations");
+            String material = be.metrics().get("material_residual");
+            String energy = be.metrics().get("relative_energy_residual");
+            if (iterations != null)
+            {
+                drawClipped(graphics, "iter=" + iterations + "  rM=" + material + "  rE=" + energy,
+                        infoX, y, 0x9CA8B8, infoWidth);
+                y += 10;
+            }
+        }
+        else
+        {
+            for (String key : DISTILLATION_BASIC_METRICS)
+            {
+                String value = be.metrics().get(key);
+                if (value == null) continue;
+                String line = ProcessMenu.metricTitle(key).getString() + ": "
+                        + ProcessMenu.metricValue(key, value).getString();
+                drawClipped(graphics, line, infoX, y, 0xC8C8D8, infoWidth);
+                y += 11;
+            }
+            drawClipped(graphics, Component.translatable("chemical.process.stage_profile_hint").getString(),
+                    infoX, y + 2, 0x808090, infoWidth);
+        }
+        drawLevelBar(graphics, be, leftPos + 8, topPos + 156);
+        drawDiagnostics(graphics, be, leftPos + 8, topPos + 202);
+        if (showAdvanced)
+        {
+            drawClipped(graphics, Component.translatable("chemical.process.ports.distillation").getString(),
+                    leftPos + 8, topPos + 168, 0x8898A8, 144);
+            drawClipped(graphics, Component.translatable("chemical.process.info.reflux_internal").getString(),
+                    leftPos + 8, topPos + 178, 0x788898, 144);
+        }
+    }
+
+    /** Draws the parsed {@code stage:x/y/T} metric rows (max 12 + a truncation note). */
+    private int drawStageTable(GuiGraphics graphics, ContinuousProcessBlockEntity be, int x, int y)
+    {
+        graphics.drawString(font, "#", x, y, 0x8898A8, false);
+        graphics.drawString(font, "x", x + 26, y, 0x8898A8, false);
+        graphics.drawString(font, "y", x + 74, y, 0x8898A8, false);
+        graphics.drawString(font, "T C", x + 120, y, 0x8898A8, false);
+        y += 10;
+        String profile = be.metrics().get("stage_profile");
+        if (profile == null || profile.isBlank())
+        {
+            drawClipped(graphics, "-", x, y, 0x808090, 160);
+            return y + 10;
+        }
+        String[] stages = profile.split(";");
+        int rows = Math.min(stages.length, 12);
+        for (int index = 0; index < rows; index++)
+        {
+            String[] halves = stages[index].split(":");
+            if (halves.length != 2) continue;
+            String[] values = halves[1].split("/");
+            graphics.drawString(font, halves[0], x, y, 0xC8C8D8, false);
+            if (values.length >= 1) graphics.drawString(font, values[0], x + 22, y, 0xD8D8E8, false);
+            if (values.length >= 2) graphics.drawString(font, values[1], x + 66, y, 0xD8D8E8, false);
+            if (values.length >= 3) graphics.drawString(font, values[2], x + 112, y, 0xE8E0C8, false);
+            y += 10;
+        }
+        String totalText = be.metrics().get("stages");
+        if (totalText != null)
+        {
+            try
+            {
+                int total = Integer.parseInt(totalText.trim());
+                if (total > rows)
+                {
+                    drawClipped(graphics, "+" + (total - rows) + " stages", x, y, 0x808090, 160);
+                    y += 10;
+                }
+            }
+            catch (NumberFormatException ignored)
+            {
+                // no truncation note for a malformed metric
+            }
+        }
+        return y;
+    }
+
+    /** Diagnostics block of the distillation panel (three lines, clipped). */
+    private void drawDiagnostics(GuiGraphics graphics, ContinuousProcessBlockEntity be, int x, int y)
+    {
+        java.util.List<String> diagnostics = be.diagnostics();
+        if (diagnostics.isEmpty())
+        {
+            drawClipped(graphics, Component.translatable("chemical.process.no_diagnostics").getString(),
+                    x, y, 0x808090, imageWidth - 16);
+            return;
+        }
+        for (int index = 0; index < diagnostics.size() && index < 3; index++)
+            drawClipped(graphics, diagnostics.get(index), x, y + index * 10, 0xE89090, imageWidth - 16);
+    }
+
+    /** Draws a font-clipped single line (metric values may exceed the panel). */
+    private void drawClipped(GuiGraphics graphics, String text, int x, int y, int colour, int width)
+    {
+        if (text == null || text.isEmpty()) return;
+        graphics.drawString(font, font.plainSubstrByWidth(text, Math.max(10, width)), x, y, colour, false);
+    }
+
     /** Level bar with a colour that shifts from cool blue to warm amber. */
     private void drawLevelBar(GuiGraphics graphics, ContinuousProcessBlockEntity be)
     {
-        int x = leftPos + 8;
-        int barY = topPos + 118;
+        drawLevelBar(graphics, be, leftPos + 8, topPos + 118);
+    }
+
+    /** Level bar at an explicit position (the column has a taller parameter list). */
+    private void drawLevelBar(GuiGraphics graphics, ContinuousProcessBlockEntity be, int x, int barY)
+    {
         String percent = be.metrics().get("level_pct");
         double level = 0.0;
         if (percent != null)
@@ -278,6 +470,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case EXTRACTOR -> "chemical.process.ports.extractor";
             case CRYSTALLIZER -> "chemical.process.ports.crystallizer";
             case DRYER -> "chemical.process.ports.dryer";
+            case DISTILLATION -> "chemical.process.ports.distillation";
             default -> null;
         };
         if (key == null) return;

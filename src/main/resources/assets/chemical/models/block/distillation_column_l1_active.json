@@ -1,0 +1,7 @@
+{
+  "parent": "chemical:block/distillation_column_l1",
+  "textures": {
+    "glow": "chemical:block/distillation_glow",
+    "reflux": "chemical:block/distillation_reflux"
+  }
+}

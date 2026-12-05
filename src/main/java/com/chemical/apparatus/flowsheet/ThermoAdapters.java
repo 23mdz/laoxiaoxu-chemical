@@ -44,6 +44,10 @@ public final class ThermoAdapters
     private static volatile DryerEnthalpyService dryerEnthalpy;
     private static volatile WorldHeatCapacity heatCapacity;
     private static volatile ThermoProperties properties;
+    /** Exact NRTL gamma-phi VLE of the P3.5 distillation column (tier-1.5 data). */
+    private static volatile com.chemical.core.thermo.impl.GammaPhiVleModel distillationVle;
+    /** Enthalpy service belonging to {@link #distillationVle()} (same property dataset). */
+    private static volatile com.chemical.core.thermo.impl.IdealEnthalpyService distillationEnthalpy;
 
     private ThermoAdapters()
     {
@@ -83,6 +87,42 @@ public final class ThermoAdapters
         return local;
     }
 
+    /**
+     * Exact NRTL gamma-phi VLE of the P3.5 distillation column
+     * ({@code GammaPhiVleModel.bundled()}, the same model as the frozen
+     * standard-case JUnit evidence). Unlike the flash drum's Raoult fallback it
+     * never silently uses gamma = 1: a missing pair or Antoine window fails
+     * explicitly inside the core solver, which maps it to
+     * {@code DIST_VLE_UNAVAILABLE} / {@code DIST_TEMPERATURE_OUT_OF_RANGE}.
+     */
+    public static com.chemical.core.thermo.impl.GammaPhiVleModel distillationVle()
+    {
+        com.chemical.core.thermo.impl.GammaPhiVleModel local = distillationVle;
+        if (local == null)
+        {
+            local = com.chemical.core.thermo.impl.GammaPhiVleModel.bundled();
+            distillationVle = local;
+        }
+        return local;
+    }
+
+    /**
+     * Enthalpy service paired with {@link #distillationVle()}: the tier-1 ideal
+     * (formation + sensible + latent) basis, exactly what the standard-case
+     * evidence uses. The continuous P3.4 devices keep the cheaper sensible-only
+     * service.
+     */
+    public static ThermoApi.EnthalpyService distillationEnthalpy()
+    {
+        com.chemical.core.thermo.impl.IdealEnthalpyService local = distillationEnthalpy;
+        if (local == null)
+        {
+            local = new com.chemical.core.thermo.impl.IdealEnthalpyService(distillationVle().properties());
+            distillationEnthalpy = local;
+        }
+        return local;
+    }
+
     /** Invalidates the cached adapters (data reload). */
     public static void clearCache()
     {
@@ -93,6 +133,8 @@ public final class ThermoAdapters
         dryerEnthalpy = null;
         heatCapacity = null;
         properties = null;
+        distillationVle = null;
+        distillationEnthalpy = null;
     }
 
     /**

@@ -149,6 +149,7 @@ public final class ContainerSelfTest
             FlowsheetSelfTest.run(server.overworld());
             ContinuousUnitSelfTest.run(server.overworld());
             P35DevicesSelfTest.run(server.overworld());
+            DistillationDeviceSelfTest.run(server.overworld());
             ProductionLineSelfTest.run(server.overworld());
             PerfSelfTest.run();
             LegacyRemovalTest.run();

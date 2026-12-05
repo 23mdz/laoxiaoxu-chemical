@@ -57,7 +57,9 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         PFR("pfr_reactor", 3_000),
         EXTRACTOR("extractor", 4_000),
         CRYSTALLIZER("crystallizer", 4_000),
-        DRYER("dryer", 2_000);
+        DRYER("dryer", 2_000),
+        /** P3.5-5b equilibrium-stage distillation column (appended to keep save ordinals stable). */
+        DISTILLATION("distillation_column", 6_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -74,10 +76,11 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
          */
         public boolean directional()
         {
-            return this == PFR || this == EXTRACTOR || this == CRYSTALLIZER || this == DRYER;
+            return this == PFR || this == EXTRACTOR || this == CRYSTALLIZER || this == DRYER
+                    || this == DISTILLATION;
         }
 
-        /** True for a P3.5 device (PFR / extractor / crystalliser / dryer). */
+        /** True for a P3.5 device (PFR / extractor / crystalliser / dryer / column). */
         public boolean p35()
         {
             return directional();
@@ -122,6 +125,33 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String EXTRACT_K = "extract_k";
     /** Crystalliser simplified-evaporation rate, grams of solvent per second (0 = cooling only). */
     public static final String EVAPORATION_G_PER_S = "evaporation_g_per_s";
+    /** Distillation column: N equilibrium stages (total condenser and reboiler excluded). */
+    public static final String STAGE_COUNT = "stage_count";
+    /** Distillation column: 1-based feed stage counted from the top. */
+    public static final String FEED_STAGE = "feed_stage";
+    /** Distillation column: reflux ratio R = L_r / D. */
+    public static final String REFLUX_RATIO = "reflux_ratio";
+    /** Distillation column: distillate molar flow D, mol/s (no default split ratio is hidden). */
+    public static final String DISTILLATE_FLOW = "distillate_flow_mol_s";
+    /** Distillation column: total-condenser operating temperature, degrees C. */
+    public static final String CONDENSER_C = "condenser_temperature_c";
+    /** Distillation column: constant-molar-overflow mode (1 supported, 0 is rejected). */
+    public static final String CMO = "cmo";
+    /** Distillation column: total condenser (1 supported, 0 = partial condenser rejected). */
+    public static final String CONDENSER_TOTAL = "condenser_total";
+    /** Distillation column: independent partial-vapourisation equilibrium reboiler (1 supported). */
+    public static final String REBOILER_PARTIAL = "reboiler_partial_equilibrium";
+
+    /**
+     * Semantic ports of the distillation column. The flowsheet maps the physical
+     * block faces onto {@code feed} / {@code distillate} / {@code bottoms};
+     * {@code reflux} is an internal CMO stream (the total condenser returns it
+     * inside the model) and is exposed as the fourth device port for the GUI,
+     * the model and the self-test. It deliberately carries no external
+     * material edge: routing the internal reflux twice would double-count mass.
+     */
+    public static final List<String> DISTILLATION_PORTS =
+            List.of("feed", "distillate", "bottoms", "reflux");
 
     private static final String TAG_SETTINGS = "settings";
     private static final String TAG_CONTAINER = "container";
@@ -157,6 +187,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             case CSTR, PFR -> 80.0;
             case FLASH -> 70.0;
             case CRYSTALLIZER -> 20.0;
+            case DISTILLATION -> 78.0;
             default -> 25.0;
         });
         settings.put(PRESSURE_PA, kind == Kind.FLASH ? 45_000.0 : 101_325.0);
@@ -174,6 +205,15 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(STAGES, kind == Kind.EXTRACTOR ? 3.0 : 0.0);
         settings.put(EXTRACT_K, kind == Kind.EXTRACTOR ? 1.0 : 0.0);
         settings.put(EVAPORATION_G_PER_S, 0.0);
+        // the standard case (P3.5-3a): N=10, f=5, R=2, D*=0.154 mol/s, 1 atm
+        settings.put(STAGE_COUNT, kind == Kind.DISTILLATION ? 10.0 : 0.0);
+        settings.put(FEED_STAGE, kind == Kind.DISTILLATION ? 5.0 : 0.0);
+        settings.put(REFLUX_RATIO, kind == Kind.DISTILLATION ? 2.0 : 0.0);
+        settings.put(DISTILLATE_FLOW, kind == Kind.DISTILLATION ? 0.154 : 0.0);
+        settings.put(CONDENSER_C, kind == Kind.DISTILLATION ? 25.0 : 0.0);
+        settings.put(CMO, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        settings.put(CONDENSER_TOTAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        settings.put(REBOILER_PARTIAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -265,6 +305,74 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         return Math.max(0.0, setting(EVAPORATION_G_PER_S));
     }
 
+    // ------------------------------------------------ distillation column ----
+
+    /** N, the number of equilibrium stages inside the column (1..200). */
+    public int columnStageCount()
+    {
+        return (int) Math.max(1.0, Math.min(200.0, Math.round(setting(STAGE_COUNT))));
+    }
+
+    /** 1-based feed stage counted from the top; clamped to the current stage count. */
+    public int columnFeedStage()
+    {
+        return (int) Math.max(1.0, Math.min(columnStageCount(), Math.round(setting(FEED_STAGE))));
+    }
+
+    /** Reflux ratio R = L_r / D (0..100). */
+    public double refluxRatio()
+    {
+        return Math.max(0.0, Math.min(100.0, setting(REFLUX_RATIO)));
+    }
+
+    /** Distillate molar flow D in mol/s. Required by the core; never derived from a fixed split. */
+    public double distillateFlowMolPerS()
+    {
+        return Math.max(0.0, setting(DISTILLATE_FLOW));
+    }
+
+    /** Total-condenser operating temperature in degrees C. */
+    public double condenserTemperatureC()
+    {
+        return Math.max(-50.0, Math.min(300.0, setting(CONDENSER_C)));
+    }
+
+    /** Constant-molar-overflow mode: false is rejected by the core with DIST_UNSUPPORTED_MODE. */
+    public boolean cmoEnabled()
+    {
+        return setting(CMO) >= 0.5;
+    }
+
+    /** Total condenser: false (a partial condenser) is rejected with DIST_UNSUPPORTED_MODE. */
+    public boolean totalCondenser()
+    {
+        return setting(CONDENSER_TOTAL) >= 0.5;
+    }
+
+    /** Independent equilibrium reboiler: false is rejected with DIST_UNSUPPORTED_MODE. */
+    public boolean equilibriumReboiler()
+    {
+        return setting(REBOILER_PARTIAL) >= 0.5;
+    }
+
+    /** Column liquid inventory fill in percent (the sight-glass level of the model). */
+    public double liquidLevelPercent()
+    {
+        int capacity = container.getCapacity();
+        if (capacity <= 0) return 0.0;
+        return Math.max(0.0, Math.min(100.0, 100.0 * container.getTotalVolume() / capacity));
+    }
+
+    /** Discrete sight-glass level of the distillation model, 0 (empty) .. 3 (full). */
+    public int distillationLevel()
+    {
+        double percent = liquidLevelPercent();
+        if (percent < 2.0) return 0;
+        if (percent < 34.0) return 1;
+        if (percent < 67.0) return 2;
+        return 3;
+    }
+
     /**
      * True while the last published status is an active operation. The P3.5
      * blocks mirror this into the {@code active} blockstate (glow model,
@@ -283,6 +391,22 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         boolean wanted = isWorking();
         if (state.getValue(com.chemical.block.P35ProcessBlock.ACTIVE) == wanted) return;
         level.setBlock(pos, state.setValue(com.chemical.block.P35ProcessBlock.ACTIVE, wanted), 3);
+    }
+
+    /**
+     * Mirrors the column liquid inventory into the model's sight-glass level.
+     * Only the distillation block carries the {@code level} property; the other
+     * P3.5 blocks keep their two-state {@code active} model.
+     */
+    private void syncLevelState(Level level, BlockPos pos, BlockState state)
+    {
+        if (kind != Kind.DISTILLATION) return;
+        // re-read: syncActiveState may have just written the active property
+        BlockState current = level.getBlockState(pos);
+        if (!(current.getBlock() instanceof com.chemical.block.DistillationColumnBlock block)) return;
+        int wanted = distillationLevel();
+        if (current.getValue(com.chemical.block.DistillationColumnBlock.LEVEL) == wanted) return;
+        level.setBlock(pos, current.setValue(com.chemical.block.DistillationColumnBlock.LEVEL, wanted), 3);
     }
 
     public String status()
@@ -363,6 +487,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         // P3.5: mirror the working status into the blockstate so the glow model
         // and the client particles follow the real unit state
         be.syncActiveState(level, pos, state);
+        be.syncLevelState(level, pos, state);
         if (be.tickCounter % 20 != 0) return;
         if (be.stateSignature() != be.lastSyncSignature)
         {
