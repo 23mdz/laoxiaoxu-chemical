@@ -128,6 +128,17 @@ public final class ChemicalRegistries
     /** Polymer insulation block (building material made from sheet + adhesive). */
     public static RegistryObject<Block> POLYMER_INSULATION_BLOCK;
 
+    // ------------------------------------------------------- P3.8 process controller ----
+    /** PID process controller block + item. */
+    public static RegistryObject<Block> CONTROLLER_BLOCK;
+    public static RegistryObject<Item> CONTROLLER_ITEM;
+    /** Controller block entity (block, PID state and trend history). */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.ControllerBlockEntity>>
+            CONTROLLER_BLOCK_ENTITY;
+    /** Controller parameter/trend menu. */
+    public static RegistryObject<net.minecraft.world.inventory.MenuType<
+            com.chemical.menu.ControllerMenu>> CONTROLLER_MENU;
+
     private ChemicalRegistries()
     {
     }
@@ -354,6 +365,25 @@ public final class ChemicalRegistries
     {
         RegistryObject<Block> ro = BLOCKS.register(id, block);
         return ITEMS.register(id, () -> new BlockItem(ro.get(), new Item.Properties()));
+    }
+
+    /**
+     * P3.8 process controller: a faced instrument panel block whose block entity
+     * runs a PID loop over a nearby device measurement and drives an analogue
+     * redstone output 0..15. The menu/block entity type are registered in
+     * {@code ChemicalMod} once the block exists.
+     */
+    public static void registerController()
+    {
+        CONTROLLER_BLOCK = BLOCKS.register("controller",
+                () -> new com.chemical.block.ControllerBlock(
+                        net.minecraft.world.level.block.Block.Properties.of()
+                                .mapColor(net.minecraft.world.level.material.MapColor.COLOR_GRAY)
+                                .strength(2.5f, 4.0f)
+                                .sound(net.minecraft.world.level.block.SoundType.METAL)
+                                .noOcclusion()));
+        CONTROLLER_ITEM = ITEMS.register("controller",
+                () -> new BlockItem(CONTROLLER_BLOCK.get(), new Item.Properties()));
     }
 
     /** Registers the five P3.4 continuous process blocks, their items and the P3.5 devices. */

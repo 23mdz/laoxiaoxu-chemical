@@ -4,6 +4,9 @@ import com.chemical.ChemicalMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
@@ -42,6 +45,8 @@ public final class ChemicalNetwork
                 ThermometerConfigC2S::decode, ThermometerConfigC2S::handle);
         CHANNEL.registerMessage(8, DoseControlC2S.class, DoseControlC2S::encode,
                 DoseControlC2S::decode, DoseControlC2S::handle);
+        CHANNEL.registerMessage(9, TrendDataS2C.class, TrendDataS2C::encode,
+                TrendDataS2C::decode, TrendDataS2C::handle);
     }
 
     public static void sendMachineControl(BlockPos pos, byte mode)
@@ -411,5 +416,79 @@ public final class ChemicalNetwork
                     msg.maxDose));
             context.setPacketHandled(true);
         }
+    }
+
+    // ------------------------------------------------ P3.8 trend telemetry ----
+
+    /**
+     * Server -> client trend batch. One packet carries at most
+     * {@code TrendService.MAX_SAMPLES_PER_PACKET} samples. {@code reset} tells the
+     * client to drop its cached window first (first packet of a subscription or
+     * a lossy re-sync after a stall). {@code timeBaseSeconds + times[i]} is the
+     * absolute simulation timestamp of sample {@code i}; values are interleaved
+     * per sample ({@code values[i * channelCount + channel]}).
+     */
+    public record TrendDataS2C(BlockPos pos, String sourceId, int channelCount,
+                               float sampleIntervalSeconds, long firstSequence, int count,
+                               boolean reset, double timeBaseSeconds, float[] times, float[] values)
+    {
+        public static void encode(TrendDataS2C msg, FriendlyByteBuf buf)
+        {
+            buf.writeBlockPos(msg.pos);
+            buf.writeUtf(msg.sourceId);
+            buf.writeByte(msg.channelCount);
+            buf.writeFloat(msg.sampleIntervalSeconds);
+            buf.writeLong(msg.firstSequence);
+            buf.writeVarInt(msg.count);
+            buf.writeBoolean(msg.reset);
+            buf.writeDouble(msg.timeBaseSeconds);
+            for (int index = 0; index < msg.count; index++) buf.writeFloat(msg.times[index]);
+            for (float value : msg.values) buf.writeFloat(value);
+        }
+
+        public static TrendDataS2C decode(FriendlyByteBuf buf)
+        {
+            BlockPos pos = buf.readBlockPos();
+            String sourceId = buf.readUtf();
+            int channelCount = buf.readUnsignedByte();
+            float interval = buf.readFloat();
+            long firstSequence = buf.readLong();
+            int count = buf.readVarInt();
+            boolean reset = buf.readBoolean();
+            double timeBase = buf.readDouble();
+            float[] times = new float[count];
+            for (int index = 0; index < count; index++) times[index] = buf.readFloat();
+            float[] values = new float[count * channelCount];
+            for (int index = 0; index < values.length; index++) values[index] = buf.readFloat();
+            return new TrendDataS2C(pos, sourceId, channelCount, interval, firstSequence, count,
+                    reset, timeBase, times, values);
+        }
+
+        public static void handle(TrendDataS2C msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.chemical.client.TrendClientCache.accept(msg)));
+            context.setPacketHandled(true);
+        }
+
+        /** Timestamp of one decoded sample relative to the batch base. */
+        public double time(int index)
+        {
+            return timeBaseSeconds + times[index];
+        }
+
+        /** One decoded value. */
+        public double value(int index, int channel)
+        {
+            return values[index * channelCount + channel];
+        }
+    }
+
+    /** Sends one trend batch to a single player. */
+    public static void sendTrend(ServerPlayer player, TrendDataS2C packet)
+    {
+        if (player == null || packet == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
     }
 }

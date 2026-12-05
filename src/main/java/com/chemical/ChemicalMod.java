@@ -92,6 +92,7 @@ public class ChemicalMod
         ChemicalRegistries.registerContinuousProcess();
         ChemicalRegistries.registerResources();
         ChemicalRegistries.registerPolymerProducts();
+        ChemicalRegistries.registerController();
 
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -112,6 +113,10 @@ public class ChemicalMod
         ChemicalRegistries.PROCESS_MENU = ChemicalRegistries.MENUS.register("process",
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                         com.chemical.menu.ProcessMenu::fromBuffer));
+
+        ChemicalRegistries.CONTROLLER_MENU = ChemicalRegistries.MENUS.register("controller",
+                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                        com.chemical.menu.ControllerMenu::fromBuffer));
 
         com.chemical.network.ChemicalNetwork.init();
 
@@ -158,12 +163,19 @@ public class ChemicalMod
                                 ChemicalRegistries.PROCESS_BLOCKS.stream()
                                         .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
+        ChemicalRegistries.CONTROLLER_BLOCK_ENTITY =
+                ChemicalRegistries.BLOCK_ENTITIES.register("controller",
+                        () -> BlockEntityType.Builder.of(
+                                com.chemical.blockentity.ControllerBlockEntity::new,
+                                ChemicalRegistries.CONTROLLER_BLOCK.get()).build(null));
+
         registerCreativeTab();
 
         bus.addListener(this::clientSetup);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelTick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelUnload);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onPlayerLogout);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
 
         ChemicalRegistries.ITEMS.register(bus);
@@ -212,6 +224,9 @@ public class ChemicalMod
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.PROCESS_MENU.get(),
                     com.chemical.client.ProcessScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.CONTROLLER_MENU.get(),
+                    com.chemical.client.ControllerScreen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);
@@ -261,13 +276,27 @@ public class ChemicalMod
         if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         if (event.level.isClientSide) return;
         com.chemical.apparatus.network.NetworkScheduler.tick(event.level);
+        if (event.level instanceof net.minecraft.server.level.ServerLevel serverLevel)
+            com.chemical.telemetry.TrendService.tick(serverLevel);
     }
 
     /** Drops per-level network state on unload so old levels can be collected. */
     private void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event)
     {
         if (event.getLevel() instanceof net.minecraft.world.level.Level level)
+        {
             com.chemical.apparatus.network.NetworkScheduler.unload(level);
+            com.chemical.telemetry.TrendService.unload(level);
+        }
+    }
+
+    /** Releases the player's trend subscription on logout (the menu may never close). */
+    private void onPlayerLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        for (com.chemical.telemetry.TrendService service
+                : com.chemical.telemetry.TrendService.services())
+            service.unsubscribe(player);
     }
 
     private void registerCommands(net.minecraftforge.event.RegisterCommandsEvent event)
@@ -345,6 +374,10 @@ public class ChemicalMod
             // filter / grease / fuel / waste + the insulation building block
             for (var entry : ChemicalRegistries.POLYMER_ITEMS)
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
+            // P3.8 process controller
+            if (ChemicalRegistries.CONTROLLER_ITEM != null
+                    && ChemicalRegistries.CONTROLLER_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.CONTROLLER_ITEM.get()));
                 })
                 .build());
     }
