@@ -12,6 +12,9 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
+import java.util.List;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -47,6 +50,14 @@ public final class ChemicalNetwork
                 DoseControlC2S::decode, DoseControlC2S::handle);
         CHANNEL.registerMessage(9, TrendDataS2C.class, TrendDataS2C::encode,
                 TrendDataS2C::decode, TrendDataS2C::handle);
+        // P3.8-2: on-demand balance/stream snapshot. The client asks for one
+        // snapshot (GUI or overlay detail) and the server answers once; there is
+        // no push subscription, so nothing is computed while nobody looks.
+        CHANNEL.registerMessage(10, StreamSnapshotRequestC2S.class,
+                StreamSnapshotRequestC2S::encode, StreamSnapshotRequestC2S::decode,
+                StreamSnapshotRequestC2S::handle);
+        CHANNEL.registerMessage(11, StreamSnapshotS2C.class, StreamSnapshotS2C::encode,
+                StreamSnapshotS2C::decode, StreamSnapshotS2C::handle);
     }
 
     public static void sendMachineControl(BlockPos pos, byte mode)
@@ -490,5 +501,299 @@ public final class ChemicalNetwork
     {
         if (player == null || packet == null) return;
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    // ------------------------------------------- P3.8-2 stream/balance snapshot
+
+    /** Snapshot detail "GUI": every row, components and device metrics. */
+    public static final byte SNAPSHOT_GUI = 0;
+    /** Snapshot detail "overlay": compact rows only. */
+    public static final byte SNAPSHOT_OVERLAY = 1;
+    /** GUI snapshot that also opens the stream table screen (e.g. from a command). */
+    public static final byte SNAPSHOT_OPEN_GUI = 2;
+    /** A request for an anchor farther than this from the player is dropped. */
+    public static final double SNAPSHOT_REQUEST_RANGE = 64.0;
+    /** Minimum server ticks between two answered requests of one player. */
+    public static final int SNAPSHOT_REQUEST_COOLDOWN_TICKS = 10;
+
+    /**
+     * Last answered request tick per player. Weak keys: a logged-out player is
+     * collected with its entry. Accessed from the server thread only (packet
+     * handlers run through {@code enqueueWork}).
+     */
+    private static final java.util.Map<UUID, Long> LAST_SNAPSHOT_TICK = new WeakHashMap<>();
+
+    /** Client -> server: one snapshot request. */
+    public static void requestStreamSnapshot(BlockPos anchor, byte detail)
+    {
+        CHANNEL.send(PacketDistributor.SERVER.noArg(),
+                new StreamSnapshotRequestC2S(anchor == null ? BlockPos.ZERO : anchor, detail));
+    }
+
+    /** Sends one snapshot answer to a single player. */
+    public static void sendStreamSnapshot(ServerPlayer player, StreamSnapshotS2C packet)
+    {
+        if (player == null || packet == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    /** Sends the snapshot and asks the client to open the stream table screen. */
+    public static void sendBalanceScreen(ServerPlayer player, BalanceSnapshot snapshot)
+    {
+        if (player == null || snapshot == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new StreamSnapshotS2C(SNAPSHOT_OPEN_GUI, snapshot));
+    }
+
+    /**
+     * Client request. The server rebuilds the snapshot from the live flowsheet
+     * (no cached GUI state) and answers to the requesting player only.
+     */
+    public record StreamSnapshotRequestC2S(BlockPos anchor, byte detail)
+    {
+        public static void encode(StreamSnapshotRequestC2S msg, FriendlyByteBuf buf)
+        {
+            buf.writeBlockPos(msg.anchor);
+            buf.writeByte(msg.detail);
+        }
+
+        public static StreamSnapshotRequestC2S decode(FriendlyByteBuf buf)
+        {
+            return new StreamSnapshotRequestC2S(buf.readBlockPos(), buf.readByte());
+        }
+
+        public static void handle(StreamSnapshotRequestC2S msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() ->
+            {
+                ServerPlayer player = context.getSender();
+                if (player == null) return;
+                if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+                // bound the work per player: one snapshot per second and only
+                // for a network the player can plausibly see (RANGE blocks)
+                long now = level.getGameTime();
+                Long last = LAST_SNAPSHOT_TICK.get(player.getUUID());
+                if (last != null && now >= last && now - last < SNAPSHOT_REQUEST_COOLDOWN_TICKS)
+                    return;
+                BlockPos anchor = msg.anchor;
+                if (anchor.distSqr(player.blockPosition())
+                        > SNAPSHOT_REQUEST_RANGE * SNAPSHOT_REQUEST_RANGE)
+                    return;
+                LAST_SNAPSHOT_TICK.put(player.getUUID(), now);
+                boolean full = msg.detail != SNAPSHOT_OVERLAY;
+                BalanceSnapshot snapshot = BalanceSnapshotBuilder.at(level, anchor, full);
+                sendStreamSnapshot(player,
+                        new StreamSnapshotS2C(full ? SNAPSHOT_GUI : SNAPSHOT_OVERLAY, snapshot));
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    /**
+     * Server -> client: one balance snapshot. The record contains the solved
+     * stream table (components mol/s and g/s), the device rows with their live
+     * metrics and the material/energy summary of the network.
+     */
+    public record StreamSnapshotS2C(byte detail, BalanceSnapshot snapshot)
+    {
+        public static void encode(StreamSnapshotS2C msg, FriendlyByteBuf buf)
+        {
+            BalanceSnapshot snapshot = msg.snapshot == null
+                    ? BalanceSnapshot.empty(BlockPos.ZERO, BalanceSnapshot.STATUS_NO_LEVEL)
+                    : msg.snapshot;
+            buf.writeByte(msg.detail);
+            buf.writeBlockPos(snapshot.anchor());
+            buf.writeUtf(snapshot.status());
+            buf.writeUtf(snapshot.mode());
+            buf.writeBoolean(snapshot.paused());
+            buf.writeBoolean(snapshot.converged());
+            buf.writeVarInt(snapshot.stepCount());
+            buf.writeDouble(snapshot.simulatedSeconds());
+            buf.writeBoolean(snapshot.detail());
+            buf.writeLong(snapshot.gameTime());
+
+            BalanceSnapshot.MaterialSummary material = snapshot.material();
+            buf.writeDouble(material.inventoryMol());
+            buf.writeDouble(material.inventoryGrams());
+            buf.writeDouble(material.circulationMolPerSecond());
+            buf.writeDouble(material.circulationGramsPerSecond());
+            buf.writeDouble(material.massResidualMaxGramsPerSecond());
+            buf.writeVarInt(material.massResidualDevices());
+
+            BalanceSnapshot.EnergySummary energy = snapshot.energy();
+            buf.writeDouble(energy.heatingWatts());
+            buf.writeDouble(energy.coolingWatts());
+            buf.writeDouble(energy.residualMaxWatts());
+            buf.writeVarInt(energy.residualDevices());
+            buf.writeVarInt(energy.dutyDevices());
+
+            buf.writeVarInt(snapshot.devices().size());
+            for (BalanceSnapshot.DeviceRow device : snapshot.devices())
+            {
+                buf.writeUtf(device.id());
+                buf.writeUtf(device.kind());
+                buf.writeInt(device.x());
+                buf.writeInt(device.y());
+                buf.writeInt(device.z());
+                buf.writeUtf(device.status());
+                buf.writeDouble(device.temperatureK());
+                buf.writeDouble(device.pressurePa());
+                buf.writeDouble(device.holdupMol());
+                buf.writeDouble(device.holdupGrams());
+                buf.writeUtf(device.topComponent());
+                buf.writeVarInt(device.pumpRpm());
+                buf.writeDouble(device.massInGramsPerSecond());
+                buf.writeDouble(device.massOutGramsPerSecond());
+                buf.writeDouble(device.enthalpyInWatts());
+                buf.writeDouble(device.enthalpyOutWatts());
+                buf.writeDouble(device.massBalanceGramsPerSecond());
+                buf.writeDouble(device.energyBalanceWatts());
+                buf.writeDouble(device.dutyWatts());
+                buf.writeVarInt(device.metrics().size());
+                for (BalanceSnapshot.MetricRow metric : device.metrics())
+                {
+                    buf.writeUtf(metric.key());
+                    buf.writeUtf(metric.value());
+                }
+            }
+
+            buf.writeVarInt(snapshot.streams().size());
+            for (BalanceSnapshot.StreamRow stream : snapshot.streams())
+            {
+                buf.writeUtf(stream.edgeId());
+                buf.writeUtf(stream.fromDevice());
+                buf.writeUtf(stream.fromPort());
+                buf.writeUtf(stream.toDevice());
+                buf.writeUtf(stream.toPort());
+                buf.writeBoolean(stream.present());
+                buf.writeDouble(stream.totalMolPerSecond());
+                buf.writeDouble(stream.gramsPerSecond());
+                buf.writeDouble(stream.temperatureK());
+                buf.writeDouble(stream.pressurePa());
+                buf.writeUtf(stream.phase());
+                buf.writeVarInt(stream.components().size());
+                for (BalanceSnapshot.ComponentRow component : stream.components())
+                {
+                    buf.writeUtf(component.speciesId());
+                    buf.writeDouble(component.molPerSecond());
+                    buf.writeDouble(component.gramsPerSecond());
+                }
+                buf.writeVarInt(stream.hiddenComponents());
+            }
+
+            buf.writeVarInt(snapshot.diagnostics().size());
+            for (BalanceSnapshot.DiagnosticRow diagnostic : snapshot.diagnostics())
+            {
+                buf.writeUtf(diagnostic.code());
+                buf.writeUtf(diagnostic.message());
+                buf.writeUtf(diagnostic.deviceId());
+            }
+            buf.writeVarInt(snapshot.hiddenDevices());
+            buf.writeVarInt(snapshot.hiddenStreams());
+        }
+
+        public static StreamSnapshotS2C decode(FriendlyByteBuf buf)
+        {
+            byte detail = buf.readByte();
+            BlockPos anchor = buf.readBlockPos();
+            String status = buf.readUtf();
+            String mode = buf.readUtf();
+            boolean paused = buf.readBoolean();
+            boolean converged = buf.readBoolean();
+            int stepCount = buf.readVarInt();
+            double simulatedSeconds = buf.readDouble();
+            boolean full = buf.readBoolean();
+            long gameTime = buf.readLong();
+
+            BalanceSnapshot.MaterialSummary material = new BalanceSnapshot.MaterialSummary(
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readDouble(), buf.readVarInt());
+            BalanceSnapshot.EnergySummary energy = new BalanceSnapshot.EnergySummary(
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readVarInt(), buf.readVarInt());
+
+            int deviceCount = Math.min(buf.readVarInt(), 512);
+            List<BalanceSnapshot.DeviceRow> devices = new java.util.ArrayList<>(deviceCount);
+            for (int index = 0; index < deviceCount; index++)
+            {
+                String id = buf.readUtf();
+                String kind = buf.readUtf();
+                int x = buf.readInt();
+                int y = buf.readInt();
+                int z = buf.readInt();
+                String deviceStatus = buf.readUtf();
+                double temperatureK = buf.readDouble();
+                double pressurePa = buf.readDouble();
+                double holdupMol = buf.readDouble();
+                double holdupGrams = buf.readDouble();
+                String topComponent = buf.readUtf();
+                int pumpRpm = buf.readVarInt();
+                double massIn = buf.readDouble();
+                double massOut = buf.readDouble();
+                double enthalpyIn = buf.readDouble();
+                double enthalpyOut = buf.readDouble();
+                double massBalance = buf.readDouble();
+                double energyBalance = buf.readDouble();
+                double duty = buf.readDouble();
+                int metricCount = Math.min(buf.readVarInt(), 64);
+                List<BalanceSnapshot.MetricRow> metrics = new java.util.ArrayList<>(metricCount);
+                for (int metric = 0; metric < metricCount; metric++)
+                    metrics.add(new BalanceSnapshot.MetricRow(buf.readUtf(), buf.readUtf()));
+                devices.add(new BalanceSnapshot.DeviceRow(id, kind, x, y, z, deviceStatus,
+                        temperatureK, pressurePa, holdupMol, holdupGrams, topComponent, pumpRpm,
+                        massIn, massOut, enthalpyIn, enthalpyOut, massBalance, energyBalance,
+                        duty, metrics));
+            }
+
+            int streamCount = Math.min(buf.readVarInt(), 512);
+            List<BalanceSnapshot.StreamRow> streams = new java.util.ArrayList<>(streamCount);
+            for (int index = 0; index < streamCount; index++)
+            {
+                String edgeId = buf.readUtf();
+                String fromDevice = buf.readUtf();
+                String fromPort = buf.readUtf();
+                String toDevice = buf.readUtf();
+                String toPort = buf.readUtf();
+                boolean present = buf.readBoolean();
+                double totalMol = buf.readDouble();
+                double grams = buf.readDouble();
+                double temperatureK = buf.readDouble();
+                double pressurePa = buf.readDouble();
+                String phase = buf.readUtf();
+                int componentCount = Math.min(buf.readVarInt(), 64);
+                List<BalanceSnapshot.ComponentRow> components =
+                        new java.util.ArrayList<>(componentCount);
+                for (int component = 0; component < componentCount; component++)
+                    components.add(new BalanceSnapshot.ComponentRow(
+                            buf.readUtf(), buf.readDouble(), buf.readDouble()));
+                int hiddenComponents = buf.readVarInt();
+                streams.add(new BalanceSnapshot.StreamRow(edgeId, fromDevice, fromPort,
+                        toDevice, toPort, present, totalMol, grams, temperatureK, pressurePa,
+                        phase, components, hiddenComponents));
+            }
+
+            int diagnosticCount = Math.min(buf.readVarInt(), 128);
+            List<BalanceSnapshot.DiagnosticRow> diagnostics =
+                    new java.util.ArrayList<>(diagnosticCount);
+            for (int index = 0; index < diagnosticCount; index++)
+                diagnostics.add(new BalanceSnapshot.DiagnosticRow(
+                        buf.readUtf(), buf.readUtf(), buf.readUtf()));
+            int hiddenDevices = buf.readVarInt();
+            int hiddenStreams = buf.readVarInt();
+
+            BalanceSnapshot snapshot = BalanceSnapshot.of(anchor, status, mode, paused, converged,
+                    stepCount, simulatedSeconds, full, gameTime, devices, streams, diagnostics,
+                    hiddenDevices, hiddenStreams);
+            return new StreamSnapshotS2C(detail, snapshot);
+        }
+
+        public static void handle(StreamSnapshotS2C msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> com.chemical.client.StreamClientCache.accept(msg)));
+            context.setPacketHandled(true);
+        }
     }
 }

@@ -80,6 +80,15 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
                     .build();
             addRenderableWidget(valveButton);
         }
+        // P3.8-2: compact entry point to the stream table / balance GUI of the
+        // network this vessel belongs to (tooltip names it; Ponder lesson 3.3).
+        addRenderableWidget(net.minecraft.client.gui.components.Button.builder(
+                        net.minecraft.network.chat.Component.literal("S"),
+                        b -> StreamTableScreen.open(menu.blockPos))
+                .bounds(leftPos + imageWidth - 24, topPos + 18, 16, 16)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(
+                        net.minecraft.network.chat.Component.translatable("chemical.streams.open")))
+                .build());
         // P3.6-5: multi-channel reactions get a basic/advanced tier toggle; a
         // legacy single-channel vessel keeps the old interface untouched.
         if (vessel != null && vessel.hasSimChannelMetrics()) installChannelTierControl();

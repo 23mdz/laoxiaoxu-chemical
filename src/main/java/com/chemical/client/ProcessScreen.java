@@ -65,6 +65,10 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             if (advancedToggle != null) advancedToggle.setMessage(toggleLabel());
         }).bounds(leftPos + imageWidth - 78, topPos + 6, 70, 16).build();
         addRenderableWidget(advancedToggle);
+        // P3.8-2: stream table / balance of the network this device belongs to
+        addRenderableWidget(Button.builder(Component.translatable("chemical.streams.open"),
+                        b -> StreamTableScreen.open(menu.blockPos))
+                .bounds(leftPos + imageWidth - 152, topPos + 6, 70, 16).build());
         if (be == null) return;
         int y = topPos + (distillation ? 24 : 26);
         switch (be.deviceKind())

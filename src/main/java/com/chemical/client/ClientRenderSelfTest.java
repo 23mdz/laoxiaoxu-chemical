@@ -148,7 +148,9 @@ public final class ClientRenderSelfTest
             GuideScreen guide = new GuideScreen();
             guideControls = guide.buildControlsForTest();
             guidePages = guide.totalPages();
-            boolean ok = guideControls == 7 && guidePages == 7 && guide.chapterCount() == 2;
+            // P3.8-2: the third chapter (distillation / PID / diagnostics) adds
+            // the chapter button and the advanced toggle; 3 chapters, 10 pages.
+            boolean ok = guideControls == 9 && guidePages == 10 && guide.chapterCount() == 3;
             if (ok)
                 ChemicalMod.LOGGER.info("[CLIENT-PASS] guide screen built - {} control(s), {} chapter(s), {} page(s)",
                         guideControls, guide.chapterCount(), guidePages);
@@ -235,9 +237,100 @@ public final class ClientRenderSelfTest
             failures++;
             ChemicalMod.LOGGER.error("[CLIENT-FAIL] route condition formatting threw", e);
         }
-        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s), {} condition check(s)",
+        // P3.8-2: the stream table screen, the snapshot cache and the world
+        // overlay must build/render their row model from a server snapshot on a
+        // client without a world. Budget checks: the overlay rows are capped and
+        // the compact snapshot goes stale after 5 s.
+        int streamControls = 0;
+        int streamRows = 0;
+        int overlayRows = 0;
+        int cachePass = 0;
+        try
+        {
+            com.chemical.network.BalanceSnapshot snapshot = syntheticSnapshot();
+            StreamTableScreen table = new StreamTableScreen(net.minecraft.core.BlockPos.ZERO);
+            streamControls = table.buildControlsForTest();
+            int basicRows = 0;
+            int advancedRows = 0;
+            for (StreamTableScreen.Tab tab : StreamTableScreen.Tab.values())
+            {
+                table.setTabForTest(tab);
+                table.setAdvancedForTest(false);
+                basicRows += table.lineCountForTest(snapshot);
+                table.setAdvancedForTest(true);
+                advancedRows += table.lineCountForTest(snapshot);
+            }
+            streamRows = advancedRows;
+            overlayRows = TopologyOverlay.rows(snapshot).size();
+            StreamClientCache.accept(snapshot, false, 100L);
+            StreamClientCache.accept(snapshot, true, 100L);
+            boolean guiCached = StreamClientCache.gui() == snapshot && StreamClientCache.guiIsFor(snapshot.anchor());
+            boolean overlayCached = StreamClientCache.overlay() == snapshot;
+            boolean fresh = !StreamClientCache.stale(StreamClientCache.overlayReceivedTick(), 120L);
+            boolean stale = StreamClientCache.stale(StreamClientCache.overlayReceivedTick(), 300L);
+            cachePass = guiCached && overlayCached && fresh && stale ? 1 : 0;
+            boolean ok = streamControls == StreamTableScreen.expectedControls()
+                    && basicRows > 0 && advancedRows > basicRows
+                    && overlayRows > 1 && overlayRows <= TopologyOverlay.MAX_RENDER_ROWS
+                    && cachePass == 1;
+            if (ok)
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] stream table / overlay - {} control(s), "
+                                + "{} tab line(s) ({} advanced), {} overlay row(s), cache {}",
+                        streamControls, basicRows, streamRows, overlayRows, cachePass);
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] stream table / overlay - {} control(s), "
+                                + "{} tab line(s) ({} advanced), {} overlay row(s), cache {}",
+                        streamControls, basicRows, streamRows, overlayRows, cachePass);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failures++;
+            ChemicalMod.LOGGER.error("[CLIENT-FAIL] stream table / overlay threw while building", e);
+        }
+        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s), {} condition check(s), {} stream control(s), {} stream line(s), {} overlay row(s), {} cache check(s)",
                 attachable, representatives.size(), vertices, failures, redstoneControls, guideControls,
-                routeControls, routeTargets, conditionPass);
+                routeControls, routeTargets, conditionPass, streamControls, streamRows, overlayRows,
+                cachePass);
+    }
+
+    /**
+     * Snapshot with two devices, one solved stream, one unsolved edge and one
+     * diagnostic: enough to exercise every tab and the overlay row budget.
+     */
+    private static com.chemical.network.BalanceSnapshot syntheticSnapshot()
+    {
+        java.util.List<com.chemical.network.BalanceSnapshot.DeviceRow> devices = java.util.List.of(
+                new com.chemical.network.BalanceSnapshot.DeviceRow(
+                        "cstr:0", "cstr", 1, 64, 2, "running", 340.0, 101_325.0,
+                        3.0, 120.0, "ethanol", 0,
+                        0.1, 0.09, 500.0, 450.0, 1.0e-4, 0.5, 500.0,
+                        java.util.List.of(
+                                new com.chemical.network.BalanceSnapshot.MetricRow(
+                                        "temperature_k", "340.00"),
+                                new com.chemical.network.BalanceSnapshot.MetricRow(
+                                        "duty_w", "500.00"))),
+                new com.chemical.network.BalanceSnapshot.DeviceRow(
+                        "heater:0", "heater", 2, 64, 2, "running", 380.0, 101_325.0,
+                        1.0, 40.0, "water", 0,
+                        0.09, 0.08, 450.0, 400.0, Double.NaN, Double.NaN, -200.0,
+                        java.util.List.of()));
+        java.util.List<com.chemical.network.BalanceSnapshot.StreamRow> streams = java.util.List.of(
+                new com.chemical.network.BalanceSnapshot.StreamRow(
+                        "e1", "cstr:0", "out", "heater:0", "in", true,
+                        0.02, 0.9, 340.0, 101_325.0, "LIQUID",
+                        java.util.List.of(new com.chemical.network.BalanceSnapshot.ComponentRow(
+                                "ethanol", 0.01, 0.46)), 1),
+                new com.chemical.network.BalanceSnapshot.StreamRow(
+                        "e2", "heater:0", "out", "cstr:0", "in", false,
+                        0.0, 0.0, Double.NaN, Double.NaN, "",
+                        java.util.List.of(), 0));
+        return com.chemical.network.BalanceSnapshot.of(net.minecraft.core.BlockPos.ZERO,
+                "CONVERGED", "COMMIT", false, true, 12, 6.0, true, 100L, devices, streams,
+                java.util.List.of(new com.chemical.network.BalanceSnapshot.DiagnosticRow(
+                        "SIM_LAG_CLAMPED", "step clamped", "cstr:0")), 0, 0);
     }
 
     /** Vertex sink that counts and validates emitted coordinates. */

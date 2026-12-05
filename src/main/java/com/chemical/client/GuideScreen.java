@@ -31,7 +31,7 @@ public final class GuideScreen extends Screen
 {
     private static final int PANEL_WIDTH = 320;
     private static final int PANEL_HEIGHT = 212;
-    private static final int[] PAGES_PER_CHAPTER = {4, 3};
+    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3};
 
     /** 100 client ticks = 5 s. */
     private static final int HOLOGRAM_TICKS = 100;
@@ -42,6 +42,8 @@ public final class GuideScreen extends Screen
     private static final int COLOR_FLASK = 0x5BCFF0;
     private static final int COLOR_JACKET = 0x4A78E0;
     private static final int COLOR_THERMO = 0xF5D04E;
+    private static final int COLOR_GREEN = 0x60E080;
+    private static final int COLOR_FAULT = 0xE88080;
 
     private static final String[][] PAGE_TITLE_KEYS = {
             {
@@ -54,6 +56,11 @@ public final class GuideScreen extends Screen
                     "chemical.guide.page.2.1.title",
                     "chemical.guide.page.2.2.title",
                     "chemical.guide.page.2.3.title"
+            },
+            {
+                    "chemical.guide.page.3.1.title",
+                    "chemical.guide.page.3.2.title",
+                    "chemical.guide.page.3.3.title"
             }
     };
 
@@ -68,6 +75,11 @@ public final class GuideScreen extends Screen
                     "chemical.guide.short.2.1",
                     "chemical.guide.short.2.2",
                     "chemical.guide.short.2.3"
+            },
+            {
+                    "chemical.guide.short.3.1",
+                    "chemical.guide.short.3.2",
+                    "chemical.guide.short.3.3"
             }
     };
 
@@ -117,8 +129,56 @@ public final class GuideScreen extends Screen
                             "chemical.guide.page.2.3.line.3",
                             "chemical.guide.page.2.3.line.4"
                     }
+            },
+            {
+                    {
+                            "chemical.guide.page.3.1.line.1",
+                            "chemical.guide.page.3.1.line.2",
+                            "chemical.guide.page.3.1.line.3",
+                            "chemical.guide.page.3.1.line.4"
+                    },
+                    {
+                            "chemical.guide.page.3.2.line.1",
+                            "chemical.guide.page.3.2.line.2",
+                            "chemical.guide.page.3.2.line.3",
+                            "chemical.guide.page.3.2.line.4"
+                    },
+                    {
+                            "chemical.guide.page.3.3.line.1",
+                            "chemical.guide.page.3.3.line.2",
+                            "chemical.guide.page.3.3.line.3",
+                            "chemical.guide.page.3.3.line.4"
+                    }
             }
     };
+
+    /**
+     * Optional "Details" lines shown by the advanced toggle. Only lesson 3 fills
+     * its row; lessons 1-2 keep {@code null} and never read this array.
+     */
+    private static final String[][][] PAGE_ADVANCED_KEYS = new String[3][3][4];
+
+    static
+    {
+        PAGE_ADVANCED_KEYS[2][0] = new String[]{
+                "chemical.guide.page.3.1.adv.1",
+                "chemical.guide.page.3.1.adv.2",
+                "chemical.guide.page.3.1.adv.3",
+                "chemical.guide.page.3.1.adv.4"
+        };
+        PAGE_ADVANCED_KEYS[2][1] = new String[]{
+                "chemical.guide.page.3.2.adv.1",
+                "chemical.guide.page.3.2.adv.2",
+                "chemical.guide.page.3.2.adv.3",
+                "chemical.guide.page.3.2.adv.4"
+        };
+        PAGE_ADVANCED_KEYS[2][2] = new String[]{
+                "chemical.guide.page.3.3.adv.1",
+                "chemical.guide.page.3.3.adv.2",
+                "chemical.guide.page.3.3.adv.3",
+                "chemical.guide.page.3.3.adv.4"
+        };
+    }
 
     // ------------------------------------------------------------------ state
 
@@ -128,9 +188,12 @@ public final class GuideScreen extends Screen
     private int panelY;
     private int controlsBuilt;
     private boolean controlsInstalled;
+    private boolean showAdvanced;
 
     private Button chapterA;
     private Button chapterB;
+    private Button chapterC;
+    private Button advancedToggle;
     private Button previousButton;
     private Button nextButton;
     private Button previewButton;
@@ -156,9 +219,14 @@ public final class GuideScreen extends Screen
     /**
      * Installs the client tick hook that keeps the preview hologram emitting
      * particles. Called once from {@code ChemicalMod.clientSetup}.
+     *
+     * <p>P3.8-2: this is the single client-setup call the mod already has, so the
+     * toggleable flow-topology overlay ({@link TopologyOverlay}) installs its
+     * tick/key/HUD hooks here as well; both installs are idempotent.</p>
      */
     public static void installHologramTicker()
     {
+        TopologyOverlay.install();
         if (tickerInstalled) return;
         tickerInstalled = true;
         MinecraftForge.EVENT_BUS.addListener(GuideScreen::onClientTick);
@@ -216,6 +284,12 @@ public final class GuideScreen extends Screen
                 .bounds(panelX + 10, panelY + 52, 84, 18).build());
         controlsBuilt++;
 
+        // P3.8: lesson 3 (distillation, PID, diagnostics) sits below the page list
+        chapterC = addRenderableWidget(Button.builder(
+                        Component.translatable("chemical.guide.chapter.3"), b -> selectChapter(2))
+                .bounds(panelX + 10, panelY + 124, 84, 18).build());
+        controlsBuilt++;
+
         int footerY = panelY + PANEL_HEIGHT - 26;
         previousButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.prev"), b -> turnPage(-1))
@@ -242,6 +316,12 @@ public final class GuideScreen extends Screen
         routesButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.routes"), b -> RouteScreen.open())
                 .bounds(panelX + 222, panelY + 3, 90, 16).build());
+        controlsBuilt++;
+
+        // P3.8: "Details" toggle for the advanced lines of lesson 3 only
+        advancedToggle = addRenderableWidget(Button.builder(
+                        Component.translatable("chemical.guide.advanced"), b -> toggleAdvanced())
+                .bounds(panelX + 128, panelY + 3, 90, 16).build());
         controlsBuilt++;
 
         updateControls();
@@ -279,6 +359,15 @@ public final class GuideScreen extends Screen
         if (index < 0 || index >= PAGES_PER_CHAPTER.length) return;
         chapter = index;
         page = 0;
+        // an open "Details" page is page-local, do not carry it across lessons
+        showAdvanced = false;
+        updateControls();
+    }
+
+    private void toggleAdvanced()
+    {
+        if (chapter != 2) return;
+        showAdvanced = !showAdvanced;
         updateControls();
     }
 
@@ -301,6 +390,18 @@ public final class GuideScreen extends Screen
         {
             chapterB.active = chapter != 1;
             chapterB.setMessage(chapterLabel(1));
+        }
+        if (chapterC != null)
+        {
+            chapterC.active = chapter != 2;
+            chapterC.setMessage(chapterLabel(2));
+        }
+        if (advancedToggle != null)
+        {
+            // only lesson 3 has advanced lines, lessons 1-2 keep it greyed out
+            advancedToggle.active = chapter == 2;
+            advancedToggle.setMessage(Component.translatable(
+                    showAdvanced ? "chemical.guide.basic" : "chemical.guide.advanced"));
         }
         if (previousButton != null) previousButton.active = page > 0;
         if (nextButton != null) nextButton.active = page < pagesInChapter() - 1;
@@ -409,8 +510,31 @@ public final class GuideScreen extends Screen
         int diagramHeight = height - 76;
         if (chapter == 0)
             drawAssembly(graphics, x + 2, diagramY, width - 4, diagramHeight, page);
-        else
+        else if (chapter == 1)
             drawReactorMock(graphics, x + 2, diagramY, width - 4, diagramHeight, page);
+        else
+            drawPonderDiagram(graphics, x + 2, diagramY, width - 4, diagramHeight, page);
+
+        if (showAdvanced && chapter == 2)
+            drawAdvanced(graphics, x + 2, diagramY, width - 4, diagramHeight);
+    }
+
+    /** Lesson 3 "Details": hides the diagram behind the four advanced lines. */
+    private void drawAdvanced(GuiGraphics graphics, int x, int y, int width, int height)
+    {
+        graphics.fill(x, y, x + width, y + height, 0xF010151D);
+        String[] keys = PAGE_ADVANCED_KEYS[chapter][page];
+        graphics.drawString(font, Component.translatable("chemical.guide.advanced"),
+                x + 4, y + 3, 0xFFF5D04E, false);
+        int lineY = y + 16;
+        for (String key : keys)
+        {
+            if (key == null) continue;
+            String text = Component.translatable(key).getString();
+            graphics.drawString(font, font.plainSubstrByWidth(text, width - 8),
+                    x + 4, lineY, 0xFFD4DAE4, false);
+            lineY += 11;
+        }
     }
 
     // --------------------------------------------------------- isometric art
@@ -546,6 +670,170 @@ public final class GuideScreen extends Screen
                 px + 1, row, focus == 2 ? 0xFF90C8F0 : 0xFFB0C0D0, false);
     }
 
+    // --------------------------------------------------- lesson 3 diagrams
+
+    /** Lesson 3: one schematic per page (column, PID loop, diagnostics). */
+    private void drawPonderDiagram(GuiGraphics graphics, int x, int y, int width, int height, int step)
+    {
+        switch (step)
+        {
+            case 0:
+                drawDistillationDiagram(graphics, x, y, width, height);
+                break;
+            case 1:
+                drawPidDiagram(graphics, x, y, width, height);
+                break;
+            default:
+                drawDiagnosticDiagram(graphics, x, y, width, height);
+                break;
+        }
+    }
+
+    /** 3.1: five stacked stages, side feed, top condenser and bottom reboiler. */
+    private void drawDistillationDiagram(GuiGraphics graphics, int x, int y, int width, int height)
+    {
+        int a = 8;
+        int blockHeight = 6;
+        int stride = 8;
+        int columnX = x + 34;
+        int bottomY = y + 58;
+
+        // five theoretical stages, drawn bottom-up so upper cubes overlap lower ones
+        for (int stage = 0; stage < 5; stage++)
+        {
+            int color = (stage % 2 == 0) ? COLOR_FLASK : shade(COLOR_FLASK, 0.72f);
+            drawIsoCube(graphics, columnX, bottomY - stage * stride, a, blockHeight, color, false);
+        }
+
+        // condenser on top, reboiler underneath, both smaller than a stage
+        int condenserY = y + 16;
+        drawIsoCube(graphics, columnX + 16, condenserY, 6, 5, COLOR_JACKET, true);
+        graphics.fill(columnX + 6, condenserY + 7, columnX + 18, condenserY + 8,
+                opaque(COLOR_JACKET));
+        int reboilerY = bottomY + 12;
+        drawIsoCube(graphics, columnX + 12, reboilerY, 5, 4, COLOR_THERMO, false);
+        graphics.fill(columnX + 2, bottomY + 10, columnX + 13, bottomY + 11,
+                opaque(COLOR_THERMO));
+
+        // side feed enters the middle stage
+        int feedY = bottomY - 2 * stride;
+        drawIsoCube(graphics, x + 7, feedY, 5, 4, COLOR_MANTLE, true);
+        drawArrowRight(graphics, x + 13, columnX - a - 1, feedY + 3, opaque(COLOR_MANTLE));
+
+        int textX = x + 62;
+        int textWidth = width - 66;
+        mockRow(graphics, textX, textWidth, y + 4,
+                Component.translatable("chemical.guide.diagram.3.1.line.1"), true, 0xFFD4DAE4);
+        mockRow(graphics, textX, textWidth, y + 20,
+                Component.translatable("chemical.guide.diagram.3.1.line.2"), false, 0xFFB0C0D0);
+        mockRow(graphics, textX, textWidth, y + 36,
+                Component.translatable("chemical.guide.diagram.3.1.line.3"), false, 0xFFD4DAE4);
+    }
+
+    /** 3.2: sensor, controller and actuator wired as a closed loop. */
+    private void drawPidDiagram(GuiGraphics graphics, int x, int y, int width, int height)
+    {
+        int blockWidth = 44;
+        int blockHeight = 16;
+        int rowY = y + 10;
+        int sensorX = x + 2;
+        int controllerX = x + 66;
+        int actuatorX = x + 130;
+
+        drawDeviceBlock(graphics, sensorX, rowY, blockWidth, blockHeight, COLOR_JACKET, false);
+        graphics.drawString(font, "PV", sensorX + 16, rowY + 4, 0xFFE8F0FF, false);
+
+        drawDeviceBlock(graphics, controllerX, rowY, blockWidth, blockHeight, COLOR_FLASK, true);
+        graphics.drawString(font, "PID", controllerX + 14, rowY + 4, 0xFF10202A, false);
+
+        drawDeviceBlock(graphics, actuatorX, rowY, blockWidth, blockHeight, COLOR_THERMO, false);
+        graphics.drawString(font, "OUT", actuatorX + 13, rowY + 4, 0xFF20180A, false);
+
+        // PV -> controller -> actuator -> process
+        drawArrowRight(graphics, sensorX + blockWidth + 1, controllerX - 1, rowY + 8,
+                opaque(COLOR_FLASK));
+        drawArrowRight(graphics, controllerX + blockWidth + 1, actuatorX - 1, rowY + 8,
+                opaque(COLOR_THERMO));
+        drawArrowRight(graphics, actuatorX + blockWidth + 1, x + 184, rowY + 8,
+                opaque(COLOR_GREEN));
+        graphics.fill(x + 186, rowY + 3, x + 196, rowY + 13, opaque(COLOR_GREEN));
+
+        // SP enters the controller from above
+        graphics.drawString(font, "SP", controllerX + 4, y, 0xFFF5D04E, false);
+        drawArrowDown(graphics, controllerX + 22, y + 1, rowY - 1, opaque(COLOR_THERMO));
+
+        int textX = x + 4;
+        int textWidth = width - 8;
+        mockRow(graphics, textX, textWidth, y + 36,
+                Component.translatable("chemical.guide.diagram.3.2.line.1"), true, 0xFFD4DAE4);
+        mockRow(graphics, textX, textWidth, y + 47,
+                Component.translatable("chemical.guide.diagram.3.2.line.2"), false, 0xFFB0C0D0);
+        mockRow(graphics, textX, textWidth, y + 58,
+                Component.translatable("chemical.guide.diagram.3.2.line.3"), false, 0xFFD4DAE4);
+    }
+
+    /** 3.3: two devices on one pipe with an amber fault marker and diagnostics. */
+    private void drawDiagnosticDiagram(GuiGraphics graphics, int x, int y, int width, int height)
+    {
+        int blockWidth = 30;
+        int blockHeight = 24;
+        int rowY = y + 8;
+
+        drawDeviceBlock(graphics, x + 4, rowY, blockWidth, blockHeight, COLOR_FLASK, false);
+        drawDeviceBlock(graphics, x + 58, rowY, blockWidth, blockHeight, COLOR_JACKET, false);
+        graphics.fill(x + 4 + blockWidth, rowY + 11, x + 58, rowY + 13, 0xFF8090A8);
+
+        // amber fault marker sitting on the pipe
+        graphics.fill(x + 41, rowY + 4, x + 51, rowY + 16, opaque(COLOR_FAULT));
+        graphics.drawString(font, "!", x + 44, rowY + 5, 0xFF201014, false);
+
+        int textX = x + 4;
+        int textWidth = width - 8;
+        mockRow(graphics, textX, textWidth, y + 42,
+                Component.translatable("chemical.guide.page.3.3.line.1"), true, 0xFFD4DAE4);
+        mockRow(graphics, textX, textWidth, y + 53,
+                Component.translatable("chemical.guide.page.3.3.line.2"), false, 0xFFB0C0D0);
+        mockRow(graphics, textX, textWidth, y + 64,
+                Component.translatable("chemical.guide.page.3.3.line.3"), false, 0xFFD4DAE4);
+    }
+
+    /** Flat device block with a one pixel frame; {@code emphasized} adds a bright glow. */
+    private static void drawDeviceBlock(GuiGraphics graphics, int x, int y, int width, int height,
+                                        int color, boolean emphasized)
+    {
+        if (emphasized)
+            graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0x5020B0FF);
+        graphics.fill(x, y, x + width, y + height, shade(color, 0.72f));
+        graphics.fill(x, y, x + width, y + 2, shade(color, 1.35f));
+        graphics.fill(x, y + height - 2, x + width, y + height, shade(color, 0.5f));
+
+        int frame = emphasized ? 0xFF9CD8FF : 0xFF334155;
+        graphics.fill(x, y, x + 1, y + height, frame);
+        graphics.fill(x + width - 1, y, x + width, y + height, frame);
+        graphics.fill(x, y, x + width, y + 1, frame);
+        graphics.fill(x, y + height - 1, x + width, y + height, frame);
+    }
+
+    /** Horizontal connector ending in a three pixel arrow head. */
+    private static void drawArrowRight(GuiGraphics graphics, int fromX, int toX, int y, int color)
+    {
+        if (toX <= fromX + 4) return;
+        graphics.fill(fromX, y, toX - 2, y + 1, color);
+        graphics.fill(toX - 4, y - 2, toX - 3, y + 3, color);
+        graphics.fill(toX - 3, y - 1, toX - 2, y + 2, color);
+        graphics.fill(toX - 2, y, toX, y + 1, color);
+    }
+
+    /** Vertical connector ending in a three pixel arrow head. */
+    private static void drawArrowDown(GuiGraphics graphics, int x, int fromY, int toY, int color)
+    {
+        if (toY <= fromY + 4) return;
+        graphics.fill(x, fromY, x + 1, toY - 2, color);
+        graphics.fill(x - 2, toY - 4, x + 3, toY - 3, color);
+        graphics.fill(x - 1, toY - 3, x + 2, toY - 2, color);
+        graphics.fill(x, toY - 2, x + 1, toY, color);
+    }
+
     private void mockRow(GuiGraphics graphics, int x, int width, int y,
                          Component text, boolean highlight, int color)
     {
@@ -561,6 +849,12 @@ public final class GuideScreen extends Screen
         int g = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 0xFF) * factor)));
         int b = Math.min(255, Math.max(0, Math.round((rgb & 0xFF) * factor)));
         return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    /** Adds full alpha to a COLOR_* constant so it can be passed straight to {@code fill}. */
+    private static int opaque(int rgb)
+    {
+        return 0xFF000000 | rgb;
     }
 
     // ------------------------------------------------------- particle preview
@@ -584,9 +878,15 @@ public final class GuideScreen extends Screen
         minecraft.setScreen(null);
     }
 
-    /** Structure points (in blocks) for the current page; chapter 2 always shows the full rig. */
+    /**
+     * Structure points (in blocks) for the current page; lesson 2 always shows the
+     * full rig, lesson 3 has one dedicated structure per page.
+     */
     private static List<HoloPiece> piecesForPage(int chapter, int page)
     {
+        if (chapter == 2)
+            return piecesForPonder(page);
+
         int assembled = chapter == 0 ? page : 3;
         int focus = chapter == 0 ? page : (page == 0 ? 3 : page - 1);
 
@@ -601,12 +901,49 @@ public final class GuideScreen extends Screen
         return pieces;
     }
 
+    /** Lesson 3 holograms: column with side feed, PID triangle, pipe with fault. */
+    private static List<HoloPiece> piecesForPonder(int page)
+    {
+        List<HoloPiece> pieces = new ArrayList<>(10);
+        if (page == 0)
+        {
+            for (int stage = 0; stage < 5; stage++)
+                pieces.add(new HoloPiece(0, stage, 0, COLOR_FLASK, false, false));
+            pieces.add(new HoloPiece(-1, 2, 0, COLOR_MANTLE, false, false));
+            pieces.add(new HoloPiece(-1, 2, 0, 1, 0, 0, COLOR_MANTLE));
+            pieces.add(new HoloPiece(0, 5, 0, COLOR_JACKET, false, true));
+            pieces.add(new HoloPiece(-1, 0, 0, COLOR_THERMO, false, false));
+            pieces.add(new HoloPiece(-1, 0, 0, 1, 0, 0, COLOR_THERMO));
+            return pieces;
+        }
+        if (page == 1)
+        {
+            pieces.add(new HoloPiece(0, 0, 0, COLOR_FLASK, false, true));
+            pieces.add(new HoloPiece(1.5, 0, -1, COLOR_JACKET, false, false));
+            pieces.add(new HoloPiece(-1.5, 0, -1, COLOR_THERMO, false, false));
+            pieces.add(new HoloPiece(1.5, 0, -1, -1.5, 0, 1, COLOR_FLASK));
+            pieces.add(new HoloPiece(0, 0, 0, -1.5, 0, -1, COLOR_THERMO));
+            pieces.add(new HoloPiece(-1.5, 0, -1, 1.5, 0, 2.5, COLOR_GREEN));
+            return pieces;
+        }
+        pieces.add(new HoloPiece(0, 0, 0, COLOR_FLASK, false, false));
+        pieces.add(new HoloPiece(1, 0, 0, COLOR_FLASK, false, false));
+        pieces.add(new HoloPiece(2, 0, 0, COLOR_FLASK, false, false));
+        pieces.add(new HoloPiece(0, 0, 0, 1, 0, 0, COLOR_FLASK));
+        pieces.add(new HoloPiece(1, 0, 0, 1, 0, 0, COLOR_FLASK));
+        pieces.add(new HoloPiece(1, 1.5, 0, COLOR_FAULT, false, true));
+        pieces.add(new HoloPiece(1, 1.5, 0, 0, -1, 0, COLOR_FAULT));
+        return pieces;
+    }
+
     private static void spawnHologram(Level level, Hologram hologram)
     {
         for (HoloPiece piece : hologram.pieces)
         {
-            if (piece.rod)
+            if (piece.kind == HoloPiece.Kind.ROD)
                 spawnRodParticles(level, hologram, piece);
+            else if (piece.kind == HoloPiece.Kind.LINK)
+                spawnLinkParticles(level, hologram, piece);
             else
                 spawnCubeParticles(level, hologram, piece);
         }
@@ -662,6 +999,23 @@ public final class GuideScreen extends Screen
         level.addParticle(ParticleTypes.END_ROD, bulb.x, bulb.y, bulb.z, 0, 0, 0);
     }
 
+    /** A link: five dust points spaced evenly between both ends, plus an END_ROD tip. */
+    private static void spawnLinkParticles(Level level, Hologram hologram, HoloPiece piece)
+    {
+        DustParticleOptions dust = dust(piece.color, piece.emphasized ? 1.05f : 0.8f);
+        for (int i = 0; i <= 4; i++)
+        {
+            double t = i / 4.0;
+            Vec3 p = point(hologram,
+                    piece.x + piece.dx * t,
+                    piece.y + piece.dy * t,
+                    piece.z + piece.dz * t);
+            level.addParticle(dust, p.x, p.y, p.z, 0, 0, 0);
+        }
+        Vec3 end = point(hologram, piece.x + piece.dx, piece.y + piece.dy, piece.z + piece.dz);
+        level.addParticle(ParticleTypes.END_ROD, end.x, end.y, end.z, 0, 0, 0);
+    }
+
     private static Vec3 point(Hologram hologram, double x, double y, double z)
     {
         return new Vec3(
@@ -703,23 +1057,52 @@ public final class GuideScreen extends Screen
         }
     }
 
-    /** One structure point: a full block outline or a thin thermometer rod. */
+    /**
+     * One structure point: a full block outline, a thin thermometer rod, or a link
+     * between two grid points (used by the lesson 3 flow diagrams).
+     */
     private static final class HoloPiece
     {
+        enum Kind
+        {
+            CUBE,
+            ROD,
+            LINK
+        }
+
+        final Kind kind;
         final double x;
         final double y;
         final double z;
+        /** Link endpoint offset in blocks; zero for cubes and rods. */
+        final double dx;
+        final double dy;
+        final double dz;
         final int color;
-        final boolean rod;
         final boolean emphasized;
 
         HoloPiece(double x, double y, double z, int color, boolean rod, boolean emphasized)
         {
+            this(rod ? Kind.ROD : Kind.CUBE, x, y, z, 0.0, 0.0, 0.0, color, emphasized);
+        }
+
+        /** Flat link from {@code x,y,z} to {@code x+dx, y+dy, z+dz}. */
+        HoloPiece(double x, double y, double z, double dx, double dy, double dz, int color)
+        {
+            this(Kind.LINK, x, y, z, dx, dy, dz, color, false);
+        }
+
+        private HoloPiece(Kind kind, double x, double y, double z,
+                          double dx, double dy, double dz, int color, boolean emphasized)
+        {
+            this.kind = kind;
             this.x = x;
             this.y = y;
             this.z = z;
+            this.dx = dx;
+            this.dy = dy;
+            this.dz = dz;
             this.color = color;
-            this.rod = rod;
             this.emphasized = emphasized;
         }
     }

@@ -18,6 +18,8 @@ import com.chemical.core.flowsheet.FlowsheetApi.Diagnostic;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveReport;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveStatus;
 import com.chemical.core.stream.impl.SimpleStreamTable;
+import com.chemical.network.BalanceSnapshot;
+import com.chemical.network.BalanceSnapshotBuilder;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -316,6 +318,41 @@ public final class FlowsheetSelfTest
         for (double design : run.designFlows().values()) design60 = Math.max(design60, design);
         check("60 RPM design flow is 200 mL/s (got " + String.format("%.1f", design60) + " mL/s)",
                 Math.abs(design60 - 200.0) < 1.0e-6);
+
+        balanceSnapshot();
+    }
+
+    /**
+     * P3.8-2: the stream table / balance snapshot must work on a real
+     * {@link ServerLevel} - the same record the GUI, the overlay and
+     * {@code /chemical balance} render. Read-only: it never solves or commits.
+     */
+    private static void balanceSnapshot()
+    {
+        BalanceSnapshot snapshot = BalanceSnapshotBuilder.at(level, base, true);
+        check("P3.8-2 balance snapshot found the network (status " + snapshot.status() + ")",
+                snapshot.present() && "CONVERGED".equals(snapshot.status()));
+        check("balance snapshot carries 4 devices and 3 streams ("
+                        + snapshot.devices().size() + " devices, " + snapshot.streams().size()
+                        + " streams)",
+                snapshot.devices().size() == 4 && snapshot.streams().size() == 3);
+        String text = String.join("\n", snapshot.describe(true));
+        check(String.format("balance text is finite and has no NaN (inventory %.4f mol, circulation %.6f mol/s)",
+                        snapshot.material().inventoryMol(),
+                        snapshot.material().circulationMolPerSecond()),
+                Double.isFinite(snapshot.material().inventoryMol())
+                        && Double.isFinite(snapshot.material().circulationMolPerSecond())
+                        && !text.contains("NaN")
+                        && text.startsWith("flowsheet "));
+        BalanceSnapshot compact = BalanceSnapshotBuilder.at(level, base, false);
+        check("compact overlay snapshot stays inside its budget ("
+                        + compact.devices().size() + " devices, " + compact.streams().size()
+                        + " streams)",
+                compact.present()
+                        && compact.devices().size() <= BalanceSnapshot.MAX_DEVICES_OVERLAY
+                        && compact.streams().size() <= BalanceSnapshot.MAX_STREAMS_OVERLAY
+                        && !compact.devices().isEmpty()
+                        && compact.devices().get(0).metrics().isEmpty());
     }
 
     private static void stoppedPumpReportsNoFlow()

@@ -144,6 +144,8 @@ public class ProcessMenu extends AbstractContainerMenu
             "mother_liquor_g_s", "vapour_g_s", "dried_g_s", "discharged_g_s",
             "duty_w", "inlet_moisture_fraction", "outlet_moisture_fraction",
             "energy_used_j", "energy_supplied_j", "temperature_k", "outlet_temp_k", "level_pct",
+            // P3.8-2: closure rows the units publish for the balance screen
+            "mass_balance_g_s", "energy_balance_w", "in_enthalpy_w", "out_enthalpy_w",
             // P3.5 distillation column rows
             "xD", "xB", "product_species", "distillate_mol_s", "bottoms_mol_s", "qc_kw", "qr_kw",
             "feed_stage", "reflux_ratio", "distillate_flow_mol_s", "reflux_mol_s", "boilup_mol_s",

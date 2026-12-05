@@ -127,6 +127,18 @@ public final class ChemicalCommands
                                                 com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "state"))))))
                 .then(Commands.literal("stream")
                         .executes(ctx -> streamSummary(ctx.getSource())))
+                // P3.8-2: material/energy balance of one network, printed from the
+                // same snapshot the stream table GUI renders ("ui" opens the GUI)
+                .then(Commands.literal("balance")
+                        .executes(ctx -> balance(ctx.getSource(), null, false))
+                        .then(Commands.literal("ui")
+                                .executes(ctx -> balance(ctx.getSource(), null, true))
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> balance(ctx.getSource(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos"), true))))
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(ctx -> balance(ctx.getSource(),
+                                        BlockPosArgument.getBlockPos(ctx, "pos"), false))))
                 .then(Commands.literal("routes")
                         .then(Commands.argument("target", StringArgumentType.word())
                                 .executes(ctx -> routes(ctx.getSource(),
@@ -1011,6 +1023,76 @@ public final class ChemicalCommands
                     stream.componentCount(),
                     run.designFlows().getOrDefault(edgeId, 0.0)));
         }
+    }
+
+    /**
+     * {@code /chemical balance [pos]} and {@code /chemical balance ui [pos]}.
+     *
+     * <p>The text output is built by {@link com.chemical.network.BalanceSnapshot#describe}
+     * from the snapshot of {@link com.chemical.network.BalanceSnapshotBuilder}, i.e.
+     * exactly the record the stream table GUI renders, so the command and the GUI
+     * can never diverge. Resolving the anchor: an explicit position wins, a
+     * player falls back to its own position (the builder then picks the network
+     * at or nearest to it), a console/RCON source must pass coordinates.</p>
+     *
+     * <p>{@code ui} asks the server to send the same snapshot with an "open the
+     * screen" flag; it needs a player because a console has no client.</p>
+     */
+    private static int balance(CommandSourceStack source, BlockPos target, boolean openGui)
+    {
+        ServerLevel level = source.getLevel();
+        if (level == null)
+        {
+            source.sendFailure(Component.literal(
+                    "no server level in this command source: run balance from a player, "
+                            + "the server console/RCON or with coordinates"));
+            return 0;
+        }
+        if (target != null && !level.isLoaded(target))
+        {
+            source.sendFailure(Component.literal("chunk at " + target.toShortString()
+                    + " is not loaded in " + level.dimension().location()));
+            return 0;
+        }
+        ServerPlayer player = source.getPlayer();
+        BlockPos anchor = target;
+        if (anchor == null)
+        {
+            if (player == null)
+            {
+                source.sendFailure(Component.literal(
+                        "no position given: console/RCON needs /chemical balance <x y z> "
+                                + "(a player may omit it and gets the network at or near the player)"));
+                return 0;
+            }
+            anchor = player.blockPosition();
+        }
+        com.chemical.network.BalanceSnapshot snapshot =
+                com.chemical.network.BalanceSnapshotBuilder.at(level, anchor, true);
+        if (openGui)
+        {
+            if (player == null)
+            {
+                source.sendFailure(Component.literal(
+                        "the balance GUI needs a player: run /chemical balance <x y z> "
+                                + "from the console for the text report"));
+                return 0;
+            }
+            com.chemical.network.ChemicalNetwork.sendBalanceScreen(player, snapshot);
+            source.sendSuccess(() -> Component.literal("balance screen: "
+                    + (snapshot.present() ? snapshot.anchor().toShortString() : "no network")
+                    + " (snapshot matches /chemical balance)"), false);
+            return snapshot.present() ? 1 : 0;
+        }
+        List<String> lines = snapshot.describe(true);
+        if (!snapshot.present())
+        {
+            source.sendFailure(Component.literal(lines.isEmpty()
+                    ? "no flowsheet network at " + anchor.toShortString() : lines.get(0)));
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
     }
 
     /** The compiled flowsheet run of the network under the player's crosshair. */
