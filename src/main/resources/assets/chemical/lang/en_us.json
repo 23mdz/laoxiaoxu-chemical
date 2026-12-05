@@ -930,5 +930,88 @@
   "advancements.chemical.raw_sulfur.title": "Sulfur",
   "advancements.chemical.raw_sulfur.description": "Mine sulfur ore: the contact-process sulfuric acid route starts here.",
   "advancements.chemical.raw_biomass.title": "Biomass",
-  "advancements.chemical.raw_biomass.description": "Collect peat or straw and process it into standard biomass."
-}
+  "advancements.chemical.raw_biomass.description": "Collect peat or straw and process it into standard biomass.",
+
+  "item.chemical.polymer_sheet": "Polymer Sheet",
+
+  "item.chemical.polymer_pipe": "Polymer Pipe",
+
+  "item.chemical.synthetic_fiber": "Synthetic Fibre",
+
+  "item.chemical.polymer_adhesive": "Polystyrene Adhesive",
+
+  "item.chemical.polymer_coating": "Polymer Coating",
+
+  "item.chemical.filter_membrane": "Filter Membrane",
+
+  "item.chemical.polymer_grease": "Polymer Grease",
+
+  "item.chemical.plastic_fuel": "Plastic Pyrolysis Fuel",
+
+  "item.chemical.plastic_waste": "Plastic Waste",
+
+  "item.chemical.polystyrene_waste": "Polystyrene Waste",
+
+  "block.chemical.polymer_insulation_block": "Polymer Insulation Block",
+
+  "chemical.polymer.product.plastic": "Type: plastic",
+
+  "chemical.polymer.product.pipe": "Type: pipe",
+
+  "chemical.polymer.product.fiber": "Type: synthetic fibre",
+
+  "chemical.polymer.product.adhesive": "Type: adhesive",
+
+  "chemical.polymer.product.coating": "Type: coating",
+
+  "chemical.polymer.product.filter": "Type: filter material",
+
+  "chemical.polymer.product.grease": "Type: lubricant",
+
+  "chemical.polymer.product.fuel": "Type: fuel",
+
+  "chemical.polymer.product.waste": "Type: recyclable waste",
+
+  "chemical.polymer.product.insulation": "Type: building insulation",
+
+  "chemical.polymer.feedstock": "Feedstock: %s",
+
+  "chemical.polymer.feedstock_join": "%s + %s",
+
+  "chemical.polymer.fuel_value": "Burn time: %s s",
+
+  "chemical.polymer.hint.polymer_sheet": "Press polyethylene into sheet: the base stock for pipes, filters and insulation.",
+
+  "chemical.polymer.hint.polymer_pipe": "Two sheets form a pipe; used by the pump, tank and heat-exchanger recipes.",
+
+  "chemical.polymer.hint.synthetic_fiber": "Melt-spun polyethylene fibre; woven into filter membranes.",
+
+  "chemical.polymer.hint.polymer_adhesive": "Polystyrene dissolved in acetone: the adhesive used by the machine recipes.",
+
+  "chemical.polymer.hint.polymer_coating": "Cast polystyrene film; protects the reactor and flash-drum equipment.",
+
+  "chemical.polymer.hint.filter_membrane": "Fibre + sheet filter medium; used by the extractor and distillation column.",
+
+  "chemical.polymer.hint.polymer_grease": "Polyethylene wax thickened with ester oil; lubricates pumps and stirrers.",
+
+  "chemical.polymer.hint.plastic_fuel": "Pyrolysis oil from plastic waste; burns in a furnace for 80 seconds.",
+
+  "chemical.polymer.hint.plastic_waste": "Regrind into fresh sheet, or pyrolyse into plastic fuel.",
+
+  "chemical.polymer.hint.polystyrene_waste": "Dissolve in acetone to recover polystyrene as ready-to-use adhesive.",
+
+  "chemical.polymer.hint.polymer_insulation_block": "Sheet + adhesive insulation block; used by the distillation-column recipe.",
+
+  "advancements.chemical.polymer_sheet.title": "Plastic Sheet",
+
+  "advancements.chemical.polymer_sheet.description": "Press 200 g of polyethylene into two polymer sheets.",
+
+  "advancements.chemical.polymer_adhesive.title": "Polystyrene Glue",
+
+  "advancements.chemical.polymer_adhesive.description": "Dissolve polystyrene in acetone to make the adhesive used by machines.",
+
+  "advancements.chemical.polymer_recycling.title": "Closing the Loop",
+
+  "advancements.chemical.polymer_recycling.description": "Turn plastic waste back into sheet, or pyrolyse it into fuel."
+
+}

@@ -930,5 +930,88 @@
   "advancements.chemical.raw_sulfur.title": "硫磺",
   "advancements.chemical.raw_sulfur.description": "开采硫磺矿，接触法制硫酸从这里开始。",
   "advancements.chemical.raw_biomass.title": "生物质",
-  "advancements.chemical.raw_biomass.description": "收集泥炭或秸秆，加工出标准生物质。"
-}
+  "advancements.chemical.raw_biomass.description": "收集泥炭或秸秆，加工出标准生物质。",
+
+  "item.chemical.polymer_sheet": "聚合物板材",
+
+  "item.chemical.polymer_pipe": "聚合物管材",
+
+  "item.chemical.synthetic_fiber": "合成纤维",
+
+  "item.chemical.polymer_adhesive": "聚苯乙烯胶黏剂",
+
+  "item.chemical.polymer_coating": "聚合物涂料",
+
+  "item.chemical.filter_membrane": "过滤膜",
+
+  "item.chemical.polymer_grease": "聚合物润滑脂",
+
+  "item.chemical.plastic_fuel": "塑料裂解燃料",
+
+  "item.chemical.plastic_waste": "塑料废料",
+
+  "item.chemical.polystyrene_waste": "聚苯乙烯废料",
+
+  "block.chemical.polymer_insulation_block": "聚合物保温块",
+
+  "chemical.polymer.product.plastic": "类型：塑料",
+
+  "chemical.polymer.product.pipe": "类型：管材",
+
+  "chemical.polymer.product.fiber": "类型：合成纤维",
+
+  "chemical.polymer.product.adhesive": "类型：胶黏剂",
+
+  "chemical.polymer.product.coating": "类型：涂料",
+
+  "chemical.polymer.product.filter": "类型：过滤材料",
+
+  "chemical.polymer.product.grease": "类型：润滑剂",
+
+  "chemical.polymer.product.fuel": "类型：燃料",
+
+  "chemical.polymer.product.waste": "类型：可回收废料",
+
+  "chemical.polymer.product.insulation": "类型：建筑保温材料",
+
+  "chemical.polymer.feedstock": "原料：%s",
+
+  "chemical.polymer.feedstock_join": "%s + %s",
+
+  "chemical.polymer.fuel_value": "燃烧时间：%s 秒",
+
+  "chemical.polymer.hint.polymer_sheet": "把聚乙烯压成板材——管材、过滤膜和保温块的基材。",
+
+  "chemical.polymer.hint.polymer_pipe": "两张板材卷成管材，用于泵、储罐和换热器配方。",
+
+  "chemical.polymer.hint.synthetic_fiber": "熔纺聚乙烯纤维，可织成过滤膜。",
+
+  "chemical.polymer.hint.polymer_adhesive": "把聚苯乙烯溶于丙酮，得到机器配方用的胶黏剂。",
+
+  "chemical.polymer.hint.polymer_coating": "浇铸聚苯乙烯薄膜，保护反应器和闪蒸罐设备。",
+
+  "chemical.polymer.hint.filter_membrane": "纤维 + 板材制成的过滤介质，用于萃取器和精馏塔。",
+
+  "chemical.polymer.hint.polymer_grease": "聚乙烯蜡用酯油增稠，润滑泵和搅拌器。",
+
+  "chemical.polymer.hint.plastic_fuel": "塑料废料裂解得到的燃料油，可在熔炉中燃烧 80 秒。",
+
+  "chemical.polymer.hint.plastic_waste": "重新造粒可得新板材，也可裂解成塑料燃料。",
+
+  "chemical.polymer.hint.polystyrene_waste": "溶于丙酮，把聚苯乙烯回收成可直接使用的胶黏剂。",
+
+  "chemical.polymer.hint.polymer_insulation_block": "板材 + 胶黏剂压制成的保温块，用于精馏塔配方。",
+
+  "advancements.chemical.polymer_sheet.title": "聚合物板材",
+
+  "advancements.chemical.polymer_sheet.description": "把 200 g 聚乙烯压成两张聚合物板材。",
+
+  "advancements.chemical.polymer_adhesive.title": "聚苯乙烯胶",
+
+  "advancements.chemical.polymer_adhesive.description": "把聚苯乙烯溶于丙酮，做出机器配方需要的胶黏剂。",
+
+  "advancements.chemical.polymer_recycling.title": "回收闭环",
+
+  "advancements.chemical.polymer_recycling.description": "把塑料废料重新加工成板材，或裂解成燃料。"
+
+}

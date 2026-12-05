@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IBI",
+    "P P",
+    "IBI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "B": {
+      "item": "chemical:polymer_insulation_block"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    }
+  },
+  "result": {
+    "item": "chemical:dryer",
+    "count": 1
+  }
+}

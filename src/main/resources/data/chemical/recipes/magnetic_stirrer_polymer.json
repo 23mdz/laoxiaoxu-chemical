@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IGI",
+    " P ",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "G": {
+      "item": "chemical:polymer_grease"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    }
+  },
+  "result": {
+    "item": "chemical:magnetic_stirrer",
+    "count": 1
+  }
+}

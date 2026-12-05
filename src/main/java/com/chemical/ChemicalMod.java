@@ -52,6 +52,7 @@ public class ChemicalMod
         com.chemical.content.ContentPackLoader.loadAndApply();
         com.chemical.apparatus.ApparatusRegistry.reload();
         com.chemical.content.ContentPackLoader.loadAndApply();
+        com.chemical.core.polymer.PolymerCatalog.reload();
         LOGGER.info("Chemical data tables reloaded: {} substances, {} reactions",
                 com.chemical.chemistry.SubstanceManager.all().size(),
                 com.chemical.reaction.ReactionRegistry.all().size());
@@ -66,6 +67,7 @@ public class ChemicalMod
                 com.chemical.block.WorldgenResourceConfig.SPEC);
 
         SubstanceManager.loadBuiltin();
+        com.chemical.core.polymer.PolymerCatalog.loadBuiltin();
         ApparatusRegistry.loadBuiltin();
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
         com.chemical.apparatus.network.behavior.BuiltinBehaviors.registerAll();
@@ -89,6 +91,7 @@ public class ChemicalMod
         ChemicalRegistries.registerMachines();
         ChemicalRegistries.registerContinuousProcess();
         ChemicalRegistries.registerResources();
+        ChemicalRegistries.registerPolymerProducts();
 
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -337,6 +340,10 @@ public class ChemicalMod
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
             // P3.7 world resources: ore blocks, then the raw / refined materials
             for (var entry : ChemicalRegistries.RESOURCE_ITEMS)
+                if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
+            // P3.7 polymer products: sheet / pipe / fibre / adhesive / coating /
+            // filter / grease / fuel / waste + the insulation building block
+            for (var entry : ChemicalRegistries.POLYMER_ITEMS)
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
                 })
                 .build());

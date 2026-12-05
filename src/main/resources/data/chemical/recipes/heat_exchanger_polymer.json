@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IPI",
+    "PSP",
+    "IPI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    },
+    "S": {
+      "item": "chemical:polymer_sheet"
+    }
+  },
+  "result": {
+    "item": "chemical:heat_exchanger",
+    "count": 1
+  }
+}

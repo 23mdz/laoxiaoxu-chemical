@@ -122,6 +122,12 @@ public final class ChemicalRegistries
     public static RegistryObject<net.minecraft.world.level.levelgen.placement.PlacementModifierType<
             com.chemical.block.ResourceDensityPlacement>> RESOURCE_DENSITY;
 
+    // ------------------------------------------------------- P3.7 polymer products ----
+    /** Polymer product items in creative order (block item included). */
+    public static final java.util.List<RegistryObject<Item>> POLYMER_ITEMS = new java.util.ArrayList<>();
+    /** Polymer insulation block (building material made from sheet + adhesive). */
+    public static RegistryObject<Block> POLYMER_INSULATION_BLOCK;
+
     private ChemicalRegistries()
     {
     }
@@ -317,6 +323,31 @@ public final class ChemicalRegistries
                         return com.chemical.block.ResourceDensityPlacement.CODEC.codec();
                     }
                 });
+    }
+
+    /**
+     * P3.7 polymer products: the crafted plastic / fibre / adhesive / coating /
+     * filter / grease / fuel / waste items and the insulation building block.
+     * Every entry also goes into the creative tab list and is consumed by the
+     * product, recycling or machine recipes under {@code data/chemical/recipes}.
+     */
+    public static void registerPolymerProducts()
+    {
+        for (com.chemical.item.PolymerProducts.Product product
+                : com.chemical.item.PolymerProducts.products())
+        {
+            POLYMER_ITEMS.add(ITEMS.register(product.id(),
+                    () -> new com.chemical.item.PolymerProductItem(product)));
+        }
+
+        POLYMER_INSULATION_BLOCK = BLOCKS.register("polymer_insulation_block",
+                () -> new Block(net.minecraft.world.level.block.Block.Properties.of()
+                        .mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GRAY)
+                        .strength(1.4f, 3.0f)
+                        .sound(net.minecraft.world.level.block.SoundType.STONE)));
+        POLYMER_ITEMS.add(ITEMS.register("polymer_insulation_block",
+                () -> new com.chemical.item.PolymerBlockItem(POLYMER_INSULATION_BLOCK.get(),
+                        new Item.Properties())));
     }
 
     public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:polymer_sheet"
+    },
+    {
+      "item": "chemical:polymer_sheet"
+    },
+    {
+      "item": "chemical:polymer_adhesive"
+    }
+  ],
+  "result": {
+    "item": "chemical:polymer_insulation_block",
+    "count": 1
+  }
+}

@@ -733,6 +733,174 @@ def check_channel_kinetics(fname, label, channel, substances):
         problems.append(f"{where}: enthalpy_kj_per_mol must be declared at the channel level")
 
 
+def check_polymers(substances) -> int:
+    """P3.7 polymer descriptors: structure, arithmetic and registry consistency.
+
+    Mn/Mw/PDI are a model: the descriptor stores DP and PDI and computes the
+    averages, so the audit verifies the arithmetic, requires an explicit
+    provenance basis and demands a note whenever a value is not declared as
+    measured (no fake experimental precision).
+    """
+    categories = {"THERMOPLASTIC", "THERMOSET", "ELASTOMER"}
+    bases = {"MEASURED", "DERIVED", "ESTIMATED"}
+    processing_ids = {
+        "EXTRUSION", "INJECTION_MOLDING", "BLOW_MOLDING", "COMPRESSION_MOLDING",
+        "CALENDERING", "SOLUTION_CASTING", "FIBER_SPINNING", "THERMOFORMING",
+    }
+    recycling_ids = {"MECHANICAL", "PYROLYSIS", "SOLVENT", "ENERGY_RECOVERY"}
+
+    def finite(value) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) \
+            and math.isfinite(value)
+
+    def molar_mass(formula: str) -> float:
+        counts = parse_formula(formula)
+        if not counts:
+            return 0.0
+        return sum(ATOMIC_MASSES.get(element, 0.0) * count
+                   for element, count in counts.items())
+
+    descriptors = {}
+    count = 0
+    for f in sorted(DATA.glob("polymer/*.json")):
+        doc = load_json(f)
+        if not doc:
+            continue
+        if isinstance(doc, list):
+            entries = doc
+        elif isinstance(doc, dict):
+            entries = doc.get("polymers", [])
+        else:
+            problems.append(f"{f.name}: polymer document is not an object or array")
+            continue
+        if not isinstance(entries, list) or not entries:
+            problems.append(f"{f.name}: empty polymers array")
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict):
+                problems.append(f"{f.name}: polymer entry is not an object")
+                continue
+            count += 1
+            pid = entry.get("id")
+            where = f"{f.name}:{pid}"
+            if not isinstance(pid, str) or not pid:
+                problems.append(f"{f.name}: polymer entry without id")
+                continue
+            if pid in descriptors:
+                problems.append(f"{where}: duplicate polymer descriptor")
+            descriptors[pid] = entry
+            if pid not in substances:
+                problems.append(f"{where}: unknown substance '{pid}'")
+            monomer = entry.get("monomer")
+            if not isinstance(monomer, str) or monomer not in substances:
+                problems.append(f"{where}: unknown monomer '{monomer}'")
+
+            category = entry.get("category")
+            if category not in categories:
+                problems.append(f"{where}: unknown category '{category}'")
+            repeat = entry.get("repeat_unit")
+            if not isinstance(repeat, dict):
+                problems.append(f"{where}: missing repeat_unit")
+                repeat = {}
+            formula = repeat.get("formula")
+            declared_mass = repeat.get("molar_mass_g_per_mol")
+            computed_mass = molar_mass(formula) if isinstance(formula, str) else 0.0
+            if not finite(declared_mass) or declared_mass <= 0:
+                problems.append(f"{where}: invalid repeat-unit molar mass")
+            elif computed_mass <= 0:
+                problems.append(f"{where}: cannot parse repeat-unit formula '{formula}'")
+            else:
+                deviation = abs(computed_mass - declared_mass) / computed_mass
+                if deviation > 0.01:
+                    problems.append(
+                        f"{where}: repeat-unit molar mass {declared_mass} does not match "
+                        f"formula '{formula}' ({computed_mass:.4f} g/mol, {deviation:.1%} off)")
+            substance = substances.get(pid)
+            if substance and isinstance(formula, str):
+                if parse_formula(formula) != parse_formula(substance.get("formula", "")):
+                    problems.append(
+                        f"{where}: repeat unit '{formula}' does not match substance formula "
+                        f"'{substance.get('formula')}'")
+            density = entry.get("density_g_cm3")
+            if not finite(density) or not (0 < density <= 25):
+                problems.append(f"{where}: density out of range")
+            elif substance and finite(substance.get("density")):
+                reference = float(substance["density"])
+                if reference > 0 and abs(density - reference) / reference > 0.05:
+                    problems.append(
+                        f"{where}: polymer density {density} disagrees with substance "
+                        f"density {reference} by more than 5%")
+
+            dp = entry.get("degree_of_polymerization")
+            if not finite(dp) or dp < 1:
+                problems.append(f"{where}: degree_of_polymerization must be >= 1")
+            pdi = entry.get("polydispersity_index", 1.0)
+            if not finite(pdi) or pdi < 1:
+                problems.append(f"{where}: polydispersity_index must be >= 1")
+            crosslink = entry.get("crosslink_fraction", 0.0)
+            if not finite(crosslink) or not (0 <= crosslink <= 1):
+                problems.append(f"{where}: crosslink_fraction out of range")
+            if category == "THERMOSET" and finite(crosslink) and crosslink <= 0:
+                problems.append(f"{where}: thermoset needs a positive crosslink fraction")
+            tg = entry.get("glass_transition_c")
+            if not finite(tg) or not (-273.15 <= tg <= 1000):
+                problems.append(f"{where}: glass_transition_c out of range")
+
+            basis = entry.get("molecular_weight_basis", "ESTIMATED")
+            if basis not in bases:
+                problems.append(f"{where}: unknown molecular_weight_basis '{basis}'")
+            note = entry.get("note", "")
+            if basis != "MEASURED" and (not isinstance(note, str) or not note.strip()):
+                problems.append(
+                    f"{where}: non-measured molecular weight needs a provenance note")
+            if finite(dp) and finite(pdi) and computed_mass > 0:
+                mn = dp * computed_mass
+                mw = mn * pdi
+                if not (math.isfinite(mn) and math.isfinite(mw) and mn > 0):
+                    problems.append(f"{where}: non-finite Mn/Mw")
+                if finite(mn) and mn > 0 and abs((mw / mn) - pdi) > 1e-9:
+                    problems.append(f"{where}: PDI != Mw / Mn")
+
+            mechanical = entry.get("mechanical")
+            if not isinstance(mechanical, dict):
+                problems.append(f"{where}: missing mechanical block")
+            else:
+                for key in ("tensile_strength_mpa", "elongation_at_break_percent",
+                            "youngs_modulus_mpa"):
+                    value = mechanical.get(key)
+                    if not finite(value) or value < 0:
+                        problems.append(f"{where}: mechanical.{key} invalid")
+                mechanical_basis = mechanical.get("basis", "ESTIMATED")
+                if mechanical_basis not in bases:
+                    problems.append(f"{where}: unknown mechanical basis "
+                                    f"'{mechanical_basis}'")
+
+            processing = entry.get("processing")
+            if not isinstance(processing, list) or not processing:
+                problems.append(f"{where}: no processing methods")
+            else:
+                for method in processing:
+                    if method not in processing_ids:
+                        problems.append(f"{where}: unknown processing method '{method}'")
+            recycling = entry.get("recycling")
+            if not isinstance(recycling, dict):
+                problems.append(f"{where}: missing recycling block")
+            else:
+                routes = recycling.get("routes")
+                if not isinstance(routes, list) or not routes:
+                    problems.append(f"{where}: no recycling route")
+                else:
+                    for route in routes:
+                        if route not in recycling_ids:
+                            problems.append(f"{where}: unknown recycling route '{route}'")
+
+    for sid, substance in substances.items():
+        if "polymer" in substance.get("functional_groups", []) and sid not in descriptors:
+            problems.append(f"substances:{sid}: polymer-flagged substance has no "
+                            f"data/chemical/polymer descriptor")
+    return count
+
+
 def main() -> int:
     substances = {}
     functional_groups = set()
@@ -754,6 +922,8 @@ def main() -> int:
     if not substances:
         problems.append("no substances loaded")
         return 1
+
+    polymer_count = check_polymers(substances)
 
     def need(ids, where):
         for i in ids:
@@ -848,7 +1018,8 @@ def main() -> int:
         load_json(f)
 
     print(f"substances={len(substances)} reactions={reactions} channel_reactions={channel_reactions} "
-          f"channels={channels} problems={len(problems)} warnings={len(warnings)}")
+          f"channels={channels} polymers={polymer_count} problems={len(problems)} "
+          f"warnings={len(warnings)}")
     for p in problems[:40]:
         print("  -", p)
     for w in warnings[:20]:
