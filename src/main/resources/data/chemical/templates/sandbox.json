@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "templates": [
+    {
+      "id": "p4_strong_acid_base_water",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "acid",
+          "role": "REACTANT",
+          "capabilities": ["STRONG_ACID"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "base",
+          "role": "REACTANT",
+          "capabilities": ["STRONG_BASE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_silver_chloride_precipitation",
+      "family": "PRECIPITATION",
+      "slots": [
+        {
+          "key": "metal",
+          "role": "REACTANT",
+          "capabilities": ["SILVER"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "halide",
+          "role": "REACTANT",
+          "capabilities": ["HALIDE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "silver_chloride", "stoichiometry": 1}
+      ]
+    }
+  ]
+}

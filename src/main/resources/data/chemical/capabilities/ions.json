@@ -43,11 +43,11 @@
     },
     {
       "id": "hydrogen_ion",
-      "capabilities": ["ACID", "ELECTROLYTE"]
+      "capabilities": ["ACID", "STRONG_ACID", "ELECTROLYTE"]
     },
     {
       "id": "hydroxide",
-      "capabilities": ["BASE", "ELECTROLYTE"]
+      "capabilities": ["BASE", "STRONG_BASE", "ELECTROLYTE"]
     },
     {
       "id": "hypochlorite",
@@ -83,7 +83,7 @@
     },
     {
       "id": "silver_ion",
-      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER", "SILVER"]
     },
     {
       "id": "sodium_ion",
