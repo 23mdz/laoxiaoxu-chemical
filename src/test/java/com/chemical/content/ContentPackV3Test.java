@@ -47,6 +47,7 @@ class ContentPackV3Test
     static void prepare()
     {
         ownedBuiltins = ContentPackTestSupport.ensureSubstances("water", "hydrogen");
+        ContentPackRuntime.reset();
         ContentPackRegistry.reset();
     }
 
@@ -59,6 +60,9 @@ class ContentPackV3Test
     @AfterEach
     void cleanup()
     {
+        // v3 kinds now reach the runtime registries as well; the electrolyte
+        // overlay must be dropped so the next test can re-declare the same ids
+        ContentPackRuntime.reset();
         ContentPackRegistry.reset();
     }
 

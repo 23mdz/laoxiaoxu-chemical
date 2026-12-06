@@ -69,6 +69,15 @@ public record ContentPackChain(String id, String nameEn, String nameZh, String t
             Set.of("id", "name_en", "name_zh", "target", "raw_materials", "steps", "note");
 
     /**
+     * One-line description for a command/diagnostic: id, target, raw materials
+     * and the ordered steps (the same shape as the content-pack route output).
+     */
+    public String summary()
+    {
+        return "chain " + id + " target=" + target + " raw=" + rawMaterials + " steps=" + steps;
+    }
+
+    /**
      * Parses and validates one entry.
      *
      * @param knownSubstances every known substance id (packed and globally loaded)

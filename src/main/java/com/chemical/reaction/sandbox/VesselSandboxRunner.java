@@ -5,6 +5,7 @@ import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
 import com.chemical.container.IChemicalContainer;
+import com.chemical.content.ContentPackRuntime;
 import com.chemical.core.reaction.sandbox.CapabilityCatalog;
 import com.chemical.core.reaction.sandbox.MassActionKinetics;
 import com.chemical.core.reaction.sandbox.NetworkLimits;
@@ -185,9 +186,31 @@ public final class VesselSandboxRunner
 
     /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;
+    /** Content-pack runtime revision the cached {@link #runtime} was built for. */
+    private static long runtimeGeneration = -1L;
+    /** Bundled templates, parsed once; content-pack templates are layered on top. */
+    private static List<ReactionTemplate> bundledTemplates;
 
     private VesselSandboxRunner()
     {
+    }
+
+    /**
+     * Effective sandbox templates used by the runner: the bundled templates
+     * with the applied content-pack templates overlaid by id (a pack template
+     * with a bundled id replaces it, a new id is appended in pack application
+     * order). This is the enumeration a command/diagnostic/test can audit.
+     */
+    public static synchronized List<ReactionTemplate> templates()
+    {
+        return List.copyOf(effectiveTemplates().values());
+    }
+
+    /** One effective template by id (bundled or content pack); empty when unknown. */
+    public static synchronized Optional<ReactionTemplate> findTemplate(String templateId)
+    {
+        if (templateId == null || templateId.isBlank()) return Optional.empty();
+        return Optional.ofNullable(effectiveTemplates().get(templateId));
     }
 
     /**
@@ -421,14 +444,38 @@ public final class VesselSandboxRunner
 
     private static synchronized SandboxRuntime runtime()
     {
-        if (runtime == null)
+        long generation = ContentPackRuntime.generation();
+        if (runtime == null || runtimeGeneration != generation)
         {
             CapabilityCatalog capabilities = CapabilityJsonLoader.parse(readResource(CAPABILITY_RESOURCE));
-            List<ReactionTemplate> templates = TemplateJsonLoader.parse(readResource(TEMPLATE_RESOURCE));
-            runtime = new SandboxRuntime(capabilities, new TemplateRegistry(templates),
+            runtime = new SandboxRuntime(capabilities,
+                    new TemplateRegistry(effectiveTemplates().values()),
                     new NetworkLimits(CANDIDATE_LIMIT));
+            runtimeGeneration = generation;
         }
         return runtime;
+    }
+
+    /**
+     * Bundled templates overlaid with the applied content-pack templates by id.
+     * A pack id that exists in the bundled data replaces it in place (the
+     * insertion-ordered map keeps the bundled position); a new pack id is
+     * appended behind the bundled templates.
+     */
+    private static Map<String, ReactionTemplate> effectiveTemplates()
+    {
+        Map<String, ReactionTemplate> merged = new LinkedHashMap<>();
+        for (ReactionTemplate template : bundledTemplates()) merged.put(template.id(), template);
+        for (ReactionTemplate template : ContentPackRuntime.sandboxTemplates().values())
+            merged.put(template.id(), template);
+        return merged;
+    }
+
+    private static synchronized List<ReactionTemplate> bundledTemplates()
+    {
+        if (bundledTemplates == null)
+            bundledTemplates = List.copyOf(TemplateJsonLoader.parse(readResource(TEMPLATE_RESOURCE)));
+        return bundledTemplates;
     }
 
     private static String readResource(String path)

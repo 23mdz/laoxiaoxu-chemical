@@ -277,6 +277,10 @@ public final class ContentPack
                 ReactionRegistry.register(reaction);
                 registeredReactions.add(reaction.id());
             }
+            // schema 3 runtime first: it can still fail (duplicate ids against
+            // another applied pack) and must leave the inspectable registry
+            // untouched in that case; the caller rolls the global tables back
+            ContentPackRuntime.install(this);
             ContentPackRegistry.install(this);
             for (String id : registeredSubstances) report.appliedSubstance(id);
             for (String id : registeredReactions) report.appliedReaction(id);
@@ -285,9 +289,10 @@ public final class ContentPack
             report.count(ContentPackLoadReport.REACTION_TEMPLATES, templates.size());
             report.count(ContentPackLoadReport.REACTIONS, reactions.size());
             report.count(ContentPackLoadReport.ROUTES, routes.size());
-            // Schema 3 kinds have no global runtime registry yet: they were fully
-            // validated by load() and stay visible through ContentPackRegistry, so
-            // the report still has to carry their counts (never silently ignored).
+            // Schema 3 kinds are also installed into the runtime registry
+            // (sandbox templates -> VesselSandboxRunner overlay, electrolytes ->
+            // IonicRegistry overlay, chains -> ContentPackRuntime query). The
+            // report still carries their counts (never silently ignored).
             report.count(ContentPackLoadReport.ELECTROLYTES, electrolytes.size());
             report.count(ContentPackLoadReport.EQUILIBRIA, equilibria.size());
             report.count(ContentPackLoadReport.IONIC_REACTIONS, ionicReactions.size());
@@ -962,8 +967,11 @@ public final class ContentPack
     /**
      * Parses schema 3 {@code electrolytes} documents with the public ionic
      * loader. Each file is one strict {@code {"schema":1,"ions":[...]}} document;
-     * duplicate ids inside the pack and ids already published by
-     * {@link IonicRegistry} are rejected.
+     * duplicate ids inside the pack and ids already shipped by the bundled
+     * {@link IonicRegistry#baseCatalog()} are rejected. Conflicts with an id
+     * published by another content pack are detected atomically by
+     * {@link ContentPackRuntime#install(ContentPack)} at apply time, so a pack
+     * can be re-loaded after a hot reload without seeing its own ions.
      */
     private static List<IonicDescriptor> parseElectrolytes(List<Path> files, Problems problems)
     {
@@ -1001,7 +1009,10 @@ public final class ContentPack
                             + "' inside the pack");
                     continue;
                 }
-                if (IonicRegistry.catalog().find(descriptor.id()).isPresent())
+                // only the bundled catalog is a conflict here: ids published by
+                // the runtime overlay belong to packs and are checked for
+                // cross-pack duplicates atomically by ContentPackRuntime
+                if (IonicRegistry.baseCatalog().find(descriptor.id()).isPresent())
                 {
                     problems.add(file.getFileName() + ": ionic descriptor id '" + id
                             + "' is already registered globally");
