@@ -60,7 +60,13 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         CRYSTALLIZER("crystallizer", 4_000),
         DRYER("dryer", 2_000),
         /** P3.5-5b equilibrium-stage distillation column (appended to keep save ordinals stable). */
-        DISTILLATION("distillation_column", 6_000);
+        DISTILLATION("distillation_column", 6_000),
+        /**
+         * P4.2 gas compressor. Appended so older save ordinals stay valid; the
+         * block id is {@code process_compressor} because the standalone
+         * {@code compressor} machine already owns that id.
+         */
+        COMPRESSOR("process_compressor", 1_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -142,6 +148,16 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String CONDENSER_TOTAL = "condenser_total";
     /** Distillation column: independent partial-vapourisation equilibrium reboiler (1 supported). */
     public static final String REBOILER_PARTIAL = "reboiler_partial_equilibrium";
+    /** Compressor pressure ratio p_out / p_in (>= 1). */
+    public static final String PRESSURE_RATIO = "pressure_ratio";
+    /** Compressor isentropic efficiency, 0 < eta <= 1. */
+    public static final String ISENTROPIC_EFFICIENCY = "isentropic_efficiency";
+    /** Compressor gas heat capacity, J/(mol*K). */
+    public static final String CP_J_PER_MOL_K = "cp_j_per_mol_k";
+    /** Compressor heat-capacity ratio gamma = cp/cv (> 1). */
+    public static final String GAMMA = "gamma";
+    /** Available shaft power for the compressor, W (0 = no explicit limit). */
+    public static final String POWER_W = "power_w";
 
     /**
      * Semantic ports of the distillation column. The flowsheet maps the physical
@@ -233,6 +249,11 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(CMO, kind == Kind.DISTILLATION ? 1.0 : 0.0);
         settings.put(CONDENSER_TOTAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
         settings.put(REBOILER_PARTIAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        settings.put(PRESSURE_RATIO, kind == Kind.COMPRESSOR ? 2.0 : 0.0);
+        settings.put(ISENTROPIC_EFFICIENCY, kind == Kind.COMPRESSOR ? 0.8 : 0.0);
+        settings.put(CP_J_PER_MOL_K, kind == Kind.COMPRESSOR ? 29.1 : 0.0);
+        settings.put(GAMMA, kind == Kind.COMPRESSOR ? 1.4 : 0.0);
+        settings.put(POWER_W, 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -347,6 +368,36 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double evaporationGPerS()
     {
         return Math.max(0.0, setting(EVAPORATION_G_PER_S));
+    }
+
+    /** Compressor pressure ratio p_out / p_in, clamped to 1..20 (default 2.0). */
+    public double pressureRatio()
+    {
+        return Math.max(1.0, Math.min(20.0, setting(PRESSURE_RATIO)));
+    }
+
+    /** Compressor isentropic efficiency, clamped to 0.1..1 (default 0.8). */
+    public double isentropicEfficiency()
+    {
+        return Math.max(0.1, Math.min(1.0, setting(ISENTROPIC_EFFICIENCY)));
+    }
+
+    /** Compressor gas heat capacity, J/(mol*K), clamped to 1..1000 (default 29.1). */
+    public double cpJPerMolK()
+    {
+        return Math.max(1.0, Math.min(1000.0, setting(CP_J_PER_MOL_K)));
+    }
+
+    /** Compressor heat-capacity ratio gamma, clamped to 1.01..2 (default 1.4). */
+    public double gamma()
+    {
+        return Math.max(1.01, Math.min(2.0, setting(GAMMA)));
+    }
+
+    /** Available shaft power for the compressor, W; 0 means no explicit limit. */
+    public double compressorPowerW()
+    {
+        return Math.max(0.0, setting(POWER_W));
     }
 
     // ------------------------------------------------ distillation column ----

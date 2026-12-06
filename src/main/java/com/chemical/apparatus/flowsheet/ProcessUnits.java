@@ -13,6 +13,7 @@ import com.chemical.core.stream.impl.ArrayInventory;
 import com.chemical.core.stream.impl.ArrayMaterialStream;
 import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
+import com.chemical.core.unitop.impl.CompressorDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
 import com.chemical.core.unitop.impl.HeaterDevice;
@@ -84,6 +85,7 @@ final class ProcessUnits
             case FLASH -> new Flash(be, targets);
             case HEAT_EXCHANGER -> new Exchanger(be);
             case HEATER -> new Heater(be);
+            case COMPRESSOR -> new Compressor(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
             case EXTRACTOR -> new Extractor(be);
@@ -1018,8 +1020,84 @@ final class ProcessUnits
         }
     }
 
-    // ---------------------------------------------------------------- PFR ----
+    // ---------------------------------------------------------- compressor ----
 
+    /**
+     * Gas compressor: every connected inlet is the gas feed, every connected
+     * outlet gets the compressed gas (the flowsheet port names stay face-based;
+     * the core device sees the {@code gas_in}/{@code gas_out} convention). The
+     * gas phase is forced on the aggregated stream because this block is a gas
+     * service device. The core {@link CompressorDevice} supplies the isentropic
+     * temperature rise, the pressure ratio and the shaft power; the GUI settings
+     * mirror its parameters.
+     */
+    static final class Compressor implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream in = new ArrayMaterialStream();
+        private final ArrayMaterialStream out = new ArrayMaterialStream();
+
+        Compressor(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), in);
+            in.setPhase(Phase.GAS);
+            out.clear();
+            if (!(in.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("in_mol_s", "0",
+                        "ratio", format(owner.pressureRatio(), 2)), List.of());
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(CompressorDevice.PARAMETER_PRESSURE_RATIO, owner.pressureRatio());
+            parameters.put(CompressorDevice.PARAMETER_ISENTROPIC_EFFICIENCY,
+                    owner.isentropicEfficiency());
+            parameters.put(CompressorDevice.PARAMETER_CP, owner.cpJPerMolK());
+            parameters.put(CompressorDevice.PARAMETER_GAMMA, owner.gamma());
+            parameters.put(CompressorDevice.PARAMETER_POWER, owner.compressorPowerW());
+            CompressorDevice device = new CompressorDevice(flow.id());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(CompressorDevice.PORT_GAS_IN, in),
+                        Map.of(CompressorDevice.PORT_GAS_OUT, out),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode()),
+                        errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+            distribute(flow, context, out);
+            owner.publish("compressing", panel(
+                    "ratio", format(owner.pressureRatio(), 2),
+                    "efficiency_pct", format(owner.isentropicEfficiency() * 100.0, 0),
+                    "inlet_k", format(in.temperatureK(), 2),
+                    "outlet_k", format(out.temperatureK(), 2),
+                    "outlet_kpa", format(out.pressurePa() / 1000.0, 1),
+                    "power_w", format(device.lastPowerW(), 1),
+                    "in_mol_s", format(in.totalMolarFlow(), 4)), List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "compressor r=" + format(owner.pressureRatio(), 2)
+                    + " eta=" + format(owner.isentropicEfficiency(), 2);
+        }
+    }
+
+    // ---------------------------------------------------------------- PFR ----
     /**
      * Tube reactor: the P3.5 {@link PfrDevice} (tanks-in-series cascade). The
      * world container is the reactor holdup {@code H}: it must be pre-charged,

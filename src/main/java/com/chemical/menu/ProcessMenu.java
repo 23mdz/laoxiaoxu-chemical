@@ -59,6 +59,10 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_DISTILLATE_FLOW = 13;
     /** Distillation column total-condenser temperature, degrees C. */
     public static final int PARAMETER_CONDENSER = 14;
+    /** Compressor pressure ratio p_out / p_in. */
+    public static final int PARAMETER_PRESSURE_RATIO = 15;
+    /** Compressor isentropic efficiency (0..1). */
+    public static final int PARAMETER_ISENTROPIC_EFFICIENCY = 16;
 
     public final BlockPos blockPos;
 
@@ -97,6 +101,8 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_REFLUX_RATIO -> be.refluxRatio();
             case PARAMETER_DISTILLATE_FLOW -> be.distillateFlowMolPerS();
             case PARAMETER_CONDENSER -> be.condenserTemperatureC();
+            case PARAMETER_PRESSURE_RATIO -> be.pressureRatio();
+            case PARAMETER_ISENTROPIC_EFFICIENCY -> be.isentropicEfficiency();
             default -> 0.0;
         };
     }
@@ -122,6 +128,9 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_REFLUX_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
             case PARAMETER_DISTILLATE_FLOW -> String.format(java.util.Locale.ROOT, "%.3f mol/s", value);
             case PARAMETER_CONDENSER -> String.format(java.util.Locale.ROOT, "%.0f C", value);
+            case PARAMETER_PRESSURE_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
+            case PARAMETER_ISENTROPIC_EFFICIENCY ->
+                    String.format(java.util.Locale.ROOT, "%.0f %%", value * 100.0);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -153,7 +162,9 @@ public class ProcessMenu extends AbstractContainerMenu
             "fallbacks", "temperature_residual", "composition_residual", "material_residual",
             "overall_material_residual", "relative_energy_residual", "energy_available",
             "distillate_composition", "bottoms_composition", "stage_profile", "warnings",
-            "feed_total_g", "distillate_total_g", "bottoms_total_g");
+            "feed_total_g", "distillate_total_g", "bottoms_total_g",
+            // P4.2 compressor rows
+            "ratio", "efficiency_pct", "inlet_k", "outlet_k", "outlet_kpa", "power_w");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -256,6 +267,10 @@ public class ProcessMenu extends AbstractContainerMenu
                                     / 1_000.0)));
             case 14 -> be.setSetting(ContinuousProcessBlockEntity.CONDENSER_C,
                     Math.max(-20.0, Math.min(250.0, be.condenserTemperatureC() + stepSign * 5.0)));
+            case 15 -> be.setSetting(ContinuousProcessBlockEntity.PRESSURE_RATIO,
+                    Math.max(1.0, Math.min(10.0, be.pressureRatio() + stepSign * 0.25)));
+            case 16 -> be.setSetting(ContinuousProcessBlockEntity.ISENTROPIC_EFFICIENCY,
+                    Math.max(0.1, Math.min(1.0, be.isentropicEfficiency() + stepSign * 0.05)));
             default -> { return false; }
         }
         return true;

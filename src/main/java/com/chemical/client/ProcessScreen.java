@@ -80,6 +80,13 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 y = row(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
             }
             case HEATER -> row(y, ProcessMenu.PARAMETER_DUTY, "chemical.process.duty");
+            case COMPRESSOR ->
+            {
+                y = row(y, ProcessMenu.PARAMETER_PRESSURE_RATIO,
+                        "chemical.process.pressure_ratio");
+                y = row(y, ProcessMenu.PARAMETER_ISENTROPIC_EFFICIENCY,
+                        "chemical.process.isentropic_efficiency");
+            }
             case HEAT_EXCHANGER ->
             {
                 y = row(y, ProcessMenu.PARAMETER_COOLANT, "chemical.process.coolant");
@@ -206,6 +213,9 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case ProcessMenu.PARAMETER_REFLUX_RATIO -> "chemical.process.reflux_ratio";
             case ProcessMenu.PARAMETER_DISTILLATE_FLOW -> "chemical.process.distillate_flow";
             case ProcessMenu.PARAMETER_CONDENSER -> "chemical.process.condenser";
+            case ProcessMenu.PARAMETER_PRESSURE_RATIO -> "chemical.process.pressure_ratio";
+            case ProcessMenu.PARAMETER_ISENTROPIC_EFFICIENCY ->
+                    "chemical.process.isentropic_efficiency";
             default -> "chemical.process.value";
         };
     }
