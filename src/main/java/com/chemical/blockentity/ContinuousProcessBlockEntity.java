@@ -68,7 +68,9 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
          */
         COMPRESSOR("process_compressor", 1_000),
         /** P4.2 gas absorber (appended after the compressor; older ordinals unchanged). */
-        ABSORBER("process_absorber", 2_000);
+        ABSORBER("process_absorber", 2_000),
+        /** P4.2 gas-separation unit (appended after the absorber; older ordinals unchanged). */
+        GAS_SEPARATION("process_gas_separation", 3_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -168,6 +170,16 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String CONTACT_VOLUME_M3 = "contact_volume_m3";
     /** Absorber design liquid-to-gas molar ratio. */
     public static final String LIQUID_GAS_RATIO = "liquid_gas_ratio";
+    /** Gas-separation adsorbent mass, kg. */
+    public static final String ADSORBENT_MASS_KG = "adsorbent_mass_kg";
+    /** Gas-separation Langmuir capacity qmax, mol/kg. */
+    public static final String QMAX_MOL_PER_KG = "qmax_mol_per_kg";
+    /** Gas-separation species-A Langmuir affinity, 1/Pa. */
+    public static final String AFFINITY_A_PA_INV = "affinity_a_pa_inv";
+    /** Gas-separation species-B Langmuir affinity, 1/Pa. */
+    public static final String AFFINITY_B_PA_INV = "affinity_b_pa_inv";
+    /** Gas-separation regeneration-energy estimate, J/mol. */
+    public static final String REGEN_ENERGY_J_PER_MOL = "regen_energy_j_per_mol";
 
     /**
      * Semantic ports of the distillation column. The flowsheet maps the physical
@@ -268,6 +280,11 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(KLA_PER_S, kind == Kind.ABSORBER ? 1.0e-2 : 0.0);
         settings.put(CONTACT_VOLUME_M3, kind == Kind.ABSORBER ? 1.0 : 0.0);
         settings.put(LIQUID_GAS_RATIO, kind == Kind.ABSORBER ? 1.0 : 0.0);
+        settings.put(ADSORBENT_MASS_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
+        settings.put(QMAX_MOL_PER_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
+        settings.put(AFFINITY_A_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-4 : 0.0);
+        settings.put(AFFINITY_B_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-5 : 0.0);
+        settings.put(REGEN_ENERGY_J_PER_MOL, kind == Kind.GAS_SEPARATION ? 2_500.0 : 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -436,6 +453,36 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double liquidGasRatio()
     {
         return Math.max(0.01, Math.min(100.0, setting(LIQUID_GAS_RATIO)));
+    }
+
+    /** Gas-separation adsorbent mass, kg, clamped to 0.01..1000 (default 1.0). */
+    public double adsorbentMassKg()
+    {
+        return Math.max(0.01, Math.min(1000.0, setting(ADSORBENT_MASS_KG)));
+    }
+
+    /** Gas-separation Langmuir capacity qmax, mol/kg, clamped to 1e-3..100 (default 1.0). */
+    public double qmaxMolPerKg()
+    {
+        return Math.max(1.0e-3, Math.min(100.0, setting(QMAX_MOL_PER_KG)));
+    }
+
+    /** Gas-separation species-A affinity, 1/Pa, clamped to 1e-10..1 (default 1e-4). */
+    public double affinityAPaInv()
+    {
+        return Math.max(1.0e-10, Math.min(1.0, setting(AFFINITY_A_PA_INV)));
+    }
+
+    /** Gas-separation species-B affinity, 1/Pa, clamped to 1e-10..1 (default 1e-5). */
+    public double affinityBPaInv()
+    {
+        return Math.max(1.0e-10, Math.min(1.0, setting(AFFINITY_B_PA_INV)));
+    }
+
+    /** Gas-separation regeneration-energy estimate, J/mol, clamped to 0..1e6 (default 2500). */
+    public double regenerationEnergyJPerMol()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(REGEN_ENERGY_J_PER_MOL)));
     }
 
     // ------------------------------------------------ distillation column ----

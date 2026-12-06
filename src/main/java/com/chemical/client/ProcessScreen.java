@@ -94,6 +94,19 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 y = row(y, ProcessMenu.PARAMETER_LIQUID_GAS_RATIO,
                         "chemical.process.liquid_gas_ratio");
             }
+            case GAS_SEPARATION ->
+            {
+                y = rowCompact(y, ProcessMenu.PARAMETER_ADSORBENT_MASS,
+                        "chemical.process.adsorbent_mass");
+                y = rowCompact(y, ProcessMenu.PARAMETER_QMAX, "chemical.process.qmax");
+                y = rowCompact(y, ProcessMenu.PARAMETER_AFFINITY_A,
+                        "chemical.process.affinity_a");
+                y = rowCompact(y, ProcessMenu.PARAMETER_AFFINITY_B,
+                        "chemical.process.affinity_b");
+                y = rowCompact(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
+                y = rowCompact(y, ProcessMenu.PARAMETER_REGEN_ENERGY,
+                        "chemical.process.regen_energy");
+            }
             case HEAT_EXCHANGER ->
             {
                 y = row(y, ProcessMenu.PARAMETER_COOLANT, "chemical.process.coolant");
@@ -226,6 +239,11 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case ProcessMenu.PARAMETER_HENRY -> "chemical.process.henry_constant";
             case ProcessMenu.PARAMETER_KLA -> "chemical.process.kla";
             case ProcessMenu.PARAMETER_LIQUID_GAS_RATIO -> "chemical.process.liquid_gas_ratio";
+            case ProcessMenu.PARAMETER_ADSORBENT_MASS -> "chemical.process.adsorbent_mass";
+            case ProcessMenu.PARAMETER_QMAX -> "chemical.process.qmax";
+            case ProcessMenu.PARAMETER_AFFINITY_A -> "chemical.process.affinity_a";
+            case ProcessMenu.PARAMETER_AFFINITY_B -> "chemical.process.affinity_b";
+            case ProcessMenu.PARAMETER_REGEN_ENERGY -> "chemical.process.regen_energy";
             default -> "chemical.process.value";
         };
     }

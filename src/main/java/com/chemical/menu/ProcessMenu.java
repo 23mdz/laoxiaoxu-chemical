@@ -69,6 +69,16 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_KLA = 18;
     /** Absorber design liquid-to-gas ratio. */
     public static final int PARAMETER_LIQUID_GAS_RATIO = 19;
+    /** Gas-separation adsorbent mass, kg. */
+    public static final int PARAMETER_ADSORBENT_MASS = 20;
+    /** Gas-separation Langmuir capacity qmax, mol/kg. */
+    public static final int PARAMETER_QMAX = 21;
+    /** Gas-separation species-A affinity, 1/Pa. */
+    public static final int PARAMETER_AFFINITY_A = 22;
+    /** Gas-separation species-B affinity, 1/Pa. */
+    public static final int PARAMETER_AFFINITY_B = 23;
+    /** Gas-separation regeneration-energy estimate, J/mol. */
+    public static final int PARAMETER_REGEN_ENERGY = 24;
 
     public final BlockPos blockPos;
 
@@ -112,6 +122,11 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_HENRY -> be.henryConstant();
             case PARAMETER_KLA -> be.klaPerSecond();
             case PARAMETER_LIQUID_GAS_RATIO -> be.liquidGasRatio();
+            case PARAMETER_ADSORBENT_MASS -> be.adsorbentMassKg();
+            case PARAMETER_QMAX -> be.qmaxMolPerKg();
+            case PARAMETER_AFFINITY_A -> be.affinityAPaInv();
+            case PARAMETER_AFFINITY_B -> be.affinityBPaInv();
+            case PARAMETER_REGEN_ENERGY -> be.regenerationEnergyJPerMol();
             default -> 0.0;
         };
     }
@@ -143,6 +158,12 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_HENRY -> String.format(java.util.Locale.ROOT, "%.2e", value);
             case PARAMETER_KLA -> String.format(java.util.Locale.ROOT, "%.3f 1/s", value);
             case PARAMETER_LIQUID_GAS_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
+            case PARAMETER_ADSORBENT_MASS ->
+                    String.format(java.util.Locale.ROOT, "%.2f kg", value);
+            case PARAMETER_QMAX -> String.format(java.util.Locale.ROOT, "%.4f mol/kg", value);
+            case PARAMETER_AFFINITY_A, PARAMETER_AFFINITY_B ->
+                    String.format(java.util.Locale.ROOT, "%.2e 1/Pa", value);
+            case PARAMETER_REGEN_ENERGY -> String.format(java.util.Locale.ROOT, "%.0f J/mol", value);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -180,7 +201,11 @@ public class ProcessMenu extends AbstractContainerMenu
             // P4.2 absorber rows
             "absorbed_mol_s", "gas_mol_s", "offgas_mol_s",
             "offgas_solute_frac", "pressure_drop_pa", "offgas_kpa", "saturation",
-            "equilibrium_mol_m3");
+            "equilibrium_mol_m3",
+            // P4.2 gas-separation rows
+            "species_a", "species_b", "product_a_mol_s", "product_b_mol_s", "vent_mol_s",
+            "selectivity_a", "selectivity_b", "adsorbent_mass_kg", "qmax_mol_per_kg",
+            "regen_energy_j");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -219,7 +244,7 @@ public class ProcessMenu extends AbstractContainerMenu
             return net.minecraft.network.chat.Component.literal("-");
         if ("target_species".equals(key) || "limiting_reactant".equals(key)
                 || "solute".equals(key) || "carrier".equals(key) || "moisture".equals(key)
-                || "product_species".equals(key))
+                || "product_species".equals(key) || "species_a".equals(key) || "species_b".equals(key))
         {
             String id = value.trim();
             if (id.indexOf(':') < 0 && !id.contains(" ")) // a bare substance id
@@ -295,6 +320,20 @@ public class ProcessMenu extends AbstractContainerMenu
                             be.klaPerSecond() * (decrease ? 0.5 : 2.0))));
             case 19 -> be.setSetting(ContinuousProcessBlockEntity.LIQUID_GAS_RATIO,
                     Math.max(0.05, Math.min(20.0, be.liquidGasRatio() + stepSign * 0.1)));
+            case 20 -> be.setSetting(ContinuousProcessBlockEntity.ADSORBENT_MASS_KG,
+                    Math.max(0.05, Math.min(100.0, be.adsorbentMassKg() + stepSign * 0.5)));
+            case 21 -> be.setSetting(ContinuousProcessBlockEntity.QMAX_MOL_PER_KG,
+                    Math.max(1.0e-3, Math.min(100.0,
+                            be.qmaxMolPerKg() * (decrease ? 0.5 : 2.0))));
+            case 22 -> be.setSetting(ContinuousProcessBlockEntity.AFFINITY_A_PA_INV,
+                    Math.max(1.0e-10, Math.min(1.0,
+                            be.affinityAPaInv() * (decrease ? 0.5 : 2.0))));
+            case 23 -> be.setSetting(ContinuousProcessBlockEntity.AFFINITY_B_PA_INV,
+                    Math.max(1.0e-10, Math.min(1.0,
+                            be.affinityBPaInv() * (decrease ? 0.5 : 2.0))));
+            case 24 -> be.setSetting(ContinuousProcessBlockEntity.REGEN_ENERGY_J_PER_MOL,
+                    Math.max(0.0, Math.min(1.0e6,
+                            be.regenerationEnergyJPerMol() + stepSign * 250.0)));
             default -> { return false; }
         }
         return true;

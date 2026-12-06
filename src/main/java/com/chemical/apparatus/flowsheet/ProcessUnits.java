@@ -15,6 +15,7 @@ import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
 import com.chemical.core.unitop.impl.AbsorberDevice;
 import com.chemical.core.unitop.impl.CompressorDevice;
+import com.chemical.core.unitop.impl.GasSeparationDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
 import com.chemical.core.unitop.impl.HeaterDevice;
@@ -88,6 +89,7 @@ final class ProcessUnits
             case HEATER -> new Heater(be);
             case COMPRESSOR -> new Compressor(be);
             case ABSORBER -> new Absorber(be);
+            case GAS_SEPARATION -> new GasSeparation(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
             case EXTRACTOR -> new Extractor(be);
@@ -1234,6 +1236,162 @@ final class ProcessUnits
             return "absorber H=" + format(owner.henryConstant(), 2)
                     + " kla=" + format(owner.klaPerSecond(), 3)
                     + " L/G=" + format(owner.liquidGasRatio(), 2);
+        }
+    }
+
+    // ------------------------------------------------------- gas separation ----
+
+    /**
+     * Adsorptive gas separation (PSA/TSA) block adapter.
+     *
+     * <p>Every connected input face merges into the GAS feed. Outlet faces are
+     * mapped by convention: {@code up} is the A-rich regenerated product,
+     * {@code down} is the B-rich raffinate and every other connected outlet is
+     * the purge vent (when only two outlets are wired, no vent is routed). The
+     * two species come from the feed: the block's {@code solute} setting pins
+     * species A when present, otherwise the two largest gas components are
+     * used and published, so the choice is never hidden. The core
+     * {@link GasSeparationDevice} owns the competitive Langmuir model; this
+     * adapter only maps faces and publishes composition, selectivity,
+     * saturation and regeneration energy.</p>
+     */
+    static final class GasSeparation implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream productA = new ArrayMaterialStream();
+        private final ArrayMaterialStream productB = new ArrayMaterialStream();
+        private final ArrayMaterialStream vent = new ArrayMaterialStream();
+
+        GasSeparation(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), feed);
+            feed.setPhase(Phase.GAS);
+            productA.clear();
+            productB.clear();
+            vent.clear();
+
+            SpeciesId[] pair = choosePair(feed);
+            if (pair == null || !(feed.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("feed_mol_s", format(feed.totalMolarFlow(), 5),
+                        "mode", "gas separation"), List.of(
+                        "need at least two gas components, got " + feed.components()));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+            SpeciesId speciesA = pair[0];
+            SpeciesId speciesB = pair[1];
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(GasSeparationDevice.PARAMETER_ADSORBENT_MASS, owner.adsorbentMassKg());
+            parameters.put(GasSeparationDevice.PARAMETER_QMAX, owner.qmaxMolPerKg());
+            parameters.put(GasSeparationDevice.PARAMETER_AFFINITY_A, owner.affinityAPaInv());
+            parameters.put(GasSeparationDevice.PARAMETER_AFFINITY_B, owner.affinityBPaInv());
+            parameters.put(GasSeparationDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            parameters.put(GasSeparationDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(GasSeparationDevice.PARAMETER_REGENERATION_ENERGY,
+                    owner.regenerationEnergyJPerMol());
+            GasSeparationDevice device = new GasSeparationDevice(flow.id(), speciesA, speciesB);
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(GasSeparationDevice.PORT_FEED, feed),
+                        Map.of(GasSeparationDevice.PORT_PRODUCT_A, productA,
+                                GasSeparationDevice.PORT_PRODUCT_B, productB,
+                                GasSeparationDevice.PORT_VENT, vent),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "species_a", speciesA.value(), "species_b", speciesB.value()),
+                        errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            Collection<String> ports = context.outputStreams().keySet();
+            String aPort = pickPort(ports, "up", "north", "south", "east", "west", "down");
+            String bPort = pickPort(ports, "down", "east", "west", "north", "south", "up");
+            if (aPort != null) routed.put(aPort, productA);
+            if (bPort != null && !bPort.equals(aPort)) routed.put(bPort, productB);
+            for (String port : ports)
+                if (!routed.containsKey(port)) routed.put(port, vent);
+            route(context, routed);
+
+            GasSeparationDevice.Result result = device.lastResult();
+            owner.publish("separating", panel(
+                    "species_a", speciesA.value(),
+                    "species_b", speciesB.value(),
+                    "feed_mol_s", format(feed.totalMolarFlow(), 6),
+                    "product_a_mol_s", format(productA.totalMolarFlow(), 6),
+                    "product_b_mol_s", format(productB.totalMolarFlow(), 6),
+                    "vent_mol_s", format(vent.totalMolarFlow(), 6),
+                    "selectivity_a", format(result.selectivity().getOrDefault(speciesA, 0.0), 4),
+                    "selectivity_b", format(result.selectivity().getOrDefault(speciesB, 0.0), 4),
+                    "saturation", format(result.saturation(), 4),
+                    "adsorbent_mass_kg", format(owner.adsorbentMassKg(), 3),
+                    "qmax_mol_per_kg", format(owner.qmaxMolPerKg(), 4),
+                    "regen_energy_j", format(result.regenerationEnergyJ(), 1),
+                    "pressure_kpa", format(owner.pressurePa() / 1000.0, 1)),
+                    List.of());
+        }
+
+        /**
+         * Species A is the configured {@code solute} when the feed carries it,
+         * otherwise the largest component; species B is the largest remaining
+         * component. {@code null} means the feed cannot be separated.
+         */
+        private SpeciesId[] choosePair(MaterialStream gas)
+        {
+            String configured = owner.solute();
+            SpeciesId preferred = null;
+            if (!configured.isEmpty())
+            {
+                SpeciesId requested = new SpeciesId(configured);
+                if (gas.molarFlow(requested) > 0.0) preferred = requested;
+            }
+            SpeciesId largest = null;
+            double largestFlow = -1.0;
+            for (SpeciesId species : gas.components())
+            {
+                double flow = gas.molarFlow(species);
+                if (flow > largestFlow)
+                {
+                    largestFlow = flow;
+                    largest = species;
+                }
+            }
+            SpeciesId speciesA = preferred != null ? preferred : largest;
+            SpeciesId speciesB = null;
+            double bestFlow = 0.0;
+            for (SpeciesId species : gas.components())
+            {
+                if (species.equals(speciesA)) continue;
+                double flow = gas.molarFlow(species);
+                if (flow > bestFlow)
+                {
+                    bestFlow = flow;
+                    speciesB = species;
+                }
+            }
+            if (speciesA == null || speciesB == null || !(bestFlow > 0.0)) return null;
+            return new SpeciesId[] {speciesA, speciesB};
+        }
+
+        @Override
+        public String describe()
+        {
+            return "gas separation qmax=" + format(owner.qmaxMolPerKg(), 3)
+                    + " mol/kg mass=" + format(owner.adsorbentMassKg(), 2) + " kg";
         }
     }
 
