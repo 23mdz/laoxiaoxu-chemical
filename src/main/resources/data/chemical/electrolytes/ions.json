@@ -21,7 +21,7 @@
       "note": "Conjugate base of acetic acid (pKa 4.756 at 25 C)."
     },
     {
-      "id": "aluminium_ion",
+      "id": "aluminium3",
       "formula": "Al",
       "display_formula": "Al^3+",
       "charge": 3,
@@ -161,7 +161,7 @@
       "note": "Reference strong-acid anion; silver chloride precipitation."
     },
     {
-      "id": "copper_ion",
+      "id": "copper2",
       "formula": "Cu",
       "display_formula": "Cu^2+",
       "charge": 2,
@@ -248,7 +248,7 @@
       "note": "Halide anion; iodometric titration."
     },
     {
-      "id": "iron2_ion",
+      "id": "iron2",
       "formula": "Fe",
       "display_formula": "Fe^2+",
       "charge": 2,
@@ -265,7 +265,7 @@
       "note": "Ferrous cation; air oxidation to iron(III) is not modelled here."
     },
     {
-      "id": "iron3_ion",
+      "id": "iron3",
       "formula": "Fe",
       "display_formula": "Fe^3+",
       "charge": 3,
@@ -404,7 +404,7 @@
       "note": "Divalent sulfate anion; barium sulfate precipitation."
     },
     {
-      "id": "zinc_ion",
+      "id": "zinc2",
       "formula": "Zn",
       "display_formula": "Zn^2+",
       "charge": 2,

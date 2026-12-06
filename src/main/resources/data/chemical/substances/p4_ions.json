@@ -15,7 +15,7 @@
     ]
   },
   {
-    "id": "aluminium_ion",
+    "id": "aluminium3",
     "formula": "Al",
     "name_en": "Aluminium Ion",
     "name_zh": "铝离子",
@@ -135,7 +135,7 @@
     ]
   },
   {
-    "id": "copper_ion",
+    "id": "copper2",
     "formula": "Cu",
     "name_en": "Copper(II) Ion",
     "name_zh": "铜离子",
@@ -210,7 +210,7 @@
     ]
   },
   {
-    "id": "iron2_ion",
+    "id": "iron2",
     "formula": "Fe",
     "name_en": "Iron(II) Ion",
     "name_zh": "亚铁离子",
@@ -225,7 +225,7 @@
     ]
   },
   {
-    "id": "iron3_ion",
+    "id": "iron3",
     "formula": "Fe",
     "name_en": "Iron(III) Ion",
     "name_zh": "三价铁离子",
@@ -345,7 +345,7 @@
     ]
   },
   {
-    "id": "zinc_ion",
+    "id": "zinc2",
     "formula": "Zn",
     "name_en": "Zinc Ion",
     "name_zh": "锌离子",
