@@ -36,9 +36,12 @@ import java.util.Set;
  * data and runs {@link SandboxRuntime} for the requested number of simulated
  * seconds. Net mole changes are written back as grams through
  * {@code extract}/{@code insert}: consumed species are extracted before
- * products are inserted so freed capacity can be reused. Anything that cannot
- * be written back (full container, unknown substance, missing data) is
- * reported as a diagnostic instead of being silently dropped.</p>
+ * products are inserted so freed capacity can be reused. Before a simulated
+ * step may be written back, a capacity guard checks that the net volume after
+ * replacing the consumed amounts with the products still fits and that every
+ * consumed amount is still present; a step that does not fit is not applied at
+ * all, so a full vessel can never consume reactants and lose the products
+ * (the reason is reported as a diagnostic).</p>
  *
  * <p>The same logic serves the debug commands ({@link #run}) and the per-tick
  * {@code ReactionEngine} fallback ({@link #stepOnce}): the engine only calls it
@@ -238,6 +241,7 @@ public final class VesselSandboxRunner
         Set<String> uniqueDiagnostics = new LinkedHashSet<>();
         double extentTotal = 0.0;
         int applied = 0;
+        boolean capacityBlocked = false;
         for (int step = 0; step < steps; step++)
         {
             SandboxRuntime.SandboxRuntimeResult result;
@@ -250,16 +254,34 @@ public final class VesselSandboxRunner
                 diagnostics.add("step " + step + " failed: " + e.getMessage());
                 break;
             }
-            moles = new LinkedHashMap<>(result.nextMoles());
+            Map<SpeciesId, Double> candidate = result.nextMoles();
+            String rejection = capacityRejection(container, initialMoles, candidate,
+                    molarMassById, container.getCapacity());
+            if (rejection != null)
+            {
+                diagnostics.add("step " + step + " not applied: " + rejection
+                        + "; vessel contents left unchanged");
+                capacityBlocked = true;
+                break;
+            }
+            moles = new LinkedHashMap<>(candidate);
             extentTotal += result.extentTotal();
             applied += result.instances().size();
             for (SandboxReactionNetwork.Diagnostic diagnostic : result.diagnostics())
                 uniqueDiagnostics.add(diagnostic.code() + ": " + diagnostic.detail());
         }
+        if (capacityBlocked)
+        {
+            // the run is atomic: a later step that does not fit cancels every
+            // simulated change instead of writing a partial reaction batch
+            moles = new LinkedHashMap<>(initialMoles);
+            extentTotal = 0.0;
+            applied = 0;
+        }
         diagnostics.addAll(uniqueDiagnostics);
-        if (applied == 0)
+        if (!capacityBlocked && applied == 0)
             diagnostics.add("no sandbox reaction matched the vessel contents");
-        else if (Math.abs(extentTotal) < 1e-12)
+        else if (!capacityBlocked && Math.abs(extentTotal) < 1e-12)
             diagnostics.add("sandbox reactions matched but the extent stayed zero");
 
         Map<String, Double> produced = new LinkedHashMap<>();
@@ -308,6 +330,59 @@ public final class VesselSandboxRunner
                         + species.value() + "' did not fit");
         }
         return new Result(steps, extentTotal, produced, consumed, diagnostics);
+    }
+
+    /**
+     * Pre-flight check for one simulated step. The projected volume replaces the
+     * consumed grams with the produced grams using the same substance volume
+     * model as the container; a step whose net volume does not fit, or whose
+     * consumed amount is no longer present, is rejected before anything is
+     * extracted, so the write-back can never be partial.
+     *
+     * @return a diagnostic reason when the step must not be applied, or
+     *         {@code null} when it fits
+     */
+    private static String capacityRejection(IChemicalContainer container,
+                                            Map<SpeciesId, Double> initialMoles,
+                                            Map<SpeciesId, Double> candidateMoles,
+                                            Map<String, Double> molarMassById,
+                                            double capacityMl)
+    {
+        double projectedVolume = container.getTotalVolume();
+        double tolerance = 1.0e-6 * Math.max(1.0, capacityMl);
+        Set<SpeciesId> species = new LinkedHashSet<>(initialMoles.keySet());
+        species.addAll(candidateMoles.keySet());
+        for (SpeciesId id : species)
+        {
+            double delta = candidateMoles.getOrDefault(id, 0.0)
+                    - initialMoles.getOrDefault(id, 0.0);
+            if (Math.abs(delta) <= 1.0e-12) continue;
+            Optional<Substance> substance = SubstanceManager.get(id.value());
+            if (substance.isEmpty())
+                return "cannot resolve substance '" + id.value() + "' for the capacity check";
+            double molarMass = substance.get().molarMass();
+            if (!(molarMass > 0.0) || !Double.isFinite(molarMass))
+                return "invalid molar mass for '" + id.value() + "'";
+            molarMassById.putIfAbsent(id.value(), molarMass);
+            double grams = Math.abs(delta) * molarMass;
+            if (delta > 0.0)
+            {
+                projectedVolume += substance.get().volumeOf(grams);
+            }
+            else
+            {
+                double available = container.getMass(id.value());
+                if (available + tolerance < grams)
+                    return "needs " + format(grams) + " g of '" + id.value()
+                            + "' but only " + format(available) + " g is present";
+                projectedVolume -= substance.get().volumeOf(grams);
+            }
+        }
+        if (projectedVolume > capacityMl + tolerance)
+            return "products would need " + format(projectedVolume)
+                    + " mL but the capacity is " + (int) capacityMl + " mL (current "
+                    + format(container.getTotalVolume()) + " mL)";
+        return null;
     }
 
     private static synchronized SandboxRuntime runtime()
