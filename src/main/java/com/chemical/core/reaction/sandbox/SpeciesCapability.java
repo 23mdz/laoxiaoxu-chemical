@@ -1,0 +1,29 @@
+package com.chemical.core.reaction.sandbox;
+
+/**
+ * Authored capability tag used by the sandbox to match templates.
+ *
+ * <p>The network never branches on a literal species id: a template asks for a
+ * capability such as {@link #ACID} and any species tagged with it can fill the
+ * slot. A species may carry several capabilities (for example hydrochloric
+ * acid is both {@link #ACID} and {@link #HALIDE}). Tags are data provenance,
+ * not a prediction: they must be declared by the data layer and are never
+ * inferred from a name or formula.</p>
+ */
+public enum SpeciesCapability
+{
+    ACID,
+    BASE,
+    SALT,
+    WATER,
+    OXIDIZER,
+    REDUCER,
+    METAL,
+    HALIDE,
+    GAS,
+    PRECIPITATE,
+    CHELATOR,
+    SOLVENT,
+    ORGANIC,
+    ELECTROLYTE
+}
