@@ -39,7 +39,7 @@
 | 1.36.0 | **P3.5：热力学 tier-2 + PFR/多级精馏/萃取/结晶/干燥 + 5 个 MC 设备**。热力学：`NrtlActivityModel`（τ=a+b/T、α=0.3、双向非对称）、`GammaPhiVleModel`（γ-φ、φ=1 显式）、4 个二元 pair（水-乙醇拟合+独立验证、水-乙酸 provisional、苯-甲苯 ideal、乙醇-乙酸乙酯共沸锚点）、`SolverSelector`（RK4/BDF1，BDF2 未实现）；PFR 串联 CSTR 1–100 段，100 段与解析 PFR 差 0.183 %（1/N 一阶收敛）；精馏 CMO 平衡级 + Wang-Henke + D 确定性扫描（201 候选，D/F 可行 0.050–0.260），标准案例 **xD=0.759347/xB=0.216384**、D\*=0.154 mol/s（interim，**设计受限未达 0.80/0.05**）、Qc/Qr=−18.152/+18.485 kW、εE=1.64 %；萃取/结晶/干燥模型与溶解度数据；5 方块 `pfr_reactor`/`extractor`/`crystallizer`/`dryer`/`distillation_column` + 原创模型/纹理/ProcessScreen 扩展；性能 10 级精馏固定步 **P95 0.448 ms**（优化前 15.324 ms）、20 反应器 20.91 µs/tick/reactor；修复泵穿流质量守恒（extractor 120 s drift −989.5→0 g）与结晶器 dt 单位；测试：JUnit **470**、SELFTEST **1116 checks + 29 WF**、GUI 5 设备 51 图 + 专用服务器 **44/0**；文档 [P3.5 报告](p3/p3.5-report.md)、[thermo-validation](p3/thermo-validation.md)、[distillation-spec](p3/distillation-spec.md)、[performance-baseline](p3/performance-baseline.md) |
 | 1.37.0 | **P3.6：结构沙盒 + 反应通道 + 路线发现**。`core/sandbox`（纯 Java）：分子图/氢归一/Kekulé 芳香规范键（1-WL+individualization）、价态/元素/质量/电荷守恒、JSON/builder 官能团子图匹配 + LRU、`ReactionTemplate`/`SandboxTemplates`（芳香氯代/烯烃加氢/醇脱水）、`MolecularGraphTransformation`、25 结构/28 官能团物质与 `SpeciesStructureIndex` 登记映射（未登记不造物性）；`Reaction.channels`（每通道独立计量/动力学/焓/催化剂/条件：溶剂/pH/官能团/温度/活性/毒物再生/相态），全部合格通道进同一 ODE 网络、无固定选择性，通道指标/中间体链/中毒再生；**13 条多通道反应/28 通道**（`p36_multichannel.json`），旧 123 条零改动；路线发现 `reaction.route`（实际网络构图、反向 DFS、条件过滤、`maxSteps`≤12/`maxRoutes`≤200/节点预算 20 万、测试/演示常以 30 条为上限）、`/chemical routes`、可选 JEI 路线类别、`RouteScreen`（基础/高级、无上限 `—`）、`/chemical vessel channels`（服务端通道表）、ReactorScreen 通道表；真实 GUI 18 图/服务器 10-0/证据 p36；测试：JUnit **600/73 套件**（P3.6 +130）、SELFTEST **1348 checks + 29 WF/0 FAIL**（`P36ChannelSelfTest` 70）、客户端 **21**；同版交付 P3.7-1 资源 worldgen（160 checks，[p3.7-worldgen](p3/p3.7-worldgen.md)）；文档 [12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、[p3.6-design](p3/p3.6-design.md)、[p3.6-data](p3/p3.6-data.md)、[route-browser](p3/route-browser.md) |
 
-| 1.40.0 | **P3.7–P3.9 合并里程碑（1.38.0/1.39.0 未单独发行）**。P3.7：`core/polymer` 描述符（PE/PS 的 DP/PDI、模型 Mn/Mw、Tg/密度/力学/加工/回收，估算值强制 note）、10 个产品物品 + `polymer_insulation_block`、9 条设备替代配方、机械/热解/溶剂三条回收闭环、三条生存链（生物质→涂层；盐/石灰/硫→H₂SO₄/HCl；乙醇→乙烯→PE 800 g→回收）；`SurvivalEconomySelfTest` **303/0**（A/B/C=true），`PolymerProductSelfTest` **221/0**，worldgen **160/0**。P3.8：`TrendRecorder`/`TrendService`（600×1 Hz、200 样本/包、有界重同步）、`PidController` + `controller` 方块（0–15 红石、1 s 周期、无扰切换/锁存故障）、真实闭环 **40.193 °C/±0.193 °C**（61 checks）、`BalanceSnapshot` + StreamTable/Overlay/`/chemical balance`、Ponder 第 3 章（3 章/10 页）、真实 GUI **17 图**。P3.9：存档 `data_version` v1→v2 迁移（失败原样保留，合成旧 tag + 真实磁盘 round-trip **41 PASS**）、内容包 schema v2（原子注册/限额/路径守卫）、`com.chemical.api` 1.0.0 + ServiceLoader SPI、`CoreNoMinecraftTest`；测试 **779 JUnit/94 套件**、SELFTEST **2031/29**、客户端 **22**；双客户端已做 2/8→1/8→2/8 真实窗口截图（`p39/dual/02`–`04`），方块级同步未验证；2 h soak 通过（6/6 每样本；raw -239.685 g = 硫酸催化剂 sink，非催化 +0.165 g）；P3.7 GUI 回收 fuel/产品用途（盐链 PASS）、内容包热注入 PASS、修复后 controller/overlay 截图 PASS 见 [p3.9-report](p3/p3.9-report.md)。 |
+| 1.40.0 | **P3.7–P3.9 合并里程碑（1.38.0/1.39.0 未单独发行）**。P3.7：`core/polymer` 描述符（PE/PS 的 DP/PDI、模型 Mn/Mw、Tg/密度/力学/加工/回收，估算值强制 note）、10 个产品物品 + `polymer_insulation_block`、9 条设备替代配方、机械/热解/溶剂三条回收闭环、三条生存链（生物质→涂层；盐/石灰/硫→H₂SO₄/HCl；乙醇→乙烯→PE 800 g→回收）；`SurvivalEconomySelfTest` **303/0**（A/B/C=true），`PolymerProductSelfTest` **221/0**，worldgen **160/0**。P3.8：`TrendRecorder`/`TrendService`（600×1 Hz、200 样本/包、有界重同步）、`PidController` + `controller` 方块（0–15 红石、1 s 周期、无扰切换/锁存故障）、真实闭环 **40.193 °C/±0.193 °C**（61 checks）、`BalanceSnapshot` + StreamTable/Overlay/`/chemical balance`、Ponder 第 3 章（3 章/10 页）、真实 GUI **17 图**。P3.9：存档 `data_version` v1→v2 迁移（失败原样保留，合成旧 tag + 真实磁盘 round-trip **41 PASS**）、内容包 schema v2（原子注册/限额/路径守卫）、`com.chemical.api` 1.0.0 + ServiceLoader SPI、`CoreNoMinecraftTest`；测试 **779 JUnit/94 套件**、SELFTEST **2031/29**、客户端 **22**；双客户端已做 2/8→1/8→2/8 真实窗口截图（`p39/dual/02`–`04`）且 task-98 方块级同步 PASS；2 h soak 通过（6/6 每样本；raw -239.685 g = 硫酸催化剂 sink，非催化 +0.165 g）；P3.7 GUI 回收 fuel（crafted）仍 FAIL（盐链 PASS）、内容包热注入 PASS、post-fix controller/overlay 截图 PASS、reactor 条件 `c25%` PASS（高级内容 2 行）见 [p3.9-report](p3/p3.9-report.md)。 |
 
 完整逐版 changelog 见根目录 [changelog.txt](../changelog.txt)。
 
@@ -68,7 +68,7 @@
 | `migrate_legacy_ode.py --check` 未跟进通道 | 该 P2 检查仍期待 123 反应/116 顶层 ODE，把 13 条通道反应（kinetics 在通道内）报为缺失；不是发布门禁，audit/JUnit 覆盖通道 schema | 后续把脚本改为通道感知或明确标为历史检查 |
 | P3.7 GUI：盐链 PASS，回收 fuel FAIL | task-94 原版 1-log 对照 + `salt_from_brine` 取物成功（playerdata salt×2）；`plastic_fuel` 仍未进背包（自动化点击残余，非 serializer）；产品用途/JEI 未完整验证；专用服务器脚本当轮失败 | 盐链已闭环；fuel/产品用途后续 GUI harness 重测（§19） |
 | P3.7 聚合物 Mn/Mw/PDI 是模型值 | DP/PDI 圆整、物性为名义中值，不是 GPC/树脂 datasheet；只覆盖 PE/PS | 显式标 `ESTIMATED` + note；后续接实测数据再改 basis |
-| 双真实客户端只覆盖“在线/断线/重连” | 两个真实窗口 2/8→1/8→2/8 有截图；方块级交互同步、双在线区块卸载/恢复、背包对比未验证 | 后续 GUI harness 补交互与区块场景 |
+| 双真实客户端只覆盖“在线/断线/重连 + 方块放置同步” | 两个真实窗口 2/8→1/8→2/8 有截图；task-98 方块放置双向 1.06–1.43 s 可见 PASS；双在线区块卸载/恢复、客户端鼠标破坏、背包对比未验证 | 后续 GUI harness 补区块卸载/背包场景 |
 | 2 h soak 通过（催化剂口径） | clean 6/33 跑 7326.7 s / 122 samples：6/6 CONVERGED 每个样本、TPS 20、MSPT 0.652 ms、NaN 0、extractor rig drift 0；raw P3.4 line drift -239.685 g 全部为硫酸催化剂 sink（-239.850 g），非催化 +0.165 g；2 h 本身未采 heap/GC，10 min 6/33 side run 补齐（heap avg 927.57 MB、YGC +7/FGC 0、NIC +24 172/+16 928） | 2 h 本身的 GC 窗口仍未采集；监控报告需标注催化剂 sink 口径 |
 | P3.9 内容包热注入已验证 | `/chemical content reload` 同进程加载 1 pack/4 substances/2 reactions/2 groups/1 template/1 route，无重启；坏包拒绝、旧内容保留，10 checks/0 failed | 已闭环；`/chemical routes p39_diethylamine 6` 仍不返回声明路线（图属性，非加载失败） |
 | 内置器材按 id 注册 | 外观/模型独立；运行时器材用通用方块 | 已接受 |
@@ -95,17 +95,18 @@ D\*=0.154 设计受限）、萃取/结晶/干燥、5 个 MC 设备与原创美�
 221 checks）、P3.7-3 三条生存链（303 checks，A/B/C=true）。
 **P3.8 已完成（1.40.0）**：TrendRecorder/TrendService、PID 控制器与真实闭环 40.193 °C/±0.193 °C（61 checks）、
 StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 张 P3.8 图 + 双客户端
-`p39/dual/02`–`04`；post-fix controller/overlay PASS、reactor 布局 PASS（高级条件文本仍截断，
-见 `p39/ui-fix/`）。
+`p39/dual/02`–`04`；post-fix controller/overlay PASS、reactor 条件 `c25%` PASS
+（`reactor-advanced-real4.png`，高级内容 2 行；见 `p39/ui-fix/`）；方块级同步 task-98 PASS
+（双向 1.06–1.43 s）。
 **P3.9 已完成（1.40.0）**：存档 v2 迁移（合成旧 tag + 真实磁盘 round-trip 41 PASS）、内容包 v2、
 公共 API 1.0.0/SPI、`CoreNoMinecraftTest`；779 JUnit / 2031 SELFTEST / 22 客户端。
 后续建议：
 
-1. **验证补齐（优先级最高）**：双真实客户端交互/区块场景、P3.7 GUI 回收 fuel/产品用途
-   （盐链已 PASS）、reactor 高级条件文本截断、2 h 本身的 GC 窗口与趋势同步耗时。
-   2 h soak 已通过（催化剂 sink 口径：
+1. **验证补齐（优先级最高）**：P3.7 GUI 回收 fuel/产品用途（盐链已 PASS）、双在线区块卸载/恢复/
+   背包对比、2 h 本身的 GC 窗口与趋势同步耗时。2 h soak 已通过（催化剂 sink 口径：
    raw -239.685 g = -239.850 g 硫酸催化剂 + 非催化 +0.165 g）；10 min side run 已给 heap/GC/NIC，
-   内容包热注入已闭环。见 [p3.9-report](p3/p3.9-report.md) 的未验证清单。
+   内容包热注入、方块级同步、reactor 条件 `c25%` 均已闭环。见 [p3.9-report](p3/p3.9-report.md) 的
+   未验证清单。
 2. **精馏设计改进**：重新评估进料级/级数/R（当前设计受限），目标 x_D≥0.80；99 wt% 需变压/萃取/共沸精馏
    或膜/吸附，必须作为独立案例并重新做 D 扫描/验收。
 3. **严格 MESH 与分离升级**：每级能量方程、塔板水力学/压降/效率、动态持留；萃取严格 LLE、
@@ -218,10 +219,10 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 6. **验证**：`./gradlew test`（**779 项/94 套件**）、`audit_data.py`（182/136/13/28/polymers=2，0/0）、
    `tools/verify.ps1 -ClientSeconds 85`（**2031 checks + 29 walkthroughs，CLIENT OK 22 render checks**）；
    证据见 [07 §7.19](07-testing-and-performance.md) 与 [p3.9-report](p3/p3.9-report.md)。
-7. 未验证项：双客户端方块级交互、P3.7 GUI 回收 fuel/产品用途（盐链 PASS）、2 h 本身的 GC 窗口、
-   趋势同步耗时；reactor 高级条件文本仍截断。heap/GC/包量已由 10 min side run 补齐，
-   内容包热注入已验证；2 h soak 已通过（raw -239.685 g 是硫酸催化剂 sink，非催化 +0.165 g）。
-   见 §9.2 与 [p3.9-report](p3/p3.9-report.md)。
+7. 未验证项：P3.7 GUI 回收 fuel/产品用途（盐链 PASS）、双在线区块卸载/恢复/背包对比、
+   2 h 本身的 GC 窗口、趋势同步耗时。方块级同步、内容包热注入、reactor 条件 `c25%` 已闭环；
+   heap/GC/包量已由 10 min side run 补齐；2 h soak 已通过（raw -239.685 g 是硫酸催化剂 sink，
+   非催化 +0.165 g）。见 §9.2 与 [p3.9-report](p3/p3.9-report.md)。
 
 ## 9.9 维护提醒
 

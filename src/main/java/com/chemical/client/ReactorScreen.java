@@ -573,7 +573,10 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         return builder.toString();
     }
 
-    /** One condition part in compact display form ({@code T 15-95 C} -> {@code T15-95C}). */
+    /**
+     * One condition part in compact display form ({@code T 15-95 C} ->
+     * {@code T15-95C}, {@code catalyst>=25%} -> {@code c25%}).
+     */
     static String compactConditionPart(String part)
     {
         String compact = part;
@@ -581,7 +584,10 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         else if (compact.startsWith("T <=")) compact = "T<=" + compact.substring(4).replace(" C", "C");
         else if (compact.startsWith("T ")) compact = "T" + compact.substring(2).replace(" C", "C");
         if (compact.startsWith("pH ")) compact = "pH" + compact.substring(3);
-        compact = compact.replace("catalyst>=", "cat>=").replace("solvent=", "solv=");
+        // P3.9-30: the catalyst window is abbreviated to c<min>% (e.g. c25%) so the
+        // full advanced line (T15-95C · c25%) fits the 176 px panel; the server
+        // still syncs the full "catalyst>=25%" field.
+        compact = compact.replace("catalyst>=", "c").replace("solvent=", "solv=");
         return compact;
     }
 

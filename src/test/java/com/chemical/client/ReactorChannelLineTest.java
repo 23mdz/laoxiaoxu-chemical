@@ -102,16 +102,18 @@ class ReactorChannelLineTest
     void clientDisplayCompactsAndDropsFunctionalGroups()
     {
         // legacy layout: groups label was the part that clipped both channels
-        assertEquals("T15-95C · cat>=25%", ReactorScreen.compactConditions(
+        assertEquals("T15-95C · c25%", ReactorScreen.compactConditions(
                 "T 15-95 C · groups=aromatic · catalyst>=25%"));
         // full server text keeps every field but the display drops only groups
         String display = ReactorScreen.compactConditions(VesselBlockEntity.channelConditionText(
                 fullConditions()));
-        assertEquals("T15-95C · solv=ethanol · pH2.0-3.0 · cat>=25% · poison=sulfur"
+        assertEquals("T15-95C · solv=ethanol · pH2.0-3.0 · c25% · poison=sulfur"
                 + " · regen=platinum · phase=liquid", display);
         assertFalse(display.contains("groups"), display);
         assertFalse(display.contains("solvent="), display);
         assertFalse(display.contains("catalyst>="), display);
+        assertFalse(display.contains("cat>="), display);
+        assertTrue(display.contains("c25%"), display);
         assertTrue(display.length() <= 96, "display text must stay short: " + display);
 
         // both unbounded forms compact as well
@@ -131,7 +133,7 @@ class ReactorChannelLineTest
     @Test
     void clientDetailLineComposesActivityWithTheCompactWindow()
     {
-        assertEquals("catalyst 100% · T15-95C · cat>=25%",
+        assertEquals("catalyst 100% · T15-95C · c25%",
                 ReactorScreen.channelDetailLine(ACTIVITY_EN,
                         "T 15-95 C · groups=aromatic · catalyst>=25%"));
         assertEquals(ACTIVITY_EN, ReactorScreen.channelDetailLine(ACTIVITY_EN, ""));
@@ -186,8 +188,8 @@ class ReactorChannelLineTest
         // real windows: ortho 15-95 C, para 25-110 C
         assertTrue(serverTexts[0].startsWith("T 15-95 C"), serverTexts[0]);
         assertTrue(serverTexts[1].startsWith("T 25-110 C"), serverTexts[1]);
-        assertEquals("catalyst 100% · T15-95C · cat>=25%", detailLinesEn[0]);
-        assertEquals("catalyst 100% · T25-110C · cat>=25%", detailLinesEn[1]);
+        assertEquals("catalyst 100% · T15-95C · c25%", detailLinesEn[0]);
+        assertEquals("catalyst 100% · T25-110C · c25%", detailLinesEn[1]);
         // the panel clips the detail line after roughly 28 ASCII / 22 CJK glyphs;
         // both visible prefixes must already differ (the old text showed "grou..."
         // for both channels)

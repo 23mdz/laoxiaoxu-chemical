@@ -18,9 +18,10 @@
   20 网络/100 节点 `230.07 µs/tick`（最差 1883 µs）；RK4 `0.58 µs/step`、单网络 `1.32 µs`（P2/P3.5 实测；
   P3.9 的 2 h/10 min 实测 TPS 20、MSPT 0.652/0.849 ms）
 - 命令：`/chemical ...`（文档中的 `/chemistry ...` 是同一命令树的别名，两种写法都能用）
-- 已知未验证/未通过：双客户端仅覆盖在线/断线/重连（方块级交互未测）、P3.7 GUI 回收 fuel/产品用途
-  （盐链 PASS）、reactor 高级条件文本截断、2 h 本身的 GC 窗口/趋势同步耗时。内容包游戏内热注入
-  已验证（无重启、坏包拒绝）；post-fix controller/overlay 截图 PASS；2 h clean soak 本身通过
+- 已知未验证/未通过：双客户端方块级同步 PASS，但双在线区块卸载/恢复、客户端鼠标破坏、背包对比
+  未测；P3.7 GUI 回收 fuel（crafted）仍 FAIL（盐链 PASS）；2 h 本身的 GC 窗口/趋势同步耗时。
+  内容包游戏内热注入已验证（无重启、坏包拒绝）；post-fix controller/overlay 截图 PASS、
+  reactor 条件 `c25%` PASS（高级内容 2 行）；2 h clean soak 本身通过
   （6/6 CONVERGED 每样本；raw -239.685 g 是硫酸催化剂 sink，非催化 +0.165 g）；
   见 [p3.9-report](p3/p3.9-report.md)
 
@@ -76,7 +77,7 @@
 | [p3/p3.8-telemetry-pid.md](p3/p3.8-telemetry-pid.md) | P3.8-1 趋势记录 + PID 控制器：TrendRecorder/TrendService/线协议、PidController、controller 方块、61 checks |
 | [p3/p3.8-streams-art.md](p3/p3.8-streams-art.md) | P3.8-2 流股表 GUI/拓扑叠加/Ponder 第 3 章：BalanceSnapshot、请求/应答协议、三个查看器、预算与限制 |
 | [p3/p3.9-save-api.md](p3/p3.9-save-api.md) | P3.9-1 存档迁移 v2、内容包 v2、公共 API 1.0.0/SPI：格式、迁移规则、测试内容包、779 JUnit/41 PASS |
-| [p3/p3.9-final.md](p3/p3.9-final.md) | P3.9 GUI/多人/soak 验收记录：真实 GUI 通过（post-fix controller/overlay PASS、reactor 条件文本 partial）、双客户端真实窗口 02–04、true-2h soak（催化剂 sink 口径）、性能/限制 |
+| [p3/p3.9-final.md](p3/p3.9-final.md) | P3.9 GUI/多人/soak 验收记录：真实 GUI 通过（post-fix controller/overlay、reactor 条件 `c25%` PASS）、双客户端真实窗口 02–04 + block-sync 01–06、true-2h soak（催化剂 sink 口径）、性能/限制 |
 | [p3/p3.9-report.md](p3/p3.9-report.md) | **P3.9 最终报告（1.40.0）**：交付清单、2031/29、779、22、41、版本/jar/diff、旧表述修订、未验证项 |
 | [p3/thermo-validation.md](p3/thermo-validation.md) | P3.5 热力学 tier-2 验证：NRTL 参数/拟合/独立验证、γ-φ VLE 数值案例、求解器选择与刚性证据 |
 | [p3/distillation-spec.md](p3/distillation-spec.md) | P3.5 精馏数学规格（CMO 平衡级）与冻结结果：D 扫描、D*=0.154、标准案例 xD/xB、Qc/Qr、限制 |

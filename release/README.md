@@ -237,17 +237,20 @@ reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
 A green run currently reports `SELFTEST: OK (2031 checks + 29 walkthroughs)`;
 `./gradlew test` runs 779 JUnit tests in 94 suites, and the client smoke test reports 22 render checks.
-Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table;
-block-level sync not tested) and a true 2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample,
-TPS 20.000, MSPT 0.652 ms, no NaN). Its raw P3.4 line drift -239.685 g is fully the sulfuric-acid
-catalyst sink (-239.850 g); non-catalytic drift is +0.165 g (PASS). A 10 min 6/33 side run adds
-heap/GC/NIC (heap avg 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx) and in-game
-content-pack hot injection now passes without a restart (bad pack rejected, old content kept).
-Still unverified: P3.7 GUI plastic-fuel take (the salt chain itself passes after the task-94
-recipe diagnosis: playerdata salt x2; product usage/JEI still not fully verified), dual-client
-block-level sync, the 2 h-specific GC window, and trend-sync timing. Post-fix UI screenshots are
-in `evidence/p39/ui-fix/`: controller and overlay PASS, reactor layout PASS with a residual
-advanced-condition text truncation (see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
+Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table)
+with block-level sync PASS (placements visible on both windows within 1.06-1.43 s), and a true
+2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample, TPS 20.000, MSPT 0.652 ms, no NaN).
+Its raw P3.4 line drift -239.685 g is fully the sulfuric-acid catalyst sink (-239.850 g);
+non-catalytic drift is +0.165 g (PASS). A 10 min 6/33 side run adds heap/GC/NIC (heap avg
+927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx) and in-game content-pack hot
+injection now passes without a restart (bad pack rejected, old content kept).
+Still unverified: P3.7 GUI crafted plastic-fuel take (the salt chain itself passes after the
+task-94 recipe diagnosis: playerdata salt x2; `/give` proves the item exists but ordinary
+result-slot clicks still fail; product usage/JEI not fully verified), chunk unload/reload while
+both clients are online, the 2 h-specific GC window, and trend-sync timing. Post-fix UI
+screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS and the reactor condition
+text is now the complete `T15-95C · c25%` / `T25-110C · c25%` (advanced content 2 rows by
+design; see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
 
 > `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: it still expects the pre-P3.6
 > 123 reactions / 116 top-level ODE entries and therefore reports the 13 multi-channel reactions

@@ -522,7 +522,7 @@ p35 收尾再增加 19 项，主树最终为 **2031**（§7.19.2）。
 | --- | --- |
 | `AUDIT` | OK：182/136/13/28/polymers=2，0 problems / 0 warnings |
 | `JAR` | OK：**1649 entries** / 99 apparatus / 60 placeable，0 problems / 0 warnings |
-| `BUILD` | OK → `build/libs/chemical-1.40.0.jar`，刷新 `release/chemical-1.40.0.jar`（**2,414,077 B / `FB8E647F...`**） |
+| `BUILD` | OK → `build/libs/chemical-1.40.0.jar`，刷新 `release/chemical-1.40.0.jar`（**2,414,074 B / `EE2FA3FB...`**） |
 | `SELFTEST` | **PASS=2031 FAIL=0 walkthroughs=29/0** |
 | JUnit | **94 suites / 779 tests / 0 failed** |
 | 客户端 | **CLIENT: OK（主菜单 + 22 render checks）** |
@@ -572,7 +572,8 @@ content reload 与回归 31（5 套件）。
 10 级精馏 P95 **0.448 ms**、20 反应器 **20.91 µs/tick/reactor**、20 网络/100 节点 **230.07 µs**
 仍是 P3.5/task-47 基线；趋势同步耗时/逐消息包归因未测。
 
-未验证（如实）：P3.7 GUI 盐链/回收（retry3 仍无 salt/fuel；ServerLevel 303 是权威证据）、
-双客户端方块级同步/双在线区块卸载、2 h 本身的 GC 窗口、趋势同步耗时、1.38/1.39 独立发行。
-双客户端已做真实窗口 2/8→1/8→2/8（`p39/dual/02`–`04`）；2 h/10 min 细节见
+未验证（如实）：P3.7 GUI 回收 fuel（盐链已 PASS；`/give` 可给出 fuel，但普通结果槽点击仍未取入，
+见 recipe-diagnosis/task-99）、双在线区块卸载/恢复（方块级同步 task-98 已 PASS）、2 h 本身的
+GC 窗口、趋势同步耗时、1.38/1.39 独立发行。双客户端已做真实窗口 2/8→1/8→2/8
+（`p39/dual/02`–`04`）与 block-sync `01`–`06`；2 h/10 min 细节见
 [p3.9-final §3](p3/p3.9-final.md)。

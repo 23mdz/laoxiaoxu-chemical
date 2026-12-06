@@ -107,8 +107,8 @@ Method / caveats:
 * Final gate for the same tree (2026-12-06): `verify.ps1 -ClientSeconds 85` green
   (AUDIT/JAR/BUILD OK, SELFTEST **PASS=2031 FAIL=0** + 29 walkthroughs, JUnit
   **94 suites / 779 tests / 0 failures**, CLIENT 22 render checks), final rebuilt jar
-  `release/chemical-1.40.0.jar` 2,414,077 B, SHA-256
-  `FB8E647FF1A401D128BD83C23E19416FB4D4D866F46844DF1A079ACAD0A06B86`
+  `release/chemical-1.40.0.jar` 2,414,074 B, SHA-256
+  `EE2FA3FB49B5AF944317A025DF73924070257320150BA48E99163F6574D1F991`
   (the pre-verify build was 2,414,076 B / `8CCCE587...`).
 
 ## Interpretation
