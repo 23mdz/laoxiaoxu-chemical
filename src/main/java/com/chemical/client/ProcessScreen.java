@@ -9,8 +9,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Screen of the continuous process devices: parameters on the left, live unit
@@ -34,6 +36,20 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
 {
     /** Parameter id -> its label button, so the values can be refreshed. */
     private final Map<Integer, Button> parameterLabels = new LinkedHashMap<>();
+    /**
+     * Gas-separation parameter ids whose long label does not fit a vanilla
+     * button label; {@link #renderFittedLabels} draws those itself, scaled to
+     * the button width.
+     */
+    private final Set<Integer> fittedLabelParameters = new LinkedHashSet<>();
+    /** Current full text of every fitted label, updated with the values. */
+    private final Map<Integer, Component> fittedLabelText = new LinkedHashMap<>();
+    /** Bottom of the parameter column relative to {@code topPos} (0 = no rows). */
+    private int parameterColumnBottom;
+    /** Top of the level label above the fixed left-column bar slot. */
+    private static final int LEVEL_LABEL_TOP = 108;
+    /** Top of the fixed left-column level bar slot. */
+    private static final int LEVEL_BAR_TOP = 118;
     /** Advanced tier toggle (client-side only, no server state). */
     private Button advancedToggle;
     private boolean showAdvanced;
@@ -58,6 +74,9 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         imageHeight = distillation ? 224 : 176;
         super.init();
         parameterLabels.clear();
+        fittedLabelParameters.clear();
+        fittedLabelText.clear();
+        parameterColumnBottom = 0;
         ContinuousProcessBlockEntity be = blockEntity();
         advancedToggle = Button.builder(toggleLabel(), b ->
         {
@@ -96,15 +115,15 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             }
             case GAS_SEPARATION ->
             {
-                y = rowCompact(y, ProcessMenu.PARAMETER_ADSORBENT_MASS,
+                y = rowGas(y, ProcessMenu.PARAMETER_ADSORBENT_MASS,
                         "chemical.process.adsorbent_mass");
-                y = rowCompact(y, ProcessMenu.PARAMETER_QMAX, "chemical.process.qmax");
-                y = rowCompact(y, ProcessMenu.PARAMETER_AFFINITY_A,
+                y = rowGas(y, ProcessMenu.PARAMETER_QMAX, "chemical.process.qmax");
+                y = rowGas(y, ProcessMenu.PARAMETER_AFFINITY_A,
                         "chemical.process.affinity_a");
-                y = rowCompact(y, ProcessMenu.PARAMETER_AFFINITY_B,
+                y = rowGas(y, ProcessMenu.PARAMETER_AFFINITY_B,
                         "chemical.process.affinity_b");
-                y = rowCompact(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
-                y = rowCompact(y, ProcessMenu.PARAMETER_REGEN_ENERGY,
+                y = rowGas(y, ProcessMenu.PARAMETER_PRESSURE, "chemical.process.pressure");
+                y = rowGas(y, ProcessMenu.PARAMETER_REGEN_ENERGY,
                         "chemical.process.regen_energy");
             }
             case ELECTROLYZER ->
@@ -193,6 +212,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 .bounds(leftPos + 112, y, 18, 18).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> click(parameter * 2 + 1))
                 .bounds(leftPos + 134, y, 18, 18).build());
+        noteParameterRow(y, 18);
         return y + 22;
     }
 
@@ -209,7 +229,35 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 .bounds(leftPos + 116, y, 16, 16).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> click(parameter * 2 + 1))
                 .bounds(leftPos + 136, y, 16, 16).build());
+        noteParameterRow(y, 16);
         return y + 19;
+    }
+
+    /**
+     * Row of the six-parameter gas-separation unit. The label gets the full
+     * left column because its text ("吸附容量 qmax: 1.0000 mol/kg") is wider
+     * than the compact label; {@link #renderFittedLabels} draws it scaled to the
+     * button instead of letting the vanilla button clip both ends.
+     */
+    private int rowGas(int y, int parameter, String labelKey)
+    {
+        Button label = Button.builder(Component.empty(), b -> { })
+                .bounds(leftPos + 8, y, 118, 16).build();
+        fittedLabelParameters.add(parameter);
+        parameterLabels.put(parameter, label);
+        addRenderableWidget(label);
+        addRenderableWidget(Button.builder(Component.literal("-"), b -> click(parameter * 2))
+                .bounds(leftPos + 128, y, 16, 16).build());
+        addRenderableWidget(Button.builder(Component.literal("+"), b -> click(parameter * 2 + 1))
+                .bounds(leftPos + 146, y, 16, 16).build());
+        noteParameterRow(y, 16);
+        return y + 19;
+    }
+
+    /** Records how far down the screen the parameter column reaches. */
+    private void noteParameterRow(int y, int height)
+    {
+        parameterColumnBottom = Math.max(parameterColumnBottom, y - topPos + height);
     }
 
     @Override
@@ -229,8 +277,19 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         {
             int parameter = entry.getKey();
             String labelKey = labelKeyFor(parameter);
-            entry.getValue().setMessage(ProcessMenu.parameterLabel(parameter, labelKey,
-                    ProcessMenu.parameterValue(be, parameter)));
+            Component text = ProcessMenu.parameterLabel(parameter, labelKey,
+                    ProcessMenu.parameterValue(be, parameter));
+            Button label = entry.getValue();
+            if (fittedLabelParameters.contains(parameter))
+            {
+                fittedLabelText.put(parameter, text);
+                label.setMessage(Component.empty());
+                label.setTooltip(net.minecraft.client.gui.components.Tooltip.create(text));
+            }
+            else
+            {
+                label.setMessage(text);
+            }
         }
     }
 
@@ -295,6 +354,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
     {
         super.render(graphics, mouseX, mouseY, partialTick);
+        renderFittedLabels(graphics);
         ContinuousProcessBlockEntity be = blockEntity();
         graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
         if (be == null) return;
@@ -491,7 +551,11 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
     /** Level bar with a colour that shifts from cool blue to warm amber. */
     private void drawLevelBar(GuiGraphics graphics, ContinuousProcessBlockEntity be)
     {
-        drawLevelBar(graphics, be, leftPos + 8, topPos + 118);
+        // six compact rows (gas separation) or five (roaster) reach into the
+        // fixed slot of the level label: hide the gauge rather than paint the
+        // "持留液位" text over the last parameter row
+        if (parameterColumnBottom > LEVEL_LABEL_TOP) return;
+        drawLevelBar(graphics, be, leftPos + 8, topPos + LEVEL_BAR_TOP);
     }
 
     /** Level bar at an explicit position (the column has a taller parameter list). */
@@ -519,6 +583,40 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         {
             int colour = level > 66.0 ? 0xFFD08A40 : level > 33.0 ? 0xFF50A0C0 : 0xFF406080;
             graphics.fill(x, barY, x + fill, barY + 6, colour);
+        }
+    }
+
+    /**
+     * Draws the fitted gas-separation labels. A vanilla button centres its text
+     * and clips both ends when it is too wide, which cut "A 组分亲和力: 1.00e-04"
+     * down to an unreadable middle; here the full label is scaled down just
+     * enough to fit the button (never below 75 %, where it is ellipsized
+     * instead, the hover tooltip carries the full text).
+     */
+    private void renderFittedLabels(GuiGraphics graphics)
+    {
+        for (Map.Entry<Integer, Component> entry : fittedLabelText.entrySet())
+        {
+            Button label = parameterLabels.get(entry.getKey());
+            if (label == null) continue;
+            String text = entry.getValue().getString();
+            int available = label.getWidth() - 6;
+            int textWidth = font.width(text);
+            float scale = textWidth <= available ? 1.0F : available / (float) textWidth;
+            if (scale < 0.75F)
+            {
+                scale = 0.75F;
+                text = font.plainSubstrByWidth(text,
+                        Math.max(10, (int) (available / scale) - 8)) + "\u2026";
+            }
+            int shownWidth = Math.round(font.width(text) * scale);
+            int textX = label.getX() + Math.max(3, (label.getWidth() - shownWidth) / 2);
+            int textY = label.getY() + Math.round((label.getHeight() - 8.0F * scale) / 2.0F);
+            graphics.pose().pushPose();
+            graphics.pose().translate((float) textX, (float) textY, 0.0F);
+            graphics.pose().scale(scale, scale, 1.0F);
+            graphics.drawString(font, text, 0, 0, 0xE0E0E0, false);
+            graphics.pose().popPose();
         }
     }
 

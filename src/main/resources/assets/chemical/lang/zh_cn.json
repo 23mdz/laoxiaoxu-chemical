@@ -1001,6 +1001,8 @@
   "chemical.process.title.compressor": "工艺压缩机",
   "chemical.process.title.absorber": "工艺吸收塔",
   "chemical.process.title.roaster": "工艺焙烧炉",
+  "chemical.process.title.gas_separation": "工艺气体分离",
+  "chemical.process.title.electrolyzer": "工艺电解槽",
   "chemical.process.feed_stage": "进料级",
   "chemical.process.reflux_ratio": "回流比",
   "chemical.process.distillate_flow": "馏出量 D",

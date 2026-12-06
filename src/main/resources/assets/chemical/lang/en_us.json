@@ -1001,6 +1001,8 @@
   "chemical.process.title.compressor": "Process Compressor",
   "chemical.process.title.absorber": "Process Absorber",
   "chemical.process.title.roaster": "Process Roaster",
+  "chemical.process.title.gas_separation": "Gas Separation",
+  "chemical.process.title.electrolyzer": "Electrolyzer",
   "chemical.process.feed_stage": "Feed stage",
   "chemical.process.reflux_ratio": "Reflux ratio",
   "chemical.process.distillate_flow": "Distillate D",
