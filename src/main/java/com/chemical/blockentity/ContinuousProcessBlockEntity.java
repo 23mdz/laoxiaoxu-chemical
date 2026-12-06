@@ -157,6 +157,13 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     private static final String TAG_SETTINGS = "settings";
     private static final String TAG_CONTAINER = "container";
     private static final String TAG_SOLUTE = "solute";
+    /** Absolute bound of one persisted device parameter; larger values are clamped. */
+    public static final double MAX_SETTING_ABSOLUTE = 1.0e9;
+    /** Bounds of the synced load diagnostics (malformed NBT reporting). */
+    public static final int MAX_LOAD_DIAGNOSTICS = 16;
+    public static final int MAX_LOAD_DIAGNOSTIC_CHARS = 160;
+    /** Bounds of the synced metric rows and diagnostics per update tag. */
+    public static final int MAX_SYNCED_METRICS = 64;
 
     private final Kind kind;
     private final SimpleChemicalContainer container;
@@ -165,6 +172,14 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     private String solute = "";
     private final Map<String, String> metrics = new LinkedHashMap<>();
     private final List<String> diagnostics = new ArrayList<>();
+    /**
+     * P3.9: diagnostics of the last NBT load (malformed/clamped parameter
+     * values). Kept apart from the per-step unit diagnostics so a publish step
+     * cannot mask them; both are merged by {@link #diagnostics()}.
+     */
+    private final List<String> loadDiagnostics = new ArrayList<>();
+    private final List<String> loadDiagnosticsView =
+            java.util.Collections.unmodifiableList(loadDiagnostics);
     private String status = "idle";
     private int tickCounter;
     private int lastSyncSignature;
@@ -450,7 +465,48 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
 
     public List<String> diagnostics()
     {
-        return List.copyOf(diagnostics);
+        if (loadDiagnostics.isEmpty()) return List.copyOf(diagnostics);
+        List<String> merged = new ArrayList<>(loadDiagnostics.size() + diagnostics.size());
+        merged.addAll(loadDiagnostics);
+        merged.addAll(diagnostics);
+        return List.copyOf(merged);
+    }
+
+    /** Diagnostics of the last NBT load (malformed or clamped parameter values). */
+    public List<String> getLoadDiagnostics()
+    {
+        return loadDiagnosticsView;
+    }
+
+    /**
+     * Reads a persisted parameter map with explicit validation: a non-finite
+     * value is rejected and an out-of-range value is clamped, both recorded as a
+     * diagnostic instead of being silently dropped.
+     *
+     * @return number of accepted settings
+     */
+    public static int readSettings(CompoundTag settingTag, Map<String, Double> target,
+                                   List<String> diagnostics)
+    {
+        if (settingTag == null || target == null) return 0;
+        int accepted = 0;
+        for (String key : settingTag.getAllKeys())
+        {
+            double value = settingTag.getDouble(key);
+            if (!Double.isFinite(value))
+            {
+                if (diagnostics != null) diagnostics.add("nbt_invalid:setting:" + key);
+                continue;
+            }
+            if (Math.abs(value) > MAX_SETTING_ABSOLUTE)
+            {
+                value = Math.copySign(MAX_SETTING_ABSOLUTE, value);
+                if (diagnostics != null) diagnostics.add("nbt_clamped:setting:" + key);
+            }
+            target.put(key, value);
+            accepted++;
+        }
+        return accepted;
     }
 
     /** Called by the unit operation after a step (server side). */
@@ -499,17 +555,24 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public void loadProcessData(CompoundTag tag)
     {
         if (tag == null) return;
+        loadDiagnostics.clear();
         if (tag.contains(TAG_CONTAINER)) container.deserializeNBT(tag.getCompound(TAG_CONTAINER));
         if (tag.contains(TAG_SETTINGS))
-        {
-            CompoundTag settingTag = tag.getCompound(TAG_SETTINGS);
-            for (String key : settingTag.getAllKeys())
-                if (Double.isFinite(settingTag.getDouble(key))) settings.put(key, settingTag.getDouble(key));
-        }
+            readSettings(tag.getCompound(TAG_SETTINGS), settings, loadDiagnostics);
         if (tag.contains("status")) status = tag.getString("status");
         solute = normalizeSolute(tag.getString(TAG_SOLUTE));
         readPanel(tag);
+        logLoadDiagnostics();
         setChanged();
+    }
+
+    /** Logs malformed/clamped NBT values once per load (server log, not the GUI). */
+    private void logLoadDiagnostics()
+    {
+        if (loadDiagnostics.isEmpty()) return;
+        com.chemical.ChemicalMod.LOGGER.warn(
+                "process device {} loaded with {} malformed/clamped NBT value(s): {}",
+                worldPosition, loadDiagnostics.size(), loadDiagnostics);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, ContinuousProcessBlockEntity be)
@@ -620,21 +683,20 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public void load(CompoundTag tag)
     {
         super.load(tag);
+        loadDiagnostics.clear();
         if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
             BlockEntitySave.migrate(SaveCategory.CONTINUOUS_PROCESS, tag);
         if (tag.contains(TAG_CONTAINER)) container.deserializeNBT(tag.getCompound(TAG_CONTAINER));
         if (tag.contains(TAG_SETTINGS))
-        {
-            CompoundTag settingTag = tag.getCompound(TAG_SETTINGS);
-            for (String key : settingTag.getAllKeys())
-                if (Double.isFinite(settingTag.getDouble(key))) settings.put(key, settingTag.getDouble(key));
-        }
+            readSettings(tag.getCompound(TAG_SETTINGS), settings, loadDiagnostics);
         if (tag.contains("status")) status = tag.getString("status");
         solute = normalizeSolute(tag.getString(TAG_SOLUTE));
         // the update tag (and only the update tag) carries the transient panel;
         // a save-game tag never does, so a client receives the live metrics and
         // diagnostics here while the disk format stays clean
         readPanel(tag);
+        readLoadDiagnostics(tag);
+        logLoadDiagnostics();
     }
 
     /** Restores the transient display panel (metrics/diagnostics) from a tag. */
@@ -644,18 +706,39 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         if (tag.contains("metrics"))
         {
             CompoundTag metricTag = tag.getCompound("metrics");
-            for (String key : metricTag.getAllKeys()) metrics.put(key, metricTag.getString(key));
+            int count = 0;
+            for (String key : metricTag.getAllKeys())
+            {
+                if (count++ >= MAX_SYNCED_METRICS) break;
+                metrics.put(key, metricTag.getString(key));
+            }
         }
         diagnostics.clear();
         if (tag.contains("diagnostics"))
         {
             ListTag lines = tag.getList("diagnostics", CompoundTag.TAG_COMPOUND);
-            for (int index = 0; index < lines.size(); index++)
+            for (int index = 0; index < lines.size() && index < MAX_LOAD_DIAGNOSTICS; index++)
             {
                 CompoundTag entry = lines.getCompound(index);
                 String line = entry.getString("line");
+                if (line.length() > MAX_LOAD_DIAGNOSTIC_CHARS)
+                    line = line.substring(0, MAX_LOAD_DIAGNOSTIC_CHARS);
                 if (!line.isEmpty()) diagnostics.add(line);
             }
+        }
+    }
+
+    /** Restores the load diagnostics a server synced with the update tag. */
+    private void readLoadDiagnostics(CompoundTag tag)
+    {
+        if (!tag.contains("loadDiagnostics")) return;
+        ListTag lines = tag.getList("loadDiagnostics", CompoundTag.TAG_STRING);
+        for (int index = 0; index < lines.size() && index < MAX_LOAD_DIAGNOSTICS; index++)
+        {
+            String line = lines.getString(index);
+            if (line.isEmpty()) continue;
+            loadDiagnostics.add(line.length() > MAX_LOAD_DIAGNOSTIC_CHARS
+                    ? line.substring(0, MAX_LOAD_DIAGNOSTIC_CHARS) : line);
         }
     }
 
@@ -698,6 +781,12 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             lines.add(entry);
         }
         tag.put("diagnostics", lines);
+        if (!loadDiagnostics.isEmpty())
+        {
+            ListTag loadLines = new ListTag();
+            for (String line : loadDiagnostics) loadLines.add(net.minecraft.nbt.StringTag.valueOf(line));
+            tag.put("loadDiagnostics", loadLines);
+        }
         tag.putDouble("temperature_c", container.getTemperature());
         tag.put(TAG_CONTAINER, container.serializeNBT());
         return tag;

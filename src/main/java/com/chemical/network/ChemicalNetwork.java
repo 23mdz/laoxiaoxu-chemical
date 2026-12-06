@@ -431,6 +431,13 @@ public final class ChemicalNetwork
 
     // ------------------------------------------------ P3.8 trend telemetry ----
 
+    /** Protocol bound of the trend channel count ({@code TrendRecorder} supports 1..16). */
+    public static final int MAX_TREND_CHANNELS = 16;
+    /** Protocol bound of samples per trend packet ({@code TrendService.MAX_SAMPLES_PER_PACKET}). */
+    public static final int MAX_TREND_SAMPLES = 200;
+    /** Protocol bound of a trend source id. */
+    public static final int MAX_TREND_SOURCE_ID_CHARS = 128;
+
     /**
      * Server -> client trend batch. One packet carries at most
      * {@code TrendService.MAX_SAMPLES_PER_PACKET} samples. {@code reset} tells the
@@ -438,11 +445,18 @@ public final class ChemicalNetwork
      * a lossy re-sync after a stall). {@code timeBaseSeconds + times[i]} is the
      * absolute simulation timestamp of sample {@code i}; values are interleaved
      * per sample ({@code values[i * channelCount + channel]}).
+     *
+     * <p>P3.9 hardening: {@link #decode} validates the header before allocating
+     * anything; a malformed batch (channel count/count out of contract, non-finite
+     * timing, truncated payload) becomes a {@link #rejected} placeholder that the
+     * handler drops without touching the trend cache.</p>
      */
     public record TrendDataS2C(BlockPos pos, String sourceId, int channelCount,
                                float sampleIntervalSeconds, long firstSequence, int count,
                                boolean reset, double timeBaseSeconds, float[] times, float[] values)
     {
+        private static final float[] NO_SAMPLES = new float[0];
+
         public static void encode(TrendDataS2C msg, FriendlyByteBuf buf)
         {
             buf.writeBlockPos(msg.pos);
@@ -457,6 +471,12 @@ public final class ChemicalNetwork
             for (float value : msg.values) buf.writeFloat(value);
         }
 
+        /**
+         * Decodes one batch with protocol validation. Rejected batches allocate
+         * no sample arrays: the returned placeholder has
+         * {@code channelCount == 0, count == 0} and empty arrays, and
+         * {@link #handle} ignores it.
+         */
         public static TrendDataS2C decode(FriendlyByteBuf buf)
         {
             BlockPos pos = buf.readBlockPos();
@@ -467,6 +487,9 @@ public final class ChemicalNetwork
             int count = buf.readVarInt();
             boolean reset = buf.readBoolean();
             double timeBase = buf.readDouble();
+            if (!validHeader(channelCount, count, sourceId.length(), interval, timeBase,
+                    buf.readableBytes()))
+                return rejected(pos, sourceId);
             float[] times = new float[count];
             for (int index = 0; index < count; index++) times[index] = buf.readFloat();
             float[] values = new float[count * channelCount];
@@ -475,11 +498,45 @@ public final class ChemicalNetwork
                     reset, timeBase, times, values);
         }
 
+        /**
+         * Protocol validation of one trend header.
+         *
+         * @param readableBytes payload bytes still available after the header
+         * @return true when the header is inside the contract and the announced
+         *         sample/time arrays fit the remaining payload
+         */
+        public static boolean validHeader(int channelCount, int count, int sourceIdChars,
+                                          float interval, double timeBase, int readableBytes)
+        {
+            if (channelCount < 1 || channelCount > MAX_TREND_CHANNELS) return false;
+            if (count < 1 || count > MAX_TREND_SAMPLES) return false;
+            if (sourceIdChars < 0 || sourceIdChars > MAX_TREND_SOURCE_ID_CHARS) return false;
+            if (!Float.isFinite(interval) || interval < 0.0f) return false;
+            if (!Double.isFinite(timeBase)) return false;
+            // 4 bytes per timestamp + 4 bytes per (sample, channel); use long math
+            // so a hostile count cannot overflow the size check
+            long required = (long) count * (4L + 4L * channelCount);
+            return required <= readableBytes;
+        }
+
+        /** Empty placeholder of a rejected batch; never allocated sample arrays. */
+        public static TrendDataS2C rejected(BlockPos pos, String sourceId)
+        {
+            return new TrendDataS2C(pos, sourceId == null ? "" : sourceId, 0, 0.0f, 0L, 0,
+                    false, 0.0, NO_SAMPLES, NO_SAMPLES);
+        }
+
         public static void handle(TrendDataS2C msg, Supplier<NetworkEvent.Context> ctx)
         {
             NetworkEvent.Context context = ctx.get();
-            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                    () -> () -> com.chemical.client.TrendClientCache.accept(msg)));
+            context.enqueueWork(() ->
+            {
+                // malformed/out-of-contract batch: drop it without touching the
+                // client cache (decode already avoided every sample allocation)
+                if (msg == null || msg.channelCount() <= 0 || msg.count() <= 0) return;
+                DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                        () -> () -> com.chemical.client.TrendClientCache.accept(msg));
+            });
             context.setPacketHandled(true);
         }
 

@@ -1191,7 +1191,7 @@ tools/gui_test/evidence/p36/server/
 ### 19.8 task-73 retry2（1.40.0 jar，仍未通过）
 
 证据 `tools/gui_test/evidence/p37/retry2/`（当时 1.40.0 构建 2,392,172 B；最终发布
-`release/chemical-1.40.0.jar` 2,402,014 B / `FFD012C3...`，见 §20）。
+`release/chemical-1.40.0.jar` 2,414,077 B / `FB8E647F...`，见 §20）。
 
 - 盐链：`10-brine-recipe` 网格 2 rock_salt+水瓶 → `14-salt-shift` 结果槽显示 **2×salt**；
   但 `15-salt-inventory` 与 playerdata 仍无 `chemical:salt`，输出未取入背包 → **仍未通过**。
@@ -1203,14 +1203,50 @@ tools/gui_test/evidence/p36/server/
 - 结论：task-73 的技能修复未成功；§19 仍为未通过。未改 Java/数据；Soak（task-72）正在运行，
   本任务未 kill 其 java。
 
+### 19.9 task-90 retry3（1.40.0，真实置前 + 干净工作台，仍未通过）
+
+证据 `tools/gui_test/evidence/p37/retry3/`（含 `summary.md`；当时 2,402,014 B / SHA-256
+`E3747693...`；最终构建 2,414,077 B / `FB8E647F...`）。干净平台 (20,101,20)，每次点击前 `ShowWindow+BringWindowToTop+
+SetForegroundWindow`，真实鼠标 `mouse_event`。
+
+- 盐链：`50-brine-grid3`/`31` 网格可见 rock_salt+水瓶，结果槽截图；但 playerdata 仍是
+  `reagent_bottle`×1 + `rock_salt`×2 + `polymer_sheet`×2，**无 `chemical:salt`** → 未通过。
+- 回收：`60-fuel-recipe3`/`41` 可见 2 waste 输出 fuel 2，但点击结果槽后 playerdata **无新增
+  `chemical:plastic_fuel`** → 未通过。
+- 第三个脚本 `error3.png` 在 PowerShell 调用处失败；未把“输出槽截图”当作取物成功。
+- **双端方块同步未验证**：`tools/gui_test/evidence/p39/dual/block-sync/summary.md`；已有
+  2/8→1/8→2/8 连接/断线/重连证据，但无 A 放/破、B 2s 内看到的截图。
+- 结论：盐/回收/方块同步仍未通过；未改 Java/数据、未跑 verify。
+
+### 19.10 task-94 工作台取物根因对照（2026-12-06）
+
+证据 `tools/gui_test/evidence/p37/recipe-diagnosis/`（`summary.md`、`playerdata-*.dat`、截图）。
+客户端/release jar 均 **2,402,014 B**（当时构建；最终 2,414,077 B / `FB8E647F...`），SHA-256
+`FFD012C3F0ABEA8D96E0A76D32976FDC19E8F3ABB711001D6DDFD66E4EC1FE05`；mods 下只有一个 `.jar`
+（备份文件名不是 `.jar`，不会被加载）；`latest.log` 无 recipe/network/serializer 错误（只有无关的
+Realms auth 和 FOV option 警告）。
+
+- **原版对照先失败是测试前提错误**：2×oak_log 在网格里结果槽为空（原版木板是 1-log shapeless，
+  2 个不匹配）；改成 **1×oak_log** 后结果 4 planks，点击结果槽并入背包，
+  playerdata 有 `minecraft:oak_planks`×4 → **原版 GUI 取物通过**。
+- **自定义盐链通过**：两个独立 rock_salt 栈 + 水瓶放入网格，`salt_from_brine` 结果取入背包；
+  playerdata 有 **`chemical:salt`×2**。此前 `retry2/retry3` 失败是网格只放入 1 个盐/取物序列问题，
+  不是自定义配方或 sync 错误。
+- **fuel 仍未取入**：`plastic_fuel` 结果槽显示 2 个 fuel，但点击结果/光标后未进背包；playerdata
+  无 `chemical:plastic_fuel`。这是本轮 GUI 鼠标点击/光标仍不稳定的残余问题（不是 serializer）。
+- `/give @s chemical:salt 2`、`/give @s chemical:plastic_fuel 2` 的尝试未让 playerdata 新增对应物品
+  （`playerdata-give.dat` 仍只有 salt×2+sheet×2）；**/give 未验证**，不作为物品可获得性的证据。
+- 根因判断：原版和自定义 salt 都能取物 → **不是自定义 recipe/sync 的系统性错误**；retry3 的失败
+  主要是 GUI 自动化（网格放置/结果槽取物）与测试配方前提。fuel 的残余点击问题仍需人工/另一路径
+  复测。双端方块同步仍未验证（§21）。
+
 ## 20 P3.9 最终 GUI / 多人 / soak / 性能验收（2026-12-05）
 
 P3.8 UI 提交 **22bf005**，后续 **00ba32c** 修复 controller 状态行/Reactor 短通道名；详细记录见
 **[p3.9-final.md](p3.9-final.md)**，证据 `tools/gui_test/evidence/p39/`（17 张 P3.8 截图 +
-`latest.log` + `run.json`）。最终主树 verify：**SELFTEST 2031/0、748 JUnit、CLIENT 22 render checks**；
-发布 jar `release/chemical-1.40.0.jar` **2,402,014 B**（verify 重建 2026-12-06，
-`compileJava test` + `build` 成功），SHA-256
-`FFD012C3F0ABEA8D96E0A76D32976FDC19E8F3ABB711001D6DDFD66E4EC1FE05`。
+`latest.log` + `run.json`）。最终主树 verify：**SELFTEST 2031/0、779 JUnit（94 套件）、CLIENT 22 render checks**；
+发布 jar `release/chemical-1.40.0.jar` **2,414,077 B**（verify 重建 2026-12-06 09:02），SHA-256
+`FB8E647FF1A401D128BD83C23E19416FB4D4D866F46844DF1A079ACAD0A06B86`。
 Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/overlay 通过，reactor
 基础/高级布局通过（高级条件尾部仍 `grou...` 截断，内容有意 2 行）；详见 §1.1/p3.9-final 与
 `evidence/p39/ui-fix/`。
@@ -1220,7 +1256,7 @@ Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/o
 客户端 jar `chemical-1.37.0.jar` 2,292,086 B（SHA-256
 `9FED59A5D4523A8D9E92D86C641C1E49E5A56B2F83B8921BEDD31533FC44B296`），世界
 `p3-gui-line`，1280x720/guiScale=2。（这是 15:18 的 P3.8 GUI 采集 jar；最终 ch-test 已部署
-1.40.0 `2,402,014 B`。）
+1.40.0 `2,414,077 B`。）
 
 - StreamTableScreen：`11-stream-streams-basic`（8 设备/8 边、6 流股、mol/s+g/s）、
   `12-stream-devices-basic`、`13-stream-balance-basic`（持液 191.6368 mol/11046.855 g、
@@ -1239,7 +1275,7 @@ Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/o
 - 保存重进：`50`/`51`/`52`，StreamTableScreen 重新打开且同一 8 设备网络/6 流股恢复；
   ui-fix 的 `40-title`/`41-reentered` 再次保存重进验证世界加载。
 
-### 20.2 多人 / soak / 性能（双客户端部分、true-2h 通过；堆/GC/包量未验证）
+### 20.2 多人 / soak / 性能（双客户端部分、true-2h 通过；10 min 补 heap/GC/包量）
 
 - **双客户端部分验证**：两个真实离线客户端 `laoxiaoxu`/`p3client2`，RCON `list` 2/8 → 断线 1/8 →
   重连 2/8；真实桌面截图 `evidence/p39/dual/02`/`03`/`04`。块级交互同步、区块卸载/重载未验证。
@@ -1249,8 +1285,22 @@ Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/o
   MSPT mean **0.652 ms**（0.602–0.719），NaN/Flash 单相/OUTLET_CAPACITY_FULL 均 0。
   extractor rig mass **53 256.00→53 256.00 g（drift 0.000）**；旧线 raw drift **-239.685 g**
   = 硫酸催化剂 sink **-239.850 g**，非催化 drift **+0.165 g**（通过），不是引擎丢料。
-  **未采集**：堆/GC、包量；性能沿用 §17/task-47（P95 0.448 ms、20 反应器 20.91 µs、网络 230.07 µs）。
+  **未采集**（2 h 本身）：堆/GC；由 10 min 6/33 side run 补齐：heap avg 927.57 MB、
+  YGC +7/FGC 0、TPS 20、MSPT 0.849/1.568 ms、NIC +24 172 rx/+16 928 tx。内容包热注入同进程
+  PASS（1 pack/4 substances/2 reactions/2 groups/1 template/1 route，坏包拒绝）。性能沿用
+  §17/task-47（P95 0.448 ms、20 反应器 20.91 µs、网络 230.07 µs）。
 - 结论：GUI 通过（post-fix 视觉 caveat）；true-2h 6/6 与质量对账通过（催化剂 sink 已解释）；
-  双客户端部分（真实窗口 02/03/04，方块级交互未测）；堆/GC/包量未验证。最终 verify
-  **SELFTEST 2031/0、748 JUnit、CLIENT 22**；P3.9 整体仍为 partial，不标 complete。
+  双客户端部分（真实窗口 02/03/04，方块级交互未测）；内容包热注入通过；heap/GC/包量由
+  10 min 补齐（2 h 本身 GC 窗口未采）。最终 verify **SELFTEST 2031/0、779 JUnit、CLIENT 22**；
+  P3.9 整体仍为 partial（reactor 文本/2h GC/方块级同步/P3.7 GUI）。
+
+## 21 P3.9 双端方块同步（task-90，未验证）
+
+- 两个真实离线客户端已有连接/断线/重连证据：`evidence/p39/dual/02-two-clients-real.png`、
+  `03-after-disconnect-p3client2.png`、`04-after-reconnect-p3client2.png`；RCON `list`
+  2/8 → 1/8 → 2/8。
+- **A 放置/破坏方块，B 2 s 内看到**的测试未执行：task-90 窗口内没有第二个在线客户端可操作，
+  无对应截图/时间戳；区块卸载/重载恢复也未测。
+- 证据说明 `evidence/p39/dual/block-sync/summary.md`；连接截图不能当作方块同步证据。
+  该项保持 **未验证**。
 

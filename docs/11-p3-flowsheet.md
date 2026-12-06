@@ -354,7 +354,7 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 
 | 层 | 覆盖 | 结果 |
 | --- | --- | --- |
-| JUnit（`./gradlew test`） | 1.35 的 241 + P3.5 新增 229 + P3.6 新增 130 + P3.7/P3.8 用例 + P3.9 新增 88（save 29、content 47、API 11、p35 1） | **748/748（89 套件）** |
+| JUnit（`./gradlew test`） | 1.35 的 241 + P3.5 新增 229 + P3.6 新增 130 + P3.7/P3.8 用例 + P3.9 新增 119（save 29、content 47、API 11、p35 1、content reload/回归 31） | **779/779（94 套件）** |
 | 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **2031 checks / 29 WF / 0 FAIL** |
 | 其中 P3.3/P3.4 | `FlowsheetSelfTest` **61**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **86** | 全 PASS |
 | 其中 P3.5 | `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** | 全 PASS |

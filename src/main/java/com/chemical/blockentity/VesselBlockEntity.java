@@ -91,6 +91,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Upper bound of the thermometer configuration (the LINEAR range end). */
     public static final double MAX_THERMO_SETPOINT_C = 400.0;
     public static final double MAX_THERMO_HYSTERESIS_C = 50.0;
+    /** Absolute bound of a persisted dT/dt snapshot (K per tick); larger tags are rejected. */
+    public static final double MAX_SIM_DTDT_K_PER_TICK = 1.0e6;
 
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
     private final SimpleChemicalContainer dosingBuffer = new SimpleChemicalContainer(500);
@@ -123,6 +125,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
      * single-channel reaction, which keeps the old reactor interface.
      */
     private static final int SNAPSHOT_CHANNELS = 8;
+    /** Upper bound of one id/name text field in the synced snapshot. */
+    public static final int MAX_SNAPSHOT_TEXT_CHARS = 128;
+    /** Upper bound of one synced condition window (the compact text is far shorter). */
+    public static final int MAX_SNAPSHOT_CONDITION_CHARS = 192;
     private final java.util.List<String> simChannelReactionIds = new java.util.ArrayList<>();
     private final java.util.List<String> simChannelIds = new java.util.ArrayList<>();
     private final java.util.List<String> simChannelNamesEn = new java.util.ArrayList<>();
@@ -159,6 +165,14 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             java.util.Collections.unmodifiableList(simChannelProductGrams);
     private final java.util.List<Double> simChannelCatalystActivityView =
             java.util.Collections.unmodifiableList(simChannelCatalystActivity);
+    /**
+     * P3.9: diagnostics of the last {@link #load(CompoundTag)} - a malformed or
+     * out-of-range NBT value is reported instead of being silently clamped. The
+     * list is cleared by every load and never persisted.
+     */
+    private final java.util.List<String> loadDiagnostics = new java.util.ArrayList<>();
+    private final java.util.List<String> loadDiagnosticsView =
+            java.util.Collections.unmodifiableList(loadDiagnostics);
     /** Cached port seal (the GUI reads it every frame). */
     private SealState cachedPortSeal = SealState.OPEN;
     /** Cached "content was deleted" flag, keyed by the container revision. */
@@ -588,7 +602,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return simChannelNamesZhView;
     }
 
-    /** Declared condition window of each channel, e.g. {@code T 40-170 C · groups=hydroxyl}. */
+    /** Declared condition window of each channel, e.g. {@code T15-95C · cat>=25%} (P3.9 compact form). */
     public java.util.List<String> getSimChannelConditions()
     {
         return simChannelConditionsView;
@@ -928,39 +942,113 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         var reaction = com.chemical.reaction.ReactionRegistry.get(reactionId);
         if (reaction.isEmpty()) return "";
-        com.chemical.reaction.Reaction.Channel found = null;
         for (com.chemical.reaction.Reaction.Channel channel : reaction.get().channels())
             if (channel.id().equals(channelId))
-            {
-                found = channel;
-                break;
-            }
-        if (found == null) return "";
-        var c = found.conditions();
+                return channelConditionText(channel.conditions());
+        return "";
+    }
+
+    /**
+     * Condition window of one channel exactly as the server syncs it (update
+     * tag / channel metrics): every declared field - temperature, solvent, pH,
+     * functional groups, catalyst activity, poison, regeneration and phase - is
+     * kept, because the server-side self-tests and diagnostics read this text.
+     * The reactor panel compacts/omits the functional-group label for display in
+     * {@code ReactorScreen} (see {@code compactConditions}), so the 176 px row
+     * still shows the distinguishing temperature/pH/catalyst window first.
+     *
+     * @return {@code "T 15-95 C · groups=aromatic · catalyst>=25%"} style text,
+     *         empty for an unrestricted channel
+     */
+    public static String channelConditionText(
+            com.chemical.reaction.Reaction.ChannelConditions conditions)
+    {
+        if (conditions == null) return "";
         java.util.List<String> parts = new java.util.ArrayList<>();
-        if (c.restrictsTemperature())
+        if (conditions.restrictsTemperature())
         {
-            String min = c.minTemperature() > com.chemical.reaction.Reaction.ChannelConditions.MIN_TEMPERATURE_C
-                    ? String.format("%.0f", c.minTemperature()) : "";
-            String max = c.maxTemperature() < com.chemical.reaction.Reaction.ChannelConditions.MAX_TEMPERATURE_C
-                    ? String.format("%.0f", c.maxTemperature()) : "";
+            String min = conditions.minTemperature()
+                    > com.chemical.reaction.Reaction.ChannelConditions.MIN_TEMPERATURE_C
+                    ? String.format(java.util.Locale.ROOT, "%.0f", conditions.minTemperature()) : "";
+            String max = conditions.maxTemperature()
+                    < com.chemical.reaction.Reaction.ChannelConditions.MAX_TEMPERATURE_C
+                    ? String.format(java.util.Locale.ROOT, "%.0f", conditions.maxTemperature()) : "";
             if (!min.isEmpty() && !max.isEmpty()) parts.add("T " + min + "-" + max + " C");
             else if (!min.isEmpty()) parts.add("T >=" + min + " C");
             else parts.add("T <=" + max + " C");
         }
-        if (!c.solventIds().isEmpty()) parts.add("solvent=" + String.join(",", c.solventIds()));
-        if (c.restrictsPh())
-            parts.add("pH " + String.format("%.1f", c.minPh()) + "-" + String.format("%.1f", c.maxPh()));
-        if (!c.functionalGroups().isEmpty())
-            parts.add("groups=" + String.join(",", c.functionalGroups()));
-        if (c.minCatalystActivity() > 0)
-            parts.add("catalyst>=" + Math.round(c.minCatalystActivity() * 100.0) + "%");
-        if (!c.poisonIds().isEmpty()) parts.add("poison=" + String.join(",", c.poisonIds()));
-        if (!c.regenerationIds().isEmpty())
-            parts.add("regen=" + String.join(",", c.regenerationIds()));
-        if (c.phase() != com.chemical.reaction.Reaction.ChannelConditions.Phase.ANY)
-            parts.add("phase=" + c.phase().name().toLowerCase(java.util.Locale.ROOT));
+        if (!conditions.solventIds().isEmpty())
+            parts.add("solvent=" + String.join(",", conditions.solventIds()));
+        if (conditions.restrictsPh())
+            parts.add(String.format(java.util.Locale.ROOT, "pH %.1f-%.1f",
+                    conditions.minPh(), conditions.maxPh()));
+        if (!conditions.functionalGroups().isEmpty())
+            parts.add("groups=" + String.join(",", conditions.functionalGroups()));
+        if (conditions.minCatalystActivity() > 0)
+            parts.add("catalyst>=" + Math.round(conditions.minCatalystActivity() * 100.0) + "%");
+        if (!conditions.poisonIds().isEmpty())
+            parts.add("poison=" + String.join(",", conditions.poisonIds()));
+        if (!conditions.regenerationIds().isEmpty())
+            parts.add("regen=" + String.join(",", conditions.regenerationIds()));
+        if (conditions.phase() != com.chemical.reaction.Reaction.ChannelConditions.Phase.ANY)
+            parts.add("phase=" + conditions.phase().name().toLowerCase(java.util.Locale.ROOT));
         return String.join(" · ", parts);
+    }
+
+    /** Diagnostics of the last NBT load (malformed or clamped values). */
+    public java.util.List<String> getLoadDiagnostics()
+    {
+        return loadDiagnosticsView;
+    }
+
+    /**
+     * Finite check with a fallback. A non-finite value is replaced and reported
+     * as {@code nbt_invalid:<field>} instead of being silently accepted into the
+     * client snapshot.
+     */
+    public static double finiteOrFallback(double value, double fallback, String field,
+                                          java.util.List<String> diagnostics)
+    {
+        if (Double.isFinite(value)) return value;
+        if (diagnostics != null) diagnostics.add("nbt_invalid:" + field);
+        return fallback;
+    }
+
+    /**
+     * Finite range check with a fallback: non-finite becomes the fallback plus
+     * {@code nbt_invalid:<field>}, a finite but out-of-range value is clamped and
+     * reported as {@code nbt_clamped:<field>} (the clamp is never silent).
+     */
+    public static double finiteClamped(double value, double min, double max, double fallback,
+                                       String field, java.util.List<String> diagnostics)
+    {
+        if (!Double.isFinite(value))
+        {
+            if (diagnostics != null) diagnostics.add("nbt_invalid:" + field);
+            return fallback;
+        }
+        double clamped = Math.max(min, Math.min(max, value));
+        if (clamped != value && diagnostics != null) diagnostics.add("nbt_clamped:" + field);
+        return clamped;
+    }
+
+    /** Integer range check that reports the clamp (integers cannot be NaN). */
+    public static int clampedInt(int value, int min, int max, String field,
+                                 java.util.List<String> diagnostics)
+    {
+        int clamped = Math.max(min, Math.min(max, value));
+        if (clamped != value && diagnostics != null) diagnostics.add("nbt_clamped:" + field);
+        return clamped;
+    }
+
+    /** Bounded text read: an over-long NBT string is truncated and reported. */
+    public static String boundedText(String value, int maxChars, String field,
+                                     java.util.List<String> diagnostics)
+    {
+        if (value == null) return "";
+        if (value.length() <= maxChars) return value;
+        if (diagnostics != null) diagnostics.add("nbt_too_long:" + field);
+        return value.substring(0, Math.max(0, maxChars));
     }
 
     /** Snapshots sent so far (diagnostics / self-test). */
@@ -1356,24 +1444,35 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         // when the whole chain succeeds, so a bad tag can never lose contents
         if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
             BlockEntitySave.migrate(SaveCategory.VESSEL, tag);
+        loadDiagnostics.clear();
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
         if (tag.contains("valveOpen")) valveOpen = tag.getBoolean("valveOpen");
         if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
         if (tag.contains("dosing")) dosingBuffer.deserializeNBT(tag.getCompound("dosing"));
-        if (tag.contains("dose")) manualDoseMlPerTick = Math.max(0.0, Math.min(50.0, tag.getDouble("dose")));
-        if (tag.contains("maxDose")) maxDoseMlPerTick = Math.max(0.0, Math.min(50.0, tag.getDouble("maxDose")));
+        if (tag.contains("dose"))
+            manualDoseMlPerTick = finiteClamped(tag.getDouble("dose"), 0.0, 50.0, 0.0,
+                    "dose", loadDiagnostics);
+        if (tag.contains("maxDose"))
+            maxDoseMlPerTick = finiteClamped(tag.getDouble("maxDose"), 0.0, 50.0, 0.0,
+                    "maxDose", loadDiagnostics);
         if (tag.contains("doseMode")) doseControlMode = DoseControlMode.byId(tag.getByte("doseMode"));
-        if (tag.contains("funnelSignal")) funnelSignal = Math.max(0, Math.min(15, tag.getInt("funnelSignal")));
+        if (tag.contains("funnelSignal"))
+            funnelSignal = clampedInt(tag.getInt("funnelSignal"), 0, 15,
+                    "funnelSignal", loadDiagnostics);
         if (tag.contains("thermoMode")) thermoMode = ThermoMode.byId(tag.getByte("thermoMode"));
         if (tag.contains("thermoSetpoint"))
-            thermoSetpointC = Math.max(0.0, Math.min(MAX_THERMO_SETPOINT_C, tag.getDouble("thermoSetpoint")));
+            thermoSetpointC = finiteClamped(tag.getDouble("thermoSetpoint"), 0.0,
+                    MAX_THERMO_SETPOINT_C, 0.0, "thermoSetpoint", loadDiagnostics);
         if (tag.contains("thermoHysteresis"))
-            thermoHysteresisC = Math.max(0.0, Math.min(MAX_THERMO_HYSTERESIS_C,
-                    tag.getDouble("thermoHysteresis")));
+            thermoHysteresisC = finiteClamped(tag.getDouble("thermoHysteresis"), 0.0,
+                    MAX_THERMO_HYSTERESIS_C, 0.0, "thermoHysteresis", loadDiagnostics);
         if (tag.contains("thermoLatched")) thermoLatched = tag.getBoolean("thermoLatched");
-        if (tag.contains("simDTdt")) simDTdt = tag.getDouble("simDTdt");
+        if (tag.contains("simDTdt"))
+            simDTdt = finiteClamped(tag.getDouble("simDTdt"),
+                    -MAX_SIM_DTDT_K_PER_TICK, MAX_SIM_DTDT_K_PER_TICK, 0.0,
+                    "simDTdt", loadDiagnostics);
         if (tag.contains("simMain")) simMain = tag.getString("simMain");
         if (tag.contains("simPhase")) simPhase = tag.getString("simPhase");
         if (tag.contains("simMoles"))
@@ -1381,56 +1480,93 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             simEntryIds.clear();
             simEntryMoles.clear();
             net.minecraft.nbt.ListTag moles = tag.getList("simMoles", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            boolean invalid = false;
             for (int i = 0; i < moles.size(); i++)
             {
-                simEntryIds.add(moles.getCompound(i).getString("id"));
-                simEntryMoles.add(moles.getCompound(i).getDouble("mol"));
+                simEntryIds.add(boundedText(moles.getCompound(i).getString("id"),
+                        MAX_SNAPSHOT_TEXT_CHARS, "simMoles", loadDiagnostics));
+                double mol = moles.getCompound(i).getDouble("mol");
+                if (!Double.isFinite(mol))
+                {
+                    invalid = true;
+                    mol = 0.0;
+                }
+                simEntryMoles.add(mol);
             }
+            if (invalid) loadDiagnostics.add("nbt_invalid:simMoles");
         }
         if (tag.contains("simRates"))
         {
             simRateIds.clear();
             simRates.clear();
             net.minecraft.nbt.ListTag rates = tag.getList("simRates", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            boolean invalid = false;
             for (int i = 0; i < rates.size(); i++)
             {
-                simRateIds.add(rates.getCompound(i).getString("id"));
-                simRates.add(rates.getCompound(i).getDouble("rate"));
+                simRateIds.add(boundedText(rates.getCompound(i).getString("id"),
+                        MAX_SNAPSHOT_TEXT_CHARS, "simRates", loadDiagnostics));
+                double rate = rates.getCompound(i).getDouble("rate");
+                if (!Double.isFinite(rate))
+                {
+                    invalid = true;
+                    rate = 0.0;
+                }
+                simRates.add(rate);
             }
+            if (invalid) loadDiagnostics.add("nbt_invalid:simRates");
         }
         clearChannelSnapshot();
         if (tag.contains("simChannels"))
         {
             net.minecraft.nbt.ListTag channels =
                     tag.getList("simChannels", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            boolean invalid = false;
             for (int i = 0; i < channels.size() && i < SNAPSHOT_CHANNELS; i++)
             {
                 net.minecraft.nbt.CompoundTag channel = channels.getCompound(i);
-                simChannelReactionIds.add(channel.getString("reaction"));
-                simChannelIds.add(channel.getString("id"));
-                simChannelNamesEn.add(channel.getString("name_en"));
-                simChannelNamesZh.add(channel.getString("name_zh"));
-                simChannelConditions.add(channel.getString("conditions"));
-                simChannelRates.add(channel.getDouble("rate"));
-                simChannelCumulativeMol.add(channel.getDouble("cumulative_mol"));
-                simChannelProductGrams.add(channel.getDouble("product_g"));
-                simChannelCatalystActivity.add(channel.getDouble("catalyst_activity"));
+                String reactionId = boundedText(channel.getString("reaction"),
+                        MAX_SNAPSHOT_TEXT_CHARS, "simChannels", loadDiagnostics);
+                String channelId = boundedText(channel.getString("id"),
+                        MAX_SNAPSHOT_TEXT_CHARS, "simChannels", loadDiagnostics);
+                simChannelReactionIds.add(reactionId);
+                simChannelIds.add(channelId);
+                simChannelNamesEn.add(boundedText(channel.getString("name_en"),
+                        MAX_SNAPSHOT_TEXT_CHARS, "simChannels", loadDiagnostics));
+                simChannelNamesZh.add(boundedText(channel.getString("name_zh"),
+                        MAX_SNAPSHOT_TEXT_CHARS, "simChannels", loadDiagnostics));
+                simChannelConditions.add(boundedText(channel.getString("conditions"),
+                        MAX_SNAPSHOT_CONDITION_CHARS, "simChannels", loadDiagnostics));
+                double rate = channel.getDouble("rate");
+                double cumulative = channel.getDouble("cumulative_mol");
+                double product = channel.getDouble("product_g");
+                double activity = channel.getDouble("catalyst_activity");
+                if (!Double.isFinite(rate) || !Double.isFinite(cumulative)
+                        || !Double.isFinite(product) || !Double.isFinite(activity))
+                    invalid = true;
+                simChannelRates.add(finiteOrFallback(rate, 0.0, "", null));
+                simChannelCumulativeMol.add(finiteOrFallback(cumulative, 0.0, "", null));
+                simChannelProductGrams.add(finiteOrFallback(product, 0.0, "", null));
+                simChannelCatalystActivity.add(finiteOrFallback(activity, 0.0, "", null));
             }
+            if (invalid) loadDiagnostics.add("nbt_invalid:simChannels");
         }
         if (tag.contains("simFunnel"))
         {
-            simFunnelMl = tag.getCompound("simFunnel").getDouble("ml");
-            simFunnelDose = tag.getCompound("simFunnel").getDouble("dose");
+            net.minecraft.nbt.CompoundTag funnel = tag.getCompound("simFunnel");
+            simFunnelMl = finiteClamped(funnel.getDouble("ml"), 0.0, 1.0e9, 0.0,
+                    "simFunnel.ml", loadDiagnostics);
+            simFunnelDose = finiteClamped(funnel.getDouble("dose"), 0.0, 50.0, 0.0,
+                    "simFunnel.dose", loadDiagnostics);
             // the client-side dashboard starts its slider from this snapshot
-            manualDoseMlPerTick = Math.max(0.0, Math.min(50.0, simFunnelDose));
-            if (tag.getCompound("simFunnel").contains("maxDose"))
-                maxDoseMlPerTick = Math.max(0.0, Math.min(50.0,
-                        tag.getCompound("simFunnel").getDouble("maxDose")));
-            if (tag.getCompound("simFunnel").contains("mode"))
-                doseControlMode = DoseControlMode.byId(tag.getCompound("simFunnel").getByte("mode"));
-            if (tag.getCompound("simFunnel").contains("signal"))
-                funnelSignal = Math.max(0, Math.min(15,
-                        tag.getCompound("simFunnel").getInt("signal")));
+            manualDoseMlPerTick = simFunnelDose;
+            if (funnel.contains("maxDose"))
+                maxDoseMlPerTick = finiteClamped(funnel.getDouble("maxDose"), 0.0, 50.0, 0.0,
+                        "simFunnel.maxDose", loadDiagnostics);
+            if (funnel.contains("mode"))
+                doseControlMode = DoseControlMode.byId(funnel.getByte("mode"));
+            if (funnel.contains("signal"))
+                funnelSignal = clampedInt(funnel.getInt("signal"), 0, 15,
+                        "simFunnel.signal", loadDiagnostics);
         }
         else
         {
@@ -1439,14 +1575,20 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         }
         // the reaction progress used to be sent but never applied, so the panel
         // could never show a reaction or its progress bar on the client
-        snapshotProgress = tag.contains("reactionProgress") ? tag.getFloat("reactionProgress") : 0.0f;
+        snapshotProgress = tag.contains("reactionProgress")
+                ? (float) finiteClamped(tag.getFloat("reactionProgress"), 0.0, 1.0, 0.0,
+                        "reactionProgress", loadDiagnostics)
+                : 0.0f;
         snapshotReaction = tag.contains("activeReaction") ? tag.getString("activeReaction") : "";
         snapshotPhase = tag.contains("reactionPhase") ? tag.getString("reactionPhase") : "";
         stirRpmSnapshot = tag.contains("stirRpm") ? tag.getInt("stirRpm") : 0;
         if (tag.contains("simCoolant"))
         {
-            simCoolantTempC = tag.getCompound("simCoolant").getDouble("temp");
-            simCoolantFlow = tag.getCompound("simCoolant").getDouble("flow");
+            net.minecraft.nbt.CompoundTag coolant = tag.getCompound("simCoolant");
+            simCoolantTempC = finiteOrFallback(coolant.getDouble("temp"), 0.0,
+                    "simCoolant.temp", loadDiagnostics);
+            simCoolantFlow = finiteClamped(coolant.getDouble("flow"), 0.0, 1.0e6, 0.0,
+                    "simCoolant.flow", loadDiagnostics);
         }
         else
         {
@@ -1464,6 +1606,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         resolveApparatusId();
         cachedBehaviors = null;
         neighbourCacheValid = false;
+        if (!loadDiagnostics.isEmpty())
+            com.chemical.ChemicalMod.LOGGER.warn(
+                    "vessel {} loaded with {} malformed/clamped NBT value(s): {}",
+                    worldPosition, loadDiagnostics.size(), loadDiagnostics);
     }
 
     @Override
@@ -1505,7 +1651,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
         tag.putString("reactionPhase", engine.getPhase());
         tag.putInt("stirRpm", getStirRpm());
-        tag.putDouble("simDTdt", engine.getLastOdeDtPerTickK());
+        double dTdtSnapshot = engine.getLastOdeDtPerTickK();
+        tag.putDouble("simDTdt", Double.isFinite(dTdtSnapshot)
+                ? Math.max(-MAX_SIM_DTDT_K_PER_TICK, Math.min(MAX_SIM_DTDT_K_PER_TICK, dTdtSnapshot))
+                : 0.0);
         tag.putString("simMain", engine.getLastOdePrimaryId().isEmpty()
                 ? (engine.getActiveReaction() == null ? "" : engine.getActiveReaction())
                 : engine.getLastOdePrimaryId());
@@ -1731,6 +1880,15 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 
     public boolean isNetworkActive()
     {
+        // P3.9: never force-load a chunk from the activity probe. The network
+        // scheduler calls this before its own "network spans an unloaded chunk"
+        // guard, and isHeatedByMachine()/hasHeatSource() read neighbouring block
+        // states; Level.getBlockState would synchronously load the chunk and
+        // silently defeat the PAUSED_UNLOADED rule (world-spawn dependent, since
+        // the node iteration order depends on the network coordinates). An
+        // unloaded vessel reports inactive until its chunk is loaded again; the
+        // scheduler then re-evaluates the network.
+        if (level != null && !level.isLoaded(worldPosition)) return false;
         return !container.isEmpty() || isHeatedByMachine() || hasHeatSource()
                 || container.getTemperature() > ROOM_TEMPERATURE + 0.5;
     }

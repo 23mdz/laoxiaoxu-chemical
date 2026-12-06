@@ -1,8 +1,120 @@
 # Chemical
 
-A Create-style chemistry and laboratory-glassware mod for Minecraft 1.20.1 (Forge 47.4.28).
+> 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 
-Current release: **chemical-1.40.0** (P3.7-P3.9 milestone: survival economy, process control/visualisation and save/API stability; Forge 1.20.1-47.4.28, Java 17). 1.38.0/1.39.0 were not released separately - 1.40.0 is the single merged delivery.
+**当前版本：`chemical-1.40.0`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+
+## 这是什么
+
+Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
+
+你把真实物质倒进玻璃仪器，控制温度和压力。它们会按化学规律反应、蒸馏、结晶。
+后面还能用泵、管道、CSTR、精馏塔搭**连续产线**，用 PID 控制器自动保温。
+
+它不要求你懂化学。第一个实验只需要：烧杯、水、盐、加热套。
+
+![反应釜界面](tools/gui_test/evidence/p39/ui-fix/reactor-basic-real2.png)
+
+> 截图在本地 `tools/gui_test/evidence/`（该目录被 `.gitignore` 忽略，不随仓库发布）；
+> 截图说明见 [P3.9 报告](docs/p3/p3.9-report.md)。
+
+## 能做什么
+
+- **玻璃仪器**：99 件器材，烧杯/烧瓶/试管/冷凝管/分液漏斗/滴定管/研钵/天平，60 件可放置。
+- **真实物质**：182 种物质，有密度、摩尔质量、熔沸点、颜色、危险性。
+- **化学反应**：136 条反应/操作，包括酯化、皂化、硝化、氧化、发酵、聚合、沉淀、电解、燃烧。
+- **连续设备**：10 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔。
+- **自动控制**：泵、管道、红石、温度计开关、PID 过程控制器。
+- **生存内容**：盐/石灰/硫、生物质、塑料三条链；聚合物产品可做设备、建材、回收。
+- **教学**：实验手册（Ponder 式 3 章 10 页）、反应路线浏览器、流股表、拓扑叠加。
+
+## 安装
+
+1. 准备 **Minecraft 1.20.1 Java 版** 和 **Forge 47.4.28**。
+2. 用 HMCL：安装 1.20.1 → 安装 Forge 47.4.28 → 打开游戏目录。
+3. 把 **`chemical-1.40.0.jar`** 放进 `.minecraft/mods`。
+4. 启动器选择 **Forge 1.20.1** 启动。
+5. 主菜单 → Mods 里看到 `Chemical 1.40.0` 就装好了。
+
+Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**。
+
+## 5 分钟体验
+
+> 需要创造模式 + 开启作弊（单人创建世界时勾选“允许作弊”）。
+
+1. 进入世界，打开创造物品栏 → **“化学”** 标签。
+2. 拿：烧杯、试剂瓶、温度计、电加热套。
+3. 手持空烧杯，输入 `/chemical give substance water 200`，右击地面放下。
+4. 手持空试剂瓶，输入 `/chemical give substance sodium_chloride 20`。
+5. 手持盐瓶右击烧杯，把盐倒进去。
+6. 加热套放烧杯正下方；右击加热套，设 `60 °C`、`600 W`。
+7. 空手右击烧杯，看温度上升、内容物出现水和氯化钠。
+
+更完整的图文步骤（含失败排查）见 **[00 新手入门](docs/00-新手入门.md)**。
+
+## 常用操作
+
+| 你想做什么 | 怎么做 |
+| --- | --- |
+| 放置/打开 | 手持物品右击地面；空手右击容器打开界面 |
+| 倒一部分 | **Shift + 右击** 目标容器，拖动滑杆 |
+| 安装附件 | 手持温度计/冷凝管/漏斗右击容器 |
+| 密封/拆附件 | **Shift + 空手** 右击容器 |
+| 机器设置 | 空手或配置手杖右击加热套/搅拌器 |
+| 流程拓扑叠加 | 按 **B** |
+| 流股表 | 反应器 **S** 按钮 / 连续设备 **Streams** 按钮 / `/chemical balance ui` |
+| 查配方 | 装 JEI 后按 `R` / `U`；不装也能玩 |
+
+**按键说明**：本模组没有 F/G 默认绑定。唯一全局键是 `B`（流程拓扑叠加）。
+界面内：流股表 `R` 刷新、`A` 基础/高级、`B` 叠加、`Esc` 关闭。
+
+## 界面速览
+
+| 界面 | 怎么打开 | 看什么 |
+| --- | --- | --- |
+| 反应器 `ReactorScreen` | 空手/配置手杖右击容器 | 温度、压力、pH、内容物、反应速率、通道、滴加、冷却、温度计 |
+| 连续设备 `ProcessScreen` | 空手/配置手杖右击连续设备 | 温度/压力/热负荷/UA/段数/回流比；metrics；diagnostics；Streams |
+| 流股表 `StreamTableScreen` | 反应器 **S** / 设备 **Streams** / `/chemical balance ui` | Streams/Devices/Balance 三页；`R/A/B/Esc` |
+| 拓扑叠加 `TopologyOverlay` | 按 **B** | 设备状态、关键流股、诊断数；上限 12 设备/6 流股 |
+| 过程控制器 `ControllerScreen` | 右击 `chemical:controller` | PV/SP/OUT、Kp/Ki/Kd、AUTO/MANUAL、趋势、故障确认 |
+| 实验手册 `GuideScreen` | 右击 `chemical:lab_manual` | 3 章 10 页；方向键翻页；粒子预览；Routes |
+
+截图：[PID 控制器](tools/gui_test/evidence/p39/ui-fix/controller-fixed-real.png)、
+[拓扑叠加](tools/gui_test/evidence/p39/ui-fix/overlay-fixed-real.png)、
+[流股表](tools/gui_test/evidence/p39/11-stream-streams-basic.png)。
+
+## 10 个小实验
+
+由易到难，每个都有“点哪里、看到什么、失败怎么办”，完整版在 [00 新手入门](docs/00-新手入门.md)。
+
+| # | 实验 | 你练什么 |
+| --- | --- | --- |
+| 1 | 水 + 盐，加热到 60 °C | 装液、测温、加热套 |
+| 2 | 研钵研磨后再溶解 | 研磨、固体处理 |
+| 3 | 天平称量 | 质量/体积/种类读数 |
+| 4 | 酸碱中和 + 酚酞 | pH、放热、指示剂 |
+| 5 | 氯化银白色沉淀 | 沉淀反应、产物 |
+| 6 | 碳酸钙 + 盐酸制 CO₂ | 气泡、气体泄漏 |
+| 7 | 加热 80 °C 后夹套冷却 | 温度曲线、冷却夹套 |
+| 8 | 蒸馏乙醇 | 蒸馏头、冷凝管、接收瓶 |
+| 9 | 酯化制乙酸乙酯 | 可逆反应、回流 |
+| 10 | PID 自动恒温 40 °C | 控制器、红石、趋势 |
+
+## 截图与文档
+
+- 新手入口：[docs/00-新手入门.md](docs/00-新手入门.md)
+- 全部文档索引：[docs/README.md](docs/README.md)
+- 玩法与仪器：[docs/06-gameplay-and-instruments.md](docs/06-gameplay-and-instruments.md)
+- 示例剧本：[docs/10-thermal-demo.md](docs/10-thermal-demo.md)
+- 连续产线：[docs/11-p3-flowsheet.md](docs/11-p3-flowsheet.md)
+- 趋势/PID/流股表：[docs/14-p3.8-visualization.md](docs/14-p3.8-visualization.md)
+- 生存经济：[docs/13-p3.7-economy.md](docs/13-p3.7-economy.md)
+- P3.9 最终报告：[docs/p3/p3.9-report.md](docs/p3/p3.9-report.md)
+
+> 截图都在本地 `tools/gui_test/evidence/**`（`.gitignore`，不随仓库发布）；
+> 对应的操作记录与验收结论见 `docs/p3/`。
+
+## 技术细节（开发者 / 数据包作者）
 
 - 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics
 - 182 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
@@ -24,7 +136,7 @@ Current release: **chemical-1.40.0** (P3.7-P3.9 milestone: survival economy, pro
 - **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**748 tests in 89 suites**, 1.40.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**779 tests in 94 suites**, 1.40.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
 - Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a three-chapter guide (3 chapters / 10 pages / 9 controls) with 5 s particle hologram previews; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
@@ -124,15 +236,18 @@ The script kills stale game servers, runs the headless chemistry self-test
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
 A green run currently reports `SELFTEST: OK (2031 checks + 29 walkthroughs)`;
-`./gradlew test` runs 748 JUnit tests in 89 suites, and the client smoke test reports 22 render checks.
+`./gradlew test` runs 779 JUnit tests in 94 suites, and the client smoke test reports 22 render checks.
 Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table;
 block-level sync not tested) and a true 2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample,
 TPS 20.000, MSPT 0.652 ms, no NaN). Its raw P3.4 line drift -239.685 g is fully the sulfuric-acid
-catalyst sink (-239.850 g); non-catalytic drift is +0.165 g (PASS).
-Still unverified: P3.7 GUI salt+recycling crafts, content-pack hot injection in a running client,
-and heap/GC/packet metrics. Post-fix UI screenshots are in `evidence/p39/ui-fix/`: controller and
-overlay PASS, reactor layout PASS with a residual advanced-condition text truncation
-(see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
+catalyst sink (-239.850 g); non-catalytic drift is +0.165 g (PASS). A 10 min 6/33 side run adds
+heap/GC/NIC (heap avg 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx) and in-game
+content-pack hot injection now passes without a restart (bad pack rejected, old content kept).
+Still unverified: P3.7 GUI plastic-fuel take (the salt chain itself passes after the task-94
+recipe diagnosis: playerdata salt x2; product usage/JEI still not fully verified), dual-client
+block-level sync, the 2 h-specific GC window, and trend-sync timing. Post-fix UI screenshots are
+in `evidence/p39/ui-fix/`: controller and overlay PASS, reactor layout PASS with a residual
+advanced-condition text truncation (see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
 
 > `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: it still expects the pre-P3.6
 > 123 reactions / 116 top-level ODE entries and therefore reports the 13 multi-channel reactions

@@ -374,12 +374,12 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
                 y += 10;
                 if (showChannelAdvanced)
                 {
-                    String line = Component.translatable("chemical.reactor.channel_activity",
+                    String activity = Component.translatable("chemical.reactor.channel_activity",
                             String.format("%.0f%%", vessel.getSimChannelCatalystActivity().get(i) * 100.0))
                             .getString();
-                    String conditions = vessel.getSimChannelConditions().get(i);
-                    if (conditions != null && !conditions.isEmpty()) line += " · " + conditions;
-                    graphics.drawString(font, fitted(Component.literal(line), "", 14),
+                    String detail = channelDetailLine(activity,
+                            vessel.getSimChannelConditions().get(i));
+                    graphics.drawString(font, fitted(Component.literal(detail), "", 14),
                             leftPos + 14, y, 0x8C94A4, false);
                     y += 10;
                 }
@@ -533,6 +533,56 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         if (id == null || id.isEmpty()) return "?";
         int hash = id.lastIndexOf('#');
         return hash >= 0 && hash + 1 < id.length() ? id.substring(hash + 1) : id;
+    }
+
+    /**
+     * P3.9 advanced channel row: catalyst activity plus the compact condition
+     * window, one line below the channel name line (two content lines per
+     * channel; the advanced contents rows are reduced to 2, so the rows still
+     * stay above the bottom channel-tier button). Legacy condition strings that
+     * still carry the old {@code functional_groups=[...]} label are sanitized on
+     * the client, so two channels can never be clipped into the same
+     * {@code "grou..."} text: the groups label is dropped and the temperature,
+     * pH and catalyst window stay at the front of the line.
+     */
+    static String channelDetailLine(String activity, String conditions)
+    {
+        String compact = compactConditions(conditions);
+        if (compact.isEmpty()) return activity == null ? "" : activity;
+        return activity == null || activity.isEmpty() ? compact : activity + " · " + compact;
+    }
+
+    /**
+     * Drops legacy functional-group labels from a condition window and compacts
+     * the remaining parts for the 176 px row. The server keeps the full text
+     * (all declared fields) in the update tag; only this display form is short.
+     */
+    static String compactConditions(String conditions)
+    {
+        if (conditions == null || conditions.isBlank()) return "";
+        StringBuilder builder = new StringBuilder();
+        for (String part : conditions.split(" · "))
+        {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) continue;
+            String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
+            if (lower.startsWith("groups=") || lower.startsWith("functional_groups")) continue;
+            if (builder.length() > 0) builder.append(" · ");
+            builder.append(compactConditionPart(trimmed));
+        }
+        return builder.toString();
+    }
+
+    /** One condition part in compact display form ({@code T 15-95 C} -> {@code T15-95C}). */
+    static String compactConditionPart(String part)
+    {
+        String compact = part;
+        if (compact.startsWith("T >=")) compact = "T>=" + compact.substring(4).replace(" C", "C");
+        else if (compact.startsWith("T <=")) compact = "T<=" + compact.substring(4).replace(" C", "C");
+        else if (compact.startsWith("T ")) compact = "T" + compact.substring(2).replace(" C", "C");
+        if (compact.startsWith("pH ")) compact = "pH" + compact.substring(3);
+        compact = compact.replace("catalyst>=", "cat>=").replace("solvent=", "solv=");
+        return compact;
     }
 
     /** Compact channel rate: scientific for trace rates, fixed otherwise. */

@@ -1,5 +1,7 @@
 # Chemical 文档库
 
+> **第一次玩？** 先看 [00 新手入门](00-新手入门.md)，10 分钟装好并做完第一个实验。
+>
 > 这里是 **Chemical（化学）** 模组的唯一文档库。所有设计、数据格式、内核数学、玩法与测试说明都在本目录，
 > 不再保留一次性计划、实验记录或历史草稿。历史版本要点见 [09-changelog-and-roadmap.md](09-changelog-and-roadmap.md)。
 
@@ -8,21 +10,25 @@
   99 件器材（60 件可放置）、10 个连续流程设备（P3.4：CSTR/闪蒸/换热器/储罐/加热器；P3.5：PFR/萃取器/结晶器/干燥器/精馏塔）、
   4 种资源方块 + 6 种原料物品（P3.7）、10 个聚合物产品 + 1 个建筑方块（P3.7）、1 个 PID 控制器方块（P3.8）
   与 25 种分子结构 / 28 种官能团标注（P3.6）**
-- 验证状态：**2031 项游戏内检查 + 29 条流程 + 22 项渲染 + 748 项 JUnit（89 套件）** 全通过；
-  P3.7 economy 303、P3.8 controller 61、P3.9 合成旧 tag+磁盘 round-trip 41、双客户端真实截图 02–04、17 张 P3.9 GUI 截图
+- 验证状态：**2031 项游戏内检查 + 29 条流程 + 22 项渲染 + 779 项 JUnit（94 套件）** 全通过；
+  P3.7 economy 303、P3.8 controller 61、P3.9 合成旧 tag+磁盘 round-trip 41、双客户端真实截图 02–04、
+  17 张 P3.9 GUI 截图；2 h soak（7326.7 s，6/6 每样本，催化剂 sink 口径）与 10 min heap/GC/NIC
+  （heap avg 927.57 MB、YGC +7/FGC 0、+24 172/+16 928 包）通过
 - 性能：10 级精馏固定步 P95 `0.448 ms`（avg 0.3036 ms）；20 反应器 `20.91 µs/tick/reactor`；
-  20 网络/100 节点 `230.07 µs/tick`（最差 1883 µs）；RK4 `0.58 µs/step`、单网络 `1.32 µs`（P2/P3.5 实测，
-  P3.9 未重测）
+  20 网络/100 节点 `230.07 µs/tick`（最差 1883 µs）；RK4 `0.58 µs/step`、单网络 `1.32 µs`（P2/P3.5 实测；
+  P3.9 的 2 h/10 min 实测 TPS 20、MSPT 0.652/0.849 ms）
 - 命令：`/chemical ...`（文档中的 `/chemistry ...` 是同一命令树的别名，两种写法都能用）
-- 已知未验证/未通过：双客户端仅覆盖在线/断线/重连（方块级交互未测）、P3.7 GUI 盐链/回收、内容包
-  游戏内热注入、reactor 高级条件文本截断、2 h soak 的 heap/GC/包量。post-fix controller/overlay
-  截图 PASS；2 h clean soak 本身通过（6/6 CONVERGED 每样本；raw -239.685 g 是硫酸催化剂 sink，
-  非催化 +0.165 g）；见 [p3.9-report](p3/p3.9-report.md)
+- 已知未验证/未通过：双客户端仅覆盖在线/断线/重连（方块级交互未测）、P3.7 GUI 回收 fuel/产品用途
+  （盐链 PASS）、reactor 高级条件文本截断、2 h 本身的 GC 窗口/趋势同步耗时。内容包游戏内热注入
+  已验证（无重启、坏包拒绝）；post-fix controller/overlay 截图 PASS；2 h clean soak 本身通过
+  （6/6 CONVERGED 每样本；raw -239.685 g 是硫酸催化剂 sink，非催化 +0.165 g）；
+  见 [p3.9-report](p3/p3.9-report.md)
 
 ## 阅读路线
 
 | 你是 | 建议顺序 |
 | --- | --- |
+| **完全新手** | [00 新手入门](00-新手入门.md) → [06 §6.0 第一次进游戏](06-gameplay-and-instruments.md#60-第一次进游戏做什么) → [10 实验剧本](10-thermal-demo.md) |
 | 第一次接触项目 | [01 概览](01-overview.md) → [02 架构](02-architecture.md) |
 | 想玩/做实验 | [01 概览](01-overview.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) → [10 实验剧本](10-thermal-demo.md) |
 | 要搭产线/做流程 | [11 P3 流程仿真](11-p3-flowsheet.md) → [04 装置与管网](04-apparatus-network.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
@@ -40,13 +46,14 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [00-新手入门.md](00-新手入门.md) | 从零开始：安装、启动、基本操作、第一个实验、界面速览、术语表、10 个小实验、常见错误 |
 | [01-overview.md](01-overview.md) | 项目定位、设计原则、术语、当前能力与不变量 |
 | [02-architecture.md](02-architecture.md) | 分层、包结构、tick 生命周期、注册/重载/同步边界 |
 | [03-simulation-kernel.md](03-simulation-kernel.md) | `com.chemical.sim`：状态向量、质量作用/Arrhenius、能量方程、RK4 自适应、零分配、催化剂失活、压力耦合、隐式求解器预研、P3 分层/单位/求解器、P3.5 tier-2 热力学/PFR/精馏/分离、P3.6 通道如何编译进 ODE 网络、JUnit |
 | [04-apparatus-network.md](04-apparatus-network.md) | 容器、器材、端口/密封、管道节点、流量规则、蒸馏/过滤/分离、仪器、红石控制、连续设备（P3.4 5 个 + P3.5 5 个）与流程命令、P3.6 通道面板同步、`vessel channels`/`routes` 命令、同步 |
 | [05-content-schema.md](05-content-schema.md) | 物质/反应/器材/规则/content_pack 的 JSON 字段、结构/官能团、反应通道（计量/动力学/条件/催化剂）、催化剂失活字段、ODE 迁移状态、P3 properties/守恒门、P3.5 二元 VLE/溶解度数据、通道审计 |
 | [06-gameplay-and-instruments.md](06-gameplay-and-instruments.md) | 操作流程、配置手杖、控温/蒸馏/结晶实验、红石闭环、控压、安全与诊断、实验手册、P3.4/P3.5 连续设备操作、P3.6 通道面板/路线屏/路线命令 |
-| [07-testing-and-performance.md](07-testing-and-performance.md) | 测试分层、命令、748 项 JUnit、性能预算与实测（P3.5 P95 0.448 ms）、进游戏验收清单、P2/P3.4/P3.5/P3.6/P3.7/P3.8/P3.9 新测试与校准、1.40.0 验证 |
+| [07-testing-and-performance.md](07-testing-and-performance.md) | 测试分层、命令、779 项 JUnit、性能预算与实测（P3.5 P95 0.448 ms）、进游戏验收清单、P2/P3.4/P3.5/P3.6/P3.7/P3.8/P3.9 新测试与校准、1.40.0 验证 |
 | [08-extending.md](08-extending.md) | 加物质/结构/官能团/ODE 反应/通道/催化剂/压力/器材/节点行为/op/内容包/unitop 设备/路线扩展；P3.9 公共 API/SPI/内容包 v2/存档 schema 扩展；API 稳定性与测试要求 |
 | [09-changelog-and-roadmap.md](09-changelog-and-roadmap.md) | 版本要点（1.40.0 合并 P3.7–P3.9，1.38/1.39 未单独发行）、当前已知限制、下一阶段路线、1.33→1.34/…/1.37→1.40 迁移指南 |
 | [10-thermal-demo.md](10-thermal-demo.md) | 示例剧本：乌洛托品冰火两重天（热工况/低聚副反应）、乙酸乙酯动态平衡（可逆 + 移走产物）；复现命令与坐标 |
@@ -68,9 +75,9 @@
 | [p3/p3.7-4 见 gui-test-plan §19](p3/gui-test-plan.md) | P3.7-4 真实 GUI：资源挖掘 pass、盐链/回收未确认、服务器脚本失败、证据索引 |
 | [p3/p3.8-telemetry-pid.md](p3/p3.8-telemetry-pid.md) | P3.8-1 趋势记录 + PID 控制器：TrendRecorder/TrendService/线协议、PidController、controller 方块、61 checks |
 | [p3/p3.8-streams-art.md](p3/p3.8-streams-art.md) | P3.8-2 流股表 GUI/拓扑叠加/Ponder 第 3 章：BalanceSnapshot、请求/应答协议、三个查看器、预算与限制 |
-| [p3/p3.9-save-api.md](p3/p3.9-save-api.md) | P3.9-1 存档迁移 v2、内容包 v2、公共 API 1.0.0/SPI：格式、迁移规则、测试内容包、748 JUnit/41 PASS |
+| [p3/p3.9-save-api.md](p3/p3.9-save-api.md) | P3.9-1 存档迁移 v2、内容包 v2、公共 API 1.0.0/SPI：格式、迁移规则、测试内容包、779 JUnit/41 PASS |
 | [p3/p3.9-final.md](p3/p3.9-final.md) | P3.9 GUI/多人/soak 验收记录：真实 GUI 通过（post-fix controller/overlay PASS、reactor 条件文本 partial）、双客户端真实窗口 02–04、true-2h soak（催化剂 sink 口径）、性能/限制 |
-| [p3/p3.9-report.md](p3/p3.9-report.md) | **P3.9 最终报告（1.40.0）**：交付清单、2031/29、748、22、41、版本/jar/diff、旧表述修订、未验证项 |
+| [p3/p3.9-report.md](p3/p3.9-report.md) | **P3.9 最终报告（1.40.0）**：交付清单、2031/29、779、22、41、版本/jar/diff、旧表述修订、未验证项 |
 | [p3/thermo-validation.md](p3/thermo-validation.md) | P3.5 热力学 tier-2 验证：NRTL 参数/拟合/独立验证、γ-φ VLE 数值案例、求解器选择与刚性证据 |
 | [p3/distillation-spec.md](p3/distillation-spec.md) | P3.5 精馏数学规格（CMO 平衡级）与冻结结果：D 扫描、D*=0.154、标准案例 xD/xB、Qc/Qr、限制 |
 | [p3/performance-baseline.md](p3/performance-baseline.md) | P3.5 性能基线：10 级精馏 P95 0.448 ms、6 网络固定步、GC/堆、提取器质量回归 |

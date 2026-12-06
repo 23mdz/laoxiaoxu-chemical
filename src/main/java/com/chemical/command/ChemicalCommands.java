@@ -73,6 +73,13 @@ public final class ChemicalCommands
                                                 StringArgumentType.getString(ctx, "id"))))))
                 .then(Commands.literal("audit")
                         .then(Commands.literal("content").executes(ctx -> auditContent(ctx.getSource()))))
+                .then(Commands.literal("content").requires(src -> src.hasPermission(2))
+                        .then(Commands.literal("reload")
+                                .executes(ctx -> contentReload(ctx.getSource(), null))
+                                .then(Commands.argument("dir", StringArgumentType.greedyString())
+                                        .executes(ctx -> contentReload(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "dir")))))
+                        .then(Commands.literal("routes").executes(ctx -> contentRoutes(ctx.getSource()))))
                 .then(Commands.literal("give").requires(src -> src.hasPermission(2))
                         .then(Commands.literal("apparatus")
                                 .then(Commands.argument("id", StringArgumentType.word())
@@ -226,6 +233,20 @@ public final class ChemicalCommands
                         + " duration=" + reaction.durationTicks()
                         + " enthalpy=" + reaction.enthalpyKj()
                         + " kinetics=" + (reaction.kinetics() == null ? "none" : reaction.kinetics())), false);
+        if (reaction.hasChannels())
+        {
+            // P3.6 channel data is part of the reaction; list it so a data-pack
+            // author can verify an injected multi-channel reaction after reload
+            source.sendSuccess(() -> Component.literal(
+                    "  channels: " + reaction.channels().size()), false);
+            for (com.chemical.reaction.Reaction.Channel channel : reaction.channels())
+                source.sendSuccess(() -> Component.literal(
+                        "  channel " + channel.id() + " (" + channel.nameEn() + ")"
+                                + " inputs=" + channel.inputs()
+                                + " outputs=" + channel.outputs()
+                                + " reversible=" + channel.reversible()
+                                + " " + channel.conditions()), false);
+        }
         return 1;
     }
 
@@ -671,6 +692,56 @@ public final class ChemicalCommands
         for (String problem : problems)
             source.sendSuccess(() -> Component.literal("  " + problem), false);
         return 1;
+    }
+
+    /**
+     * {@code /chemical content reload [dir]}: hot-injects content packs from
+     * {@code config/chemical/content} or a given directory. Every pack is
+     * validated before the data tables are reloaded, so a rejected pack keeps
+     * the currently loaded content (see {@link com.chemical.content.ContentReload}).
+     */
+    private static int contentReload(CommandSourceStack source, String rawDir)
+    {
+        java.nio.file.Path directory = com.chemical.content.ContentReload.resolveDirectory(rawDir);
+        com.chemical.content.ContentReload.Result result =
+                com.chemical.content.ContentReload.reload(directory, ChemicalMod::reloadData);
+        if (!result.success())
+        {
+            source.sendFailure(Component.literal("content reload failed: " + directory));
+            for (String error : result.errors())
+                source.sendFailure(Component.literal("  " + error));
+            if (result.errors().isEmpty())
+                source.sendFailure(Component.literal("  no error detail reported"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(
+                "content reload: " + result.summary() + " from " + directory), false);
+        for (String warning : result.warnings())
+            source.sendSuccess(() -> Component.literal("  note: " + warning), false);
+        return 1;
+    }
+
+    /**
+     * {@code /chemical content routes}: lists the multi-step routes declared by
+     * the last applied content pack. The declarations are validated during pack
+     * loading (reaction order, reachability), so a printed route is a checked
+     * content-pack route, independent of the general route browser.
+     */
+    private static int contentRoutes(CommandSourceStack source)
+    {
+        var routes = com.chemical.content.ContentPackRegistry.routes();
+        if (routes.isEmpty())
+        {
+            source.sendFailure(Component.literal("no content-pack routes loaded"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("content routes: " + routes.size()), false);
+        for (com.chemical.content.ContentPackRoute route : routes.values())
+            source.sendSuccess(() -> Component.literal(
+                    "  route " + route.id() + " target=" + route.target()
+                            + " raw=" + route.rawMaterials()
+                            + " steps=" + route.steps()), false);
+        return routes.size();
     }
 
     private static int debugNetwork(CommandSourceStack source)
