@@ -45,6 +45,8 @@ class SandboxTemplateDataTest
     private static final SpeciesId SULFUR_TRIOXIDE = new SpeciesId("sulfur_trioxide");
     private static final SpeciesId SULFURIC_ACID = new SpeciesId("sulfuric_acid");
     private static final SpeciesId OXYGEN = new SpeciesId("oxygen");
+    private static final SpeciesId HYDROGEN = new SpeciesId("hydrogen");
+    private static final SpeciesId SODIUM_HYDROXIDE = new SpeciesId("sodium_hydroxide");
     private static final SpeciesId HYDROCHLORIC_ACID = new SpeciesId("hydrochloric_acid");
     private static final SpeciesId CARBONIC_ACID = new SpeciesId("carbonic_acid");
     private static final SpeciesId CALCIUM_CHLORIDE = new SpeciesId("calcium_chloride");
@@ -116,6 +118,14 @@ class SandboxTemplateDataTest
         assertFalse(capabilities.capabilities(CARBONIC_ACID).contains(SpeciesCapability.HYDROCHLORIC_ACID),
                 "carbonic_acid must not claim HYDROCHLORIC_ACID: "
                         + capabilities.capabilities(CARBONIC_ACID));
+        assertTrue(capabilities.capabilities(CARBON_DIOXIDE).contains(SpeciesCapability.CARBON_DIOXIDE),
+                "carbon_dioxide capabilities: " + capabilities.capabilities(CARBON_DIOXIDE));
+        assertTrue(capabilities.capabilities(CARBON_DIOXIDE).contains(SpeciesCapability.GAS),
+                "carbon_dioxide stays GAS: " + capabilities.capabilities(CARBON_DIOXIDE));
+        assertFalse(capabilities.capabilities(OXYGEN).contains(SpeciesCapability.CARBON_DIOXIDE),
+                "oxygen must not claim CARBON_DIOXIDE: " + capabilities.capabilities(OXYGEN));
+        assertFalse(capabilities.capabilities(HYDROGEN).contains(SpeciesCapability.CARBON_DIOXIDE),
+                "hydrogen must not claim CARBON_DIOXIDE: " + capabilities.capabilities(HYDROGEN));
 
         List<ReactionTemplate> templates = TemplateJsonLoader.parse(readTemplateResource());
         assertEquals(20, templates.size());
@@ -270,6 +280,66 @@ class SandboxTemplateDataTest
                         capabilities));
         assertEquals(Set.of("p4_limestone_calcination"), matchedTemplates(carbonic),
                 "carbonic acid must not fill the acid slot; diagnostics " + carbonic.diagnostics());
+    }
+
+    @Test
+    void carbonBearingGasSlotsBindOnlyCarbonDioxide() throws IOException
+    {
+        TemplateRegistry registry = templateRegistry();
+        CapabilityCatalog capabilities = capabilities();
+
+        // B2b regression: hydrogen/oxygen from water electrolysis must not fill
+        // the gas slot of carbonation/hydration/absorption. Binding them would
+        // create calcium carbonate or carbonic acid without a carbon source,
+        // which was the +17.2 % mass / carbon 1.000 -> 1.635 consequence.
+        SandboxReactionNetwork.Result carbonationWithOxygen = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CALCIUM_HYDROXIDE, 1.0, OXYGEN, 1.0)),
+                        capabilities));
+        assertEquals(Set.of(), matchedTemplates(carbonationWithOxygen),
+                "oxygen must not carbonate slaked lime; diagnostics "
+                        + carbonationWithOxygen.diagnostics());
+
+        SandboxReactionNetwork.Result hydrationWithOxygen = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(OXYGEN, 1.0, WATER, 1.0)), capabilities));
+        assertEquals(Set.of("p4_water_electrolysis"), matchedTemplates(hydrationWithOxygen),
+                "oxygen must not hydrate to carbonic acid; diagnostics "
+                        + hydrationWithOxygen.diagnostics());
+
+        SandboxReactionNetwork.Result hydrationWithHydrogen = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(HYDROGEN, 1.0, WATER, 1.0)), capabilities));
+        assertEquals(Set.of("p4_water_electrolysis"), matchedTemplates(hydrationWithHydrogen),
+                "hydrogen must not hydrate to carbonic acid; diagnostics "
+                        + hydrationWithHydrogen.diagnostics());
+
+        SandboxReactionNetwork.Result absorptionWithOxygen = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(OXYGEN, 1.0, SODIUM_HYDROXIDE, 2.0)),
+                        capabilities));
+        assertEquals(Set.of(), matchedTemplates(absorptionWithOxygen),
+                "oxygen must not fill the CO2 absorption gas slot; diagnostics "
+                        + absorptionWithOxygen.diagnostics());
+
+        // Real CO2 still fills all three slots.
+        SandboxReactionNetwork.Result hydration = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CARBON_DIOXIDE, 1.0, WATER, 1.0)), capabilities));
+        assertEquals(Set.of("p4_co2_hydration", "p4_water_electrolysis"),
+                matchedTemplates(hydration), "diagnostics " + hydration.diagnostics());
+        ReactionInstance hydrate = instanceFor(hydration, "p4_co2_hydration");
+        assertEquals(Map.of(CARBON_DIOXIDE, 1.0, WATER, 1.0), hydrate.reactants());
+        assertEquals(CARBON_DIOXIDE, hydrate.bindings().get("gas"));
+
+        SandboxReactionNetwork.Result absorption = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CARBON_DIOXIDE, 1.0, SODIUM_HYDROXIDE, 2.0)),
+                        capabilities));
+        assertEquals(Set.of("p4_co2_absorption"), matchedTemplates(absorption),
+                "diagnostics " + absorption.diagnostics());
+        ReactionInstance absorb = instanceFor(absorption, "p4_co2_absorption");
+        assertEquals(CARBON_DIOXIDE, absorb.bindings().get("gas"));
     }
 
     @Test

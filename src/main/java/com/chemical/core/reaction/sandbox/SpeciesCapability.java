@@ -57,5 +57,13 @@ public enum SpeciesCapability
      * carbon-bearing acid such as carbonic acid, which is not atom-balanced by
      * that template.
      */
-    HYDROCHLORIC_ACID
+    HYDROCHLORIC_ACID,
+    /**
+     * Carbon dioxide: the only gas the carbon-bearing gas slots accept. The
+     * generic {@link #GAS} tag also matches hydrogen/oxygen, which the lime
+     * carbonation and CO2 hydration/absorption templates would convert into
+     * calcium carbonate or carbonic acid without a carbon source (observed as
+     * mass/carbon creation in the B2b retest).
+     */
+    CARBON_DIOXIDE
 }

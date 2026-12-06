@@ -47,7 +47,7 @@
     },
     {
       "id": "carbon_dioxide",
-      "capabilities": ["GAS"]
+      "capabilities": ["GAS", "CARBON_DIOXIDE"]
     },
     {
       "id": "carbonate",
