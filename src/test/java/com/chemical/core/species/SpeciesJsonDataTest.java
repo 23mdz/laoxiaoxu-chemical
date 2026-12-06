@@ -171,7 +171,7 @@ class SpeciesJsonDataTest
     void allSubstancesMapToDescriptors()
     {
         DataSpeciesCatalog catalog = catalog();
-        assertEquals(206, catalog.size());
+        assertEquals(208, catalog.size());
 
         SpeciesDescriptor water = catalog.require(new SpeciesId("water"));
         assertEquals("H2O", water.formula());
@@ -359,8 +359,8 @@ class SpeciesJsonDataTest
                     failures.add(file.getFileName() + ":" + id + " -> " + report.summary());
             }
         }
-        assertEquals(136, total, "reaction count: 123 legacy + 13 P3.6-3 multi-channel reactions");
-        assertEquals(114, checked,
+        assertEquals(137, total, "reaction count: 124 legacy + 13 P3.6-3 multi-channel reactions");
+        assertEquals(115, checked,
                 "legacy stoichiometric steps only; unit operations, pseudo reactions and channels are excluded");
         assertTrue(failures.isEmpty(), String.join("\n", failures));
     }
