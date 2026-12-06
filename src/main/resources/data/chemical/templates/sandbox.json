@@ -267,6 +267,50 @@
         {"species": "hydrogen", "stoichiometry": 1},
         {"species": "sodium_hydroxide", "stoichiometry": 2}
       ]
+    },
+    {
+      "id": "p4_hcl_synthesis",
+      "family": "GAS_EVOLUTION",
+      "slots": [
+        {
+          "key": "chlorine",
+          "role": "REACTANT",
+          "capabilities": ["CHLORINE_GAS"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "hydrogen",
+          "role": "REACTANT",
+          "capabilities": ["GAS"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "hydrochloric_acid", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_bleach_formation",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "chlorine",
+          "role": "REACTANT",
+          "capabilities": ["CHLORINE_GAS"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "caustic",
+          "role": "REACTANT",
+          "capabilities": ["CAUSTIC"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "sodium_chloride", "stoichiometry": 1},
+        {"species": "sodium_hypochlorite", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
     }
   ]
 }

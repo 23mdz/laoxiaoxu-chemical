@@ -41,7 +41,9 @@ class SandboxSeedTemplateFamiliesTest
             "p4_acid_carbonate_gas_evolution",
             "p4_co2_hydration",
             "p4_agcl_dissolution",
-            "p4_brine_electrolysis");
+            "p4_brine_electrolysis",
+            "p4_hcl_synthesis",
+            "p4_bleach_formation");
 
     private static SpeciesId id(String value)
     {
@@ -75,6 +77,8 @@ class SandboxSeedTemplateFamiliesTest
         amounts.put(id("hydrochloric_acid"), 1.0);
         amounts.put(id("silver_chloride"), 1.0);
         amounts.put(id("sodium_chloride"), 2.0);
+        amounts.put(id("chlorine"), 1.0);
+        amounts.put(id("hydrogen"), 1.0);
         return InventorySnapshot.of(amounts);
     }
 

@@ -70,7 +70,7 @@ class SandboxTemplateDataTest
                 "chloride capabilities: " + capabilities.capabilities(CHLORIDE));
 
         List<ReactionTemplate> templates = TemplateJsonLoader.parse(readTemplateResource());
-        assertEquals(13, templates.size());
+        assertEquals(15, templates.size());
         TemplateRegistry registry = new TemplateRegistry(templates);
         assertEquals("p4_strong_acid_base_water",
                 registry.find("p4_strong_acid_base_water").orElseThrow().id());
@@ -80,7 +80,7 @@ class SandboxTemplateDataTest
                 registry.find("p4_silver_chloride_precipitation").orElseThrow().id());
         assertEquals(TemplateFamily.PRECIPITATION,
                 registry.find("p4_silver_chloride_precipitation").orElseThrow().family());
-        assertEquals(2, registry.byFamily(TemplateFamily.ACID_BASE).size());
+        assertEquals(3, registry.byFamily(TemplateFamily.ACID_BASE).size());
         assertEquals(1, registry.byFamily(TemplateFamily.PRECIPITATION).size());
     }
 

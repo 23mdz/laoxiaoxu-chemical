@@ -67,6 +67,7 @@ public final class VesselSandboxRunner
     private static final SpeciesId SILVER_ION = new SpeciesId("silver_ion");
     private static final SpeciesId CHLORIDE = new SpeciesId("chloride");
     private static final SpeciesId SODIUM_CHLORIDE = new SpeciesId("sodium_chloride");
+    private static final SpeciesId SODIUM_HYPOCHLORITE = new SpeciesId("sodium_hypochlorite");
     private static final SpeciesId CHLORINE = new SpeciesId("chlorine");
     private static final SpeciesId SILVER_CHLORIDE = new SpeciesId("silver_chloride");
     private static final SpeciesId IRON3 = new SpeciesId("iron3");
@@ -147,7 +148,15 @@ public final class VesselSandboxRunner
             Map.entry("p4_brine_electrolysis",
                     new MassActionKinetics.Parameters(1.0e-3, 0.0, 1.0e6,
                             Map.of(SODIUM_CHLORIDE, 2, WATER, 2),
-                            Map.of(CHLORINE, 1, HYDROGEN, 1, SODIUM_HYDROXIDE, 2), 0.0)));
+                            Map.of(CHLORINE, 1, HYDROGEN, 1, SODIUM_HYDROXIDE, 2), 0.0)),
+            Map.entry("p4_hcl_synthesis",
+                    new MassActionKinetics.Parameters(1.0e-2, 0.0, 1.0e8,
+                            Map.of(CHLORINE, 1, HYDROGEN, 1),
+                            Map.of(HYDROCHLORIC_ACID, 2), 0.0)),
+            Map.entry("p4_bleach_formation",
+                    new MassActionKinetics.Parameters(1.0e-2, 0.0, 1.0e8,
+                            Map.of(CHLORINE, 1, SODIUM_HYDROXIDE, 2),
+                            Map.of(SODIUM_CHLORIDE, 1, SODIUM_HYPOCHLORITE, 1, WATER, 1), 0.0)));
 
     /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;

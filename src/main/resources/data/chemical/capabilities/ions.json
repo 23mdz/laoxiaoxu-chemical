@@ -70,6 +70,10 @@
       "capabilities": ["GAS"]
     },
     {
+      "id": "chlorine",
+      "capabilities": ["GAS", "CHLORINE_GAS"]
+    },
+    {
       "id": "hydrogen_ion",
       "capabilities": ["ACID", "STRONG_ACID", "ELECTROLYTE"]
     },
