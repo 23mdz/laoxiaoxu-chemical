@@ -13,7 +13,7 @@ Baseline: `679663d` (1.40.0). Worktree: `F:\mod\Chemical\.agents\worktrees\p4-in
 | P4.1 12 model families | P4.1 | p4-data/p4-loader | complexation, gas separation, templates | IMPLEMENTED | VERIFIED (838 tests) | N/A | VERIFIED (auto tick) | 843e513, 6b518c1 | — |
 | P4.1 in-game command | P4.1 | p4-loader | VesselSandboxRunner, ChemicalCommands | IMPLEMENTED | VERIFIED (compile/command/tests) | NOT_RUN | VERIFIED (RCON sandboxat) | f11b47d, 4b1d36c | GUI not run |
 | P4.1 12 model families | P4.1 | — | — | NOT_STARTED | — | — | — | — | only acid-base + AgCl seed |
-| P4.2 devices | P4.2 | — | — | NOT_STARTED | — | — | — | — | — |
+| P4.2 five devices | P4.2 | p4-data/p4-loader/p4-tests | Compressor, Absorber, Electrolyzer, Roaster, GasSeparation | IMPLEMENTED | VERIFIED (853 tests) | NOT_RUN | NOT_RUN | ee1f559, 4d98f6f | flowsheet/GUI/server integration pending |
 | P4.3 chains | P4.3 | — | — | NOT_STARTED | — | — | — | — | — |
 | P4.4 ContentPack v3 | P4.4 | — | — | NOT_STARTED | — | — | — | — | — |
 | P4.5 full acceptance | P4.5 | — | — | NOT_STARTED | — | — | — | — | — |
