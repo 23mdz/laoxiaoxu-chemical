@@ -601,7 +601,8 @@ P4 新增覆盖：
 - **P4.4** ContentPack v3：`ContentPackV3Test` 22 项、`ContentPackRuntimeTest` 7 项、
   `IonicRegistryPublishTest` 5 项，覆盖 v1/v2/v3 兼容、五类新 kind 校验、原子拒绝与 overlay 发布。
 
-**验收状态（如实）**：JUnit、SELFTEST、数据/离子审计与五设备真实 GUI 通过；P4 的 2 h soak 与双客户端
-联机仍在进行，**未标 `RELEASE_VERIFIED`**；B2/B3 服务器证据是单步 `sandboxat`，不是完整产线；
-ContentPack v3 的 `ionic_reactions`/`equilibria` 只校验、未被运行时消费。详见
-[release-1.46.0](p4/release-1.46.0.md)。
+**验收状态（如实）**：JUnit、SELFTEST、数据/离子审计、五设备真实 GUI 与双真实
+客户端均通过（2/8 → 1/8 → 2/8，双端 `flowsheet report` 逐字一致）；P4 的 2 h soak
+仍是 ABORTED / INCOMPLETE，**未标 `RELEASE_VERIFIED`**；B2/B3 服务器证据是单步
+`sandboxat`，不是完整产线；ContentPack v3 的 `ionic_reactions`/`equilibria` 只校验、
+未被运行时消费。详见 [release-1.46.0](p4/release-1.46.0.md)。
