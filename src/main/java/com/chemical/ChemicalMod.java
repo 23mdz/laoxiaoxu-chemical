@@ -48,6 +48,7 @@ public class ChemicalMod
         com.chemical.chemistry.DecompositionRegistry.reload();
         com.chemical.chemistry.AcidityRegistry.reload();
         com.chemical.chemistry.ThermoRegistry.reload();
+        com.chemical.chemistry.ionic.IonicRegistry.loadBuiltin();
         com.chemical.chemistry.SafetyRegistry.reload();
         com.chemical.content.ContentPackLoader.loadAndApply();
         com.chemical.apparatus.ApparatusRegistry.reload();
@@ -81,6 +82,7 @@ public class ChemicalMod
         com.chemical.chemistry.DecompositionRegistry.loadBuiltin();
         com.chemical.chemistry.AcidityRegistry.loadBuiltin();
         com.chemical.chemistry.ThermoRegistry.loadBuiltin();
+        com.chemical.chemistry.ionic.IonicRegistry.loadBuiltin();
         com.chemical.chemistry.SafetyRegistry.loadBuiltin();
         com.chemical.content.ContentPackLoader.loadAndApply();
         logContentProblems();
