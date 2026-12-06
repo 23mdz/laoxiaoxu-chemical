@@ -1,0 +1,424 @@
+{
+  "schema": 1,
+  "ions": [
+    {
+      "id": "acetate",
+      "formula": "C2H3O2",
+      "display_formula": "CH3COO-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "C": 2,
+        "H": 3,
+        "O": 2
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Conjugate base of acetic acid (pKa 4.756 at 25 C)."
+    },
+    {
+      "id": "aluminium_ion",
+      "formula": "Al",
+      "display_formula": "Al^3+",
+      "charge": 3,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Al": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Trivalent aluminium cation; hydrolysis is ignored in this seed."
+    },
+    {
+      "id": "ammonium",
+      "formula": "NH4",
+      "display_formula": "NH4+",
+      "charge": 1,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "N": 1,
+        "H": 4
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Conjugate acid of ammonia (pKa 9.25 at 25 C)."
+    },
+    {
+      "id": "barium_ion",
+      "formula": "Ba",
+      "display_formula": "Ba^2+",
+      "charge": 2,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Ba": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Divalent barium cation; barium sulfate precipitation seed."
+    },
+    {
+      "id": "bicarbonate",
+      "formula": "HCO3",
+      "display_formula": "HCO3-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "H": 1,
+        "C": 1,
+        "O": 3
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Amphiprotic hydrogen carbonate anion."
+    },
+    {
+      "id": "bromide",
+      "formula": "Br",
+      "display_formula": "Br-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "Br": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Halide anion; silver bromide precipitation."
+    },
+    {
+      "id": "calcium_ion",
+      "formula": "Ca",
+      "display_formula": "Ca^2+",
+      "charge": 2,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Ca": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Divalent calcium cation; carbonate/sulfate precipitation."
+    },
+    {
+      "id": "carbonate",
+      "formula": "CO3",
+      "display_formula": "CO3^2-",
+      "charge": -2,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "C": 1,
+        "O": 3
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Divalent carbonate anion; acid gives carbon dioxide."
+    },
+    {
+      "id": "chloride",
+      "formula": "Cl",
+      "display_formula": "Cl-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "Cl": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Reference strong-acid anion; silver chloride precipitation."
+    },
+    {
+      "id": "copper_ion",
+      "formula": "Cu",
+      "display_formula": "Cu^2+",
+      "charge": 2,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Cu": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Blue divalent copper cation; displacement and electrolysis."
+    },
+    {
+      "id": "hydrogen_ion",
+      "formula": "H",
+      "display_formula": "H+",
+      "charge": 1,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "H": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Proton; pH authority (activity a(H+))."
+    },
+    {
+      "id": "hydroxide",
+      "formula": "OH",
+      "display_formula": "OH-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "O": 1,
+        "H": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Strong-base anion; neutralization partner of H+."
+    },
+    {
+      "id": "hypochlorite",
+      "formula": "ClO",
+      "display_formula": "ClO-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "Cl": 1,
+        "O": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Bleach anion; conjugate base of hypochlorous acid (pKa 7.53)."
+    },
+    {
+      "id": "iodide",
+      "formula": "I",
+      "display_formula": "I-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "I": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Halide anion; iodometric titration."
+    },
+    {
+      "id": "iron2_ion",
+      "formula": "Fe",
+      "display_formula": "Fe^2+",
+      "charge": 2,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Fe": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Ferrous cation; air oxidation to iron(III) is not modelled here."
+    },
+    {
+      "id": "iron3_ion",
+      "formula": "Fe",
+      "display_formula": "Fe^3+",
+      "charge": 3,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Fe": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Ferric cation; iron(III) hydroxide precipitation seed."
+    },
+    {
+      "id": "magnesium_ion",
+      "formula": "Mg",
+      "display_formula": "Mg^2+",
+      "charge": 2,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Mg": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Divalent magnesium cation."
+    },
+    {
+      "id": "nitrate",
+      "formula": "NO3",
+      "display_formula": "NO3-",
+      "charge": -1,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "N": 1,
+        "O": 3
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Strong-acid anion; oxidizing power appears only in reactions."
+    },
+    {
+      "id": "phosphate",
+      "formula": "PO4",
+      "display_formula": "PO4^3-",
+      "charge": -3,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "P": 1,
+        "O": 4
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Trivalent phosphate anion; strong base in water."
+    },
+    {
+      "id": "potassium_ion",
+      "formula": "K",
+      "display_formula": "K+",
+      "charge": 1,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "K": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Monovalent potassium cation."
+    },
+    {
+      "id": "silver_ion",
+      "formula": "Ag",
+      "display_formula": "Ag+",
+      "charge": 1,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Ag": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Monovalent silver cation; chloride precipitation."
+    },
+    {
+      "id": "sodium_ion",
+      "formula": "Na",
+      "display_formula": "Na+",
+      "charge": 1,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Na": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Monovalent sodium cation; main spectator in brine."
+    },
+    {
+      "id": "sulfate",
+      "formula": "SO4",
+      "display_formula": "SO4^2-",
+      "charge": -2,
+      "kind": "ANION",
+      "aqueous": true,
+      "elements": {
+        "S": 1,
+        "O": 4
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Divalent sulfate anion; barium sulfate precipitation."
+    },
+    {
+      "id": "zinc_ion",
+      "formula": "Zn",
+      "display_formula": "Zn^2+",
+      "charge": 2,
+      "kind": "CATION",
+      "aqueous": true,
+      "elements": {
+        "Zn": 1
+      },
+      "source": "CRC Handbook/NIST (initial game data)",
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "note": "Divalent zinc cation; displacement and electrochemistry."
+    }
+  ]
+}

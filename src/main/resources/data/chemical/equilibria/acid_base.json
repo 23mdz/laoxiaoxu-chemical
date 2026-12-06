@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "equilibria": [
+    {
+      "id": "acetic_acid_dissociation",
+      "acid": "acetic_acid",
+      "conjugate_base": "acetate",
+      "type": "acid",
+      "strength": "weak",
+      "pka": 4.756,
+      "enthalpy_kj_mol": -0.4,
+      "reference_temperature_k": 298.15,
+      "valid_temperature_k": [
+        273.15,
+        373.15
+      ],
+      "source": "CRC Handbook/NIST (initial game data)",
+      "note": "Acetic acid CH3COOH <=> CH3COO- + H+ dissociation at 25 C; matches the P4 electrolyte foundation solver fixture."
+    }
+  ]
+}

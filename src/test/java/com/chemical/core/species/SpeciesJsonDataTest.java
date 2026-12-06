@@ -171,7 +171,7 @@ class SpeciesJsonDataTest
     void allSubstancesMapToDescriptors()
     {
         DataSpeciesCatalog catalog = catalog();
-        assertEquals(182, catalog.size());
+        assertEquals(206, catalog.size());
 
         SpeciesDescriptor water = catalog.require(new SpeciesId("water"));
         assertEquals("H2O", water.formula());
