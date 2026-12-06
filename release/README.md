@@ -23,7 +23,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 - **玻璃仪器**：99 件器材，烧杯/烧瓶/试管/冷凝管/分液漏斗/滴定管/研钵/天平，60 件可放置。
 - **真实物质**：208 种物质，有密度、摩尔质量、熔沸点、颜色、危险性。
 - **化学反应**：137 条反应/操作，包括酯化、皂化、硝化、氧化、发酵、聚合、沉淀、电解、燃烧。
-- **连续设备**：10 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔。
+- **连续设备**：15 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔，以及 P4 的压缩机、吸收塔、气体分离、焙烧炉、电解槽。
 - **自动控制**：泵、管道、红石、温度计开关、PID 过程控制器。
 - **生存内容**：盐/石灰/硫、生物质、塑料三条链；聚合物产品可做设备、建材、回收。
 - **教学**：实验手册（Ponder 式 3 章 10 页）、反应路线浏览器、流股表、拓扑叠加。
@@ -116,7 +116,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 
 ## 技术细节（开发者 / 数据包作者）
 
-- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics
+- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics; P4.2 adds process_compressor, process_absorber, process_gas_separation, process_roaster and process_electrolyzer with ProcessScreen controls
 - 208 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
 - 137 realistic reactions/operations (130 continuous ODE reactions + 7 unit operations, including **13 multi-channel reaction systems with 28 channels**) gated by assay (purity), temperature, pressure and vessel flags: esterification (reversible, acid hydrolysis is its reverse step), transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - **Chemistry is always continuous ODE now** (P2): the legacy one-shot settlement engine is gone; every stoichiometric reaction must declare `kinetics.solver = "ode"` and is integrated together with the others in the vessel. Unit operations keep a separate duration beat
@@ -251,6 +251,12 @@ both clients are online, the 2 h-specific GC window, and trend-sync timing. Post
 screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS and the reactor condition
 text is now the complete `T15-95C · c25%` / `T25-110C · c25%` (advanced content 2 rows by
 design; see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
+
+P4.5 state in 1.46.0: five new process devices were opened and adjusted in a real
+client; P4.4 ContentPack v3 and P4.3 B2/B3 data have automated and dedicated-server
+evidence. The P4 2-hour soak and the P4 two-client run are in progress and are not
+claimed as passed; 1.46.0 is a release candidate, not `RELEASE_VERIFIED`.
+See [docs/p4/release-1.46.0.md](docs/p4/release-1.46.0.md).
 
 > `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: its fixed baseline is the
 > pre-P3.6 123 reactions / 116 top-level ODE entries, while 1.46.0 ships 137 reactions / 130
