@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,5 +93,32 @@ class SandboxSeedTemplateFamiliesTest
         for (String templateId : SEED_TEMPLATES)
             assertTrue(found.contains(templateId), templateId + " did not enumerate; found " + found
                     + ", diagnostics " + result.diagnostics());
+    }
+
+    @Test
+    void fatSaponificationEnumeratesFromRealData() throws IOException
+    {
+        TemplateRegistry registry = registry();
+        assertTrue(registry.find("p4_fat_saponification").isPresent(),
+                "missing seed template p4_fat_saponification");
+
+        CapabilityCatalog capabilities = CapabilityJsonLoader.loadBuiltin();
+        Map<SpeciesId, Double> amounts = new LinkedHashMap<>();
+        amounts.put(id("vegetable_oil"), 1.0);
+        amounts.put(id("sodium_hydroxide"), 3.0);
+        SandboxReactionNetwork.Result result = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(InventorySnapshot.of(amounts), capabilities));
+
+        ReactionInstance saponification = result.instances().stream()
+                .filter(instance -> instance.templateId().equals("p4_fat_saponification"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("p4_fat_saponification did not enumerate; found "
+                        + result.instances().stream().map(ReactionInstance::templateId)
+                                .collect(Collectors.toSet())
+                        + ", diagnostics " + result.diagnostics()));
+        assertEquals(TemplateFamily.SAPONIFICATION, saponification.family(),
+                saponification.toString());
+        assertEquals(3.0, saponification.products().getOrDefault(id("sodium_oleate"), 0.0), 1.0e-12);
+        assertEquals(1.0, saponification.products().getOrDefault(id("glycerin"), 0.0), 1.0e-12);
     }
 }

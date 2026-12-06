@@ -222,6 +222,28 @@
         {"species": "silver_ion", "stoichiometry": 1},
         {"species": "chloride", "stoichiometry": 1}
       ]
+    },
+    {
+      "id": "p4_fat_saponification",
+      "family": "SAPONIFICATION",
+      "slots": [
+        {
+          "key": "fat",
+          "role": "REACTANT",
+          "capabilities": ["FAT"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "caustic",
+          "role": "REACTANT",
+          "capabilities": ["CAUSTIC"],
+          "stoichiometry": 3
+        }
+      ],
+      "products": [
+        {"species": "sodium_oleate", "stoichiometry": 3},
+        {"species": "glycerin", "stoichiometry": 1}
+      ]
     }
   ]
 }

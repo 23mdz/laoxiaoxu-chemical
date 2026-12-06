@@ -37,5 +37,7 @@ public enum TemplateFamily
     /** A gas dissolving into a liquid phase (absorption). */
     GAS_ABSORPTION,
     /** A solid dissociating back into solvated ions. */
-    DISSOLUTION
+    DISSOLUTION,
+    /** A fat hydrolysed by a caustic into soap and glycerin. */
+    SAPONIFICATION
 }

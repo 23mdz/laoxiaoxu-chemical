@@ -83,6 +83,9 @@ public final class VesselSandboxRunner
     private static final SpeciesId HYDROGEN = new SpeciesId("hydrogen");
     private static final SpeciesId HYDROCHLORIC_ACID = new SpeciesId("hydrochloric_acid");
     private static final SpeciesId CARBONIC_ACID = new SpeciesId("carbonic_acid");
+    private static final SpeciesId VEGETABLE_OIL = new SpeciesId("vegetable_oil");
+    private static final SpeciesId SODIUM_OLEATE = new SpeciesId("sodium_oleate");
+    private static final SpeciesId GLYCERIN = new SpeciesId("glycerin");
 
     /**
      * Rate parameters for every template in {@code sandbox.json}; the forward
@@ -131,7 +134,11 @@ public final class VesselSandboxRunner
             Map.entry("p4_agcl_dissolution",
                     new MassActionKinetics.Parameters(1.0e-3, 0.0, 1.0e-10,
                             Map.of(SILVER_CHLORIDE, 1),
-                            Map.of(SILVER_ION, 1, CHLORIDE, 1), 0.0)));
+                            Map.of(SILVER_ION, 1, CHLORIDE, 1), 0.0)),
+            Map.entry("p4_fat_saponification",
+                    new MassActionKinetics.Parameters(1.0e-2, 0.0, 1.0e6,
+                            Map.of(VEGETABLE_OIL, 1, SODIUM_HYDROXIDE, 3),
+                            Map.of(SODIUM_OLEATE, 1, GLYCERIN, 1), -40.0)));
 
     /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;

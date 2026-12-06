@@ -35,5 +35,9 @@ public enum SpeciesCapability
     /** A solid carbonate that releases CO2 when attacked by acid (gas evolution). */
     CARBONATE_SOLID,
     /** A combustible species that reacts with an oxidizer in a combustion template. */
-    FUEL
+    FUEL,
+    /** A triglyceride/fat feed for saponification. */
+    FAT,
+    /** A strong alkali (caustic) that hydrolyses a fat. */
+    CAUSTIC
 }

@@ -135,7 +135,7 @@
     },
     {
       "id": "sodium_hydroxide",
-      "capabilities": ["BASE"]
+      "capabilities": ["BASE", "CAUSTIC"]
     },
     {
       "id": "sodium_ion",
@@ -144,6 +144,10 @@
     {
       "id": "sulfate",
       "capabilities": ["ELECTROLYTE"]
+    },
+    {
+      "id": "vegetable_oil",
+      "capabilities": ["FAT"]
     },
     {
       "id": "water",
