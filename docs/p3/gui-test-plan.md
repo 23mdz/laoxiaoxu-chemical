@@ -1,4 +1,4 @@
-# P3.3 GUI 与专用服务器测试计划及记录
+﻿# P3.3 GUI 与专用服务器测试计划及记录
 
 > **P3.4-C 补充（2026-12-05）**：第一条乙酸乙酯产线（8 个方块、6 种连续设备）的真实 GUI 验收记录见 **§13**；
 > **P3.4-E 补充（2026-12-05）**：ProcessScreen metrics/diagnostics 同步、参数值标签与泵 1 RPM 滑条的修复复测见 **§14**；
@@ -1240,6 +1240,23 @@ Realms auth 和 FOV option 警告）。
   主要是 GUI 自动化（网格放置/结果槽取物）与测试配方前提。fuel 的残余点击问题仍需人工/另一路径
   复测。双端方块同步仍未验证（§21）。
 
+### 19.11 task-99 fuel GUI + Reactor advanced（2026-12-06）
+
+证据 `tools/gui_test/evidence/p37/fuel-retry/`（`summary.md`），jar 2,414,077 B / SHA-256
+`FB8E647F...`。
+
+- **fuel**：干净工作台两个独立 waste 栈 → 结果槽显示 **plastic fuel×2**；普通左键点击结果槽
+  （716,252，不是 shift）后 `02-fuel-result-cursor` 仍是结果槽，光标**没有拿到 fuel**；再点空背包
+  也未存入，`playerdata-fuel.dat` 无 fuel。
+- **`/give` 验证成功**：`/give @s chemical:plastic_fuel 2` 的聊天回显“已将2个[塑料裂解燃料]给予
+  laoxiaoxu”，`04-fuel-give-inventory` 显示 fuel2；最终 playerdata 有 `plastic_fuel`×2。
+  刚执行后的 `playerdata-give.dat` 因保存竞态是旧的；以截图+最终 playerdata 为准。物品/配方存在，
+  fuel 的失败是结果槽取物点击问题，不是 serializer/物品注册；salt_from_brine 在 task-94 已成功取物。
+- **Reactor Advanced**：`p39/ui-fix/reactor-advanced-real3.png` 显示
+  `催化剂 100% · T15-95C · cat>=2...` / `T25-110C · cat>=...`；`grou...` 已消失，但
+  **`cat>=25%` 仍被截断**，未达到要求的完整条件文本。两条内容行显示；第 2 行不被按钮覆盖，
+  第 3 行按设计不存在。状态：condition 文本仍 **FAIL/partial**，布局 PASS。
+
 ## 20 P3.9 最终 GUI / 多人 / soak / 性能验收（2026-12-05）
 
 P3.8 UI 提交 **22bf005**，后续 **00ba32c** 修复 controller 状态行/Reactor 短通道名；详细记录见
@@ -1270,8 +1287,9 @@ Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/o
   测量/SP/OUT/信号/故障可读）；`ui-fix/overlay-fixed-real.png` PASS（280 px 面板，`1.0818 mol/s`
   完整、无 `… m` 截断）；`ui-fix/reactor-basic-real2.png` PASS（`ort...`/`para` 短名可区分，
   3 行内容未被压）；`ui-fix/reactor-advanced-real2.png` **PASS（布局）**：高级也用 `ort...`/`para`，
-  内容仅 2 行（硝酸/硝基甲苯），第 3 行不存在、不再被“基础”按钮覆盖。残余：条件尾部仍
-  `grou...` 截断，高级内容列表有意只显示 2 行，不是完整 5 项。
+  内容仅 2 行（硝酸/硝基甲苯），第 3 行不存在、不再被“基础”按钮覆盖。最新
+  `reactor-advanced-real3.png` 条件为 `T15-95C · cat>=2...`：`grou...` 已消失，但 `cat>=25%`
+  仍截断；高级内容列表有意只显示 2 行，不是完整 5 项。
 - 保存重进：`50`/`51`/`52`，StreamTableScreen 重新打开且同一 8 设备网络/6 流股恢复；
   ui-fix 的 `40-title`/`41-reentered` 再次保存重进验证世界加载。
 
@@ -1294,13 +1312,21 @@ Post-fix 真实客户端截图（2026-12-06，jar 1.40.0）已补：controller/o
   10 min 补齐（2 h 本身 GC 窗口未采）。最终 verify **SELFTEST 2031/0、779 JUnit、CLIENT 22**；
   P3.9 整体仍为 partial（reactor 文本/2h GC/方块级同步/P3.7 GUI）。
 
-## 21 P3.9 双端方块同步（task-90，未验证）
+## 21 P3.9 双端方块同步（task-98，通过）
 
-- 两个真实离线客户端已有连接/断线/重连证据：`evidence/p39/dual/02-two-clients-real.png`、
-  `03-after-disconnect-p3client2.png`、`04-after-reconnect-p3client2.png`；RCON `list`
-  2/8 → 1/8 → 2/8。
-- **A 放置/破坏方块，B 2 s 内看到**的测试未执行：task-90 窗口内没有第二个在线客户端可操作，
-  无对应截图/时间戳；区块卸载/重载恢复也未测。
-- 证据说明 `evidence/p39/dual/block-sync/summary.md`；连接截图不能当作方块同步证据。
-  该项保持 **未验证**。
+2026-12-06 09:40，专用服务器 `127.0.0.1:25581`（RCON 25591，world `p39_blocksync`）+ 两个真实
+Forge 客户端 `laoxiaoxu`/`p3client2`，RCON `list` **2/8**。测试区：y=99 石平台、x=10 石墙；
+观察位 A `(2.5,100,11.5)`/B `(2.5,100,12.5)`（yaw -90, pitch -25），放置位 A
+`(7.5,100,10.5)`/B `(7.5,100,14.5)`（yaw -90, pitch 0）。
 
+- **服务端→双端**：RCON `setblock 9 101 12 gold_block`，两窗口均出现金块，首次截到变化
+  **+1058 ms**（<2 s）；`setblock ... air` 后两窗口均消失（+1058 ms）。
+- **A→B**：A 用真实鼠标滚轮选 hotbar 槽 0（服务端 `SelectedItemSlot`=0 校验）并右键放置
+  `(9,101,10)`，服务端 `execute if block` → Test passed；B 窗口 **+1434 ms** 内看到。
+- **B→A（反向）**：B 同样真实鼠标右键放置 `(9,101,14)`，服务端确认；A 窗口 **+1406 ms** 内看到。
+- **RCON 破坏**：两个方块被 air 移除，两窗口同时消失（+1075 ms）。
+- 证据 `evidence/p39/dual/block-sync/`：`01`/`02`/`03`/`04`/`05`/`06` PNG + `summary.md` +
+  `server-console.log`（时间戳/RCON/服务端校验）；驱动 `tools/gui_test/p39-block-sync-test.ps1`
+  + `block-sync-helper.ps1`。未聚焦客户端显示 ESC 菜单但世界仍渲染，方块在菜单下方可见；放置后
+  将放置者 tp 开 1 格避免遮挡。
+- 未验证：双在线时区块卸载/重载、客户端鼠标破坏方块（仅 RCON 破坏）、双端 GUI 内容对比。
