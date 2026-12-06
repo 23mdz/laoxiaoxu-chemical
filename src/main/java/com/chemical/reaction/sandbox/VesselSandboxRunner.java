@@ -176,7 +176,7 @@ public final class VesselSandboxRunner
                             Map.of(SULFUR, 1, OXYGEN, 1),
                             Map.of(SULFUR_DIOXIDE, 1), 0.0)),
             Map.entry("p4_so2_oxidation",
-                    new MassActionKinetics.Parameters(1.0e1, 0.0, 1.0e6,
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e6,
                             Map.of(SULFUR_DIOXIDE, 2, OXYGEN, 1),
                             Map.of(SULFUR_TRIOXIDE, 2), 0.0)),
             Map.entry("p4_so3_hydration",
