@@ -49,6 +49,16 @@ public class ReactionEngine
         boolean isStirring();
 
         /**
+         * True when the generic sandbox fallback may run automatically for this
+         * host. Off by default so legacy equipment keeps its old behaviour; a
+         * vessel opts in explicitly.
+         */
+        default boolean sandboxEnabled()
+        {
+            return false;
+        }
+
+        /**
          * Optional neighbouring vessel supplied by the host (tests, or hosts
          * that track their own plumbing). Default: none.
          */
@@ -211,8 +221,20 @@ public class ReactionEngine
         Reaction reaction = refreshMatch(container);
         if (reaction == null)
         {
-            // No authored reaction matches: give the generic sandbox kinetics one
-            // step. Fixed reaction and operation paths above always keep priority.
+            if (!host.sandboxEnabled())
+            {
+                reset();
+                lastReactionId = null;
+                phase = "";
+                odeActive = false;
+                lastOde = null;
+                odeLimitingInitial = 0;
+                opTicks = 0;
+                opReactionId = null;
+                return Optional.empty();
+            }
+            // Opt-in per vessel: the generic sandbox gets one step only when the
+            // host enabled it. Fixed reaction and operation paths keep priority.
             VesselSandboxRunner.Result sandbox = null;
             try
             {

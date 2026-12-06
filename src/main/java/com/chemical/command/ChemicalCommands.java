@@ -9,6 +9,7 @@ import com.chemical.reaction.route.RouteReport;
 import com.chemical.reaction.route.RouteResult;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
@@ -35,8 +36,8 @@ import java.util.Map;
  * dump substance/reaction (full data-driven definitions), debug reactor
  * (rich vessel state), network (pump/jacket diagnostics), pour (amount chooser),
  * panel (reactor status screen), sandbox/sandboxat (generic P4.1 kinetics on
- * the looked-at vessel or at a block position) and reload (hot-reload the data
- * tables).
+ * the looked-at vessel or at a block position), sandboxon (per-vessel opt-in
+ * for the automatic fallback) and reload (hot-reload the data tables).
  */
 public final class ChemicalCommands
 {
@@ -127,7 +128,13 @@ public final class ChemicalCommands
                                                         IntegerArgumentType.integer(1, VesselSandboxRunner.MAX_SECONDS))
                                                 .executes(ctx -> debugSandboxAt(ctx.getSource(),
                                                         BlockPosArgument.getBlockPos(ctx, "pos"),
-                                                        IntegerArgumentType.getInteger(ctx, "seconds")))))))
+                                                        IntegerArgumentType.getInteger(ctx, "seconds"))))))
+                        .then(Commands.literal("sandboxon")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                                .executes(ctx -> debugSandboxOn(ctx.getSource(),
+                                                        BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                        BoolArgumentType.getBool(ctx, "enabled")))))))
                 .then(Commands.literal("flowsheet")
                         .executes(ctx -> flowsheet(ctx.getSource(), FlowView.OVERVIEW))
                         .then(Commands.literal("info")
@@ -1280,6 +1287,24 @@ public final class ChemicalCommands
             return 0;
         }
         return runSandbox(source, vessel, seconds, "sandboxat " + pos.toShortString());
+    }
+
+    /**
+     * {@code /chemical debug sandboxon <pos> <enabled>}: opts the vessel into
+     * or out of the automatic generic sandbox fallback (off by default);
+     * {@code sandboxat} remains a one-shot command and never changes this flag.
+     */
+    private static int debugSandboxOn(CommandSourceStack source, BlockPos pos, boolean enabled)
+    {
+        if (!(source.getLevel().getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            source.sendFailure(Component.literal("no vessel block entity at " + pos.toShortString()));
+            return 0;
+        }
+        vessel.setSandboxEnabled(enabled);
+        source.sendSuccess(() -> Component.literal("sandbox automation "
+                + (enabled ? "enabled" : "disabled") + " at " + pos.toShortString()), false);
+        return 1;
     }
 
     /** Shared runner invocation and output for the two sandbox subcommands. */

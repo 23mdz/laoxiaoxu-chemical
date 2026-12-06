@@ -93,6 +93,12 @@ public final class VesselReactionHost implements ReactionEngine.Host
     }
 
     @Override
+    public boolean sandboxEnabled()
+    {
+        return vessel.isSandboxEnabled();
+    }
+
+    @Override
     public IChemicalContainer dosingSource()
     {
         return vessel.hasDosingFunnel() ? vessel.getDosingBuffer() : null;
