@@ -63,6 +63,12 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_PRESSURE_RATIO = 15;
     /** Compressor isentropic efficiency (0..1). */
     public static final int PARAMETER_ISENTROPIC_EFFICIENCY = 16;
+    /** Absorber Henry constant, mol/(m3*Pa). */
+    public static final int PARAMETER_HENRY = 17;
+    /** Absorber overall mass-transfer coefficient KLa, 1/s. */
+    public static final int PARAMETER_KLA = 18;
+    /** Absorber design liquid-to-gas ratio. */
+    public static final int PARAMETER_LIQUID_GAS_RATIO = 19;
 
     public final BlockPos blockPos;
 
@@ -103,6 +109,9 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_CONDENSER -> be.condenserTemperatureC();
             case PARAMETER_PRESSURE_RATIO -> be.pressureRatio();
             case PARAMETER_ISENTROPIC_EFFICIENCY -> be.isentropicEfficiency();
+            case PARAMETER_HENRY -> be.henryConstant();
+            case PARAMETER_KLA -> be.klaPerSecond();
+            case PARAMETER_LIQUID_GAS_RATIO -> be.liquidGasRatio();
             default -> 0.0;
         };
     }
@@ -131,6 +140,9 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_PRESSURE_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
             case PARAMETER_ISENTROPIC_EFFICIENCY ->
                     String.format(java.util.Locale.ROOT, "%.0f %%", value * 100.0);
+            case PARAMETER_HENRY -> String.format(java.util.Locale.ROOT, "%.2e", value);
+            case PARAMETER_KLA -> String.format(java.util.Locale.ROOT, "%.3f 1/s", value);
+            case PARAMETER_LIQUID_GAS_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -164,7 +176,11 @@ public class ProcessMenu extends AbstractContainerMenu
             "distillate_composition", "bottoms_composition", "stage_profile", "warnings",
             "feed_total_g", "distillate_total_g", "bottoms_total_g",
             // P4.2 compressor rows
-            "ratio", "efficiency_pct", "inlet_k", "outlet_k", "outlet_kpa", "power_w");
+            "ratio", "efficiency_pct", "inlet_k", "outlet_k", "outlet_kpa", "power_w",
+            // P4.2 absorber rows
+            "absorbed_mol_s", "gas_mol_s", "offgas_mol_s",
+            "offgas_solute_frac", "pressure_drop_pa", "offgas_kpa", "saturation",
+            "equilibrium_mol_m3");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -271,6 +287,14 @@ public class ProcessMenu extends AbstractContainerMenu
                     Math.max(1.0, Math.min(10.0, be.pressureRatio() + stepSign * 0.25)));
             case 16 -> be.setSetting(ContinuousProcessBlockEntity.ISENTROPIC_EFFICIENCY,
                     Math.max(0.1, Math.min(1.0, be.isentropicEfficiency() + stepSign * 0.05)));
+            case 17 -> be.setSetting(ContinuousProcessBlockEntity.HENRY_CONSTANT,
+                    Math.max(1.0e-8, Math.min(1.0,
+                            be.henryConstant() * (decrease ? 0.5 : 2.0))));
+            case 18 -> be.setSetting(ContinuousProcessBlockEntity.KLA_PER_S,
+                    Math.max(1.0e-5, Math.min(100.0,
+                            be.klaPerSecond() * (decrease ? 0.5 : 2.0))));
+            case 19 -> be.setSetting(ContinuousProcessBlockEntity.LIQUID_GAS_RATIO,
+                    Math.max(0.05, Math.min(20.0, be.liquidGasRatio() + stepSign * 0.1)));
             default -> { return false; }
         }
         return true;

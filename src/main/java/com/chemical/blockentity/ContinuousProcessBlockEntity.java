@@ -66,7 +66,9 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
          * block id is {@code process_compressor} because the standalone
          * {@code compressor} machine already owns that id.
          */
-        COMPRESSOR("process_compressor", 1_000);
+        COMPRESSOR("process_compressor", 1_000),
+        /** P4.2 gas absorber (appended after the compressor; older ordinals unchanged). */
+        ABSORBER("process_absorber", 2_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -158,6 +160,14 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String GAMMA = "gamma";
     /** Available shaft power for the compressor, W (0 = no explicit limit). */
     public static final String POWER_W = "power_w";
+    /** Absorber Henry constant C* = H * p, mol/(m3*Pa). */
+    public static final String HENRY_CONSTANT = "henry_constant";
+    /** Absorber overall mass-transfer coefficient KLa, 1/s. */
+    public static final String KLA_PER_S = "kla_per_s";
+    /** Absorber gas-liquid contact volume, m3. */
+    public static final String CONTACT_VOLUME_M3 = "contact_volume_m3";
+    /** Absorber design liquid-to-gas molar ratio. */
+    public static final String LIQUID_GAS_RATIO = "liquid_gas_ratio";
 
     /**
      * Semantic ports of the distillation column. The flowsheet maps the physical
@@ -254,6 +264,10 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(CP_J_PER_MOL_K, kind == Kind.COMPRESSOR ? 29.1 : 0.0);
         settings.put(GAMMA, kind == Kind.COMPRESSOR ? 1.4 : 0.0);
         settings.put(POWER_W, 0.0);
+        settings.put(HENRY_CONSTANT, kind == Kind.ABSORBER ? 1.0e-4 : 0.0);
+        settings.put(KLA_PER_S, kind == Kind.ABSORBER ? 1.0e-2 : 0.0);
+        settings.put(CONTACT_VOLUME_M3, kind == Kind.ABSORBER ? 1.0 : 0.0);
+        settings.put(LIQUID_GAS_RATIO, kind == Kind.ABSORBER ? 1.0 : 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -398,6 +412,30 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double compressorPowerW()
     {
         return Math.max(0.0, setting(POWER_W));
+    }
+
+    /** Absorber Henry constant, mol/(m3*Pa), clamped to 1e-8..1 (default 1e-4). */
+    public double henryConstant()
+    {
+        return Math.max(1.0e-8, Math.min(1.0, setting(HENRY_CONSTANT)));
+    }
+
+    /** Absorber KLa, 1/s, clamped to 1e-6..100 (default 0.01). */
+    public double klaPerSecond()
+    {
+        return Math.max(1.0e-6, Math.min(100.0, setting(KLA_PER_S)));
+    }
+
+    /** Absorber contact volume, m3, clamped to 1e-6..1000 (default 1.0). */
+    public double contactVolumeM3()
+    {
+        return Math.max(1.0e-6, Math.min(1000.0, setting(CONTACT_VOLUME_M3)));
+    }
+
+    /** Absorber design liquid/gas ratio, clamped to 0.01..100 (default 1.0). */
+    public double liquidGasRatio()
+    {
+        return Math.max(0.01, Math.min(100.0, setting(LIQUID_GAS_RATIO)));
     }
 
     // ------------------------------------------------ distillation column ----

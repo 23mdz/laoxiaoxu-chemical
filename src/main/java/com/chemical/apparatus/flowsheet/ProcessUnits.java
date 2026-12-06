@@ -13,6 +13,7 @@ import com.chemical.core.stream.impl.ArrayInventory;
 import com.chemical.core.stream.impl.ArrayMaterialStream;
 import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
+import com.chemical.core.unitop.impl.AbsorberDevice;
 import com.chemical.core.unitop.impl.CompressorDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
@@ -86,6 +87,7 @@ final class ProcessUnits
             case HEAT_EXCHANGER -> new Exchanger(be);
             case HEATER -> new Heater(be);
             case COMPRESSOR -> new Compressor(be);
+            case ABSORBER -> new Absorber(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
             case EXTRACTOR -> new Extractor(be);
@@ -1094,6 +1096,144 @@ final class ProcessUnits
         {
             return "compressor r=" + format(owner.pressureRatio(), 2)
                     + " eta=" + format(owner.isentropicEfficiency(), 2);
+        }
+    }
+
+    // -------------------------------------------------------------- absorber ----
+
+    /**
+     * Packed gas absorber: GAS input streams are the gas feed, LIQUID/AQUEOUS
+     * input streams are the solvent feed. The {@code up} face is the offgas
+     * outlet (vented when not connected, like the flash drum); every other
+     * output face carries the rich liquid. The core {@link AbsorberDevice}
+     * transfers one solute species; the block's {@code solute} setting selects
+     * it, otherwise the dominant gas component is used and published so the
+     * choice is never hidden.
+     */
+    static final class Absorber implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream gasIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream solventIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream offgas = new ArrayMaterialStream();
+        private final ArrayMaterialStream richLiquid = new ArrayMaterialStream();
+
+        Absorber(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, byPhase(context.inputStreams(), true), gasIn);
+            gasIn.setPhase(Phase.GAS);
+            merge(flow, byPhase(context.inputStreams(), false), solventIn);
+            solventIn.setPhase(Phase.LIQUID);
+            offgas.clear();
+            richLiquid.clear();
+
+            SpeciesId solute = chooseSolute(gasIn);
+            if (solute == null || !(gasIn.totalMolarFlow() > 0.0)
+                    || !(solventIn.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("gas_mol_s", format(gasIn.totalMolarFlow(), 5),
+                        "solvent_mol_s", format(solventIn.totalMolarFlow(), 5)), List.of());
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(AbsorberDevice.PARAMETER_HENRY_CONSTANT, owner.henryConstant());
+            parameters.put(AbsorberDevice.PARAMETER_KLA_PER_S, owner.klaPerSecond());
+            parameters.put(AbsorberDevice.PARAMETER_CONTACT_VOLUME, owner.contactVolumeM3());
+            parameters.put(AbsorberDevice.PARAMETER_LIQUID_GAS_RATIO, owner.liquidGasRatio());
+            parameters.put(AbsorberDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            AbsorberDevice device = new AbsorberDevice(flow.id(), solute);
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(AbsorberDevice.PORT_GAS_IN, gasIn,
+                                AbsorberDevice.PORT_SOLVENT_IN, solventIn),
+                        Map.of(AbsorberDevice.PORT_OFFGAS, offgas,
+                                AbsorberDevice.PORT_RICH_LIQUID, richLiquid),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "solute", solute.value()), errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (context.outputStreams().containsKey("up")) routed.put("up", offgas);
+            for (String port : context.outputStreams().keySet())
+                if (!"up".equals(port)) routed.put(port, richLiquid);
+            route(context, routed);
+
+            AbsorberDevice.Result result = device.lastResult();
+            double saturation = solventIn.totalMolarFlow() > 0.0
+                    ? Math.max(0.0, Math.min(1.0,
+                            result.absorbedMolPerSecond() / solventIn.totalMolarFlow()))
+                    : 0.0;
+            owner.publish("absorbing", panel(
+                    "solute", solute.value(),
+                    "absorbed_mol_s", format(result.absorbedMolPerSecond(), 6),
+                    "gas_mol_s", format(gasIn.totalMolarFlow(), 5),
+                    "solvent_mol_s", format(solventIn.totalMolarFlow(), 5),
+                    "offgas_mol_s", format(offgas.totalMolarFlow(), 5),
+                    "offgas_solute_frac", format(moleFraction(offgas, solute.value()), 4),
+                    "pressure_drop_pa", format(result.pressureDropPa(), 1),
+                    "offgas_kpa", format(result.offgasPressurePa() / 1000.0, 1),
+                    "saturation", format(saturation, 4),
+                    "equilibrium_mol_m3", format(result.equilibriumConcentrationMolPerM3(), 4)),
+                    List.of());
+        }
+
+        private SpeciesId chooseSolute(MaterialStream gas)
+        {
+            String configured = owner.solute();
+            if (!configured.isEmpty())
+            {
+                SpeciesId requested = new SpeciesId(configured);
+                if (gas.molarFlow(requested) > 0.0) return requested;
+            }
+            SpeciesId dominant = null;
+            double bestFlow = -1.0;
+            for (SpeciesId species : gas.components())
+            {
+                double flow = gas.molarFlow(species);
+                if (flow > bestFlow)
+                {
+                    bestFlow = flow;
+                    dominant = species;
+                }
+            }
+            return dominant;
+        }
+
+        /** Keeps the inputs whose stream phase is (or is not) gas. */
+        private static Map<String, MaterialStream> byPhase(Map<String, MaterialStream> inputs,
+                                                           boolean gas)
+        {
+            Map<String, MaterialStream> filtered = new LinkedHashMap<>();
+            for (Map.Entry<String, MaterialStream> entry : inputs.entrySet())
+            {
+                MaterialStream stream = entry.getValue();
+                if (stream == null) continue;
+                if ((stream.phase() == Phase.GAS) == gas) filtered.put(entry.getKey(), stream);
+            }
+            return filtered;
+        }
+
+        @Override
+        public String describe()
+        {
+            return "absorber H=" + format(owner.henryConstant(), 2)
+                    + " kla=" + format(owner.klaPerSecond(), 3)
+                    + " L/G=" + format(owner.liquidGasRatio(), 2);
         }
     }
 
