@@ -1,8 +1,9 @@
 # Chemical 1.46.0 release candidate
 
 Status: **VERIFICATION_INCOMPLETE**. The build and the non-soak checks pass, but
-the 2-hour soak was aborted at 4040 s and the two-client test was not done; this
-artifact is not a fully verified release.
+the 2-hour soak was aborted at 4040 s; the two-client test passed (2/8,
+identical simultaneous `flowsheet report`, kick/reconnect). The artifact is not
+a fully verified release.
 
 ## Scope
 
@@ -52,7 +53,7 @@ P4.0–P4.4 are implemented in this worktree:
 | Real client GUI for five new devices | PASS |
 | Dedicated-server sandbox steps | PASS for recorded steps; not a full 10-step chain |
 | 2-hour six-device soak | **ABORTED / INCOMPLETE** — 4040 s watch, not 7200 s (last sample 4020.8 s); not a pass |
-| Two-client multiplayer | **NOT DONE** |
+| Two-client multiplayer | **PASS** — `laoxiaoxu` + `p3client3`, `list` 2/8, simultaneous identical `flowsheet report`, kick → 1/8, reconnect → 2/8 |
 | ContentPack v3 runtime consumers | templates/electrolytes/chains only; ionic_reactions/equilibria are validated but not consumed |
 | Full 3 organic + 3 inorganic + 1 cross chain | **PARTIAL** |
 
@@ -65,7 +66,8 @@ P4.0–P4.4 are implemented in this worktree:
 - The 2-hour soak was aborted before 7200 s (the run ended externally at
   4040 s with no graceful `stop`); `docs/p4/p4.5-soak-evidence.md` records it as
   ABORTED / INCOMPLETE. P4.5 acceptance remains open.
-- Two-client multiplayer was not run (`ch-test` single-instance limitation).
+- Two-client multiplayer passed on the real clients; the only remaining
+  acceptance gap is the full 7200 s soak.
 - The dev client boot needed the Forge Gradle certificate check disabled
   (`-Dnet.minecraftforge.gradle.check.certs=false`); that is a local tooling
   workaround, not a code change.
