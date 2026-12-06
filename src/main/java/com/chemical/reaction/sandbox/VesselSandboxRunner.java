@@ -40,11 +40,12 @@ import java.util.Set;
  * be written back (full container, unknown substance, missing data) is
  * reported as a diagnostic instead of being silently dropped.</p>
  *
- * <p>This is an explicit debug/verification path: it does not replace the
- * normal {@code ReactionEngine} tick and only knows the two authored seed
- * templates. The matcher still requires a full stoichiometric unit (1 mol) of
- * every slot species; a vessel below that threshold reports "no sandbox
- * reaction matched" rather than being scaled into a fake batch.</p>
+ * <p>The same logic serves the debug commands ({@link #run}) and the per-tick
+ * {@code ReactionEngine} fallback ({@link #stepOnce}): the engine only calls it
+ * when no authored reaction matches, so fixed reaction/operation paths keep
+ * priority. The parsed capability/template data and the runtime are cached
+ * statically after the first call; the mass-action parameters are static
+ * constants.</p>
  */
 public final class VesselSandboxRunner
 {
@@ -72,6 +73,7 @@ public final class VesselSandboxRunner
             new MassActionKinetics.Parameters(1.0e3, 0.0, 1.0e10,
                     Map.of(SILVER_ION, 1, CHLORIDE, 1), Map.of(SILVER_CHLORIDE, 1), -65.50));
 
+    /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;
 
     private VesselSandboxRunner()
@@ -92,6 +94,16 @@ public final class VesselSandboxRunner
         return result;
     }
 
+    /**
+     * Runs exactly one sandbox integration step ({@code dt = STEP_SECONDS}).
+     * This is the per-tick fallback used by {@code ReactionEngine} when no
+     * authored reaction matches; the parsed runtime is reused.
+     */
+    public static Result stepOnce(IChemicalContainer container)
+    {
+        return runSteps(container, 1);
+    }
+
     /** Container-only overload; useful for headless verification. */
     public static Result run(IChemicalContainer container, int seconds)
     {
@@ -99,6 +111,14 @@ public final class VesselSandboxRunner
             throw new IllegalArgumentException("container is required");
         if (seconds <= 0 || seconds > MAX_SECONDS)
             throw new IllegalArgumentException("seconds must be within 1.." + MAX_SECONDS + ", got " + seconds);
+        return runSteps(container, seconds * (int) Math.round(1.0 / STEP_SECONDS));
+    }
+
+    /** Shared conversion/enumeration/write-back path for both entry points. */
+    private static Result runSteps(IChemicalContainer container, int steps)
+    {
+        if (container == null)
+            throw new IllegalArgumentException("container is required");
 
         List<String> diagnostics = new ArrayList<>();
         Map<String, Double> molarMassById = new LinkedHashMap<>();
@@ -141,7 +161,6 @@ public final class VesselSandboxRunner
             return new Result(0, 0.0, Map.of(), Map.of(), diagnostics);
         }
 
-        int steps = seconds * (int) Math.round(1.0 / STEP_SECONDS);
         Map<SpeciesId, Double> moles = new LinkedHashMap<>(initialMoles);
         Set<String> uniqueDiagnostics = new LinkedHashSet<>();
         double extentTotal = 0.0;

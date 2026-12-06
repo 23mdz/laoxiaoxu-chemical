@@ -4,6 +4,7 @@ import com.chemical.api.Substance;
 import com.chemical.api.SubstanceState;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -102,6 +103,8 @@ public class ReactionEngine
     private boolean overflowLogged;
     /** Last matched reaction id (ODE limiting-reactant reference reset / diagnostics). */
     private String lastReactionId;
+    /** Set once so a persistent sandbox-fallback failure is logged, not spammed every tick. */
+    private boolean sandboxFailureLogged;
     /** Initial limiting-reactant moles for the ODE conversion diagnostic. */
     private double odeLimitingInitial;
     /** Compiled ODE kernel of this reactor (rebuilt only when its content set changes). */
@@ -208,6 +211,23 @@ public class ReactionEngine
         Reaction reaction = refreshMatch(container);
         if (reaction == null)
         {
+            // No authored reaction matches: give the generic sandbox kinetics one
+            // step. Fixed reaction and operation paths above always keep priority.
+            VesselSandboxRunner.Result sandbox = null;
+            try
+            {
+                sandbox = VesselSandboxRunner.stepOnce(container);
+                sandboxFailureLogged = false;
+            }
+            catch (RuntimeException e)
+            {
+                if (!sandboxFailureLogged)
+                {
+                    sandboxFailureLogged = true;
+                    com.chemical.ChemicalMod.LOGGER.warn("sandbox fallback failed at {}",
+                            host.getBlockPos(), e);
+                }
+            }
             reset();
             lastReactionId = null;
             phase = "";
@@ -216,6 +236,13 @@ public class ReactionEngine
             odeLimitingInitial = 0;
             opTicks = 0;
             opReactionId = null;
+            if (sandbox != null && (sandbox.extentTotal() > 0.0
+                    || !sandbox.producedGrams().isEmpty()
+                    || !sandbox.consumedGrams().isEmpty()))
+            {
+                lastReactionId = "sandbox";
+                activeReaction = "sandbox";
+            }
             return Optional.empty();
         }
 
