@@ -34,8 +34,9 @@ import java.util.Map;
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
  * dump substance/reaction (full data-driven definitions), debug reactor
  * (rich vessel state), network (pump/jacket diagnostics), pour (amount chooser),
- * panel (reactor status screen), sandbox (generic P4.1 kinetics on the
- * looked-at vessel) and reload (hot-reload the data tables).
+ * panel (reactor status screen), sandbox/sandboxat (generic P4.1 kinetics on
+ * the looked-at vessel or at a block position) and reload (hot-reload the data
+ * tables).
  */
 public final class ChemicalCommands
 {
@@ -119,7 +120,14 @@ public final class ChemicalCommands
                                 .then(Commands.argument("seconds",
                                                 IntegerArgumentType.integer(1, VesselSandboxRunner.MAX_SECONDS))
                                         .executes(ctx -> debugSandbox(ctx.getSource(),
-                                                IntegerArgumentType.getInteger(ctx, "seconds"))))))
+                                                IntegerArgumentType.getInteger(ctx, "seconds")))))
+                        .then(Commands.literal("sandboxat")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("seconds",
+                                                        IntegerArgumentType.integer(1, VesselSandboxRunner.MAX_SECONDS))
+                                                .executes(ctx -> debugSandboxAt(ctx.getSource(),
+                                                        BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                        IntegerArgumentType.getInteger(ctx, "seconds")))))))
                 .then(Commands.literal("flowsheet")
                         .executes(ctx -> flowsheet(ctx.getSource(), FlowView.OVERVIEW))
                         .then(Commands.literal("info")
@@ -1255,6 +1263,29 @@ public final class ChemicalCommands
             source.sendFailure(Component.literal("look at a vessel"));
             return 0;
         }
+        return runSandbox(source, vessel, seconds, "sandbox");
+    }
+
+    /**
+     * {@code /chemical debug sandboxat <pos> <seconds>}: the player-less
+     * variant used by a dedicated server / RCON: resolves the vessel by block
+     * position instead of the crosshair and otherwise behaves exactly like
+     * {@code debug sandbox}.
+     */
+    private static int debugSandboxAt(CommandSourceStack source, BlockPos pos, int seconds)
+    {
+        if (!(source.getLevel().getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            source.sendFailure(Component.literal("no vessel block entity at " + pos.toShortString()));
+            return 0;
+        }
+        return runSandbox(source, vessel, seconds, "sandboxat " + pos.toShortString());
+    }
+
+    /** Shared runner invocation and output for the two sandbox subcommands. */
+    private static int runSandbox(CommandSourceStack source, VesselBlockEntity vessel, int seconds,
+                                  String label)
+    {
         VesselSandboxRunner.Result result;
         try
         {
@@ -1266,8 +1297,8 @@ public final class ChemicalCommands
             return 0;
         }
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "sandbox %ds: %d steps, extent %.4f mol, %d product(s), %d consumed, %d diagnostic(s)",
-                seconds, result.steps(), result.extentTotal(), result.producedGrams().size(),
+                "%s %ds: %d steps, extent %.4f mol, %d product(s), %d consumed, %d diagnostic(s)",
+                label, seconds, result.steps(), result.extentTotal(), result.producedGrams().size(),
                 result.consumedGrams().size(), result.diagnostics().size())), false);
         for (Map.Entry<String, Double> entry : result.producedGrams().entrySet())
             source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "  + %s %.3f g",
