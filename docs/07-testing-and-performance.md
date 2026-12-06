@@ -2,18 +2,18 @@
 
 [文档库首页](README.md) · 上一章：[06 玩法与仪器](06-gameplay-and-instruments.md) · 下一章：[08 扩展指南](08-extending.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 7.1 测试分层
 
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
-| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API + content reload/trend bounds/reactor line/blockentity | **779/779（94 套件）** |
-| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物 | 182 substances / 136 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings |
-| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.40.0：1649 entries / 99 apparatus / 60 placeable） |
-| 无头服务端自测 | `tools/verify.ps1 -ClientSeconds 85` | **SELFTEST: OK (2031 checks + 29 walkthroughs)** | 全过 |
-| 客户端冒烟 | `tools/verify.ps1 -SkipClient` 或 `-ClientSeconds 85` | 主菜单 + 22 项渲染 | 全过（1.40.0 发布跑） |
-| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备/P3.6 通道与路线 | 人工 + 脚本辅助 |
+| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API + content reload/trend bounds/reactor line/blockentity；P4 ionic/sandbox/ContentPack v3/process devices | **895/895（119 套件）** |
+| 数据审计 | `python tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物、P4 离子 | 208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings；离子 24/24 |
+| 构建 + JAR 审计 | `./gradlew build` + `python tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.40.0 实测：1649 entries / 99 apparatus / 60 placeable；1.46.0 待最终 verify） |
+| 无头服务端自测 | `tools/verify.ps1 -ClientSeconds 85` | **SELFTEST: OK (2091 checks + 29 walkthroughs)** | 全过 |
+| 客户端冒烟 | `tools/verify.ps1 -SkipClient` 或 `-ClientSeconds 85` | 主菜单 + 22 项渲染 | 全过（1.40.0 发布跑；1.46.0 五设备 GUI 见 §7.20） |
+| 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备/P3.6 通道与路线/P4.1 沙盒/P4.2 五设备 | 人工 + 脚本辅助 |
 
 ## 7.2 关键命令
 
@@ -28,7 +28,7 @@ python tools/migrate_legacy_ode.py --check
 python tools/tune_catalyst_deactivation.py --check
 ```
 
-## 7.3 JUnit 明细（600 项）
+## 7.3 JUnit 明细（P3.6 基线 600 项；1.46.0 合计 895/119）
 
 | 测试类 | 数量 | 断言 |
 | --- | ---: | --- |
@@ -123,14 +123,14 @@ python tools/tune_catalyst_deactivation.py --check
 34. **P3.6 路线**：手册标题栏 `Routes` 打开 `RouteScreen`，目标切换/基础高级切换正常；
     `/chemical routes ethyl_acetate 4` 返回多步路线（专用服务器实测 12 条），无路线/未知目标有提示；
     条件无上限显示 `—`，不出现 `Double.MAX_VALUE`；可选 JEI 有 “Reaction Routes” 类别且 JEI 缺失不崩。
-35. **P3.6 数据/结构**：`python tools/audit_data.py` 报 182/136/13/28、0/0；物质结构-分子式一致、
+35. **P3.6 数据/结构**：`python tools/audit_data.py` 报 208/137/13/28、0/0；物质结构-分子式一致、
     葡萄糖/果糖规范键不同；未登记模板产物无物性；`P36ChannelSelfTest` 70 项覆盖选择性/中毒/中间体/
     持久化（专用服务器 leg 用 `/chemical vessel channels` 读通道）。
 
 ## 7.6 回归策略
 
 - 每次改动跑完整 `verify.ps1`；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
-- 数据/内核变更要同时跑：JUnit（600）、`audit_data.py`、1348 项自测；曾依赖 legacy 行为的测试已在
+- 数据/内核变更要同时跑：JUnit（895/119 套件）、`audit_data.py`、2091 项自测；曾依赖 legacy 行为的测试已在
   P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。`migrate_legacy_ode.py --check` 是 P2 历史门禁，
   尚未跟进通道数据（见 §7.18 注），不要把它的 FAIL 当成 1.37.0 数据错误。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染、flowsheet 求解/固定步。
@@ -577,3 +577,31 @@ content reload 与回归 31（5 套件）。
 GC 窗口、趋势同步耗时、1.38/1.39 独立发行。双客户端已做真实窗口 2/8→1/8→2/8
 （`p39/dual/02`–`04`）与 block-sync `01`–`06`；2 h/10 min 细节见
 [p3.9-final §3](p3/p3.9-final.md)。
+
+## 7.20 1.46.0 验证数字（P4.0–P4.4，发布候选）
+
+- 数据审计：**208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 /
+  0 problems / 0 warnings**；离子审计 **24 substances / 24 descriptors / 0 problems**。
+- `SELFTEST`：**2091 checks + 29 walkthroughs, 0 FAIL**。
+- `./gradlew test`：**895/895，119 个套件，0 failed**（相对 1.40.0 的 779/94 套件新增 116 项/25 套件）。
+- 真实客户端：P4.2 五个流程设备逐台打开并调整参数（压缩机/吸收塔/气体分离/焙烧炉/电解槽）。
+- 专用服务器：P4.3 记录 H⁺+OH⁻、皂化、盐水电解、B2b 石灰碳化、B3b SO₂ 氧化的单步证据
+  （不是完整 10 步链）。
+
+P4 新增覆盖：
+
+- **P4.0** `chemistry.ionic` + `core.electrolyte`：离子描述符、Davies 活度、电解质溶液、酸碱 pH、
+  `IonicRegistry`、ionic JSON schema 与 ionic audit。
+- **P4.1** `core.reaction.sandbox`：12 类无机模型、20 条沙盒模板、模板匹配与部分投料、
+  `SandboxReactionNetwork`/`MassActionKinetics`/`SandboxRuntime`，以及 `ReactionEngine` 内 per-vessel
+  opt-in 与无模板回退。
+- **P4.2** 五设备：压缩机/吸收塔/气体分离/焙烧炉/电解槽的 core 模型、`ProcessUnits` 适配、方块、
+  `ProcessScreen` 与 ServerLevel 自测。
+- **P4.3** 数据链：皂化、氯碱、石灰、硫酸沙盒数据与专用服务器单步读数。
+- **P4.4** ContentPack v3：`ContentPackV3Test` 22 项、`ContentPackRuntimeTest` 7 项、
+  `IonicRegistryPublishTest` 5 项，覆盖 v1/v2/v3 兼容、五类新 kind 校验、原子拒绝与 overlay 发布。
+
+**验收状态（如实）**：JUnit、SELFTEST、数据/离子审计与五设备真实 GUI 通过；P4 的 2 h soak 与双客户端
+联机仍在进行，**未标 `RELEASE_VERIFIED`**；B2/B3 服务器证据是单步 `sandboxat`，不是完整产线；
+ContentPack v3 的 `ionic_reactions`/`equilibria` 只校验、未被运行时消费。详见
+[release-1.46.0](p4/release-1.46.0.md)。

@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[00 新手入门](00-新手入门.md) · 下一章：[02 架构](02-architecture.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 1.1 项目定位
 
@@ -30,10 +30,10 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 
 ## 1.3 当前能力
 
-- 178→**182 种物质**（含乌洛托品、氨水、多聚甲醛、低聚物等），熔沸点/密度/摩尔质量/热容/颜色/状态；
+- 178→**208 种物质**（含乌洛托品、氨水、多聚甲醛、低聚物与 P4 离子/电解质等），熔沸点/密度/摩尔质量/热容/颜色/状态；
   其中 **25 种带分子结构图、28 种带官能团标签**（P3.6）。
-- **136 条反应**：中和、沉淀、氧化还原、燃烧、酯化（可逆）、分解、电解精炼、蒸馏/过滤/萃取/结晶等。
-  - **129 条 `op:"none"` 化学反应用 ODE**（全部 `solver:"ode"`，连续积分；其中 **13 条是多通道反应，
+- **137 条反应**：中和、沉淀、氧化还原、燃烧、酯化（可逆）、分解、电解精炼、蒸馏/过滤/萃取/结晶等。
+  - **130 条 `op:"none"` 化学反应用 ODE**（全部 `solver:"ode"`，连续积分；其中 **13 条是多通道反应，
     共 28 个通道**，同底物按条件走不同通道）；**7 条单元操作**按 `duration_ticks` 节拍执行
     （见 [05 §5.8](05-content-schema.md)）。
 - **99 件器材**（60 件可放置）：烧杯/烧瓶/冷凝管/分馏柱/滴加漏斗/分液漏斗/布氏漏斗/抽滤瓶/加热套/搅拌器/泵/管道/夹套等。
@@ -70,6 +70,15 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   v1→v2（失败保留原 tag、update tag 不迁移；合成旧 tag + 真实磁盘 round-trip **41 PASS**）；内容包 schema v2 可声明
   物质/官能团/模板/反应/路线并原子加载；`com.chemical.api` 1.0.0 + ServiceLoader `DeviceModelProvider`/
   `PropertyProvider` 扩展（见 [P3.9 报告](p3/p3.9-report.md) / [p3.9-save-api](p3/p3.9-save-api.md)）。
+- **P4 无机化学与通用沙盒（1.46.0，发布候选）**：P4.0 新增 24 个离子描述符、Davies 活度、电解质溶液与酸碱 pH、
+  `IonicRegistry`、ionic audit/JSON schema；P4.1 提供 12 类无机模型、**20 条沙盒模板**与
+  `SandboxReactionNetwork`/`MassActionKinetics`/`SandboxRuntime`（在 `ReactionEngine` 内按容器 opt-in，可回退）；
+  P4.2 新增 **5 个流程设备**（压缩机、吸收塔、气体分离、焙烧炉、电解槽）及 core 模型、`ProcessUnits` 适配、
+  方块、GUI 与 ServerLevel 自测；P4.3 提供皂化、氯碱、石灰、硫酸沙盒数据链与专用服务器单步证据；P4.4
+  ContentPack schema v3 新增 `ionic_reactions`/`electrolytes`/`equilibria`/`sandbox_templates`/`chains`，运行时
+  overlay 覆盖 templates/electrolytes/chains（`ionic_reactions`/`equilibria` 目前只校验、未消费）。**1.46.0 是
+  release candidate**：2 h soak 与双客户端验收未完成，不得标 `RELEASE_VERIFIED`
+  （见 [release-1.46.0](p4/release-1.46.0.md)）。
 - **试剂获取**：`/chemical give substance <id> [克数] [纯度]` 填充手持容器或直接发放试剂瓶；所有方块被破坏时都会掉落自身（容器保留内容物）。
 - **纯度/溶解态随数据持久化**：倒液、读档、重新放置、滴加漏斗都保留 assay，不再被重置为 100 %。
 - **反应物理**：ODE 连续速率/温度/平衡（可逆反应按 Van't Hoff 变化）、催化剂失活（298.15 K 锚定的
@@ -107,7 +116,8 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 
 ## 1.5 版本与兼容
 
-- 当前发布：`chemical-1.40.0`；历史版本见 [09](09-changelog-and-roadmap.md)。1.38.0/1.39.0 **未单独发行**，
+- 当前发布：`chemical-1.46.0`（**release candidate**：2 h soak 与双客户端验收进行中，未标 `RELEASE_VERIFIED`）；
+  历史版本见 [09](09-changelog-and-roadmap.md)。1.38.0/1.39.0 **未单独发行**，
   P3.7/P3.8/P3.9 合并为 1.40.0 一次交付。
 - 旧存档：新字段有默认；删除内容时容器保留 id+质量，面板显示 missing，可用 `/chemistry vessel export|clear` 处理。
 - 旧 API：保留至少一个大版本并在 [08](08-extending.md) 标注稳定性；1.34.0 删除的旧引擎/字段/API 列在 [09 §9.4](09-changelog-and-roadmap.md)。
@@ -122,3 +132,7 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   可视化（P3.8）、存档 v2 迁移/内容包 v2/公共 API 1.0.0（P3.9）。旧存档自动迁移（失败原样保留）；
   内容包 v1 语义不变（v1 声明 `content` 段被拒绝）；API 只增不改。1.38.0/1.39.0 未单独发行
   （见 [09 §9.8](09-changelog-and-roadmap.md) 与 [P3.9 报告](p3/p3.9-report.md)）。
+- 1.46.0 是 **P4 无机化学与通用沙盒里程碑（发布候选）**：P4.0–P4.4（离子/电解质、12 类无机模型与
+  20 条沙盒模板、5 个流程设备、皂化/氯碱/石灰/硫酸数据链、ContentPack v3）。当前口径：208 物质 /
+  137 反应（130 ODE + 7 单元操作）/ 13 通道反应 / 28 通道 / 20 模板 / 5 设备 / 895 JUnit（119 套件）/
+  2091 SELFTEST；2 h soak 与双客户端未完成（见 [release-1.46.0](p4/release-1.46.0.md)）。
