@@ -41,7 +41,7 @@ class ContentPackManifestTest
         ContentPackManifest manifest = parse("{\"removed\":[\"a\"]}");
         assertEquals(ContentPackManifest.CURRENT_SCHEMA, manifest.schemaVersion());
         assertTrue(manifest.isSupported());
-        assertEquals(2, ContentPackManifest.CURRENT_SCHEMA);
+        assertEquals(3, ContentPackManifest.CURRENT_SCHEMA);
     }
 
     @Test

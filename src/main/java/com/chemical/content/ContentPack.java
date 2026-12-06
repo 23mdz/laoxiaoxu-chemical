@@ -3,6 +3,10 @@ package com.chemical.content;
 import com.chemical.api.Substance;
 import com.chemical.chemistry.DataSpeciesCatalog;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.chemistry.ionic.IonicRegistry;
+import com.chemical.core.electrolyte.IonicDescriptor;
+import com.chemical.core.reaction.sandbox.JsonReactionTemplate;
+import com.chemical.core.reaction.sandbox.TemplateJsonLoader;
 import com.chemical.core.sandbox.FunctionalGroupPattern;
 import com.chemical.core.sandbox.PatternJson;
 import com.chemical.core.sandbox.ReactionTemplate;
@@ -32,7 +36,7 @@ import java.util.Set;
 
 /**
  * One standalone content pack: a directory holding {@code content_pack.json}
- * (schema 2, see {@link ContentPackManifest}) plus the declared payload files.
+ * (schema 1/2/3, see {@link ContentPackManifest}) plus the declared payload files.
  *
  * <p>{@link #load(Path)} performs the whole validation (paths, sizes, JSON,
  * entry limits, duplicate ids, cross references, route chains, reaction
@@ -51,6 +55,22 @@ import java.util.Set;
  * {@link ReactionRegistry#parse(JsonObject)}. Templates and route declarations
  * get the small formats documented on {@link ContentPackTemplateJson} and
  * {@link ContentPackRoute}.</p>
+ *
+ * <p>Schema 3 adds five P4 content kinds that have no global runtime registry
+ * yet. They are validated strictly and reported in {@link ContentPackLoadReport};
+ * {@link ContentPackRegistry} keeps them for inspection:</p>
+ * <ul>
+ *   <li>{@code electrolytes}: {@link com.chemical.chemistry.ionic.IonicJsonLoader}
+ *       descriptor documents (same format as {@code electrolytes/ions.json});</li>
+ *   <li>{@code equilibria}: {@link ContentPackEquilibrium} entries cross-checked
+ *       against the packed and global species;</li>
+ *   <li>{@code ionic_reactions}: {@link ContentPackIonicReaction} declarations
+ *       that must conserve elements and net charge;</li>
+ *   <li>{@code sandbox_templates}: {@link TemplateJsonLoader} capability
+ *       templates whose fixed product species must exist;</li>
+ *   <li>{@code chains}: {@link ContentPackChain} ordered template lists whose
+ *       target must be produced by the last declared template.</li>
+ * </ul>
  */
 public final class ContentPack
 {
@@ -80,12 +100,22 @@ public final class ContentPack
     private final List<ReactionTemplate> templates;
     private final List<Reaction> reactions;
     private final List<ContentPackRoute> routes;
+    private final List<IonicDescriptor> electrolytes;
+    private final List<ContentPackEquilibrium> equilibria;
+    private final List<ContentPackIonicReaction> ionicReactions;
+    private final List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates;
+    private final List<ContentPackChain> chains;
     private final List<String> warnings;
 
     private ContentPack(Path directory, String packId, ContentPackManifest manifest,
                         List<LoadedSubstance> substances, List<FunctionalGroupPattern> patterns,
                         List<ReactionTemplate> templates, List<Reaction> reactions,
-                        List<ContentPackRoute> routes, List<String> warnings)
+                        List<ContentPackRoute> routes, List<IonicDescriptor> electrolytes,
+                        List<ContentPackEquilibrium> equilibria,
+                        List<ContentPackIonicReaction> ionicReactions,
+                        List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
+                        List<ContentPackChain> chains,
+                        List<String> warnings)
     {
         this.directory = directory;
         this.packId = packId;
@@ -95,6 +125,11 @@ public final class ContentPack
         this.templates = List.copyOf(templates);
         this.reactions = List.copyOf(reactions);
         this.routes = List.copyOf(routes);
+        this.electrolytes = List.copyOf(electrolytes);
+        this.equilibria = List.copyOf(equilibria);
+        this.ionicReactions = List.copyOf(ionicReactions);
+        this.sandboxTemplates = List.copyOf(sandboxTemplates);
+        this.chains = List.copyOf(chains);
         this.warnings = List.copyOf(warnings);
     }
 
@@ -180,6 +215,24 @@ public final class ContentPack
         List<ContentPackRoute> routes =
                 parseRoutes(files.get(ContentPackManifest.ROUTES), reactions, knownSubstances, problems);
         if (problems.has()) throw problems.exception();
+        List<IonicDescriptor> electrolytes =
+                parseElectrolytes(files.get(ContentPackManifest.ELECTROLYTES), problems);
+        if (problems.has()) throw problems.exception();
+        Map<String, IonicDescriptor> knownIons = knownIons(electrolytes);
+        Map<String, String> knownFormulas = knownFormulas(substances);
+        List<ContentPackEquilibrium> equilibria = parseEquilibria(
+                files.get(ContentPackManifest.EQUILIBRIA), knownSubstances, knownIons, problems);
+        if (problems.has()) throw problems.exception();
+        List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates =
+                parseSandboxTemplates(
+                        files.get(ContentPackManifest.SANDBOX_TEMPLATES), knownSubstances, problems);
+        if (problems.has()) throw problems.exception();
+        List<ContentPackIonicReaction> ionicReactions = parseIonicReactions(
+                files.get(ContentPackManifest.IONIC_REACTIONS), knownIons, knownFormulas, problems);
+        if (problems.has()) throw problems.exception();
+        List<ContentPackChain> chains = parseChains(
+                files.get(ContentPackManifest.CHAINS), sandboxTemplates, knownSubstances, problems);
+        if (problems.has()) throw problems.exception();
 
         List<String> warnings = new ArrayList<>();
         boolean anyFile = false;
@@ -188,7 +241,8 @@ public final class ContentPack
             warnings.add("manifest declares no content section: deletion-only pack");
         else if (!anyFile)
             warnings.add("manifest declares a content section without any file");
-        return new ContentPack(base, packId, manifest, substances, patterns, templates, reactions, routes, warnings);
+        return new ContentPack(base, packId, manifest, substances, patterns, templates, reactions,
+                routes, electrolytes, equilibria, ionicReactions, sandboxTemplates, chains, warnings);
     }
 
     /**
@@ -231,6 +285,14 @@ public final class ContentPack
             report.count(ContentPackLoadReport.REACTION_TEMPLATES, templates.size());
             report.count(ContentPackLoadReport.REACTIONS, reactions.size());
             report.count(ContentPackLoadReport.ROUTES, routes.size());
+            // Schema 3 kinds have no global runtime registry yet: they were fully
+            // validated by load() and stay visible through ContentPackRegistry, so
+            // the report still has to carry their counts (never silently ignored).
+            report.count(ContentPackLoadReport.ELECTROLYTES, electrolytes.size());
+            report.count(ContentPackLoadReport.EQUILIBRIA, equilibria.size());
+            report.count(ContentPackLoadReport.IONIC_REACTIONS, ionicReactions.size());
+            report.count(ContentPackLoadReport.SANDBOX_TEMPLATES, sandboxTemplates.size());
+            report.count(ContentPackLoadReport.CHAINS, chains.size());
         }
         catch (RuntimeException e)
         {
@@ -280,6 +342,36 @@ public final class ContentPack
     public List<ContentPackRoute> routes()
     {
         return routes;
+    }
+
+    /** Ionic descriptors declared by the pack (schema 3); validated, not published. */
+    public List<IonicDescriptor> electrolytes()
+    {
+        return electrolytes;
+    }
+
+    /** Acid/base equilibria declared by the pack (schema 3); validated, not published. */
+    public List<ContentPackEquilibrium> equilibria()
+    {
+        return equilibria;
+    }
+
+    /** Ion-level reaction declarations of the pack (schema 3); validated, not registered. */
+    public List<ContentPackIonicReaction> ionicReactions()
+    {
+        return ionicReactions;
+    }
+
+    /** Capability-based sandbox templates declared by the pack (schema 3). */
+    public List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates()
+    {
+        return sandboxTemplates;
+    }
+
+    /** Ordered sandbox template chains declared by the pack (schema 3). */
+    public List<ContentPackChain> chains()
+    {
+        return chains;
     }
 
     public List<String> warnings()
@@ -861,6 +953,369 @@ public final class ContentPack
         for (Reaction.Channel channel : reaction.channels())
             for (Reaction.Amount amount : channel.outputs()) ids.add(amount.id());
         return ids;
+    }
+
+    // ------------------------------------------------------------------
+    // schema 3 kinds
+    // ------------------------------------------------------------------
+
+    /**
+     * Parses schema 3 {@code electrolytes} documents with the public ionic
+     * loader. Each file is one strict {@code {"schema":1,"ions":[...]}} document;
+     * duplicate ids inside the pack and ids already published by
+     * {@link IonicRegistry} are rejected.
+     */
+    private static List<IonicDescriptor> parseElectrolytes(List<Path> files, Problems problems)
+    {
+        List<IonicDescriptor> descriptors = new ArrayList<>();
+        if (files.isEmpty()) return descriptors;
+        Set<String> ids = new LinkedHashSet<>();
+        int entries = 0;
+        for (Path file : files)
+        {
+            String text = readText(file, problems);
+            if (text == null) continue;
+            List<IonicDescriptor> parsed;
+            try
+            {
+                parsed = com.chemical.chemistry.ionic.IonicJsonLoader.parse(text);
+            }
+            catch (RuntimeException e)
+            {
+                problems.add(file.getFileName() + ": rejected: " + message(e));
+                continue;
+            }
+            if (entries + parsed.size() > MAX_CONTENT_ENTRIES)
+            {
+                problems.add("content pack declares more than " + MAX_CONTENT_ENTRIES
+                        + " electrolytes");
+                return descriptors;
+            }
+            entries += parsed.size();
+            for (IonicDescriptor descriptor : parsed)
+            {
+                String id = descriptor.id().value();
+                if (!ids.add(id))
+                {
+                    problems.add(file.getFileName() + ": duplicate ionic descriptor id '" + id
+                            + "' inside the pack");
+                    continue;
+                }
+                if (IonicRegistry.catalog().find(descriptor.id()).isPresent())
+                {
+                    problems.add(file.getFileName() + ": ionic descriptor id '" + id
+                            + "' is already registered globally");
+                    continue;
+                }
+                descriptors.add(descriptor);
+            }
+        }
+        return descriptors;
+    }
+
+    private static Map<String, IonicDescriptor> knownIons(List<IonicDescriptor> packIons)
+    {
+        Map<String, IonicDescriptor> ions = new LinkedHashMap<>();
+        for (IonicDescriptor descriptor : IonicRegistry.catalog().all())
+            ions.put(descriptor.id().value(), descriptor);
+        for (IonicDescriptor descriptor : packIons)
+            ions.put(descriptor.id().value(), descriptor);
+        return ions;
+    }
+
+    private static Map<String, String> knownFormulas(List<LoadedSubstance> substances)
+    {
+        Map<String, String> formulas = new LinkedHashMap<>();
+        for (Substance substance : SubstanceManager.all())
+            formulas.put(substance.id(), substance.formula());
+        for (LoadedSubstance loaded : substances)
+            formulas.put(loaded.id(), loaded.substance().formula());
+        return formulas;
+    }
+
+    private static List<ContentPackEquilibrium> parseEquilibria(List<Path> files,
+                                                                Set<String> knownSubstances,
+                                                                Map<String, IonicDescriptor> knownIons,
+                                                                Problems problems)
+    {
+        List<ContentPackEquilibrium> equilibria = new ArrayList<>();
+        if (files.isEmpty()) return equilibria;
+        Set<String> knownSpecies = new LinkedHashSet<>(knownSubstances);
+        knownSpecies.addAll(knownIons.keySet());
+        Set<String> ids = new LinkedHashSet<>();
+        int entries = 0;
+        for (Path file : files)
+        {
+            String text = readText(file, problems);
+            if (text == null) continue;
+            JsonElement root = parseJson(file, text, problems);
+            if (root == null) continue;
+            JsonArray array;
+            try
+            {
+                array = documentEntries(root, ContentPackManifest.EQUILIBRIA, file);
+            }
+            catch (ContentPackException e)
+            {
+                problems.add(e.getMessage());
+                continue;
+            }
+            if (entries + array.size() > MAX_CONTENT_ENTRIES)
+            {
+                problems.add("content pack declares more than " + MAX_CONTENT_ENTRIES + " equilibria");
+                return equilibria;
+            }
+            entries += array.size();
+            for (int i = 0; i < array.size(); i++)
+            {
+                String where = file.getFileName() + ": equilibria[" + i + "]";
+                if (!array.get(i).isJsonObject())
+                {
+                    problems.add(where + " must be a JSON object");
+                    continue;
+                }
+                try
+                {
+                    ContentPackEquilibrium equilibrium = ContentPackEquilibrium.parse(
+                            array.get(i).getAsJsonObject(), where, knownSpecies);
+                    if (!ids.add(equilibrium.id()))
+                        throw new IllegalArgumentException("duplicate equilibrium id '"
+                                + equilibrium.id() + "' inside the pack");
+                    equilibria.add(equilibrium);
+                }
+                catch (RuntimeException e)
+                {
+                    problems.add(where + " rejected: " + message(e));
+                }
+            }
+        }
+        return equilibria;
+    }
+
+    /**
+     * Parses schema 3 {@code sandbox_templates} documents with the public
+     * capability-template loader and cross-checks every fixed product species
+     * against the packed and global substances.
+     */
+    private static List<com.chemical.core.reaction.sandbox.ReactionTemplate> parseSandboxTemplates(
+            List<Path> files, Set<String> knownSubstances, Problems problems)
+    {
+        List<com.chemical.core.reaction.sandbox.ReactionTemplate> templates = new ArrayList<>();
+        if (files.isEmpty()) return templates;
+        Set<String> ids = new LinkedHashSet<>();
+        int entries = 0;
+        for (Path file : files)
+        {
+            String text = readText(file, problems);
+            if (text == null) continue;
+            List<com.chemical.core.reaction.sandbox.ReactionTemplate> parsed;
+            try
+            {
+                parsed = TemplateJsonLoader.parse(text);
+            }
+            catch (RuntimeException e)
+            {
+                problems.add(file.getFileName() + ": rejected: " + message(e));
+                continue;
+            }
+            if (entries + parsed.size() > MAX_CONTENT_ENTRIES)
+            {
+                problems.add("content pack declares more than " + MAX_CONTENT_ENTRIES
+                        + " sandbox templates");
+                return templates;
+            }
+            entries += parsed.size();
+            for (com.chemical.core.reaction.sandbox.ReactionTemplate template : parsed)
+            {
+                if (!ids.add(template.id()))
+                {
+                    problems.add(file.getFileName() + ": duplicate sandbox template id '"
+                            + template.id() + "' inside the pack");
+                    continue;
+                }
+                Set<String> products = sandboxProducts(template);
+                boolean rejected = false;
+                for (String product : products)
+                {
+                    if (!knownSubstances.contains(product))
+                    {
+                        problems.add(file.getFileName() + ": sandbox template '" + template.id()
+                                + "' produces unknown substance '" + product + "'");
+                        rejected = true;
+                    }
+                }
+                if (!rejected) templates.add(template);
+            }
+        }
+        return templates;
+    }
+
+    /** Fixed product species of a parsed capability template. */
+    static Set<String> sandboxProducts(com.chemical.core.reaction.sandbox.ReactionTemplate template)
+    {
+        if (!(template instanceof JsonReactionTemplate json))
+            throw new IllegalArgumentException("sandbox template '" + template.id()
+                    + "' has no fixed product list");
+        Set<String> products = new LinkedHashSet<>();
+        for (var species : json.products().keySet()) products.add(species.value());
+        return products;
+    }
+
+    private static List<ContentPackIonicReaction> parseIonicReactions(List<Path> files,
+                                                                      Map<String, IonicDescriptor> knownIons,
+                                                                      Map<String, String> knownFormulas,
+                                                                      Problems problems)
+    {
+        List<ContentPackIonicReaction> reactions = new ArrayList<>();
+        if (files.isEmpty()) return reactions;
+        Set<String> ids = new LinkedHashSet<>();
+        int entries = 0;
+        for (Path file : files)
+        {
+            String text = readText(file, problems);
+            if (text == null) continue;
+            JsonElement root = parseJson(file, text, problems);
+            if (root == null) continue;
+            JsonArray array;
+            try
+            {
+                array = documentEntries(root, ContentPackManifest.IONIC_REACTIONS, file);
+            }
+            catch (ContentPackException e)
+            {
+                problems.add(e.getMessage());
+                continue;
+            }
+            if (entries + array.size() > MAX_CONTENT_ENTRIES)
+            {
+                problems.add("content pack declares more than " + MAX_CONTENT_ENTRIES
+                        + " ionic reactions");
+                return reactions;
+            }
+            entries += array.size();
+            for (int i = 0; i < array.size(); i++)
+            {
+                String where = file.getFileName() + ": ionic_reactions[" + i + "]";
+                if (!array.get(i).isJsonObject())
+                {
+                    problems.add(where + " must be a JSON object");
+                    continue;
+                }
+                try
+                {
+                    ContentPackIonicReaction reaction = ContentPackIonicReaction.parse(
+                            array.get(i).getAsJsonObject(), where, knownIons, knownFormulas);
+                    if (!ids.add(reaction.id()))
+                        throw new IllegalArgumentException("duplicate ionic reaction id '"
+                                + reaction.id() + "' inside the pack");
+                    reactions.add(reaction);
+                }
+                catch (RuntimeException e)
+                {
+                    problems.add(where + " rejected: " + message(e));
+                }
+            }
+        }
+        return reactions;
+    }
+
+    private static List<ContentPackChain> parseChains(List<Path> files,
+                                                       List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
+                                                       Set<String> knownSubstances,
+                                                       Problems problems)
+    {
+        List<ContentPackChain> chains = new ArrayList<>();
+        if (files.isEmpty()) return chains;
+        Map<String, com.chemical.core.reaction.sandbox.ReactionTemplate> templates =
+                new LinkedHashMap<>();
+        for (com.chemical.core.reaction.sandbox.ReactionTemplate template : sandboxTemplates)
+            templates.put(template.id(), template);
+        Set<String> ids = new LinkedHashSet<>();
+        int entries = 0;
+        for (Path file : files)
+        {
+            String text = readText(file, problems);
+            if (text == null) continue;
+            JsonElement root = parseJson(file, text, problems);
+            if (root == null) continue;
+            JsonArray array;
+            try
+            {
+                array = documentEntries(root, ContentPackManifest.CHAINS, file);
+            }
+            catch (ContentPackException e)
+            {
+                problems.add(e.getMessage());
+                continue;
+            }
+            if (entries + array.size() > MAX_CONTENT_ENTRIES)
+            {
+                problems.add("content pack declares more than " + MAX_CONTENT_ENTRIES + " chains");
+                return chains;
+            }
+            entries += array.size();
+            for (int i = 0; i < array.size(); i++)
+            {
+                String where = file.getFileName() + ": chains[" + i + "]";
+                if (!array.get(i).isJsonObject())
+                {
+                    problems.add(where + " must be a JSON object");
+                    continue;
+                }
+                try
+                {
+                    ContentPackChain chain = ContentPackChain.parse(
+                            array.get(i).getAsJsonObject(), where, knownSubstances, templates);
+                    if (!ids.add(chain.id()))
+                        throw new IllegalArgumentException("duplicate chain id '" + chain.id()
+                                + "' inside the pack");
+                    chains.add(chain);
+                }
+                catch (RuntimeException e)
+                {
+                    problems.add(where + " rejected: " + message(e));
+                }
+            }
+        }
+        return chains;
+    }
+
+    /**
+     * Reads one schema 3 declaration document {@code {"schema":1,"<key>":[...]}}.
+     * Unlike the v2 kinds a bare array is not accepted; unknown document fields
+     * are rejected so a typo cannot silently hide a declaration.
+     */
+    private static JsonArray documentEntries(JsonElement root, String arrayKey, Path file)
+    {
+        if (root == null || !root.isJsonObject())
+            throw new ContentPackException(List.of(file.getFileName()
+                    + ": expected a JSON object {\"schema\":1,\"" + arrayKey + "\":[...]}"));
+        JsonObject document = root.getAsJsonObject();
+        for (String field : document.keySet())
+            if (!"schema".equals(field) && !arrayKey.equals(field))
+                throw new ContentPackException(List.of(file.getFileName()
+                        + ": unknown document field '" + field + "'"));
+        if (document.has("schema") && !document.get("schema").isJsonNull())
+        {
+            int schema;
+            try
+            {
+                schema = document.get("schema").getAsInt();
+            }
+            catch (RuntimeException e)
+            {
+                throw new ContentPackException(List.of(file.getFileName()
+                        + ": schema must be the integer 1"));
+            }
+            if (schema != 1)
+                throw new ContentPackException(List.of(file.getFileName()
+                        + ": unsupported document schema " + schema + " (expected 1)"));
+        }
+        JsonElement array = document.get(arrayKey);
+        if (array == null || !array.isJsonArray())
+            throw new ContentPackException(List.of(file.getFileName()
+                    + ": missing '" + arrayKey + "' array"));
+        return array.getAsJsonArray();
     }
 
     // ------------------------------------------------------------------

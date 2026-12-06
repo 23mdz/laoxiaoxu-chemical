@@ -28,6 +28,16 @@ public final class ContentPackLoadReport
     public static final String REACTION_TEMPLATES = ContentPackManifest.REACTION_TEMPLATES;
     public static final String REACTIONS = ContentPackManifest.REACTIONS;
     public static final String ROUTES = ContentPackManifest.ROUTES;
+    /** Schema 3 kind: validated ion-level reactions (no runtime registry yet). */
+    public static final String IONIC_REACTIONS = ContentPackManifest.IONIC_REACTIONS;
+    /** Schema 3 kind: validated ionic descriptors (no runtime registry yet). */
+    public static final String ELECTROLYTES = ContentPackManifest.ELECTROLYTES;
+    /** Schema 3 kind: validated acid/base equilibria (no runtime registry yet). */
+    public static final String EQUILIBRIA = ContentPackManifest.EQUILIBRIA;
+    /** Schema 3 kind: validated capability sandbox templates (no runtime registry yet). */
+    public static final String SANDBOX_TEMPLATES = ContentPackManifest.SANDBOX_TEMPLATES;
+    /** Schema 3 kind: validated sandbox template chains (no runtime registry yet). */
+    public static final String CHAINS = ContentPackManifest.CHAINS;
 
     private final String packId;
     private final int schemaVersion;
@@ -149,6 +159,14 @@ public final class ContentPackLoadReport
                 .append(loadedCount(REACTION_TEMPLATES)).append(" template(s), ")
                 .append(loadedCount(REACTIONS)).append(" reaction(s), ")
                 .append(loadedCount(ROUTES)).append(" route(s)");
+        int v3 = loadedCount(IONIC_REACTIONS) + loadedCount(ELECTROLYTES) + loadedCount(EQUILIBRIA)
+                + loadedCount(SANDBOX_TEMPLATES) + loadedCount(CHAINS);
+        if (v3 > 0)
+            text.append(", ").append(loadedCount(IONIC_REACTIONS)).append(" ionic reaction(s), ")
+                    .append(loadedCount(ELECTROLYTES)).append(" electrolyte(s), ")
+                    .append(loadedCount(EQUILIBRIA)).append(" equilibrium(s), ")
+                    .append(loadedCount(SANDBOX_TEMPLATES)).append(" sandbox template(s), ")
+                    .append(loadedCount(CHAINS)).append(" chain(s)");
         if (!removedIds.isEmpty()) text.append(", ").append(removedIds.size()).append(" removed");
         if (!errors.isEmpty())
         {
