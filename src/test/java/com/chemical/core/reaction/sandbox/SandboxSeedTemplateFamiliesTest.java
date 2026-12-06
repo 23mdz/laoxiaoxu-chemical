@@ -65,7 +65,7 @@ class SandboxSeedTemplateFamiliesTest
         }
     }
 
-    /** 1 mol of each slot reactant; sodium hydroxide gets 2 for the 2:1 CO2 absorption. */
+    /** 1 mol of each slot reactant; 2 mol acid and 2 mol sodium hydroxide cover the 2:1 charges. */
     private static InventorySnapshot seedInventory()
     {
         Map<SpeciesId, Double> amounts = new LinkedHashMap<>();
@@ -79,7 +79,7 @@ class SandboxSeedTemplateFamiliesTest
         amounts.put(id("zinc"), 1.0);
         amounts.put(id("copper2"), 1.0);
         amounts.put(id("water"), 2.0);
-        amounts.put(id("hydrochloric_acid"), 1.0);
+        amounts.put(id("hydrochloric_acid"), 2.0);
         amounts.put(id("silver_chloride"), 1.0);
         amounts.put(id("sodium_chloride"), 2.0);
         amounts.put(id("chlorine"), 1.0);

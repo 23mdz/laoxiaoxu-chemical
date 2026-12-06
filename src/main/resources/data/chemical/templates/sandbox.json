@@ -170,7 +170,7 @@
         {
           "key": "acid",
           "role": "REACTANT",
-          "capabilities": ["ACID"],
+          "capabilities": ["HYDROCHLORIC_ACID"],
           "stoichiometry": 2
         },
         {

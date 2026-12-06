@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +45,9 @@ class SandboxTemplateDataTest
     private static final SpeciesId SULFUR_TRIOXIDE = new SpeciesId("sulfur_trioxide");
     private static final SpeciesId SULFURIC_ACID = new SpeciesId("sulfuric_acid");
     private static final SpeciesId OXYGEN = new SpeciesId("oxygen");
+    private static final SpeciesId HYDROCHLORIC_ACID = new SpeciesId("hydrochloric_acid");
+    private static final SpeciesId CARBONIC_ACID = new SpeciesId("carbonic_acid");
+    private static final SpeciesId CALCIUM_CHLORIDE = new SpeciesId("calcium_chloride");
 
     private static final String TEMPLATE_RESOURCE = "/data/chemical/templates/sandbox.json";
 
@@ -105,6 +109,13 @@ class SandboxTemplateDataTest
                 "sulfur_dioxide capabilities: " + capabilities.capabilities(SULFUR_DIOXIDE));
         assertTrue(capabilities.capabilities(SULFUR_TRIOXIDE).contains(SpeciesCapability.SULFUR_TRIOXIDE),
                 "sulfur_trioxide capabilities: " + capabilities.capabilities(SULFUR_TRIOXIDE));
+        assertTrue(capabilities.capabilities(HYDROCHLORIC_ACID).contains(SpeciesCapability.HYDROCHLORIC_ACID),
+                "hydrochloric_acid capabilities: " + capabilities.capabilities(HYDROCHLORIC_ACID));
+        assertTrue(capabilities.capabilities(HYDROCHLORIC_ACID).contains(SpeciesCapability.ACID),
+                "hydrochloric_acid stays ACID: " + capabilities.capabilities(HYDROCHLORIC_ACID));
+        assertFalse(capabilities.capabilities(CARBONIC_ACID).contains(SpeciesCapability.HYDROCHLORIC_ACID),
+                "carbonic_acid must not claim HYDROCHLORIC_ACID: "
+                        + capabilities.capabilities(CARBONIC_ACID));
 
         List<ReactionTemplate> templates = TemplateJsonLoader.parse(readTemplateResource());
         assertEquals(20, templates.size());
@@ -228,6 +239,37 @@ class SandboxTemplateDataTest
         assertEquals(TemplateFamily.ACID_BASE, carbonate.family());
         assertEquals(Map.of(CALCIUM_HYDROXIDE, 1.0, CARBON_DIOXIDE, 1.0), carbonate.reactants());
         assertEquals(Map.of(CALCIUM_CARBONATE, 1.0, WATER, 1.0), carbonate.products());
+    }
+
+    @Test
+    void acidCarbonateTemplateBindsOnlyHydrochloricAcid() throws IOException
+    {
+        TemplateRegistry registry = templateRegistry();
+        CapabilityCatalog capabilities = capabilities();
+
+        // 2 HCl + CaCO3 -> CaCl2 + CO2 + H2O: the authored 2:1 acid charge.
+        SandboxReactionNetwork.Result hydrochloric = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(HYDROCHLORIC_ACID, 2.0, CALCIUM_CARBONATE, 1.0)),
+                        capabilities));
+        ReactionInstance gasEvolution = instanceFor(hydrochloric, "p4_acid_carbonate_gas_evolution");
+        assertEquals(TemplateFamily.GAS_EVOLUTION, gasEvolution.family());
+        assertEquals(Map.of(HYDROCHLORIC_ACID, 2.0, CALCIUM_CARBONATE, 1.0), gasEvolution.reactants());
+        assertEquals(Map.of(CALCIUM_CHLORIDE, 1.0, CARBON_DIOXIDE, 1.0, WATER, 1.0),
+                gasEvolution.products());
+        assertEquals(HYDROCHLORIC_ACID, gasEvolution.bindings().get("acid"));
+        assertEquals(CALCIUM_CARBONATE, gasEvolution.bindings().get("carbonate"));
+
+        // Carbonic acid still carries ACID, but it is not hydrochloric acid:
+        // binding it would invent chloride and leave carbon unbalanced, so the
+        // gas evolution template must not enumerate. Only calcination consumes
+        // the carbonate feed from this inventory.
+        SandboxReactionNetwork.Result carbonic = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CARBONIC_ACID, 2.0, CALCIUM_CARBONATE, 1.0)),
+                        capabilities));
+        assertEquals(Set.of("p4_limestone_calcination"), matchedTemplates(carbonic),
+                "carbonic acid must not fill the acid slot; diagnostics " + carbonic.diagnostics());
     }
 
     @Test

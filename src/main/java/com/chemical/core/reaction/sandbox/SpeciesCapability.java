@@ -50,5 +50,12 @@ public enum SpeciesCapability
     /** Sulfur dioxide: the combustion product and the SO2 oxidation feed. */
     SULFUR_DIOXIDE,
     /** Sulfur trioxide: the acidic oxide hydrated to sulfuric acid. */
-    SULFUR_TRIOXIDE
+    SULFUR_TRIOXIDE,
+    /**
+     * Hydrochloric acid: the chloride acid of the acid-carbonate gas evolution
+     * template. The generic {@link #ACID} tag cannot discriminate it from a
+     * carbon-bearing acid such as carbonic acid, which is not atom-balanced by
+     * that template.
+     */
+    HYDROCHLORIC_ACID
 }
