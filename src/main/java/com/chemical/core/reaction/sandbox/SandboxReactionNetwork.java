@@ -139,7 +139,8 @@ public final class SandboxReactionNetwork
                 if (stopped) return;
                 if (!context.capabilities().supports(species, slot.requiredCapabilities())) continue;
                 double available = remaining.getOrDefault(species, 0.0);
-                if (available <= 0.0 || available < slot.stoichiometry()) continue;
+                if (available <= 0.0) continue;
+                if (slot.role() == SpeciesRole.CATALYST && available < slot.stoichiometry()) continue;
                 double consumed = slot.role() == SpeciesRole.REACTANT ? slot.stoichiometry() : 0.0;
                 remaining.put(species, available - consumed);
                 bindings.put(slot.key(), species);
