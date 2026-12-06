@@ -42,6 +42,110 @@
       "products": [
         {"species": "silver_chloride", "stoichiometry": 1}
       ]
+    },
+    {
+      "id": "p4_fe3_iodide_redox",
+      "family": "REDOX",
+      "slots": [
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "reducer",
+          "role": "REACTANT",
+          "capabilities": ["REDUCER"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "iron2", "stoichiometry": 2},
+        {"species": "iodine", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_limestone_calcination",
+      "family": "DECOMPOSITION",
+      "slots": [
+        {
+          "key": "feed",
+          "role": "REACTANT",
+          "capabilities": ["CALCINATION_FEED"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_oxide", "stoichiometry": 1},
+        {"species": "carbon_dioxide", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_co2_absorption",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "gas",
+          "role": "REACTANT",
+          "capabilities": ["GAS"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "base",
+          "role": "REACTANT",
+          "capabilities": ["BASE"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "sodium_carbonate", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_methane_combustion",
+      "family": "COMBUSTION",
+      "slots": [
+        {
+          "key": "fuel",
+          "role": "REACTANT",
+          "capabilities": ["FUEL"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "carbon_dioxide", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_zinc_copper_displacement",
+      "family": "DISPLACEMENT",
+      "slots": [
+        {
+          "key": "metal",
+          "role": "REACTANT",
+          "capabilities": ["METAL"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "zinc2", "stoichiometry": 1},
+        {"species": "copper", "stoichiometry": 1}
+      ]
     }
   ]
 }

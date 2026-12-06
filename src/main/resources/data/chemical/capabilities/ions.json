@@ -26,8 +26,16 @@
       "capabilities": ["ELECTROLYTE", "HALIDE", "REDUCER"]
     },
     {
+      "id": "calcium_carbonate",
+      "capabilities": ["CALCINATION_FEED", "SALT"]
+    },
+    {
       "id": "calcium_ion",
       "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "carbon_dioxide",
+      "capabilities": ["GAS"]
     },
     {
       "id": "carbonate",
@@ -36,6 +44,10 @@
     {
       "id": "chloride",
       "capabilities": ["ELECTROLYTE", "HALIDE", "CHLORIDE"]
+    },
+    {
+      "id": "copper",
+      "capabilities": ["METAL"]
     },
     {
       "id": "copper2",
@@ -58,6 +70,10 @@
       "capabilities": ["ELECTROLYTE", "HALIDE", "REDUCER"]
     },
     {
+      "id": "iodine",
+      "capabilities": ["HALIDE", "OXIDIZER"]
+    },
+    {
       "id": "iron2",
       "capabilities": ["ELECTROLYTE", "METAL", "REDUCER"]
     },
@@ -70,8 +86,16 @@
       "capabilities": ["ELECTROLYTE", "METAL"]
     },
     {
+      "id": "methane",
+      "capabilities": ["FUEL", "GAS"]
+    },
+    {
       "id": "nitrate",
       "capabilities": ["ELECTROLYTE", "OXIDIZER"]
+    },
+    {
+      "id": "oxygen",
+      "capabilities": ["GAS", "OXIDIZER"]
     },
     {
       "id": "phosphate",
@@ -86,12 +110,24 @@
       "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER", "SILVER"]
     },
     {
+      "id": "sodium_carbonate",
+      "capabilities": ["SALT", "BASE"]
+    },
+    {
+      "id": "sodium_hydroxide",
+      "capabilities": ["BASE"]
+    },
+    {
       "id": "sodium_ion",
       "capabilities": ["ELECTROLYTE", "METAL"]
     },
     {
       "id": "sulfate",
       "capabilities": ["ELECTROLYTE"]
+    },
+    {
+      "id": "zinc",
+      "capabilities": ["METAL", "REDUCER"]
     },
     {
       "id": "zinc2",

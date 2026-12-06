@@ -29,5 +29,9 @@ public enum SpeciesCapability
     CHELATOR,
     SOLVENT,
     ORGANIC,
-    ELECTROLYTE
+    ELECTROLYTE,
+    /** A carbonate/ore feed that decomposes on heating (calcination). */
+    CALCINATION_FEED,
+    /** A combustible species that reacts with an oxidizer in a combustion template. */
+    FUEL
 }

@@ -1,0 +1,88 @@
+package com.chemical.core.reaction.sandbox;
+
+import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
+import com.chemical.core.species.SpeciesApi.SpeciesId;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * End-to-end check of the five authored P4.1 seed families.
+ *
+ * <p>The bundled capability catalog and template document are read through the
+ * production loaders (like {@link SandboxTemplateDataTest}) and enumerated with
+ * one inventory holding every reactant of the five seed templates. Each slot
+ * needs only a positive amount to bind; the 2 mol sodium hydroxide inventory
+ * covers the 2:1 absorption stoichiometry.</p>
+ */
+class SandboxSeedTemplateFamiliesTest
+{
+    private static final String TEMPLATE_RESOURCE = "/data/chemical/templates/sandbox.json";
+
+    private static final List<String> SEED_TEMPLATES = List.of(
+            "p4_fe3_iodide_redox",
+            "p4_limestone_calcination",
+            "p4_co2_absorption",
+            "p4_methane_combustion",
+            "p4_zinc_copper_displacement");
+
+    private static SpeciesId id(String value)
+    {
+        return new SpeciesId(value);
+    }
+
+    private static TemplateRegistry registry() throws IOException
+    {
+        try (InputStream stream = SandboxSeedTemplateFamiliesTest.class.getResourceAsStream(TEMPLATE_RESOURCE))
+        {
+            assertNotNull(stream, "missing bundled resource " + TEMPLATE_RESOURCE);
+            String json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            return new TemplateRegistry(TemplateJsonLoader.parse(json));
+        }
+    }
+
+    /** 1 mol of each slot reactant; sodium hydroxide gets 2 for the 2:1 CO2 absorption. */
+    private static InventorySnapshot seedInventory()
+    {
+        Map<SpeciesId, Double> amounts = new LinkedHashMap<>();
+        amounts.put(id("iron3"), 1.0);
+        amounts.put(id("iodide"), 1.0);
+        amounts.put(id("calcium_carbonate"), 1.0);
+        amounts.put(id("carbon_dioxide"), 1.0);
+        amounts.put(id("sodium_hydroxide"), 2.0);
+        amounts.put(id("methane"), 1.0);
+        amounts.put(id("oxygen"), 1.0);
+        amounts.put(id("zinc"), 1.0);
+        amounts.put(id("copper2"), 1.0);
+        return InventorySnapshot.of(amounts);
+    }
+
+    @Test
+    void allFiveSeedFamiliesEnumerateFromRealData() throws IOException
+    {
+        TemplateRegistry registry = registry();
+        for (String templateId : SEED_TEMPLATES)
+            assertTrue(registry.find(templateId).isPresent(), "missing seed template " + templateId);
+
+        CapabilityCatalog capabilities = CapabilityJsonLoader.loadBuiltin();
+        SandboxReactionNetwork.Result result = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(seedInventory(), capabilities));
+
+        Set<String> found = result.instances().stream()
+                .map(ReactionInstance::templateId)
+                .collect(Collectors.toSet());
+        for (String templateId : SEED_TEMPLATES)
+            assertTrue(found.contains(templateId), templateId + " did not enumerate; found " + found
+                    + ", diagnostics " + result.diagnostics());
+    }
+}
