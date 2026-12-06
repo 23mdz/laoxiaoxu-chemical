@@ -40,7 +40,8 @@ class SandboxSeedTemplateFamiliesTest
             "p4_water_electrolysis",
             "p4_acid_carbonate_gas_evolution",
             "p4_co2_hydration",
-            "p4_agcl_dissolution");
+            "p4_agcl_dissolution",
+            "p4_brine_electrolysis");
 
     private static SpeciesId id(String value)
     {
@@ -70,9 +71,10 @@ class SandboxSeedTemplateFamiliesTest
         amounts.put(id("oxygen"), 1.0);
         amounts.put(id("zinc"), 1.0);
         amounts.put(id("copper2"), 1.0);
-        amounts.put(id("water"), 1.0);
+        amounts.put(id("water"), 2.0);
         amounts.put(id("hydrochloric_acid"), 1.0);
         amounts.put(id("silver_chloride"), 1.0);
+        amounts.put(id("sodium_chloride"), 2.0);
         return InventorySnapshot.of(amounts);
     }
 

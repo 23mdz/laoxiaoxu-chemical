@@ -160,6 +160,10 @@
     {
       "id": "zinc2",
       "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "sodium_chloride",
+      "capabilities": ["SALT"]
     }
   ]
 }

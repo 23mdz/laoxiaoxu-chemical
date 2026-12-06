@@ -63,6 +63,8 @@ public final class VesselSandboxRunner
     private static final SpeciesId WATER = new SpeciesId("water");
     private static final SpeciesId SILVER_ION = new SpeciesId("silver_ion");
     private static final SpeciesId CHLORIDE = new SpeciesId("chloride");
+    private static final SpeciesId SODIUM_CHLORIDE = new SpeciesId("sodium_chloride");
+    private static final SpeciesId CHLORINE = new SpeciesId("chlorine");
     private static final SpeciesId SILVER_CHLORIDE = new SpeciesId("silver_chloride");
     private static final SpeciesId IRON3 = new SpeciesId("iron3");
     private static final SpeciesId IRON2 = new SpeciesId("iron2");
@@ -138,7 +140,11 @@ public final class VesselSandboxRunner
             Map.entry("p4_fat_saponification",
                     new MassActionKinetics.Parameters(1.0e-2, 0.0, 1.0e6,
                             Map.of(VEGETABLE_OIL, 1, SODIUM_HYDROXIDE, 3),
-                            Map.of(SODIUM_OLEATE, 1, GLYCERIN, 1), -40.0)));
+                            Map.of(SODIUM_OLEATE, 1, GLYCERIN, 1), -40.0)),
+            Map.entry("p4_brine_electrolysis",
+                    new MassActionKinetics.Parameters(1.0e-3, 0.0, 1.0e6,
+                            Map.of(SODIUM_CHLORIDE, 2, WATER, 2),
+                            Map.of(CHLORINE, 1, HYDROGEN, 1, SODIUM_HYDROXIDE, 2), 0.0)));
 
     /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;

@@ -244,6 +244,29 @@
         {"species": "sodium_oleate", "stoichiometry": 3},
         {"species": "glycerin", "stoichiometry": 1}
       ]
+    },
+    {
+      "id": "p4_brine_electrolysis",
+      "family": "ELECTROLYSIS",
+      "slots": [
+        {
+          "key": "salt",
+          "role": "REACTANT",
+          "capabilities": ["SALT"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "chlorine", "stoichiometry": 1},
+        {"species": "hydrogen", "stoichiometry": 1},
+        {"species": "sodium_hydroxide", "stoichiometry": 2}
+      ]
     }
   ]
 }
