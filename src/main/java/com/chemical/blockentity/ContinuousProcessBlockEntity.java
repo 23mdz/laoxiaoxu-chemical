@@ -72,7 +72,9 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         /** P4.2 gas-separation unit (appended after the absorber; older ordinals unchanged). */
         GAS_SEPARATION("process_gas_separation", 3_000),
         /** P4.2 solids roaster (appended after the gas separation; older ordinals unchanged). */
-        ROASTER("process_roaster", 4_000);
+        ROASTER("process_roaster", 4_000),
+        /** P4.2 chlor-alkali electrolyser (appended after the roaster; older ordinals unchanged). */
+        ELECTROLYZER("process_electrolyzer", 5_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -192,6 +194,14 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String ACTIVATION_ENERGY_J_PER_MOL = "activation_energy_j_per_mol";
     /** Roaster solids holdup, mol (sets the residence time when residence_s is 0). */
     public static final String SOLIDS_HOLDUP_MOL = "solids_holdup_mol";
+    /** Electrolyser cell current, A. */
+    public static final String CURRENT_A = "current_a";
+    /** Electrolyser cell voltage, V. */
+    public static final String VOLTAGE_V = "voltage_v";
+    /** Electrolyser faradaic efficiency in (0, 1]. */
+    public static final String FARADAIC_EFFICIENCY = "faradaic_efficiency";
+    /** Fraction of the charge carried by sodium migration through the membrane, 0..1. */
+    public static final String MEMBRANE_NA_FRACTION = "membrane_na_fraction";
 
     /**
      * Semantic ports of the distillation column. The flowsheet maps the physical
@@ -303,6 +313,10 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(RATE_CONSTANT_PER_S, kind == Kind.ROASTER ? 1.0e6 : 0.0);
         settings.put(ACTIVATION_ENERGY_J_PER_MOL, kind == Kind.ROASTER ? 120_000.0 : 0.0);
         settings.put(SOLIDS_HOLDUP_MOL, kind == Kind.ROASTER ? 1.0 : 0.0);
+        settings.put(CURRENT_A, kind == Kind.ELECTROLYZER ? 1_000.0 : 0.0);
+        settings.put(VOLTAGE_V, kind == Kind.ELECTROLYZER ? 3.0 : 0.0);
+        settings.put(FARADAIC_EFFICIENCY, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
+        settings.put(MEMBRANE_NA_FRACTION, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -534,6 +548,30 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double solidsHoldupMol()
     {
         return Math.max(1.0e-6, Math.min(1.0e6, setting(SOLIDS_HOLDUP_MOL)));
+    }
+
+    /** Electrolyser cell current, A, clamped to 0..1e6 (default 1000). */
+    public double electrolyzerCurrentA()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(CURRENT_A)));
+    }
+
+    /** Electrolyser cell voltage, V, clamped to 0.1..100 (default 3.0). */
+    public double electrolyzerVoltageV()
+    {
+        return Math.max(0.1, Math.min(100.0, setting(VOLTAGE_V)));
+    }
+
+    /** Electrolyser faradaic efficiency, clamped to 0.01..1 (default 1.0). */
+    public double electrolyzerFaradaicEfficiency()
+    {
+        return Math.max(0.01, Math.min(1.0, setting(FARADAIC_EFFICIENCY)));
+    }
+
+    /** Membrane sodium-migration fraction, clamped to 0..1 (default 1.0). */
+    public double electrolyzerMembraneNaFraction()
+    {
+        return Math.max(0.0, Math.min(1.0, setting(MEMBRANE_NA_FRACTION)));
     }
 
     // ------------------------------------------------ distillation column ----

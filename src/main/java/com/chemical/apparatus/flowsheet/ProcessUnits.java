@@ -15,6 +15,7 @@ import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
 import com.chemical.core.unitop.impl.AbsorberDevice;
 import com.chemical.core.unitop.impl.CompressorDevice;
+import com.chemical.core.unitop.impl.ElectrolyzerDevice;
 import com.chemical.core.unitop.impl.RoasterDevice;
 import com.chemical.core.unitop.impl.GasSeparationDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
@@ -92,6 +93,7 @@ final class ProcessUnits
             case ABSORBER -> new Absorber(be);
             case GAS_SEPARATION -> new GasSeparation(be);
             case ROASTER -> new Roaster(be);
+            case ELECTROLYZER -> new Electrolyzer(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
             case EXTRACTOR -> new Extractor(be);
@@ -1515,6 +1517,134 @@ final class ProcessUnits
             return "roaster T=" + format(owner.targetTemperatureK(), 2)
                     + "K segments=" + owner.segmentCount()
                     + " A=" + format(owner.roasterRateConstantPerS(), 2);
+        }
+    }
+
+    // ------------------------------------------------------------ electrolyzer ----
+
+    /**
+     * Chlor-alkali membrane electrolyser block adapter.
+     *
+     * <p>All connected inputs merge into the LIQUID brine feed. Output faces are
+     * mapped by convention: {@code up} is the anode chlorine gas, {@code down}
+     * the cathode hydrogen gas; the first remaining connected outlet (sorted by
+     * face name) is the cathode liquid (NaOH) and the next is the spent brine
+     * (anode liquid / depleted brine). Any further outlet stays zero. The core
+     * {@link ElectrolyzerDevice} owns the faradaic accounting; this adapter only
+     * maps faces and publishes current, voltage, electron flow, product rates
+     * and the faradaic efficiency.</p>
+     */
+    static final class Electrolyzer implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream brineIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream anodeGas = new ArrayMaterialStream();
+        private final ArrayMaterialStream cathodeGas = new ArrayMaterialStream();
+        private final ArrayMaterialStream cathodeLiquid = new ArrayMaterialStream();
+        private final ArrayMaterialStream spentBrine = new ArrayMaterialStream();
+
+        Electrolyzer(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), brineIn);
+            brineIn.setPhase(Phase.LIQUID);
+            anodeGas.clear();
+            cathodeGas.clear();
+            cathodeLiquid.clear();
+            spentBrine.clear();
+
+            if (!(brineIn.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("current_a", format(owner.electrolyzerCurrentA(), 1),
+                        "voltage_v", format(owner.electrolyzerVoltageV(), 2)), List.of(
+                        "no liquid brine feed"));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(ElectrolyzerDevice.PARAMETER_CURRENT, owner.electrolyzerCurrentA());
+            parameters.put(ElectrolyzerDevice.PARAMETER_VOLTAGE, owner.electrolyzerVoltageV());
+            parameters.put(ElectrolyzerDevice.PARAMETER_FARADAIC_EFFICIENCY,
+                    owner.electrolyzerFaradaicEfficiency());
+            parameters.put(ElectrolyzerDevice.PARAMETER_MEMBRANE_NA_FRACTION,
+                    owner.electrolyzerMembraneNaFraction());
+            ElectrolyzerDevice device = new ElectrolyzerDevice(flow.id());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(ElectrolyzerDevice.PORT_BRINE_IN, brineIn),
+                        Map.of(ElectrolyzerDevice.PORT_ANODE_GAS_OUT, anodeGas,
+                                ElectrolyzerDevice.PORT_CATHODE_GAS_OUT, cathodeGas,
+                                ElectrolyzerDevice.PORT_CATHODE_LIQUID_OUT, cathodeLiquid,
+                                ElectrolyzerDevice.PORT_DEPLETED_BRINE_OUT, spentBrine,
+                                ElectrolyzerDevice.PORT_ANODE_LIQUID_OUT, spentBrine),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "current_a", format(owner.electrolyzerCurrentA(), 1)),
+                        errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+            // The core writes the gas amounts with the brine phase; the outlet
+            // faces are gas edges, so publish them as GAS.
+            anodeGas.setPhase(Phase.GAS);
+            cathodeGas.setPhase(Phase.GAS);
+
+            Collection<String> ports = context.outputStreams().keySet();
+            String anodeGasPort = pickPort(ports, "up", "north", "east", "south", "west", "down");
+            String cathodeGasPort = pickPort(ports, "down", "east", "west", "north", "south", "up");
+            List<String> remaining = new ArrayList<>();
+            for (String port : new TreeSet<>(ports))
+            {
+                if (port.equals(anodeGasPort) || port.equals(cathodeGasPort)) continue;
+                remaining.add(port);
+            }
+            String cathodeLiquidPort = remaining.isEmpty() ? null : remaining.remove(0);
+            String spentBrinePort = remaining.isEmpty() ? null : remaining.remove(0);
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (anodeGasPort != null) routed.put(anodeGasPort, anodeGas);
+            if (cathodeGasPort != null && !cathodeGasPort.equals(anodeGasPort))
+                routed.put(cathodeGasPort, cathodeGas);
+            if (cathodeLiquidPort != null) routed.put(cathodeLiquidPort, cathodeLiquid);
+            if (spentBrinePort != null) routed.put(spentBrinePort, spentBrine);
+            route(context, routed);
+
+            ElectrolyzerDevice.ElectronLedger ledger = device.lastLedger();
+            double dt = context.dtSeconds();
+            owner.publish("electrolyzing", panel(
+                    "current_a", format(owner.electrolyzerCurrentA(), 1),
+                    "voltage_v", format(owner.electrolyzerVoltageV(), 2),
+                    "faradaic_efficiency", format(owner.electrolyzerFaradaicEfficiency(), 3),
+                    "membrane_na_fraction", format(owner.electrolyzerMembraneNaFraction(), 3),
+                    "electrons_mol_s", format(ledger.electronsMol() / dt, 8),
+                    "chlorine_mol_s", format(ledger.chlorineMol() / dt, 8),
+                    "hydrogen_mol_s", format(ledger.hydrogenMol() / dt, 8),
+                    "sodium_hydroxide_mol_s", format(ledger.sodiumHydroxideMol() / dt, 8),
+                    "electric_power_w", format(ledger.electricEnergyJ() / dt, 2),
+                    "charge_c", format(ledger.chargeCoulombs(), 4),
+                    "brine_mol_s", format(brineIn.totalMolarFlow(), 6),
+                    "gas_total_mol_s", format(anodeGas.totalMolarFlow()
+                            + cathodeGas.totalMolarFlow(), 6),
+                    "liquid_total_mol_s", format(cathodeLiquid.totalMolarFlow()
+                            + spentBrine.totalMolarFlow(), 6)), List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "electrolyzer I=" + format(owner.electrolyzerCurrentA(), 0)
+                    + " A U=" + format(owner.electrolyzerVoltageV(), 2) + " V eta="
+                    + format(owner.electrolyzerFaradaicEfficiency(), 2);
         }
     }
 

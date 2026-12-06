@@ -107,6 +107,15 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 y = rowCompact(y, ProcessMenu.PARAMETER_REGEN_ENERGY,
                         "chemical.process.regen_energy");
             }
+            case ELECTROLYZER ->
+            {
+                y = rowCompact(y, ProcessMenu.PARAMETER_CURRENT, "chemical.process.current_a");
+                y = rowCompact(y, ProcessMenu.PARAMETER_VOLTAGE, "chemical.process.voltage_v");
+                y = rowCompact(y, ProcessMenu.PARAMETER_FARADAIC_EFFICIENCY,
+                        "chemical.process.faradaic_efficiency");
+                y = rowCompact(y, ProcessMenu.PARAMETER_MEMBRANE_NA_FRACTION,
+                        "chemical.process.membrane_na_fraction");
+            }
             case ROASTER ->
             {
                 y = rowCompact(y, ProcessMenu.PARAMETER_TEMPERATURE,
@@ -259,6 +268,12 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case ProcessMenu.PARAMETER_RATE_CONSTANT -> "chemical.process.rate_constant";
             case ProcessMenu.PARAMETER_ACTIVATION_ENERGY ->
                     "chemical.process.activation_energy";
+            case ProcessMenu.PARAMETER_CURRENT -> "chemical.process.current_a";
+            case ProcessMenu.PARAMETER_VOLTAGE -> "chemical.process.voltage_v";
+            case ProcessMenu.PARAMETER_FARADAIC_EFFICIENCY ->
+                    "chemical.process.faradaic_efficiency";
+            case ProcessMenu.PARAMETER_MEMBRANE_NA_FRACTION ->
+                    "chemical.process.membrane_na_fraction";
             default -> "chemical.process.value";
         };
     }

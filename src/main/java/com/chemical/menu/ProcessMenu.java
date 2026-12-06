@@ -85,6 +85,14 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_RATE_CONSTANT = 26;
     /** Roaster activation energy, J/mol. */
     public static final int PARAMETER_ACTIVATION_ENERGY = 27;
+    /** Electrolyser cell current, A. */
+    public static final int PARAMETER_CURRENT = 28;
+    /** Electrolyser cell voltage, V. */
+    public static final int PARAMETER_VOLTAGE = 29;
+    /** Electrolyser faradaic efficiency. */
+    public static final int PARAMETER_FARADAIC_EFFICIENCY = 30;
+    /** Electrolyser membrane sodium-migration fraction. */
+    public static final int PARAMETER_MEMBRANE_NA_FRACTION = 31;
 
     public final BlockPos blockPos;
 
@@ -136,6 +144,10 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_RESIDENCE -> be.roasterResidenceS();
             case PARAMETER_RATE_CONSTANT -> be.roasterRateConstantPerS();
             case PARAMETER_ACTIVATION_ENERGY -> be.roasterActivationEnergyJPerMol();
+            case PARAMETER_CURRENT -> be.electrolyzerCurrentA();
+            case PARAMETER_VOLTAGE -> be.electrolyzerVoltageV();
+            case PARAMETER_FARADAIC_EFFICIENCY -> be.electrolyzerFaradaicEfficiency();
+            case PARAMETER_MEMBRANE_NA_FRACTION -> be.electrolyzerMembraneNaFraction();
             default -> 0.0;
         };
     }
@@ -179,6 +191,10 @@ public class ProcessMenu extends AbstractContainerMenu
                     String.format(java.util.Locale.ROOT, "%.2e 1/s", value);
             case PARAMETER_ACTIVATION_ENERGY ->
                     String.format(java.util.Locale.ROOT, "%.0f J/mol", value);
+            case PARAMETER_CURRENT -> String.format(java.util.Locale.ROOT, "%.0f A", value);
+            case PARAMETER_VOLTAGE -> String.format(java.util.Locale.ROOT, "%.2f V", value);
+            case PARAMETER_FARADAIC_EFFICIENCY, PARAMETER_MEMBRANE_NA_FRACTION ->
+                    String.format(java.util.Locale.ROOT, "%.0f %%", value * 100.0);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -224,7 +240,12 @@ public class ProcessMenu extends AbstractContainerMenu
             // P4.2 roaster rows
             "conversion", "rate_constant_per_s", "decomposed_mol_s", "o2_partial_pa",
             "solids_holdup_mol", "carbonate_species", "oxide_species", "gas_product",
-            "co2_offgas_mol_s", "co2_offgas_frac", "solids_out_mol_s");
+            "co2_offgas_mol_s", "co2_offgas_frac", "solids_out_mol_s",
+            // P4.2 electrolyser rows
+            "current_a", "voltage_v", "faradaic_efficiency", "membrane_na_fraction",
+            "electrons_mol_s", "chlorine_mol_s", "hydrogen_mol_s", "sodium_hydroxide_mol_s",
+            "electric_power_w", "charge_c", "brine_mol_s", "gas_total_mol_s",
+            "liquid_total_mol_s");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -367,6 +388,16 @@ public class ProcessMenu extends AbstractContainerMenu
             case 27 -> be.setSetting(ContinuousProcessBlockEntity.ACTIVATION_ENERGY_J_PER_MOL,
                     Math.max(0.0, Math.min(1.0e6,
                             be.roasterActivationEnergyJPerMol() + stepSign * 5_000.0)));
+            case 28 -> be.setSetting(ContinuousProcessBlockEntity.CURRENT_A,
+                    Math.max(0.0, Math.min(1.0e6, be.electrolyzerCurrentA() + stepSign * 100.0)));
+            case 29 -> be.setSetting(ContinuousProcessBlockEntity.VOLTAGE_V,
+                    Math.max(0.1, Math.min(100.0, be.electrolyzerVoltageV() + stepSign * 0.25)));
+            case 30 -> be.setSetting(ContinuousProcessBlockEntity.FARADAIC_EFFICIENCY,
+                    Math.max(0.01, Math.min(1.0,
+                            be.electrolyzerFaradaicEfficiency() + stepSign * 0.05)));
+            case 31 -> be.setSetting(ContinuousProcessBlockEntity.MEMBRANE_NA_FRACTION,
+                    Math.max(0.0, Math.min(1.0,
+                            be.electrolyzerMembraneNaFraction() + stepSign * 0.05)));
             default -> { return false; }
         }
         return true;
