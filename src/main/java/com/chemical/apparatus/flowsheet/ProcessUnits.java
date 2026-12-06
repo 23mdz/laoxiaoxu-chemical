@@ -15,6 +15,7 @@ import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
 import com.chemical.core.unitop.impl.AbsorberDevice;
 import com.chemical.core.unitop.impl.CompressorDevice;
+import com.chemical.core.unitop.impl.RoasterDevice;
 import com.chemical.core.unitop.impl.GasSeparationDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
@@ -90,6 +91,7 @@ final class ProcessUnits
             case COMPRESSOR -> new Compressor(be);
             case ABSORBER -> new Absorber(be);
             case GAS_SEPARATION -> new GasSeparation(be);
+            case ROASTER -> new Roaster(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
             case EXTRACTOR -> new Extractor(be);
@@ -1392,6 +1394,127 @@ final class ProcessUnits
         {
             return "gas separation qmax=" + format(owner.qmaxMolPerKg(), 3)
                     + " mol/kg mass=" + format(owner.adsorbentMassKg(), 2) + " kg";
+        }
+    }
+
+    // --------------------------------------------------------------- roaster ----
+
+    /**
+     * Solids roaster: SOLID input streams are the carbonate feed, GAS input
+     * streams are the atmosphere. The {@code up} face is the offgas outlet
+     * (vented when not connected, like the flash drum); every other output face
+     * carries the roasted solids. The core {@link RoasterDevice} decomposes one
+     * carbonate to oxide + gas product (default limestone calcination); its
+     * kinetics use the block's temperature, residence time / holdup, segment
+     * count, Arrhenius A/Ea and O2 partial pressure.
+     */
+    static final class Roaster implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream solidIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream gasIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream solidOut = new ArrayMaterialStream();
+        private final ArrayMaterialStream offgas = new ArrayMaterialStream();
+
+        Roaster(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, byPhase(context.inputStreams(), true), gasIn);
+            gasIn.setPhase(Phase.GAS);
+            merge(flow, byPhase(context.inputStreams(), false), solidIn);
+            solidIn.setPhase(Phase.SOLID);
+            solidOut.clear();
+            offgas.clear();
+
+            if (!(solidIn.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel(
+                        "temperature_k", format(owner.targetTemperatureK(), 2),
+                        "gas_mol_s", format(gasIn.totalMolarFlow(), 5)), List.of(
+                        "no solid carbonate feed"));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(RoasterDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(RoasterDevice.PARAMETER_RESIDENCE, owner.roasterResidenceS());
+            parameters.put(RoasterDevice.PARAMETER_SEGMENT_COUNT, (double) owner.segmentCount());
+            parameters.put(RoasterDevice.PARAMETER_O2_PARTIAL, owner.o2PartialPressurePa());
+            parameters.put(RoasterDevice.PARAMETER_RATE_CONSTANT, owner.roasterRateConstantPerS());
+            parameters.put(RoasterDevice.PARAMETER_ACTIVATION_ENERGY,
+                    owner.roasterActivationEnergyJPerMol());
+            parameters.put(RoasterDevice.PARAMETER_SOLIDS_HOLDUP, owner.solidsHoldupMol());
+            RoasterDevice device = new RoasterDevice(flow.id());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(RoasterDevice.PORT_SOLID_IN, solidIn,
+                                RoasterDevice.PORT_GAS_IN, gasIn),
+                        Map.of(RoasterDevice.PORT_SOLID_OUT, solidOut,
+                                RoasterDevice.PORT_OFFGAS, offgas),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "temperature_k", format(owner.targetTemperatureK(), 2),
+                        "carbonate_species", device.carbonate().value()), errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (context.outputStreams().containsKey("up")) routed.put("up", offgas);
+            for (String port : context.outputStreams().keySet())
+                if (!"up".equals(port)) routed.put(port, solidOut);
+            route(context, routed);
+
+            RoasterDevice.Result result = device.lastResult();
+            String gasProduct = device.gasProduct().value();
+            owner.publish("roasting", panel(
+                    "conversion", format(result.conversion(), 4),
+                    "rate_constant_per_s", format(result.rateConstantPerSecond(), 3),
+                    "residence_time_s", format(result.residenceTimeS(), 1),
+                    "segments", Integer.toString(result.segmentCount()),
+                    "decomposed_mol_s", format(result.decomposedMolPerSecond(), 6),
+                    "temperature_k", format(result.temperatureK(), 2),
+                    "o2_partial_pa", format(result.oxygenPartialPressurePa(), 1),
+                    "solids_holdup_mol", format(result.solidsHoldupMol(), 3),
+                    "carbonate_species", device.carbonate().value(),
+                    "oxide_species", device.oxide().value(),
+                    "gas_product", gasProduct,
+                    "co2_offgas_mol_s",
+                    format(offgas.molarFlow(device.gasProduct()), 6),
+                    "co2_offgas_frac", format(moleFraction(offgas, gasProduct), 4),
+                    "solids_out_mol_s", format(solidOut.totalMolarFlow(), 6)), List.of());
+        }
+
+        /** Keeps the inputs whose stream phase is (or is not) gas. */
+        private static Map<String, MaterialStream> byPhase(Map<String, MaterialStream> inputs,
+                                                           boolean gas)
+        {
+            Map<String, MaterialStream> filtered = new LinkedHashMap<>();
+            for (Map.Entry<String, MaterialStream> entry : inputs.entrySet())
+            {
+                MaterialStream stream = entry.getValue();
+                if (stream == null) continue;
+                if ((stream.phase() == Phase.GAS) == gas) filtered.put(entry.getKey(), stream);
+            }
+            return filtered;
+        }
+
+        @Override
+        public String describe()
+        {
+            return "roaster T=" + format(owner.targetTemperatureK(), 2)
+                    + "K segments=" + owner.segmentCount()
+                    + " A=" + format(owner.roasterRateConstantPerS(), 2);
         }
     }
 

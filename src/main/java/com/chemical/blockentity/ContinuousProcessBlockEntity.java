@@ -70,7 +70,9 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         /** P4.2 gas absorber (appended after the compressor; older ordinals unchanged). */
         ABSORBER("process_absorber", 2_000),
         /** P4.2 gas-separation unit (appended after the absorber; older ordinals unchanged). */
-        GAS_SEPARATION("process_gas_separation", 3_000);
+        GAS_SEPARATION("process_gas_separation", 3_000),
+        /** P4.2 solids roaster (appended after the gas separation; older ordinals unchanged). */
+        ROASTER("process_roaster", 4_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -180,6 +182,16 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String AFFINITY_B_PA_INV = "affinity_b_pa_inv";
     /** Gas-separation regeneration-energy estimate, J/mol. */
     public static final String REGEN_ENERGY_J_PER_MOL = "regen_energy_j_per_mol";
+    /** Roaster mean solids residence time override, s (0 = auto from holdup/flow). */
+    public static final String RESIDENCE_S = "residence_s";
+    /** Roaster O2 partial pressure, Pa. */
+    public static final String O2_PARTIAL_PA = "o2_partial_pa";
+    /** Roaster Arrhenius pre-exponential rate constant, 1/s. */
+    public static final String RATE_CONSTANT_PER_S = "rate_constant_per_s";
+    /** Roaster activation energy, J/mol. */
+    public static final String ACTIVATION_ENERGY_J_PER_MOL = "activation_energy_j_per_mol";
+    /** Roaster solids holdup, mol (sets the residence time when residence_s is 0). */
+    public static final String SOLIDS_HOLDUP_MOL = "solids_holdup_mol";
 
     /**
      * Semantic ports of the distillation column. The flowsheet maps the physical
@@ -245,6 +257,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             case FLASH -> 70.0;
             case CRYSTALLIZER -> 20.0;
             case DISTILLATION -> 78.0;
+            case ROASTER -> 900.0;
             default -> 25.0;
         });
         settings.put(PRESSURE_PA, kind == Kind.FLASH ? 45_000.0 : 101_325.0);
@@ -258,7 +271,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(COOLANT_C, 20.0);
         settings.put(COOLANT_FLOW_LPS, kind == Kind.HEAT_EXCHANGER ? 0.5 : 0.0);
         settings.put(CONTROLLER_MAX_W, kind == Kind.CSTR ? 50_000.0 : 0.0);
-        settings.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : 0.0);
+        settings.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : kind == Kind.ROASTER ? 4.0 : 0.0);
         settings.put(STAGES, kind == Kind.EXTRACTOR ? 3.0 : 0.0);
         settings.put(EXTRACT_K, kind == Kind.EXTRACTOR ? 1.0 : 0.0);
         settings.put(EVAPORATION_G_PER_S, 0.0);
@@ -285,6 +298,11 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(AFFINITY_A_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-4 : 0.0);
         settings.put(AFFINITY_B_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-5 : 0.0);
         settings.put(REGEN_ENERGY_J_PER_MOL, kind == Kind.GAS_SEPARATION ? 2_500.0 : 0.0);
+        settings.put(RESIDENCE_S, 0.0);
+        settings.put(O2_PARTIAL_PA, 0.0);
+        settings.put(RATE_CONSTANT_PER_S, kind == Kind.ROASTER ? 1.0e6 : 0.0);
+        settings.put(ACTIVATION_ENERGY_J_PER_MOL, kind == Kind.ROASTER ? 120_000.0 : 0.0);
+        settings.put(SOLIDS_HOLDUP_MOL, kind == Kind.ROASTER ? 1.0 : 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -344,7 +362,10 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
 
     public void setTargetTemperatureC(double celsius)
     {
-        setSetting(TEMPERATURE_C, Math.max(0.0, Math.min(400.0, celsius)));
+        // the roaster runs at kiln temperatures; the other units keep the
+        // original 0..400 C panel range
+        double maximum = kind == Kind.ROASTER ? 1200.0 : 400.0;
+        setSetting(TEMPERATURE_C, Math.max(0.0, Math.min(maximum, celsius)));
     }
 
     public double targetTemperatureK()
@@ -483,6 +504,36 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double regenerationEnergyJPerMol()
     {
         return Math.max(0.0, Math.min(1.0e6, setting(REGEN_ENERGY_J_PER_MOL)));
+    }
+
+    /** Roaster residence time override, s (0 = auto), clamped to 0..1e6. */
+    public double roasterResidenceS()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(RESIDENCE_S)));
+    }
+
+    /** Roaster O2 partial pressure, Pa, clamped to 0..1e7 (default 0). */
+    public double o2PartialPressurePa()
+    {
+        return Math.max(0.0, Math.min(1.0e7, setting(O2_PARTIAL_PA)));
+    }
+
+    /** Roaster Arrhenius A, 1/s, clamped to 1e-6..1e12 (default 1e6). */
+    public double roasterRateConstantPerS()
+    {
+        return Math.max(1.0e-6, Math.min(1.0e12, setting(RATE_CONSTANT_PER_S)));
+    }
+
+    /** Roaster activation energy, J/mol, clamped to 0..1e6 (default 120000). */
+    public double roasterActivationEnergyJPerMol()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(ACTIVATION_ENERGY_J_PER_MOL)));
+    }
+
+    /** Roaster solids holdup, mol, clamped to 1e-6..1e6 (default 1.0). */
+    public double solidsHoldupMol()
+    {
+        return Math.max(1.0e-6, Math.min(1.0e6, setting(SOLIDS_HOLDUP_MOL)));
     }
 
     // ------------------------------------------------ distillation column ----

@@ -79,6 +79,12 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_AFFINITY_B = 23;
     /** Gas-separation regeneration-energy estimate, J/mol. */
     public static final int PARAMETER_REGEN_ENERGY = 24;
+    /** Roaster solids residence time, s (0 = auto). */
+    public static final int PARAMETER_RESIDENCE = 25;
+    /** Roaster Arrhenius pre-exponential A, 1/s. */
+    public static final int PARAMETER_RATE_CONSTANT = 26;
+    /** Roaster activation energy, J/mol. */
+    public static final int PARAMETER_ACTIVATION_ENERGY = 27;
 
     public final BlockPos blockPos;
 
@@ -127,6 +133,9 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_AFFINITY_A -> be.affinityAPaInv();
             case PARAMETER_AFFINITY_B -> be.affinityBPaInv();
             case PARAMETER_REGEN_ENERGY -> be.regenerationEnergyJPerMol();
+            case PARAMETER_RESIDENCE -> be.roasterResidenceS();
+            case PARAMETER_RATE_CONSTANT -> be.roasterRateConstantPerS();
+            case PARAMETER_ACTIVATION_ENERGY -> be.roasterActivationEnergyJPerMol();
             default -> 0.0;
         };
     }
@@ -164,6 +173,12 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_AFFINITY_A, PARAMETER_AFFINITY_B ->
                     String.format(java.util.Locale.ROOT, "%.2e 1/Pa", value);
             case PARAMETER_REGEN_ENERGY -> String.format(java.util.Locale.ROOT, "%.0f J/mol", value);
+            case PARAMETER_RESIDENCE -> value > 0.0
+                    ? String.format(java.util.Locale.ROOT, "%.0f s", value) : "auto";
+            case PARAMETER_RATE_CONSTANT ->
+                    String.format(java.util.Locale.ROOT, "%.2e 1/s", value);
+            case PARAMETER_ACTIVATION_ENERGY ->
+                    String.format(java.util.Locale.ROOT, "%.0f J/mol", value);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -205,7 +220,11 @@ public class ProcessMenu extends AbstractContainerMenu
             // P4.2 gas-separation rows
             "species_a", "species_b", "product_a_mol_s", "product_b_mol_s", "vent_mol_s",
             "selectivity_a", "selectivity_b", "adsorbent_mass_kg", "qmax_mol_per_kg",
-            "regen_energy_j");
+            "regen_energy_j",
+            // P4.2 roaster rows
+            "conversion", "rate_constant_per_s", "decomposed_mol_s", "o2_partial_pa",
+            "solids_holdup_mol", "carbonate_species", "oxide_species", "gas_product",
+            "co2_offgas_mol_s", "co2_offgas_frac", "solids_out_mol_s");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -280,8 +299,13 @@ public class ProcessMenu extends AbstractContainerMenu
                     Math.max(0.0, be.coolantFlowLps() + stepSign * 0.1));
             case 5 -> be.setSetting(ContinuousProcessBlockEntity.UA_W_PER_K,
                     Math.max(0.0, be.uaWPerK() + stepSign * 50.0));
-            case 6 -> be.setSetting(ContinuousProcessBlockEntity.SEGMENT_COUNT,
-                    Math.max(1.0, Math.min(100.0, Math.round(be.segmentCount() + stepSign * 5.0))));
+            case 6 -> {
+                double segmentStep = be.deviceKind() == ContinuousProcessBlockEntity.Kind.ROASTER
+                        ? 1.0 : 5.0;
+                be.setSetting(ContinuousProcessBlockEntity.SEGMENT_COUNT,
+                        Math.max(1.0, Math.min(100.0,
+                                Math.round(be.segmentCount() + stepSign * segmentStep))));
+            }
             case 7 -> {
                 if (be.deviceKind() == ContinuousProcessBlockEntity.Kind.DISTILLATION)
                     be.setSetting(ContinuousProcessBlockEntity.STAGE_COUNT,
@@ -334,6 +358,15 @@ public class ProcessMenu extends AbstractContainerMenu
             case 24 -> be.setSetting(ContinuousProcessBlockEntity.REGEN_ENERGY_J_PER_MOL,
                     Math.max(0.0, Math.min(1.0e6,
                             be.regenerationEnergyJPerMol() + stepSign * 250.0)));
+            case 25 -> be.setSetting(ContinuousProcessBlockEntity.RESIDENCE_S,
+                    Math.max(0.0, Math.min(86_400.0,
+                            be.roasterResidenceS() + stepSign * 30.0)));
+            case 26 -> be.setSetting(ContinuousProcessBlockEntity.RATE_CONSTANT_PER_S,
+                    Math.max(1.0e-6, Math.min(1.0e12,
+                            be.roasterRateConstantPerS() * (decrease ? 0.5 : 2.0))));
+            case 27 -> be.setSetting(ContinuousProcessBlockEntity.ACTIVATION_ENERGY_J_PER_MOL,
+                    Math.max(0.0, Math.min(1.0e6,
+                            be.roasterActivationEnergyJPerMol() + stepSign * 5_000.0)));
             default -> { return false; }
         }
         return true;

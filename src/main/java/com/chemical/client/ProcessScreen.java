@@ -107,6 +107,17 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 y = rowCompact(y, ProcessMenu.PARAMETER_REGEN_ENERGY,
                         "chemical.process.regen_energy");
             }
+            case ROASTER ->
+            {
+                y = rowCompact(y, ProcessMenu.PARAMETER_TEMPERATURE,
+                        "chemical.process.temperature");
+                y = rowCompact(y, ProcessMenu.PARAMETER_RESIDENCE, "chemical.process.residence");
+                y = rowCompact(y, ProcessMenu.PARAMETER_SEGMENTS, "chemical.process.segments");
+                y = rowCompact(y, ProcessMenu.PARAMETER_RATE_CONSTANT,
+                        "chemical.process.rate_constant");
+                y = rowCompact(y, ProcessMenu.PARAMETER_ACTIVATION_ENERGY,
+                        "chemical.process.activation_energy");
+            }
             case HEAT_EXCHANGER ->
             {
                 y = row(y, ProcessMenu.PARAMETER_COOLANT, "chemical.process.coolant");
@@ -244,6 +255,10 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
             case ProcessMenu.PARAMETER_AFFINITY_A -> "chemical.process.affinity_a";
             case ProcessMenu.PARAMETER_AFFINITY_B -> "chemical.process.affinity_b";
             case ProcessMenu.PARAMETER_REGEN_ENERGY -> "chemical.process.regen_energy";
+            case ProcessMenu.PARAMETER_RESIDENCE -> "chemical.process.residence";
+            case ProcessMenu.PARAMETER_RATE_CONSTANT -> "chemical.process.rate_constant";
+            case ProcessMenu.PARAMETER_ACTIVATION_ENERGY ->
+                    "chemical.process.activation_energy";
             default -> "chemical.process.value";
         };
     }
