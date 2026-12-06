@@ -3,6 +3,63 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 14 visualisation);
   data schema in 05, testing in 07, extending in 08
 
+## 1.46.0 (P4.0-P4.4: inorganic chemistry, generic sandbox, five process devices, ContentPack v3)
+
+> **Release note:** 1.46.0 is a **release candidate**, not `RELEASE_VERIFIED`. The 2-hour soak and the
+> two-client acceptance are still **IN PROGRESS**; the release jar is built only after they finish.
+
+### P4.0: ionic descriptors and electrolyte thermodynamics
+
+- 24 ionic descriptors (charge, radius, activity-coefficient parameters), Davies activity,
+  electrolyte solutions, acid/base pH and `IonicRegistry`; the ionic audit and its JSON schema run
+  as data validation.
+
+### P4.1: inorganic model families and the generic sandbox
+
+- 12 inorganic model families and 20 sandbox templates.
+- `SandboxReactionNetwork`/`MassActionKinetics`/`SandboxRuntime` are wired into `ReactionEngine`
+  as a per-vessel opt-in, so existing vessels keep the previous path until they opt in.
+- Real-server evidence recorded for H+ + OH- neutralisation, chlor-alkali, saponification and the
+  B2/B3 steps.
+
+### P4.2: five process devices
+
+- Compressor, absorber, gas separation, roaster and electrolyzer: core models, `ProcessUnits`
+  adapters, blocks, GUI and ServerLevel self-tests.
+- Real-client GUI: all five blocks open, parameters adjust, gas-separation/electrolyzer titles and
+  dense layouts fixed.
+
+### P4.3: inorganic data chains
+
+- Sandbox data chains for saponification, chlor-alkali, lime and sulfuric acid, with dedicated-server
+  evidence for the recorded steps (single-step `sandboxat`, not a full flowsheet).
+
+### P4.4: ContentPack schema v3
+
+- Schema v3 adds `ionic_reactions`, `electrolytes`, `equilibria`, `sandbox_templates` and `chains`,
+  plus a runtime overlay for templates, electrolytes and chains.
+- Runtime consumers: templates/electrolytes/chains only; `ionic_reactions`/`equilibria` are
+  validated but not consumed yet.
+
+### Verification and acceptance (2026-12-06)
+
+- 208 substances, 137 reactions (130 top-level ODE reactions + 7 unit operations) and 13
+  multi-channel reactions / 28 channels.
+- 895 JUnit tests in 119 suites, 0 failures; headless SELFTEST: 2091 checks + 29 walkthroughs,
+  0 FAIL; data audit and ionic audit (24 substances / 24 descriptors) 0 problems.
+- Five P4 process devices opened on a real client GUI.
+- Dedicated-server sandbox evidence: H+ + OH-, saponification, brine electrolysis, B2b lime
+  carbonation, B3b SO2 oxidation.
+- 2-hour six-device soak: **IN PROGRESS**, not accepted yet.
+- Two-client multiplayer: **IN PROGRESS**, not accepted yet.
+- Full 3 organic + 3 inorganic + 1 cross chain: **PARTIAL**.
+
+### Known limitations (1.46.0)
+
+- The sandbox is capability/template based, not a complete reaction predictor.
+- New ContentPack template ids without mass-action parameters are skipped as `MISSING_THERMO`;
+  overriding bundled ids reuses their parameters.
+
 ## 1.40.0 (P3.7-P3.9: survival economy, process control/visualisation, save/API stability)
 
 > **Release note:** 1.38.0 and 1.39.0 were **not released separately**. The P3.7, P3.8 and P3.9 work
