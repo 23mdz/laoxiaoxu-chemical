@@ -23,6 +23,7 @@ public enum SpeciesCapability
     METAL,
     SILVER,
     HALIDE,
+    CHLORIDE,
     GAS,
     PRECIPITATE,
     CHELATOR,

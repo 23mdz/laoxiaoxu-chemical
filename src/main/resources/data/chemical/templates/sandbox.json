@@ -35,7 +35,7 @@
         {
           "key": "halide",
           "role": "REACTANT",
-          "capabilities": ["HALIDE"],
+          "capabilities": ["CHLORIDE"],
           "stoichiometry": 1
         }
       ],

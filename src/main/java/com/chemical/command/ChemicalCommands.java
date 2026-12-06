@@ -7,6 +7,7 @@ import com.chemical.reaction.route.RouteBrowser;
 import com.chemical.reaction.route.RouteQuery;
 import com.chemical.reaction.route.RouteReport;
 import com.chemical.reaction.route.RouteResult;
+import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -33,7 +34,8 @@ import java.util.Map;
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
  * dump substance/reaction (full data-driven definitions), debug reactor
  * (rich vessel state), network (pump/jacket diagnostics), pour (amount chooser),
- * panel (reactor status screen) and reload (hot-reload the data tables).
+ * panel (reactor status screen), sandbox (generic P4.1 kinetics on the
+ * looked-at vessel) and reload (hot-reload the data tables).
  */
 public final class ChemicalCommands
 {
@@ -112,7 +114,12 @@ public final class ChemicalCommands
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource())))
                         .then(Commands.literal("pour").executes(ctx -> debugPour(ctx.getSource())))
-                        .then(Commands.literal("panel").executes(ctx -> debugPanel(ctx.getSource()))))
+                        .then(Commands.literal("panel").executes(ctx -> debugPanel(ctx.getSource())))
+                        .then(Commands.literal("sandbox")
+                                .then(Commands.argument("seconds",
+                                                IntegerArgumentType.integer(1, VesselSandboxRunner.MAX_SECONDS))
+                                        .executes(ctx -> debugSandbox(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "seconds"))))))
                 .then(Commands.literal("flowsheet")
                         .executes(ctx -> flowsheet(ctx.getSource(), FlowView.OVERVIEW))
                         .then(Commands.literal("info")
@@ -1229,6 +1236,47 @@ public final class ChemicalCommands
                 buf -> buf.writeBlockPos(pos));
         source.sendSuccess(() -> Component.literal(
                 "reactor panel opened at " + pos.toShortString()), false);
+        return 1;
+    }
+
+    /**
+     * {@code /chemical debug sandbox <seconds>}: runs the P4.1 generic sandbox
+     * kinetics on the looked-at vessel for the given simulated seconds, writes
+     * the net change back into the container and reports products, consumption
+     * and diagnostics. This is an explicit verification path, separate from the
+     * normal {@code ReactionEngine} tick.
+     */
+    private static int debugSandbox(CommandSourceStack source, int seconds)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        VesselBlockEntity vessel = lookedAtVessel(source);
+        if (vessel == null)
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        VesselSandboxRunner.Result result;
+        try
+        {
+            result = VesselSandboxRunner.run(vessel, seconds);
+        }
+        catch (RuntimeException e)
+        {
+            source.sendFailure(Component.literal("sandbox failed: " + e.getMessage()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "sandbox %ds: %d steps, extent %.4f mol, %d product(s), %d consumed, %d diagnostic(s)",
+                seconds, result.steps(), result.extentTotal(), result.producedGrams().size(),
+                result.consumedGrams().size(), result.diagnostics().size())), false);
+        for (Map.Entry<String, Double> entry : result.producedGrams().entrySet())
+            source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "  + %s %.3f g",
+                    entry.getKey(), entry.getValue())), false);
+        for (Map.Entry<String, Double> entry : result.consumedGrams().entrySet())
+            source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "  - %s %.3f g",
+                    entry.getKey(), entry.getValue())), false);
+        for (String diagnostic : result.diagnostics())
+            source.sendSuccess(() -> Component.literal("  ! " + diagnostic), false);
         return 1;
     }
 

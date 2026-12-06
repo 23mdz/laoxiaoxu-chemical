@@ -35,7 +35,7 @@
     },
     {
       "id": "chloride",
-      "capabilities": ["ELECTROLYTE", "HALIDE"]
+      "capabilities": ["ELECTROLYTE", "HALIDE", "CHLORIDE"]
     },
     {
       "id": "copper2",
