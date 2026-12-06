@@ -30,6 +30,8 @@ class SandboxReactionEngineIntegrationTest
     private static final String HYDROGEN_ION = "hydrogen_ion";
     private static final String HYDROXIDE = "hydroxide";
     private static final String WATER = "water";
+    private static final String HYDROGEN = "hydrogen";
+    private static final String OXYGEN = "oxygen";
 
     @BeforeAll
     static void registerFixtureSubstances()
@@ -37,6 +39,8 @@ class SandboxReactionEngineIntegrationTest
         register(HYDROGEN_ION, "H", 1.01);
         register(HYDROXIDE, "OH", 17.01);
         register(WATER, "H2O", 18.02);
+        register(HYDROGEN, "H2", 2.02);
+        register(OXYGEN, "O2", 32.0);
     }
 
     private static void register(String id, String formula, double molarMass)
@@ -73,12 +77,15 @@ class SandboxReactionEngineIntegrationTest
         VesselSandboxRunner.Result second = VesselSandboxRunner.stepOnce(container);
 
         assertEquals(1, second.steps());
-        assertEquals(0.0, second.extentTotal(), 1e-12,
-                "the second step has no H+/OH- left to react");
-        assertTrue(second.producedGrams().isEmpty(), "produced=" + second.producedGrams());
-        assertEquals(waterAfterFirst, container.getMass(WATER), 1e-12,
-                "water must not change on the no-op step");
+        // All eleven seed templates are now parameterised, so the remaining water
+        // is slowly electrolysed instead of being a second no-op.
+        assertTrue(second.extentTotal() > 0.0,
+                "expected the water-electrolysis family, extent=" + second.extentTotal());
+        assertTrue(container.getMass(HYDROGEN) > 0.0,
+                "hydrogen was not written back, contents=" + container.getContents());
+        assertTrue(container.getMass(WATER) < waterAfterFirst,
+                "water must be consumed by electrolysis, contents=" + container.getContents());
         assertEquals(initialMass, container.getTotalMass(), 1e-9,
-                "sandbox must conserve mass on the no-op step");
+                "sandbox must conserve mass across both steps");
     }
 }

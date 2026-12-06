@@ -64,14 +64,74 @@ public final class VesselSandboxRunner
     private static final SpeciesId SILVER_ION = new SpeciesId("silver_ion");
     private static final SpeciesId CHLORIDE = new SpeciesId("chloride");
     private static final SpeciesId SILVER_CHLORIDE = new SpeciesId("silver_chloride");
+    private static final SpeciesId IRON3 = new SpeciesId("iron3");
+    private static final SpeciesId IRON2 = new SpeciesId("iron2");
+    private static final SpeciesId IODIDE = new SpeciesId("iodide");
+    private static final SpeciesId IODINE = new SpeciesId("iodine");
+    private static final SpeciesId CALCIUM_CARBONATE = new SpeciesId("calcium_carbonate");
+    private static final SpeciesId CALCIUM_OXIDE = new SpeciesId("calcium_oxide");
+    private static final SpeciesId CALCIUM_CHLORIDE = new SpeciesId("calcium_chloride");
+    private static final SpeciesId CARBON_DIOXIDE = new SpeciesId("carbon_dioxide");
+    private static final SpeciesId SODIUM_HYDROXIDE = new SpeciesId("sodium_hydroxide");
+    private static final SpeciesId SODIUM_CARBONATE = new SpeciesId("sodium_carbonate");
+    private static final SpeciesId METHANE = new SpeciesId("methane");
+    private static final SpeciesId OXYGEN = new SpeciesId("oxygen");
+    private static final SpeciesId ZINC = new SpeciesId("zinc");
+    private static final SpeciesId ZINC2 = new SpeciesId("zinc2");
+    private static final SpeciesId COPPER2 = new SpeciesId("copper2");
+    private static final SpeciesId COPPER = new SpeciesId("copper");
+    private static final SpeciesId HYDROGEN = new SpeciesId("hydrogen");
+    private static final SpeciesId HYDROCHLORIC_ACID = new SpeciesId("hydrochloric_acid");
+    private static final SpeciesId CARBONIC_ACID = new SpeciesId("carbonic_acid");
 
-    private static final Map<String, MassActionKinetics.Parameters> PARAMETERS = Map.of(
-            "p4_strong_acid_base_water",
-            new MassActionKinetics.Parameters(1.0e3, 0.0, 1.0e14,
-                    Map.of(HYDROGEN_ION, 1, HYDROXIDE, 1), Map.of(WATER, 1), -55.83),
-            "p4_silver_chloride_precipitation",
-            new MassActionKinetics.Parameters(1.0e3, 0.0, 1.0e10,
-                    Map.of(SILVER_ION, 1, CHLORIDE, 1), Map.of(SILVER_CHLORIDE, 1), -65.50));
+    /**
+     * Rate parameters for every template in {@code sandbox.json}; the forward
+     * and reverse orders follow the template stoichiometry (the 0.5 O2 product
+     * of water electrolysis is published with an integral order of 1 because
+     * Parameters stores int orders). Enthalpy stays 0.0 for the seed families
+     * that carry no reaction-heat data, so the heat-power display reports zero
+     * rather than an invented value.
+     */
+    private static final Map<String, MassActionKinetics.Parameters> PARAMETERS = Map.ofEntries(
+            Map.entry("p4_strong_acid_base_water",
+                    new MassActionKinetics.Parameters(1.0e3, 0.0, 1.0e14,
+                            Map.of(HYDROGEN_ION, 1, HYDROXIDE, 1), Map.of(WATER, 1), -55.83)),
+            Map.entry("p4_silver_chloride_precipitation",
+                    new MassActionKinetics.Parameters(1.0e3, 0.0, 1.0e10,
+                            Map.of(SILVER_ION, 1, CHLORIDE, 1), Map.of(SILVER_CHLORIDE, 1), -65.50)),
+            Map.entry("p4_fe3_iodide_redox",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e8,
+                            Map.of(IRON3, 2, IODIDE, 2), Map.of(IRON2, 2, IODINE, 1), 0.0)),
+            Map.entry("p4_limestone_calcination",
+                    new MassActionKinetics.Parameters(1.0e-2, 0.0, 1.0e3,
+                            Map.of(CALCIUM_CARBONATE, 1),
+                            Map.of(CALCIUM_OXIDE, 1, CARBON_DIOXIDE, 1), 0.0)),
+            Map.entry("p4_co2_absorption",
+                    new MassActionKinetics.Parameters(1.0e1, 0.0, 1.0e6,
+                            Map.of(CARBON_DIOXIDE, 1, SODIUM_HYDROXIDE, 2),
+                            Map.of(SODIUM_CARBONATE, 1, WATER, 1), 0.0)),
+            Map.entry("p4_methane_combustion",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e20,
+                            Map.of(METHANE, 1, OXYGEN, 2),
+                            Map.of(CARBON_DIOXIDE, 1, WATER, 2), 0.0)),
+            Map.entry("p4_zinc_copper_displacement",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e20,
+                            Map.of(ZINC, 1, COPPER2, 1), Map.of(ZINC2, 1, COPPER, 1), 0.0)),
+            Map.entry("p4_water_electrolysis",
+                    new MassActionKinetics.Parameters(1.0e-3, 0.0, 1.0e-6,
+                            Map.of(WATER, 1), Map.of(HYDROGEN, 1, OXYGEN, 1), 0.0)),
+            Map.entry("p4_acid_carbonate_gas_evolution",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e8,
+                            Map.of(HYDROCHLORIC_ACID, 2, CALCIUM_CARBONATE, 1),
+                            Map.of(CALCIUM_CHLORIDE, 1, CARBON_DIOXIDE, 1, WATER, 1), 0.0)),
+            Map.entry("p4_co2_hydration",
+                    new MassActionKinetics.Parameters(1.0e-2, 0.0, 0.03,
+                            Map.of(CARBON_DIOXIDE, 1, WATER, 1),
+                            Map.of(CARBONIC_ACID, 1), 0.0)),
+            Map.entry("p4_agcl_dissolution",
+                    new MassActionKinetics.Parameters(1.0e-3, 0.0, 1.0e-10,
+                            Map.of(SILVER_CHLORIDE, 1),
+                            Map.of(SILVER_ION, 1, CHLORIDE, 1), 0.0)));
 
     /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;
