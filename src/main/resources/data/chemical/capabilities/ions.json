@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "species": [
+    {
+      "id": "acetate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "aluminium3",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "ammonium",
+      "capabilities": ["ACID", "ELECTROLYTE"]
+    },
+    {
+      "id": "barium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "bicarbonate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "bromide",
+      "capabilities": ["ELECTROLYTE", "HALIDE", "REDUCER"]
+    },
+    {
+      "id": "calcium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "carbonate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "chloride",
+      "capabilities": ["ELECTROLYTE", "HALIDE"]
+    },
+    {
+      "id": "copper2",
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+    },
+    {
+      "id": "hydrogen_ion",
+      "capabilities": ["ACID", "ELECTROLYTE"]
+    },
+    {
+      "id": "hydroxide",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "hypochlorite",
+      "capabilities": ["BASE", "ELECTROLYTE", "OXIDIZER"]
+    },
+    {
+      "id": "iodide",
+      "capabilities": ["ELECTROLYTE", "HALIDE", "REDUCER"]
+    },
+    {
+      "id": "iron2",
+      "capabilities": ["ELECTROLYTE", "METAL", "REDUCER"]
+    },
+    {
+      "id": "iron3",
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+    },
+    {
+      "id": "magnesium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "nitrate",
+      "capabilities": ["ELECTROLYTE", "OXIDIZER"]
+    },
+    {
+      "id": "phosphate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "potassium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "silver_ion",
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+    },
+    {
+      "id": "sodium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "sulfate",
+      "capabilities": ["ELECTROLYTE"]
+    },
+    {
+      "id": "zinc2",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    }
+  ]
+}
