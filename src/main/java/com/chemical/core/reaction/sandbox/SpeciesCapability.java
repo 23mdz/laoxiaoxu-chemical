@@ -32,6 +32,8 @@ public enum SpeciesCapability
     ELECTROLYTE,
     /** A carbonate/ore feed that decomposes on heating (calcination). */
     CALCINATION_FEED,
+    /** A solid carbonate that releases CO2 when attacked by acid (gas evolution). */
+    CARBONATE_SOLID,
     /** A combustible species that reacts with an oxidizer in a combustion template. */
     FUEL
 }

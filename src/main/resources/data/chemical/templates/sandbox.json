@@ -146,6 +146,45 @@
         {"species": "zinc2", "stoichiometry": 1},
         {"species": "copper", "stoichiometry": 1}
       ]
+    },
+    {
+      "id": "p4_water_electrolysis",
+      "family": "ELECTROLYSIS",
+      "slots": [
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "hydrogen", "stoichiometry": 1},
+        {"species": "oxygen", "stoichiometry": 0.5}
+      ]
+    },
+    {
+      "id": "p4_acid_carbonate_gas_evolution",
+      "family": "GAS_EVOLUTION",
+      "slots": [
+        {
+          "key": "acid",
+          "role": "REACTANT",
+          "capabilities": ["ACID"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "carbonate",
+          "role": "REACTANT",
+          "capabilities": ["CARBONATE_SOLID"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_chloride", "stoichiometry": 1},
+        {"species": "carbon_dioxide", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
     }
   ]
 }

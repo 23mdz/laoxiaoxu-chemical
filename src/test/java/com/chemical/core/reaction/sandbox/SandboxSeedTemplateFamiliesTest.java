@@ -17,13 +17,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * End-to-end check of the five authored P4.1 seed families.
+ * End-to-end check of the seven authored P4.1 seed families.
  *
  * <p>The bundled capability catalog and template document are read through the
  * production loaders (like {@link SandboxTemplateDataTest}) and enumerated with
- * one inventory holding every reactant of the five seed templates. Each slot
+ * one inventory holding every reactant of the seven seed templates. Each slot
  * needs only a positive amount to bind; the 2 mol sodium hydroxide inventory
- * covers the 2:1 absorption stoichiometry.</p>
+ * covers the 2:1 absorption stoichiometry and 2 mol acid the gas evolution
+ * stoichiometry.</p>
  */
 class SandboxSeedTemplateFamiliesTest
 {
@@ -34,7 +35,9 @@ class SandboxSeedTemplateFamiliesTest
             "p4_limestone_calcination",
             "p4_co2_absorption",
             "p4_methane_combustion",
-            "p4_zinc_copper_displacement");
+            "p4_zinc_copper_displacement",
+            "p4_water_electrolysis",
+            "p4_acid_carbonate_gas_evolution");
 
     private static SpeciesId id(String value)
     {
@@ -64,11 +67,13 @@ class SandboxSeedTemplateFamiliesTest
         amounts.put(id("oxygen"), 1.0);
         amounts.put(id("zinc"), 1.0);
         amounts.put(id("copper2"), 1.0);
+        amounts.put(id("water"), 1.0);
+        amounts.put(id("hydrochloric_acid"), 1.0);
         return InventorySnapshot.of(amounts);
     }
 
     @Test
-    void allFiveSeedFamiliesEnumerateFromRealData() throws IOException
+    void allSevenSeedFamiliesEnumerateFromRealData() throws IOException
     {
         TemplateRegistry registry = registry();
         for (String templateId : SEED_TEMPLATES)

@@ -27,7 +27,11 @@
     },
     {
       "id": "calcium_carbonate",
-      "capabilities": ["CALCINATION_FEED", "SALT"]
+      "capabilities": ["CALCINATION_FEED", "SALT", "CARBONATE_SOLID"]
+    },
+    {
+      "id": "calcium_chloride",
+      "capabilities": ["SALT"]
     },
     {
       "id": "calcium_ion",
@@ -52,6 +56,14 @@
     {
       "id": "copper2",
       "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+    },
+    {
+      "id": "hydrochloric_acid",
+      "capabilities": ["ACID"]
+    },
+    {
+      "id": "hydrogen",
+      "capabilities": ["GAS"]
     },
     {
       "id": "hydrogen_ion",
@@ -124,6 +136,10 @@
     {
       "id": "sulfate",
       "capabilities": ["ELECTROLYTE"]
+    },
+    {
+      "id": "water",
+      "capabilities": ["WATER", "SOLVENT"]
     },
     {
       "id": "zinc",
