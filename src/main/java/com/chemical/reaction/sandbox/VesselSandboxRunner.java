@@ -92,6 +92,11 @@ public final class VesselSandboxRunner
     private static final SpeciesId VEGETABLE_OIL = new SpeciesId("vegetable_oil");
     private static final SpeciesId SODIUM_OLEATE = new SpeciesId("sodium_oleate");
     private static final SpeciesId GLYCERIN = new SpeciesId("glycerin");
+    private static final SpeciesId CALCIUM_HYDROXIDE = new SpeciesId("calcium_hydroxide");
+    private static final SpeciesId SULFUR = new SpeciesId("sulfur");
+    private static final SpeciesId SULFUR_DIOXIDE = new SpeciesId("sulfur_dioxide");
+    private static final SpeciesId SULFUR_TRIOXIDE = new SpeciesId("sulfur_trioxide");
+    private static final SpeciesId SULFURIC_ACID = new SpeciesId("sulfuric_acid");
 
     /**
      * Rate parameters for every template in {@code sandbox.json}; the forward
@@ -156,7 +161,27 @@ public final class VesselSandboxRunner
             Map.entry("p4_bleach_formation",
                     new MassActionKinetics.Parameters(1.0e-2, 0.0, 1.0e8,
                             Map.of(CHLORINE, 1, SODIUM_HYDROXIDE, 2),
-                            Map.of(SODIUM_CHLORIDE, 1, SODIUM_HYPOCHLORITE, 1, WATER, 1), 0.0)));
+                            Map.of(SODIUM_CHLORIDE, 1, SODIUM_HYPOCHLORITE, 1, WATER, 1), 0.0)),
+            Map.entry("p4_lime_slaking",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e8,
+                            Map.of(CALCIUM_OXIDE, 1, WATER, 1),
+                            Map.of(CALCIUM_HYDROXIDE, 1), 0.0)),
+            Map.entry("p4_lime_carbonation",
+                    new MassActionKinetics.Parameters(1.0e1, 0.0, 1.0e6,
+                            Map.of(CALCIUM_HYDROXIDE, 1, CARBON_DIOXIDE, 1),
+                            Map.of(CALCIUM_CARBONATE, 1, WATER, 1), 0.0)),
+            Map.entry("p4_sulfur_combustion",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e20,
+                            Map.of(SULFUR, 1, OXYGEN, 1),
+                            Map.of(SULFUR_DIOXIDE, 1), 0.0)),
+            Map.entry("p4_so2_oxidation",
+                    new MassActionKinetics.Parameters(1.0e1, 0.0, 1.0e6,
+                            Map.of(SULFUR_DIOXIDE, 2, OXYGEN, 1),
+                            Map.of(SULFUR_TRIOXIDE, 2), 0.0)),
+            Map.entry("p4_so3_hydration",
+                    new MassActionKinetics.Parameters(1.0e2, 0.0, 1.0e14,
+                            Map.of(SULFUR_TRIOXIDE, 1, WATER, 1),
+                            Map.of(SULFURIC_ACID, 1), 0.0)));
 
     /** Lazily parsed capability/template data; warm after the first call. */
     private static SandboxRuntime runtime;

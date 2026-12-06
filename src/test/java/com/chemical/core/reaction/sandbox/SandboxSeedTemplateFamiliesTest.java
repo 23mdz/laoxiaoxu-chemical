@@ -43,7 +43,12 @@ class SandboxSeedTemplateFamiliesTest
             "p4_agcl_dissolution",
             "p4_brine_electrolysis",
             "p4_hcl_synthesis",
-            "p4_bleach_formation");
+            "p4_bleach_formation",
+            "p4_lime_slaking",
+            "p4_lime_carbonation",
+            "p4_sulfur_combustion",
+            "p4_so2_oxidation",
+            "p4_so3_hydration");
 
     private static SpeciesId id(String value)
     {
@@ -79,6 +84,11 @@ class SandboxSeedTemplateFamiliesTest
         amounts.put(id("sodium_chloride"), 2.0);
         amounts.put(id("chlorine"), 1.0);
         amounts.put(id("hydrogen"), 1.0);
+        amounts.put(id("calcium_oxide"), 1.0);
+        amounts.put(id("calcium_hydroxide"), 1.0);
+        amounts.put(id("sulfur"), 1.0);
+        amounts.put(id("sulfur_dioxide"), 2.0);
+        amounts.put(id("sulfur_trioxide"), 1.0);
         return InventorySnapshot.of(amounts);
     }
 

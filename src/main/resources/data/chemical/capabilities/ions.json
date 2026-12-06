@@ -34,8 +34,16 @@
       "capabilities": ["SALT"]
     },
     {
+      "id": "calcium_hydroxide",
+      "capabilities": ["SLAKED_LIME"]
+    },
+    {
       "id": "calcium_ion",
       "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "calcium_oxide",
+      "capabilities": ["QUICKLIME"]
     },
     {
       "id": "carbon_dioxide",
@@ -148,6 +156,18 @@
     {
       "id": "sulfate",
       "capabilities": ["ELECTROLYTE"]
+    },
+    {
+      "id": "sulfur",
+      "capabilities": ["SULFUR"]
+    },
+    {
+      "id": "sulfur_dioxide",
+      "capabilities": ["GAS", "SULFUR_DIOXIDE"]
+    },
+    {
+      "id": "sulfur_trioxide",
+      "capabilities": ["SULFUR_TRIOXIDE"]
     },
     {
       "id": "vegetable_oil",

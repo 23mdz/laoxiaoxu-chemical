@@ -9,6 +9,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -33,6 +35,15 @@ class SandboxTemplateDataTest
     private static final SpeciesId SILVER = new SpeciesId("silver_ion");
     private static final SpeciesId CHLORIDE = new SpeciesId("chloride");
     private static final SpeciesId SILVER_CHLORIDE = new SpeciesId("silver_chloride");
+    private static final SpeciesId CALCIUM_CARBONATE = new SpeciesId("calcium_carbonate");
+    private static final SpeciesId CALCIUM_OXIDE = new SpeciesId("calcium_oxide");
+    private static final SpeciesId CALCIUM_HYDROXIDE = new SpeciesId("calcium_hydroxide");
+    private static final SpeciesId CARBON_DIOXIDE = new SpeciesId("carbon_dioxide");
+    private static final SpeciesId SULFUR = new SpeciesId("sulfur");
+    private static final SpeciesId SULFUR_DIOXIDE = new SpeciesId("sulfur_dioxide");
+    private static final SpeciesId SULFUR_TRIOXIDE = new SpeciesId("sulfur_trioxide");
+    private static final SpeciesId SULFURIC_ACID = new SpeciesId("sulfuric_acid");
+    private static final SpeciesId OXYGEN = new SpeciesId("oxygen");
 
     private static final String TEMPLATE_RESOURCE = "/data/chemical/templates/sandbox.json";
 
@@ -56,6 +67,22 @@ class SandboxTemplateDataTest
         return new TemplateRegistry(templates);
     }
 
+    /** Template ids that matched one enumeration, for exact no-false-match assertions. */
+    private static Set<String> matchedTemplates(SandboxReactionNetwork.Result result)
+    {
+        return result.instances().stream()
+                .map(ReactionInstance::templateId)
+                .collect(Collectors.toSet());
+    }
+
+    private static ReactionInstance instanceFor(SandboxReactionNetwork.Result result, String templateId)
+    {
+        for (ReactionInstance instance : result.instances())
+            if (instance.templateId().equals(templateId)) return instance;
+        throw new AssertionError(templateId + " did not enumerate; found " + matchedTemplates(result)
+                + ", diagnostics " + result.diagnostics());
+    }
+
     @Test
     void bundledCapabilitiesAndTemplatesLoad() throws IOException
     {
@@ -68,9 +95,19 @@ class SandboxTemplateDataTest
                 "silver_ion capabilities: " + capabilities.capabilities(SILVER));
         assertTrue(capabilities.capabilities(CHLORIDE).contains(SpeciesCapability.HALIDE),
                 "chloride capabilities: " + capabilities.capabilities(CHLORIDE));
+        assertTrue(capabilities.capabilities(CALCIUM_OXIDE).contains(SpeciesCapability.QUICKLIME),
+                "calcium_oxide capabilities: " + capabilities.capabilities(CALCIUM_OXIDE));
+        assertTrue(capabilities.capabilities(CALCIUM_HYDROXIDE).contains(SpeciesCapability.SLAKED_LIME),
+                "calcium_hydroxide capabilities: " + capabilities.capabilities(CALCIUM_HYDROXIDE));
+        assertTrue(capabilities.capabilities(SULFUR).contains(SpeciesCapability.SULFUR),
+                "sulfur capabilities: " + capabilities.capabilities(SULFUR));
+        assertTrue(capabilities.capabilities(SULFUR_DIOXIDE).contains(SpeciesCapability.SULFUR_DIOXIDE),
+                "sulfur_dioxide capabilities: " + capabilities.capabilities(SULFUR_DIOXIDE));
+        assertTrue(capabilities.capabilities(SULFUR_TRIOXIDE).contains(SpeciesCapability.SULFUR_TRIOXIDE),
+                "sulfur_trioxide capabilities: " + capabilities.capabilities(SULFUR_TRIOXIDE));
 
         List<ReactionTemplate> templates = TemplateJsonLoader.parse(readTemplateResource());
-        assertEquals(15, templates.size());
+        assertEquals(20, templates.size());
         TemplateRegistry registry = new TemplateRegistry(templates);
         assertEquals("p4_strong_acid_base_water",
                 registry.find("p4_strong_acid_base_water").orElseThrow().id());
@@ -80,8 +117,11 @@ class SandboxTemplateDataTest
                 registry.find("p4_silver_chloride_precipitation").orElseThrow().id());
         assertEquals(TemplateFamily.PRECIPITATION,
                 registry.find("p4_silver_chloride_precipitation").orElseThrow().family());
-        assertEquals(3, registry.byFamily(TemplateFamily.ACID_BASE).size());
+        assertEquals(5, registry.byFamily(TemplateFamily.ACID_BASE).size());
         assertEquals(1, registry.byFamily(TemplateFamily.PRECIPITATION).size());
+        assertEquals(2, registry.byFamily(TemplateFamily.REDOX).size());
+        assertEquals(2, registry.byFamily(TemplateFamily.COMBUSTION).size());
+        assertEquals(2, registry.byFamily(TemplateFamily.GAS_ABSORPTION).size());
     }
 
     @Test
@@ -150,5 +190,82 @@ class SandboxTemplateDataTest
         assertEquals(Map.of(SILVER_CHLORIDE, 1.0), precipitation.products());
         assertEquals(SILVER, precipitation.bindings().get("metal"));
         assertEquals(CHLORIDE, precipitation.bindings().get("halide"));
+    }
+
+    @Test
+    void limeChainEnumeratesFromRealData() throws IOException
+    {
+        TemplateRegistry registry = templateRegistry();
+        CapabilityCatalog capabilities = capabilities();
+
+        SandboxReactionNetwork.Result calcination = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CALCIUM_CARBONATE, 1.0)), capabilities));
+        assertEquals(1, calcination.instances().size(), calcination.diagnostics().toString());
+        ReactionInstance burn = instanceFor(calcination, "p4_limestone_calcination");
+        assertEquals("p4_limestone_calcination", burn.templateId());
+        assertEquals(Map.of(CALCIUM_OXIDE, 1.0, CARBON_DIOXIDE, 1.0), burn.products());
+
+        SandboxReactionNetwork.Result slaking = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CALCIUM_OXIDE, 1.0, WATER, 1.0)), capabilities));
+        // water electrolysis also matches any inventory holding at least 1 mol water
+        assertEquals(Set.of("p4_lime_slaking", "p4_water_electrolysis"), matchedTemplates(slaking),
+                "diagnostics " + slaking.diagnostics());
+        ReactionInstance slake = instanceFor(slaking, "p4_lime_slaking");
+        assertEquals("p4_lime_slaking", slake.templateId());
+        assertEquals(TemplateFamily.ACID_BASE, slake.family());
+        assertEquals(Map.of(CALCIUM_OXIDE, 1.0, WATER, 1.0), slake.reactants());
+        assertEquals(Map.of(CALCIUM_HYDROXIDE, 1.0), slake.products());
+
+        SandboxReactionNetwork.Result carbonation = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(CALCIUM_HYDROXIDE, 1.0, CARBON_DIOXIDE, 1.0)),
+                        capabilities));
+        assertEquals(1, carbonation.instances().size(), carbonation.diagnostics().toString());
+        ReactionInstance carbonate = instanceFor(carbonation, "p4_lime_carbonation");
+        assertEquals("p4_lime_carbonation", carbonate.templateId());
+        assertEquals(TemplateFamily.ACID_BASE, carbonate.family());
+        assertEquals(Map.of(CALCIUM_HYDROXIDE, 1.0, CARBON_DIOXIDE, 1.0), carbonate.reactants());
+        assertEquals(Map.of(CALCIUM_CARBONATE, 1.0, WATER, 1.0), carbonate.products());
+    }
+
+    @Test
+    void sulfuricAcidChainEnumeratesFromRealData() throws IOException
+    {
+        TemplateRegistry registry = templateRegistry();
+        CapabilityCatalog capabilities = capabilities();
+
+        SandboxReactionNetwork.Result combustion = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(SULFUR, 1.0, OXYGEN, 1.0)), capabilities));
+        assertEquals(1, combustion.instances().size(), combustion.diagnostics().toString());
+        ReactionInstance burn = instanceFor(combustion, "p4_sulfur_combustion");
+        assertEquals("p4_sulfur_combustion", burn.templateId());
+        assertEquals(TemplateFamily.COMBUSTION, burn.family());
+        assertEquals(Map.of(SULFUR, 1.0, OXYGEN, 1.0), burn.reactants());
+        assertEquals(Map.of(SULFUR_DIOXIDE, 1.0), burn.products());
+
+        SandboxReactionNetwork.Result oxidation = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(SULFUR_DIOXIDE, 2.0, OXYGEN, 1.0)), capabilities));
+        assertEquals(1, oxidation.instances().size(), oxidation.diagnostics().toString());
+        ReactionInstance oxidize = instanceFor(oxidation, "p4_so2_oxidation");
+        assertEquals("p4_so2_oxidation", oxidize.templateId());
+        assertEquals(TemplateFamily.REDOX, oxidize.family());
+        assertEquals(Map.of(SULFUR_DIOXIDE, 2.0, OXYGEN, 1.0), oxidize.reactants());
+        assertEquals(Map.of(SULFUR_TRIOXIDE, 2.0), oxidize.products());
+
+        SandboxReactionNetwork.Result hydration = new SandboxReactionNetwork(registry)
+                .enumerate(TemplateContext.of(
+                        InventorySnapshot.of(Map.of(SULFUR_TRIOXIDE, 1.0, WATER, 1.0)), capabilities));
+        // water electrolysis also matches any inventory holding at least 1 mol water
+        assertEquals(Set.of("p4_so3_hydration", "p4_water_electrolysis"), matchedTemplates(hydration),
+                "diagnostics " + hydration.diagnostics());
+        ReactionInstance hydrate = instanceFor(hydration, "p4_so3_hydration");
+        assertEquals("p4_so3_hydration", hydrate.templateId());
+        assertEquals(TemplateFamily.GAS_ABSORPTION, hydrate.family());
+        assertEquals(Map.of(SULFUR_TRIOXIDE, 1.0, WATER, 1.0), hydrate.reactants());
+        assertEquals(Map.of(SULFURIC_ACID, 1.0), hydrate.products());
     }
 }

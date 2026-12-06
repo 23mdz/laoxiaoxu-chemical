@@ -40,5 +40,15 @@ public enum SpeciesCapability
     /** A triglyceride/fat feed for saponification. */
     FAT,
     /** A strong alkali (caustic) that hydrolyses a fat. */
-    CAUSTIC
+    CAUSTIC,
+    /** A solid basic oxide (quicklime, CaO) that slakes with water. */
+    QUICKLIME,
+    /** Hydrated/slaked lime (Ca(OH)2) that carbonates with CO2. */
+    SLAKED_LIME,
+    /** Elemental sulfur feed for combustion to sulfur dioxide. */
+    SULFUR,
+    /** Sulfur dioxide: the combustion product and the SO2 oxidation feed. */
+    SULFUR_DIOXIDE,
+    /** Sulfur trioxide: the acidic oxide hydrated to sulfuric acid. */
+    SULFUR_TRIOXIDE
 }

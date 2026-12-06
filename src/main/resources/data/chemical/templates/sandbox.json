@@ -311,6 +311,112 @@
         {"species": "sodium_hypochlorite", "stoichiometry": 1},
         {"species": "water", "stoichiometry": 1}
       ]
+    },
+    {
+      "id": "p4_lime_slaking",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "quicklime",
+          "role": "REACTANT",
+          "capabilities": ["QUICKLIME"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_hydroxide", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_lime_carbonation",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "slaked_lime",
+          "role": "REACTANT",
+          "capabilities": ["SLAKED_LIME"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "gas",
+          "role": "REACTANT",
+          "capabilities": ["GAS"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_carbonate", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_sulfur_combustion",
+      "family": "COMBUSTION",
+      "slots": [
+        {
+          "key": "sulfur",
+          "role": "REACTANT",
+          "capabilities": ["SULFUR"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "sulfur_dioxide", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_so2_oxidation",
+      "family": "REDOX",
+      "slots": [
+        {
+          "key": "reducer",
+          "role": "REACTANT",
+          "capabilities": ["SULFUR_DIOXIDE"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "sulfur_trioxide", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_so3_hydration",
+      "family": "GAS_ABSORPTION",
+      "slots": [
+        {
+          "key": "oxide",
+          "role": "REACTANT",
+          "capabilities": ["SULFUR_TRIOXIDE"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "sulfuric_acid", "stoichiometry": 1}
+      ]
     }
   ]
 }
