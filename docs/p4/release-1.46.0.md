@@ -27,9 +27,11 @@ P4.0–P4.4 are implemented in this worktree:
 
 - Build: `gradlew build` — **BUILD SUCCESSFUL**. Jar
   `release/chemical-1.46.0.jar` is **2,652,603 B**, SHA-256
-  `C87B9C8279E6A65BD5362937F951E890AF0D814BA85F0B7A111EF1EDC1101B06`
+  `67FD1AF9BD416EBE402946E18BB922FA449ECBBD40BCA1B9407C038EE482382C`
   (same size and SHA-256 as the deployed
-  `ch-test/mods/chemical-1.46.0.jar`).
+  `ch-test/mods/chemical-1.46.0.jar`). This is the jar rebuilt by the final
+  verify; it is deployed as `ch-test/mods/chemical-1.46.0.jar`.
+  最终 verify 重建后的 jar；已部署 ch-test。
 - JUnit: **895 tests / 119 suites / 0 failures**.
 - Headless SELFTEST: **2091 checks + 29 walkthroughs, 0 FAIL**.
 - JAR audit: **entries=1769 apparatus=99 placeable=60, problems=0 warnings=0**.
@@ -46,7 +48,7 @@ P4.0–P4.4 are implemented in this worktree:
 
 | Item | Status |
 | --- | --- |
-| Build artifact | PASS — 2,652,603 B, SHA-256 `C87B9C82…C1101B06` |
+| Build artifact | PASS — 2,652,603 B, SHA-256 `67FD1AF9…E482382C` |
 | JUnit / SELFTEST | PASS — 895/0, 2091/0 |
 | JAR audit | PASS — 1769 entries / 99 apparatus / 60 placeable, 0 problems |
 | Client boot smoke | PASS — 22 PASS / 0 FAIL (dev runClient, cert workaround) |
@@ -75,7 +77,7 @@ P4.0–P4.4 are implemented in this worktree:
 ## Artifact policy
 
 `release/chemical-1.46.0.jar` (2,652,603 B, SHA-256
-`C87B9C8279E6A65BD5362937F951E890AF0D814BA85F0B7A111EF1EDC1101B06`) is the
+`67FD1AF9BD416EBE402946E18BB922FA449ECBBD40BCA1B9407C038EE482382C`) is the
 built candidate; it is deployed as `ch-test/mods/chemical-1.46.0.jar` and all
 older jars were moved to `ch-test/mods-backup-p4/`. Generated jars are not
 added to git; only documentation is committed.
