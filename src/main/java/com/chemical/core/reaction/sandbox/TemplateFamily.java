@@ -33,5 +33,9 @@ public enum TemplateFamily
     /** Electrode-driven conversion. */
     ELECTROLYSIS,
     /** Chain growth of monomers into oligomers or polymers. */
-    POLYMERIZATION
+    POLYMERIZATION,
+    /** A gas dissolving into a liquid phase (absorption). */
+    GAS_ABSORPTION,
+    /** A solid dissociating back into solvated ions. */
+    DISSOLUTION
 }

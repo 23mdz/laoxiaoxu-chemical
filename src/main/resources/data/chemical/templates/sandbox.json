@@ -185,6 +185,43 @@
         {"species": "carbon_dioxide", "stoichiometry": 1},
         {"species": "water", "stoichiometry": 1}
       ]
+    },
+    {
+      "id": "p4_co2_hydration",
+      "family": "GAS_ABSORPTION",
+      "slots": [
+        {
+          "key": "gas",
+          "role": "REACTANT",
+          "capabilities": ["GAS"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "carbonic_acid", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_agcl_dissolution",
+      "family": "DISSOLUTION",
+      "slots": [
+        {
+          "key": "precipitate",
+          "role": "REACTANT",
+          "capabilities": ["PRECIPITATE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "silver_ion", "stoichiometry": 1},
+        {"species": "chloride", "stoichiometry": 1}
+      ]
     }
   ]
 }

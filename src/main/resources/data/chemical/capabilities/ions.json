@@ -46,6 +46,10 @@
       "capabilities": ["BASE", "ELECTROLYTE"]
     },
     {
+      "id": "carbonic_acid",
+      "capabilities": ["ACID"]
+    },
+    {
       "id": "chloride",
       "capabilities": ["ELECTROLYTE", "HALIDE", "CHLORIDE"]
     },
@@ -116,6 +120,10 @@
     {
       "id": "potassium_ion",
       "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "silver_chloride",
+      "capabilities": ["PRECIPITATE"]
     },
     {
       "id": "silver_ion",
