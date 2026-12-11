@@ -308,7 +308,7 @@ public class ChemicalMod
 
     private void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event)
     {
-        if (System.getenv("CHEMICAL_SELFTEST") != null)
+        if (Boolean.getBoolean("chemical.selfTestEnabled"))
             com.chemical.debug.ContainerSelfTest.run(event.getServer());
     }
 

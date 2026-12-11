@@ -74,7 +74,15 @@ if ($LASTEXITCODE -eq 0) {
 
 # ------------------------------------------------------- 4. headless selftest
 Log "[4/5] headless server self-test"
-$env:CHEMICAL_SELFTEST = "1"
+# Opt in through the JVM system property (read by ChemicalMod.onServerStarted); a stray
+# CHEMICAL_SELFTEST environment variable must never trigger the self-test on a player's server.
+$selfTestOption = "-Dchemical.selfTestEnabled=true"
+$javaToolOptionsPrev = $env:JAVA_TOOL_OPTIONS
+if ([string]::IsNullOrEmpty($javaToolOptionsPrev)) {
+    $env:JAVA_TOOL_OPTIONS = $selfTestOption
+} else {
+    $env:JAVA_TOOL_OPTIONS = "$javaToolOptionsPrev $selfTestOption"
+}
 $selfLog = Join-Path $logDir "selftest.log"
 $proc = Start-Process -FilePath ".\\gradlew.bat" -ArgumentList "runServer --console=plain" `
     -RedirectStandardOutput $selfLog -RedirectStandardError "$selfLog.err" -PassThru -WindowStyle Hidden
@@ -85,7 +93,11 @@ if (-not $proc.HasExited) {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     Stop-GameProcesses
 }
-$env:CHEMICAL_SELFTEST = $null
+if ($null -eq $javaToolOptionsPrev) {
+    Remove-Item Env:\JAVA_TOOL_OPTIONS -ErrorAction SilentlyContinue
+} else {
+    $env:JAVA_TOOL_OPTIONS = $javaToolOptionsPrev
+}
 $pass = (Select-String -Path $selfLog -Pattern '\[PASS\]' -ErrorAction SilentlyContinue | Measure-Object).Count
 $fail = (Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyContinue | Measure-Object).Count
 $done = (Select-String -Path $selfLog -Pattern 'chemistry self-test done' -ErrorAction SilentlyContinue | Measure-Object).Count
