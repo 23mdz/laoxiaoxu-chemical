@@ -53,7 +53,16 @@ if ($LASTEXITCODE -ne 0) { $summary += "AUDIT: FAIL"; } else { $summary += "AUDI
 
 # jar asset audit: models / blockstates / textures / lang / recipes / advancements
 $jarAudit = Join-Path $logDir "jar-audit.log"
-& $py (Join-Path $PSScriptRoot "jar_audit.py") *> $jarAudit
+$releaseJar = Get-ChildItem (Join-Path $root "release") -Filter "chemical-*.jar" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$builtJar = Get-ChildItem (Join-Path $root "build\\libs") -Filter "chemical-*.jar" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$jarToAudit = if ($releaseJar) { $releaseJar.FullName } elseif ($builtJar) { $builtJar.FullName } else { $null }
+if ($jarToAudit) {
+    & $py (Join-Path $PSScriptRoot "jar_audit.py") $jarToAudit *> $jarAudit
+} else {
+    "jar=missing (no release or build/libs jar)" | Set-Content $jarAudit -Encoding UTF8
+}
 $jarTail = Get-Content $jarAudit -Tail 2 | Out-String
 Log $jarTail.Trim()
 if ($LASTEXITCODE -ne 0) { $summary += "JAR: FAIL"; } else { $summary += "JAR: OK" }
