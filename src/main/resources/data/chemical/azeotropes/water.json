@@ -32,8 +32,9 @@
     },
     {
       "substance": "thf",
-      "fraction": 0.956,
-      "boiling_c": 64.0
+      "fraction": 0.946,
+      "boiling_c": 63.7,
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed., THF-water binary azeotrope (~94.6 wt% THF, 63.7 C); game approximation, not a process recipe"
     },
     {
       "substance": "pyridine",
