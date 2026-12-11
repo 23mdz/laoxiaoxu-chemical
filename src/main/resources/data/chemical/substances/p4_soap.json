@@ -1,0 +1,32 @@
+{
+  "substances": [
+    {
+      "id": "vegetable_oil",
+      "formula": "C57H104O6",
+      "name_en": "Vegetable Oil",
+      "name_zh": "植物油",
+      "state": "liquid",
+      "color": "#C9A227",
+      "density": 0.92,
+      "molar_mass": 885.4,
+      "melting_c": -10,
+      "boiling_c": 300,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "sodium_oleate",
+      "formula": "C18H33NaO2",
+      "name_en": "Sodium Oleate",
+      "name_zh": "油酸钠",
+      "state": "solid",
+      "color": "#F4F4E8",
+      "density": 0.95,
+      "molar_mass": 304.45,
+      "melting_c": 232,
+      "boiling_c": 360,
+      "flags": []
+    }
+  ]
+}

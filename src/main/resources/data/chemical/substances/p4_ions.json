@@ -1,0 +1,362 @@
+[
+  {
+    "id": "acetate",
+    "formula": "C2H3O2",
+    "name_en": "Acetate",
+    "name_zh": "乙酸根",
+    "state": "liquid",
+    "color": "#E8E0C8",
+    "density": 1.0,
+    "molar_mass": 59.04,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "aluminium3",
+    "formula": "Al",
+    "name_en": "Aluminium Ion",
+    "name_zh": "铝离子",
+    "state": "liquid",
+    "color": "#D0D8E0",
+    "density": 1.0,
+    "molar_mass": 26.98,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "ammonium",
+    "formula": "NH4",
+    "name_en": "Ammonium",
+    "name_zh": "铵根",
+    "state": "liquid",
+    "color": "#DCEBE6",
+    "density": 1.0,
+    "molar_mass": 18.04,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "barium_ion",
+    "formula": "Ba",
+    "name_en": "Barium Ion",
+    "name_zh": "钡离子",
+    "state": "liquid",
+    "color": "#C8D8C0",
+    "density": 1.0,
+    "molar_mass": 137.33,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "bicarbonate",
+    "formula": "HCO3",
+    "name_en": "Bicarbonate",
+    "name_zh": "碳酸氢根",
+    "state": "liquid",
+    "color": "#E8F0E8",
+    "density": 1.0,
+    "molar_mass": 61.02,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "bromide",
+    "formula": "Br",
+    "name_en": "Bromide",
+    "name_zh": "溴离子",
+    "state": "liquid",
+    "color": "#C89A6B",
+    "density": 1.0,
+    "molar_mass": 79.9,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "calcium_ion",
+    "formula": "Ca",
+    "name_en": "Calcium Ion",
+    "name_zh": "钙离子",
+    "state": "liquid",
+    "color": "#D8D8C8",
+    "density": 1.0,
+    "molar_mass": 40.08,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "carbonate",
+    "formula": "CO3",
+    "name_en": "Carbonate",
+    "name_zh": "碳酸根",
+    "state": "liquid",
+    "color": "#E0E8E0",
+    "density": 1.0,
+    "molar_mass": 60.01,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "chloride",
+    "formula": "Cl",
+    "name_en": "Chloride",
+    "name_zh": "氯离子",
+    "state": "liquid",
+    "color": "#B8E8C8",
+    "density": 1.0,
+    "molar_mass": 35.45,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "copper2",
+    "formula": "Cu",
+    "name_en": "Copper(II) Ion",
+    "name_zh": "铜离子",
+    "state": "liquid",
+    "color": "#3B7FD4",
+    "density": 1.0,
+    "molar_mass": 63.55,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "hydrogen_ion",
+    "formula": "H",
+    "name_en": "Hydrogen Ion",
+    "name_zh": "氢离子",
+    "state": "liquid",
+    "color": "#E8F0FF",
+    "density": 1.0,
+    "molar_mass": 1.01,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "hydroxide",
+    "formula": "OH",
+    "name_en": "Hydroxide",
+    "name_zh": "氢氧根",
+    "state": "liquid",
+    "color": "#E0F0F0",
+    "density": 1.0,
+    "molar_mass": 17.01,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "hypochlorite",
+    "formula": "ClO",
+    "name_en": "Hypochlorite",
+    "name_zh": "次氯酸根",
+    "state": "liquid",
+    "color": "#E8F4C8",
+    "density": 1.0,
+    "molar_mass": 51.45,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "iodide",
+    "formula": "I",
+    "name_en": "Iodide",
+    "name_zh": "碘离子",
+    "state": "liquid",
+    "color": "#A89060",
+    "density": 1.0,
+    "molar_mass": 126.9,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "iron2",
+    "formula": "Fe",
+    "name_en": "Iron(II) Ion",
+    "name_zh": "亚铁离子",
+    "state": "liquid",
+    "color": "#7FBF7F",
+    "density": 1.0,
+    "molar_mass": 55.85,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "iron3",
+    "formula": "Fe",
+    "name_en": "Iron(III) Ion",
+    "name_zh": "三价铁离子",
+    "state": "liquid",
+    "color": "#C08A3E",
+    "density": 1.0,
+    "molar_mass": 55.85,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "magnesium_ion",
+    "formula": "Mg",
+    "name_en": "Magnesium Ion",
+    "name_zh": "镁离子",
+    "state": "liquid",
+    "color": "#D0E0E0",
+    "density": 1.0,
+    "molar_mass": 24.31,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "nitrate",
+    "formula": "NO3",
+    "name_en": "Nitrate",
+    "name_zh": "硝酸根",
+    "state": "liquid",
+    "color": "#D0E8F0",
+    "density": 1.0,
+    "molar_mass": 62.0,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "phosphate",
+    "formula": "PO4",
+    "name_en": "Phosphate",
+    "name_zh": "磷酸根",
+    "state": "liquid",
+    "color": "#D8E0D0",
+    "density": 1.0,
+    "molar_mass": 94.97,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "potassium_ion",
+    "formula": "K",
+    "name_en": "Potassium Ion",
+    "name_zh": "钾离子",
+    "state": "liquid",
+    "color": "#C8B8E8",
+    "density": 1.0,
+    "molar_mass": 39.1,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "silver_ion",
+    "formula": "Ag",
+    "name_en": "Silver Ion",
+    "name_zh": "银离子",
+    "state": "liquid",
+    "color": "#C0C8D0",
+    "density": 1.0,
+    "molar_mass": 107.87,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "sodium_ion",
+    "formula": "Na",
+    "name_en": "Sodium Ion",
+    "name_zh": "钠离子",
+    "state": "liquid",
+    "color": "#D8D8F0",
+    "density": 1.0,
+    "molar_mass": 22.99,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "sulfate",
+    "formula": "SO4",
+    "name_en": "Sulfate",
+    "name_zh": "硫酸根",
+    "state": "liquid",
+    "color": "#E8E8D8",
+    "density": 1.0,
+    "molar_mass": 96.06,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  },
+  {
+    "id": "zinc2",
+    "formula": "Zn",
+    "name_en": "Zinc Ion",
+    "name_zh": "锌离子",
+    "state": "liquid",
+    "color": "#C8C8D8",
+    "density": 1.0,
+    "molar_mass": 65.38,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "ion"
+    ]
+  }
+]

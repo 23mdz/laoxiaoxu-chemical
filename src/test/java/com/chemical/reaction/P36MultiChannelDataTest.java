@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class P36MultiChannelDataTest
 {
-    private static final int LEGACY_REACTIONS = 123;
+    private static final int LEGACY_REACTIONS = 124;
     private static final int CHANNEL_REACTIONS = 13;
     private static final int CHANNELS = 28;
 

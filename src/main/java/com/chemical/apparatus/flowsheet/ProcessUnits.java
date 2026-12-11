@@ -13,6 +13,11 @@ import com.chemical.core.stream.impl.ArrayInventory;
 import com.chemical.core.stream.impl.ArrayMaterialStream;
 import com.chemical.core.thermo.impl.SinglePhaseFlashException;
 import com.chemical.core.unitop.impl.CstrDevice;
+import com.chemical.core.unitop.impl.AbsorberDevice;
+import com.chemical.core.unitop.impl.CompressorDevice;
+import com.chemical.core.unitop.impl.ElectrolyzerDevice;
+import com.chemical.core.unitop.impl.RoasterDevice;
+import com.chemical.core.unitop.impl.GasSeparationDevice;
 import com.chemical.core.unitop.impl.FlashDrumDevice;
 import com.chemical.core.unitop.impl.HeatExchangerDevice;
 import com.chemical.core.unitop.impl.HeaterDevice;
@@ -84,6 +89,11 @@ final class ProcessUnits
             case FLASH -> new Flash(be, targets);
             case HEAT_EXCHANGER -> new Exchanger(be);
             case HEATER -> new Heater(be);
+            case COMPRESSOR -> new Compressor(be);
+            case ABSORBER -> new Absorber(be);
+            case GAS_SEPARATION -> new GasSeparation(be);
+            case ROASTER -> new Roaster(be);
+            case ELECTROLYZER -> new Electrolyzer(be);
             case TANK -> null;
             case PFR -> new Pfr(be, targets);
             case EXTRACTOR -> new Extractor(be);
@@ -1018,8 +1028,627 @@ final class ProcessUnits
         }
     }
 
-    // ---------------------------------------------------------------- PFR ----
+    // ---------------------------------------------------------- compressor ----
 
+    /**
+     * Gas compressor: every connected inlet is the gas feed, every connected
+     * outlet gets the compressed gas (the flowsheet port names stay face-based;
+     * the core device sees the {@code gas_in}/{@code gas_out} convention). The
+     * gas phase is forced on the aggregated stream because this block is a gas
+     * service device. The core {@link CompressorDevice} supplies the isentropic
+     * temperature rise, the pressure ratio and the shaft power; the GUI settings
+     * mirror its parameters.
+     */
+    static final class Compressor implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream in = new ArrayMaterialStream();
+        private final ArrayMaterialStream out = new ArrayMaterialStream();
+
+        Compressor(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), in);
+            in.setPhase(Phase.GAS);
+            out.clear();
+            if (!(in.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("in_mol_s", "0",
+                        "ratio", format(owner.pressureRatio(), 2)), List.of());
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(CompressorDevice.PARAMETER_PRESSURE_RATIO, owner.pressureRatio());
+            parameters.put(CompressorDevice.PARAMETER_ISENTROPIC_EFFICIENCY,
+                    owner.isentropicEfficiency());
+            parameters.put(CompressorDevice.PARAMETER_CP, owner.cpJPerMolK());
+            parameters.put(CompressorDevice.PARAMETER_GAMMA, owner.gamma());
+            parameters.put(CompressorDevice.PARAMETER_POWER, owner.compressorPowerW());
+            CompressorDevice device = new CompressorDevice(flow.id());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(CompressorDevice.PORT_GAS_IN, in),
+                        Map.of(CompressorDevice.PORT_GAS_OUT, out),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode()),
+                        errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+            distribute(flow, context, out);
+            owner.publish("compressing", panel(
+                    "ratio", format(owner.pressureRatio(), 2),
+                    "efficiency_pct", format(owner.isentropicEfficiency() * 100.0, 0),
+                    "inlet_k", format(in.temperatureK(), 2),
+                    "outlet_k", format(out.temperatureK(), 2),
+                    "outlet_kpa", format(out.pressurePa() / 1000.0, 1),
+                    "power_w", format(device.lastPowerW(), 1),
+                    "in_mol_s", format(in.totalMolarFlow(), 4)), List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "compressor r=" + format(owner.pressureRatio(), 2)
+                    + " eta=" + format(owner.isentropicEfficiency(), 2);
+        }
+    }
+
+    // -------------------------------------------------------------- absorber ----
+
+    /**
+     * Packed gas absorber: GAS input streams are the gas feed, LIQUID/AQUEOUS
+     * input streams are the solvent feed. The {@code up} face is the offgas
+     * outlet (vented when not connected, like the flash drum); every other
+     * output face carries the rich liquid. The core {@link AbsorberDevice}
+     * transfers one solute species; the block's {@code solute} setting selects
+     * it, otherwise the dominant gas component is used and published so the
+     * choice is never hidden.
+     */
+    static final class Absorber implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream gasIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream solventIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream offgas = new ArrayMaterialStream();
+        private final ArrayMaterialStream richLiquid = new ArrayMaterialStream();
+
+        Absorber(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, byPhase(context.inputStreams(), true), gasIn);
+            gasIn.setPhase(Phase.GAS);
+            merge(flow, byPhase(context.inputStreams(), false), solventIn);
+            solventIn.setPhase(Phase.LIQUID);
+            offgas.clear();
+            richLiquid.clear();
+
+            SpeciesId solute = chooseSolute(gasIn);
+            if (solute == null || !(gasIn.totalMolarFlow() > 0.0)
+                    || !(solventIn.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("gas_mol_s", format(gasIn.totalMolarFlow(), 5),
+                        "solvent_mol_s", format(solventIn.totalMolarFlow(), 5)), List.of());
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(AbsorberDevice.PARAMETER_HENRY_CONSTANT, owner.henryConstant());
+            parameters.put(AbsorberDevice.PARAMETER_KLA_PER_S, owner.klaPerSecond());
+            parameters.put(AbsorberDevice.PARAMETER_CONTACT_VOLUME, owner.contactVolumeM3());
+            parameters.put(AbsorberDevice.PARAMETER_LIQUID_GAS_RATIO, owner.liquidGasRatio());
+            parameters.put(AbsorberDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            AbsorberDevice device = new AbsorberDevice(flow.id(), solute);
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(AbsorberDevice.PORT_GAS_IN, gasIn,
+                                AbsorberDevice.PORT_SOLVENT_IN, solventIn),
+                        Map.of(AbsorberDevice.PORT_OFFGAS, offgas,
+                                AbsorberDevice.PORT_RICH_LIQUID, richLiquid),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "solute", solute.value()), errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (context.outputStreams().containsKey("up")) routed.put("up", offgas);
+            for (String port : context.outputStreams().keySet())
+                if (!"up".equals(port)) routed.put(port, richLiquid);
+            route(context, routed);
+
+            AbsorberDevice.Result result = device.lastResult();
+            double saturation = solventIn.totalMolarFlow() > 0.0
+                    ? Math.max(0.0, Math.min(1.0,
+                            result.absorbedMolPerSecond() / solventIn.totalMolarFlow()))
+                    : 0.0;
+            owner.publish("absorbing", panel(
+                    "solute", solute.value(),
+                    "absorbed_mol_s", format(result.absorbedMolPerSecond(), 6),
+                    "gas_mol_s", format(gasIn.totalMolarFlow(), 5),
+                    "solvent_mol_s", format(solventIn.totalMolarFlow(), 5),
+                    "offgas_mol_s", format(offgas.totalMolarFlow(), 5),
+                    "offgas_solute_frac", format(moleFraction(offgas, solute.value()), 4),
+                    "pressure_drop_pa", format(result.pressureDropPa(), 1),
+                    "offgas_kpa", format(result.offgasPressurePa() / 1000.0, 1),
+                    "saturation", format(saturation, 4),
+                    "equilibrium_mol_m3", format(result.equilibriumConcentrationMolPerM3(), 4)),
+                    List.of());
+        }
+
+        private SpeciesId chooseSolute(MaterialStream gas)
+        {
+            String configured = owner.solute();
+            if (!configured.isEmpty())
+            {
+                SpeciesId requested = new SpeciesId(configured);
+                if (gas.molarFlow(requested) > 0.0) return requested;
+            }
+            SpeciesId dominant = null;
+            double bestFlow = -1.0;
+            for (SpeciesId species : gas.components())
+            {
+                double flow = gas.molarFlow(species);
+                if (flow > bestFlow)
+                {
+                    bestFlow = flow;
+                    dominant = species;
+                }
+            }
+            return dominant;
+        }
+
+        /** Keeps the inputs whose stream phase is (or is not) gas. */
+        private static Map<String, MaterialStream> byPhase(Map<String, MaterialStream> inputs,
+                                                           boolean gas)
+        {
+            Map<String, MaterialStream> filtered = new LinkedHashMap<>();
+            for (Map.Entry<String, MaterialStream> entry : inputs.entrySet())
+            {
+                MaterialStream stream = entry.getValue();
+                if (stream == null) continue;
+                if ((stream.phase() == Phase.GAS) == gas) filtered.put(entry.getKey(), stream);
+            }
+            return filtered;
+        }
+
+        @Override
+        public String describe()
+        {
+            return "absorber H=" + format(owner.henryConstant(), 2)
+                    + " kla=" + format(owner.klaPerSecond(), 3)
+                    + " L/G=" + format(owner.liquidGasRatio(), 2);
+        }
+    }
+
+    // ------------------------------------------------------- gas separation ----
+
+    /**
+     * Adsorptive gas separation (PSA/TSA) block adapter.
+     *
+     * <p>Every connected input face merges into the GAS feed. Outlet faces are
+     * mapped by convention: {@code up} is the A-rich regenerated product,
+     * {@code down} is the B-rich raffinate and every other connected outlet is
+     * the purge vent (when only two outlets are wired, no vent is routed). The
+     * two species come from the feed: the block's {@code solute} setting pins
+     * species A when present, otherwise the two largest gas components are
+     * used and published, so the choice is never hidden. The core
+     * {@link GasSeparationDevice} owns the competitive Langmuir model; this
+     * adapter only maps faces and publishes composition, selectivity,
+     * saturation and regeneration energy.</p>
+     */
+    static final class GasSeparation implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream feed = new ArrayMaterialStream();
+        private final ArrayMaterialStream productA = new ArrayMaterialStream();
+        private final ArrayMaterialStream productB = new ArrayMaterialStream();
+        private final ArrayMaterialStream vent = new ArrayMaterialStream();
+
+        GasSeparation(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), feed);
+            feed.setPhase(Phase.GAS);
+            productA.clear();
+            productB.clear();
+            vent.clear();
+
+            SpeciesId[] pair = choosePair(feed);
+            if (pair == null || !(feed.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("feed_mol_s", format(feed.totalMolarFlow(), 5),
+                        "mode", "gas separation"), List.of(
+                        "need at least two gas components, got " + feed.components()));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+            SpeciesId speciesA = pair[0];
+            SpeciesId speciesB = pair[1];
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(GasSeparationDevice.PARAMETER_ADSORBENT_MASS, owner.adsorbentMassKg());
+            parameters.put(GasSeparationDevice.PARAMETER_QMAX, owner.qmaxMolPerKg());
+            parameters.put(GasSeparationDevice.PARAMETER_AFFINITY_A, owner.affinityAPaInv());
+            parameters.put(GasSeparationDevice.PARAMETER_AFFINITY_B, owner.affinityBPaInv());
+            parameters.put(GasSeparationDevice.PARAMETER_PRESSURE, owner.pressurePa());
+            parameters.put(GasSeparationDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(GasSeparationDevice.PARAMETER_REGENERATION_ENERGY,
+                    owner.regenerationEnergyJPerMol());
+            GasSeparationDevice device = new GasSeparationDevice(flow.id(), speciesA, speciesB);
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(GasSeparationDevice.PORT_FEED, feed),
+                        Map.of(GasSeparationDevice.PORT_PRODUCT_A, productA,
+                                GasSeparationDevice.PORT_PRODUCT_B, productB,
+                                GasSeparationDevice.PORT_VENT, vent),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "species_a", speciesA.value(), "species_b", speciesB.value()),
+                        errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            Collection<String> ports = context.outputStreams().keySet();
+            String aPort = pickPort(ports, "up", "north", "south", "east", "west", "down");
+            String bPort = pickPort(ports, "down", "east", "west", "north", "south", "up");
+            if (aPort != null) routed.put(aPort, productA);
+            if (bPort != null && !bPort.equals(aPort)) routed.put(bPort, productB);
+            for (String port : ports)
+                if (!routed.containsKey(port)) routed.put(port, vent);
+            route(context, routed);
+
+            GasSeparationDevice.Result result = device.lastResult();
+            owner.publish("separating", panel(
+                    "species_a", speciesA.value(),
+                    "species_b", speciesB.value(),
+                    "feed_mol_s", format(feed.totalMolarFlow(), 6),
+                    "product_a_mol_s", format(productA.totalMolarFlow(), 6),
+                    "product_b_mol_s", format(productB.totalMolarFlow(), 6),
+                    "vent_mol_s", format(vent.totalMolarFlow(), 6),
+                    "selectivity_a", format(result.selectivity().getOrDefault(speciesA, 0.0), 4),
+                    "selectivity_b", format(result.selectivity().getOrDefault(speciesB, 0.0), 4),
+                    "saturation", format(result.saturation(), 4),
+                    "adsorbent_mass_kg", format(owner.adsorbentMassKg(), 3),
+                    "qmax_mol_per_kg", format(owner.qmaxMolPerKg(), 4),
+                    "regen_energy_j", format(result.regenerationEnergyJ(), 1),
+                    "pressure_kpa", format(owner.pressurePa() / 1000.0, 1)),
+                    List.of());
+        }
+
+        /**
+         * Species A is the configured {@code solute} when the feed carries it,
+         * otherwise the largest component; species B is the largest remaining
+         * component. {@code null} means the feed cannot be separated.
+         */
+        private SpeciesId[] choosePair(MaterialStream gas)
+        {
+            String configured = owner.solute();
+            SpeciesId preferred = null;
+            if (!configured.isEmpty())
+            {
+                SpeciesId requested = new SpeciesId(configured);
+                if (gas.molarFlow(requested) > 0.0) preferred = requested;
+            }
+            SpeciesId largest = null;
+            double largestFlow = -1.0;
+            for (SpeciesId species : gas.components())
+            {
+                double flow = gas.molarFlow(species);
+                if (flow > largestFlow)
+                {
+                    largestFlow = flow;
+                    largest = species;
+                }
+            }
+            SpeciesId speciesA = preferred != null ? preferred : largest;
+            SpeciesId speciesB = null;
+            double bestFlow = 0.0;
+            for (SpeciesId species : gas.components())
+            {
+                if (species.equals(speciesA)) continue;
+                double flow = gas.molarFlow(species);
+                if (flow > bestFlow)
+                {
+                    bestFlow = flow;
+                    speciesB = species;
+                }
+            }
+            if (speciesA == null || speciesB == null || !(bestFlow > 0.0)) return null;
+            return new SpeciesId[] {speciesA, speciesB};
+        }
+
+        @Override
+        public String describe()
+        {
+            return "gas separation qmax=" + format(owner.qmaxMolPerKg(), 3)
+                    + " mol/kg mass=" + format(owner.adsorbentMassKg(), 2) + " kg";
+        }
+    }
+
+    // --------------------------------------------------------------- roaster ----
+
+    /**
+     * Solids roaster: SOLID input streams are the carbonate feed, GAS input
+     * streams are the atmosphere. The {@code up} face is the offgas outlet
+     * (vented when not connected, like the flash drum); every other output face
+     * carries the roasted solids. The core {@link RoasterDevice} decomposes one
+     * carbonate to oxide + gas product (default limestone calcination); its
+     * kinetics use the block's temperature, residence time / holdup, segment
+     * count, Arrhenius A/Ea and O2 partial pressure.
+     */
+    static final class Roaster implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream solidIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream gasIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream solidOut = new ArrayMaterialStream();
+        private final ArrayMaterialStream offgas = new ArrayMaterialStream();
+
+        Roaster(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, byPhase(context.inputStreams(), true), gasIn);
+            gasIn.setPhase(Phase.GAS);
+            merge(flow, byPhase(context.inputStreams(), false), solidIn);
+            solidIn.setPhase(Phase.SOLID);
+            solidOut.clear();
+            offgas.clear();
+
+            if (!(solidIn.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel(
+                        "temperature_k", format(owner.targetTemperatureK(), 2),
+                        "gas_mol_s", format(gasIn.totalMolarFlow(), 5)), List.of(
+                        "no solid carbonate feed"));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(RoasterDevice.PARAMETER_TEMPERATURE, owner.targetTemperatureK());
+            parameters.put(RoasterDevice.PARAMETER_RESIDENCE, owner.roasterResidenceS());
+            parameters.put(RoasterDevice.PARAMETER_SEGMENT_COUNT, (double) owner.segmentCount());
+            parameters.put(RoasterDevice.PARAMETER_O2_PARTIAL, owner.o2PartialPressurePa());
+            parameters.put(RoasterDevice.PARAMETER_RATE_CONSTANT, owner.roasterRateConstantPerS());
+            parameters.put(RoasterDevice.PARAMETER_ACTIVATION_ENERGY,
+                    owner.roasterActivationEnergyJPerMol());
+            parameters.put(RoasterDevice.PARAMETER_SOLIDS_HOLDUP, owner.solidsHoldupMol());
+            RoasterDevice device = new RoasterDevice(flow.id());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(RoasterDevice.PORT_SOLID_IN, solidIn,
+                                RoasterDevice.PORT_GAS_IN, gasIn),
+                        Map.of(RoasterDevice.PORT_SOLID_OUT, solidOut,
+                                RoasterDevice.PORT_OFFGAS, offgas),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "temperature_k", format(owner.targetTemperatureK(), 2),
+                        "carbonate_species", device.carbonate().value()), errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (context.outputStreams().containsKey("up")) routed.put("up", offgas);
+            for (String port : context.outputStreams().keySet())
+                if (!"up".equals(port)) routed.put(port, solidOut);
+            route(context, routed);
+
+            RoasterDevice.Result result = device.lastResult();
+            String gasProduct = device.gasProduct().value();
+            owner.publish("roasting", panel(
+                    "conversion", format(result.conversion(), 4),
+                    "rate_constant_per_s", format(result.rateConstantPerSecond(), 3),
+                    "residence_time_s", format(result.residenceTimeS(), 1),
+                    "segments", Integer.toString(result.segmentCount()),
+                    "decomposed_mol_s", format(result.decomposedMolPerSecond(), 6),
+                    "temperature_k", format(result.temperatureK(), 2),
+                    "o2_partial_pa", format(result.oxygenPartialPressurePa(), 1),
+                    "solids_holdup_mol", format(result.solidsHoldupMol(), 3),
+                    "carbonate_species", device.carbonate().value(),
+                    "oxide_species", device.oxide().value(),
+                    "gas_product", gasProduct,
+                    "co2_offgas_mol_s",
+                    format(offgas.molarFlow(device.gasProduct()), 6),
+                    "co2_offgas_frac", format(moleFraction(offgas, gasProduct), 4),
+                    "solids_out_mol_s", format(solidOut.totalMolarFlow(), 6)), List.of());
+        }
+
+        /** Keeps the inputs whose stream phase is (or is not) gas. */
+        private static Map<String, MaterialStream> byPhase(Map<String, MaterialStream> inputs,
+                                                           boolean gas)
+        {
+            Map<String, MaterialStream> filtered = new LinkedHashMap<>();
+            for (Map.Entry<String, MaterialStream> entry : inputs.entrySet())
+            {
+                MaterialStream stream = entry.getValue();
+                if (stream == null) continue;
+                if ((stream.phase() == Phase.GAS) == gas) filtered.put(entry.getKey(), stream);
+            }
+            return filtered;
+        }
+
+        @Override
+        public String describe()
+        {
+            return "roaster T=" + format(owner.targetTemperatureK(), 2)
+                    + "K segments=" + owner.segmentCount()
+                    + " A=" + format(owner.roasterRateConstantPerS(), 2);
+        }
+    }
+
+    // ------------------------------------------------------------ electrolyzer ----
+
+    /**
+     * Chlor-alkali membrane electrolyser block adapter.
+     *
+     * <p>All connected inputs merge into the LIQUID brine feed. Output faces are
+     * mapped by convention: {@code up} is the anode chlorine gas, {@code down}
+     * the cathode hydrogen gas; the first remaining connected outlet (sorted by
+     * face name) is the cathode liquid (NaOH) and the next is the spent brine
+     * (anode liquid / depleted brine). Any further outlet stays zero. The core
+     * {@link ElectrolyzerDevice} owns the faradaic accounting; this adapter only
+     * maps faces and publishes current, voltage, electron flow, product rates
+     * and the faradaic efficiency.</p>
+     */
+    static final class Electrolyzer implements ProcessUnit
+    {
+        private final ContinuousProcessBlockEntity owner;
+        private final ArrayMaterialStream brineIn = new ArrayMaterialStream();
+        private final ArrayMaterialStream anodeGas = new ArrayMaterialStream();
+        private final ArrayMaterialStream cathodeGas = new ArrayMaterialStream();
+        private final ArrayMaterialStream cathodeLiquid = new ArrayMaterialStream();
+        private final ArrayMaterialStream spentBrine = new ArrayMaterialStream();
+
+        Electrolyzer(ContinuousProcessBlockEntity owner)
+        {
+            this.owner = owner;
+        }
+
+        @Override
+        public void evaluate(WorldFlowDevice flow, DeviceContext context) throws DeviceException
+        {
+            merge(flow, context.inputStreams(), brineIn);
+            brineIn.setPhase(Phase.LIQUID);
+            anodeGas.clear();
+            cathodeGas.clear();
+            cathodeLiquid.clear();
+            spentBrine.clear();
+
+            if (!(brineIn.totalMolarFlow() > 0.0))
+            {
+                owner.publish("idle", panel("current_a", format(owner.electrolyzerCurrentA(), 1),
+                        "voltage_v", format(owner.electrolyzerVoltageV(), 2)), List.of(
+                        "no liquid brine feed"));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                return;
+            }
+
+            Map<String, Double> parameters = new LinkedHashMap<>();
+            parameters.put(ElectrolyzerDevice.PARAMETER_CURRENT, owner.electrolyzerCurrentA());
+            parameters.put(ElectrolyzerDevice.PARAMETER_VOLTAGE, owner.electrolyzerVoltageV());
+            parameters.put(ElectrolyzerDevice.PARAMETER_FARADAIC_EFFICIENCY,
+                    owner.electrolyzerFaradaicEfficiency());
+            parameters.put(ElectrolyzerDevice.PARAMETER_MEMBRANE_NA_FRACTION,
+                    owner.electrolyzerMembraneNaFraction());
+            ElectrolyzerDevice device = new ElectrolyzerDevice(flow.id());
+            try
+            {
+                device.evaluate(new DeviceContext(flow.id(), context.dtSeconds(),
+                        Map.of(ElectrolyzerDevice.PORT_BRINE_IN, brineIn),
+                        Map.of(ElectrolyzerDevice.PORT_ANODE_GAS_OUT, anodeGas,
+                                ElectrolyzerDevice.PORT_CATHODE_GAS_OUT, cathodeGas,
+                                ElectrolyzerDevice.PORT_CATHODE_LIQUID_OUT, cathodeLiquid,
+                                ElectrolyzerDevice.PORT_DEPLETED_BRINE_OUT, spentBrine,
+                                ElectrolyzerDevice.PORT_ANODE_LIQUID_OUT, spentBrine),
+                        flow.holdup(), parameters));
+            }
+            catch (DeviceException exception)
+            {
+                owner.publish("error", panel("error", exception.diagnosticCode(),
+                        "current_a", format(owner.electrolyzerCurrentA(), 1)),
+                        errorLines(exception));
+                for (MutableMaterialStream stream : context.outputStreams().values()) stream.clear();
+                throw exception;
+            }
+            // The core writes the gas amounts with the brine phase; the outlet
+            // faces are gas edges, so publish them as GAS.
+            anodeGas.setPhase(Phase.GAS);
+            cathodeGas.setPhase(Phase.GAS);
+
+            Collection<String> ports = context.outputStreams().keySet();
+            String anodeGasPort = pickPort(ports, "up", "north", "east", "south", "west", "down");
+            String cathodeGasPort = pickPort(ports, "down", "east", "west", "north", "south", "up");
+            List<String> remaining = new ArrayList<>();
+            for (String port : new TreeSet<>(ports))
+            {
+                if (port.equals(anodeGasPort) || port.equals(cathodeGasPort)) continue;
+                remaining.add(port);
+            }
+            String cathodeLiquidPort = remaining.isEmpty() ? null : remaining.remove(0);
+            String spentBrinePort = remaining.isEmpty() ? null : remaining.remove(0);
+
+            LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
+            if (anodeGasPort != null) routed.put(anodeGasPort, anodeGas);
+            if (cathodeGasPort != null && !cathodeGasPort.equals(anodeGasPort))
+                routed.put(cathodeGasPort, cathodeGas);
+            if (cathodeLiquidPort != null) routed.put(cathodeLiquidPort, cathodeLiquid);
+            if (spentBrinePort != null) routed.put(spentBrinePort, spentBrine);
+            route(context, routed);
+
+            ElectrolyzerDevice.ElectronLedger ledger = device.lastLedger();
+            double dt = context.dtSeconds();
+            owner.publish("electrolyzing", panel(
+                    "current_a", format(owner.electrolyzerCurrentA(), 1),
+                    "voltage_v", format(owner.electrolyzerVoltageV(), 2),
+                    "faradaic_efficiency", format(owner.electrolyzerFaradaicEfficiency(), 3),
+                    "membrane_na_fraction", format(owner.electrolyzerMembraneNaFraction(), 3),
+                    "electrons_mol_s", format(ledger.electronsMol() / dt, 8),
+                    "chlorine_mol_s", format(ledger.chlorineMol() / dt, 8),
+                    "hydrogen_mol_s", format(ledger.hydrogenMol() / dt, 8),
+                    "sodium_hydroxide_mol_s", format(ledger.sodiumHydroxideMol() / dt, 8),
+                    "electric_power_w", format(ledger.electricEnergyJ() / dt, 2),
+                    "charge_c", format(ledger.chargeCoulombs(), 4),
+                    "brine_mol_s", format(brineIn.totalMolarFlow(), 6),
+                    "gas_total_mol_s", format(anodeGas.totalMolarFlow()
+                            + cathodeGas.totalMolarFlow(), 6),
+                    "liquid_total_mol_s", format(cathodeLiquid.totalMolarFlow()
+                            + spentBrine.totalMolarFlow(), 6)), List.of());
+        }
+
+        @Override
+        public String describe()
+        {
+            return "electrolyzer I=" + format(owner.electrolyzerCurrentA(), 0)
+                    + " A U=" + format(owner.electrolyzerVoltageV(), 2) + " V eta="
+                    + format(owner.electrolyzerFaradaicEfficiency(), 2);
+        }
+    }
+
+    // ---------------------------------------------------------------- PFR ----
     /**
      * Tube reactor: the P3.5 {@link PfrDevice} (tanks-in-series cascade). The
      * world container is the reactor holdup {@code H}: it must be pre-charged,

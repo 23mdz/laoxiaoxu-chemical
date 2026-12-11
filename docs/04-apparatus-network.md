@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[03 仿真内核](03-simulation-kernel.md) · 下一章：[05 数据格式](05-content-schema.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 4.1 容器模型
 
@@ -33,7 +33,7 @@ JSON 字段：`id/name_en/name_zh/shape/capacity/capacities/flags/color/prompt/c
 | `PumpBlockEntity` | 泵；2 L 储罐（自动补水到 1 L，留水桶空间）；控制模式 MANUAL/REDSTONE_ANALOG/REDSTONE_SWITCH；有效 RPM 决定流量预算；可作网络节点 |
 | `CoolingJacketBlockEntity` | 冷却夹套；500 mL 冷却液；与相邻容器换热；可倒入/舀出冷却水；进液/回水；泵循环读泵的**有效** RPM |
 | `MachineSettingsBlockEntity` | 加热套/搅拌器设置：目标温度、RPM、功率、控制模式；配置手杖打开 GUI；读档时 clamp |
-| `ContinuousProcessBlockEntity` | **P3.4 + P3.5 连续设备**：CSTR/闪蒸/换热器/储罐/加热器与 PFR/萃取器/结晶器/干燥器/精馏塔共用；六面 TUBE 端口（`NetworkNode`）；保存 Holdup/settings，同步 metrics/diagnostics 面板；参数按钮显示当前值 |
+| `ContinuousProcessBlockEntity` | **P3.4 + P3.5 + P4.2 连续设备**：CSTR/闪蒸/换热器/储罐/加热器与 PFR/萃取器/结晶器/干燥器/精馏塔共用；P4.2 的压缩机/吸收塔/气体分离/焙烧炉/电解槽复用同一方块实体与 `ProcessScreen`；六面 TUBE 端口（`NetworkNode`）；保存 Holdup/settings，同步 metrics/diagnostics 面板；参数按钮显示当前值 |
 | `ControllerBlockEntity` | **P3.8 PID 控制器**：扫描自身 5×5×5 内最近容器/连续设备读 PV（5 种源）；每 20 tick 跑一次 PID，输出量化成 0–15 模拟红石；锁存传感器故障；保存 SP/增益/模式/限幅/PV 源/积分/步数，信号与趋势是瞬态；`getUpdateTag` 推送面板值 |
 
 ## 4.4 管网
@@ -187,6 +187,22 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
   再接一条外部边会重复计质量。`cmo=false`/部分冷凝/非平衡再沸器返回 `DIST_UNSUPPORTED_MODE`。
 - 设备读数、端口证据与专用服务器结果见 [11 §11.8](11-p3-flowsheet.md) 与
   [P3.5 报告](p3/p3.5-report.md)。
+
+### 4.10.1 P4.2 流程设备（1.46.0）
+
+P4.2 追加 5 个流程设备，复用 `ContinuousProcessBlock`/`ContinuousProcessBlockEntity` 与 flowsheet
+调度路径，并由 `ProcessUnits` 适配 core 模型；方块、GUI 与 ServerLevel 自测同时交付：
+
+| 方块 | 设备 |
+| --- | --- |
+| `process_compressor` | 压缩机 |
+| `process_absorber` | 吸收塔 |
+| `process_gas_separation` | 气体分离 |
+| `process_roaster` | 焙烧炉 |
+| `process_electrolyzer` | 电解槽 |
+
+五设备的 `ProcessScreen` 已在真实客户端逐台打开并调整参数（1.46.0 发布候选证据）；完整范围与
+验收状态见 [release-1.46.0](p4/release-1.46.0.md)。
 
 ## 4.11 流程命令与诊断
 

@@ -2,7 +2,7 @@
 
 > 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 
-**当前版本：`chemical-1.40.0`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+**当前版本：`chemical-1.46.0`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
 
 ## 这是什么
 
@@ -21,9 +21,9 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 ## 能做什么
 
 - **玻璃仪器**：99 件器材，烧杯/烧瓶/试管/冷凝管/分液漏斗/滴定管/研钵/天平，60 件可放置。
-- **真实物质**：182 种物质，有密度、摩尔质量、熔沸点、颜色、危险性。
-- **化学反应**：136 条反应/操作，包括酯化、皂化、硝化、氧化、发酵、聚合、沉淀、电解、燃烧。
-- **连续设备**：10 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔。
+- **真实物质**：208 种物质，有密度、摩尔质量、熔沸点、颜色、危险性。
+- **化学反应**：137 条反应/操作，包括酯化、皂化、硝化、氧化、发酵、聚合、沉淀、电解、燃烧。
+- **连续设备**：15 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔，以及 P4 的压缩机、吸收塔、气体分离、焙烧炉、电解槽。
 - **自动控制**：泵、管道、红石、温度计开关、PID 过程控制器。
 - **生存内容**：盐/石灰/硫、生物质、塑料三条链；聚合物产品可做设备、建材、回收。
 - **教学**：实验手册（Ponder 式 3 章 10 页）、反应路线浏览器、流股表、拓扑叠加。
@@ -32,9 +32,9 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 1. 准备 **Minecraft 1.20.1 Java 版** 和 **Forge 47.4.28**。
 2. 用 HMCL：安装 1.20.1 → 安装 Forge 47.4.28 → 打开游戏目录。
-3. 把 **`chemical-1.40.0.jar`** 放进 `.minecraft/mods`。
+3. 把 **`chemical-1.46.0.jar`** 放进 `.minecraft/mods`。
 4. 启动器选择 **Forge 1.20.1** 启动。
-5. 主菜单 → Mods 里看到 `Chemical 1.40.0` 就装好了。
+5. 主菜单 → Mods 里看到 `Chemical 1.46.0` 就装好了。
 
 Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**。
 
@@ -116,9 +116,9 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 
 ## 技术细节（开发者 / 数据包作者）
 
-- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics
-- 182 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
-- 136 realistic reactions/operations (129 continuous ODE reactions + 7 unit operations, including **13 multi-channel reaction systems with 28 channels**) gated by assay (purity), temperature, pressure and vessel flags: esterification (reversible, acid hydrolysis is its reverse step), transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
+- 99 pieces of data-driven laboratory apparatus (test tubes, flasks, burettes, condensers, funnels, balances, electrolysis cell, ...); every container is placeable, plus 10 continuous process blocks (P3.4: CSTR, vacuum flash drum, heat exchanger, process tank, inline heater; P3.5: PFR, extractor, crystalliser, dryer, equilibrium distillation column) with original models/textures and live ProcessScreen metrics; P4.2 adds process_compressor, process_absorber, process_gas_separation, process_roaster and process_electrolyzer with ProcessScreen controls
+- 208 chemistry-aware substances (solid / liquid / gas, density, molar mass, melting/boiling points, hazards)
+- 137 realistic reactions/operations (130 continuous ODE reactions + 7 unit operations, including **13 multi-channel reaction systems with 28 channels**) gated by assay (purity), temperature, pressure and vessel flags: esterification (reversible, acid hydrolysis is its reverse step), transesterification, Claisen condensation, peptide bonds, soap making, oxidation, fermentation, halogenation, elimination/hydrolysis, nitration, sulfonation, Friedel-Crafts alkylation/acylation, reductions, Kolbe-Schmitt, iodometry, polymerisation, precipitation (solubility rules), metal displacement, electrolysis and refining, thermal decomposition, gas generation, combustion, precipitations, aqua regia, contact-process sulfuric acid, lime chemistry, distillation, staged distillation, reflux, fractional distillation, filtration, extraction, dissolution and cooling crystallisation
 - **Chemistry is always continuous ODE now** (P2): the legacy one-shot settlement engine is gone; every stoichiometric reaction must declare `kinetics.solver = "ode"` and is integrated together with the others in the vessel. Unit operations keep a separate duration beat
 - **Catalyst deactivation**: catalysts act as a rate-law concentration and decay first-order (298.15 K anchored; `deactivation_rate_per_s` / `deactivation_energy_kj_per_mol` / `rate_order`), so high-temperature runs slowly lose activity until more catalyst is added
 - **Pressure coupling**: gas species use the dimensionless activity `a_i = x_i P / P0`; the gas pressure is always included and the compressor adds +200 kPa on top. Pressurising shifts gas equilibria the Le Chatelier way (3A->B conversion 0.50/0.70/0.83 at 0/100/300 kPa; A->2B 0.30/0.22/0.16)
@@ -136,7 +136,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**779 tests in 94 suites**, 1.40.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**895 tests in 119 suites**, 1.46.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
 - Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a three-chapter guide (3 chapters / 10 pages / 9 controls) with 5 s particle hologram previews; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
@@ -235,8 +235,8 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (2031 checks + 29 walkthroughs)`;
-`./gradlew test` runs 779 JUnit tests in 94 suites, and the client smoke test reports 22 render checks.
+A green run currently reports `SELFTEST: OK (2091 checks + 29 walkthroughs)`;
+`./gradlew test` runs 895 JUnit tests in 119 suites, and the client smoke test reports 22 render checks.
 Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table)
 with block-level sync PASS (placements visible on both windows within 1.06-1.43 s), and a true
 2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample, TPS 20.000, MSPT 0.652 ms, no NaN).
@@ -252,9 +252,16 @@ screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS and the react
 text is now the complete `T15-95C · c25%` / `T25-110C · c25%` (advanced content 2 rows by
 design; see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
 
-> `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: it still expects the pre-P3.6
-> 123 reactions / 116 top-level ODE entries and therefore reports the 13 multi-channel reactions
-> (which carry `kinetics` inside each channel) as missing. It is not part of the release gate; the
+P4.5 state in 1.46.0: five new process devices were opened and adjusted in a real
+client; P4.4 ContentPack v3 and P4.3 B2/B3 data have automated and dedicated-server
+evidence. The P4 2-hour soak and the P4 two-client run are in progress and are not
+claimed as passed; 1.46.0 is a release candidate, not `RELEASE_VERIFIED`.
+See [docs/p4/release-1.46.0.md](docs/p4/release-1.46.0.md).
+
+> `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: its fixed baseline is the
+> pre-P3.6 123 reactions / 116 top-level ODE entries, while 1.46.0 ships 137 reactions / 130
+> top-level ODE entries, so it reports the count drift and the 13 multi-channel reactions (which
+> carry `kinetics` inside each channel) as missing. It is not part of the release gate; the
 > data audit and the JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` cover the channel schema.
 > See [docs/05 §5.8](docs/05-content-schema.md).
 

@@ -2,13 +2,13 @@
 
 [文档库首页](README.md) · 上一章：[05 数据格式](05-content-schema.md) · 下一章：[07 测试与性能](07-testing-and-performance.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 6.0 第一次进游戏做什么
 
 第一次玩请直接照 [00 新手入门](00-新手入门.md) 做；这里只放最短清单，详细按钮/截图在 00。
 
-1. 进入世界前确认 Mods 里有 `Chemical 1.40.0`；单人世界打开“允许作弊”。
+1. 进入世界前确认 Mods 里有 `Chemical 1.46.0`；单人世界打开“允许作弊”。
 2. 创造模式打开物品栏 → **“化学”** 标签，拿烧杯、试剂瓶、温度计、电加热套、实验手册。
 3. 手持空烧杯输入 `/chemical give substance water 200`，放下烧杯（水在里面）。
 4. 手持空试剂瓶输入 `/chemical give substance sodium_chloride 20`，右击烧杯倒入。
@@ -65,7 +65,7 @@
 5. 清空/断水：温度冲高，主产物下降，出现乌洛托品低聚物；降温到 40°C 则几乎不反应。
 6. 更好的做法是用 SWITCH 温度计 + 红石控制加热套（§6.8），让温度自己锁在 60–65 °C。
 
-> 全部 129 条单通道化学反应用 ODE 连续积分（多通道反应的每个通道同样走 ODE，见 §6.16），面板可见连续速率曲线。
+> 全部 130 条 ODE 化学反应连续积分（其中 13 条多通道反应的每个通道同样走 ODE，见 §6.16），面板可见连续速率曲线。
 
 ## 6.4 蒸馏
 
@@ -292,6 +292,14 @@ P3.5 的 5 个设备都走同一条 flowsheet 路径：放置后默认 **OBSERVE
 
 > 5 个设备都会保存 Holdup/settings 并在重进后恢复；`commit` 是内存开关，重进后回到 OBSERVE，需要重新开启。
 > 真实 GUI 5 设备验收（51 张截图）与专用服务器 44/0 的读数见 [gui-test-plan §17](p3/gui-test-plan.md)。
+
+### P4.2 流程设备（1.46.0）
+
+P4.2 追加 5 个流程设备：`process_compressor`（压缩机）、`process_absorber`（吸收塔）、
+`process_gas_separation`（气体分离）、`process_roaster`（焙烧炉）、`process_electrolyzer`（电解槽）。
+它们和 P3.4/P3.5 设备一样用 `ProcessScreen`（基础参数 + 高级 metrics/诊断），同样默认 OBSERVE、
+`/chemical flowsheet commit true` 后才输运；1.46.0 已在真实客户端逐台打开并调整参数（发布候选证据，
+见 [release-1.46.0](p4/release-1.46.0.md)）。
 
 ## 6.16 P3.6 多通道反应与路线浏览器
 

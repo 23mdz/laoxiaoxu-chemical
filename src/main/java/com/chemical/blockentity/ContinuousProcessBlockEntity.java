@@ -60,7 +60,21 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         CRYSTALLIZER("crystallizer", 4_000),
         DRYER("dryer", 2_000),
         /** P3.5-5b equilibrium-stage distillation column (appended to keep save ordinals stable). */
-        DISTILLATION("distillation_column", 6_000);
+        DISTILLATION("distillation_column", 6_000),
+        /**
+         * P4.2 gas compressor. Appended so older save ordinals stay valid; the
+         * block id is {@code process_compressor} because the standalone
+         * {@code compressor} machine already owns that id.
+         */
+        COMPRESSOR("process_compressor", 1_000),
+        /** P4.2 gas absorber (appended after the compressor; older ordinals unchanged). */
+        ABSORBER("process_absorber", 2_000),
+        /** P4.2 gas-separation unit (appended after the absorber; older ordinals unchanged). */
+        GAS_SEPARATION("process_gas_separation", 3_000),
+        /** P4.2 solids roaster (appended after the gas separation; older ordinals unchanged). */
+        ROASTER("process_roaster", 4_000),
+        /** P4.2 chlor-alkali electrolyser (appended after the roaster; older ordinals unchanged). */
+        ELECTROLYZER("process_electrolyzer", 5_000);
 
         private final String blockId;
         private final int capacityMl;
@@ -142,6 +156,52 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public static final String CONDENSER_TOTAL = "condenser_total";
     /** Distillation column: independent partial-vapourisation equilibrium reboiler (1 supported). */
     public static final String REBOILER_PARTIAL = "reboiler_partial_equilibrium";
+    /** Compressor pressure ratio p_out / p_in (>= 1). */
+    public static final String PRESSURE_RATIO = "pressure_ratio";
+    /** Compressor isentropic efficiency, 0 < eta <= 1. */
+    public static final String ISENTROPIC_EFFICIENCY = "isentropic_efficiency";
+    /** Compressor gas heat capacity, J/(mol*K). */
+    public static final String CP_J_PER_MOL_K = "cp_j_per_mol_k";
+    /** Compressor heat-capacity ratio gamma = cp/cv (> 1). */
+    public static final String GAMMA = "gamma";
+    /** Available shaft power for the compressor, W (0 = no explicit limit). */
+    public static final String POWER_W = "power_w";
+    /** Absorber Henry constant C* = H * p, mol/(m3*Pa). */
+    public static final String HENRY_CONSTANT = "henry_constant";
+    /** Absorber overall mass-transfer coefficient KLa, 1/s. */
+    public static final String KLA_PER_S = "kla_per_s";
+    /** Absorber gas-liquid contact volume, m3. */
+    public static final String CONTACT_VOLUME_M3 = "contact_volume_m3";
+    /** Absorber design liquid-to-gas molar ratio. */
+    public static final String LIQUID_GAS_RATIO = "liquid_gas_ratio";
+    /** Gas-separation adsorbent mass, kg. */
+    public static final String ADSORBENT_MASS_KG = "adsorbent_mass_kg";
+    /** Gas-separation Langmuir capacity qmax, mol/kg. */
+    public static final String QMAX_MOL_PER_KG = "qmax_mol_per_kg";
+    /** Gas-separation species-A Langmuir affinity, 1/Pa. */
+    public static final String AFFINITY_A_PA_INV = "affinity_a_pa_inv";
+    /** Gas-separation species-B Langmuir affinity, 1/Pa. */
+    public static final String AFFINITY_B_PA_INV = "affinity_b_pa_inv";
+    /** Gas-separation regeneration-energy estimate, J/mol. */
+    public static final String REGEN_ENERGY_J_PER_MOL = "regen_energy_j_per_mol";
+    /** Roaster mean solids residence time override, s (0 = auto from holdup/flow). */
+    public static final String RESIDENCE_S = "residence_s";
+    /** Roaster O2 partial pressure, Pa. */
+    public static final String O2_PARTIAL_PA = "o2_partial_pa";
+    /** Roaster Arrhenius pre-exponential rate constant, 1/s. */
+    public static final String RATE_CONSTANT_PER_S = "rate_constant_per_s";
+    /** Roaster activation energy, J/mol. */
+    public static final String ACTIVATION_ENERGY_J_PER_MOL = "activation_energy_j_per_mol";
+    /** Roaster solids holdup, mol (sets the residence time when residence_s is 0). */
+    public static final String SOLIDS_HOLDUP_MOL = "solids_holdup_mol";
+    /** Electrolyser cell current, A. */
+    public static final String CURRENT_A = "current_a";
+    /** Electrolyser cell voltage, V. */
+    public static final String VOLTAGE_V = "voltage_v";
+    /** Electrolyser faradaic efficiency in (0, 1]. */
+    public static final String FARADAIC_EFFICIENCY = "faradaic_efficiency";
+    /** Fraction of the charge carried by sodium migration through the membrane, 0..1. */
+    public static final String MEMBRANE_NA_FRACTION = "membrane_na_fraction";
 
     /**
      * Semantic ports of the distillation column. The flowsheet maps the physical
@@ -207,6 +267,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             case FLASH -> 70.0;
             case CRYSTALLIZER -> 20.0;
             case DISTILLATION -> 78.0;
+            case ROASTER -> 900.0;
             default -> 25.0;
         });
         settings.put(PRESSURE_PA, kind == Kind.FLASH ? 45_000.0 : 101_325.0);
@@ -220,7 +281,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(COOLANT_C, 20.0);
         settings.put(COOLANT_FLOW_LPS, kind == Kind.HEAT_EXCHANGER ? 0.5 : 0.0);
         settings.put(CONTROLLER_MAX_W, kind == Kind.CSTR ? 50_000.0 : 0.0);
-        settings.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : 0.0);
+        settings.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : kind == Kind.ROASTER ? 4.0 : 0.0);
         settings.put(STAGES, kind == Kind.EXTRACTOR ? 3.0 : 0.0);
         settings.put(EXTRACT_K, kind == Kind.EXTRACTOR ? 1.0 : 0.0);
         settings.put(EVAPORATION_G_PER_S, 0.0);
@@ -233,6 +294,29 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         settings.put(CMO, kind == Kind.DISTILLATION ? 1.0 : 0.0);
         settings.put(CONDENSER_TOTAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
         settings.put(REBOILER_PARTIAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        settings.put(PRESSURE_RATIO, kind == Kind.COMPRESSOR ? 2.0 : 0.0);
+        settings.put(ISENTROPIC_EFFICIENCY, kind == Kind.COMPRESSOR ? 0.8 : 0.0);
+        settings.put(CP_J_PER_MOL_K, kind == Kind.COMPRESSOR ? 29.1 : 0.0);
+        settings.put(GAMMA, kind == Kind.COMPRESSOR ? 1.4 : 0.0);
+        settings.put(POWER_W, 0.0);
+        settings.put(HENRY_CONSTANT, kind == Kind.ABSORBER ? 1.0e-4 : 0.0);
+        settings.put(KLA_PER_S, kind == Kind.ABSORBER ? 1.0e-2 : 0.0);
+        settings.put(CONTACT_VOLUME_M3, kind == Kind.ABSORBER ? 1.0 : 0.0);
+        settings.put(LIQUID_GAS_RATIO, kind == Kind.ABSORBER ? 1.0 : 0.0);
+        settings.put(ADSORBENT_MASS_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
+        settings.put(QMAX_MOL_PER_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
+        settings.put(AFFINITY_A_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-4 : 0.0);
+        settings.put(AFFINITY_B_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-5 : 0.0);
+        settings.put(REGEN_ENERGY_J_PER_MOL, kind == Kind.GAS_SEPARATION ? 2_500.0 : 0.0);
+        settings.put(RESIDENCE_S, 0.0);
+        settings.put(O2_PARTIAL_PA, 0.0);
+        settings.put(RATE_CONSTANT_PER_S, kind == Kind.ROASTER ? 1.0e6 : 0.0);
+        settings.put(ACTIVATION_ENERGY_J_PER_MOL, kind == Kind.ROASTER ? 120_000.0 : 0.0);
+        settings.put(SOLIDS_HOLDUP_MOL, kind == Kind.ROASTER ? 1.0 : 0.0);
+        settings.put(CURRENT_A, kind == Kind.ELECTROLYZER ? 1_000.0 : 0.0);
+        settings.put(VOLTAGE_V, kind == Kind.ELECTROLYZER ? 3.0 : 0.0);
+        settings.put(FARADAIC_EFFICIENCY, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
+        settings.put(MEMBRANE_NA_FRACTION, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
     }
 
     // ------------------------------------------------------------- access ----
@@ -292,7 +376,10 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
 
     public void setTargetTemperatureC(double celsius)
     {
-        setSetting(TEMPERATURE_C, Math.max(0.0, Math.min(400.0, celsius)));
+        // the roaster runs at kiln temperatures; the other units keep the
+        // original 0..400 C panel range
+        double maximum = kind == Kind.ROASTER ? 1200.0 : 400.0;
+        setSetting(TEMPERATURE_C, Math.max(0.0, Math.min(maximum, celsius)));
     }
 
     public double targetTemperatureK()
@@ -347,6 +434,144 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public double evaporationGPerS()
     {
         return Math.max(0.0, setting(EVAPORATION_G_PER_S));
+    }
+
+    /** Compressor pressure ratio p_out / p_in, clamped to 1..20 (default 2.0). */
+    public double pressureRatio()
+    {
+        return Math.max(1.0, Math.min(20.0, setting(PRESSURE_RATIO)));
+    }
+
+    /** Compressor isentropic efficiency, clamped to 0.1..1 (default 0.8). */
+    public double isentropicEfficiency()
+    {
+        return Math.max(0.1, Math.min(1.0, setting(ISENTROPIC_EFFICIENCY)));
+    }
+
+    /** Compressor gas heat capacity, J/(mol*K), clamped to 1..1000 (default 29.1). */
+    public double cpJPerMolK()
+    {
+        return Math.max(1.0, Math.min(1000.0, setting(CP_J_PER_MOL_K)));
+    }
+
+    /** Compressor heat-capacity ratio gamma, clamped to 1.01..2 (default 1.4). */
+    public double gamma()
+    {
+        return Math.max(1.01, Math.min(2.0, setting(GAMMA)));
+    }
+
+    /** Available shaft power for the compressor, W; 0 means no explicit limit. */
+    public double compressorPowerW()
+    {
+        return Math.max(0.0, setting(POWER_W));
+    }
+
+    /** Absorber Henry constant, mol/(m3*Pa), clamped to 1e-8..1 (default 1e-4). */
+    public double henryConstant()
+    {
+        return Math.max(1.0e-8, Math.min(1.0, setting(HENRY_CONSTANT)));
+    }
+
+    /** Absorber KLa, 1/s, clamped to 1e-6..100 (default 0.01). */
+    public double klaPerSecond()
+    {
+        return Math.max(1.0e-6, Math.min(100.0, setting(KLA_PER_S)));
+    }
+
+    /** Absorber contact volume, m3, clamped to 1e-6..1000 (default 1.0). */
+    public double contactVolumeM3()
+    {
+        return Math.max(1.0e-6, Math.min(1000.0, setting(CONTACT_VOLUME_M3)));
+    }
+
+    /** Absorber design liquid/gas ratio, clamped to 0.01..100 (default 1.0). */
+    public double liquidGasRatio()
+    {
+        return Math.max(0.01, Math.min(100.0, setting(LIQUID_GAS_RATIO)));
+    }
+
+    /** Gas-separation adsorbent mass, kg, clamped to 0.01..1000 (default 1.0). */
+    public double adsorbentMassKg()
+    {
+        return Math.max(0.01, Math.min(1000.0, setting(ADSORBENT_MASS_KG)));
+    }
+
+    /** Gas-separation Langmuir capacity qmax, mol/kg, clamped to 1e-3..100 (default 1.0). */
+    public double qmaxMolPerKg()
+    {
+        return Math.max(1.0e-3, Math.min(100.0, setting(QMAX_MOL_PER_KG)));
+    }
+
+    /** Gas-separation species-A affinity, 1/Pa, clamped to 1e-10..1 (default 1e-4). */
+    public double affinityAPaInv()
+    {
+        return Math.max(1.0e-10, Math.min(1.0, setting(AFFINITY_A_PA_INV)));
+    }
+
+    /** Gas-separation species-B affinity, 1/Pa, clamped to 1e-10..1 (default 1e-5). */
+    public double affinityBPaInv()
+    {
+        return Math.max(1.0e-10, Math.min(1.0, setting(AFFINITY_B_PA_INV)));
+    }
+
+    /** Gas-separation regeneration-energy estimate, J/mol, clamped to 0..1e6 (default 2500). */
+    public double regenerationEnergyJPerMol()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(REGEN_ENERGY_J_PER_MOL)));
+    }
+
+    /** Roaster residence time override, s (0 = auto), clamped to 0..1e6. */
+    public double roasterResidenceS()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(RESIDENCE_S)));
+    }
+
+    /** Roaster O2 partial pressure, Pa, clamped to 0..1e7 (default 0). */
+    public double o2PartialPressurePa()
+    {
+        return Math.max(0.0, Math.min(1.0e7, setting(O2_PARTIAL_PA)));
+    }
+
+    /** Roaster Arrhenius A, 1/s, clamped to 1e-6..1e12 (default 1e6). */
+    public double roasterRateConstantPerS()
+    {
+        return Math.max(1.0e-6, Math.min(1.0e12, setting(RATE_CONSTANT_PER_S)));
+    }
+
+    /** Roaster activation energy, J/mol, clamped to 0..1e6 (default 120000). */
+    public double roasterActivationEnergyJPerMol()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(ACTIVATION_ENERGY_J_PER_MOL)));
+    }
+
+    /** Roaster solids holdup, mol, clamped to 1e-6..1e6 (default 1.0). */
+    public double solidsHoldupMol()
+    {
+        return Math.max(1.0e-6, Math.min(1.0e6, setting(SOLIDS_HOLDUP_MOL)));
+    }
+
+    /** Electrolyser cell current, A, clamped to 0..1e6 (default 1000). */
+    public double electrolyzerCurrentA()
+    {
+        return Math.max(0.0, Math.min(1.0e6, setting(CURRENT_A)));
+    }
+
+    /** Electrolyser cell voltage, V, clamped to 0.1..100 (default 3.0). */
+    public double electrolyzerVoltageV()
+    {
+        return Math.max(0.1, Math.min(100.0, setting(VOLTAGE_V)));
+    }
+
+    /** Electrolyser faradaic efficiency, clamped to 0.01..1 (default 1.0). */
+    public double electrolyzerFaradaicEfficiency()
+    {
+        return Math.max(0.01, Math.min(1.0, setting(FARADAIC_EFFICIENCY)));
+    }
+
+    /** Membrane sodium-migration fraction, clamped to 0..1 (default 1.0). */
+    public double electrolyzerMembraneNaFraction()
+    {
+        return Math.max(0.0, Math.min(1.0, setting(MEMBRANE_NA_FRACTION)));
     }
 
     // ------------------------------------------------ distillation column ----

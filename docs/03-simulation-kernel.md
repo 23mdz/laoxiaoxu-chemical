@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[02 架构](02-architecture.md) · 下一章：[04 装置与管网](04-apparatus-network.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 3.1 目标与硬约束
 
@@ -222,11 +222,13 @@ progress/elapsed/cooldown）在加载时被忽略并重置（`LegacyRemovalTest`
 | `core.unitop`（22 类） | 229 | P3.4 10 类 56：混合/分流守恒、Tank 容量、泵空转、加热器/换热器能量、CSTR 解析对比、闪蒸物料衡算/单相失败；**P3.5 新增**：PFR 45、精馏 36、萃取/结晶/干燥 92 |
 | `MetricSpecTest`（P3.4-G） | 10 | 产线四指标通用化：不依赖乙酸乙酯的反应/产物配置 |
 
-运行：`./gradlew test`（**600 项 / 73 个套件全过**；RK4 实测 0.58 µs/step、0.01 B/step）。P3.4 的 241 项
+运行：`./gradlew test`（**1.46.0 合计 895 项 / 119 个套件全过**；下表是 P3.6 基线 600 项；RK4 实测
+0.58 µs/step、0.01 B/step）。P3.4 的 241 项
 （P3 新增 203：`core` 下 195 + `SubstanceIngredientTest` 6 + `ContinuousRatesApiTest` 2；原有 38）
 之上，P3.5 新增 **229** 项（`core.thermo` 46、PFR 45、精馏 36、分离 92、`MetricSpecTest` 10），
-P3.6 新增 **130** 项（sandbox 67、结构数据 6、通道 12、多通道数据 9、路线 30、vessel channels 命令 6），
-全部不加载 Minecraft；游戏内适配由 §3.18 的 P3.5/P3.6 自测覆盖。
+P3.6 新增 **130** 项（sandbox 67、结构数据 6、通道 12、多通道数据 9、路线 30、vessel channels 命令 6）；
+P3.7–P3.9 与 P4 的新增见 [07](07-testing-and-performance.md)。全部不加载 Minecraft；游戏内适配由
+§3.18 的 P3.5/P3.6 自测与 P4 设备自测覆盖。
 
 ## 3.14 P3 分层架构与单位契约
 

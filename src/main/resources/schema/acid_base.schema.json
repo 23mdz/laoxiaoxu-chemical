@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chemical.example/schema/acid_base.schema.json",
+  "title": "P4 acid/base equilibrium file",
+  "description": "Schema for data/chemical/equilibria/acid_base.json: acid/base dissociation steps used by the electrolyte solver. 'pka' is the thermodynamic pKa at 'reference_temperature_k'; 'valid_temperature_k' bounds the data validity window.",
+  "type": "object",
+  "required": [
+    "schema",
+    "equilibria"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "equilibria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/equilibrium"
+      }
+    }
+  },
+  "$defs": {
+    "equilibrium": {
+      "type": "object",
+      "required": [
+        "id",
+        "acid",
+        "type",
+        "strength",
+        "source",
+        "valid_temperature_k"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "acid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conjugate_base": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "acid",
+            "base"
+          ]
+        },
+        "strength": {
+          "enum": [
+            "strong",
+            "weak"
+          ]
+        },
+        "pka": {
+          "type": "number"
+        },
+        "enthalpy_kj_mol": {
+          "type": "number"
+        },
+        "reference_temperature_k": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "valid_temperature_k": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

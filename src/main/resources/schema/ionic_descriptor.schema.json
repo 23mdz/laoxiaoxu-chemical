@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chemical.example/schema/ionic_descriptor.schema.json",
+  "title": "P4 ionic descriptor file",
+  "description": "Schema for data/chemical/electrolytes/ions.json: one IonicDescriptor per entry. The formula is the element formula without charge decoration; the net charge lives only in 'charge' and must agree with 'kind'. 'valid_temperature_k' is the aqueous-model validity window.",
+  "type": "object",
+  "required": [
+    "schema",
+    "ions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "ions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/descriptor"
+      }
+    }
+  },
+  "$defs": {
+    "descriptor": {
+      "type": "object",
+      "required": [
+        "id",
+        "formula",
+        "display_formula",
+        "charge",
+        "kind",
+        "aqueous",
+        "elements",
+        "source",
+        "valid_temperature_k",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "formula": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "display_formula": {
+          "type": "string",
+          "minLength": 1
+        },
+        "charge": {
+          "type": "integer",
+          "minimum": -3,
+          "maximum": 3
+        },
+        "kind": {
+          "enum": [
+            "CATION",
+            "ANION",
+            "NEUTRAL"
+          ]
+        },
+        "aqueous": {
+          "type": "boolean"
+        },
+        "elements": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Z][a-z]?$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valid_temperature_k": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

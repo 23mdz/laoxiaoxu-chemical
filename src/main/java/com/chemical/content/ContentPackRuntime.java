@@ -1,0 +1,288 @@
+package com.chemical.content;
+
+import com.chemical.chemistry.ionic.IonicRegistry;
+import com.chemical.core.electrolyte.IonicDescriptor;
+import com.chemical.core.reaction.sandbox.ReactionTemplate;
+import com.chemical.core.species.SpeciesApi.SpeciesId;
+
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Runtime registry of the schema 3 content kinds (P4.4-2).
+ *
+ * <p>Whereas {@link ContentPackRegistry} is a read-only snapshot of the most
+ * recently applied pack, this registry owns the <em>effective</em> runtime
+ * state that consumers use:</p>
+ *
+ * <ul>
+ *   <li>{@code sandbox_templates}: the built-in templates stay owned by
+ *       {@code VesselSandboxRunner}; it layers these pack templates on top by
+ *       id (a pack template with a built-in id replaces it, a new id is
+ *       appended in application order).</li>
+ *   <li>{@code electrolytes}: published as the {@link IonicRegistry} overlay,
+ *       so the effective ionic catalog contains them and a pack cannot
+ *       redeclare a bundled id.</li>
+ *   <li>{@code chains}: kept for runtime queries (command/diagnostic/test); a
+ *       chain always exposes its ordered step ids through
+ *       {@link #chainSteps(String)} and {@link #describeChains()}.</li>
+ * </ul>
+ *
+ * <p>Installation is atomic per pack: every duplicate check runs before
+ * anything is published, and an exception leaves the previous state (and the
+ * ionic catalog) untouched; the caller {@link ContentPack#apply()} then rolls
+ * its substance/reaction registrations back. Across packs the ids are unique,
+ * while re-applying the same pack directory replaces that pack's own
+ * contribution (the hot-reload path re-runs the loader).</p>
+ *
+ * <p>The registry notices a full ionic-catalog load ({@link IonicRegistry#loadBuiltin()}
+ * or {@link IonicRegistry#loadDirectory(Path)}) through {@link IonicRegistry#generation()}
+ * and forgets the pack contributions, so a data reload re-applies the packs on
+ * top of a fresh catalog. {@link #reset()} is the explicit test/reload hook.</p>
+ */
+public final class ContentPackRuntime
+{
+    /**
+     * Sandbox templates, electrolytes and chains contributed by one applied
+     * pack, keyed by id. A pack with no schema 3 content is not tracked.
+     */
+    private record PackContent(Map<String, ReactionTemplate> sandboxTemplates,
+                               Map<String, IonicDescriptor> electrolytes,
+                               Map<String, ContentPackChain> chains)
+    {
+        PackContent
+        {
+            sandboxTemplates = immutableMap(sandboxTemplates);
+            electrolytes = immutableMap(electrolytes);
+            chains = immutableMap(chains);
+        }
+    }
+
+    /** Effective runtime state: pack contributions in application order. */
+    private record State(Map<Path, PackContent> packs, long generation, long ionicGeneration)
+    {
+        State
+        {
+            packs = Collections.unmodifiableMap(new LinkedHashMap<>(packs));
+        }
+
+        static State empty()
+        {
+            return new State(Map.of(), 0L, -1L);
+        }
+    }
+
+    private static volatile State current = State.empty();
+
+    private ContentPackRuntime()
+    {
+    }
+
+    /**
+     * Pack sandbox templates applied at runtime, keyed by id, in application
+     * order. The built-in templates are not included; the runner overlays this
+     * map on top of them.
+     */
+    public static synchronized Map<String, ReactionTemplate> sandboxTemplates()
+    {
+        syncWithIonicCatalog();
+        return mergeTemplates(current);
+    }
+
+    /** Pack electrolytes published to {@link IonicRegistry}, keyed by id. */
+    public static synchronized Map<String, IonicDescriptor> electrolytes()
+    {
+        syncWithIonicCatalog();
+        Map<String, IonicDescriptor> merged = new LinkedHashMap<>();
+        for (PackContent content : current.packs().values())
+            merged.putAll(content.electrolytes());
+        return Collections.unmodifiableMap(merged);
+    }
+
+    /** Applied chains in application order. */
+    public static synchronized List<ContentPackChain> chains()
+    {
+        syncWithIonicCatalog();
+        Map<String, ContentPackChain> merged = new LinkedHashMap<>();
+        for (PackContent content : current.packs().values())
+            merged.putAll(content.chains());
+        return List.copyOf(merged.values());
+    }
+
+    /** One applied chain by id; empty when no such chain is installed. */
+    public static synchronized Optional<ContentPackChain> findChain(String chainId)
+    {
+        if (chainId == null || chainId.isBlank()) return Optional.empty();
+        syncWithIonicCatalog();
+        for (PackContent content : current.packs().values())
+        {
+            ContentPackChain chain = content.chains().get(chainId);
+            if (chain != null) return Optional.of(chain);
+        }
+        return Optional.empty();
+    }
+
+    /** Ordered step ids of one applied chain; empty when the chain is unknown. */
+    public static Optional<List<String>> chainSteps(String chainId)
+    {
+        return findChain(chainId).map(ContentPackChain::steps);
+    }
+
+    /**
+     * Command/diagnostic query: one line per applied chain with the target, the
+     * raw materials and the ordered steps, e.g.
+     * {@code "chain p4_chain target=water raw=[water] steps=[a, b]"}.
+     * Empty when no chain is installed.
+     */
+    public static synchronized List<String> describeChains()
+    {
+        return chains().stream().map(ContentPackChain::summary).toList();
+    }
+
+    /** Runtime revision; changes whenever the runner has to rebuild its template view. */
+    public static long generation()
+    {
+        return current.generation();
+    }
+
+    /** Whether the pack directory (normalized internally) is installed at runtime. */
+    public static synchronized boolean isApplied(Path directory)
+    {
+        if (directory == null) return false;
+        syncWithIonicCatalog();
+        return current.packs().containsKey(directory.toAbsolutePath().normalize());
+    }
+
+    /**
+     * Installs one validated pack's schema 3 runtime content atomically.
+     *
+     * <p>Duplicate template/chain/electrolyte ids against other packs and
+     * electrolyte ids that would shadow the bundled catalog are rejected before
+     * anything is published; a failure therefore leaves the previous snapshot
+     * and the ionic catalog unchanged. Re-installing the same pack directory
+     * replaces that pack's contribution instead of duplicating it.</p>
+     *
+     * @throws IllegalArgumentException when an id is already installed
+     */
+    static synchronized void install(ContentPack pack)
+    {
+        if (pack == null) throw new IllegalArgumentException("pack is required");
+        syncWithIonicCatalog();
+
+        State state = current;
+        Path directory = pack.directory() == null ? null : pack.directory().toAbsolutePath().normalize();
+        Map<Path, PackContent> packs = new LinkedHashMap<>(state.packs());
+        if (directory != null) packs.remove(directory);
+
+        Map<String, ReactionTemplate> templates = new LinkedHashMap<>();
+        for (ReactionTemplate template : pack.sandboxTemplates())
+            templates.put(template.id(), template);
+        Map<String, ContentPackChain> chains = new LinkedHashMap<>();
+        for (ContentPackChain chain : pack.chains()) chains.put(chain.id(), chain);
+        Map<String, IonicDescriptor> electrolytes = new LinkedHashMap<>();
+        for (IonicDescriptor descriptor : pack.electrolytes())
+            electrolytes.put(descriptor.id().value(), descriptor);
+
+        for (Map.Entry<Path, PackContent> entry : packs.entrySet())
+        {
+            PackContent other = entry.getValue();
+            for (String id : templates.keySet())
+                if (other.sandboxTemplates().containsKey(id))
+                    throw duplicate("sandbox template", id, entry.getKey());
+            for (String id : chains.keySet())
+                if (other.chains().containsKey(id))
+                    throw duplicate("chain", id, entry.getKey());
+            for (String id : electrolytes.keySet())
+                if (other.electrolytes().containsKey(id))
+                    throw duplicate("electrolyte", id, entry.getKey());
+        }
+
+        Map<String, IonicDescriptor> overlay = new LinkedHashMap<>();
+        for (PackContent content : packs.values()) overlay.putAll(content.electrolytes());
+        overlay.putAll(electrolytes);
+        if (!samePublished(overlay))
+            // setPublished validates before swapping, so a failure leaves the
+            // catalog untouched; the runtime snapshot is not touched either.
+            IonicRegistry.setPublished(overlay.values());
+
+        boolean hasContent = !templates.isEmpty() || !chains.isEmpty() || !electrolytes.isEmpty();
+        if (directory != null && hasContent)
+            packs.put(directory, new PackContent(templates, electrolytes, chains));
+
+        if (packs.equals(state.packs()))
+        {
+            // nothing new (empty v1/v2 pack or an identical re-application of
+            // the same pack): keep the snapshot, only refresh the ionic revision
+            current = new State(packs, state.generation(), IonicRegistry.generation());
+            return;
+        }
+        current = new State(packs, state.generation() + 1, IonicRegistry.generation());
+    }
+
+    /**
+     * Forgets every pack contribution and clears the {@link IonicRegistry}
+     * overlay (the bundled catalog is kept). Used by tests and by an explicit
+     * reload; the automatic hot-reload reset goes through the ionic catalog
+     * generation instead.
+     */
+    public static synchronized void reset()
+    {
+        syncWithIonicCatalog();
+        State state = current;
+        if (!samePublished(Map.of())) IonicRegistry.setPublished(List.of());
+        current = new State(Map.of(), state.packs().isEmpty() ? state.generation()
+                : state.generation() + 1, IonicRegistry.generation());
+    }
+
+    /**
+     * Detects an external full reset of the ionic catalog (the hot-reload path
+     * calls {@link IonicRegistry#loadBuiltin()}) and drops the pack
+     * contributions so the packs can be re-applied on top of the fresh catalog.
+     */
+    private static void syncWithIonicCatalog()
+    {
+        long generation = IonicRegistry.generation();
+        State state = current;
+        if (state.ionicGeneration() < 0L)
+        {
+            current = new State(state.packs(), state.generation(), generation);
+            return;
+        }
+        if (state.ionicGeneration() == generation) return;
+        current = new State(Map.of(), state.generation() + 1, generation);
+    }
+
+    private static Map<String, ReactionTemplate> mergeTemplates(State state)
+    {
+        Map<String, ReactionTemplate> merged = new LinkedHashMap<>();
+        for (PackContent content : state.packs().values())
+            merged.putAll(content.sandboxTemplates());
+        return Collections.unmodifiableMap(merged);
+    }
+
+    /** Whether the runtime overlay already equals the given id-keyed overlay. */
+    private static boolean samePublished(Map<String, IonicDescriptor> overlay)
+    {
+        Map<SpeciesId, IonicDescriptor> published = IonicRegistry.published();
+        if (published.size() != overlay.size()) return false;
+        for (IonicDescriptor descriptor : overlay.values())
+            if (!descriptor.equals(published.get(descriptor.id()))) return false;
+        return true;
+    }
+
+    private static IllegalArgumentException duplicate(String kind, String id, Path packDirectory)
+    {
+        return new IllegalArgumentException("duplicate " + kind + " id '" + id
+                + "' (already installed by content pack " + packDirectory + ")");
+    }
+
+    private static <T> Map<String, T> immutableMap(Map<String, T> values)
+    {
+        if (values == null) return Map.of();
+        return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+}

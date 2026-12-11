@@ -59,6 +59,40 @@ public class ProcessMenu extends AbstractContainerMenu
     public static final int PARAMETER_DISTILLATE_FLOW = 13;
     /** Distillation column total-condenser temperature, degrees C. */
     public static final int PARAMETER_CONDENSER = 14;
+    /** Compressor pressure ratio p_out / p_in. */
+    public static final int PARAMETER_PRESSURE_RATIO = 15;
+    /** Compressor isentropic efficiency (0..1). */
+    public static final int PARAMETER_ISENTROPIC_EFFICIENCY = 16;
+    /** Absorber Henry constant, mol/(m3*Pa). */
+    public static final int PARAMETER_HENRY = 17;
+    /** Absorber overall mass-transfer coefficient KLa, 1/s. */
+    public static final int PARAMETER_KLA = 18;
+    /** Absorber design liquid-to-gas ratio. */
+    public static final int PARAMETER_LIQUID_GAS_RATIO = 19;
+    /** Gas-separation adsorbent mass, kg. */
+    public static final int PARAMETER_ADSORBENT_MASS = 20;
+    /** Gas-separation Langmuir capacity qmax, mol/kg. */
+    public static final int PARAMETER_QMAX = 21;
+    /** Gas-separation species-A affinity, 1/Pa. */
+    public static final int PARAMETER_AFFINITY_A = 22;
+    /** Gas-separation species-B affinity, 1/Pa. */
+    public static final int PARAMETER_AFFINITY_B = 23;
+    /** Gas-separation regeneration-energy estimate, J/mol. */
+    public static final int PARAMETER_REGEN_ENERGY = 24;
+    /** Roaster solids residence time, s (0 = auto). */
+    public static final int PARAMETER_RESIDENCE = 25;
+    /** Roaster Arrhenius pre-exponential A, 1/s. */
+    public static final int PARAMETER_RATE_CONSTANT = 26;
+    /** Roaster activation energy, J/mol. */
+    public static final int PARAMETER_ACTIVATION_ENERGY = 27;
+    /** Electrolyser cell current, A. */
+    public static final int PARAMETER_CURRENT = 28;
+    /** Electrolyser cell voltage, V. */
+    public static final int PARAMETER_VOLTAGE = 29;
+    /** Electrolyser faradaic efficiency. */
+    public static final int PARAMETER_FARADAIC_EFFICIENCY = 30;
+    /** Electrolyser membrane sodium-migration fraction. */
+    public static final int PARAMETER_MEMBRANE_NA_FRACTION = 31;
 
     public final BlockPos blockPos;
 
@@ -97,6 +131,23 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_REFLUX_RATIO -> be.refluxRatio();
             case PARAMETER_DISTILLATE_FLOW -> be.distillateFlowMolPerS();
             case PARAMETER_CONDENSER -> be.condenserTemperatureC();
+            case PARAMETER_PRESSURE_RATIO -> be.pressureRatio();
+            case PARAMETER_ISENTROPIC_EFFICIENCY -> be.isentropicEfficiency();
+            case PARAMETER_HENRY -> be.henryConstant();
+            case PARAMETER_KLA -> be.klaPerSecond();
+            case PARAMETER_LIQUID_GAS_RATIO -> be.liquidGasRatio();
+            case PARAMETER_ADSORBENT_MASS -> be.adsorbentMassKg();
+            case PARAMETER_QMAX -> be.qmaxMolPerKg();
+            case PARAMETER_AFFINITY_A -> be.affinityAPaInv();
+            case PARAMETER_AFFINITY_B -> be.affinityBPaInv();
+            case PARAMETER_REGEN_ENERGY -> be.regenerationEnergyJPerMol();
+            case PARAMETER_RESIDENCE -> be.roasterResidenceS();
+            case PARAMETER_RATE_CONSTANT -> be.roasterRateConstantPerS();
+            case PARAMETER_ACTIVATION_ENERGY -> be.roasterActivationEnergyJPerMol();
+            case PARAMETER_CURRENT -> be.electrolyzerCurrentA();
+            case PARAMETER_VOLTAGE -> be.electrolyzerVoltageV();
+            case PARAMETER_FARADAIC_EFFICIENCY -> be.electrolyzerFaradaicEfficiency();
+            case PARAMETER_MEMBRANE_NA_FRACTION -> be.electrolyzerMembraneNaFraction();
             default -> 0.0;
         };
     }
@@ -122,6 +173,28 @@ public class ProcessMenu extends AbstractContainerMenu
             case PARAMETER_REFLUX_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
             case PARAMETER_DISTILLATE_FLOW -> String.format(java.util.Locale.ROOT, "%.3f mol/s", value);
             case PARAMETER_CONDENSER -> String.format(java.util.Locale.ROOT, "%.0f C", value);
+            case PARAMETER_PRESSURE_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
+            case PARAMETER_ISENTROPIC_EFFICIENCY ->
+                    String.format(java.util.Locale.ROOT, "%.0f %%", value * 100.0);
+            case PARAMETER_HENRY -> String.format(java.util.Locale.ROOT, "%.2e", value);
+            case PARAMETER_KLA -> String.format(java.util.Locale.ROOT, "%.3f 1/s", value);
+            case PARAMETER_LIQUID_GAS_RATIO -> String.format(java.util.Locale.ROOT, "%.2f", value);
+            case PARAMETER_ADSORBENT_MASS ->
+                    String.format(java.util.Locale.ROOT, "%.2f kg", value);
+            case PARAMETER_QMAX -> String.format(java.util.Locale.ROOT, "%.4f mol/kg", value);
+            case PARAMETER_AFFINITY_A, PARAMETER_AFFINITY_B ->
+                    String.format(java.util.Locale.ROOT, "%.2e 1/Pa", value);
+            case PARAMETER_REGEN_ENERGY -> String.format(java.util.Locale.ROOT, "%.0f J/mol", value);
+            case PARAMETER_RESIDENCE -> value > 0.0
+                    ? String.format(java.util.Locale.ROOT, "%.0f s", value) : "auto";
+            case PARAMETER_RATE_CONSTANT ->
+                    String.format(java.util.Locale.ROOT, "%.2e 1/s", value);
+            case PARAMETER_ACTIVATION_ENERGY ->
+                    String.format(java.util.Locale.ROOT, "%.0f J/mol", value);
+            case PARAMETER_CURRENT -> String.format(java.util.Locale.ROOT, "%.0f A", value);
+            case PARAMETER_VOLTAGE -> String.format(java.util.Locale.ROOT, "%.2f V", value);
+            case PARAMETER_FARADAIC_EFFICIENCY, PARAMETER_MEMBRANE_NA_FRACTION ->
+                    String.format(java.util.Locale.ROOT, "%.0f %%", value * 100.0);
             default -> String.format(java.util.Locale.ROOT, "%.2f", value);
         };
     }
@@ -153,7 +226,26 @@ public class ProcessMenu extends AbstractContainerMenu
             "fallbacks", "temperature_residual", "composition_residual", "material_residual",
             "overall_material_residual", "relative_energy_residual", "energy_available",
             "distillate_composition", "bottoms_composition", "stage_profile", "warnings",
-            "feed_total_g", "distillate_total_g", "bottoms_total_g");
+            "feed_total_g", "distillate_total_g", "bottoms_total_g",
+            // P4.2 compressor rows
+            "ratio", "efficiency_pct", "inlet_k", "outlet_k", "outlet_kpa", "power_w",
+            // P4.2 absorber rows
+            "absorbed_mol_s", "gas_mol_s", "offgas_mol_s",
+            "offgas_solute_frac", "pressure_drop_pa", "offgas_kpa", "saturation",
+            "equilibrium_mol_m3",
+            // P4.2 gas-separation rows
+            "species_a", "species_b", "product_a_mol_s", "product_b_mol_s", "vent_mol_s",
+            "selectivity_a", "selectivity_b", "adsorbent_mass_kg", "qmax_mol_per_kg",
+            "regen_energy_j",
+            // P4.2 roaster rows
+            "conversion", "rate_constant_per_s", "decomposed_mol_s", "o2_partial_pa",
+            "solids_holdup_mol", "carbonate_species", "oxide_species", "gas_product",
+            "co2_offgas_mol_s", "co2_offgas_frac", "solids_out_mol_s",
+            // P4.2 electrolyser rows
+            "current_a", "voltage_v", "faradaic_efficiency", "membrane_na_fraction",
+            "electrons_mol_s", "chlorine_mol_s", "hydrogen_mol_s", "sodium_hydroxide_mol_s",
+            "electric_power_w", "charge_c", "brine_mol_s", "gas_total_mol_s",
+            "liquid_total_mol_s");
 
     /**
      * Localized title of one live metric row. The target rows are generic: the
@@ -192,7 +284,7 @@ public class ProcessMenu extends AbstractContainerMenu
             return net.minecraft.network.chat.Component.literal("-");
         if ("target_species".equals(key) || "limiting_reactant".equals(key)
                 || "solute".equals(key) || "carrier".equals(key) || "moisture".equals(key)
-                || "product_species".equals(key))
+                || "product_species".equals(key) || "species_a".equals(key) || "species_b".equals(key))
         {
             String id = value.trim();
             if (id.indexOf(':') < 0 && !id.contains(" ")) // a bare substance id
@@ -228,8 +320,13 @@ public class ProcessMenu extends AbstractContainerMenu
                     Math.max(0.0, be.coolantFlowLps() + stepSign * 0.1));
             case 5 -> be.setSetting(ContinuousProcessBlockEntity.UA_W_PER_K,
                     Math.max(0.0, be.uaWPerK() + stepSign * 50.0));
-            case 6 -> be.setSetting(ContinuousProcessBlockEntity.SEGMENT_COUNT,
-                    Math.max(1.0, Math.min(100.0, Math.round(be.segmentCount() + stepSign * 5.0))));
+            case 6 -> {
+                double segmentStep = be.deviceKind() == ContinuousProcessBlockEntity.Kind.ROASTER
+                        ? 1.0 : 5.0;
+                be.setSetting(ContinuousProcessBlockEntity.SEGMENT_COUNT,
+                        Math.max(1.0, Math.min(100.0,
+                                Math.round(be.segmentCount() + stepSign * segmentStep))));
+            }
             case 7 -> {
                 if (be.deviceKind() == ContinuousProcessBlockEntity.Kind.DISTILLATION)
                     be.setSetting(ContinuousProcessBlockEntity.STAGE_COUNT,
@@ -256,6 +353,51 @@ public class ProcessMenu extends AbstractContainerMenu
                                     / 1_000.0)));
             case 14 -> be.setSetting(ContinuousProcessBlockEntity.CONDENSER_C,
                     Math.max(-20.0, Math.min(250.0, be.condenserTemperatureC() + stepSign * 5.0)));
+            case 15 -> be.setSetting(ContinuousProcessBlockEntity.PRESSURE_RATIO,
+                    Math.max(1.0, Math.min(10.0, be.pressureRatio() + stepSign * 0.25)));
+            case 16 -> be.setSetting(ContinuousProcessBlockEntity.ISENTROPIC_EFFICIENCY,
+                    Math.max(0.1, Math.min(1.0, be.isentropicEfficiency() + stepSign * 0.05)));
+            case 17 -> be.setSetting(ContinuousProcessBlockEntity.HENRY_CONSTANT,
+                    Math.max(1.0e-8, Math.min(1.0,
+                            be.henryConstant() * (decrease ? 0.5 : 2.0))));
+            case 18 -> be.setSetting(ContinuousProcessBlockEntity.KLA_PER_S,
+                    Math.max(1.0e-5, Math.min(100.0,
+                            be.klaPerSecond() * (decrease ? 0.5 : 2.0))));
+            case 19 -> be.setSetting(ContinuousProcessBlockEntity.LIQUID_GAS_RATIO,
+                    Math.max(0.05, Math.min(20.0, be.liquidGasRatio() + stepSign * 0.1)));
+            case 20 -> be.setSetting(ContinuousProcessBlockEntity.ADSORBENT_MASS_KG,
+                    Math.max(0.05, Math.min(100.0, be.adsorbentMassKg() + stepSign * 0.5)));
+            case 21 -> be.setSetting(ContinuousProcessBlockEntity.QMAX_MOL_PER_KG,
+                    Math.max(1.0e-3, Math.min(100.0,
+                            be.qmaxMolPerKg() * (decrease ? 0.5 : 2.0))));
+            case 22 -> be.setSetting(ContinuousProcessBlockEntity.AFFINITY_A_PA_INV,
+                    Math.max(1.0e-10, Math.min(1.0,
+                            be.affinityAPaInv() * (decrease ? 0.5 : 2.0))));
+            case 23 -> be.setSetting(ContinuousProcessBlockEntity.AFFINITY_B_PA_INV,
+                    Math.max(1.0e-10, Math.min(1.0,
+                            be.affinityBPaInv() * (decrease ? 0.5 : 2.0))));
+            case 24 -> be.setSetting(ContinuousProcessBlockEntity.REGEN_ENERGY_J_PER_MOL,
+                    Math.max(0.0, Math.min(1.0e6,
+                            be.regenerationEnergyJPerMol() + stepSign * 250.0)));
+            case 25 -> be.setSetting(ContinuousProcessBlockEntity.RESIDENCE_S,
+                    Math.max(0.0, Math.min(86_400.0,
+                            be.roasterResidenceS() + stepSign * 30.0)));
+            case 26 -> be.setSetting(ContinuousProcessBlockEntity.RATE_CONSTANT_PER_S,
+                    Math.max(1.0e-6, Math.min(1.0e12,
+                            be.roasterRateConstantPerS() * (decrease ? 0.5 : 2.0))));
+            case 27 -> be.setSetting(ContinuousProcessBlockEntity.ACTIVATION_ENERGY_J_PER_MOL,
+                    Math.max(0.0, Math.min(1.0e6,
+                            be.roasterActivationEnergyJPerMol() + stepSign * 5_000.0)));
+            case 28 -> be.setSetting(ContinuousProcessBlockEntity.CURRENT_A,
+                    Math.max(0.0, Math.min(1.0e6, be.electrolyzerCurrentA() + stepSign * 100.0)));
+            case 29 -> be.setSetting(ContinuousProcessBlockEntity.VOLTAGE_V,
+                    Math.max(0.1, Math.min(100.0, be.electrolyzerVoltageV() + stepSign * 0.25)));
+            case 30 -> be.setSetting(ContinuousProcessBlockEntity.FARADAIC_EFFICIENCY,
+                    Math.max(0.01, Math.min(1.0,
+                            be.electrolyzerFaradaicEfficiency() + stepSign * 0.05)));
+            case 31 -> be.setSetting(ContinuousProcessBlockEntity.MEMBRANE_NA_FRACTION,
+                    Math.max(0.0, Math.min(1.0,
+                            be.electrolyzerMembraneNaFraction() + stepSign * 0.05)));
             default -> { return false; }
         }
         return true;

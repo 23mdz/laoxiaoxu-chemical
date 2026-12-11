@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 5.1 目录布局
 
@@ -255,11 +255,36 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
   测试包 `src/test/resources/contentpacks/p39/`：4 物质、2 模式、1 模板、2 条反应（含 2 通道）、
   1 条两步路线。<br>**未验证**：真实客户端重启时的游戏内热注入（只做了纯 Java 目录加载）。
 
+### 5.7.3 v3 清单（P4.4，1.46.0）
+
+`ContentPackManifest.CURRENT_SCHEMA = 3`。v3 在 v2 五类之上新增五个 content kind：
+
+```json
+{
+  "schema_version": 3,
+  "content": {
+    "ionic_reactions":   ["ionic_reactions.json"],
+    "electrolytes":      ["ions.json"],
+    "equilibria":        ["equilibria.json"],
+    "sandbox_templates": ["sandbox_templates.json"],
+    "chains":            ["chains.json"]
+  }
+}
+```
+
+- v2 清单**不得**声明 v3 新键（报 `content kind '...' requires schema_version >= 3`）；v1/v2 语义不变。
+- 五类沿用各自的严格 JSON 校验（离子 `IonicJsonLoader`、酸碱平衡 schema、模板/链小格式），
+  路径/限额/原子注册规则与 v2 相同；与 bundled/base 离子或已有模板/链 id 冲突时批量拒绝并保留旧状态。
+- 运行时 overlay：`electrolytes` → `IonicRegistry`，`sandbox_templates` → `VesselSandboxRunner` 模板叠加，
+  `chains` → `ContentPackRuntime` 查询；`ionic_reactions`/`equilibria` 目前只校验和计数、尚无运行时消费者。
+  完整字段与测试见 [ContentPack v3](p4/contentpack-v3.md)。
+
 ## 5.8 ODE 迁移状态与样板参数
 
 **迁移完成（P2-A）**：P3.6 前是 123 条反应 = **116 条 ODE 化学 + 7 条单元操作**；P3.6 新增 13 条多通道
-反应（28 通道）后为 **136 条 = 129 条 ODE 化学 + 7 条单元操作**。单通道 129/129 条 `op:"none"` 全部
-`solver:"ode"`，多通道反应则在每个通道内写 `solver:"ode"`；legacy 路径与字段已删除。k0 的时间基准是
+反应（28 通道）后为 136 条；P4 数据增补后 **1.46.0 当前为 137 条 = 130 条 ODE 化学 + 7 条单元操作**
+（多通道仍为 13 条 / 28 通道）。130 条 ODE 反应全部 `solver:"ode"`（多通道反应则在每个通道内声明
+`solver:"ode"`）；legacy 路径与字段已删除。k0 的时间基准是
 **0.5 s/engine tick**（`OdeReactionAdapter.DT_SECONDS`，迁移工具 `--recompute` 覆盖 105 条）；重复的
 不可逆酸水解条目已删除，酸水解由可逆 `esterification` 的逆反应表达。P2 迁移逐条表、类别关键词/参数表
 与人工复核清单见 [P2 数据迁移报告](p2/migration-report.md)；P3.6 通道数据见 [p3.6-data](p3/p3.6-data.md)。
@@ -289,7 +314,7 @@ python tools/audit_data.py                   # 0 problems / 0 warnings
 
 > P3.6 的 13 条多通道反应把 `kinetics` 放在 `channels[]` 内，`migrate_legacy_ode.py --check` 仍按 P2 的
 > “每条反应都有顶层 kinetics”统计（并固定期待 123 反应/116 顶层 ODE），因此现在会报 15 个问题
-> （136/129 计数不符 + 13 条通道反应“缺顶层 kinetics”）。它是 P2 历史守卫，不是 1.37.0 的发布门禁；
+> （137/130 计数不符 + 13 条通道反应“缺顶层 kinetics”）。它是 P2 历史守卫，不是 1.37.0 的发布门禁；
 > 通道 schema 由 `audit_data.py` 与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。
 > 脚本改为通道感知前不要把它当作当前数据的验收命令。
 
@@ -304,9 +329,12 @@ P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失�
 物质的可选 `functional_groups/structure/properties`（结构原子/键引用有效、property 数值有限/范围合法）
 以及反应的**质量-元素-电荷守恒**（与 `core/species/impl/ConservationValidator` 同一容差 2%）。
 P3.6 起对 `channels` 逐通道检查结构/守恒/动力学/conditions/provenance（见 §5.4.1）；P3.7 起还校验聚合物
-描述符（公式/摩尔质量/密度/DP/PDI/估算 note）。当前结果：
-**182 substances / 136 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings**；
-`jar_audit.py`：**1647 entries / 99 apparatus / 60 placeable / 0 problems / 0 warnings**（1.40.0）。
+描述符（公式/摩尔质量/密度/DP/PDI/估算 note）；P4.0 起可用 `audit_data.py --ionic` 校验离子描述符/
+电解质/酸碱平衡。当前结果：
+**208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings**；
+P4.0 离子审计：**24 substances / 24 descriptors / 0 problems**；
+`jar_audit.py`：**1647 entries / 99 apparatus / 60 placeable / 0 problems / 0 warnings**（1.40.0 实测；
+1.46.0 待最终 `verify.ps1` 重跑）。
 
 ## 5.10 P3 热力学数据（properties，schema 1）与守恒门
 

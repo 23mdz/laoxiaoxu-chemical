@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[08 扩展指南](08-extending.md) · 下一章：[10 实验剧本](10-thermal-demo.md)
 
-> 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
 
 ## 9.1 版本要点
 
@@ -11,6 +11,7 @@
 
 | 版本 | 要点 |
 | --- | --- |
+| 1.46.0 | **P4 无机与通用沙盒里程碑（发布候选，验收未全部完成）**。P4.0：24 离子描述符、Davies 活度、电解质溶液、酸碱 pH、`IonicRegistry`、ionic audit/schema。P4.1：12 类无机模型；`SandboxReactionNetwork`/`MassActionKinetics`/`SandboxRuntime` 接入 `ReactionEngine`（per-vessel opt-in）；20 条沙盒模板；真实服务器 H⁺+OH⁻、氯碱、皂化、B2/B3 数据。P4.2：Compressor/Absorber/Electrolyzer/Roaster/GasSeparation 五设备接入 `ProcessUnits`、方块、GUI 与 ServerLevel 自测。P4.3：皂化、氯碱、石灰、硫酸数据链。P4.4：ContentPack schema v3（ionic_reactions/electrolytes/equilibria/sandbox_templates/chains）与运行时 overlay。测试：895 JUnit / 2091 SELFTEST；真实 GUI 5 设备；2h soak 与双客户端仍在进行，不得标 RELEASE_VERIFIED。 |
 | 1.18.0 | 装置网络骨架：`NetworkNode/ApparatusNetwork/TopologyScanner/NetworkScheduler`；端口/密封；content_pack 删除清单；连续蒸馏雏形 |
 | 1.19.0 | 运行时器材：通用方块/物品 + NBT id、`ApparatusBehaviors`、reload 器材、删除降级占位 |
 | 1.20.0 | 管道 BE（250 mL 缓冲）+ 管道=节点 + 流量/蒸馏经管道 |

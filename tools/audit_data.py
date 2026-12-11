@@ -22,6 +22,15 @@ windows, serial steps, ...) are no longer modelled or validated: the engine
 rejects any ``op == "none"`` entry without ``solver = "ode"``.
 
 Exit code 0 = clean, 1 = problems found.
+
+Pass ``--ionic`` (opt-in, default output unchanged) to additionally validate
+``data/chemical/electrolytes/ions.json`` against
+``src/main/resources/schema/ionic_descriptor.schema.json``, check the ionic
+descriptors against ``substances/p4_ions.json`` (identity, charge/kind,
+element composition, source, temperature window) and validate
+``equilibria/acid_base.json`` against ``acid_base.schema.json``. The
+``jsonschema`` package is used when installed; otherwise an equivalent
+structural validator runs instead.
 """
 
 import json
@@ -901,7 +910,289 @@ def check_polymers(substances) -> int:
     return count
 
 
+# ---------------------------------------------------------------------------
+# P4 ionic data (opt-in via ``--ionic``)
+#
+# `jsonschema` is optional: when the package is installed the real Draft 2020-12
+# validator is used, otherwise a small structural validator covering the
+# keywords used by the shipped schemas keeps the check self-contained.
+# ---------------------------------------------------------------------------
+
+SCHEMA_DIR = ROOT / "src" / "main" / "resources" / "schema"
+IONIC_SCHEMA = SCHEMA_DIR / "ionic_descriptor.schema.json"
+ACID_BASE_SCHEMA = SCHEMA_DIR / "acid_base.schema.json"
+ION_SUBSTANCES = DATA / "substances" / "p4_ions.json"
+ION_DESCRIPTORS = DATA / "electrolytes" / "ions.json"
+ACID_BASE = DATA / "equilibria" / "acid_base.json"
+
+
+def _schema_pointer(root, pointer):
+    if not isinstance(pointer, str) or not pointer.startswith("#/"):
+        return None
+    node = root
+    for token in pointer[2:].split("/"):
+        token = token.replace("~1", "/").replace("~0", "~")
+        if isinstance(node, dict):
+            node = node.get(token)
+        elif isinstance(node, list):
+            try:
+                node = node[int(token)]
+            except (ValueError, IndexError):
+                return None
+        else:
+            return None
+        if node is None:
+            return None
+    return node
+
+
+def _schema_type_ok(value, expected):
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "null":
+        return value is None
+    return True
+
+
+def validate_json_schema(instance, schema, where, root=None, path="$"):
+    """Fallback Draft 2020-12 subset validator used when jsonschema is absent."""
+    if root is None:
+        root = schema
+    errors = []
+    if not isinstance(schema, dict):
+        return errors
+    pointer = schema.get("$ref")
+    if isinstance(pointer, str):
+        target = _schema_pointer(root, pointer)
+        if target is None:
+            return [f"{where}: {path}: unresolved $ref '{pointer}'"]
+        return validate_json_schema(instance, target, where, root, path)
+    expected = schema.get("type")
+    if expected is not None:
+        allowed = expected if isinstance(expected, list) else [expected]
+        if not any(_schema_type_ok(instance, one) for one in allowed):
+            return [f"{where}: {path}: expected {'/'.join(map(str, allowed))}"]
+    if "const" in schema and instance != schema["const"]:
+        errors.append(f"{where}: {path}: must equal {schema['const']!r}")
+    if "enum" in schema and instance not in schema["enum"]:
+        errors.append(f"{where}: {path}: {instance!r} not in {schema['enum']!r}")
+    if isinstance(instance, str):
+        if "minLength" in schema and len(instance) < schema["minLength"]:
+            errors.append(f"{where}: {path}: shorter than {schema['minLength']}")
+        if "maxLength" in schema and len(instance) > schema["maxLength"]:
+            errors.append(f"{where}: {path}: longer than {schema['maxLength']}")
+        if "pattern" in schema and re.search(schema["pattern"], instance) is None:
+            errors.append(f"{where}: {path}: does not match {schema['pattern']!r}")
+    elif isinstance(instance, (int, float)) and not isinstance(instance, bool):
+        if "minimum" in schema and instance < schema["minimum"]:
+            errors.append(f"{where}: {path}: below minimum {schema['minimum']}")
+        if "maximum" in schema and instance > schema["maximum"]:
+            errors.append(f"{where}: {path}: above maximum {schema['maximum']}")
+        if "exclusiveMinimum" in schema and instance <= schema["exclusiveMinimum"]:
+            errors.append(f"{where}: {path}: must be > {schema['exclusiveMinimum']}")
+        if "exclusiveMaximum" in schema and instance >= schema["exclusiveMaximum"]:
+            errors.append(f"{where}: {path}: must be < {schema['exclusiveMaximum']}")
+    elif isinstance(instance, list):
+        if "minItems" in schema and len(instance) < schema["minItems"]:
+            errors.append(f"{where}: {path}: fewer than {schema['minItems']} items")
+        if "maxItems" in schema and len(instance) > schema["maxItems"]:
+            errors.append(f"{where}: {path}: more than {schema['maxItems']} items")
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for index, value in enumerate(instance):
+                errors.extend(validate_json_schema(value, item_schema, where, root,
+                                                   f"{path}[{index}]"))
+    elif isinstance(instance, dict):
+        for key in schema.get("required", []):
+            if key not in instance:
+                errors.append(f"{where}: {path}: missing required property '{key}'")
+        properties = schema.get("properties", {})
+        additional = schema.get("additionalProperties", True)
+        property_names = schema.get("propertyNames")
+        for key, value in instance.items():
+            if isinstance(property_names, dict):
+                errors.extend(validate_json_schema(key, property_names, where, root,
+                                                   f"{path}.<name>"))
+            if key in properties:
+                errors.extend(validate_json_schema(value, properties[key], where, root,
+                                                   f"{path}.{key}"))
+            elif additional is False:
+                errors.append(f"{where}: {path}: unexpected property '{key}'")
+            elif isinstance(additional, dict):
+                errors.extend(validate_json_schema(value, additional, where, root,
+                                                   f"{path}.{key}"))
+    return errors
+
+
+def load_schema(path, where):
+    if not path.is_file():
+        problems.append(f"{where}: missing schema {path.name}")
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f"{where}: bad schema {path.name}: {exc}")
+        return None
+
+
+def check_against_schema(instance, schema_path, where):
+    """Validate a document against a schema file; returns ok/fail/missing."""
+    schema = load_schema(schema_path, where)
+    if schema is None:
+        return "missing"
+    if instance is None:
+        return "fail"
+    try:
+        import jsonschema  # noqa: F401
+    except ImportError:
+        errors = validate_json_schema(instance, schema, where)
+    else:
+        validator = jsonschema.Draft202012Validator(schema)
+        errors = [f"{where}:{'/'.join(str(part) for part in error.absolute_path) or '$'}: "
+                  f"{error.message}"
+                  for error in sorted(validator.iter_errors(instance),
+                                      key=lambda error: list(error.absolute_path))]
+    problems.extend(errors)
+    return "ok" if not errors else "fail"
+
+
+def _ionic_formula_elements(formula):
+    text = str(formula or "").replace(" ", "")
+    if not text:
+        raise ValueError("empty formula")
+    counts = {}
+    position = 0
+    while position < len(text):
+        match = ELEMENT_RE.match(text, position)
+        if not match:
+            raise ValueError(f"bad formula at {position}: {formula}")
+        element, number = match.group(1), match.group(2)
+        counts[element] = counts.get(element, 0) + (int(number) if number else 1)
+        position = match.end()
+    return counts
+
+
+def check_ionic():
+    """Schema and identity checks for the P4 ionic seed data (``--ionic``)."""
+    metrics = {"schema": "missing", "substances": 0, "descriptors": 0, "acid_base": 0}
+    if not ION_SUBSTANCES.is_file():
+        problems.append(f"ionic: missing {ION_SUBSTANCES}")
+        return metrics
+    if not ION_DESCRIPTORS.is_file():
+        problems.append(f"ionic: missing {ION_DESCRIPTORS}")
+        return metrics
+    substance_doc = load_json(ION_SUBSTANCES)
+    ions_doc = load_json(ION_DESCRIPTORS)
+    if ions_doc is not None:
+        metrics["schema"] = check_against_schema(ions_doc, IONIC_SCHEMA,
+                                                 ION_DESCRIPTORS.name)
+
+    ion_entries = substance_doc if isinstance(substance_doc, list) else None
+    if ion_entries is None:
+        problems.append("ionic: p4_ions.json must be an array")
+        ion_entries = []
+    substance_ids = set()
+    for entry in ion_entries:
+        if not isinstance(entry, dict):
+            problems.append("ionic: substance entry is not an object")
+            continue
+        sid = entry.get("id")
+        if not isinstance(sid, str) or not sid:
+            problems.append("ionic: substance without id")
+            continue
+        if sid in substance_ids:
+            problems.append(f"ionic:{sid}: duplicate substance")
+        substance_ids.add(sid)
+        mass = entry.get("molar_mass")
+        if not isinstance(mass, (int, float)) or isinstance(mass, bool) or mass <= 0:
+            problems.append(f"ionic:{sid}: missing positive molar_mass")
+        flags = entry.get("flags")
+        if not isinstance(flags, list) or "ion" not in flags:
+            problems.append(f"ionic:{sid}: flags must contain 'ion'")
+    metrics["substances"] = len(substance_ids)
+
+    descriptors = ions_doc.get("ions") if isinstance(ions_doc, dict) else None
+    if not isinstance(descriptors, list):
+        problems.append("ionic: electrolytes/ions.json must have an 'ions' array")
+        descriptors = []
+    charge_matches = {
+        "CATION": lambda charge: charge > 0,
+        "ANION": lambda charge: charge < 0,
+        "NEUTRAL": lambda charge: charge == 0,
+    }
+    descriptor_ids = set()
+    for entry in descriptors:
+        if not isinstance(entry, dict):
+            problems.append("ionic: descriptor entry is not an object")
+            continue
+        sid = entry.get("id")
+        if not isinstance(sid, str) or not sid:
+            problems.append("ionic: descriptor without id")
+            continue
+        if sid in descriptor_ids:
+            problems.append(f"ionic:{sid}: duplicate descriptor")
+        descriptor_ids.add(sid)
+        if sid not in substance_ids:
+            problems.append(f"ionic:{sid}: descriptor has no substance entry")
+        charge = entry.get("charge")
+        kind = entry.get("kind")
+        if not isinstance(charge, int) or isinstance(charge, bool):
+            problems.append(f"ionic:{sid}: charge must be an int")
+            continue
+        if kind not in charge_matches:
+            problems.append(f"ionic:{sid}: bad kind {kind!r}")
+        elif not charge_matches[kind](charge):
+            problems.append(f"ionic:{sid}: charge {charge} inconsistent with kind {kind}")
+        elements = entry.get("elements")
+        if not isinstance(elements, dict) or not elements:
+            problems.append(f"ionic:{sid}: elements missing")
+        else:
+            try:
+                parsed = _ionic_formula_elements(entry.get("formula", ""))
+            except ValueError as exc:
+                problems.append(f"ionic:{sid}: {exc}")
+            else:
+                if parsed != elements:
+                    problems.append(f"ionic:{sid}: formula elements {parsed} "
+                                    f"!= declared {elements}")
+        if not entry.get("source"):
+            problems.append(f"ionic:{sid}: source missing")
+        window = entry.get("valid_temperature_k")
+        if not (isinstance(window, list) and len(window) == 2
+                and all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                        for value in window)
+                and 0 < window[0] <= window[1]):
+            problems.append(f"ionic:{sid}: bad valid_temperature_k")
+        if not entry.get("display_formula"):
+            warnings.append(f"ionic:{sid}: display_formula missing")
+    metrics["descriptors"] = len(descriptor_ids)
+    for sid in sorted(substance_ids - descriptor_ids):
+        problems.append(f"ionic:{sid}: substance without descriptor")
+
+    if ACID_BASE.is_file():
+        acid_doc = load_json(ACID_BASE)
+        if acid_doc is not None:
+            check_against_schema(acid_doc, ACID_BASE_SCHEMA, ACID_BASE.name)
+            entries = acid_doc.get("equilibria") if isinstance(acid_doc, dict) else None
+            if isinstance(entries, list):
+                metrics["acid_base"] = len(entries)
+    else:
+        warnings.append("ionic: no equilibria/acid_base.json seed file")
+    return metrics
+
+
 def main() -> int:
+    ionic = "--ionic" in sys.argv[1:]
     substances = {}
     functional_groups = set()
     for f in sorted((DATA / "substances").glob("*.json")):
@@ -1017,9 +1308,14 @@ def main() -> int:
     for f in sorted(DATA.glob("recipes/*.json")):
         load_json(f)
 
+    ionic_metrics = check_ionic() if ionic else None
+
     print(f"substances={len(substances)} reactions={reactions} channel_reactions={channel_reactions} "
           f"channels={channels} polymers={polymer_count} problems={len(problems)} "
           f"warnings={len(warnings)}")
+    if ionic_metrics is not None:
+        print(f"ionic schema={ionic_metrics['schema']} substances={ionic_metrics['substances']} "
+              f"descriptors={ionic_metrics['descriptors']} acid_base={ionic_metrics['acid_base']}")
     for p in problems[:40]:
         print("  -", p)
     for w in warnings[:20]:

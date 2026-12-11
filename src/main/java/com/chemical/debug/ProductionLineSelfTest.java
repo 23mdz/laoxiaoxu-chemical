@@ -778,7 +778,22 @@ public final class ProductionLineSelfTest
             runAt(line);
             enableCommit(line);
         }
-        tickNetwork(4);
+        // The first tick after commit can race a topology rebuild: the forced
+        // warm-up step (commit-mode signature change) is lost when a run is
+        // recompiled in that tick, and a recompile resets the run's fixed-step
+        // accumulator. Which line wins that race depends on block-position hash
+        // order, so two identical lines could enter the measured window one
+        // fixed step apart (this made the determinism check fail by 5 g while
+        // the lines themselves were identical). Drain the placement dirty set
+        // while repeatedly recompiling: a recompile clears the accumulator, so
+        // no line can take a step during this warm-up, and the measured window
+        // starts from a uniform zero accumulator.
+        for (int round = 0; round < 4; round++)
+        {
+            FlowsheetScheduler.recompileAll(level);
+            tickNetwork(TICKS_PER_STEP / 2);
+        }
+        FlowsheetScheduler.recompileAll(level);
     }
 
     private static FlowsheetRun runAt(Line line)

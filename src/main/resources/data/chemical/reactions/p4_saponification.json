@@ -1,0 +1,55 @@
+{
+  "reactions": [
+    {
+      "id": "p4_fat_saponification",
+      "name_en": "Fat Saponification (Triolein)",
+      "name_zh": "油脂皂化（三油酸甘油酯）",
+      "inputs": [
+        {
+          "id": "vegetable_oil",
+          "grams": 885.4,
+          "min_purity": 0.0
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 120.0,
+          "min_purity": 0.9
+        }
+      ],
+      "catalysts": [],
+      "outputs": [
+        {
+          "id": "sodium_oleate",
+          "grams": 913.35,
+          "purity": 0.95
+        },
+        {
+          "id": "glycerin",
+          "grams": 92.09,
+          "purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 80.0,
+      "max_temperature": 120.0,
+      "requires_heat": true,
+      "requires_stir": true,
+      "duration_ticks": 900,
+      "enthalpy_kj_per_mol": -40.0,
+      "priority": 5,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.006657183,
+        "activation_energy_kj_per_mol": 70.0,
+        "orders": {
+          "vegetable_oil": 1,
+          "sodium_hydroxide": 1
+        },
+        "solver": "ode"
+      }
+    }
+  ]
+}

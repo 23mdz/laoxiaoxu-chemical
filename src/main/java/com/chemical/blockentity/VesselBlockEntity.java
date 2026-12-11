@@ -214,6 +214,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private boolean lampLit;
     /** Valve state: false closes the pipe ports until the vessel is isolated. */
     private boolean valveOpen = true;
+    /** Opt-in for the automatic generic sandbox fallback (default off). */
+    private boolean sandboxEnabled;
     /** Deferred chunk-sync flag: sync at most every 20 ticks. */
     private boolean needsSync;
 
@@ -270,6 +272,21 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         markForSync();
         if (level != null && !level.isClientSide)
             NetworkScheduler.invalidate(level, worldPosition);
+    }
+
+    /** True when the generic sandbox fallback may run automatically in this vessel. */
+    public boolean isSandboxEnabled()
+    {
+        return sandboxEnabled;
+    }
+
+    /** Per-vessel opt-in for the automatic sandbox fallback; default off. */
+    public void setSandboxEnabled(boolean enabled)
+    {
+        if (sandboxEnabled == enabled) return;
+        sandboxEnabled = enabled;
+        setChanged();
+        markForSync();
     }
 
     /**
@@ -1449,6 +1466,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
         if (tag.contains("valveOpen")) valveOpen = tag.getBoolean("valveOpen");
+        if (tag.contains("sandboxEnabled")) sandboxEnabled = tag.getBoolean("sandboxEnabled");
         if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
         if (tag.contains("dosing")) dosingBuffer.deserializeNBT(tag.getCompound("dosing"));
         if (tag.contains("dose"))
@@ -1620,6 +1638,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         tag.putString("apparatus", resolveApparatusId());
         tag.putBoolean("lampLit", lampLit);
         tag.putBoolean("valveOpen", valveOpen);
+        tag.putBoolean("sandboxEnabled", sandboxEnabled);
         tag.put("engine", engine.save());
         tag.put("dosing", dosingBuffer.serializeNBT());
         tag.putDouble("dose", manualDoseMlPerTick);

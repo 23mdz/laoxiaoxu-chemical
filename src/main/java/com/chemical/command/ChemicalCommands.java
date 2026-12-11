@@ -7,7 +7,9 @@ import com.chemical.reaction.route.RouteBrowser;
 import com.chemical.reaction.route.RouteQuery;
 import com.chemical.reaction.route.RouteReport;
 import com.chemical.reaction.route.RouteResult;
+import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
@@ -33,7 +35,9 @@ import java.util.Map;
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
  * dump substance/reaction (full data-driven definitions), debug reactor
  * (rich vessel state), network (pump/jacket diagnostics), pour (amount chooser),
- * panel (reactor status screen) and reload (hot-reload the data tables).
+ * panel (reactor status screen), sandbox/sandboxat (generic P4.1 kinetics on
+ * the looked-at vessel or at a block position), sandboxon (per-vessel opt-in
+ * for the automatic fallback) and reload (hot-reload the data tables).
  */
 public final class ChemicalCommands
 {
@@ -112,7 +116,25 @@ public final class ChemicalCommands
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource())))
                         .then(Commands.literal("pour").executes(ctx -> debugPour(ctx.getSource())))
-                        .then(Commands.literal("panel").executes(ctx -> debugPanel(ctx.getSource()))))
+                        .then(Commands.literal("panel").executes(ctx -> debugPanel(ctx.getSource())))
+                        .then(Commands.literal("sandbox")
+                                .then(Commands.argument("seconds",
+                                                IntegerArgumentType.integer(1, VesselSandboxRunner.MAX_SECONDS))
+                                        .executes(ctx -> debugSandbox(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "seconds")))))
+                        .then(Commands.literal("sandboxat")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("seconds",
+                                                        IntegerArgumentType.integer(1, VesselSandboxRunner.MAX_SECONDS))
+                                                .executes(ctx -> debugSandboxAt(ctx.getSource(),
+                                                        BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                        IntegerArgumentType.getInteger(ctx, "seconds"))))))
+                        .then(Commands.literal("sandboxon")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                                .executes(ctx -> debugSandboxOn(ctx.getSource(),
+                                                        BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                        BoolArgumentType.getBool(ctx, "enabled")))))))
                 .then(Commands.literal("flowsheet")
                         .executes(ctx -> flowsheet(ctx.getSource(), FlowView.OVERVIEW))
                         .then(Commands.literal("info")
@@ -1229,6 +1251,88 @@ public final class ChemicalCommands
                 buf -> buf.writeBlockPos(pos));
         source.sendSuccess(() -> Component.literal(
                 "reactor panel opened at " + pos.toShortString()), false);
+        return 1;
+    }
+
+    /**
+     * {@code /chemical debug sandbox <seconds>}: runs the P4.1 generic sandbox
+     * kinetics on the looked-at vessel for the given simulated seconds, writes
+     * the net change back into the container and reports products, consumption
+     * and diagnostics. This is an explicit verification path, separate from the
+     * normal {@code ReactionEngine} tick.
+     */
+    private static int debugSandbox(CommandSourceStack source, int seconds)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        VesselBlockEntity vessel = lookedAtVessel(source);
+        if (vessel == null)
+        {
+            source.sendFailure(Component.literal("look at a vessel"));
+            return 0;
+        }
+        return runSandbox(source, vessel, seconds, "sandbox");
+    }
+
+    /**
+     * {@code /chemical debug sandboxat <pos> <seconds>}: the player-less
+     * variant used by a dedicated server / RCON: resolves the vessel by block
+     * position instead of the crosshair and otherwise behaves exactly like
+     * {@code debug sandbox}.
+     */
+    private static int debugSandboxAt(CommandSourceStack source, BlockPos pos, int seconds)
+    {
+        if (!(source.getLevel().getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            source.sendFailure(Component.literal("no vessel block entity at " + pos.toShortString()));
+            return 0;
+        }
+        return runSandbox(source, vessel, seconds, "sandboxat " + pos.toShortString());
+    }
+
+    /**
+     * {@code /chemical debug sandboxon <pos> <enabled>}: opts the vessel into
+     * or out of the automatic generic sandbox fallback (off by default);
+     * {@code sandboxat} remains a one-shot command and never changes this flag.
+     */
+    private static int debugSandboxOn(CommandSourceStack source, BlockPos pos, boolean enabled)
+    {
+        if (!(source.getLevel().getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            source.sendFailure(Component.literal("no vessel block entity at " + pos.toShortString()));
+            return 0;
+        }
+        vessel.setSandboxEnabled(enabled);
+        source.sendSuccess(() -> Component.literal("sandbox automation "
+                + (enabled ? "enabled" : "disabled") + " at " + pos.toShortString()), false);
+        return 1;
+    }
+
+    /** Shared runner invocation and output for the two sandbox subcommands. */
+    private static int runSandbox(CommandSourceStack source, VesselBlockEntity vessel, int seconds,
+                                  String label)
+    {
+        VesselSandboxRunner.Result result;
+        try
+        {
+            result = VesselSandboxRunner.run(vessel, seconds);
+        }
+        catch (RuntimeException e)
+        {
+            source.sendFailure(Component.literal("sandbox failed: " + e.getMessage()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "%s %ds: %d steps, extent %.4f mol, %d product(s), %d consumed, %d diagnostic(s)",
+                label, seconds, result.steps(), result.extentTotal(), result.producedGrams().size(),
+                result.consumedGrams().size(), result.diagnostics().size())), false);
+        for (Map.Entry<String, Double> entry : result.producedGrams().entrySet())
+            source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "  + %s %.3f g",
+                    entry.getKey(), entry.getValue())), false);
+        for (Map.Entry<String, Double> entry : result.consumedGrams().entrySet())
+            source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "  - %s %.3f g",
+                    entry.getKey(), entry.getValue())), false);
+        for (String diagnostic : result.diagnostics())
+            source.sendSuccess(() -> Component.literal("  ! " + diagnostic), false);
         return 1;
     }
 
