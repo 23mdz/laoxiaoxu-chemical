@@ -74,6 +74,12 @@ if ($LASTEXITCODE -eq 0) {
 
 # ------------------------------------------------------- 4. headless selftest
 Log "[4/5] headless server self-test"
+# A clean checkout/CI has no run/ directory and Minecraft refuses to boot
+# without an accepted EULA, which would make the self-test report zero checks.
+$runDir = Join-Path $root "run"
+if (-not (Test-Path $runDir)) { New-Item -ItemType Directory -Path $runDir -Force | Out-Null }
+$eulaFile = Join-Path $runDir "eula.txt"
+if (-not (Test-Path $eulaFile)) { Set-Content -Path $eulaFile -Value "eula=true" -Encoding ASCII }
 # Opt in through the JVM system property (read by ChemicalMod.onServerStarted); a stray
 # CHEMICAL_SELFTEST environment variable must never trigger the self-test on a player's server.
 $selfTestOption = "-Dchemical.selfTestEnabled=true"
