@@ -89,6 +89,23 @@ $runDir = Join-Path $root "run"
 if (-not (Test-Path $runDir)) { New-Item -ItemType Directory -Path $runDir -Force | Out-Null }
 $eulaFile = Join-Path $runDir "eula.txt"
 if (-not (Test-Path $eulaFile)) { Set-Content -Path $eulaFile -Value "eula=true" -Encoding ASCII }
+
+# The worldgen self-test uses fixed chunk coordinates, so the clean CI run must
+# not inherit a random seed. Always recreate a dedicated deterministic world.
+$selftestWorld = Join-Path $runDir "chemical_selftest_p0"
+if (Test-Path $selftestWorld) { Remove-Item -Recurse -Force $selftestWorld }
+$serverProps = Join-Path $runDir "server.properties"
+$props = [ordered]@{}
+if (Test-Path $serverProps) {
+    Get-Content $serverProps | ForEach-Object {
+        if ($_ -match '^([^=]+)=(.*)$') { $props[$matches[1]] = $matches[2] }
+    }
+}
+$props["level-name"] = "chemical_selftest_p0"
+$props["level-seed"] = "42"
+$props["online-mode"] = "false"
+$props["spawn-protection"] = "0"
+$props.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } | Set-Content -Path $serverProps -Encoding ASCII
 # Opt in through the JVM system property (read by ChemicalMod.onServerStarted); a stray
 # CHEMICAL_SELFTEST environment variable must never trigger the self-test on a player's server.
 $selfTestOption = "-Dchemical.selfTestEnabled=true"
@@ -163,3 +180,8 @@ Log "================ VERIFY SUMMARY ================"
 $summary | ForEach-Object { Log $_ }
 Log "logs: $logDir"
 Log "==============================================="
+
+if (($summary | Where-Object { $_ -match 'FAIL' }).Count -gt 0) {
+    exit 1
+}
+exit 0
