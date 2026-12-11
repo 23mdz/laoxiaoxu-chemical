@@ -34,6 +34,10 @@ jobs:
         shell: pwsh
         run: python tools/audit_data.py
 
+      - name: Build jar
+        shell: pwsh
+        run: .\gradlew.bat build --no-daemon
+
       - name: Build and headless verify
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -SkipClient
