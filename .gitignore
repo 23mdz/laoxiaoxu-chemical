@@ -30,3 +30,7 @@ tools/gui_test/evidence/
 logs/
 docs/1.zip
 tools/__pycache__/
+art/__pycache__/
+*.log
+.agents/
+release/*.jar

@@ -1270,6 +1270,30 @@ SHA-256 `853BB6EF...`（task-100 的 cat-short 构建）。
   `催化剂 100% · T15-95C · c25%` / `T25-110C · c25%`，无 `grou...`/`cat>=...` 截断；
   `ort...`/`para` 可区分，2 行内容未被“基础”按钮覆盖。条件文本 **PASS**。
 
+### 19.13 task-103 物理坐标 fuel 尝试（不重启客户端，未通过）
+
+- 客户端原本已运行且工作台 GUI 已开（未重启）。实际窗口与 task 给的矩形不一致：
+  `GetWindowRect` logical `(419,263)-(1287,780)`、client `853x480`；2560x1600 全屏截图
+  中游戏内容约 physical `x647-1927,y385-1110`。task 的热栏 (1597,1477)/网格 (1650,897)/
+  结果槽 (2077,960) 坐标不落在当前窗口内容上。
+- 用 `SetForegroundWindow` + 全屏截图定位；`01-fullscreen`/`02-grid-physical` 可见工作台
+  打开，但物理点击未把 waste 放进网格，随后物理点击截图脚本挂起并被取消。未重启/未 kill 游戏。
+- playerdata 当前为 dirt×1 + sheet×2，**无 `chemical:plastic_fuel`**；waste 仍在热栏。
+- 结论：**物理坐标测试未通过**（窗口位置与 lead 坐标假设不同），fuel GUI 取物仍需人工或按
+  当前窗口实测坐标重测；不得写成通过。
+
+### 19.14 task-104 修正物理坐标复测（未通过）
+
+- 未重启客户端；GUI 仍打开。lead 坐标 hotbar `(1337,1338)`、grid `(1391,738)/(1455,738)`、
+  result `(1833,804)`、backpack `(1337,1150)`。当前窗口 logical `(419,263)-(1287,780)`，
+  client `853x480`；全屏 2560x1600 中游戏内容约 physical `x647-1927,y385-1110`，hotbar/backpack
+  的 y 坐标低于可见内容，result 屏幕位置也不在 GUI 结果槽。
+- 已 `SetForegroundWindow` + 全屏截图；物理 `mouse_event` 点击后 `01-after-click` 网格仍空、
+  waste 仍在热栏；物理点击脚本两次挂起后被取消。未重启/kill 游戏。
+- playerdata 无 `chemical:plastic_fuel`；fuel 未合成/未取物 → **未通过**。
+- 证据 `tools/gui_test/evidence/p37/fuel-retry4/`（`00-current.png`、`01-after-click.png`、
+  `summary.md`）。
+
 ## 20 P3.9 最终 GUI / 多人 / soak / 性能验收（2026-12-05）
 
 P3.8 UI 提交 **22bf005**，后续 **00ba32c** 修复 controller 状态行/Reactor 短通道名；详细记录见
