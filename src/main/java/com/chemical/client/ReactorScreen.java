@@ -291,9 +291,12 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         if (channelTierButton == null && vessel.hasSimChannelMetrics()) installChannelTierControl();
 
         graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
+        // P4.4: the setpoint summary and the measured temperature share one
+        // SetpointReadout, so the panel always shows the pair together.
+        SetpointReadout readout = SetpointReadout.of(thermoSetpoint, container.getTemperature());
         if (thermoControlsInstalled)
             graphics.drawString(font, Component.translatable("chemical.reactor.thermo_summary",
-                            String.format("%.1f", thermoSetpoint),
+                            readout.setpointText(),
                             String.format("%.1f", thermoHysteresis)),
                     leftPos + 8, topPos + 36, 0xC0C0D0, false);
         if (doseControlsInstalled)
@@ -303,7 +306,8 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
 
         int y = topPos + 24 + (thermoControlsInstalled ? 26 : 0) + (doseControlsInstalled ? 32 : 0);
         graphics.drawString(font, Component.translatable("chemical.reactor.temperature",
-                String.format("%.1f", container.getTemperature())), leftPos + 10, y, 0xD0D0D0, false);
+                readout.measuredText(SetpointReadout.REACTOR_TEMPERATURE_DECIMALS)),
+                leftPos + 10, y, 0xD0D0D0, false);
         y += 12;
         graphics.drawString(font, Component.translatable("chemical.reactor.dtdt",
                         String.format("%+.3f", vessel.getSimDTdt())),

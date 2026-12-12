@@ -221,13 +221,13 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu>
                     COLOUR_BAD, false);
             return;
         }
-        String pv = Double.isFinite(be.pvValue())
-                ? String.format(Locale.ROOT, "%.2f", be.pvValue()) : "—";
+        // P4.4: the measured value and the setpoint are always built and shown
+        // as one pair (measured first, setpoint second), one line each.
+        SetpointReadout readout = SetpointReadout.of(be.setpointC(), be.pvValue());
         graphics.drawString(font, Component.translatable("chemical.controller.pv").getString()
-                + ": " + pv, x, y, COLOUR_PV, false);
+                + ": " + readout.measuredText(), x, y, COLOUR_PV, false);
         graphics.drawString(font, Component.translatable("chemical.controller.sp").getString()
-                + ": " + String.format(Locale.ROOT, "%.1f", be.setpointC()),
-                x, y + 11, COLOUR_SP, false);
+                + ": " + readout.setpointText(), x, y + 11, COLOUR_SP, false);
         graphics.drawString(font, Component.translatable("chemical.controller.out").getString()
                 + ": " + String.format(Locale.ROOT, "%.1f%%", be.outputPercent()),
                 x, y + 22, COLOUR_OUT, false);

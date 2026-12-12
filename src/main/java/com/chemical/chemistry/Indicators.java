@@ -65,6 +65,24 @@ public final class Indicators
         return indicator.neutralColor();
     }
 
+    /**
+     * P4.3: colour key suffix for a numeric pH. Below the indicator's transition
+     * pH the acid colour is shown, above it the base colour, exactly at the
+     * transition (or for a non-finite pH) the neutral colour.
+     *
+     * <p>{@link #colourOf} colours the composition (any acid -> acid colour,
+     * any base -> base colour, both -> neutral); this variant follows the
+     * measured pH, which is what the titration endpoint readout needs and what
+     * the volume-based titration can test without a level.</p>
+     */
+    public static String colourAt(Indicator indicator, double ph)
+    {
+        if (!Double.isFinite(ph)) return indicator.neutralColor();
+        if (ph < indicator.transitionPh()) return indicator.acidColor();
+        if (ph > indicator.transitionPh()) return indicator.baseColor();
+        return indicator.neutralColor();
+    }
+
     public static synchronized void loadBuiltin()
     {
         if (loaded) return;
