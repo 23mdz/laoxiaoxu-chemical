@@ -1,6 +1,9 @@
 package com.chemical.compat.jei;
 
+import com.chemical.ChemicalRegistries;
 import com.chemical.api.Substance;
+import com.chemical.apparatus.ApparatusRegistry;
+import com.chemical.apparatus.ApparatusType;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
@@ -11,6 +14,7 @@ import com.chemical.reaction.route.RouteResult;
 import com.chemical.reaction.route.RouteStep;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -20,14 +24,19 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Optional JEI integration (stage 6). The class is only loaded when JEI is
@@ -52,6 +61,34 @@ public class ChemicalJeiPlugin implements IModPlugin
     public ResourceLocation getPluginUid()
     {
         return UID;
+    }
+
+    /**
+     * P1.8b: JEI lists one entry per apparatus family. Every registered
+     * apparatus id that is not a family id is a legacy variant whose item is
+     * kept for old saves and recipes but must not clutter the ingredient list;
+     * those stacks are removed at runtime. The 36 family entries and the
+     * recipe categories are left untouched.
+     */
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime runtime)
+    {
+        Set<String> familyIds = new HashSet<>();
+        for (ApparatusType family : ApparatusRegistry.families()) familyIds.add(family.id());
+
+        List<ItemStack> legacyStacks = new ArrayList<>();
+        for (ApparatusType type : ApparatusRegistry.sorted())
+        {
+            if (familyIds.contains(type.id())) continue;
+            Item item = ChemicalRegistries.apparatusItem(type.id());
+            if (item != null) legacyStacks.add(new ItemStack(item));
+        }
+        // JEI rejects an empty removal and removing nothing would be pointless.
+        if (legacyStacks.isEmpty()) return;
+
+        runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, legacyStacks);
+        com.chemical.ChemicalMod.LOGGER.info("JEI: removed {} legacy apparatus items, {} family items remain",
+                legacyStacks.size(), familyIds.size());
     }
 
     @Override
