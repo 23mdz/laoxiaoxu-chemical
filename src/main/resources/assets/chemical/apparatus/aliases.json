@@ -1,0 +1,401 @@
+{
+  "schema": 1,
+  "aliases": {
+    "test_tube": {
+      "family": "test_tube",
+      "variant": "test_tube"
+    },
+    "graduated_tube": {
+      "family": "test_tube",
+      "variant": "graduated_tube"
+    },
+    "stoppered_tube": {
+      "family": "test_tube",
+      "variant": "stoppered_tube"
+    },
+    "centrifuge_tube": {
+      "family": "test_tube",
+      "variant": "centrifuge_tube"
+    },
+    "colorimetric_tube": {
+      "family": "test_tube",
+      "variant": "colorimetric_tube"
+    },
+    "beaker": {
+      "family": "beaker",
+      "variant": "beaker"
+    },
+    "tall_beaker": {
+      "family": "beaker",
+      "variant": "tall_beaker"
+    },
+    "round_flask": {
+      "family": "flask",
+      "variant": "round_flask"
+    },
+    "multi_neck_flask": {
+      "family": "flask",
+      "variant": "multi_neck_flask"
+    },
+    "flat_flask": {
+      "family": "flask",
+      "variant": "flat_flask"
+    },
+    "erlenmeyer": {
+      "family": "flask",
+      "variant": "erlenmeyer"
+    },
+    "iodine_flask": {
+      "family": "flask",
+      "variant": "iodine_flask"
+    },
+    "kjeldahl_flask": {
+      "family": "flask",
+      "variant": "kjeldahl_flask"
+    },
+    "distillation_flask": {
+      "family": "flask",
+      "variant": "distillation_flask"
+    },
+    "pear_flask": {
+      "family": "flask",
+      "variant": "pear_flask"
+    },
+    "volumetric_flask": {
+      "family": "flask",
+      "variant": "volumetric_flask"
+    },
+    "filter_flask": {
+      "family": "flask",
+      "variant": "filter_flask"
+    },
+    "suction_flask": {
+      "family": "flask",
+      "variant": "suction_flask"
+    },
+    "retort": {
+      "family": "flask",
+      "variant": "retort"
+    },
+    "evaporating_dish": {
+      "family": "dish",
+      "variant": "evaporating_dish"
+    },
+    "petri_dish": {
+      "family": "dish",
+      "variant": "petri_dish"
+    },
+    "watch_glass": {
+      "family": "dish",
+      "variant": "watch_glass"
+    },
+    "crystallizing_dish": {
+      "family": "dish",
+      "variant": "crystallizing_dish"
+    },
+    "measuring_cylinder": {
+      "family": "cylinder",
+      "variant": "measuring_cylinder"
+    },
+    "measuring_cup": {
+      "family": "cylinder",
+      "variant": "measuring_cup"
+    },
+    "reagent_bottle": {
+      "family": "bottle",
+      "variant": "reagent_bottle"
+    },
+    "fine_mouth_bottle": {
+      "family": "bottle",
+      "variant": "fine_mouth_bottle"
+    },
+    "wide_mouth_bottle": {
+      "family": "bottle",
+      "variant": "wide_mouth_bottle"
+    },
+    "bottom_drain_bottle": {
+      "family": "bottle",
+      "variant": "bottom_drain_bottle"
+    },
+    "brown_bottle": {
+      "family": "bottle",
+      "variant": "brown_bottle"
+    },
+    "drop_bottle": {
+      "family": "bottle",
+      "variant": "drop_bottle"
+    },
+    "wash_bottle": {
+      "family": "bottle",
+      "variant": "wash_bottle"
+    },
+    "weighing_bottle": {
+      "family": "bottle",
+      "variant": "weighing_bottle"
+    },
+    "gas_bottle": {
+      "family": "gas_bottle",
+      "variant": "gas_bottle"
+    },
+    "gas_wash_bottle": {
+      "family": "gas_bottle",
+      "variant": "gas_wash_bottle"
+    },
+    "gas_drying_bottle": {
+      "family": "gas_bottle",
+      "variant": "gas_drying_bottle"
+    },
+    "dewar_flask": {
+      "family": "gas_bottle",
+      "variant": "dewar_flask"
+    },
+    "gas_generator": {
+      "family": "gas_generator",
+      "variant": "gas_generator"
+    },
+    "kipp_generator": {
+      "family": "gas_generator",
+      "variant": "kipp_generator"
+    },
+    "desiccator": {
+      "family": "desiccator",
+      "variant": "desiccator"
+    },
+    "vacuum_desiccator": {
+      "family": "desiccator",
+      "variant": "vacuum_desiccator"
+    },
+    "pipette": {
+      "family": "pipette",
+      "variant": "pipette"
+    },
+    "graduated_pipette": {
+      "family": "pipette",
+      "variant": "graduated_pipette"
+    },
+    "one_mark_pipette": {
+      "family": "pipette",
+      "variant": "one_mark_pipette"
+    },
+    "burette": {
+      "family": "burette",
+      "variant": "burette"
+    },
+    "acid_burette": {
+      "family": "burette",
+      "variant": "acid_burette"
+    },
+    "alkali_burette": {
+      "family": "burette",
+      "variant": "alkali_burette"
+    },
+    "micro_burette": {
+      "family": "burette",
+      "variant": "micro_burette"
+    },
+    "semimicro_burette": {
+      "family": "burette",
+      "variant": "semimicro_burette"
+    },
+    "dropper": {
+      "family": "dropper",
+      "variant": "dropper"
+    },
+    "thermometer": {
+      "family": "gauge",
+      "variant": "thermometer"
+    },
+    "hydrometer": {
+      "family": "gauge",
+      "variant": "hydrometer"
+    },
+    "saccharimeter": {
+      "family": "gauge",
+      "variant": "saccharimeter"
+    },
+    "balance": {
+      "family": "gauge",
+      "variant": "balance"
+    },
+    "litmus_paper": {
+      "family": "indicator",
+      "variant": "litmus_paper"
+    },
+    "phenolphthalein": {
+      "family": "indicator",
+      "variant": "phenolphthalein"
+    },
+    "methyl_orange": {
+      "family": "indicator",
+      "variant": "methyl_orange"
+    },
+    "condenser": {
+      "family": "condenser",
+      "variant": "condenser"
+    },
+    "liebig_condenser": {
+      "family": "condenser",
+      "variant": "liebig_condenser"
+    },
+    "allihn_condenser": {
+      "family": "condenser",
+      "variant": "allihn_condenser"
+    },
+    "coil_condenser": {
+      "family": "condenser",
+      "variant": "coil_condenser"
+    },
+    "air_condenser": {
+      "family": "condenser",
+      "variant": "air_condenser"
+    },
+    "fractionating_tube": {
+      "family": "fractionating_column",
+      "variant": "fractionating_tube"
+    },
+    "fractionating_column": {
+      "family": "fractionating_column",
+      "variant": "fractionating_column"
+    },
+    "rectifying_column": {
+      "family": "fractionating_column",
+      "variant": "rectifying_column"
+    },
+    "drying_tube": {
+      "family": "fractionating_column",
+      "variant": "drying_tube"
+    },
+    "drying_tower": {
+      "family": "fractionating_column",
+      "variant": "drying_tower"
+    },
+    "connecting_tube": {
+      "family": "connecting_tube",
+      "variant": "connecting_tube"
+    },
+    "siphon": {
+      "family": "connecting_tube",
+      "variant": "siphon"
+    },
+    "y_tube": {
+      "family": "connecting_tube",
+      "variant": "y_tube"
+    },
+    "t_tube": {
+      "family": "connecting_tube",
+      "variant": "t_tube"
+    },
+    "stopper": {
+      "family": "stopper",
+      "variant": "stopper"
+    },
+    "glass_stopper": {
+      "family": "stopper",
+      "variant": "glass_stopper"
+    },
+    "valve": {
+      "family": "valve",
+      "variant": "valve"
+    },
+    "distilling_head": {
+      "family": "distilling_head",
+      "variant": "distilling_head"
+    },
+    "fractionating_head": {
+      "family": "distilling_head",
+      "variant": "fractionating_head"
+    },
+    "thermometer_adapter": {
+      "family": "distilling_head",
+      "variant": "thermometer_adapter"
+    },
+    "receiver_adapter": {
+      "family": "distilling_head",
+      "variant": "receiver_adapter"
+    },
+    "connector": {
+      "family": "distilling_head",
+      "variant": "connector"
+    },
+    "funnel": {
+      "family": "funnel",
+      "variant": "funnel"
+    },
+    "glass_funnel": {
+      "family": "funnel",
+      "variant": "glass_funnel"
+    },
+    "fritted_funnel": {
+      "family": "funnel",
+      "variant": "fritted_funnel"
+    },
+    "buchner_funnel": {
+      "family": "funnel",
+      "variant": "buchner_funnel"
+    },
+    "fritted_filter_ball": {
+      "family": "funnel",
+      "variant": "fritted_filter_ball"
+    },
+    "fritted_filter": {
+      "family": "funnel",
+      "variant": "fritted_filter"
+    },
+    "separating_funnel": {
+      "family": "separating_funnel",
+      "variant": "separating_funnel"
+    },
+    "globe_sep_funnel": {
+      "family": "separating_funnel",
+      "variant": "globe_sep_funnel"
+    },
+    "pear_sep_funnel": {
+      "family": "separating_funnel",
+      "variant": "pear_sep_funnel"
+    },
+    "cylindrical_sep_funnel": {
+      "family": "separating_funnel",
+      "variant": "cylindrical_sep_funnel"
+    },
+    "drop_funnel": {
+      "family": "separating_funnel",
+      "variant": "drop_funnel"
+    },
+    "pressure_equalizing_funnel": {
+      "family": "separating_funnel",
+      "variant": "pressure_equalizing_funnel"
+    },
+    "stir_rod": {
+      "family": "stir_rod",
+      "variant": "stir_rod"
+    },
+    "alcohol_lamp": {
+      "family": "alcohol_lamp",
+      "variant": "alcohol_lamp"
+    },
+    "mortar": {
+      "family": "mortar",
+      "variant": "mortar"
+    },
+    "heating_mantle": {
+      "family": "heating_mantle",
+      "variant": "heating_mantle"
+    },
+    "magnetic_stirrer": {
+      "family": "magnetic_stirrer",
+      "variant": "magnetic_stirrer"
+    },
+    "compressor": {
+      "family": "compressor",
+      "variant": "compressor"
+    },
+    "pump": {
+      "family": "pump",
+      "variant": "pump"
+    },
+    "electrolysis_cell": {
+      "family": "electrolysis_cell",
+      "variant": "electrolysis_cell"
+    }
+  }
+}
