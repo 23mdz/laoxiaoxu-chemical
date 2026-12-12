@@ -9,6 +9,7 @@ import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.container.ChemicalContainerCapability;
 import com.chemical.container.ContainerTransfer;
 import com.chemical.container.IChemicalContainer;
+import com.chemical.chemistry.MeasurementPrecision;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.item.GenericApparatusItem;
 import com.chemical.item.GlasswareItem;
@@ -507,7 +508,14 @@ public final class VesselInteractions
         }
 
         double heldMl = heldContainer.getTotalVolume();
-        double budgetMl = Math.min(millilitres, heldMl);
+        // P4.2: a metrology instrument can only deliver its own graduation. A
+        // measuring cylinder reads coarse (5 mL), a pipette fine (0.1 mL) and a
+        // burette micro (0.02 mL); plain bottles/beakers have no tier and keep
+        // the exact requested amount.
+        MeasurementPrecision precision = MeasurementPrecision
+                .forApparatus(apparatusIdOf(held));
+        double measuredMl = precision == null ? millilitres : precision.quantize(millilitres);
+        double budgetMl = Math.min(measuredMl, heldMl);
         budgetMl = Math.min(budgetMl, vesselContainer.getFreeVolume());
         if (budgetMl <= 1e-6)
         {

@@ -1066,6 +1066,51 @@ public final class ContainerSelfTest
             }
         }
 
+        // P4.2: a held metrology instrument pours to its own graduation; a plain
+        // bottle keeps the exact request (checked above with 30 mL).
+        BlockPos pos4 = placeBeaker(level, 47);
+        if (level.getBlockEntity(pos4) instanceof VesselBlockEntity measureBeaker)
+        {
+            ItemStack pipette = com.chemical.util.ContainerItemBehavior.makeStack("pipette", 25);
+            var pipetteContainer = containerOf(pipette);
+            if (pipetteContainer != null) pipetteContainer.insert("water", 20.0);
+            player.setItemInHand(InteractionHand.MAIN_HAND, pipette);
+            double pipetted = com.chemical.interaction.VesselInteractions.pourMillilitres(
+                    level, pos4, player, InteractionHand.MAIN_HAND, 3.03);
+            check("P4.2: a pipette pours to its 0.1 mL graduation ("
+                            + String.format("%.3f", pipetted) + " mL for 3.03 mL)",
+                    Math.abs(pipetted - 3.0) < 1e-3);
+
+            ItemStack cylinder = com.chemical.util.ContainerItemBehavior
+                    .makeStack("measuring_cylinder", 100);
+            var cylinderContainer = containerOf(cylinder);
+            if (cylinderContainer != null) cylinderContainer.insert("water", 50.0);
+            player.setItemInHand(InteractionHand.MAIN_HAND, cylinder);
+            double cylinderPoured = com.chemical.interaction.VesselInteractions.pourMillilitres(
+                    level, pos4, player, InteractionHand.MAIN_HAND, 12.0);
+            check("P4.2: a measuring cylinder pours to its 5 mL graduation ("
+                            + String.format("%.1f", cylinderPoured) + " mL for 12 mL)",
+                    Math.abs(cylinderPoured - 10.0) < 1e-3);
+
+            ItemStack tierBurette = com.chemical.util.ContainerItemBehavior.makeStack("burette", 50);
+            var tierBuretteContainer = containerOf(tierBurette);
+            if (tierBuretteContainer != null) tierBuretteContainer.insert("water", 20.0);
+            player.setItemInHand(InteractionHand.MAIN_HAND, tierBurette);
+            double burettePoured = com.chemical.interaction.VesselInteractions.pourMillilitres(
+                    level, pos4, player, InteractionHand.MAIN_HAND, 1.234);
+            check("P4.2: a burette pours to its 0.02 mL graduation ("
+                            + String.format("%.3f", burettePoured) + " mL for 1.234 mL)",
+                    Math.abs(burettePoured - 1.24) < 1e-3);
+            check("P4.2: the measurement beaker holds the tiered pours ("
+                            + String.format("%.2f", measureBeaker.getContainer().getVolume("water"))
+                            + " mL)",
+                    Math.abs(measureBeaker.getContainer().getVolume("water") - (3.0 + 10.0 + 1.24)) < 1e-3);
+        }
+        else
+        {
+            check("P4.2 tier beaker placed", false);
+        }
+
         ItemStack empty = com.chemical.util.ContainerItemBehavior.makeStack("reagent_bottle", 500);
         player.setItemInHand(InteractionHand.MAIN_HAND, empty);
         double none = com.chemical.interaction.VesselInteractions.pourMillilitres(
@@ -1126,6 +1171,31 @@ public final class ContainerSelfTest
         var result = useOnBlock(level, player, pos, bottle);
         check("using the balance with a container returns SUCCESS",
                 result == net.minecraft.world.InteractionResult.SUCCESS);
+        // P4.1: the weighing is recorded in the balance block entity at 0.1 g
+        // precision, with the volume/count/heaviest substance and survives NBT.
+        var weighed = containerOf(bottle);
+        if (level.getBlockEntity(pos) instanceof com.chemical.blockentity.BalanceBlockEntity balance)
+        {
+            check("P4.1: weighing writes a 0.1 g reading into the balance block entity ("
+                            + balance.getLastMass01g() + " x 0.1 g, has=" + balance.hasReading() + ")",
+                    balance.hasReading() && balance.getLastMass01g() == 1100);
+            check("P4.1: the balance stores volume, count and the heaviest substance ("
+                            + String.format("%.1f", balance.getLastVolumeMl()) + " mL, "
+                            + balance.getLastCount() + " kinds, " + balance.getLastSubstance() + ")",
+                    weighed != null
+                            && Math.abs(balance.getLastVolumeMl() - weighed.getTotalVolume()) < 1e-6
+                            && balance.getLastCount() == 2
+                            && "water".equals(balance.getLastSubstance()));
+            com.chemical.blockentity.BalanceBlockEntity.Reading reread =
+                    com.chemical.blockentity.BalanceBlockEntity
+                            .readReadings(balance.saveWithoutMetadata());
+            check("P4.1: the balance reading survives a save/load round trip",
+                    reread.present() && reread.mass01g() == 1100 && reread.count() == 2);
+        }
+        else
+        {
+            check("P4.1: the placed balance has its block entity", false);
+        }
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.STICK));
         var emptyResult = useOnBlock(level, player, pos, new ItemStack(net.minecraft.world.item.Items.STICK));
         check("a non-container item falls through the balance",

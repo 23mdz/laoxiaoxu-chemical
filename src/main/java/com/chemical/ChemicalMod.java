@@ -177,6 +177,19 @@ public class ChemicalMod
                                 com.chemical.blockentity.ControllerBlockEntity::new,
                                 ChemicalRegistries.CONTROLLER_BLOCK.get()).build(null));
 
+        // P4.1: the balance keeps the last weighing in a block entity. The block
+        // itself has no ticker (readings are written on right-click only). A
+        // content pack may remove the "balance" apparatus id, in which case no
+        // balance block exists and there is nothing to attach the type to.
+        if (ChemicalRegistries.BALANCE_BLOCK != null)
+        {
+            ChemicalRegistries.BALANCE_BLOCK_ENTITY =
+                    ChemicalRegistries.BLOCK_ENTITIES.register("balance",
+                            () -> BlockEntityType.Builder.of(
+                                    com.chemical.blockentity.BalanceBlockEntity::new,
+                                    ChemicalRegistries.BALANCE_BLOCK.get()).build(null));
+        }
+
         registerCreativeTab();
 
         bus.addListener(this::clientSetup);

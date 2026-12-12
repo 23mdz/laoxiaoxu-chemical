@@ -53,6 +53,8 @@ public final class ChemicalRegistries
     /** One block/item pair for apparatus defined at runtime (data packs). */
     public static RegistryObject<Block> GENERIC_APPARATUS_BLOCK;
     public static RegistryObject<Item> GENERIC_APPARATUS_ITEM;
+    /** P4.1 balance block; its reading block entity type follows below. */
+    public static RegistryObject<Block> BALANCE_BLOCK;
 
     /** Apparatus id -> plain machine/pipe block items (PIPE/PUMP/MANTLE/STIRRER). */
     public static final Map<String, RegistryObject<Item>> BLOCK_APPARATUS_ITEMS = new LinkedHashMap<>();
@@ -81,6 +83,8 @@ public final class ChemicalRegistries
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.PumpBlockEntity>> PUMP_BLOCK_ENTITY;
     /** Compressor block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.CompressorBlockEntity>> COMPRESSOR_BLOCK_ENTITY;
+    /** P4.1 balance reading block entity type; assigned during mod construction. */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.BalanceBlockEntity>> BALANCE_BLOCK_ENTITY;
     /** Pipe block entity type; assigned during mod construction. */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.PipeBlockEntity>> PIPE_BLOCK_ENTITY;
     /** Cooling jacket block/item/entity (stage P0). */
@@ -185,10 +189,22 @@ public final class ChemicalRegistries
                             .strength(0.6f)
                             .sound(net.minecraft.world.level.block.SoundType.STONE)
                             .noOcclusion();
-            RegistryObject<Item> item = "balance".equals(t.id())
-                    ? registerBlockWithItem(t.id(), () -> new com.chemical.block.BalanceBlock(props))
-                    : registerBlockWithItem(t.id(),
-                            () -> new com.chemical.block.DecorativeApparatusBlock(props));
+            RegistryObject<Item> item;
+            if ("balance".equals(t.id()))
+            {
+                // P4.1: the balance owns a reading block entity, so the block is
+                // registered separately and kept in BALANCE_BLOCK for the block
+                // entity type registration in ChemicalMod.
+                BALANCE_BLOCK = BLOCKS.register(t.id(),
+                        () -> new com.chemical.block.BalanceBlock(props));
+                item = ITEMS.register(t.id(),
+                        () -> new BlockItem(BALANCE_BLOCK.get(), new Item.Properties()));
+            }
+            else
+            {
+                item = registerBlockWithItem(t.id(),
+                        () -> new com.chemical.block.DecorativeApparatusBlock(props));
+            }
             BLOCK_APPARATUS_ITEMS.put(t.id(), item);
         }
         else if (t.hasFlag("PLACEABLE"))
