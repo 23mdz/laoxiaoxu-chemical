@@ -149,7 +149,7 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 | 相对链接 | 四份新文档 + `docs/README.md` 共 **120** 个相对链接，缺失 **0** |
 | 受限内容词表（危险品获取/制作步骤/产出比例等） | 四份新文档命中 **0**（`player-guide`/`data-pack`/`dev-extend`/`quality-platform`） |
 | `compileJava` | BUILD SUCCESSFUL（7s，`--offline`；既有 7 条 deprecation 告警，非本轮引入） |
-| JUnit / SELFTEST / soak | **本轮未重跑**；基线：JUnit 1378 tests / 180 suites / 0 failures，SELFTEST 2322 + 29 walkthroughs / 0 FAIL，2 h soak MSPT 0.652 ms（1.40.0） |
+| JUnit / SELFTEST / soak | JUnit **1396 / 0**、SELFTEST **2357 + 29 walkthroughs / 0 FAIL**（2026-12-13 预算任务实跑；本作者复跑 3 个新增测试类 BUILD SUCCESSFUL 10s）；2 h soak **未重跑**（历史 0.652 ms，1.40.0） |
 
 ---
 
@@ -176,6 +176,6 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 - 五类审计只做了抽查与源码 grep，**没有全量自动化**；魔法数字、状态可变性没有 CI 检查。
 - `com.chemical.debug`（29 文件）仍在主源集，未分离。
 - 适配层 32 个文件的反向引用未逐条裁决；`PolymerCatalog` 例外未清。
-- 预算表：reaction/hazard/generator 三系统**未接入**；explosion 无延迟降级；预算相关 JUnit/SELFTEST 由并行任务验证，本文作者未重跑。
+- 预算表：reaction/hazard/generator 三系统**未接入**；explosion 只测量、无延迟降级（puddle 为硬跳过额外效果）；预算 JUnit **1396/0**、SELFTEST **2357+29/0** 已实跑，soak 未跑。
 - 1000/128/弹性剧本**均未执行**；性能数字全部引自历史基线。
 - 文档门禁**未自动化**；javadoc 发布**未配置**；SPI 家族（约 8 个）只落地 2 个（`DeviceModelProvider`/`PropertyProvider`），其余是类 API 或不存在。
