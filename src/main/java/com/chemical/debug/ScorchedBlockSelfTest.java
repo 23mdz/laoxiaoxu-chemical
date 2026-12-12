@@ -3,6 +3,10 @@ package com.chemical.debug;
 import com.chemical.ChemicalMod;
 import com.chemical.ChemicalRegistries;
 import com.chemical.chemistry.ExplosionSafety;
+import com.chemical.chemistry.PressureModel;
+import com.chemical.chemistry.SafetyRegistry;
+import com.chemical.container.SimpleChemicalContainer;
+import com.chemical.item.IncidentReport;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
@@ -12,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,6 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayerFactory;
 
@@ -45,6 +51,10 @@ import java.util.List;
  *   <li>a player (fake server player) can dig the residue away.</li>
  * </ol>
  *
+ * <p>P2.8 adds the incident report checks: the report item/model/texture/lang
+ * ship, a pre-detonation capture freezes the vessel state into the item NBT,
+ * and the frozen stack is dropped above the blast centre.</p>
+ *
  * <p>Runs from {@link ContainerSelfTest} in the headless server self-test
  * ({@code -Dchemical.selfTestEnabled=true}).</p>
  */
@@ -58,6 +68,9 @@ public final class ScorchedBlockSelfTest
     private static final int STRONG_X = BASE_X + 12;
     private static final int MIXED_X = BASE_X + 24;
     private static final int DIG_X = BASE_X + 32;
+    private static final int INCIDENT_X = BASE_X + 44;
+    /** P2.8 report item id (model / texture / lang live under assets/chemical). */
+    private static final String REPORT_ID = "incident_report";
 
     private static ServerLevel level;
     private static int checks;
@@ -82,6 +95,8 @@ public final class ScorchedBlockSelfTest
             blastSkipsAirLiquidAndBlockEntities();
             destructiveBlastMarksOnlyTheSurvivors();
             playerCanDigTheResidue();
+            incidentReportAssets();
+            incidentReportFromPreBlastCapture();
         }
         catch (Exception exception)
         {
@@ -158,7 +173,12 @@ public final class ScorchedBlockSelfTest
 
     private static boolean textureIs16x16()
     {
-        byte[] png = resource("/assets/chemical/textures/block/" + BLOCK_ID + ".png");
+        return textureIs16x16("/assets/chemical/textures/block/" + BLOCK_ID + ".png");
+    }
+
+    private static boolean textureIs16x16(String path)
+    {
+        byte[] png = resource(path);
         if (png == null || png.length < 24) return false;
         boolean signature = (png[0] & 0xFF) == 0x89 && png[1] == 'P' && png[2] == 'N' && png[3] == 'G';
         int width = ((png[16] & 0xFF) << 24) | ((png[17] & 0xFF) << 16)
@@ -301,7 +321,118 @@ public final class ScorchedBlockSelfTest
         check("the mined scorched block is gone", level.getBlockState(pos).isAir());
     }
 
+    // ------------------------------------------------- P2.8 incident report ----
+
+    private static void incidentReportAssets()
+    {
+        check("incident_report item model ships",
+                resource("/assets/chemical/models/item/" + REPORT_ID + ".json") != null);
+        check("incident_report texture is a shipped 16x16 PNG",
+                textureIs16x16("/assets/chemical/textures/item/" + REPORT_ID + ".png"));
+        check("incident_report item model uses the shipped texture",
+                reportModelUsesShippedTexture());
+        check("en_us names the incident report",
+                langHas("en_us", "item.chemical." + REPORT_ID));
+        check("zh_cn names the incident report",
+                langHas("zh_cn", "item.chemical." + REPORT_ID));
+    }
+
+    private static boolean reportModelUsesShippedTexture()
+    {
+        byte[] data = resource("/assets/chemical/models/item/" + REPORT_ID + ".json");
+        if (data == null) return false;
+        JsonObject model = JsonParser.parseString(new String(data, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        if (!model.has("textures")) return false;
+        JsonObject textures = model.getAsJsonObject("textures");
+        return textures.has("layer0")
+                && ("chemical:item/" + REPORT_ID).equals(textures.get("layer0").getAsString());
+    }
+
+    /**
+     * P2.8: the vessel state is frozen before a detonation, carried in the item
+     * NBT and dropped one block above the blast centre.
+     */
+    private static void incidentReportFromPreBlastCapture()
+    {
+        BlockPos centre = new BlockPos(INCIDENT_X, BASE_Y, BASE_Z);
+        Item reportItem = incidentReportItem();
+        check("chemical:incident_report item is registered", reportItem != null
+                && reportItem != Items.AIR
+                && ResourceLocation.fromNamespaceAndPath("chemical", REPORT_ID)
+                .equals(BuiltInRegistries.ITEM.getKey(reportItem)));
+        if (reportItem == null) return;
+        clearCell(centre, 3);
+        level.setBlockAndUpdate(centre, Blocks.STONE.defaultBlockState());
+
+        SimpleChemicalContainer vessel = new SimpleChemicalContainer(20_000);
+        vessel.insert("hydrogen", 1.0);
+        vessel.setSealed(true);
+        vessel.setTemperature(800.0);
+        // The compressor boost is what pushes the test vessel over the 300 kPa
+        // limit, so the report really exercises the overpressure branch.
+        vessel.setPressureBoostKpa(200.0);
+        double expected = PressureModel.pressureKpa(vessel);
+        double limit = SafetyRegistry.pressureLimitKpa();
+
+        ItemStack report = ExplosionSafety.createIncidentReport(level, centre, vessel, "overpressure");
+        check("the pre-blast capture produces a chemical:incident_report stack",
+                report.is(reportItem));
+        IncidentReport frozen = IncidentReport.read(report);
+        check("the report stack carries a readable incident tag", frozen != null);
+        if (frozen != null)
+        {
+            check("the report records the blast centre (" + frozen.x() + ", " + frozen.y() + ", "
+                            + frozen.z() + ")",
+                    Math.abs(frozen.x() - (centre.getX() + 0.5)) < 1.0e-9
+                            && Math.abs(frozen.y() - (centre.getY() + 0.5)) < 1.0e-9
+                            && Math.abs(frozen.z() - (centre.getZ() + 0.5)) < 1.0e-9);
+            check("the report records the measured pressure (" + frozen.peakPressureKpa() + " kPa)",
+                    Math.abs(frozen.peakPressureKpa() - expected) < 1.0e-6);
+            check("the report keeps a bounded curve (" + frozen.trendPointCount() + " point(s))",
+                    frozen.trendPointCount() >= 1
+                            && frozen.trendPointCount() <= IncidentReport.MAX_TREND_POINTS);
+            check("the report names the apparatus (" + frozen.containerApparatus() + ")",
+                    !frozen.containerApparatus().isEmpty());
+            check("the report keeps the vessel temperature (" + frozen.temperatureC() + " C)",
+                    Math.abs(frozen.temperatureC() - 800.0) < 1.0e-6);
+            check("the report names the dominant substance (" + frozen.dominantSubstance() + ")",
+                    "hydrogen".equals(frozen.dominantSubstance()));
+            check("the overpressure flag matches the measured pressure (" + expected
+                            + " kPa vs limit " + limit + " kPa)",
+                    frozen.overpressured() == (expected >= limit));
+            if (expected >= limit)
+            {
+                check("the overpressure point is the detonation tick ("
+                                + frozen.overpressureTick() + ")",
+                        frozen.overpressureTick() == (int) level.getGameTime());
+                check("the summary names the overpressure point",
+                        String.join("\n", frozen.summaryLines())
+                                .contains("overpressure point: tick"));
+            }
+            check("the summary names the peak pressure",
+                    String.join("\n", frozen.summaryLines()).contains("peak pressure"));
+        }
+
+        check("the report is dropped above the blast centre",
+                ExplosionSafety.dropIncidentReport(level, centre, report));
+        List<ItemEntity> dropped = level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(centre.above()).inflate(2.0));
+        check("a report item entity sits above the blast centre",
+                dropped.stream().anyMatch(entity -> entity.getItem().is(reportItem)));
+        dropped.forEach(ItemEntity::discard);
+        check("dropping an empty report is refused",
+                !ExplosionSafety.dropIncidentReport(level, centre, ItemStack.EMPTY));
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private static Item incidentReportItem()
+    {
+        return ChemicalRegistries.INCIDENT_REPORT_ITEM != null
+                && ChemicalRegistries.INCIDENT_REPORT_ITEM.isPresent()
+                ? ChemicalRegistries.INCIDENT_REPORT_ITEM.get() : null;
+    }
 
     private static Block block()
     {

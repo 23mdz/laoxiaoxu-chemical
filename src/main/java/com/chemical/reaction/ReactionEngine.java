@@ -394,7 +394,7 @@ public class ReactionEngine
             double flammableKg = com.chemical.chemistry.Safety.flammableGasKg(container);
             if (flammableKg >= com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG
                     && com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(serverLevel, pos))
-                exploded = com.chemical.chemistry.ExplosionSafety.explode(serverLevel, pos, flammableKg);
+                exploded = detonate(serverLevel, pos, container, flammableKg, "ignition");
 
             // A sealed vessel far above its pressure limit also detonates on
             // the server; the blast consumes the contents, so the ordinary
@@ -404,7 +404,7 @@ public class ReactionEngine
             {
                 double equivalentKg = com.chemical.chemistry.Safety.overpressureExplosionKg(container);
                 exploded = equivalentKg > 0.0
-                        && com.chemical.chemistry.ExplosionSafety.explode(serverLevel, pos, equivalentKg);
+                        && detonate(serverLevel, pos, container, equivalentKg, "overpressure");
             }
             if (exploded) container.clear();
         }
@@ -421,6 +421,22 @@ public class ReactionEngine
                     pos.getX() + 0.3 + level.random.nextDouble() * 0.4,
                     pos.getY() + 0.6,
                     pos.getZ() + 0.3 + level.random.nextDouble() * 0.4, 0, 0.06, 0);
+    }
+
+    /**
+     * P2.8: one accident detonation with its incident report. The vessel state
+     * has to be frozen <em>before</em> {@code ExplosionSafety.explode} removes
+     * the block entity, and the report is only spawned when a blast really
+     * happened, so a disabled or failed explosion leaves no stray document.
+     */
+    private boolean detonate(net.minecraft.server.level.ServerLevel level, BlockPos pos,
+                             IChemicalContainer container, double equivalentKg, String cause)
+    {
+        net.minecraft.world.item.ItemStack report =
+                com.chemical.chemistry.ExplosionSafety.createIncidentReport(level, pos, container, cause);
+        if (!com.chemical.chemistry.ExplosionSafety.explode(level, pos, equivalentKg)) return false;
+        com.chemical.chemistry.ExplosionSafety.dropIncidentReport(level, pos, report);
+        return true;
     }
 
     /**

@@ -2,7 +2,16 @@ package com.chemical.chemistry;
 
 import com.chemical.ChemicalMod;
 import com.chemical.ChemicalRegistries;
+import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.container.IChemicalContainer;
+import com.chemical.core.telemetry.TrendRecorder;
+import com.chemical.item.IncidentReport;
+import com.chemical.item.IncidentReportItem;
+import com.chemical.telemetry.TrendService;
+import com.chemical.telemetry.TrendSource;
+import com.chemical.telemetry.TrendSources;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -15,6 +24,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -157,6 +167,143 @@ public final class ExplosionSafety
         List<BlockPos> marks = scorch(level, pos);
         ChemicalMod.LOGGER.info("Blast residue: {} scorched block(s) around {}", marks.size(), pos);
         return true;
+    }
+
+    // ------------------------------------------------- P2.8 incident report ----
+
+    /** Seconds of pressure trend a report freezes (the recorder's newest window). */
+    public static final double INCIDENT_TREND_WINDOW_SECONDS = IncidentReport.TREND_WINDOW_SECONDS;
+    /** Trend channel key the reported pressure curve is read from. */
+    public static final String INCIDENT_PRESSURE_CHANNEL = "pressure_kpa";
+
+    /**
+     * P2.8: freezes the vessel state immediately <em>before</em> a detonation
+     * into one report stack. The block entity and its contents are gone once
+     * {@link #explode} returns, so the caller must capture first and drop the
+     * returned stack after a successful blast.
+     *
+     * <p>Captured: game time, blast centre, apparatus id, temperature, dominant
+     * substance, the configured pressure limit, the highest pressure seen
+     * (measured now or found in the trend window) and the last
+     * {@value #INCIDENT_TREND_WINDOW_SECONDS} s of the device's
+     * {@code pressure_kpa} channel. The measured value at the detonation always
+     * closes the curve, so a report taken while no GUI subscribed to the device
+     * still holds one real sample instead of an empty curve.</p>
+     *
+     * @return the frozen report stack, or {@link ItemStack#EMPTY} when the item
+     *         is unavailable or the arguments are null
+     */
+    public static ItemStack createIncidentReport(ServerLevel level, BlockPos pos,
+                                                 IChemicalContainer container, String cause)
+    {
+        if (level == null || pos == null || container == null) return ItemStack.EMPTY;
+        if (ChemicalRegistries.INCIDENT_REPORT_ITEM == null
+                || !ChemicalRegistries.INCIDENT_REPORT_ITEM.isPresent()) return ItemStack.EMPTY;
+        if (!(ChemicalRegistries.INCIDENT_REPORT_ITEM.get() instanceof IncidentReportItem item))
+            return ItemStack.EMPTY;
+
+        long gameTime = level.getGameTime();
+        double limit = SafetyRegistry.pressureLimitKpa();
+        double measured = PressureModel.pressureKpa(container);
+        if (!Double.isFinite(measured) || measured < 0.0) measured = 0.0;
+
+        double peak = measured;
+        long peakTick = gameTime;
+        List<IncidentReport.Point> points = new ArrayList<>();
+
+        TrendRecorder recorder = TrendService.get(level).recorder(pos);
+        int channel = pressureChannel(level, pos);
+        if (recorder != null && channel >= 0 && channel < recorder.channelCount()
+                && recorder.size() > 0)
+        {
+            double now = recorder.lastSampleTime();
+            double oldest = now - INCIDENT_TREND_WINDOW_SECONDS;
+            for (int age = recorder.size() - 1; age >= 0; age--) // oldest -> newest
+            {
+                double sampleSeconds = recorder.timeAt(age);
+                double pressure = recorder.valueAt(channel, age);
+                if (!Double.isFinite(sampleSeconds) || sampleSeconds < oldest) continue;
+                if (!Double.isFinite(pressure)) continue;
+                points.add(new IncidentReport.Point(sampleSeconds - now, pressure));
+                if (pressure > peak)
+                {
+                    peak = pressure;
+                    long sampleTick = gameTime
+                            - Math.round((now - sampleSeconds) / TrendService.TICK_SECONDS);
+                    peakTick = Math.max(0L, sampleTick);
+                }
+            }
+        }
+        points.add(new IncidentReport.Point(0.0, measured));
+
+        int overpressureTick = peak >= limit ? (int) Math.min(Integer.MAX_VALUE, peakTick) : -1;
+        IncidentReport report = new IncidentReport(gameTime,
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                peak, overpressureTick, apparatusName(level, pos), container.getTemperature(),
+                dominantSubstance(container), limit, cause, points);
+        ChemicalMod.LOGGER.info("Incident report ({}): {} peak {} kPa, {} curve point(s), "
+                        + "overpressure tick {}", cause, pos,
+                String.format(java.util.Locale.ROOT, "%.1f", peak),
+                report.trendPointCount(), overpressureTick);
+        return item.createStack(report);
+    }
+
+    /**
+     * P2.8: pops the frozen report one block above the blast centre (falling
+     * back to the existing safe-drop scan when that spot is still solid), so it
+     * can be picked up from the accident site.
+     *
+     * @return true when a report was actually spawned
+     */
+    public static boolean dropIncidentReport(ServerLevel level, BlockPos pos, ItemStack report)
+    {
+        if (level == null || pos == null || report == null || report.isEmpty()) return false;
+        BlockPos above = pos.above();
+        BlockPos dropPos = level.getBlockState(above).isAir() ? above : safeDropPosition(level, pos);
+        Block.popResource(level, dropPos, report);
+        ChemicalMod.LOGGER.info("Incident report dropped at {} (blast centre {})", dropPos, pos);
+        return true;
+    }
+
+    /** Index of the device's {@code pressure_kpa} trend channel, or -1. */
+    private static int pressureChannel(ServerLevel level, BlockPos pos)
+    {
+        TrendSource source = TrendSources.resolve(level, pos);
+        if (source == null) return -1;
+        for (int channel = 0; channel < source.channelCount(); channel++)
+            if (INCIDENT_PRESSURE_CHANNEL.equals(source.channelKey(channel))) return channel;
+        return -1;
+    }
+
+    /** Apparatus id of the destroyed block; the registry block id for plain machines. */
+    private static String apparatusName(ServerLevel level, BlockPos pos)
+    {
+        BlockEntity entity = level.getBlockEntity(pos);
+        if (entity instanceof VesselBlockEntity vessel)
+        {
+            String id = vessel.getApparatusId();
+            if (id != null && !id.isEmpty()) return id;
+        }
+        ResourceLocation key = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        return key == null ? "" : key.toString();
+    }
+
+    /** Largest component by volume, the same choice the vessel renderer makes. */
+    private static String dominantSubstance(IChemicalContainer container)
+    {
+        String dominant = "";
+        double bestVolume = -1.0;
+        for (String id : container.getContents().keySet())
+        {
+            double volume = container.getVolume(id);
+            if (!Double.isFinite(volume)) continue;
+            if (volume > bestVolume)
+            {
+                bestVolume = volume;
+                dominant = id;
+            }
+        }
+        return dominant;
     }
 
     // ------------------------------------------------------- P2.5 blast residue ----

@@ -147,6 +147,10 @@ public final class ChemicalRegistries
     /** Block item of the scorched stone (creative tab / drops). */
     public static RegistryObject<Item> SCORCHED_STONE_ITEM;
 
+    // ------------------------------------------------------- P2.8 incident report ----
+    /** Accident report dropped at a blast centre, carrying the pre-blast vessel state. */
+    public static RegistryObject<Item> INCIDENT_REPORT_ITEM;
+
     private ChemicalRegistries()
     {
     }
@@ -252,6 +256,11 @@ public final class ChemicalRegistries
         // ingredient serializer registered alongside the item).
         PROTECTIVE_COATING_ITEM = ITEMS.register("protective_coating",
                 () -> new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties()));
+        // P2.8: one unique document per accident, never merged, so each report
+        // keeps its own NBT payload.
+        INCIDENT_REPORT_ITEM = ITEMS.register("incident_report",
+                () -> new com.chemical.item.IncidentReportItem(
+                        new net.minecraft.world.item.Item.Properties().stacksTo(1)));
         com.chemical.item.SubstanceIngredient.registerSerializer();
     }
 
