@@ -53,6 +53,8 @@ public class VesselBlock extends BaseEntityBlock
                                      BlockPos pos)
     {
         if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel)) return 0;
+        // P2.6: a network alarm takes priority over the temperature signal
+        if (vessel.isAlarmActive()) return 15;
         // the block entity owns the thermometer configuration (LINEAR / SWITCH
         // with setpoint, hysteresis and latch), so the comparator must ask it
         return vessel.thermometerOutput();

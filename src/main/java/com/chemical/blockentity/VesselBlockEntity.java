@@ -12,6 +12,7 @@ import com.chemical.apparatus.network.NetworkNode;
 import com.chemical.apparatus.network.NetworkPort;
 import com.chemical.apparatus.network.NetworkPorts;
 import com.chemical.apparatus.network.NodeKind;
+import com.chemical.apparatus.network.NetworkAlarm;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.core.save.SaveCategory;
 import net.minecraft.core.Direction;
@@ -204,6 +205,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private CompressorBlockEntity cachedCompressor;
     /** Last redstone level pushed to comparators (thermometer attachment). */
     private int lastAnalogOutput;
+    /** P2.6: the containing network reported a failure status (server side). */
+    private boolean alarmActive;
     /** Signature of the last snapshot sent to clients (incremental sync, stage 6). */
     private int lastSyncSignature;
     /** Number of snapshots sent (self-test/diagnostics). */
@@ -422,13 +425,22 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /**
      * Current thermometer output 0..15. LINEAR keeps the 20..400 C mapping;
      * SWITCH is the latched threshold detector used by the redstone loop.
+     * P2.6: a network alarm always drives the output to 15, before (and
+     * regardless of) the temperature signal.
      */
     public int thermometerOutput()
     {
+        if (alarmActive) return 15;
         if (!hasAttachment("thermometer")) return 0;
         if (thermoMode == ThermoMode.SWITCH)
             return thermoLatched ? 15 : 0;
         return linearThermometerOutput(container.getTemperature());
+    }
+
+    /** True while the containing network reports a failure status (P2.6). */
+    public boolean isAlarmActive()
+    {
+        return alarmActive;
     }
 
     /** Updates the SWITCH latch once per tick (server side). */
@@ -806,6 +818,11 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         if (level.isClientSide) return;
 
+        // P2.6: the alarm is network-wide and must show even while this vessel
+        // is idle, so it is sampled before the idle early-return below (1/20
+        // ticks; NetworkScheduler.networkAt reuses the cached network).
+        if (level.getGameTime() % 20 == 0) be.updateNetworkAlarm(level, pos);
+
         // idle vessels do nothing at all
         if (be.container.isEmpty() && be.attachments.isEmpty() && !be.lampLit
                 && !be.hasHeatSource() && be.container.getTemperature() <= ROOM_TEMPERATURE + 0.5)
@@ -840,6 +857,24 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             be.setChanged();
             be.sendIncrementalSync(level);
         }
+    }
+
+    /**
+     * P2.6: samples the alarm state of the containing network and emits the
+     * server-side warning pulse. Runs every 20 ticks from the server ticker;
+     * the comparator update is pushed immediately on a state change so the
+     * redstone output does not wait for the next reaction pass.
+     */
+    private void updateNetworkAlarm(Level level, BlockPos pos)
+    {
+        ApparatusNetwork network = NetworkScheduler.networkAt(level, pos);
+        boolean alarm = NetworkAlarm.isAlarm(network);
+        if (alarm && level instanceof net.minecraft.server.level.ServerLevel serverLevel)
+            NetworkAlarm.pulse(serverLevel, pos);
+        if (alarm == alarmActive) return;
+        alarmActive = alarm;
+        setChanged();
+        updateAnalogOutput();
     }
 
     /** Turns {@link com.chemical.chemistry.VisualState} effects into particles (server only). */
