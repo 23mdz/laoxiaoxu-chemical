@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "type=acid,level=1": {
+      "model": "chemical:block/puddle_acid_1"
+    },
+    "type=acid,level=2": {
+      "model": "chemical:block/puddle_acid_2"
+    },
+    "type=acid,level=3": {
+      "model": "chemical:block/puddle_acid_3"
+    },
+    "type=acid,level=4": {
+      "model": "chemical:block/puddle_acid_4"
+    },
+    "type=acid,level=5": {
+      "model": "chemical:block/puddle_acid_5"
+    },
+    "type=flammable,level=1": {
+      "model": "chemical:block/puddle_flammable_1"
+    },
+    "type=flammable,level=2": {
+      "model": "chemical:block/puddle_flammable_2"
+    },
+    "type=flammable,level=3": {
+      "model": "chemical:block/puddle_flammable_3"
+    },
+    "type=flammable,level=4": {
+      "model": "chemical:block/puddle_flammable_4"
+    },
+    "type=flammable,level=5": {
+      "model": "chemical:block/puddle_flammable_5"
+    },
+    "type=toxic,level=1": {
+      "model": "chemical:block/puddle_toxic_1"
+    },
+    "type=toxic,level=2": {
+      "model": "chemical:block/puddle_toxic_2"
+    },
+    "type=toxic,level=3": {
+      "model": "chemical:block/puddle_toxic_3"
+    },
+    "type=toxic,level=4": {
+      "model": "chemical:block/puddle_toxic_4"
+    },
+    "type=toxic,level=5": {
+      "model": "chemical:block/puddle_toxic_5"
+    }
+  }
+}

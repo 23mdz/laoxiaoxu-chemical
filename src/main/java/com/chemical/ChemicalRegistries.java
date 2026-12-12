@@ -31,6 +31,9 @@ public final class ChemicalRegistries
             DeferredRegister.create(ForgeRegistries.BLOCKS, ChemicalMod.MODID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, ChemicalMod.MODID);
+    /** P3.4: thrown reagent bottle projectile. */
+    public static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> ENTITIES =
+            DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ChemicalMod.MODID);
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ChemicalMod.MODID);
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
@@ -130,6 +133,15 @@ public final class ChemicalRegistries
     /** Polymer insulation block (building material made from sheet + adhesive). */
     public static RegistryObject<Block> POLYMER_INSULATION_BLOCK;
 
+    // ------------------------------------------------- P3.4-P3.7 hazard puddles ----
+    /** Spilled acid / flammable / toxic puddle block (P3.5). */
+    public static RegistryObject<Block> PUDDLE_BLOCK;
+    /** Puddle block item (creative / model audit; the block itself drops nothing). */
+    public static RegistryObject<Item> PUDDLE_ITEM;
+    /** P3.4 throwable reagent bottle projectile. */
+    public static RegistryObject<net.minecraft.world.entity.EntityType<
+            com.chemical.entity.ThrowableVessel>> THROWABLE_VESSEL;
+
     // ------------------------------------------------------- P3.8 process controller ----
     /** PID process controller block + item. */
     public static RegistryObject<Block> CONTROLLER_BLOCK;
@@ -187,7 +199,11 @@ public final class ChemicalRegistries
                             .sound(net.minecraft.world.level.block.SoundType.GLASS)
                             .noOcclusion()));
             VESSEL_BLOCKS.put(t.id(), block);
-            VESSEL_ITEMS.put(t.id(), ITEMS.register(t.id(), () -> new VesselItem(block.get(), t.id())));
+            // P3.4: a full reagent bottle can be thrown at a target; the other
+            // vessel blocks keep the plain placeable block item.
+            VESSEL_ITEMS.put(t.id(), ITEMS.register(t.id(), () -> "reagent_bottle".equals(t.id())
+                    ? new com.chemical.entity.ThrowableVesselItem(block.get(), t.id())
+                    : new VesselItem(block.get(), t.id())));
         }
         else if (t.hasFlag("MANTLE"))
         {
@@ -420,6 +436,24 @@ public final class ChemicalRegistries
                                 .sound(net.minecraft.world.level.block.SoundType.STONE)));
         SCORCHED_STONE_ITEM = ITEMS.register("scorched_stone",
                 () -> new BlockItem(SCORCHED_STONE_BLOCK.get(), new Item.Properties()));
+    }
+
+    /** Registers the P3.5 hazard puddle block + item and the P3.4 projectile type. */
+    public static void registerHazards()
+    {
+        PUDDLE_BLOCK = BLOCKS.register("puddle",
+                () -> new com.chemical.block.PuddleBlock(com.chemical.block.PuddleBlock.properties()));
+        PUDDLE_ITEM = ITEMS.register("puddle",
+                () -> new BlockItem(PUDDLE_BLOCK.get(), new Item.Properties()));
+        THROWABLE_VESSEL = ENTITIES.register("throwable_vessel",
+                () -> net.minecraft.world.entity.EntityType.Builder
+                        .<com.chemical.entity.ThrowableVessel>of(
+                                com.chemical.entity.ThrowableVessel::new,
+                                net.minecraft.world.entity.MobCategory.MISC)
+                        .sized(0.25f, 0.25f)
+                        .clientTrackingRange(4)
+                        .updateInterval(10)
+                        .build("throwable_vessel"));
     }
 
     /** Registers the five P3.4 continuous process blocks, their items and the P3.5 devices. */

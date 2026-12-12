@@ -1278,5 +1278,7 @@
   "chemical.overlay.stream": "%s → %s %s mol/s",
   "chemical.overlay.more": "+%s",
   "chemical.overlay.help": "B 切换叠加",
-  "chemical.overlay.fault": "故障"
+  "chemical.overlay.fault": "故障",
+  "block.chemical.puddle": "化学水坑",
+  "entity.chemical.throwable_vessel": "投掷的试剂瓶"
 }

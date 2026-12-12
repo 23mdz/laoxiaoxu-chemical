@@ -199,6 +199,19 @@ public final class HazardRegistry
         return substanceId != null && table().levels().containsKey(substanceId);
     }
 
+    /**
+     * Raw substance flag ({@code toxic}, {@code flammable}, {@code corrosive},
+     * {@code base}, {@code alkali}, ...) from the built-in substance table.
+     * Exposed for the P3.7 neutralization rules, which run in pure JUnit and
+     * therefore cannot use the Forge-loaded {@code SubstanceManager}.
+     */
+    public static boolean hasFlag(String substanceId, String flag)
+    {
+        if (substanceId == null || flag == null) return false;
+        Set<String> flags = table().flags().get(substanceId);
+        return flags != null && flags.contains(flag.trim().toLowerCase(Locale.ROOT));
+    }
+
     /** Ids that carry explicit hazard levels (snapshot, iteration-safe). */
     public static Set<String> annotatedIds()
     {

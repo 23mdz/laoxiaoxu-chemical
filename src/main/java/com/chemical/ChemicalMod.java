@@ -96,6 +96,7 @@ public class ChemicalMod
         ChemicalRegistries.registerPolymerProducts();
         ChemicalRegistries.registerController();
         ChemicalRegistries.registerScorchedStone();
+        ChemicalRegistries.registerHazards();
 
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -188,6 +189,7 @@ public class ChemicalMod
         ChemicalRegistries.ITEMS.register(bus);
         ChemicalRegistries.BLOCKS.register(bus);
         ChemicalRegistries.BLOCK_ENTITIES.register(bus);
+        ChemicalRegistries.ENTITIES.register(bus);
         ChemicalRegistries.MENUS.register(bus);
         ChemicalRegistries.TABS.register(bus);
         ChemicalRegistries.PLACEMENT_MODIFIER_TYPES.register(bus);
@@ -243,6 +245,8 @@ public class ChemicalMod
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.PUMP_BLOCK_ENTITY.get(),
                     com.chemical.client.PumpBlockEntityRenderer::new);
+            // P3.4: the thrown reagent bottle renderer is registered from the
+            // client-only ThrowableVesselRenderers subscriber (dist-safe).
             // P1.4b: item-model predicate that swaps a family item to its variant model
             com.chemical.client.ApparatusVariantModels.register();
             // transparent thin-glass silhouettes
@@ -382,6 +386,9 @@ public class ChemicalMod
             // P3.4 continuous process blocks (CSTR / flash / HX / tank / heater)
             for (var entry : ChemicalRegistries.PROCESS_ITEMS.values())
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
+            // P3.5 puddle block item (creative preview / model audit)
+            if (ChemicalRegistries.PUDDLE_ITEM != null && ChemicalRegistries.PUDDLE_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.PUDDLE_ITEM.get()));
             // P3.7 world resources: ore blocks, then the raw / refined materials
             for (var entry : ChemicalRegistries.RESOURCE_ITEMS)
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
