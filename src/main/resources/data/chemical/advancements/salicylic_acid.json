@@ -22,7 +22,8 @@
         "items": [
           {
             "items": [
-              "chemical:flask"
+              "chemical:flask",
+              "chemical:erlenmeyer"
             ]
           }
         ]

@@ -21,7 +21,8 @@
         "items": [
           {
             "items": [
-              "chemical:flask"
+              "chemical:flask",
+              "chemical:distillation_flask"
             ]
           }
         ]

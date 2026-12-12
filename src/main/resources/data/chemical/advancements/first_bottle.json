@@ -21,7 +21,8 @@
         "items": [
           {
             "items": [
-              "chemical:bottle"
+              "chemical:bottle",
+              "chemical:reagent_bottle"
             ]
           }
         ]
