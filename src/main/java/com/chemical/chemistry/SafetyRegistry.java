@@ -16,11 +16,21 @@ import java.nio.file.Path;
  */
 public final class SafetyRegistry
 {
+    /** Smallest blast radius cap a data pack may configure (blocks). */
+    public static final double MIN_EXPLOSION_RADIUS_CAP = 1.0;
+    /** Largest blast radius cap, so no accident can flatten a base (blocks). */
+    public static final double MAX_EXPLOSION_RADIUS_CAP = 8.0;
+    /** Default cap: an accident stays local instead of destroying the base. */
+    public static final double DEFAULT_EXPLOSION_RADIUS_CAP = 3.0;
+
     private static double pressureLimitKpa = 300.0;
     private static boolean overpressure = true;
     private static boolean bumping = true;
     private static boolean toxicGas = true;
     private static boolean corrosion = true;
+    private static boolean explosionEnabled = true;
+    private static double explosionRadiusCap = DEFAULT_EXPLOSION_RADIUS_CAP;
+    private static boolean preserveExplosionDrops = true;
     private static volatile boolean loaded = false;
 
     private SafetyRegistry()
@@ -50,6 +60,29 @@ public final class SafetyRegistry
     public static boolean enableCorrosion()
     {
         return corrosion;
+    }
+
+    public static boolean explosionEnabled()
+    {
+        return explosionEnabled;
+    }
+
+    public static double explosionRadiusCap()
+    {
+        return explosionRadiusCap;
+    }
+
+    /** Whether accident explosions should leave the broken blocks behind as drops. */
+    public static boolean preserveExplosionDrops()
+    {
+        return preserveExplosionDrops;
+    }
+
+    /** Clamps a configured cap into {@value #MIN_EXPLOSION_RADIUS_CAP}..{@value #MAX_EXPLOSION_RADIUS_CAP}. */
+    public static double clampExplosionRadiusCap(double value)
+    {
+        if (!Double.isFinite(value)) return DEFAULT_EXPLOSION_RADIUS_CAP;
+        return Math.max(MIN_EXPLOSION_RADIUS_CAP, Math.min(MAX_EXPLOSION_RADIUS_CAP, value));
     }
 
     public static synchronized void loadBuiltin()
@@ -96,11 +129,17 @@ public final class SafetyRegistry
         if (o.has("enable_bumping")) bumping = o.get("enable_bumping").getAsBoolean();
         if (o.has("enable_toxic_gas")) toxicGas = o.get("enable_toxic_gas").getAsBoolean();
         if (o.has("enable_corrosion")) corrosion = o.get("enable_corrosion").getAsBoolean();
+        if (o.has("explosion_enabled")) explosionEnabled = o.get("explosion_enabled").getAsBoolean();
+        if (o.has("explosion_radius_cap"))
+            explosionRadiusCap = clampExplosionRadiusCap(o.get("explosion_radius_cap").getAsDouble());
+        if (o.has("preserve_explosion_drops"))
+            preserveExplosionDrops = o.get("preserve_explosion_drops").getAsBoolean();
     }
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
     {
         pressureLimitKpa = 300.0; overpressure = true; bumping = true; toxicGas = true; corrosion = true;
+        explosionEnabled = true; explosionRadiusCap = DEFAULT_EXPLOSION_RADIUS_CAP; preserveExplosionDrops = true;
         loaded = false;
         loadBuiltin();
     }

@@ -130,6 +130,7 @@ public final class ContainerSelfTest
             balanceWeighs(level);
             valveGatesNetwork(level);
             frittedFiltersAttach(level);
+            explosionSafetyConfig();
         }
         catch (Exception e)
         {
@@ -1125,6 +1126,28 @@ public final class ContainerSelfTest
         check("both fritted filters mount on the flask",
                 flask.getAttachments().contains("fritted_filter")
                         && flask.getAttachments().contains("fritted_filter_ball"));
+    }
+
+    /**
+     * P2.1: the explosion switches come from data/chemical/safety/builtin.json
+     * and default to a bounded, local blast.
+     */
+    private static void explosionSafetyConfig()
+    {
+        check("explosion safety enabled by default",
+                com.chemical.chemistry.SafetyRegistry.explosionEnabled());
+        check("explosion radius cap defaults to 3.0 blocks",
+                Math.abs(com.chemical.chemistry.SafetyRegistry.explosionRadiusCap()
+                        - com.chemical.chemistry.SafetyRegistry.DEFAULT_EXPLOSION_RADIUS_CAP) < 1e-9);
+        check("explosion drops preserved by default",
+                com.chemical.chemistry.SafetyRegistry.preserveExplosionDrops());
+        check("explosion radius grows with mass but never exceeds the 1..8 cap window",
+                Math.abs(com.chemical.chemistry.SafetyRegistry.clampExplosionRadiusCap(0.5) - 1.0) < 1e-9
+                        && Math.abs(com.chemical.chemistry.SafetyRegistry.clampExplosionRadiusCap(99.0) - 8.0) < 1e-9
+                        && Math.abs(com.chemical.chemistry.ExplosionSafety.radiusFor(0.25) - 2.0) < 1e-9
+                        && Math.abs(com.chemical.chemistry.ExplosionSafety.radiusFor(1.0e6)
+                        - com.chemical.chemistry.SafetyRegistry.explosionRadiusCap()) < 1e-9
+                        && com.chemical.chemistry.ExplosionSafety.radiusFor(0.0) == 0.0);
     }
 
     private static void check(String name, boolean ok)
