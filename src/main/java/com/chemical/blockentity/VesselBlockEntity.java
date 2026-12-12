@@ -60,6 +60,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
      */
     public static final double MIN_ENVIRONMENT_HEAT_LOSS_FACTOR = 0.25;
     public static final double MAX_ENVIRONMENT_HEAT_LOSS_FACTOR = 2.0;
+    /** V6: an exposed vessel standing in rain loses heat 25% faster. */
+    public static final double RAIN_HEAT_LOSS_FACTOR = 1.25;
+    /** V6: a thunderstorm multiplies the loss by 1.5 (thunder implies rain). */
+    public static final double THUNDER_HEAT_LOSS_FACTOR = 1.5;
 
     /**
      * P5.4: multiplier applied to the vessel's environmental heat loss. A
@@ -72,20 +76,45 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     }
 
     /**
-     * V2.2: combined environmental heat-loss multiplier of a vessel:
+     * V6: weather multiplier of the environmental heat loss. Pure so the four
+     * rain/thunder states are testable without a level: dry 1.0, rain 1.25,
+     * thunder 1.5. A thunderstorm wins over plain rain (vanilla also reports
+     * raining during a storm, so checking thunder first is required).
+     */
+    public static double weatherFactor(boolean raining, boolean thundering)
+    {
+        if (thundering) return THUNDER_HEAT_LOSS_FACTOR;
+        return raining ? RAIN_HEAT_LOSS_FACTOR : 1.0;
+    }
+
+    /**
+     * V2.2/V6: combined environmental heat-loss multiplier of a vessel:
      * {@link #insulationFactor(boolean)} (P5.4 polymer-insulation block, 0.5)
      * times {@link com.chemical.chemistry.MaterialRegistry#heatLossFactor(String)}
-     * (glass 1.0 reference, teflon 0.9, ceramic 1.1, steel 1.8), then clamped
-     * to [{@value #MIN_ENVIRONMENT_HEAT_LOSS_FACTOR},
+     * (glass 1.0 reference, teflon 0.9, ceramic 1.1, steel 1.8) times the
+     * {@linkplain #weatherFactor(boolean, boolean) weather multiplier}, then
+     * clamped to [{@value #MIN_ENVIRONMENT_HEAT_LOSS_FACTOR},
      * {@value #MAX_ENVIRONMENT_HEAT_LOSS_FACTOR}]. Both paths of
-     * {@link #updateTemperature()} use this one value, so the insulation block
-     * and the shell material are deliberately unified in one contract. Pure so
-     * the combined contract is testable without a level.
+     * {@link #updateTemperature()} use this one value, so the insulation block,
+     * the shell material and the weather are deliberately unified in one
+     * contract. Pure so the combined contract is testable without a level.
      */
     public static double environmentHeatLossFactor(boolean adjacentInsulation, String apparatusId)
     {
+        return environmentHeatLossFactor(adjacentInsulation, apparatusId, 1.0);
+    }
+
+    /**
+     * V6: same combined multiplier with an explicit weather factor (the
+     * instance path resolves it from the level/sky; tests pass it directly).
+     * NaN falls back through {@link #clampEnvironmentHeatLossFactor(double)}.
+     */
+    public static double environmentHeatLossFactor(boolean adjacentInsulation, String apparatusId,
+                                                   double weatherFactor)
+    {
         return clampEnvironmentHeatLossFactor(insulationFactor(adjacentInsulation)
-                * com.chemical.chemistry.MaterialRegistry.heatLossFactor(apparatusId));
+                * com.chemical.chemistry.MaterialRegistry.heatLossFactor(apparatusId)
+                * weatherFactor);
     }
 
     /**
@@ -1531,10 +1560,23 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return cachedInsulation;
     }
 
-    /** V2.2: this vessel's combined multiplier (P5.4 insulation x shell material). */
+    /** V2.2/V6: this vessel's combined multiplier (insulation x material x weather). */
     private double environmentHeatLossFactor()
     {
-        return environmentHeatLossFactor(hasAdjacentInsulation(), getApparatusId());
+        return environmentHeatLossFactor(hasAdjacentInsulation(), getApparatusId(), weatherFactor());
+    }
+
+    /**
+     * V6: weather multiplier of this vessel. Only a server-side, sky-exposed
+     * vessel standing in rain/thunder pays it: a roofed vessel stays dry, and a
+     * client level never drives the authoritative temperature.
+     */
+    private double weatherFactor()
+    {
+        Level level = getLevel();
+        if (level == null || level.isClientSide) return 1.0;
+        if (!level.canSeeSky(worldPosition)) return 1.0;
+        return weatherFactor(level.isRaining(), level.isThundering());
     }
 
     private MachineSettingsBlockEntity machineBelow()

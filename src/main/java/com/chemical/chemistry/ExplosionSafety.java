@@ -211,6 +211,16 @@ public final class ExplosionSafety
     }
 
     /**
+     * V6: applies the challenge-mode blast multiplier to an already
+     * material-scaled radius. Pure, so the challenge contract can be asserted
+     * without a level; off (the default) returns the radius unchanged.
+     */
+    public static double challengeRadius(double radius)
+    {
+        return radius * ChallengeMode.explosionMultiplier();
+    }
+
+    /**
      * Shared detonation core. {@code material == null} is the legacy call site
      * and keeps the pre-V2.1 presentation exactly (no material audio / burst,
      * full radius, {@link #SCORCH_LIMIT} residue).
@@ -220,8 +230,8 @@ public final class ExplosionSafety
     {
         if (level == null || pos == null) return false;
         if (!SafetyRegistry.explosionEnabled()) return false;
-        double radius = material == null
-                ? radiusFor(equivalentKg) : radiusFor(equivalentKg, material.failure());
+        double radius = challengeRadius(material == null
+                ? radiusFor(equivalentKg) : radiusFor(equivalentKg, material.failure()));
         if (radius <= 0.0) return false;
         ChemicalMod.LOGGER.info("Explosion at {} ({} kg TNT equivalent, radius {}, preserve drops {})",
                 pos, equivalentKg, radius, preserveDrops);

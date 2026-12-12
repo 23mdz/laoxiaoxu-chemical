@@ -1,8 +1,10 @@
 package com.chemical.apparatus.flowsheet;
 
+import com.chemical.chemistry.ChallengeMode;
 import com.chemical.chemistry.SubstanceManager;
 
 import javax.annotation.Nullable;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
 
@@ -77,6 +79,12 @@ public record PlantIndicators(
         Map<String, Double> feed = reactorFeed == null ? Map.of() : reactorFeed;
         Map<String, Double> outlet = reactorOutlet == null ? Map.of() : reactorOutlet;
         Map<String, Double> product = productMoles == null ? Map.of() : productMoles;
+        // V6 challenge mode: the production penalty scales the whole collected
+        // product stream, so yield and purity stay mutually consistent with what
+        // the line actually recovered. Off (the default) leaves it untouched.
+        double challengeYield = ChallengeMode.yieldFactor();
+        if (Math.abs(challengeYield - 1.0) > 1.0e-12)
+            product = scaledProduct(product, challengeYield);
 
         String target = spec.targetProduct();
         String limiting = spec.limitingReactant(initial);
@@ -127,6 +135,23 @@ public record PlantIndicators(
     {
         return compute(spec, initialMoles, currentMoles, reactorFeed, reactorOutlet, productMoles,
                 id -> SubstanceManager.getOrFallback(id).molarMass());
+    }
+
+    /**
+     * V6: scales every collected product amount by {@code factor}; null values
+     * become zero instead of throwing, so a damaged snapshot stays readable.
+     */
+    private static Map<String, Double> scaledProduct(Map<String, Double> product, double factor)
+    {
+        if (product.isEmpty()) return product;
+        Map<String, Double> scaled = new LinkedHashMap<>(product.size());
+        for (Map.Entry<String, Double> entry : product.entrySet())
+        {
+            double moles = entry.getValue() == null ? 0.0 : entry.getValue();
+            if (!(moles > 0.0)) continue;
+            scaled.put(entry.getKey(), moles * factor);
+        }
+        return scaled;
     }
 
     private static double positive(double coefficient)

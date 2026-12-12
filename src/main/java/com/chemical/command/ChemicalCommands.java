@@ -2,7 +2,10 @@ package com.chemical.command;
 
 import com.chemical.ChemicalMod;
 import com.chemical.api.Substance;
+import com.chemical.apparatus.network.ApparatusNetwork;
+import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.chemistry.ChallengeMode;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
 import com.chemical.chemistry.template.ReactionTemplateRegistry;
@@ -12,6 +15,8 @@ import com.chemical.core.reaction.sandbox.SpeciesCapability;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
 import com.chemical.core.species.impl.SpeciesExtras;
 import com.chemical.core.thermo.impl.GibbsFeasibility;
+import com.chemical.item.IncidentReport;
+import com.chemical.item.IncidentReportItem;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
 import com.chemical.reaction.generator.GroupContribution;
@@ -39,6 +44,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -247,6 +253,16 @@ public final class ChemicalCommands
                                                         EntityArgument.getPlayer(ctx, "player"),
                                                         StringArgumentType.getString(ctx, "drug"),
                                                         DoubleArgumentType.getDouble(ctx, "grams")))))))
+                // V6: current-dimension network tick statistics (read-only).
+                .then(Commands.literal("stats").executes(ctx -> stats(ctx.getSource())))
+                // V6: read-only archive of incident reports near the player.
+                .then(Commands.literal("incidents").executes(ctx -> incidents(ctx.getSource())))
+                // V6: challenge mode on/off (config default in challenge.json).
+                .then(Commands.literal("challenge")
+                        .executes(ctx -> challenge(ctx.getSource(), null))
+                        .then(Commands.argument("enabled", BoolArgumentType.bool())
+                                .executes(ctx -> challenge(ctx.getSource(),
+                                        BoolArgumentType.getBool(ctx, "enabled")))))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())));
         dispatcher.register(chemical);
@@ -833,6 +849,136 @@ public final class ChemicalCommands
         return Double.isFinite(value) ? String.format(Locale.ROOT, "%.1f%%", value * 100.0) : "n/a";
     }
 
+    // ------------------------------------------------------ V6 network stats ----
+
+    /**
+     * V6 snapshot of one dimension's network scheduler counters. Built only
+     * from the existing {@link NetworkScheduler} getters; the command never
+     * forces a topology scan.
+     */
+    static record NetworkStatsView(int networks, int devices, int activeDevices,
+                                   long lastTickNs, long totalScans, long totalTicks)
+    {
+        /** Latest tick's cost in microseconds (the scheduler only keeps the last tick). */
+        double averageMicros()
+        {
+            return lastTickNs / 1000.0;
+        }
+    }
+
+    /**
+     * Pure chat report of one dimension's network counters: network count,
+     * device count, active devices, last tick cost (ns), total scans, total
+     * ticks and the latest tick's average cost in microseconds.
+     */
+    static List<String> networkStatsLines(String dimension, NetworkStatsView view)
+    {
+        if (view == null) throw new IllegalArgumentException("a stats view is required");
+        String label = dimension == null || dimension.isBlank() ? "unknown dimension" : dimension;
+        List<String> lines = new ArrayList<>(7);
+        lines.add("Chemical network stats - " + label);
+        lines.add("  networks: " + view.networks());
+        lines.add("  devices: " + view.devices() + " (" + view.activeDevices() + " active)");
+        lines.add("  last tick cost: " + view.lastTickNs() + " ns");
+        lines.add("  total scans: " + view.totalScans());
+        lines.add("  total ticks: " + view.totalTicks());
+        lines.add(String.format(Locale.ROOT, "  avg: %.3f us", view.averageMicros()));
+        return List.copyOf(lines);
+    }
+
+    /**
+     * {@code /chemical stats}: current dimension's network scheduler state,
+     * printed from the existing getters only. Read-only and gated by the
+     * regular /chemical permission rule (no extra requirement).
+     */
+    private static int stats(CommandSourceStack source)
+    {
+        ServerLevel level = source.getLevel();
+        if (level == null)
+        {
+            source.sendFailure(Component.literal(
+                    "no server level in this command source: run stats from a player, the console/RCON"));
+            return 0;
+        }
+        int devices = 0;
+        int activeDevices = 0;
+        for (ApparatusNetwork network : NetworkScheduler.networks(level))
+        {
+            int nodes = network.nodeCount();
+            devices += nodes;
+            if (network.active()) activeDevices += nodes;
+        }
+        NetworkStatsView view = new NetworkStatsView(NetworkScheduler.networkCount(level),
+                devices, activeDevices, NetworkScheduler.lastTickCostNs(level),
+                NetworkScheduler.totalScans(), NetworkScheduler.totalTicks());
+        String dimension = level.dimension().location().toString();
+        for (String line : networkStatsLines(dimension, view))
+            source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    // -------------------------------------------------- V6 incident archive ----
+
+    /**
+     * {@code /chemical incidents}: read-only list of the readable
+     * incident_report item entities within {@link IncidentArchive#RADIUS_BLOCKS}
+     * blocks of the player, nearest first (at most
+     * {@link IncidentArchive#MAX_REPORTS}). No stack is ever modified.
+     */
+    private static int incidents(CommandSourceStack source)
+    {
+        ServerLevel level = source.getLevel();
+        if (level == null)
+        {
+            source.sendFailure(Component.literal(
+                    "no server level in this command source: run incidents from a player"));
+            return 0;
+        }
+        ServerPlayer player = source.getPlayer();
+        if (player == null)
+        {
+            source.sendFailure(Component.literal(
+                    "the incident archive is centred on a player: run /chemical incidents in game"));
+            return 0;
+        }
+        List<ItemEntity> entities = level.getEntitiesOfClass(ItemEntity.class,
+                player.getBoundingBox().inflate(IncidentArchive.RADIUS_BLOCKS),
+                item -> IncidentReportItem.isReport(item.getItem()));
+        entities.sort(java.util.Comparator.comparingDouble(item -> item.distanceToSqr(player)));
+        List<IncidentArchive.Found> found = new ArrayList<>(entities.size());
+        for (ItemEntity entity : entities)
+        {
+            IncidentReport report = IncidentReport.read(entity.getItem());
+            if (report == null) continue;
+            found.add(new IncidentArchive.Found(report, Math.sqrt(entity.distanceToSqr(player))));
+        }
+        for (String line : IncidentArchive.lines(found))
+            source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    // ---------------------------------------------------- V6 challenge mode ----
+
+    /**
+     * {@code /chemical challenge [enabled]}: prints the challenge state or
+     * toggles the runtime switch. The shipped JSON default stays disabled and
+     * the switch is not persisted; edit challenge.json for a server default.
+     */
+    private static int challenge(CommandSourceStack source, Boolean enabled)
+    {
+        if (enabled != null) ChallengeMode.setEnabled(enabled);
+        boolean active = ChallengeMode.isEnabled();
+        List<String> lines = new ArrayList<>(4);
+        lines.add("Challenge mode: " + (active ? "ON" : "OFF"));
+        lines.add(String.format(Locale.ROOT, "  explosion radius x%.2f",
+                ChallengeMode.explosionMultiplier()));
+        lines.add(String.format(Locale.ROOT, "  yield factor x%.2f (penalty %.0f%%)",
+                ChallengeMode.yieldFactor(), ChallengeMode.configuredYieldPenalty() * 100.0));
+        lines.add("  (default lives in data/chemical/safety/challenge.json; "
+                + "this command only toggles the running server)");
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
 
     private static int giveApparatus(CommandSourceStack source, String id)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException
@@ -1019,6 +1165,8 @@ public final class ChemicalCommands
         // V1.3a: the drug table is pure data; reload it with the rest so a data
         // pack can change dimensions/doses without restarting the server.
         com.chemical.core.effect.EffectRegistry.reload();
+        // V6: challenge switches are data too, so /chemical reload re-reads them
+        ChallengeMode.reload();
         source.sendSuccess(() -> Component.literal(
                 "reloaded data tables: " + com.chemical.chemistry.SubstanceManager.all().size()
                         + " substances, " + com.chemical.reaction.ReactionRegistry.all().size()
