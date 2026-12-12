@@ -2,7 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "chemical:phenolphthalein"
+      "type": "forge:nbt",
+      "item": "chemical:indicator",
+      "nbt": "{apparatus_variant:\"phenolphthalein\"}"
     },
     {
       "item": "minecraft:white_wool"

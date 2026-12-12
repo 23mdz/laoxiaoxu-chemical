@@ -11,44 +11,52 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * P5.3 dye world effect: the three indicator + white wool shapeless recipes
- * are 1:1 and each produces the colour of its indicator (phenolphthalein
- * pink, methyl orange orange, litmus paper blue).
+ * P5.3/P5.3b dye world effect: the three indicator + white wool shapeless
+ * recipes are 1:1 and each consumes the {@code chemical:indicator} family item
+ * with its variant NBT (phenolphthalein, methyl orange, litmus paper), not the
+ * legacy variant item ids.
  */
 class IndicatorDyeRecipeTest
 {
     @Test
     void phenolphthaleinDyesWhiteWoolPink()
     {
-        assertDyeRecipe("pink_wool_from_phenolphthalein", "chemical:phenolphthalein",
+        assertDyeRecipe("pink_wool_from_phenolphthalein", "phenolphthalein",
                 "minecraft:pink_wool");
     }
 
     @Test
     void methylOrangeDyesWhiteWoolOrange()
     {
-        assertDyeRecipe("orange_wool_from_methyl_orange", "chemical:methyl_orange",
+        assertDyeRecipe("orange_wool_from_methyl_orange", "methyl_orange",
                 "minecraft:orange_wool");
     }
 
     @Test
     void litmusPaperDyesWhiteWoolBlue()
     {
-        assertDyeRecipe("blue_wool_from_litmus_paper", "chemical:litmus_paper",
+        assertDyeRecipe("blue_wool_from_litmus_paper", "litmus_paper",
                 "minecraft:blue_wool");
     }
 
-    private static void assertDyeRecipe(String id, String indicator, String wool)
+    private static void assertDyeRecipe(String id, String variant, String wool)
     {
         JsonObject recipe = recipe(id);
         assertEquals("minecraft:crafting_shapeless", recipe.get("type").getAsString());
 
         JsonArray ingredients = recipe.getAsJsonArray("ingredients");
         assertEquals(2, ingredients.size(), id + " must stay a 1:1 recipe");
-        assertTrue(hasItem(ingredients, indicator), id + " consumes " + indicator);
+        JsonObject indicator = findItem(ingredients, "chemical:indicator");
+        assertNotNull(indicator, id + " consumes the chemical:indicator family item");
+        assertEquals("forge:nbt", indicator.get("type").getAsString(),
+                id + " must use the forge:nbt ingredient type");
+        String nbt = indicator.get("nbt").getAsString();
+        assertTrue(nbt.contains("apparatus_variant:\"" + variant + "\""),
+                id + " must require apparatus_variant " + variant + " in " + nbt);
         assertTrue(hasItem(ingredients, "minecraft:white_wool"), id + " consumes white wool");
 
         JsonObject result = recipe.getAsJsonObject("result");
@@ -58,13 +66,18 @@ class IndicatorDyeRecipeTest
 
     private static boolean hasItem(JsonArray ingredients, String item)
     {
+        return findItem(ingredients, item) != null;
+    }
+
+    private static JsonObject findItem(JsonArray ingredients, String item)
+    {
         for (JsonElement element : ingredients)
         {
             JsonObject ingredient = element.getAsJsonObject();
             if (ingredient.has("item") && item.equals(ingredient.get("item").getAsString()))
-                return true;
+                return ingredient;
         }
-        return false;
+        return null;
     }
 
     private static JsonObject recipe(String id)

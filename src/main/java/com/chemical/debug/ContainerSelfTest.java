@@ -131,6 +131,7 @@ public final class ContainerSelfTest
             separatingFunnelDrawsDensest(level);
             indicatorDroppersTestPh(level);
             variantCraftResultsInteract(level);
+            p53bIndicatorDyeRecipes(level);
             droppingFunnelChargedThroughBottle(level);
             pourAmounts(level);
             mortarGrinding(level);
@@ -899,6 +900,95 @@ public final class ContainerSelfTest
                 phResult == net.minecraft.world.InteractionResult.SUCCESS);
         check("P1.5d: the crafted litmus paper moves no liquid",
                 Math.abs(totalMass(litmusVessel.getContainer()) - before) < 1e-9);
+    }
+
+    /**
+     * P5.3b: the three indicator dye recipes consume the family item
+     * {@code chemical:indicator} with the variant NBT through Forge's strict
+     * {@code forge:nbt} ingredient. Successful parsing at runtime proves that
+     * Forge 1.20.1 shapeless recipes accept the custom ingredient type; the
+     * match/reject pair proves the variant is actually required (the legacy
+     * variant item ids are gone from the ingredient list).
+     */
+    private static void p53bIndicatorDyeRecipes(ServerLevel level)
+    {
+        String[][] recipes = {
+                {"pink_wool_from_phenolphthalein", "phenolphthalein", "minecraft:pink_wool"},
+                {"orange_wool_from_methyl_orange", "methyl_orange", "minecraft:orange_wool"},
+                {"blue_wool_from_litmus_paper", "litmus_paper", "minecraft:blue_wool"},
+        };
+        net.minecraft.world.item.Item indicator =
+                com.chemical.ChemicalRegistries.apparatusItem("indicator");
+        if (indicator == null)
+        {
+            check("P5.3b: chemical:indicator is registered", false);
+            return;
+        }
+        for (String[] entry : recipes)
+        {
+            String id = entry[0];
+            var found = level.getRecipeManager().byKey(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", id));
+            boolean loaded = false;
+            boolean strict = false;
+            boolean resultOk = false;
+            boolean matchesVariant = false;
+            boolean rejectsOtherVariant = false;
+            if (found.isPresent())
+            {
+                var recipe = found.get();
+                loaded = recipe instanceof net.minecraft.world.item.crafting.ShapelessRecipe;
+                net.minecraft.world.item.ItemStack expected =
+                        new net.minecraft.world.item.ItemStack(indicator);
+                expected.getOrCreateTag().putString("apparatus_variant", entry[1]);
+                net.minecraft.world.item.ItemStack other =
+                        new net.minecraft.world.item.ItemStack(indicator);
+                other.getOrCreateTag().putString("apparatus_variant",
+                        "litmus_paper".equals(entry[1]) ? "phenolphthalein" : "litmus_paper");
+                for (var ingredient : recipe.getIngredients())
+                {
+                    if (ingredient instanceof net.minecraftforge.common.crafting.StrictNBTIngredient)
+                    {
+                        strict = true;
+                        matchesVariant |= ingredient.test(expected);
+                        rejectsOtherVariant |= !ingredient.test(other);
+                    }
+                }
+                var result = recipe.getResultItem(level.registryAccess());
+                net.minecraft.world.item.Item expectedResult =
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                                net.minecraft.resources.ResourceLocation.tryParse(entry[2]));
+                resultOk = !result.isEmpty() && result.getCount() == 1
+                        && result.is(expectedResult);
+            }
+            check("P5.3b: " + id
+                            + " loads as a shapeless recipe with a strict forge:nbt indicator",
+                    loaded && strict);
+            check("P5.3b: " + id
+                            + " matches apparatus_variant " + entry[1]
+                            + " and rejects another variant",
+                    matchesVariant && rejectsOtherVariant);
+            check("P5.3b: " + id + " returns 1x " + entry[2], resultOk);
+        }
+
+        boolean legacyFree = true;
+        for (var recipe : level.getRecipeManager().getRecipes())
+        {
+            for (var ingredient : recipe.getIngredients())
+            {
+                for (var stack : ingredient.getItems())
+                {
+                    var key = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getKey(stack.getItem());
+                    if (key != null && "chemical".equals(key.getNamespace())
+                            && ("phenolphthalein".equals(key.getPath())
+                            || "methyl_orange".equals(key.getPath())
+                            || "litmus_paper".equals(key.getPath())))
+                        legacyFree = false;
+                }
+            }
+        }
+        check("P5.3b: no loaded recipe still consumes a legacy indicator item id", legacyFree);
     }
 
     /**

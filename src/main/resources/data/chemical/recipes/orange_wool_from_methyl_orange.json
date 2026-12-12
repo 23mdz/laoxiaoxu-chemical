@@ -2,7 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "chemical:methyl_orange"
+      "type": "forge:nbt",
+      "item": "chemical:indicator",
+      "nbt": "{apparatus_variant:\"methyl_orange\"}"
     },
     {
       "item": "minecraft:white_wool"
