@@ -2,7 +2,7 @@
 
 > 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 
-**当前版本：`chemical-1.46.0`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+**当前版本：`chemical-1.50.0`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
 
 ## 这是什么
 
@@ -32,9 +32,9 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 1. 准备 **Minecraft 1.20.1 Java 版** 和 **Forge 47.4.28**。
 2. 用 HMCL：安装 1.20.1 → 安装 Forge 47.4.28 → 打开游戏目录。
-3. 把 **`chemical-1.46.0.jar`** 放进 `.minecraft/mods`。
+3. 把 **`chemical-1.50.0.jar`** 放进 `.minecraft/mods`。
 4. 启动器选择 **Forge 1.20.1** 启动。
-5. 主菜单 → Mods 里看到 `Chemical 1.46.0` 就装好了。
+5. 主菜单 → Mods 里看到 `Chemical 1.50.0` 就装好了。
 
 Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**。
 
@@ -136,7 +136,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**895 tests in 119 suites**, 1.46.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**1366 tests in 176 suites**, 1.50.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
 - Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a three-chapter guide (3 chapters / 10 pages / 9 controls) with 5 s particle hologram previews; fully client-side
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
@@ -236,7 +236,7 @@ The script kills stale game servers, runs the headless chemistry self-test
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
 A green run currently reports `SELFTEST: OK (2091 checks + 29 walkthroughs)`;
-`./gradlew test` runs 895 JUnit tests in 119 suites, and the client smoke test reports 22 render checks.
+`./gradlew test` runs 1366 JUnit tests in 176 suites, and the client smoke test reports 22 render checks.
 Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table)
 with block-level sync PASS (placements visible on both windows within 1.06-1.43 s), and a true
 2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample, TPS 20.000, MSPT 0.652 ms, no NaN).

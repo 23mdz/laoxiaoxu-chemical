@@ -15,7 +15,9 @@
 
 ## JDK 隔离方式
 
-Forge 1.20.1 只能用 Java 17，而系统默认是 Java 21。`gradle.properties` 里已固定：
+Forge 1.20.1 只能用 Java 17，而系统默认是 Java 21。**仓库不再固定 JDK**：项目里的
+`gradle.properties` 不含本机 JDK 路径，JDK 17 配置在用户级
+`~/.gradle/gradle.properties`（本机为 `C:\Users\13309\.gradle\gradle.properties`）：
 
 ```properties
 org.gradle.java.home=F:/mod/tools/jdk17
@@ -24,6 +26,8 @@ org.gradle.java.installations.auto-download=false
 ```
 
 命令行 `gradlew` 和 IDEA 里的 Gradle 都跑在 17 上；系统里其他项目的 Java 21 不受影响，也不需要改全局环境变量。
+换机器/换用户时需自己补一份用户级配置，仓库不再带本机路径；CI 由
+`.github/workflows/release.yml` 的 `actions/setup-java` 提供 Java 17。
 
 ## 常用命令
 
