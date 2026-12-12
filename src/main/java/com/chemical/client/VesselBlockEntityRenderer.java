@@ -2,6 +2,8 @@ package com.chemical.client;
 
 import com.chemical.block.VesselBlock;
 import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.chemistry.PressureModel;
+import com.chemical.chemistry.SafetyRegistry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -29,6 +31,18 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
     private static final ResourceLocation FILL_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("chemical", "textures/block/fill.png");
     private static final int GLASS_COLOUR = 0xD6ECF7;
+
+    /**
+     * P2.9b pressure gauge plate on the front of the flask body, in pixels:
+     * just above the base and below the contents cube (which starts at y 2.2),
+     * and in front of the glass recess (z 11), so it never covers the fill.
+     */
+    private static final float GAUGE_X0 = 6.2f;
+    private static final float GAUGE_X1 = 9.8f;
+    private static final float GAUGE_Y0 = 1.15f;
+    private static final float GAUGE_Y1 = 2.05f;
+    private static final float GAUGE_Z = 11.05f;
+    private static final int GAUGE_BEZEL_COLOUR = 0x30343A;
 
     /** Prevents one broken attachment from spamming the log every frame. */
     private boolean faultLogged;
@@ -92,6 +106,29 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
                     (r << 16) | (g << 8) | b, substanceState == 1 ? 210 : 170,
                     light, overlay);
         }
+        renderPressureGauge(be, pose, vc, light, overlay);
+    }
+
+    /**
+     * P2.9b: the in-world pressure gauge. Only a sealed vessel builds up
+     * pressure, so an open vessel shows no gauge. The face colour comes from
+     * {@link VesselRenderColors#pressureTint} against the configured safety
+     * limit; the plate sits below the contents cube, so it never covers the
+     * fill.
+     */
+    private void renderPressureGauge(VesselBlockEntity be, PoseStack pose, VertexConsumer vc,
+                                     int light, int overlay)
+    {
+        var container = be.getContainer();
+        if (container == null || !container.isSealed()) return;
+        double kpa = PressureModel.pressureKpa(container);
+        int face = VesselRenderColors.pressureTint(kpa, SafetyRegistry.pressureLimitKpa());
+        // dark bezel, then the coloured face slightly in front of it
+        GlassGeometry.box(pose, vc, GAUGE_X0 - 0.3f, GAUGE_Y0 - 0.2f, GAUGE_Z,
+                GAUGE_X1 + 0.3f, GAUGE_Y1 + 0.2f, GAUGE_Z + 0.5f,
+                GAUGE_BEZEL_COLOUR, 220, light, overlay);
+        GlassGeometry.box(pose, vc, GAUGE_X0, GAUGE_Y0, GAUGE_Z + 0.5f,
+                GAUGE_X1, GAUGE_Y1, GAUGE_Z + 0.9f, face, 240, light, overlay);
     }
 
     private void renderAttachments(VesselBlockEntity be, PoseStack pose, MultiBufferSource buffer,

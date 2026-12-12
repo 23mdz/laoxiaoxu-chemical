@@ -19,7 +19,8 @@ import java.util.List;
  * {@value #REACH} blocks and that vessel carries a thermometer / gauge
  * attachment, a small client-side HUD panel shows the three readings built by
  * {@link GaugeFormat}: temperature, pressure and the mass-weighted purity of
- * the contents.</p>
+ * the contents. P2.9b anchors the panel to the bottom-left corner (see
+ * {@link #panelY(int)}), clear of the top-left {@link TopologyOverlay}.</p>
  *
  * <p>Client-only and strictly read-only: it reads the block entity snapshot the
  * server already syncs (attachments and container NBT) plus
@@ -35,11 +36,15 @@ public final class GaugeOverlay
     public static final double REACH = 8.0;
 
     private static final int PANEL_X = 6;
-    private static final int PANEL_Y = 6;
     private static final int PANEL_WIDTH = 84;
     private static final int LINE_HEIGHT = 10;
     private static final int PADDING = 4;
-    private static final int PANEL_HEIGHT = PADDING + 3 * LINE_HEIGHT + PADDING - 2;
+    /** Height of the HUD panel in pixels (also used by the placement test). */
+    static final int PANEL_HEIGHT = PADDING + 3 * LINE_HEIGHT + PADDING - 2;
+    /** Distance kept from the top edge when the window is too short. */
+    private static final int MARGIN = 6;
+    /** Clearance below the panel, so it never touches the hotbar. */
+    private static final int BOTTOM_MARGIN = 40;
 
     private static final int COLOR_BACKGROUND = 0xB010151D;
     private static final int COLOR_BORDER = 0xFF5577AA;
@@ -92,14 +97,27 @@ public final class GaugeOverlay
 
     private static void render(GuiGraphics graphics, Minecraft minecraft, List<String> lines)
     {
-        graphics.fill(PANEL_X, PANEL_Y, PANEL_X + PANEL_WIDTH, PANEL_Y + PANEL_HEIGHT, COLOR_BACKGROUND);
-        graphics.fill(PANEL_X, PANEL_Y, PANEL_X + 1, PANEL_Y + PANEL_HEIGHT, COLOR_BORDER);
-        int y = PANEL_Y + PADDING;
+        int top = panelY(minecraft.getWindow().getGuiScaledHeight());
+        graphics.fill(PANEL_X, top, PANEL_X + PANEL_WIDTH, top + PANEL_HEIGHT, COLOR_BACKGROUND);
+        graphics.fill(PANEL_X, top, PANEL_X + 1, top + PANEL_HEIGHT, COLOR_BORDER);
+        int y = top + PADDING;
         for (int index = 0; index < lines.size(); index++)
         {
             graphics.drawString(minecraft.font, lines.get(index), PANEL_X + PADDING, y,
                     LINE_COLORS[index % LINE_COLORS.length], false);
             y += LINE_HEIGHT;
         }
+    }
+
+    /**
+     * Top edge of the panel for a GUI-scaled screen height. P2.9b moves the
+     * readout from the top-left corner (where {@link TopologyOverlay} lives at
+     * 6,6) to the bottom-left, just above the hotbar: {@code height - 76} for
+     * the normal 36 px panel. Pure so JUnit can cover the placement without a
+     * client.
+     */
+    static int panelY(int screenHeight)
+    {
+        return Math.max(MARGIN, screenHeight - BOTTOM_MARGIN - PANEL_HEIGHT);
     }
 }

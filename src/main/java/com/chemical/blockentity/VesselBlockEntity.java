@@ -1,6 +1,7 @@
 package com.chemical.blockentity;
 
 import com.chemical.block.VesselBlock;
+import com.chemical.client.VesselRenderColors;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
@@ -1393,14 +1394,24 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
                 container.getTotalVolume() / Math.max(1, container.getCapacity()));
         String dominant = null;
         double bestVolume = -1;
-        for (String id : container.getContents().keySet())
+        // P2.9b: mass-weighted purity of everything in the vessel, so a trace
+        // impurity cannot wash out the fill while a large dirty load does
+        double purityMass = 0;
+        double purityWeighted = 0;
+        for (Map.Entry<String, Double> entry : container.getContents().entrySet())
         {
+            String id = entry.getKey();
             double volume = container.getVolume(id);
             if (volume > bestVolume)
             {
                 bestVolume = volume;
                 dominant = id;
             }
+            double mass = entry.getValue();
+            double purity = container.getPurity(id);
+            if (!(mass > 0) || !Double.isFinite(mass) || !Double.isFinite(purity)) continue;
+            purityWeighted += mass * Math.max(0.0, Math.min(1.0, purity));
+            purityMass += mass;
         }
         if (dominant == null)
         {
@@ -1409,7 +1420,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             return;
         }
         var substance = com.chemical.chemistry.SubstanceManager.getOrFallback(dominant);
-        renderColor = substance.color() & 0xFFFFFF;
+        double averagePurity = purityMass > 0 ? purityWeighted / purityMass : Double.NaN;
+        renderColor = VesselRenderColors.purityTint(substance.color(), averagePurity);
         renderState = substance.state() == com.chemical.api.SubstanceState.GAS ? 2
                 : substance.state() == com.chemical.api.SubstanceState.SOLID ? 1 : 0;
     }
