@@ -452,6 +452,39 @@ class HazardSelfTest
     }
 
     @Test
+    void shippedBleachAcidDataProducesChlorineThroughTheRegistry()
+    {
+        registerGasChainSubstances();
+        Reaction shipped = registerShippedReaction("bleach_acid.json");
+        assertEquals("bleach_acid_chlorine", shipped.id());
+        assertTrue(ReactionRegistry.get("bleach_acid_chlorine").isPresent(),
+                "the shipped bleach + acid reaction must be published in ReactionRegistry");
+        assertTrue(shipped.outputs().stream().anyMatch(output -> "chlorine".equals(output.id())),
+                "the shipped reaction must declare chlorine as a product: " + shipped.outputs());
+        assertEquals(5, HazardRegistry.level("chlorine", HazardRegistry.Dimension.TOXIC),
+                "chlorine must carry the level-5 TOXIC hazard");
+
+        SimpleChemicalContainer container = bleachVessel();
+        ReactionEngine engine = new ReactionEngine(new StubHost(container, Set.of("REACTOR")));
+        // One tick: the data's k0 drives the batch to completion quickly, and the
+        // accident ledger only holds the last ODE step's net products.
+        run(engine, 1);
+        Map<String, Double> products = engine.getLastAccidentProducts();
+        assertTrue(products.containsKey("chlorine"),
+                "the engine must actually produce chlorine from the shipped data, got " + products
+                        + " (active=" + engine.getActiveReaction()
+                        + ", rates=" + engine.getLastOdeRatesMolPerTick()
+                        + ", contents=" + container.getContents()
+                        + ", T=" + container.getTemperature() + ")");
+        assertTrue(container.getContents().containsKey("chlorine"),
+                "the vessel must actually contain the chlorine product, got " + container.getContents());
+        assertTrue(products.get("chlorine") > 0.0, "the produced chlorine must have a positive mass");
+        assertTrue(GasHazards.accidents(products).stream().anyMatch(accident ->
+                        accident.dimension() == HazardRegistry.Dimension.TOXIC && accident.level() == 5),
+                "the accident must report level-5 toxic chlorine, got " + GasHazards.accidents(products));
+    }
+
+    @Test
     void warningFiresOneSecondBeforeAnAccident()
     {
         assertEquals(20, GasHazards.WARNING_TICKS, "the warning lasts one second");
@@ -519,5 +552,27 @@ class HazardSelfTest
         ReactionRegistry.register(reaction);
         registeredReactions.add(reaction.id());
         return reaction;
+    }
+
+    /** Loads and registers one reaction from the shipped {@code data/chemical} resources. */
+    private Reaction registerShippedReaction(String fileName)
+    {
+        String path = "/data/chemical/reactions/" + fileName;
+        try (java.io.InputStream in = HazardSelfTest.class.getResourceAsStream(path))
+        {
+            assertNotNull(in, "shipped reaction data must be on the test classpath: " + path);
+            var root = JsonParser.parseReader(new java.io.InputStreamReader(
+                    in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            Reaction reaction = ReactionRegistry.parse(
+                    root.getAsJsonArray("reactions").get(0).getAsJsonObject());
+            assertNotNull(reaction, "shipped reaction must parse: " + path);
+            ReactionRegistry.register(reaction);
+            registeredReactions.add(reaction.id());
+            return reaction;
+        }
+        catch (java.io.IOException e)
+        {
+            throw new AssertionError("cannot read shipped reaction data: " + path, e);
+        }
     }
 }

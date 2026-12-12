@@ -594,6 +594,7 @@
   "chemical.reaction.benzene_nitration": "苯的硝化",
   "chemical.reaction.benzene_sulfonation": "苯的磺化",
   "chemical.reaction.bicarbonate_acid": "碳酸氢钠与酸",
+  "chemical.reaction.bleach_acid_chlorine": "漂白剂+酸（次氯酸钠与盐酸）",
   "chemical.reaction.bleach_formation": "氯碱制漂白液",
   "chemical.reaction.brine_electrolysis": "电解食盐水",
   "chemical.reaction.caco3_hcl": "碳酸钙与盐酸",

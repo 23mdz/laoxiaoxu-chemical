@@ -359,8 +359,8 @@ class SpeciesJsonDataTest
                     failures.add(file.getFileName() + ":" + id + " -> " + report.summary());
             }
         }
-        assertEquals(137, total, "reaction count: 124 legacy + 13 P3.6-3 multi-channel reactions");
-        assertEquals(115, checked,
+        assertEquals(138, total, "reaction count: 125 legacy + 13 P3.6-3 multi-channel reactions");
+        assertEquals(116, checked,
                 "legacy stoichiometric steps only; unit operations, pseudo reactions and channels are excluded");
         assertTrue(failures.isEmpty(), String.join("\n", failures));
     }

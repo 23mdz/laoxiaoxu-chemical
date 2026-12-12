@@ -594,6 +594,7 @@
   "chemical.reaction.benzene_nitration": "Nitration of Benzene",
   "chemical.reaction.benzene_sulfonation": "Sulfonation of Benzene",
   "chemical.reaction.bicarbonate_acid": "Bicarbonate + Acid",
+  "chemical.reaction.bleach_acid_chlorine": "Bleach + Acid (Sodium Hypochlorite + Hydrochloric Acid)",
   "chemical.reaction.bleach_formation": "Bleach (Cold Dilute Alkali)",
   "chemical.reaction.brine_electrolysis": "Electrolysis of Brine",
   "chemical.reaction.caco3_hcl": "Carbonate + Acid",
