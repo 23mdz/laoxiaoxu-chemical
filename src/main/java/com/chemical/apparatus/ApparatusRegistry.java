@@ -31,8 +31,9 @@ import java.util.stream.Stream;
  * <p>P1.3 adds the two-level model on top of the legacy table: every legacy
  * apparatus id is an alias to a family (and to a variant inside it). A family
  * is itself registered as an {@link ApparatusType} whose attributes are copied
- * from its first registered variant, so old ids resolve to the family through
- * {@link #get(String)} while {@link #variantsOf(String)} still exposes the
+ * from its first registered variant. {@link #get(String)} stays an exact lookup
+ * so legacy gameplay behaviour is untouched; {@link #getOrAlias(String)} is the
+ * family-facing lookup, while {@link #variantsOf(String)} still exposes the
  * legacy variant types.</p>
  */
 public final class ApparatusRegistry
@@ -87,11 +88,24 @@ public final class ApparatusRegistry
     }
 
     /**
-     * Looks up an apparatus type; a legacy id resolves through aliases.json to
-     * the family that absorbed it. Family ids and user-defined apparatus
-     * resolve directly.
+     * Looks up an exact apparatus id. Legacy ids remain registered during the
+     * P1 transition, so this deliberately does NOT alias-resolve: gameplay
+     * behaviour (drop funnel, multi-neck flask, ...) must stay intact until the
+     * variant layer replaces it. Use {@link #getOrAlias(String)} for the
+     * family-facing lookup.
      */
     public static Optional<ApparatusType> get(String id)
+    {
+        if (id == null || id.isEmpty()) return Optional.empty();
+        return Optional.ofNullable(TYPES.get(id));
+    }
+
+    /**
+     * Family-facing lookup: a legacy alias from aliases.json wins and resolves
+     * to the family that absorbed the id; anything else is an exact id lookup.
+     * This is the path old NBT uses after the legacy ids are eventually removed.
+     */
+    public static Optional<ApparatusType> getOrAlias(String id)
     {
         if (id == null || id.isEmpty()) return Optional.empty();
         Alias alias = ALIASES.get(id);
@@ -100,7 +114,7 @@ public final class ApparatusRegistry
             ApparatusType family = TYPES.get(alias.family());
             if (family != null) return Optional.of(family);
         }
-        return Optional.ofNullable(TYPES.get(id));
+        return get(id);
     }
 
     public static ApparatusType getOrThrow(String id)
@@ -112,7 +126,10 @@ public final class ApparatusRegistry
 
     /**
      * Legacy / data-pack-removed apparatus ids inside item NBT resolve to a
-     * plain beaker so tooltips and item rendering never throw.
+     * plain beaker so tooltips and item rendering never throw. This is a
+     * gameplay path, so it keeps the exact id: a legacy type must not be
+     * replaced by its family here (drop funnel / multi-neck flags live on the
+     * legacy type).
      */
     public static ApparatusType getOrFallback(String id)
     {

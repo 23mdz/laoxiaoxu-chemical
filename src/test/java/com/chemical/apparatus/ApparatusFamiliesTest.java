@@ -30,6 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * alias tables, which mirrors the mod-assets pass of
  * {@link ApparatusRegistry#loadBuiltin()}.
  *
+ * <p>P1.3 fix: {@link ApparatusRegistry#get(String)} is an exact lookup again so
+ * game behaviour keyed by a legacy id (drop funnel, multi-neck flask, ...) keeps
+ * working; {@link ApparatusRegistry#getOrAlias(String)} is the family-facing
+ * lookup that resolves a legacy alias to the family absorbing it.</p>
+ *
  * <p>The test clears the static tables before and after itself, so it neither
  * depends on nor leaks registry state into other test classes.</p>
  */
@@ -136,16 +141,22 @@ class ApparatusFamiliesTest
             String family = entry.getValue().getAsJsonObject().get("family").getAsString();
             assertEquals(family, ApparatusRegistry.familyOf(legacyId).orElse(null),
                     "familyOf(" + legacyId + ")");
-            assertEquals(family, ApparatusRegistry.get(legacyId).map(ApparatusType::id).orElse(null),
+            // Exact lookup keeps the legacy type during P1; only getOrAlias resolves the family.
+            assertEquals(legacyId, ApparatusRegistry.get(legacyId).map(ApparatusType::id).orElse(null),
                     "get(" + legacyId + ")");
+            assertEquals(family, ApparatusRegistry.getOrAlias(legacyId).map(ApparatusType::id).orElse(null),
+                    "getOrAlias(" + legacyId + ")");
         }
     }
 
     @Test
-    void retortResolvesToTheFlaskFamily()
+    void retortStaysExactWhileAliasResolvesToTheFlaskFamily()
     {
-        ApparatusType resolved = ApparatusRegistry.get("retort").orElseThrow();
-        assertEquals("flask", resolved.id());
+        ApparatusType exact = ApparatusRegistry.get("retort").orElseThrow();
+        assertEquals("retort", exact.id(), "get() must not alias-resolve");
+        assertEquals("Retort", exact.nameEn());
+        ApparatusType viaAlias = ApparatusRegistry.getOrAlias("retort").orElseThrow();
+        assertEquals("flask", viaAlias.id());
         assertEquals("flask", ApparatusRegistry.familyOf("retort").orElseThrow());
     }
 
@@ -183,8 +194,9 @@ class ApparatusFamiliesTest
 
     /**
      * The config pass runs after the family pass, so a later registration of a
-     * family id must win for both the family id and every alias pointing at it
-     * (this toggles the tables and restores the family afterwards).
+     * family id must win for the family id and for every alias pointing at it,
+     * while the exact legacy type stays untouched (this toggles the tables and
+     * restores the family afterwards).
      */
     @Test
     void aLaterRegistrationOverridesTheFamilyType()
@@ -197,12 +209,15 @@ class ApparatusFamiliesTest
             override.addProperty("name_en", "Flask Override");
             ApparatusRegistry.register(ApparatusRegistry.parseApparatus(override));
             assertEquals("Flask Override", ApparatusRegistry.get("flask").orElseThrow().nameEn());
-            assertEquals("Flask Override", ApparatusRegistry.get("retort").orElseThrow().nameEn());
+            assertEquals("Flask Override", ApparatusRegistry.getOrAlias("retort").orElseThrow().nameEn());
+            assertEquals("Retort", ApparatusRegistry.get("retort").orElseThrow().nameEn(),
+                    "exact legacy retort must not pick up the family override");
         }
         finally
         {
             ApparatusRegistry.register(family);
         }
-        assertEquals("Flask", ApparatusRegistry.get("retort").orElseThrow().nameEn());
+        assertEquals("Flask", ApparatusRegistry.getOrAlias("retort").orElseThrow().nameEn());
+        assertEquals("Retort", ApparatusRegistry.get("retort").orElseThrow().nameEn());
     }
 }
