@@ -134,6 +134,7 @@ public final class ContainerSelfTest
             p53bIndicatorDyeRecipes(level);
             droppingFunnelChargedThroughBottle(level);
             pourAmounts(level);
+            scoopAmounts(level);
             mortarGrinding(level);
             balanceWeighs(level);
             valveGatesNetwork(level);
@@ -1210,6 +1211,146 @@ public final class ContainerSelfTest
         double none = com.chemical.interaction.VesselInteractions.pourMillilitres(
                 level, pos, player, InteractionHand.MAIN_HAND, 10.0);
         check("an empty container pours nothing", none < 1e-9);
+    }
+
+    /**
+     * V2.4 precise scoop-out: a chosen volume must leave the vessel and arrive
+     * in the held container exactly, clamp to the vessel volume and the held
+     * free capacity, keep a mixture proportional and mass-conserving, and be
+     * refused on an empty source or a full target. The assay, the mortar ground
+     * flag and the temperature travel with the material.
+     */
+    private static void scoopAmounts(ServerLevel level)
+    {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        BlockPos pos = placeBeaker(level, 50);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity beaker))
+        {
+            check("scoop-amount beaker placed", false);
+            return;
+        }
+        beaker.getContainer().insert("water", 100.0);
+        ItemStack bottle = com.chemical.util.ContainerItemBehavior.makeStack("reagent_bottle", 500);
+        var bottleContainer = containerOf(bottle);
+        if (bottleContainer == null)
+        {
+            check("scoop-amount bottle has a container", false);
+            return;
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, bottle);
+
+        double moved = com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                level, pos, player, InteractionHand.MAIN_HAND, 1.0);
+        check("a chosen scoop takes exactly 1 mL ("
+                        + String.format("%.3f", massOf(bottle, "water")) + " g in the bottle, "
+                        + String.format("%.3f", beaker.getContainer().getMass("water")) + " g left)",
+                Math.abs(moved - 1.0) < 1e-9
+                        && Math.abs(massOf(bottle, "water") - 1.0) < 1e-9
+                        && Math.abs(beaker.getContainer().getMass("water") - 99.0) < 1e-9);
+
+        com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                level, pos, player, InteractionHand.MAIN_HAND, 5000.0);
+        check("the scoop clamps to the vessel volume ("
+                        + String.format("%.2f", massOf(bottle, "water")) + " g in the bottle)",
+                Math.abs(massOf(bottle, "water") - 100.0) < 1e-6
+                        && beaker.getContainer().isEmpty());
+
+        BlockPos mixPos = placeBeaker(level, 51);
+        ItemStack mixBottle = com.chemical.util.ContainerItemBehavior.makeStack("reagent_bottle", 500);
+        var mixTarget = containerOf(mixBottle);
+        if (level.getBlockEntity(mixPos) instanceof VesselBlockEntity mixBeaker
+                && mixTarget != null)
+        {
+            mixBeaker.getContainer().insert("water", 100.0);
+            mixBeaker.getContainer().insert("ethanol", 100.0);
+            player.setItemInHand(InteractionHand.MAIN_HAND, mixBottle);
+            double mixMoved = com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                    level, mixPos, player, InteractionHand.MAIN_HAND, 50.0);
+            double water = massOf(mixBottle, "water");
+            double ethanol = massOf(mixBottle, "ethanol");
+            double left = totalMass(mixBeaker.getContainer());
+            check("a mixture scoop keeps the composition ("
+                            + String.format("%.2f", water) + " g water / "
+                            + String.format("%.2f", ethanol) + " g ethanol in the bottle)",
+                    Math.abs(mixMoved - 50.0) < 0.05
+                            && Math.abs(water - ethanol) < 0.01
+                            && Math.abs(water + ethanol + left - 200.0) < 1e-6
+                            && Math.abs(mixTarget.getTotalVolume() - 50.0) < 0.05);
+        }
+        else
+        {
+            check("scoop mixture beaker placed", false);
+        }
+
+        BlockPos emptyPos = placeBeaker(level, 52);
+        if (level.getBlockEntity(emptyPos) instanceof VesselBlockEntity emptyBeaker)
+        {
+            ItemStack emptyBottle = com.chemical.util.ContainerItemBehavior.makeStack(
+                    "reagent_bottle", 500);
+            player.setItemInHand(InteractionHand.MAIN_HAND, emptyBottle);
+            double none = com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                    level, emptyPos, player, InteractionHand.MAIN_HAND, 10.0);
+            check("a scoop from an empty vessel moves nothing",
+                    none < 1e-9 && emptyBeaker.getContainer().isEmpty()
+                            && containerOf(player.getItemInHand(InteractionHand.MAIN_HAND)).isEmpty());
+        }
+        else
+        {
+            check("scoop empty beaker placed", false);
+        }
+
+        BlockPos fullPos = placeBeaker(level, 53);
+        if (level.getBlockEntity(fullPos) instanceof VesselBlockEntity fullBeaker)
+        {
+            fullBeaker.getContainer().insert("water", 100.0);
+            ItemStack fullBottle = com.chemical.util.ContainerItemBehavior.makeStack(
+                    "reagent_bottle", 500);
+            var fullTarget = containerOf(fullBottle);
+            if (fullTarget != null)
+            {
+                fullTarget.insert("water", 500.0);
+                player.setItemInHand(InteractionHand.MAIN_HAND, fullBottle);
+                double none = com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                        level, fullPos, player, InteractionHand.MAIN_HAND, 10.0);
+                check("a scoop into a full container moves nothing",
+                        none < 1e-9
+                                && Math.abs(fullTarget.getMass("water") - 500.0) < 1e-6
+                                && Math.abs(fullBeaker.getContainer().getMass("water") - 100.0) < 1e-6);
+            }
+        }
+        else
+        {
+            check("scoop full beaker placed", false);
+        }
+
+        BlockPos propsPos = placeBeaker(level, 54);
+        if (level.getBlockEntity(propsPos) instanceof VesselBlockEntity propsBeaker)
+        {
+            propsBeaker.getContainer().insert("water", 100.0);
+            propsBeaker.getContainer().setPurity("water", 0.4);
+            propsBeaker.getContainer().setGround("water", true);
+            propsBeaker.getContainer().setTemperature(60.0);
+            ItemStack propsBottle = com.chemical.util.ContainerItemBehavior.makeStack(
+                    "reagent_bottle", 500);
+            var propsTarget = containerOf(propsBottle);
+            player.setItemInHand(InteractionHand.MAIN_HAND, propsBottle);
+            com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                    level, propsPos, player, InteractionHand.MAIN_HAND, 10.0);
+            if (propsTarget != null)
+                check("the scoop carries purity / ground / temperature ("
+                                + String.format("%.2f", propsTarget.getPurity("water")) + " assay, "
+                                + String.format("%.0f", propsTarget.getTemperature()) + " C)",
+                        Math.abs(propsTarget.getMass("water") - 10.0) < 1e-6
+                                && Math.abs(propsTarget.getPurity("water") - 0.4) < 1e-9
+                                && propsTarget.isGround("water")
+                                && Math.abs(propsTarget.getTemperature() - 60.0) < 1e-9);
+            else
+                check("scoop property bottle has a container", false);
+        }
+        else
+        {
+            check("scoop property beaker placed", false);
+        }
     }
 
     /** A mortar grinds solids to a powder with a bare hand and the flag persists. */

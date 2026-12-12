@@ -2,14 +2,10 @@ package com.chemical.core.effect;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-
-import java.lang.reflect.Field;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -46,16 +42,7 @@ class DrugEffectIdDataTest
     @BeforeAll
     static void bootstrapVanillaRegistries() throws ReflectiveOperationException
     {
-        // Forge patches Bootstrap.bootStrap() so that it ends with
-        // NetworkHooks.init(); those network classes are not usable in a plain
-        // test JVM (the remapped NetworkEvent has no no-arg constructor). Flip the
-        // bootstrap guard MappedRegistry checks, then run the vanilla registry
-        // population step that Bootstrap would have run before NetworkHooks.
-        Field bootstrapped = Bootstrap.class.getDeclaredField("isBootstrapped");
-        bootstrapped.setAccessible(true);
-        bootstrapped.setBoolean(null, true);
-        SharedConstants.tryDetectVersion();
-        BuiltInRegistries.bootStrap();
+        com.chemical.TestBootstrap.bootstrapOnce();
     }
 
     @Test

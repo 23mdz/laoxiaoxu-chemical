@@ -100,6 +100,18 @@ public final class VesselInteractions
                 return InteractionResult.SUCCESS;
             return InteractionResult.PASS;
         }
+        // V2.4: an empty container on a filled vessel asks how much to scoop
+        // out, the mirror of the pour chooser above. The self-test fake player
+        // cannot receive a screen, so it keeps the fill-to-capacity path in
+        // transfer() and the B6 interaction assertions still cover that.
+        if (heldContainer != null && heldContainer.getCapacity() > 0 && heldContainer.isEmpty()
+                && !vessel.getContainer().isEmpty()
+                && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && !(player instanceof net.minecraftforge.common.util.FakePlayer))
+        {
+            if (openScoopChooser(serverPlayer, pos, hand))
+                return InteractionResult.SUCCESS;
+        }
         result = testPh(level, player, vessel, held);
         if (result != null) return result;
         result = measureDensity(level, player, vessel, held);
@@ -487,12 +499,42 @@ public final class VesselInteractions
         if (held == null || held.isEmpty()) return false;
         net.minecraftforge.network.NetworkHooks.openScreen(player,
                 new net.minecraft.world.SimpleMenuProvider(
-                        (id, inv, p) -> new com.chemical.menu.PourMenu(id, inv, pos, hand),
+                        (id, inv, p) -> new com.chemical.menu.PourMenu(id, inv, pos, hand,
+                                com.chemical.menu.PourMenu.MODE_POUR_IN),
                         Component.translatable("chemical.pour.title")),
                 buf ->
                 {
                     buf.writeBlockPos(pos);
                     buf.writeVarInt(hand.ordinal());
+                    buf.writeByte(com.chemical.menu.PourMenu.MODE_POUR_IN);
+                });
+        return true;
+    }
+
+    /**
+     * Opens the amount chooser in scoop-out mode for the given hand when that
+     * hand holds an empty container and the block at {@code pos} is a filled
+     * vessel (V2.4). The source of the transfer is the vessel container, the
+     * target is the held container.
+     */
+    public static boolean openScoopChooser(net.minecraft.server.level.ServerPlayer player,
+                                           BlockPos pos, InteractionHand hand)
+    {
+        if (!(player.level().getBlockEntity(pos) instanceof VesselBlockEntity vessel)) return false;
+        IChemicalContainer held = player.getItemInHand(hand)
+                .getCapability(ChemicalContainerCapability.CAPABILITY).resolve().orElse(null);
+        if (held == null || held.getCapacity() <= 0 || !held.isEmpty()) return false;
+        if (vessel.getContainer().isEmpty()) return false;
+        net.minecraftforge.network.NetworkHooks.openScreen(player,
+                new net.minecraft.world.SimpleMenuProvider(
+                        (id, inv, p) -> new com.chemical.menu.PourMenu(id, inv, pos, hand,
+                                com.chemical.menu.PourMenu.MODE_SCOOP_OUT),
+                        Component.translatable("chemical.pour.title_scoop")),
+                buf ->
+                {
+                    buf.writeBlockPos(pos);
+                    buf.writeVarInt(hand.ordinal());
+                    buf.writeByte(com.chemical.menu.PourMenu.MODE_SCOOP_OUT);
                 });
         return true;
     }
@@ -570,6 +612,52 @@ public final class VesselInteractions
         syncInventory(player);
         level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1f, 1f);
         player.displayClientMessage(Component.translatable("chemical.msg.poured_amount",
+                String.format("%.1f", movedMl)), true);
+        return movedMl;
+    }
+
+    /**
+     * V2.4 precise scoop-out: moves a chosen volume (mL) from the vessel into
+     * the held container, the exact mirror of {@link #pourMillilitres}. The
+     * amount is clamped to the vessel's volume and the held container's free
+     * capacity, the mix is moved proportionally so the composition survives,
+     * and assay / ground state / temperature travel with the material. An
+     * empty source or a full target is refused without moving anything.
+     * Returns the millilitres moved.
+     */
+    public static double scoopMillilitres(Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, double millilitres)
+    {
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel)) return 0;
+        if (!(millilitres > 1e-6)) return 0;
+        ItemStack held = player.getItemInHand(hand);
+        IChemicalContainer target = held.getCapability(ChemicalContainerCapability.CAPABILITY)
+                .resolve().orElse(null);
+        if (target == null || target.getCapacity() <= 0) return 0;
+        IChemicalContainer source = vessel.getContainer();
+        if (source.getCapacity() <= 0) return 0;
+        if (source.isEmpty())
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.source_empty"), true);
+            return 0;
+        }
+        if (target.getFreeVolume() <= 1e-6)
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.target_full"), true);
+            return 0;
+        }
+
+        double movedMl = ScoopTransfer.scoop(source, target, millilitres);
+        if (movedMl <= 1e-6)
+        {
+            player.displayClientMessage(Component.translatable("chemical.msg.target_full"), true);
+            return 0;
+        }
+        if (source.isEmpty()) vessel.resetTitration();
+        syncVessel(level, pos, vessel);
+        syncInventory(player);
+        level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1f, 1f);
+        player.displayClientMessage(Component.translatable("chemical.msg.scooped_amount",
                 String.format("%.1f", movedMl)), true);
         return movedMl;
     }

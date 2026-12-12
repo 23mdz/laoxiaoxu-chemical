@@ -14,12 +14,15 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Chooses how much of the held container is poured into the vessel.
+ * Chooses how much of a container is moved into the other: pour mode fills the
+ * vessel from the held container, scoop mode (V2.4) fills the held container
+ * from the vessel.
  *
- * <p>Opened by sneak + right-click with a non-empty chemical container. The
- * slider runs from 0 to min(held volume, vessel free volume) in 1 mL steps and
- * the quick buttons jump to 1 mL / 10 mL / half / everything. Confirming sends
- * one request; the server re-clamps the amount and performs the transfer.</p>
+ * <p>Opened by sneak + right-click with a non-empty chemical container, or by
+ * right-clicking a filled vessel with an empty container. The slider runs from
+ * 0 to min(source volume, target free volume) in 1 mL steps and the quick
+ * buttons jump to 1 mL / 10 mL / half / everything. Confirming sends one
+ * request; the server re-clamps the amount and performs the transfer.</p>
  */
 public class PourScreen extends AbstractContainerScreen<PourMenu>
 {
@@ -61,7 +64,8 @@ public class PourScreen extends AbstractContainerScreen<PourMenu>
                 .bounds(leftPos + 138, y, 54, 18).build());
 
         int y2 = topPos + HEIGHT - 28;
-        Button confirm = Button.builder(Component.translatable("chemical.pour.confirm"), b -> confirm())
+        Button confirm = Button.builder(Component.translatable(menu.scooping()
+                        ? "chemical.pour.scoop" : "chemical.pour.confirm"), b -> confirm())
                 .bounds(leftPos + 8, y2, 88, 20).build();
         confirm.active = maxMl > 1e-6;
         addRenderableWidget(confirm);
@@ -69,7 +73,7 @@ public class PourScreen extends AbstractContainerScreen<PourMenu>
                 .bounds(leftPos + 104, y2, 88, 20).build());
     }
 
-    /** Highest amount a single pour can move, in millilitres. */
+    /** Highest amount a single pour (or scoop) can move, in millilitres. */
     private double computeMax()
     {
         if (minecraft == null || minecraft.player == null || minecraft.level == null)
@@ -81,6 +85,10 @@ public class PourScreen extends AbstractContainerScreen<PourMenu>
                 .getCapability(ChemicalContainerCapability.CAPABILITY)
                 .resolve().orElse(null);
         if (heldContainer == null) return 0;
+        // scoop out: the vessel is the source, the held container the target
+        if (menu.scooping())
+            return Math.max(0, Math.min(vessel.getContainer().getTotalVolume(),
+                    heldContainer.getFreeVolume()));
         double heldMl = heldContainer.getTotalVolume();
         double freeMl = vessel.getContainer().getFreeVolume();
         return Math.max(0, Math.min(heldMl, freeMl));
@@ -96,7 +104,8 @@ public class PourScreen extends AbstractContainerScreen<PourMenu>
     {
         double amount = Mth.clamp(amountMl, 0, maxMl);
         if (amount > 1e-6)
-            com.chemical.network.ChemicalNetwork.sendPour(menu.blockPos, menu.hand, amount);
+            com.chemical.network.ChemicalNetwork.sendPour(menu.blockPos, menu.hand, amount,
+                    menu.mode);
         onClose();
     }
 
@@ -105,7 +114,9 @@ public class PourScreen extends AbstractContainerScreen<PourMenu>
     {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
+        Component heading = Component.translatable(menu.scooping()
+                ? "chemical.pour.title_scoop" : "chemical.pour.title");
+        graphics.drawString(font, heading, leftPos + 8, topPos + 8, 0xE8E8F8, false);
         String hint = Component.translatable("chemical.pour.max",
                 String.format("%.0f", maxMl)).getString();
         graphics.drawString(font, hint, leftPos + 8, topPos + HEIGHT - 42, 0x9AA0B8, false);

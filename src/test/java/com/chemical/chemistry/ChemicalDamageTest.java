@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageType;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -24,8 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * death messages, and the pure id / class resolution that
  * {@link ChemicalDamage} applies before the registry lookup.
  *
- * <p>Plain JUnit: no Minecraft bootstrap. The live-registry fallback is covered
- * by {@code ChemicalDamageSelfTest} inside the real server data pack.</p>
+ * <p>The static damage-type key resolves through {@code BuiltInRegistries},
+ * which Forge guards behind {@code Bootstrap.isBootstrapped}; the suite runs
+ * the shared test bootstrap first (see {@link com.chemical.TestBootstrap}) so
+ * it is independent of test-class execution order. The live-registry fallback
+ * is covered by {@code ChemicalDamageSelfTest} inside the real server data
+ * pack.</p>
  */
 class ChemicalDamageTest
 {
@@ -35,6 +40,12 @@ class ChemicalDamageTest
     /** Vanilla 1.20.1 DamageType.scaling values. */
     private static final List<String> SCALINGS =
             List.of("never", "when_caused_by_living_non_player", "always");
+
+    @BeforeAll
+    static void bootstrapVanillaRegistries() throws ReflectiveOperationException
+    {
+        com.chemical.TestBootstrap.bootstrapOnce();
+    }
 
     @Test
     void allSevenDamageTypeResourcesExist()

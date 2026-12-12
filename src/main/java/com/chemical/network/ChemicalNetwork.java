@@ -90,10 +90,11 @@ public final class ChemicalNetwork
         CHANNEL.send(PacketDistributor.SERVER.noArg(), new ValveC2S(pos, open));
     }
 
-    public static void sendPour(BlockPos pos, net.minecraft.world.InteractionHand hand, double millilitres)
+    public static void sendPour(BlockPos pos, net.minecraft.world.InteractionHand hand,
+                                double millilitres, byte mode)
     {
         CHANNEL.send(PacketDistributor.SERVER.noArg(),
-                new PourC2S(pos, hand.ordinal(), millilitres));
+                new PourC2S(pos, hand.ordinal(), millilitres, mode));
     }
 
     public static void sendMachineSettings(BlockPos pos, double temperature, int rpm, int powerWatts)
@@ -182,19 +183,25 @@ public final class ChemicalNetwork
         }
     }
 
-    /** Client -> server: pour a chosen volume (mL) from the held container into a vessel. */
-    public record PourC2S(BlockPos pos, int handOrdinal, double millilitres)
+    /**
+     * Client -> server: move a chosen volume (mL) between the held container
+     * and a vessel. {@code mode} 0 pours the held container into the vessel,
+     * 1 scoops the vessel into the held container (V2.4).
+     */
+    public record PourC2S(BlockPos pos, int handOrdinal, double millilitres, byte mode)
     {
         public static void encode(PourC2S msg, FriendlyByteBuf buf)
         {
             buf.writeBlockPos(msg.pos);
             buf.writeVarInt(msg.handOrdinal);
             buf.writeDouble(msg.millilitres);
+            buf.writeByte(msg.mode);
         }
 
         public static PourC2S decode(FriendlyByteBuf buf)
         {
-            return new PourC2S(buf.readBlockPos(), buf.readVarInt(), buf.readDouble());
+            return new PourC2S(buf.readBlockPos(), buf.readVarInt(), buf.readDouble(),
+                    buf.readByte());
         }
 
         public static void handle(PourC2S msg, Supplier<NetworkEvent.Context> ctx)
@@ -209,8 +216,32 @@ public final class ChemicalNetwork
                 if (!Double.isFinite(msg.millilitres) || msg.millilitres <= 0) return;
                 var hands = net.minecraft.world.InteractionHand.values();
                 if (msg.handOrdinal < 0 || msg.handOrdinal >= hands.length) return;
-                com.chemical.interaction.VesselInteractions.pourMillilitres(player.level(), msg.pos,
-                        player, hands[msg.handOrdinal], Math.min(msg.millilitres, 100_000.0));
+                // the screen must still point at the vessel and the container
+                // that opened it: re-read both from the block and the hand
+                // instead of trusting anything the client sent
+                if (!(player.level().getBlockEntity(msg.pos)
+                        instanceof com.chemical.blockentity.VesselBlockEntity vessel)) return;
+                var hand = hands[msg.handOrdinal];
+                var handContainer = player.getItemInHand(hand)
+                        .getCapability(com.chemical.container.ChemicalContainerCapability.CAPABILITY)
+                        .resolve().orElse(null);
+                if (handContainer == null || handContainer.getCapacity() <= 0) return;
+                if (msg.mode == com.chemical.menu.PourMenu.MODE_SCOOP_OUT)
+                {
+                    if (vessel.getContainer().isEmpty() || handContainer.getFreeVolume() <= 1e-6)
+                        return;
+                    com.chemical.interaction.VesselInteractions.scoopMillilitres(
+                            player.level(), msg.pos, player, hand,
+                            Math.min(msg.millilitres, 100_000.0));
+                }
+                else
+                {
+                    if (handContainer.isEmpty()
+                            || vessel.getContainer().getFreeVolume() <= 1e-6) return;
+                    com.chemical.interaction.VesselInteractions.pourMillilitres(
+                            player.level(), msg.pos, player, hand,
+                            Math.min(msg.millilitres, 100_000.0));
+                }
             });
             context.setPacketHandled(true);
         }
