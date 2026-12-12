@@ -1,0 +1,6 @@
+{
+  "message_id": "chemical.chemical_burn",
+  "scaling": "never",
+  "exhaustion": 0.1,
+  "effects": "burning"
+}

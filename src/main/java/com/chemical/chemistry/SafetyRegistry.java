@@ -44,6 +44,11 @@ public final class SafetyRegistry
             "corrosive_gas", "asphyxiant", "nerve_agent", "fluoride",
             "pulmonary_irritant", "systemic_poison", "unknown");
 
+    /** V1.3b: default infection level cap (design §3.6: three symptom levels). */
+    public static final int DEFAULT_INFECTION_MAX_LEVEL = 3;
+    /** Lowest infection cap: 0 keeps the data but disables every symptom level. */
+    public static final int MIN_INFECTION_MAX_LEVEL = 0;
+
     private static double pressureLimitKpa = 300.0;
     private static boolean overpressure = true;
     private static boolean bumping = true;
@@ -60,6 +65,12 @@ public final class SafetyRegistry
     private static volatile Map<String, Boolean> toxicClassSwitches = Map.of();
     /** V1.2 per-toxic-class level caps (0..{@value #DEFAULT_HAZARD_MAX_LEVEL}). */
     private static volatile Map<String, Integer> toxicClassCaps = Map.of();
+    /** V1.3b server switch for the whole infection system. */
+    private static boolean infectionEnabled = true;
+    /** V1.3b: whether player-versus-player wounds may infect (PvE always can). */
+    private static boolean infectionPvp = true;
+    /** V1.3b server cap for the infection level, 0..{@value #DEFAULT_INFECTION_MAX_LEVEL}. */
+    private static int infectionMaxLevel = DEFAULT_INFECTION_MAX_LEVEL;
     private static volatile boolean loaded = false;
 
     static
@@ -214,6 +225,54 @@ public final class SafetyRegistry
         return toxicClass.trim().toLowerCase(Locale.ROOT);
     }
 
+    // --------------------------------------------------- V1.3b infection ----
+
+    /** Whether the whole infection system is active; defaults to on. */
+    public static boolean enableInfection()
+    {
+        return infectionEnabled;
+    }
+
+    /** Whether player-versus-player wounds may infect; PvE is unaffected. */
+    public static boolean infectionPvp()
+    {
+        return infectionPvp;
+    }
+
+    /** Server cap for the infection level, 0..{@value #DEFAULT_INFECTION_MAX_LEVEL}. */
+    public static int infectionMaxLevel()
+    {
+        return infectionMaxLevel;
+    }
+
+    /**
+     * Applies the server policy to a raw infection level: a disabled system
+     * reports 0 and an enabled one is clamped to the server cap.
+     */
+    public static int clampInfectionLevel(int level)
+    {
+        if (!infectionEnabled) return 0;
+        return Math.max(MIN_INFECTION_MAX_LEVEL,
+                Math.min(level, clampInfectionMaxLevel(infectionMaxLevel)));
+    }
+
+    /**
+     * Sets the infection switch, level cap and PvP switch (safety JSON or a
+     * server command). The cap is clamped into 0..3.
+     */
+    public static void setInfectionPolicy(boolean enabled, int maxLevel, boolean pvp)
+    {
+        infectionEnabled = enabled;
+        infectionMaxLevel = clampInfectionMaxLevel(maxLevel);
+        infectionPvp = pvp;
+    }
+
+    private static int clampInfectionMaxLevel(int value)
+    {
+        return Math.max(MIN_INFECTION_MAX_LEVEL,
+                Math.min(DEFAULT_INFECTION_MAX_LEVEL, value));
+    }
+
     private static String normalizeDimension(String dimension)
     {
         return dimension.trim().toLowerCase(Locale.ROOT);
@@ -318,12 +377,22 @@ public final class SafetyRegistry
                 setToxicClassPolicy(entry.getKey(), enabled, cap);
             }
         }
+        if (o.has("infection") && o.get("infection").isJsonObject())
+        {
+            JsonObject infection = o.getAsJsonObject("infection");
+            boolean enabled = !infection.has("enabled") || infection.get("enabled").getAsBoolean();
+            int cap = infection.has("max_level")
+                    ? infection.get("max_level").getAsInt() : DEFAULT_INFECTION_MAX_LEVEL;
+            boolean pvp = !infection.has("pvp") || infection.get("pvp").getAsBoolean();
+            setInfectionPolicy(enabled, cap, pvp);
+        }
     }
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
     {
         pressureLimitKpa = 300.0; overpressure = true; bumping = true; toxicGas = true; corrosion = true;
         explosionEnabled = true; explosionRadiusCap = DEFAULT_EXPLOSION_RADIUS_CAP; preserveExplosionDrops = true;
+        infectionEnabled = true; infectionMaxLevel = DEFAULT_INFECTION_MAX_LEVEL; infectionPvp = true;
         resetHazardPolicy();
         resetToxicClassPolicy();
         loaded = false;

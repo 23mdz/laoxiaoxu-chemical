@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "kind": "infection",
+  "source": "design-docs/design-drug-effects.md 3.6 (2026-12-12): blade wounds 20%, chemical burns 10%, other wounds 2%; infection 0..100 with three levels at 25/55/85; antibiotic course clears one level per dose; H2O2 / iodine / hypochlorite prevent infection. Every numeric value is an ESTIMATED game-balance approximation, not medical data.",
+  "trigger": {
+    "chance": {
+      "blade": 0.20,
+      "chemical_burn": 0.10,
+      "other": 0.02
+    },
+    "gain": {"min": 20, "max": 35},
+    "cooldown_ticks": {
+      "blade": 0,
+      "chemical_burn": 200,
+      "other": 20
+    }
+  },
+  "thresholds": [25, 55, 85],
+  "decay": {"interval_seconds": 60, "amount": 5},
+  "symptom_interval_seconds": 2,
+  "disinfect": {
+    "window_seconds": 120,
+    "chance_multiplier": 0.0,
+    "dose_g": 5.0,
+    "substances": ["hydrogen_peroxide", "iodine", "sodium_hypochlorite"],
+    "flags": ["disinfectant"]
+  },
+  "antibiotic": {
+    "courses_by_level": [1, 2, 3],
+    "immune_seconds": 30
+  },
+  "chemical_burn_messages": ["chemical.chemical_burn", "chemical:chemical_burn"],
+  "ignored_damage_types": [
+    "in_fire", "on_fire", "lava", "hot_floor", "campfire", "sweet_berry_bush",
+    "cactus", "starve", "wither", "wither_skull", "drown", "freeze", "fall",
+    "fly_into_wall", "cramming", "out_of_world", "generic", "fell_out_of_world",
+    "chemical.infection"
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "damage_hp_per_second": 0.5,
+      "effects": [
+        {"effect": "minecraft:weakness", "amplifier": 0}
+      ]
+    },
+    {
+      "level": 2,
+      "damage_hp_per_second": 0.5,
+      "effects": [
+        {"effect": "minecraft:weakness", "amplifier": 0},
+        {"effect": "minecraft:mining_fatigue", "amplifier": 0},
+        {"effect": "minecraft:slowness", "amplifier": 0}
+      ]
+    },
+    {
+      "level": 3,
+      "damage_hp_per_second": 1.5,
+      "effects": [
+        {"effect": "minecraft:weakness", "amplifier": 1},
+        {"effect": "minecraft:mining_fatigue", "amplifier": 1},
+        {"effect": "minecraft:slowness", "amplifier": 1}
+      ],
+      "blindness_chance_per_symptom": 0.05,
+      "blindness_duration_s": 10
+    }
+  ]
+}

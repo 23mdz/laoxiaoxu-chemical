@@ -21,5 +21,10 @@
     "pulmonary_irritant": {"enabled": true, "max_level": 5},
     "systemic_poison": {"enabled": true, "max_level": 5},
     "unknown": {"enabled": true, "max_level": 5}
+  },
+  "infection": {
+    "enabled": true,
+    "max_level": 3,
+    "pvp": true
   }
 }

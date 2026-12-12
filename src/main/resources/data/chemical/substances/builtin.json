@@ -470,7 +470,8 @@
     "boiling_c": 184,
     "flags": [
       "sublimes",
-      "toxic"
+      "toxic",
+      "disinfectant"
     ]
   },
   {
@@ -1289,7 +1290,8 @@
     "melting_c": -0.4,
     "boiling_c": 150,
     "flags": [
-      "oxidizer"
+      "oxidizer",
+      "disinfectant"
     ]
   },
   {
@@ -3580,7 +3582,8 @@
     "melting_c": -6,
     "boiling_c": 111,
     "flags": [
-      "corrosive"
+      "corrosive",
+      "disinfectant"
     ]
   },
   {

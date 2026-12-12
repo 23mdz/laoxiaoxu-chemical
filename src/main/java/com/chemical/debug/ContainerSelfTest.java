@@ -152,6 +152,7 @@ public final class ContainerSelfTest
             ChemistrySelfTest.run(server.overworld());
             BleachDataSelfTest.run();
             ToxicityClassSelfTest.run();
+            InfectionSelfTest.run(server.overworld());
             WorkflowSelfTest.run();
             WorldIntegrationSelfTest.run(server.overworld());
             ThermalScenarioSelfTest.run();

@@ -1301,5 +1301,10 @@
   "chemical.drug.lidocaine": "Lidocaine",
   "chemical.drug.caffeine": "Caffeine",
   "chemical.drug.sedative_tablet": "Sedative tablet",
-  "chemical.drug.hallucinogen_tablet": "Hallucinogen tablet"
+  "chemical.drug.hallucinogen_tablet": "Hallucinogen tablet",
+  "chemical.infection.triggered": "Wound infected: %s / 100, level %s",
+  "chemical.infection.treated": "Antibiotic course: infection level %s -> %s",
+  "chemical.infection.disinfected": "Disinfected: no infection for %s s",
+  "death.attack.chemical.infection": "%1$s died of an infection",
+  "death.attack.chemical.chemical_burn": "%1$s was burned by chemicals"
 }

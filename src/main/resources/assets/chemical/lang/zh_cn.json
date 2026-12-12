@@ -1301,5 +1301,10 @@
   "chemical.drug.lidocaine": "利多卡因",
   "chemical.drug.caffeine": "咖啡因",
   "chemical.drug.sedative_tablet": "镇静药片",
-  "chemical.drug.hallucinogen_tablet": "致幻药片"
+  "chemical.drug.hallucinogen_tablet": "致幻药片",
+  "chemical.infection.triggered": "伤口感染：%s / 100，等级 %s",
+  "chemical.infection.treated": "抗生素疗程：感染等级 %s -> %s",
+  "chemical.infection.disinfected": "已消毒：%s 秒内不会感染",
+  "death.attack.chemical.infection": "%1$s 死于感染",
+  "death.attack.chemical.chemical_burn": "%1$s 被化学品灼伤致死"
 }

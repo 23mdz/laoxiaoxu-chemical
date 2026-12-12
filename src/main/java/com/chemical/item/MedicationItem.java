@@ -55,13 +55,17 @@ public class MedicationItem extends Item
 
         String drugId = drugId(stack);
         double dose = doseGrams(stack);
-        if (DrugState.dose(serverPlayer, drugId, dose).isEmpty())
+        Optional<DrugState.DoseReport> report = DrugState.dose(serverPlayer, drugId, dose);
+        if (report.isEmpty())
         {
             player.displayClientMessage(Component.translatable("chemical.medication.invalid",
                     Component.translatable("chemical.drug." + drugId)), true);
             return InteractionResultHolder.fail(stack);
         }
         stack.shrink(1);
+        // V1.3b: an effective antibiotic dose is also one infection course.
+        if (report.get().levels().containsKey("antibiotic"))
+            InfectionState.treatWithAntibiotic(serverPlayer);
         return InteractionResultHolder.consume(stack);
     }
 
