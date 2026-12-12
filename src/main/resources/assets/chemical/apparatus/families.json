@@ -27,12 +27,17 @@
         "erlenmeyer",
         "iodine_flask",
         "kjeldahl_flask",
-        "distillation_flask",
         "pear_flask",
         "volumetric_flask",
         "filter_flask",
         "suction_flask",
         "retort"
+      ]
+    },
+    {
+      "id": "distillation_flask",
+      "variants": [
+        "distillation_flask"
       ]
     },
     {
@@ -121,10 +126,20 @@
       ]
     },
     {
-      "id": "indicator",
+      "id": "litmus_paper",
       "variants": [
-        "litmus_paper",
-        "phenolphthalein",
+        "litmus_paper"
+      ]
+    },
+    {
+      "id": "phenolphthalein",
+      "variants": [
+        "phenolphthalein"
+      ]
+    },
+    {
+      "id": "methyl_orange",
+      "variants": [
         "methyl_orange"
       ]
     },
@@ -143,7 +158,12 @@
       "variants": [
         "fractionating_tube",
         "fractionating_column",
-        "rectifying_column",
+        "rectifying_column"
+      ]
+    },
+    {
+      "id": "drying_tube",
+      "variants": [
         "drying_tube",
         "drying_tower"
       ]
@@ -186,7 +206,12 @@
         "funnel",
         "glass_funnel",
         "fritted_funnel",
-        "buchner_funnel",
+        "buchner_funnel"
+      ]
+    },
+    {
+      "id": "filter",
+      "variants": [
         "fritted_filter_ball",
         "fritted_filter"
       ]
