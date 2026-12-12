@@ -82,7 +82,7 @@ class DrugEffectRegistryTest
         assertEquals("minecraft:weakness", dimension.withdrawalEffect());
 
         for (int level = 1; level <= EffectRegistry.MAX_LEVEL; level++)
-            assertEquals("minecraft:damage_resistance", level("analgesic", level).effect());
+            assertEquals("minecraft:resistance", level("analgesic", level).effect());
         List<Integer> amps = amplifiers("analgesic");
         assertNonDecreasing(amps);
         assertEquals(0, amps.get(0));
@@ -127,8 +127,8 @@ class DrugEffectRegistryTest
         List<String> last = level("antibiotic", 5).cures();
         assertTrue(last.size() >= 8, "level 5 antibiotic clears every listed negative effect: " + last);
         for (String cure : List.of("minecraft:poison", "minecraft:hunger", "minecraft:wither",
-                "minecraft:dig_slowdown", "minecraft:movement_slowdown", "minecraft:weakness",
-                "minecraft:blindness", "minecraft:confusion"))
+                "minecraft:mining_fatigue", "minecraft:slowness", "minecraft:weakness",
+                "minecraft:blindness", "minecraft:nausea"))
             assertTrue(last.contains(cure), "level 5 antibiotic must clear " + cure);
         assertTrue(last.size() > level("antibiotic", 1).cures().size());
         assertStrictlyIncreasing(durations("antibiotic"));
@@ -145,9 +145,9 @@ class DrugEffectRegistryTest
         {
             EffectRegistry.Level row = level("antihistamine", level);
             assertEquals("minecraft:regeneration", row.effect());
-            assertTrue(row.cures().contains("minecraft:confusion"), "antihistamine cures the irritant nausea");
+            assertTrue(row.cures().contains("minecraft:nausea"), "antihistamine cures the irritant nausea");
             assertTrue(row.hasSideEffect());
-            assertEquals("minecraft:movement_slowdown", row.sideEffect());
+            assertEquals("minecraft:slowness", row.sideEffect());
         }
         assertTrue(level("antihistamine", 5).cures().size() > level("antihistamine", 1).cures().size());
         assertTrue(level("antihistamine", 5).sideDurationS() > level("antihistamine", 1).sideDurationS());
@@ -158,7 +158,7 @@ class DrugEffectRegistryTest
     {
         EffectRegistry.Dimension dimension = dimension("anesthetic");
         assertTrue(dimension.isComplete());
-        assertEquals("minecraft:damage_resistance", level("anesthetic", 1).effect());
+        assertEquals("minecraft:resistance", level("anesthetic", 1).effect());
         assertEquals(5.0, durations("anesthetic").get(0), 1.0E-9);
         assertEquals(30.0, durations("anesthetic").get(4), 1.0E-9,
                 "design-drug-effects §3: level 5 anesthesia lasts 30 s");
@@ -167,7 +167,7 @@ class DrugEffectRegistryTest
         assertNonDecreasing(amps);
         assertEquals(4, amps.get(4));
         for (int level = 1; level <= EffectRegistry.MAX_LEVEL; level++)
-            assertTrue(hasExtra(level("anesthetic", level), "minecraft:dig_slowdown"),
+            assertTrue(hasExtra(level("anesthetic", level), "minecraft:mining_fatigue"),
                     "anesthetised players cannot operate precision equipment");
         assertEquals("minecraft:weakness", dimension.withdrawalEffect());
     }
@@ -177,20 +177,20 @@ class DrugEffectRegistryTest
     {
         EffectRegistry.Dimension dimension = dimension("stimulant");
         assertTrue(dimension.isComplete());
-        assertEquals("minecraft:movement_speed", level("stimulant", 1).effect());
+        assertEquals("minecraft:speed", level("stimulant", 1).effect());
         for (int level = 1; level <= EffectRegistry.MAX_LEVEL; level++)
         {
             EffectRegistry.Level row = level("stimulant", level);
-            assertTrue(hasExtra(row, "minecraft:dig_speed"), "stimulant boosts mining");
-            assertTrue(hasExtra(row, "minecraft:damage_boost"), "stimulant boosts attack");
-            assertEquals("minecraft:movement_slowdown", row.sideEffect(), "post-effect fatigue");
+            assertTrue(hasExtra(row, "minecraft:haste"), "stimulant boosts mining");
+            assertTrue(hasExtra(row, "minecraft:strength"), "stimulant boosts attack");
+            assertEquals("minecraft:slowness", row.sideEffect(), "post-effect fatigue");
         }
         assertTrue(hasExtra(level("stimulant", 5), "minecraft:night_vision"),
                 "level 5 stimulant also grants night vision");
         List<Integer> amps = amplifiers("stimulant");
         assertNonDecreasing(amps);
         assertTrue(amps.get(4) > amps.get(0));
-        assertEquals("minecraft:movement_slowdown", dimension.withdrawalEffect());
+        assertEquals("minecraft:slowness", dimension.withdrawalEffect());
     }
 
     @Test
@@ -201,16 +201,16 @@ class DrugEffectRegistryTest
         for (int level = 1; level <= EffectRegistry.MAX_LEVEL; level++)
         {
             EffectRegistry.Level row = level("sedative", level);
-            assertEquals("minecraft:movement_slowdown", row.effect());
-            assertTrue(hasExtra(row, "minecraft:damage_resistance"), "sedation raises damage resistance");
-            assertEquals("minecraft:confusion", row.sideEffect(), "waking dizziness");
+            assertEquals("minecraft:slowness", row.effect());
+            assertTrue(hasExtra(row, "minecraft:resistance"), "sedation raises damage resistance");
+            assertEquals("minecraft:nausea", row.sideEffect(), "waking dizziness");
         }
         assertTrue(hasExtra(level("sedative", 5), "minecraft:blindness"),
                 "level 5 sedative approximates passing out");
         List<Integer> amps = amplifiers("sedative");
         assertNonDecreasing(amps);
         assertEquals(3, amps.get(4));
-        assertEquals("minecraft:confusion", dimension.withdrawalEffect());
+        assertEquals("minecraft:nausea", dimension.withdrawalEffect());
     }
 
     @Test
@@ -221,7 +221,7 @@ class DrugEffectRegistryTest
         for (int level = 1; level <= EffectRegistry.MAX_LEVEL; level++)
         {
             EffectRegistry.Level row = level("hallucinogen", level);
-            assertEquals("minecraft:confusion", row.effect(), "vanilla nausea is the screen distortion");
+            assertEquals("minecraft:nausea", row.effect(), "vanilla nausea is the screen distortion");
             assertTrue(hasExtra(row, "minecraft:weakness"), "aim deviation while hallucinating");
         }
         assertFalse(hasExtra(level("hallucinogen", 3), "minecraft:blindness"));
@@ -230,7 +230,7 @@ class DrugEffectRegistryTest
         List<Integer> amps = amplifiers("hallucinogen");
         assertNonDecreasing(amps);
         assertTrue(amps.get(4) > amps.get(0));
-        assertEquals("minecraft:confusion", dimension.withdrawalEffect());
+        assertEquals("minecraft:nausea", dimension.withdrawalEffect());
     }
 
     // ---------------------------------------------------- registry / dose data

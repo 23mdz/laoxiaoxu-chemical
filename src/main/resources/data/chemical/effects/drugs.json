@@ -10,11 +10,11 @@
       "metabolism": 0.05,
       "withdrawal_effect": "minecraft:weakness",
       "levels": [
-        {"level": 1, "effect": "minecraft:damage_resistance", "duration_s": 45, "amplifier": 0, "extra_effects": [], "cures": [], "side_effect": null, "side_duration_s": 0, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.03},
-        {"level": 2, "effect": "minecraft:damage_resistance", "duration_s": 60, "amplifier": 0, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 6, "metabolism": 0.05, "addiction": 0.02, "tolerance": 0.05},
-        {"level": 3, "effect": "minecraft:damage_resistance", "duration_s": 75, "amplifier": 1, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.03, "tolerance": 0.07},
-        {"level": 4, "effect": "minecraft:damage_resistance", "duration_s": 90, "amplifier": 2, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.06, "tolerance": 0.1},
-        {"level": 5, "effect": "minecraft:damage_resistance", "duration_s": 120, "amplifier": 4, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 18, "metabolism": 0.05, "addiction": 0.12, "tolerance": 0.14}
+        {"level": 1, "effect": "minecraft:resistance", "duration_s": 45, "amplifier": 0, "extra_effects": [], "cures": [], "side_effect": null, "side_duration_s": 0, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.03},
+        {"level": 2, "effect": "minecraft:resistance", "duration_s": 60, "amplifier": 0, "extra_effects": [], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 6, "metabolism": 0.05, "addiction": 0.02, "tolerance": 0.05},
+        {"level": 3, "effect": "minecraft:resistance", "duration_s": 75, "amplifier": 1, "extra_effects": [], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.03, "tolerance": 0.07},
+        {"level": 4, "effect": "minecraft:resistance", "duration_s": 90, "amplifier": 2, "extra_effects": [], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.06, "tolerance": 0.1},
+        {"level": 5, "effect": "minecraft:resistance", "duration_s": 120, "amplifier": 4, "extra_effects": [], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 18, "metabolism": 0.05, "addiction": 0.12, "tolerance": 0.14}
       ]
     },
     {
@@ -39,8 +39,8 @@
         {"level": 1, "effect": "minecraft:regeneration", "duration_s": 60, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.03},
         {"level": 2, "effect": "minecraft:regeneration", "duration_s": 70, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.04},
         {"level": 3, "effect": "minecraft:regeneration", "duration_s": 80, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.04},
-        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 90, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither", "minecraft:dig_slowdown"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.05},
-        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 120, "amplifier": 2, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither", "minecraft:dig_slowdown", "minecraft:movement_slowdown", "minecraft:weakness", "minecraft:blindness", "minecraft:confusion"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.06}
+        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 90, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither", "minecraft:mining_fatigue"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.05},
+        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 120, "amplifier": 2, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither", "minecraft:mining_fatigue", "minecraft:slowness", "minecraft:weakness", "minecraft:blindness", "minecraft:nausea"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.06}
       ]
     },
     {
@@ -49,11 +49,11 @@
       "metabolism": 0.05,
       "withdrawal_effect": null,
       "levels": [
-        {"level": 1, "effect": "minecraft:regeneration", "duration_s": 40, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:confusion"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 5, "metabolism": 0.05, "addiction": 0.005, "tolerance": 0.03},
-        {"level": 2, "effect": "minecraft:regeneration", "duration_s": 50, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.005, "tolerance": 0.04},
-        {"level": 3, "effect": "minecraft:regeneration", "duration_s": 60, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness", "minecraft:dig_slowdown"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 10, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.05},
-        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 80, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness", "minecraft:dig_slowdown", "minecraft:weakness"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.06},
-        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 100, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness", "minecraft:dig_slowdown", "minecraft:weakness", "minecraft:hunger"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 15, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.07}
+        {"level": 1, "effect": "minecraft:regeneration", "duration_s": 40, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:nausea"], "side_effect": "minecraft:slowness", "side_duration_s": 5, "metabolism": 0.05, "addiction": 0.005, "tolerance": 0.03},
+        {"level": 2, "effect": "minecraft:regeneration", "duration_s": 50, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:nausea", "minecraft:blindness"], "side_effect": "minecraft:slowness", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.005, "tolerance": 0.04},
+        {"level": 3, "effect": "minecraft:regeneration", "duration_s": 60, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:nausea", "minecraft:blindness", "minecraft:mining_fatigue"], "side_effect": "minecraft:slowness", "side_duration_s": 10, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.05},
+        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 80, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:nausea", "minecraft:blindness", "minecraft:mining_fatigue", "minecraft:weakness"], "side_effect": "minecraft:slowness", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.06},
+        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 100, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:nausea", "minecraft:blindness", "minecraft:mining_fatigue", "minecraft:weakness", "minecraft:hunger"], "side_effect": "minecraft:slowness", "side_duration_s": 15, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.07}
       ]
     },
     {
@@ -62,50 +62,50 @@
       "metabolism": 0.1,
       "withdrawal_effect": "minecraft:weakness",
       "levels": [
-        {"level": 1, "effect": "minecraft:damage_resistance", "duration_s": 5, "amplifier": 0, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 10, "metabolism": 0.1, "addiction": 0.02, "tolerance": 0.04},
-        {"level": 2, "effect": "minecraft:damage_resistance", "duration_s": 10, "amplifier": 1, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 12, "metabolism": 0.1, "addiction": 0.02, "tolerance": 0.06},
-        {"level": 3, "effect": "minecraft:damage_resistance", "duration_s": 15, "amplifier": 2, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 1}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 14, "metabolism": 0.1, "addiction": 0.03, "tolerance": 0.08},
-        {"level": 4, "effect": "minecraft:damage_resistance", "duration_s": 20, "amplifier": 3, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 1}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 16, "metabolism": 0.1, "addiction": 0.05, "tolerance": 0.1},
-        {"level": 5, "effect": "minecraft:damage_resistance", "duration_s": 30, "amplifier": 4, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 2}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 20, "metabolism": 0.1, "addiction": 0.08, "tolerance": 0.12}
+        {"level": 1, "effect": "minecraft:resistance", "duration_s": 5, "amplifier": 0, "extra_effects": [{"effect": "minecraft:mining_fatigue", "amplifier": 0}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 10, "metabolism": 0.1, "addiction": 0.02, "tolerance": 0.04},
+        {"level": 2, "effect": "minecraft:resistance", "duration_s": 10, "amplifier": 1, "extra_effects": [{"effect": "minecraft:mining_fatigue", "amplifier": 0}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 12, "metabolism": 0.1, "addiction": 0.02, "tolerance": 0.06},
+        {"level": 3, "effect": "minecraft:resistance", "duration_s": 15, "amplifier": 2, "extra_effects": [{"effect": "minecraft:mining_fatigue", "amplifier": 1}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 14, "metabolism": 0.1, "addiction": 0.03, "tolerance": 0.08},
+        {"level": 4, "effect": "minecraft:resistance", "duration_s": 20, "amplifier": 3, "extra_effects": [{"effect": "minecraft:mining_fatigue", "amplifier": 1}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 16, "metabolism": 0.1, "addiction": 0.05, "tolerance": 0.1},
+        {"level": 5, "effect": "minecraft:resistance", "duration_s": 30, "amplifier": 4, "extra_effects": [{"effect": "minecraft:mining_fatigue", "amplifier": 2}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 20, "metabolism": 0.1, "addiction": 0.08, "tolerance": 0.12}
       ]
     },
     {
       "id": "stimulant",
       "label": "Stimulant",
       "metabolism": 0.06,
-      "withdrawal_effect": "minecraft:movement_slowdown",
+      "withdrawal_effect": "minecraft:slowness",
       "levels": [
-        {"level": 1, "effect": "minecraft:movement_speed", "duration_s": 60, "amplifier": 0, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 0}, {"effect": "minecraft:damage_boost", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 15, "metabolism": 0.06, "addiction": 0.01, "tolerance": 0.04},
-        {"level": 2, "effect": "minecraft:movement_speed", "duration_s": 75, "amplifier": 0, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 0}, {"effect": "minecraft:damage_boost", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 20, "metabolism": 0.06, "addiction": 0.02, "tolerance": 0.06},
-        {"level": 3, "effect": "minecraft:movement_speed", "duration_s": 90, "amplifier": 1, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 1}, {"effect": "minecraft:damage_boost", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 25, "metabolism": 0.06, "addiction": 0.03, "tolerance": 0.08},
-        {"level": 4, "effect": "minecraft:movement_speed", "duration_s": 120, "amplifier": 1, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 1}, {"effect": "minecraft:damage_boost", "amplifier": 1}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 30, "metabolism": 0.06, "addiction": 0.05, "tolerance": 0.11},
-        {"level": 5, "effect": "minecraft:movement_speed", "duration_s": 150, "amplifier": 2, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 2}, {"effect": "minecraft:damage_boost", "amplifier": 1}, {"effect": "minecraft:night_vision", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 40, "metabolism": 0.06, "addiction": 0.1, "tolerance": 0.15}
+        {"level": 1, "effect": "minecraft:speed", "duration_s": 60, "amplifier": 0, "extra_effects": [{"effect": "minecraft:haste", "amplifier": 0}, {"effect": "minecraft:strength", "amplifier": 0}], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 15, "metabolism": 0.06, "addiction": 0.01, "tolerance": 0.04},
+        {"level": 2, "effect": "minecraft:speed", "duration_s": 75, "amplifier": 0, "extra_effects": [{"effect": "minecraft:haste", "amplifier": 0}, {"effect": "minecraft:strength", "amplifier": 0}], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 20, "metabolism": 0.06, "addiction": 0.02, "tolerance": 0.06},
+        {"level": 3, "effect": "minecraft:speed", "duration_s": 90, "amplifier": 1, "extra_effects": [{"effect": "minecraft:haste", "amplifier": 1}, {"effect": "minecraft:strength", "amplifier": 0}], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 25, "metabolism": 0.06, "addiction": 0.03, "tolerance": 0.08},
+        {"level": 4, "effect": "minecraft:speed", "duration_s": 120, "amplifier": 1, "extra_effects": [{"effect": "minecraft:haste", "amplifier": 1}, {"effect": "minecraft:strength", "amplifier": 1}], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 30, "metabolism": 0.06, "addiction": 0.05, "tolerance": 0.11},
+        {"level": 5, "effect": "minecraft:speed", "duration_s": 150, "amplifier": 2, "extra_effects": [{"effect": "minecraft:haste", "amplifier": 2}, {"effect": "minecraft:strength", "amplifier": 1}, {"effect": "minecraft:night_vision", "amplifier": 0}], "cures": [], "side_effect": "minecraft:slowness", "side_duration_s": 40, "metabolism": 0.06, "addiction": 0.1, "tolerance": 0.15}
       ]
     },
     {
       "id": "sedative",
       "label": "Sedative / hypnotic",
       "metabolism": 0.05,
-      "withdrawal_effect": "minecraft:confusion",
+      "withdrawal_effect": "minecraft:nausea",
       "levels": [
-        {"level": 1, "effect": "minecraft:movement_slowdown", "duration_s": 45, "amplifier": 0, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 5, "metabolism": 0.05, "addiction": 0.02, "tolerance": 0.05},
-        {"level": 2, "effect": "minecraft:movement_slowdown", "duration_s": 60, "amplifier": 0, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 0}, {"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.03, "tolerance": 0.07},
-        {"level": 3, "effect": "minecraft:movement_slowdown", "duration_s": 75, "amplifier": 1, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 1}, {"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 10, "metabolism": 0.05, "addiction": 0.04, "tolerance": 0.09},
-        {"level": 4, "effect": "minecraft:movement_slowdown", "duration_s": 90, "amplifier": 2, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 1}, {"effect": "minecraft:dig_slowdown", "amplifier": 1}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.06, "tolerance": 0.12},
-        {"level": 5, "effect": "minecraft:movement_slowdown", "duration_s": 120, "amplifier": 3, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 2}, {"effect": "minecraft:dig_slowdown", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 15, "metabolism": 0.05, "addiction": 0.1, "tolerance": 0.15}
+        {"level": 1, "effect": "minecraft:slowness", "duration_s": 45, "amplifier": 0, "extra_effects": [{"effect": "minecraft:resistance", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 5, "metabolism": 0.05, "addiction": 0.02, "tolerance": 0.05},
+        {"level": 2, "effect": "minecraft:slowness", "duration_s": 60, "amplifier": 0, "extra_effects": [{"effect": "minecraft:resistance", "amplifier": 0}, {"effect": "minecraft:mining_fatigue", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.03, "tolerance": 0.07},
+        {"level": 3, "effect": "minecraft:slowness", "duration_s": 75, "amplifier": 1, "extra_effects": [{"effect": "minecraft:resistance", "amplifier": 1}, {"effect": "minecraft:mining_fatigue", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 10, "metabolism": 0.05, "addiction": 0.04, "tolerance": 0.09},
+        {"level": 4, "effect": "minecraft:slowness", "duration_s": 90, "amplifier": 2, "extra_effects": [{"effect": "minecraft:resistance", "amplifier": 1}, {"effect": "minecraft:mining_fatigue", "amplifier": 1}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.06, "tolerance": 0.12},
+        {"level": 5, "effect": "minecraft:slowness", "duration_s": 120, "amplifier": 3, "extra_effects": [{"effect": "minecraft:resistance", "amplifier": 2}, {"effect": "minecraft:mining_fatigue", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 15, "metabolism": 0.05, "addiction": 0.1, "tolerance": 0.15}
       ]
     },
     {
       "id": "hallucinogen",
       "label": "Hallucinogen",
       "metabolism": 0.08,
-      "withdrawal_effect": "minecraft:confusion",
+      "withdrawal_effect": "minecraft:nausea",
       "levels": [
-        {"level": 1, "effect": "minecraft:confusion", "duration_s": 30, "amplifier": 0, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 10, "metabolism": 0.08, "addiction": 0.02, "tolerance": 0.05},
-        {"level": 2, "effect": "minecraft:confusion", "duration_s": 45, "amplifier": 0, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 15, "metabolism": 0.08, "addiction": 0.03, "tolerance": 0.07},
-        {"level": 3, "effect": "minecraft:confusion", "duration_s": 60, "amplifier": 1, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 20, "metabolism": 0.08, "addiction": 0.05, "tolerance": 0.09},
-        {"level": 4, "effect": "minecraft:confusion", "duration_s": 75, "amplifier": 1, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 25, "metabolism": 0.08, "addiction": 0.08, "tolerance": 0.12},
-        {"level": 5, "effect": "minecraft:confusion", "duration_s": 90, "amplifier": 2, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 30, "metabolism": 0.08, "addiction": 0.12, "tolerance": 0.15}
+        {"level": 1, "effect": "minecraft:nausea", "duration_s": 30, "amplifier": 0, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 10, "metabolism": 0.08, "addiction": 0.02, "tolerance": 0.05},
+        {"level": 2, "effect": "minecraft:nausea", "duration_s": 45, "amplifier": 0, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 15, "metabolism": 0.08, "addiction": 0.03, "tolerance": 0.07},
+        {"level": 3, "effect": "minecraft:nausea", "duration_s": 60, "amplifier": 1, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 20, "metabolism": 0.08, "addiction": 0.05, "tolerance": 0.09},
+        {"level": 4, "effect": "minecraft:nausea", "duration_s": 75, "amplifier": 1, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 25, "metabolism": 0.08, "addiction": 0.08, "tolerance": 0.12},
+        {"level": 5, "effect": "minecraft:nausea", "duration_s": 90, "amplifier": 2, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:nausea", "side_duration_s": 30, "metabolism": 0.08, "addiction": 0.12, "tolerance": 0.15}
       ]
     }
   ],
