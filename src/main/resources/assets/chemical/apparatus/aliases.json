@@ -53,10 +53,6 @@
       "family": "flask",
       "variant": "kjeldahl_flask"
     },
-    "distillation_flask": {
-      "family": "flask",
-      "variant": "distillation_flask"
-    },
     "pear_flask": {
       "family": "flask",
       "variant": "pear_flask"
@@ -76,6 +72,10 @@
     "retort": {
       "family": "flask",
       "variant": "retort"
+    },
+    "distillation_flask": {
+      "family": "distillation_flask",
+      "variant": "distillation_flask"
     },
     "evaporating_dish": {
       "family": "dish",
@@ -218,15 +218,15 @@
       "variant": "balance"
     },
     "litmus_paper": {
-      "family": "indicator",
+      "family": "litmus_paper",
       "variant": "litmus_paper"
     },
     "phenolphthalein": {
-      "family": "indicator",
+      "family": "phenolphthalein",
       "variant": "phenolphthalein"
     },
     "methyl_orange": {
-      "family": "indicator",
+      "family": "methyl_orange",
       "variant": "methyl_orange"
     },
     "condenser": {
@@ -262,11 +262,11 @@
       "variant": "rectifying_column"
     },
     "drying_tube": {
-      "family": "fractionating_column",
+      "family": "drying_tube",
       "variant": "drying_tube"
     },
     "drying_tower": {
-      "family": "fractionating_column",
+      "family": "drying_tube",
       "variant": "drying_tower"
     },
     "connecting_tube": {
@@ -334,11 +334,11 @@
       "variant": "buchner_funnel"
     },
     "fritted_filter_ball": {
-      "family": "funnel",
+      "family": "filter",
       "variant": "fritted_filter_ball"
     },
     "fritted_filter": {
-      "family": "funnel",
+      "family": "filter",
       "variant": "fritted_filter"
     },
     "separating_funnel": {
