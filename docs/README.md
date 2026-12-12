@@ -12,7 +12,7 @@
   压缩机/吸收塔/气体分离/焙烧炉/电解槽）、
   4 种资源方块 + 6 种原料物品（P3.7）、10 个聚合物产品 + 1 个建筑方块（P3.7）、1 个 PID 控制器方块（P3.8）
   与 25 种分子结构 / 28 种官能团标注（P3.6）**
-- 验证状态：**2091 项游戏内检查 + 29 条流程 + 895 项 JUnit（119 套件）** 全通过；P4.0 离子审计 24/24、
+- 验证状态：**2223 项游戏内检查 + 29 条流程 + 1145 项 JUnit（152 套件）** 全通过；P4.0 离子审计 24/24、
   P4.2 五设备真实 GUI、P4.3 专用服务器单步证据；P3.7 economy 303、P3.8 controller 61、
   P3.9 合成旧 tag+磁盘 round-trip 41、1.40.0 的 22 项渲染与双客户端真实截图 02–04、
   17 张 P3.9 GUI 截图；1.40.0 的 2 h soak（7326.7 s，6/6 每样本，催化剂 sink 口径）与 10 min heap/GC/NIC
@@ -29,6 +29,10 @@
   reactor 条件 `c25%` PASS（高级内容 2 行）；2 h clean soak 本身通过
   （6/6 CONVERGED 每样本；raw -239.685 g 是硫酸催化剂 sink，非催化 +0.165 g）；
   见 [p3.9-report](p3/p3.9-report.md)
+- **P6b.6–P7（2026-12-12）**：`/chemical propose` 只有 5 条 TEMPLATE 规则，输出 `verified=false / feasibility=UNKNOWN`，
+  不做可行性判定；`/chemical flowsheet plan` 只规划第一条路线、只给干跑设备清单，不校验已放置设备；
+  幽默命名层只冻结规则未批量改名；无背景 30 分钟真人验收、三人服务器 2 h session 未做；
+  本轮跳过 client/soak，双客户端三项未验证与 2 h soak ABORTED 的状态不变，见 [P7 教学与多人手册](p7-manual.md)。
 
 ## 阅读路线
 
@@ -43,6 +47,7 @@
 | 要做生存经济/聚合物/回收 | [13 P3.7 聚合物/产品/生存经济](13-p3.7-economy.md) → [资源 worldgen](p3/p3.7-worldgen.md) → [聚合物模型](p3/p3.7-polymer.md) → [三链验收](p3/p3.7-economy.md) |
 | 要做过程控制/流程可视化 | [14 P3.8 趋势/PID/可视化](14-p3.8-visualization.md) → [趋势与 PID](p3/p3.8-telemetry-pid.md) → [流股表/叠加/Ponder](p3/p3.8-streams-art.md) → [P3.9 GUI 验收](p3/p3.9-final.md) |
 | 要做存档/内容包/API | [P3.9 最终报告](p3/p3.9-report.md) → [P3.9-1 存档/内容包/API](p3/p3.9-save-api.md) → [05 §5.7/§5.13](05-content-schema.md) → [08 §8.13](08-extending.md) |
+| 要教人玩/搭服务器/看多人验收 | [P7 教学与多人手册](p7-manual.md) → [00 新手入门](00-新手入门.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
 | 要做无机离子/沙盒/ContentPack v3 | [1.46.0 发布候选](p4/release-1.46.0.md) → [ContentPack v3](p4/contentpack-v3.md) → [05 §5.7.3/§5.9](05-content-schema.md) |
 | 要写数据包/加反应 | [05 数据格式](05-content-schema.md) → [08 扩展指南](08-extending.md) → [P2 迁移报告](p2/migration-report.md) |
 | 要改内核/调性能 | [03 仿真内核](03-simulation-kernel.md) → [07 测试与性能](07-testing-and-performance.md) |
@@ -68,6 +73,7 @@
 | [12-p3.6-sandbox.md](12-p3.6-sandbox.md) | P3.6：结构沙盒（规范图/价态/守恒/官能团匹配/模板/变换/登记映射）、反应通道与 28 通道数据、路线发现/命令/JEI/RouteScreen/vessel channels、测试证据与限制 |
 | [13-p3.7-economy.md](13-p3.7-economy.md) | P3.7：资源 worldgen/预处理、聚合物描述符、10 产品 + 绝缘方块、三条回收闭环、生存三链读数、GUI 部分通过与限制 |
 | [14-p3.8-visualization.md](14-p3.8-visualization.md) | P3.8：TrendRecorder/TrendService、PID 控制器与 40.193 °C 闭环、StreamTable/Overlay/Balance 快照、Ponder 第 3 章、17 张 GUI 证据与限制 |
+| [p7-manual.md](p7-manual.md) | **P7 教学、文档与多人手册**：两条判断线（分离靠物性/转化靠条件）、事故报告与路线浏览器教材、三层文档索引（L1/L2/L3）、幽默命名层规则、`config/chemical/safety.json` 服务器条例示例、双客户端与 soak 验收状态、`/chemical propose` 与 `/chemical flowsheet plan` 速查 |
 | [p4/release-1.46.0.md](p4/release-1.46.0.md) | **1.46.0 发布候选说明（P4.0–P4.4）**：范围、已验证数字（208/137/895/2091）、验收状态（2 h soak/双客户端进行中）、限制与产物策略 |
 | [p4/contentpack-v3.md](p4/contentpack-v3.md) | P4.4 ContentPack schema v3：ionic_reactions/electrolytes/equilibria/sandbox_templates/chains、合并/校验规则、运行时 overlay 与测试 |
 | [p2/migration-report.md](p2/migration-report.md) | P2 数据迁移报告：123/116/7、类别参数表、逐条 duration→k0、催化剂显式参数、人工复核 |
