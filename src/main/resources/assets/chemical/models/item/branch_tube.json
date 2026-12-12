@@ -2,5 +2,9 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/y_tube"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/y_tube" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/t_tube" }
+  ]
 }

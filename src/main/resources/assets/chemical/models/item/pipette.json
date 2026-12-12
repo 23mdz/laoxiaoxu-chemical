@@ -1,3 +1,7 @@
 {
-  "parent": "chemical:block/pipette_s3"
+  "parent": "chemical:block/pipette_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/graduated_pipette" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/one_mark_pipette" }
+  ]
 }

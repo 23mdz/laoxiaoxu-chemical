@@ -2,5 +2,9 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/fractionating_column"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/fractionating_tube" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/rectifying_column" }
+  ]
 }

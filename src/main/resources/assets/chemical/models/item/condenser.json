@@ -2,5 +2,11 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/condenser"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/liebig_condenser" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/allihn_condenser" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/coil_condenser" },
+    { "predicate": { "chemical:variant": 4 }, "model": "chemical:item/air_condenser" }
+  ]
 }

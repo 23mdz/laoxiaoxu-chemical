@@ -1,3 +1,10 @@
 {
-  "parent": "chemical:block/separating_funnel_s3"
+  "parent": "chemical:block/separating_funnel_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/globe_sep_funnel" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/pear_sep_funnel" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/cylindrical_sep_funnel" },
+    { "predicate": { "chemical:variant": 4 }, "model": "chemical:item/drop_funnel" },
+    { "predicate": { "chemical:variant": 5 }, "model": "chemical:item/pressure_equalizing_funnel" }
+  ]
 }

@@ -1,3 +1,9 @@
 {
-  "parent": "chemical:block/burette_s3"
+  "parent": "chemical:block/burette_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/acid_burette" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/alkali_burette" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/micro_burette" },
+    { "predicate": { "chemical:variant": 4 }, "model": "chemical:item/semimicro_burette" }
+  ]
 }

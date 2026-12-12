@@ -113,6 +113,19 @@ public class GenericApparatusItem extends BlockItem
     }
 
     /**
+     * P1.4b: a stack carrying {@code apparatus_variant} shows that variant's
+     * name (e.g. "Graduated Test Tube"); the family name is kept when no variant
+     * applies, and an explicit custom name still wins in
+     * {@link ItemStack#getHoverName()}.
+     */
+    @Override
+    public Component getName(ItemStack stack)
+    {
+        Component variantName = ApparatusVariants.variantDisplayName(stack);
+        return variantName != null ? variantName : super.getName(stack);
+    }
+
+    /**
      * P1.5: sneak + right-click with a family stack in the main hand opens the
      * variant chooser; a plain right-click keeps placing the block.
      */

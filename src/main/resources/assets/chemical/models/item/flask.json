@@ -1,3 +1,16 @@
 {
-  "parent": "chemical:block/round_flask_s3"
+  "parent": "chemical:block/round_flask_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/round_flask" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/multi_neck_flask" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/flat_flask" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/erlenmeyer" },
+    { "predicate": { "chemical:variant": 4 }, "model": "chemical:item/iodine_flask" },
+    { "predicate": { "chemical:variant": 5 }, "model": "chemical:item/kjeldahl_flask" },
+    { "predicate": { "chemical:variant": 6 }, "model": "chemical:item/distillation_flask" },
+    { "predicate": { "chemical:variant": 7 }, "model": "chemical:item/pear_flask" },
+    { "predicate": { "chemical:variant": 8 }, "model": "chemical:item/volumetric_flask" },
+    { "predicate": { "chemical:variant": 9 }, "model": "chemical:item/filter_flask" },
+    { "predicate": { "chemical:variant": 10 }, "model": "chemical:item/suction_flask" }
+  ]
 }

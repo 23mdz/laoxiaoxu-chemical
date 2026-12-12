@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/desiccator_s3"
+  "parent": "chemical:block/desiccator_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/vacuum_desiccator" }
+  ]
 }

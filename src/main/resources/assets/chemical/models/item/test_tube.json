@@ -1,3 +1,9 @@
 {
-  "parent": "chemical:block/test_tube_s3"
+  "parent": "chemical:block/test_tube_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/graduated_tube" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/stoppered_tube" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/centrifuge_tube" },
+    { "predicate": { "chemical:variant": 4 }, "model": "chemical:item/colorimetric_tube" }
+  ]
 }

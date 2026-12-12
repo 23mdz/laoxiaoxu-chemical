@@ -1,3 +1,6 @@
 {
-  "parent": "chemical:block/gas_generator_s3"
+  "parent": "chemical:block/gas_generator_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/kipp_generator" }
+  ]
 }

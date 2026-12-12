@@ -1,3 +1,9 @@
 {
-  "parent": "chemical:block/evaporating_dish_s3"
+  "parent": "chemical:block/evaporating_dish_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/evaporating_dish" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/petri_dish" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/watch_glass" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/crystallizing_dish" }
+  ]
 }

@@ -2,5 +2,10 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/thermometer"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/thermometer" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/hydrometer" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/saccharimeter" }
+  ]
 }

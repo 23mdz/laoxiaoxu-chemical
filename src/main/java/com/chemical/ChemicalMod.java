@@ -242,6 +242,8 @@ public class ChemicalMod
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.PUMP_BLOCK_ENTITY.get(),
                     com.chemical.client.PumpBlockEntityRenderer::new);
+            // P1.4b: item-model predicate that swaps a family item to its variant model
+            com.chemical.client.ApparatusVariantModels.register();
             // transparent thin-glass silhouettes
             for (var block : ChemicalRegistries.VESSEL_BLOCKS.values())
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(

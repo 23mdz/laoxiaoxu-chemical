@@ -1,3 +1,8 @@
 {
-  "parent": "chemical:block/gas_bottle_s3"
+  "parent": "chemical:block/gas_bottle_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/gas_wash_bottle" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/gas_drying_bottle" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/dewar_flask" }
+  ]
 }

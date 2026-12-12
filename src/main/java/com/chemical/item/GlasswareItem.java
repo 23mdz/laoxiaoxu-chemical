@@ -49,6 +49,18 @@ public class GlasswareItem extends Item
         return ContainerItemBehavior.makeStack(apparatusId, capacity);
     }
 
+    /**
+     * P1.4b: a stack carrying {@code apparatus_variant} shows that variant's
+     * name; the family name is kept when no variant applies. Recipe results only
+     * carry the variant tag, so the family comes from this item's apparatus id.
+     */
+    @Override
+    public Component getName(ItemStack stack)
+    {
+        Component variantName = ApparatusVariants.variantDisplayName(stack);
+        return variantName != null ? variantName : super.getName(stack);
+    }
+
     @Override
     public ICapabilityProvider initCapabilities(ItemStack stack, @Nullable CompoundTag nbt)
     {

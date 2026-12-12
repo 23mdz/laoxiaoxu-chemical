@@ -2,5 +2,9 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/fritted_filter_ball"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/fritted_filter_ball" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/fritted_filter" }
+  ]
 }

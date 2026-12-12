@@ -4,6 +4,7 @@ import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.apparatus.ApparatusType;
 import com.chemical.menu.VariantMenu;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -56,6 +57,73 @@ public final class ApparatusVariants
     {
         Optional<String> family = familyOf(stack);
         return family.isEmpty() ? List.of() : ApparatusRegistry.variantsOf(family.get());
+    }
+
+    /**
+     * Family id owning the stack: the {@code apparatus} NBT tag of a runtime
+     * item first, then the built-in apparatus id of the per-id
+     * {@link VesselItem} / {@link GlasswareItem} (recipe results carry only the
+     * {@code apparatus_variant} tag, never {@code apparatus}).
+     */
+    public static Optional<String> familyIdOf(ItemStack stack)
+    {
+        if (stack == null || stack.isEmpty()) return Optional.empty();
+        Optional<String> fromTag = ApparatusRegistry.familyOf(GenericApparatusItem.idOf(stack));
+        if (fromTag.isPresent()) return fromTag;
+        if (stack.getItem() instanceof VesselItem vessel)
+            return ApparatusRegistry.familyOf(vessel.getApparatusId());
+        if (stack.getItem() instanceof GlasswareItem glassware)
+            return ApparatusRegistry.familyOf(glassware.getApparatusId());
+        return Optional.empty();
+    }
+
+    /**
+     * Variant named by the stack's {@code apparatus_variant} tag, but only when
+     * it really belongs to the stack's family. Empty means the stack shows the
+     * family as-is (no tag, unknown tag or a tag outside the family).
+     */
+    public static Optional<ApparatusType> selectedVariant(ItemStack stack)
+    {
+        if (stack == null || stack.isEmpty()) return Optional.empty();
+        String variant = currentVariant(stack);
+        if (variant.isEmpty()) return Optional.empty();
+        Optional<String> family = familyIdOf(stack);
+        if (family.isEmpty()) return Optional.empty();
+        for (ApparatusType candidate : ApparatusRegistry.variantsOf(family.get()))
+            if (candidate.id().equals(variant)) return Optional.of(candidate);
+        return Optional.empty();
+    }
+
+    /**
+     * Display name of the selected variant, or {@code null} when the stack has
+     * no applicable variant and must keep its item's own name. The bundled lang
+     * key {@code item.chemical.<variant>} is reused; a data-pack variant without
+     * a translation falls back to its English name.
+     */
+    @Nullable
+    public static Component variantDisplayName(ItemStack stack)
+    {
+        Optional<ApparatusType> variant = selectedVariant(stack);
+        return variant.map(type -> Component.translatableWithFallback(
+                "item.chemical." + type.id(), type.nameEn())).orElse(null);
+    }
+
+    /**
+     * Index of the selected variant inside the stack's family, used as the
+     * {@code chemical:variant} item-model predicate. 0 is the family base and
+     * also the value for a stack without an applicable variant.
+     */
+    public static int variantIndex(ItemStack stack)
+    {
+        if (stack == null || stack.isEmpty()) return 0;
+        Optional<ApparatusType> selected = selectedVariant(stack);
+        if (selected.isEmpty()) return 0;
+        Optional<String> family = familyIdOf(stack);
+        if (family.isEmpty()) return 0;
+        List<ApparatusType> variants = ApparatusRegistry.variantsOf(family.get());
+        for (int index = 0; index < variants.size(); index++)
+            if (variants.get(index).id().equals(selected.get().id())) return index;
+        return 0;
     }
 
     /** Variant id written on the stack; empty when the stack runs the family base. */

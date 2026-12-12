@@ -2,5 +2,10 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/distilling_head"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/fractionating_head" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/thermometer_adapter" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/receiver_adapter" }
+  ]
 }

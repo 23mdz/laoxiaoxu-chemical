@@ -2,5 +2,10 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "chemical:item/funnel"
-  }
+  },
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/glass_funnel" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/fritted_funnel" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/buchner_funnel" }
+  ]
 }

@@ -1,3 +1,7 @@
 {
-  "parent": "chemical:block/measuring_cylinder_s3"
+  "parent": "chemical:block/measuring_cylinder_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/measuring_cylinder" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/measuring_cup" }
+  ]
 }

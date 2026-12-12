@@ -890,5 +890,8 @@
         }
       }
     }
+  ],
+  "overrides": [
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/siphon" }
   ]
 }

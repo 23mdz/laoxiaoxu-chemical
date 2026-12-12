@@ -1,3 +1,13 @@
 {
-  "parent": "chemical:block/reagent_bottle_s3"
+  "parent": "chemical:block/reagent_bottle_s3",
+  "overrides": [
+    { "predicate": { "chemical:variant": 0 }, "model": "chemical:item/reagent_bottle" },
+    { "predicate": { "chemical:variant": 1 }, "model": "chemical:item/fine_mouth_bottle" },
+    { "predicate": { "chemical:variant": 2 }, "model": "chemical:item/wide_mouth_bottle" },
+    { "predicate": { "chemical:variant": 3 }, "model": "chemical:item/bottom_drain_bottle" },
+    { "predicate": { "chemical:variant": 4 }, "model": "chemical:item/brown_bottle" },
+    { "predicate": { "chemical:variant": 5 }, "model": "chemical:item/drop_bottle" },
+    { "predicate": { "chemical:variant": 6 }, "model": "chemical:item/wash_bottle" },
+    { "predicate": { "chemical:variant": 7 }, "model": "chemical:item/weighing_bottle" }
+  ]
 }
