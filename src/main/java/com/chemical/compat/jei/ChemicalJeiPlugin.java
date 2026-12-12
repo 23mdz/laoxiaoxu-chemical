@@ -21,10 +21,12 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
@@ -38,9 +40,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -301,10 +305,27 @@ public class ChemicalJeiPlugin implements IModPlugin
     /** Reaction information page. */
     public static class ReactionCategory implements IRecipeCategory<ReactionInfo>
     {
-        private static final int WIDTH = 220;
-        private static final int HEIGHT = 92;
+        /** Standard JEI page width; the slot grid stays inside this 176 px page. */
+        private static final int WIDTH = 176;
+        private static final int HEIGHT = 132;
+        private static final int LINE = 10;
+        /** One slot cell, in pixels. */
+        private static final int SLOT = 18;
+        private static final int SLOT_COLUMNS = 3;
+        private static final int LEFT = 4;
+        private static final int RIGHT = WIDTH - 4;
+        /** Top row of the input slots (and, right-aligned, the output slots). */
+        private static final int SLOT_TOP = 25;
+        /** Catalyst slots sit below the input/output row, under their own label. */
+        private static final int CATALYST_TOP = 56;
+        /** Right-aligned output columns inside the 176 px page. */
+        private static final int OUTPUT_X = RIGHT - SLOT_COLUMNS * SLOT;
         private final IDrawable background;
         private final IDrawable icon;
+        /** V5.2: pure slot lists, cached once per reaction id. */
+        private final Map<String, ReactionSlotPlan.Plan> plans = new HashMap<>();
+        /** V5.2: display stacks; {@link ItemStack#EMPTY} means "draw text instead". */
+        private final Map<String, ItemStack> displayStacks = new HashMap<>();
         /** P6b.5b: lazily loaded formation table; null until the first drawn page. */
         private GibbsFeasibility gibbsTable;
 
@@ -349,7 +370,26 @@ public class ChemicalJeiPlugin implements IModPlugin
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, ReactionInfo recipe, IFocusGroup focuses)
         {
-            // pure information page: no slots
+            ReactionSlotPlan.Plan plan = planOf(recipe);
+            addSlots(builder, plan.inputs(), RecipeIngredientRole.INPUT, LEFT, SLOT_TOP);
+            addSlots(builder, plan.outputs(), RecipeIngredientRole.OUTPUT, OUTPUT_X, SLOT_TOP);
+            addSlots(builder, plan.catalysts(), RecipeIngredientRole.CATALYST, LEFT, CATALYST_TOP);
+        }
+
+        /** V5.2: real input/catalyst/output slots; skipped amounts are drawn as text. */
+        private void addSlots(IRecipeLayoutBuilder builder, List<ReactionSlotPlan.Slot> slots,
+                              RecipeIngredientRole role, int x0, int y0)
+        {
+            int visible = Math.min(slots.size(), SLOT_COLUMNS);
+            for (int index = 0; index < visible; index++)
+            {
+                ItemStack stack = stackOf(slots.get(index));
+                if (stack.isEmpty()) continue;
+                IRecipeSlotBuilder slot = builder.addSlot(role,
+                        x0 + (index % SLOT_COLUMNS) * SLOT, y0 + (index / SLOT_COLUMNS) * SLOT);
+                if (role == RecipeIngredientRole.OUTPUT) slot.setOutputSlotBackground();
+                slot.addItemStack(stack);
+            }
         }
 
         @Override
@@ -358,21 +398,36 @@ public class ChemicalJeiPlugin implements IModPlugin
         {
             var font = Minecraft.getInstance().font;
             Reaction reaction = recipe.reaction();
-            graphics.drawString(font, recipe.title(), 4, 4, 0xFF202020, false);
-            String inputs = amounts(reaction.inputs());
-            String outputs = amounts(reaction.outputs());
-            graphics.drawString(font, "in:  " + inputs, 4, 18, 0xFF404040, false);
-            graphics.drawString(font, "out: " + outputs, 4, 30, 0xFF404040, false);
-            String range = String.format(Locale.ROOT, "temp %.0f..%.0f C  op %s",
-                    reaction.minTemperature(), reaction.maxTemperature(), reaction.op());
-            graphics.drawString(font, range, 4, 42, 0xFF606060, false);
-            if (!reaction.catalysts().isEmpty())
-                graphics.drawString(font, "catalyst: " + amounts(reaction.catalysts()), 4, 54, 0xFF606060, false);
+            ReactionSlotPlan.Plan plan = planOf(recipe);
+
+            graphics.drawString(font, clipped(font, recipe.title()), LEFT, 4, 0xFF202020, false);
+            if (!plan.inputs().isEmpty())
+                graphics.drawString(font, "in", LEFT, 15, 0xFF404040, false);
+            String outLabel = "out";
+            if (!plan.outputs().isEmpty())
+                graphics.drawString(font, outLabel, RIGHT - font.width(outLabel), 15,
+                        0xFF404040, false);
+            if (!plan.catalysts().isEmpty())
+                graphics.drawString(font, "catalyst", LEFT, 46, 0xFF404040, false);
+
+            graphics.drawString(font, clipped(font, String.format(Locale.ROOT,
+                            "temp %.0f..%.0f C  op %s", reaction.minTemperature(),
+                            reaction.maxTemperature(), reaction.op())),
+                    LEFT, 78, 0xFF606060, false);
             if (reaction.kinetics() != null)
-                graphics.drawString(font, String.format(Locale.ROOT,
+                graphics.drawString(font, clipped(font, String.format(Locale.ROOT,
                                 "ODE k0 %.3g 1/s  Ea %.0f kJ/mol%s", reaction.kinetics().k0(),
-                                reaction.kinetics().eaKj(), reaction.kinetics().reversible() ? "  reversible" : ""),
-                        4, 66, 0xFF606060, false);
+                                reaction.kinetics().eaKj(), reaction.kinetics().reversible()
+                                        ? "  reversible" : "")),
+                        LEFT, 88, 0xFF606060, false);
+
+            // V5.2: an amount whose display item is missing (or that does not
+            // fit the one visible row) is still information: draw it as text
+            // under the slot rows instead of leaving a silent hole or crashing.
+            List<String> textOnly = textOnlySlots(plan);
+            if (!textOnly.isEmpty())
+                drawWrapped(font, graphics, "text: " + String.join(", ", textOnly),
+                        LEFT, 98, 0xFF806000, WIDTH - 8, 2);
 
             // P6b.5b: three-state Gibbs badge, bottom-right. UNKNOWN renders as
             // "?" and is never drawn as INFEASIBLE; a broken/missing table falls
@@ -390,15 +445,60 @@ public class ChemicalJeiPlugin implements IModPlugin
                     HEIGHT - 11, badge.color(), false);
         }
 
-        private static String amounts(List<Reaction.Amount> amounts)
+        /** Cached pure slot plan of one reaction (JSON order preserved). */
+        private ReactionSlotPlan.Plan planOf(ReactionInfo recipe)
         {
-            StringBuilder sb = new StringBuilder();
-            for (Reaction.Amount amount : amounts)
+            Reaction reaction = recipe.reaction();
+            String key = reaction.id();
+            if (key == null) return ReactionSlotPlan.of(reaction);
+            return plans.computeIfAbsent(key, ignored -> ReactionSlotPlan.of(reaction));
+        }
+
+        /** Cached display stack; empty means "draw text instead". */
+        private ItemStack stackOf(ReactionSlotPlan.Slot slot)
+        {
+            String key = slot.role() + "|" + slot.id() + "|" + slot.grams() + "|" + slot.purity();
+            return displayStacks.computeIfAbsent(key, ignored -> ReactionSlotPlan.itemStack(slot));
+        }
+
+        /** Amounts that get no slot: no display item, or more than one visible row. */
+        private List<String> textOnlySlots(ReactionSlotPlan.Plan plan)
+        {
+            List<String> text = new ArrayList<>();
+            collectTextOnly(plan.inputs(), text);
+            collectTextOnly(plan.catalysts(), text);
+            collectTextOnly(plan.outputs(), text);
+            return text;
+        }
+
+        private void collectTextOnly(List<ReactionSlotPlan.Slot> slots, List<String> text)
+        {
+            for (int index = 0; index < slots.size(); index++)
             {
-                if (sb.length() > 0) sb.append(" + ");
-                sb.append(amount.id()).append(' ').append(String.format(Locale.ROOT, "%.1f g", amount.grams()));
+                ReactionSlotPlan.Slot slot = slots.get(index);
+                if (index >= SLOT_COLUMNS || stackOf(slot).isEmpty()) text.add(slot.label());
             }
-            return sb.toString();
+        }
+
+        /** Draws one page label, truncating it at the page width instead of overflowing. */
+        private static String clipped(net.minecraft.client.gui.Font font, String line)
+        {
+            return font.plainSubstrByWidth(line, WIDTH - 8);
+        }
+
+        /** Draws up to {@code maxLines} wrapped lines and returns the next free y. */
+        private static int drawWrapped(net.minecraft.client.gui.Font font, GuiGraphics graphics,
+                                       String text, int x, int y, int color, int width, int maxLines)
+        {
+            String rest = text;
+            for (int line = 0; line < maxLines && !rest.isEmpty(); line++)
+            {
+                String part = font.plainSubstrByWidth(rest, width);
+                graphics.drawString(font, part, x, y, color, false);
+                y += LINE;
+                rest = rest.substring(part.length()).stripLeading();
+            }
+            return y;
         }
     }
 
