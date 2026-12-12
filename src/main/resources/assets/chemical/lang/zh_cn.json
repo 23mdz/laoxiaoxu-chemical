@@ -1306,5 +1306,10 @@
   "chemical.infection.treated": "抗生素疗程：感染等级 %s -> %s",
   "chemical.infection.disinfected": "已消毒：%s 秒内不会感染",
   "death.attack.chemical.infection": "%1$s 死于感染",
-  "death.attack.chemical.chemical_burn": "%1$s 被化学品灼伤致死"
+  "death.attack.chemical.chemical_burn": "%1$s 被化学品灼伤致死",
+  "death.attack.chemical.chemical_poison": "%1$s 死于化学中毒",
+  "death.attack.chemical.explosion_pressure": "%1$s 死于压力爆炸",
+  "death.attack.chemical.fluoride": "%1$s 死于氟化物中毒",
+  "death.attack.chemical.irritant": "%1$s 被刺激性气体呛死",
+  "death.attack.chemical.nerve_agent": "%1$s 死于神经毒剂"
 }

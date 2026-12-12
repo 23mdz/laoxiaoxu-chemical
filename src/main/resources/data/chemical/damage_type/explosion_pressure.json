@@ -1,0 +1,7 @@
+{
+  "message_id": "chemical.explosion_pressure",
+  "exhaustion": 0.1,
+  "scaling": "always",
+  "death_message_type": "default",
+  "effects": "hurt"
+}

@@ -401,7 +401,7 @@ public final class VesselInteractions
                 {
                     player.displayClientMessage(Component.translatable("chemical.msg.dilution_danger"), false);
                     level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1f, 0.6f);
-                    player.hurt(player.damageSources().magic(), 1.0f);
+                    player.hurt(com.chemical.chemistry.ChemicalDamage.chemicalBurn(level), 1.0f);
                 }
                 else if (heat > 0)
                 {

@@ -1306,5 +1306,10 @@
   "chemical.infection.treated": "Antibiotic course: infection level %s -> %s",
   "chemical.infection.disinfected": "Disinfected: no infection for %s s",
   "death.attack.chemical.infection": "%1$s died of an infection",
-  "death.attack.chemical.chemical_burn": "%1$s was burned by chemicals"
+  "death.attack.chemical.chemical_burn": "%1$s was burned by chemicals",
+  "death.attack.chemical.chemical_poison": "%1$s succumbed to chemical poisoning",
+  "death.attack.chemical.explosion_pressure": "%1$s was killed by a pressure explosion",
+  "death.attack.chemical.fluoride": "%1$s died of fluoride poisoning",
+  "death.attack.chemical.irritant": "%1$s was choked by an irritant gas",
+  "death.attack.chemical.nerve_agent": "%1$s was killed by a nerve agent"
 }

@@ -230,7 +230,10 @@ public final class ExplosionSafety
         double z = pos.getZ() + 0.5;
         if (!preserveDrops)
         {
-            level.explode(null, x, y, z, (float) radius, Level.ExplosionInteraction.TNT);
+            // V2.3: the pressure blast carries its own damage type so the death
+            // message names the vessel accident instead of "blown up".
+            level.explode(null, ChemicalDamage.source(level, ChemicalDamage.EXPLOSION_PRESSURE, null),
+                    null, x, y, z, (float) radius, false, Level.ExplosionInteraction.TNT);
         }
         else
         {
@@ -238,7 +241,8 @@ public final class ExplosionSafety
             // The blast only *decides* what it destroys here: the calculator returns
             // false for every recorded block, so the game neither drops nor removes
             // it and the ray walk / entity damage stay identical to vanilla.
-            level.explode(null, null, calculator, x, y, z, (float) radius, false,
+            level.explode(null, ChemicalDamage.source(level, ChemicalDamage.EXPLOSION_PRESSURE, null),
+                    calculator, x, y, z, (float) radius, false,
                     Level.ExplosionInteraction.TNT);
             calculator.release();
         }

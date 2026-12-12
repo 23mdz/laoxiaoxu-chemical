@@ -3,6 +3,7 @@ package com.chemical.reaction;
 import com.chemical.api.Substance;
 import com.chemical.api.SubstanceState;
 import com.chemical.container.IChemicalContainer;
+import com.chemical.chemistry.ChemicalDamage;
 import com.chemical.chemistry.GasHazards;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.hazard.ToxicClass;
@@ -1646,7 +1647,15 @@ public class ReactionEngine
                             : ToxicityEffects.none(toxicClass);
                     double damage = Math.max(plan.damageHp(), corrosiveDamage);
                     if (damage > 0)
-                        player.hurt(level.damageSources().magic(), (float) damage);
+                    {
+                        // V2.3: name the accident by its dominant hazard: a
+                        // corrosive cloud is a chemical burn, the toxic classes
+                        // use their own death message.
+                        String damageId = corrosiveDamage > plan.damageHp()
+                                ? ChemicalDamage.CHEMICAL_BURN
+                                : ChemicalDamage.idFor(plan.toxicClass());
+                        player.hurt(ChemicalDamage.source(level, damageId, null), (float) damage);
+                    }
                     applyPotions(player, plan.immediate());
                     int armor = Math.max(plan.armorDamage(), corrosiveArmor);
                     if (armor > 0) damageArmor(player, armor);
@@ -1691,7 +1700,8 @@ public class ReactionEngine
             if (player == null || !player.isAlive() || player.level() != level) return;
             ToxicityEffects.Plan plan = delayed.plan();
             if (plan.delayedDamageHp() > 0)
-                player.hurt(level.damageSources().magic(), (float) plan.delayedDamageHp());
+                player.hurt(ChemicalDamage.source(level, plan.toxicClass()),
+                        (float) plan.delayedDamageHp());
             applyPotions(player, plan.delayed());
         }
 
@@ -1811,7 +1821,8 @@ public class ReactionEngine
                         ToxicityEffects.Plan plan = ToxicityEffects.plan(
                                 toxicClass, accident.level(), carbon);
                         if (plan.damageHp() > 0)
-                            player.hurt(level.damageSources().magic(), (float) plan.damageHp());
+                            player.hurt(ChemicalDamage.source(level, plan.toxicClass()),
+                                    (float) plan.damageHp());
                         applyPotions(player, plan.immediate());
                         String hint = ToxicityEffects.exposureHint(plan.toxicClass(), accident.substanceId());
                         if (!hint.isEmpty())
@@ -1824,7 +1835,8 @@ public class ReactionEngine
                     case CORROSIVE ->
                     {
                         if (accident.damageHp() > 0)
-                            player.hurt(level.damageSources().magic(), (float) accident.damageHp());
+                            player.hurt(ChemicalDamage.chemicalBurn(level),
+                                    (float) accident.damageHp());
                         int armor = (int) Math.round(com.chemical.chemistry.HazardRegistry.effect(
                                 com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE,
                                 accident.level()).armorDamage());
@@ -1833,7 +1845,8 @@ public class ReactionEngine
                     case FLAMMABLE ->
                     {
                         if (accident.damageHp() > 0)
-                            player.hurt(level.damageSources().magic(), (float) accident.damageHp());
+                            player.hurt(ChemicalDamage.chemicalBurn(level),
+                                    (float) accident.damageHp());
                         if (accident.level() >= 4)
                             player.setSecondsOnFire(
                                     Math.min(8, Math.max(1, accident.durationTicks() / 20)));

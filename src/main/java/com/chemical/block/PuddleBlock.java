@@ -131,7 +131,7 @@ public class PuddleBlock extends Block
         int armorDamage = HazardPuddleRules.armorDamagePerHit(puddleLevel);
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, area))
         {
-            entity.hurt(level.damageSources().magic(), (float) damage);
+            entity.hurt(com.chemical.chemistry.ChemicalDamage.chemicalBurn(level), (float) damage);
             damageArmour(entity, armorDamage);
             if (entity instanceof Player player) damageShield(player, puddleLevel);
         }
@@ -280,7 +280,7 @@ public class PuddleBlock extends Block
 
     private static void burnPlayer(ServerLevel level, Player player, int puddleLevel)
     {
-        player.hurt(level.damageSources().magic(),
+        player.hurt(com.chemical.chemistry.ChemicalDamage.chemicalBurn(level),
                 (float) HazardPuddleRules.acidContactDamage(puddleLevel));
         damageArmour(player, HazardPuddleRules.armorDamagePerHit(puddleLevel));
         damageShield(player, puddleLevel);
