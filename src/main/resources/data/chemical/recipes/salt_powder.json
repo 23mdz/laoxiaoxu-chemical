@@ -12,8 +12,8 @@
     }
   ],
   "result": {
-    "item": "chemical:reagent_bottle",
+    "item": "chemical:bottle",
     "count": 1,
-    "nbt": "{container:{contents:[{id:\"sodium_chloride\",mass:20.0,purity:1.0,dissolved:false,ground:true}]}}"
+    "nbt": "{apparatus_variant:\"reagent_bottle\",container:{contents:[{id:\"sodium_chloride\",mass:20.0,purity:1.0,dissolved:false,ground:true}]}}"
   }
 }

@@ -11,8 +11,8 @@
     }
   ],
   "result": {
-    "item": "chemical:reagent_bottle",
+    "item": "chemical:bottle",
     "count": 1,
-    "nbt": "{container:{contents:[{id:\"iron_trichloride\",mass:162.2,purity:1.0,dissolved:false,ground:false}]}}"
+    "nbt": "{apparatus_variant:\"reagent_bottle\",container:{contents:[{id:\"iron_trichloride\",mass:162.2,purity:1.0,dissolved:false,ground:false}]}}"
   }
 }

@@ -46,7 +46,17 @@ def main() -> int:
         apparatus = apparatus.get("apparatus", [])
     ids = [a["id"] for a in apparatus]
     placeable = [a["id"] for a in apparatus if "PLACEABLE" in a.get("flags", [])]
-    print(f"jar={jar.name} entries={len(names)} apparatus={len(ids)} placeable={len(placeable)}")
+
+    # P1.6: recipe results may name a family id instead of the legacy id. The
+    # 36 family items are real registry items but intentionally have no item
+    # model yet (P1.8); so they only join the recipe reference set, never the
+    # model / blockstate / lang checks above.
+    families = j(z, "assets/chemical/apparatus/families.json") or []
+    if isinstance(families, dict):
+        families = families.get("families", [])
+    family_ids = {f["id"] for f in families if isinstance(f, dict) and f.get("id")}
+    print(f"jar={jar.name} entries={len(names)} apparatus={len(ids)} placeable={len(placeable)} "
+          f"families={len(family_ids)}")
 
     # 1. item models + their textures
     for aid in ids:
@@ -100,7 +110,8 @@ def main() -> int:
                    if n.startswith("assets/chemical/models/item/") and n.endswith(".json")}
     item_models.add("formula_block")
 
-    # 4. recipes
+    # 4. recipes (family ids are valid ingredient/result/key references too)
+    recipe_items = item_models | family_ids
     for name in sorted(n for n in names if n.startswith("data/chemical/recipes/") and n.endswith(".json")):
         doc = j(z, name)
         if doc is None:
@@ -110,7 +121,7 @@ def main() -> int:
             if not iid.startswith("chemical:"):
                 return
             short = iid.split(":", 1)[1]
-            if short not in item_models:
+            if short not in recipe_items:
                 problems.append(f"{name}:{where}: unknown item {iid}")
 
         if "result" in doc and isinstance(doc["result"], dict):

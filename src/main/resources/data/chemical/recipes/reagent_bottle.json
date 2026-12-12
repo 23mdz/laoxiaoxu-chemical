@@ -11,7 +11,8 @@
     }
   },
   "result": {
-    "item": "chemical:reagent_bottle",
-    "count": 1
+    "item": "chemical:bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"reagent_bottle\"}"
   }
 }

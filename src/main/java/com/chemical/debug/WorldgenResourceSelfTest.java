@@ -428,8 +428,10 @@ public final class WorldgenResourceSelfTest
             check("salt_brine rejects an empty chemical container",
                     !anyMatches(brine, emptyContainer()));
             ItemStack result = brine.getResultItem(level.registryAccess());
-            check("salt_brine yields one reagent-bottle of brine",
-                    result.is(ChemicalRegistries.apparatusItem("reagent_bottle"))
+            check("salt_brine yields one family bottle of brine",
+                    result.is(ChemicalRegistries.apparatusItem("bottle"))
+                            && "reagent_bottle".equals(
+                                    com.chemical.item.GenericApparatusItem.variantOf(result))
                             && result.getCount() == 1);
             IChemicalContainer container = containerOf(result);
             check("brine bottle holds 480 g water + 20 g dissolved sodium chloride",

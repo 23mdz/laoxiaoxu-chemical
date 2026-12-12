@@ -1358,7 +1358,7 @@ public final class SurvivalEconomySelfTest
                 "chemical:polymer_sheet", "chemical:polymer_pipe", "chemical:synthetic_fiber",
                 "chemical:filter_membrane", "chemical:plastic_waste", "chemical:plastic_fuel",
                 "chemical:salt", "chemical:rock_salt", "chemical:limestone",
-                "chemical:reagent_bottle"};
+                "chemical:bottle"};
         List<String> missingItems = new ArrayList<>();
         for (String id : requiredItems)
             if (!items.contains(id)) missingItems.add(id);

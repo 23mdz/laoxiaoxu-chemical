@@ -10,7 +10,8 @@
     }
   },
   "result": {
-    "item": "chemical:round_flask",
-    "count": 1
+    "item": "chemical:flask",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"round_flask\"}"
   }
 }

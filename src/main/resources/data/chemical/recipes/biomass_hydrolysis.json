@@ -11,8 +11,8 @@
     }
   ],
   "result": {
-    "item": "chemical:reagent_bottle",
+    "item": "chemical:bottle",
     "count": 1,
-    "nbt": "{container:{contents:[{id:\"water\",mass:478.889,purity:1.0,dissolved:false,ground:false},{id:\"glucose\",mass:11.111,purity:1.0,dissolved:true,ground:false}]}}"
+    "nbt": "{apparatus_variant:\"reagent_bottle\",container:{contents:[{id:\"water\",mass:478.889,purity:1.0,dissolved:false,ground:false},{id:\"glucose\",mass:11.111,purity:1.0,dissolved:true,ground:false}]}}"
   }
 }
