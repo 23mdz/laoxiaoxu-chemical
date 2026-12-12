@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "note": "P6b.6 functional-group/capability proposal rules. Every entry is a TEMPLATE candidate, not a verified reaction: source=TEMPLATE, verified=false, feasibility=UNKNOWN. required_capabilities use the data vocabulary (SpeciesCapability names and functional-group names) and are never inferred from a name or formula.",
+  "rules": [
+    {
+      "id": "gen_acid_base_salt",
+      "target": "salt",
+      "required_capabilities": ["ACID", "BASE"],
+      "source": "TEMPLATE"
+    },
+    {
+      "id": "gen_hydroxyl_carboxyl_ester",
+      "target": "ester",
+      "required_capabilities": ["HYDROXYL", "CARBOXYL"],
+      "source": "TEMPLATE"
+    },
+    {
+      "id": "gen_aldehyde_oxidizer_carboxyl",
+      "target": "carboxyl",
+      "required_capabilities": ["ALDEHYDE", "OXIDIZER"],
+      "source": "TEMPLATE"
+    },
+    {
+      "id": "gen_alkene_halogen_dihalide",
+      "target": "dihalide",
+      "required_capabilities": ["ALKENE", "HALOGEN"],
+      "source": "TEMPLATE"
+    },
+    {
+      "id": "gen_amine_acyl_chloride_amide",
+      "target": "amide",
+      "required_capabilities": ["AMINE", "ACYL_CHLORIDE"],
+      "source": "TEMPLATE"
+    }
+  ]
+}

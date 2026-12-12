@@ -1,12 +1,21 @@
 package com.chemical.command;
 
 import com.chemical.ChemicalMod;
+import com.chemical.api.Substance;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
 import com.chemical.container.ChemicalContainerCapability;
+import com.chemical.core.reaction.sandbox.CapabilityCatalog;
+import com.chemical.core.reaction.sandbox.SpeciesCapability;
+import com.chemical.core.species.SpeciesApi.SpeciesId;
 import com.chemical.core.thermo.impl.GibbsFeasibility;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
+import com.chemical.reaction.generator.GroupContribution;
+import com.chemical.reaction.generator.ProposalEngine;
+import com.chemical.reaction.generator.ProposalReport;
+import com.chemical.reaction.generator.ProposalRule;
 import com.chemical.reaction.route.RouteBrowser;
 import com.chemical.reaction.route.RouteQuery;
 import com.chemical.reaction.route.RouteReport;
@@ -31,9 +40,11 @@ import net.minecraft.world.phys.HitResult;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * {@code /chemical} debug commands: inspect (held item + looked-at vessel),
@@ -49,6 +60,10 @@ public final class ChemicalCommands
     private static final int ROUTE_COMMAND_MAX_ROUTES = 20;
     /** Routes printed per invocation (the rest are counted in the header). */
     private static final int ROUTE_COMMAND_PRINTED_ROUTES = 3;
+    /** Cached capability catalog for {@code propose}; loaded once per server. */
+    private static volatile CapabilityCatalog proposeCatalog;
+    /** True once the capability catalog load was attempted (null result = unavailable). */
+    private static volatile boolean proposeCatalogLoaded = false;
     /** Vessel headers printed by one {@code /chemical vessel channels} invocation. */
     private static final int VESSEL_CHANNEL_MAX_VESSELS = 24;
     /** Player fallback radius: "nearest vessel" only makes sense close by. */
@@ -201,6 +216,13 @@ public final class ChemicalCommands
                                         .executes(ctx -> routes(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "target"),
                                                 IntegerArgumentType.getInteger(ctx, "maxSteps"))))))
+                // P6b.6/P6b.8: candidate generator rules for a target category or
+                // substance id. Every candidate is TEMPLATE/UNKNOWN; hand-authored
+                // reactions are listed as a separate verified=true group.
+                .then(Commands.literal("propose")
+                        .then(Commands.argument("target", StringArgumentType.word())
+                                .executes(ctx -> propose(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "target")))))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())));
         dispatcher.register(chemical);
@@ -998,6 +1020,93 @@ public final class ChemicalCommands
         }
         for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
         return result.routes().size();
+    }
+
+    /**
+     * {@code /chemical propose <target>}: lists the authored TEMPLATE candidate
+     * rules for a target category (or registered substance id) and, separately,
+     * the hand-authored reactions that produce it.
+     *
+     * <p>P6b.6/P6b.8 contract: a candidate is printed as
+     * {@code source=TEMPLATE, verified=false, feasibility=UNKNOWN}. The command
+     * never claims a candidate is feasible or that a reaction exists: the rules
+     * are data-declared templates, not a screened route. When the target names a
+     * registered substance with functional-group data, its P6b.7 group estimate
+     * is printed with the ESTIMATED label; without data it stays UNKNOWN and no
+     * number is fabricated.</p>
+     */
+    private static int propose(CommandSourceStack source, String target)
+    {
+        ProposalEngine engine;
+        List<ProposalRule> candidates;
+        try
+        {
+            engine = ProposalEngine.load();
+            candidates = engine.candidates(target, proposeTargetTags(target));
+        }
+        catch (RuntimeException e)
+        {
+            source.sendFailure(Component.literal("proposal rules unavailable: " + e.getMessage()));
+            return 0;
+        }
+        List<Reaction> authored = ReactionRegistry.reactionsProducing(target);
+        String estimateLine = null;
+        java.util.Optional<Substance> substance = SubstanceManager.get(target);
+        if (substance.isPresent())
+            estimateLine = ProposalReport.estimateLine(target, GroupContribution.estimate(substance.get()));
+
+        List<String> lines = ProposalReport.lines(target, candidates, authored, estimateLine);
+        if (candidates.isEmpty() && authored.isEmpty())
+        {
+            source.sendFailure(Component.literal(lines.get(0)));
+            for (int i = 1; i < lines.size(); i++)
+            {
+                String extra = lines.get(i);
+                source.sendSuccess(() -> Component.literal(extra), false);
+            }
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return Math.max(1, candidates.size() + authored.size());
+    }
+
+    /**
+     * Tags a target resolves to for rule matching: the functional groups of the
+     * registered substance (P3 species extras) plus the authored capability tags
+     * of the bundled capability data. Nothing is inferred: a target without
+     * declared tags is only matched by its own token.
+     */
+    private static Set<String> proposeTargetTags(String target)
+    {
+        Set<String> tags = new LinkedHashSet<>();
+        SubstanceManager.get(target).flatMap(substance -> SubstanceManager.extras(substance.id()))
+                .ifPresent(extras -> tags.addAll(extras.functionalGroups()));
+        CapabilityCatalog catalog = proposeCapabilityCatalog();
+        if (catalog != null)
+            for (SpeciesCapability capability : catalog.capabilities(new SpeciesId(target)))
+                tags.add(capability.name());
+        return tags;
+    }
+
+    /**
+     * Bundled capability catalog, parsed once. A missing/corrupt file disables
+     * capability-based matching instead of breaking the command: the target's
+     * own token still matches rules.
+     */
+    private static synchronized CapabilityCatalog proposeCapabilityCatalog()
+    {
+        if (proposeCatalogLoaded) return proposeCatalog;
+        try
+        {
+            proposeCatalog = CapabilityJsonLoader.loadBuiltin();
+        }
+        catch (RuntimeException e)
+        {
+            ChemicalMod.LOGGER.warn("capability data unavailable for /chemical propose", e);
+            proposeCatalog = null;
+        }
+        proposeCatalogLoaded = true;
+        return proposeCatalog;
     }
 
     private static VesselBlockEntity lookedAtVessel(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException

@@ -1,0 +1,249 @@
+package com.chemical.reaction.generator;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * P6b.6: the data-driven proposal engine over the authored generator rules.
+ *
+ * <p>It answers "which reaction templates are documented for this target
+ * category" from {@code data/chemical/generator/rules.json}. It deliberately
+ * has no Minecraft dependency: the console command, the docs and the JUnit
+ * tests all use this same class.</p>
+ *
+ * <p>The engine is not a feasibility oracle. A rule is a TEMPLATE candidate:
+ * {@link ProposalRule#source()} is {@value ProposalRule#SOURCE_TEMPLATE} and the
+ * command labels every match {@code verified=false, feasibility=UNKNOWN}. The
+ * engine never invents a rule, never derives a capability from a species name
+ * and never turns a missing dataset into an empty "it works" answer: a
+ * malformed document raises instead of silently dropping entries.</p>
+ */
+public final class ProposalEngine
+{
+    /** Bundled rule dataset inside the mod jar and on the test classpath. */
+    public static final String RESOURCE = "/data/chemical/generator/rules.json";
+
+    /** Supported document schema version. */
+    public static final int SCHEMA_VERSION = 1;
+
+    /** Keys a rule object may declare; anything else is a data typo and rejected. */
+    private static final Set<String> RULE_KEYS =
+            Set.of("id", "target", "required_capabilities", "source");
+
+    private static volatile ProposalEngine bundled;
+
+    private final List<ProposalRule> rules;
+
+    private ProposalEngine(List<ProposalRule> rules)
+    {
+        this.rules = List.copyOf(rules);
+    }
+
+    /**
+     * The shipped rule set, parsed once from {@link #RESOURCE}.
+     *
+     * @throws IllegalStateException when the bundled resource is missing or malformed
+     */
+    public static ProposalEngine load()
+    {
+        ProposalEngine current = bundled;
+        if (current == null) current = loadBundled();
+        return current;
+    }
+
+    /** Drops the cached bundled rule set; the next {@link #load()} re-reads it. */
+    public static synchronized void invalidate()
+    {
+        bundled = null;
+    }
+
+    private static synchronized ProposalEngine loadBundled()
+    {
+        ProposalEngine current = bundled;
+        if (current != null) return current;
+        try (InputStream stream = ProposalEngine.class.getResourceAsStream(RESOURCE))
+        {
+            if (stream == null)
+                throw new IllegalStateException("bundled generator rules not found: " + RESOURCE);
+            String json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            current = parse(json, "bundled " + RESOURCE);
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException("failed to read bundled generator rules " + RESOURCE, e);
+        }
+        bundled = current;
+        return current;
+    }
+
+    /** Engine over an explicit rule collection (data packs, tests, content packs). */
+    public static ProposalEngine of(Collection<ProposalRule> rules)
+    {
+        if (rules == null) throw new IllegalArgumentException("rules are required");
+        List<ProposalRule> copy = new ArrayList<>(rules);
+        Set<String> ids = new HashSet<>();
+        for (ProposalRule rule : copy)
+        {
+            if (rule == null) throw new IllegalArgumentException("null proposal rule");
+            if (!ids.add(rule.id()))
+                throw new IllegalArgumentException("duplicate proposal rule id: " + rule.id());
+        }
+        copy.sort((a, b) -> a.id().compareTo(b.id()));
+        return new ProposalEngine(copy);
+    }
+
+    /** Every loaded rule, sorted by id. */
+    public List<ProposalRule> rules()
+    {
+        return rules;
+    }
+
+    /** Rules that target the given category token (case/space/dash insensitive). */
+    public List<ProposalRule> candidates(String target)
+    {
+        return candidates(target, List.of());
+    }
+
+    /**
+     * Rules that target {@code target} or any of the given target tags.
+     *
+     * <p>A tag is usually a functional-group name or a capability tag of the
+     * target substance, as declared by the data layer. Passing the tags a
+     * caller has actually resolved keeps the match honest: nothing is inferred
+     * here.</p>
+     */
+    public List<ProposalRule> candidates(String target, Collection<String> targetTags)
+    {
+        Set<String> wanted = new HashSet<>();
+        String normalized = ProposalRule.normalizeToken(target);
+        if (!normalized.isEmpty()) wanted.add(normalized);
+        if (targetTags != null)
+            for (String tag : targetTags)
+            {
+                String token = ProposalRule.normalizeToken(tag);
+                if (!token.isEmpty()) wanted.add(token);
+            }
+        if (wanted.isEmpty()) return List.of();
+        List<ProposalRule> out = new ArrayList<>();
+        for (ProposalRule rule : rules)
+            if (wanted.contains(rule.target())) out.add(rule);
+        return List.copyOf(out);
+    }
+
+    /** Rules requiring the given capability tag, sorted by id. */
+    public List<ProposalRule> rulesRequiring(String capabilityTag)
+    {
+        String token = capabilityTag == null ? "" : capabilityTag.trim().toUpperCase(Locale.ROOT);
+        if (token.isEmpty()) return List.of();
+        List<ProposalRule> out = new ArrayList<>();
+        for (ProposalRule rule : rules)
+            if (rule.requiredCapabilities().contains(token)) out.add(rule);
+        return List.copyOf(out);
+    }
+
+    // ------------------------------------------------------------ parsing ----
+
+    /** Parses a rule document; duplicate ids, unknown keys and bad sources are rejected. */
+    public static ProposalEngine parse(String json)
+    {
+        return parse(json, "generator rules");
+    }
+
+    static ProposalEngine parse(String json, String sourceName)
+    {
+        String where = sourceName == null || sourceName.isBlank() ? "generator rules" : sourceName;
+        if (json == null || json.isBlank())
+            throw new IllegalArgumentException(where + ": generator rules JSON is empty");
+
+        JsonElement root;
+        try
+        {
+            root = JsonParser.parseString(json);
+        }
+        catch (JsonParseException e)
+        {
+            throw new IllegalArgumentException(where + ": invalid JSON: " + e.getMessage(), e);
+        }
+        if (root == null || !root.isJsonObject())
+            throw new IllegalArgumentException(where + ": expected a JSON object with a 'rules' array");
+        JsonObject document = root.getAsJsonObject();
+        if (document.has("schema"))
+        {
+            JsonElement schema = document.get("schema");
+            if (!schema.isJsonPrimitive() || !schema.getAsJsonPrimitive().isNumber())
+                throw new IllegalArgumentException(where + ": 'schema' must be a number");
+            double value = schema.getAsDouble();
+            if (!Double.isFinite(value) || value != Math.rint(value) || (int) value != SCHEMA_VERSION)
+                throw new IllegalArgumentException(where + ": unsupported schema " + schema);
+        }
+
+        JsonElement rulesValue = document.get("rules");
+        if (rulesValue == null || !rulesValue.isJsonArray())
+            throw new IllegalArgumentException(where + ": missing 'rules' array");
+        JsonArray entries = rulesValue.getAsJsonArray();
+        if (entries.isEmpty())
+            throw new IllegalArgumentException(where + ": 'rules' must not be empty");
+
+        List<ProposalRule> parsed = new ArrayList<>(entries.size());
+        Set<String> ids = new HashSet<>();
+        for (int index = 0; index < entries.size(); index++)
+        {
+            String ruleWhere = where + " rules[" + index + "]";
+            JsonElement element = entries.get(index);
+            if (!element.isJsonObject())
+                throw new IllegalArgumentException(ruleWhere + ": expected a JSON object");
+            ProposalRule rule = parseRule(element.getAsJsonObject(), ruleWhere);
+            if (!ids.add(rule.id()))
+                throw new IllegalArgumentException(ruleWhere + ": duplicate rule id '" + rule.id() + "'");
+            parsed.add(rule);
+        }
+        return of(parsed);
+    }
+
+    private static ProposalRule parseRule(JsonObject object, String where)
+    {
+        for (String key : object.keySet())
+            if (!RULE_KEYS.contains(key))
+                throw new IllegalArgumentException(where + ": unknown key '" + key + "'");
+        String id = requireString(object, "id", where);
+        String target = requireString(object, "target", where);
+        String source = requireString(object, "source", where);
+        JsonElement capabilities = object.get("required_capabilities");
+        if (capabilities == null || !capabilities.isJsonArray())
+            throw new IllegalArgumentException(where + ": missing 'required_capabilities' array");
+        List<String> tags = new ArrayList<>();
+        for (JsonElement element : capabilities.getAsJsonArray())
+        {
+            if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+                throw new IllegalArgumentException(where + ": 'required_capabilities' must hold strings");
+            String tag = element.getAsString().trim();
+            if (tag.isEmpty())
+                throw new IllegalArgumentException(where + ": 'required_capabilities' must not hold blanks");
+            tags.add(tag);
+        }
+        return new ProposalRule(id, target, tags, source);
+    }
+
+    private static String requireString(JsonObject object, String key, String where)
+    {
+        JsonElement value = object.get(key);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException(where + ": missing string '" + key + "'");
+        String text = value.getAsString().trim();
+        if (text.isEmpty()) throw new IllegalArgumentException(where + ": string '" + key + "' must not be blank");
+        return text;
+    }
+}
