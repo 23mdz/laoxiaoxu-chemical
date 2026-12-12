@@ -52,6 +52,14 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public static final double HEATING_TEMPERATURE = 250.0;
     /** P5.4: heat-loss multiplier when a polymer insulation block touches the vessel. */
     public static final double INSULATION_LOSS_FACTOR = 0.5;
+    /**
+     * V2.2: clamp of the combined environmental heat-loss multiplier
+     * (P5.4 insulation block x shell material factor). The lower bound keeps
+     * teflon plus insulation from making a vessel adiabatic; the upper bound
+     * keeps steel from draining more than twice the glass reference.
+     */
+    public static final double MIN_ENVIRONMENT_HEAT_LOSS_FACTOR = 0.25;
+    public static final double MAX_ENVIRONMENT_HEAT_LOSS_FACTOR = 2.0;
 
     /**
      * P5.4: multiplier applied to the vessel's environmental heat loss. A
@@ -61,6 +69,69 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public static double insulationFactor(boolean adjacent)
     {
         return adjacent ? INSULATION_LOSS_FACTOR : 1.0;
+    }
+
+    /**
+     * V2.2: combined environmental heat-loss multiplier of a vessel:
+     * {@link #insulationFactor(boolean)} (P5.4 polymer-insulation block, 0.5)
+     * times {@link com.chemical.chemistry.MaterialRegistry#heatLossFactor(String)}
+     * (glass 1.0 reference, teflon 0.9, ceramic 1.1, steel 1.8), then clamped
+     * to [{@value #MIN_ENVIRONMENT_HEAT_LOSS_FACTOR},
+     * {@value #MAX_ENVIRONMENT_HEAT_LOSS_FACTOR}]. Both paths of
+     * {@link #updateTemperature()} use this one value, so the insulation block
+     * and the shell material are deliberately unified in one contract. Pure so
+     * the combined contract is testable without a level.
+     */
+    public static double environmentHeatLossFactor(boolean adjacentInsulation, String apparatusId)
+    {
+        return clampEnvironmentHeatLossFactor(insulationFactor(adjacentInsulation)
+                * com.chemical.chemistry.MaterialRegistry.heatLossFactor(apparatusId));
+    }
+
+    /**
+     * V2.2: clamps one combined heat-loss multiplier to
+     * [{@value #MIN_ENVIRONMENT_HEAT_LOSS_FACTOR},
+     * {@value #MAX_ENVIRONMENT_HEAT_LOSS_FACTOR}]; NaN falls back to the glass
+     * reference so a corrupt factor can never poison the temperature update.
+     */
+    public static double clampEnvironmentHeatLossFactor(double factor)
+    {
+        if (!Double.isFinite(factor)) return 1.0;
+        return Math.max(MIN_ENVIRONMENT_HEAT_LOSS_FACTOR,
+                Math.min(MAX_ENVIRONMENT_HEAT_LOSS_FACTOR, factor));
+    }
+
+    /**
+     * V2.2: extra temperature delta (C) the continuous thermal path applies on
+     * top of {@link com.chemical.chemistry.ThermalModel#step}: the model
+     * already removed the full ambient loss, so scaling it by {@code lossFactor}
+     * re-applies exactly the material/insulation share while leaving the heater
+     * and coolant terms untouched. Zero at the glass reference. Pure so both
+     * thermal paths can be asserted in a plain JUnit JVM.
+     */
+    public static double thermalAmbientLossCorrectionC(double temperatureC, double lossFactor,
+                                                       double heatCapacityJPerK)
+    {
+        if (!Double.isFinite(temperatureC) || !Double.isFinite(lossFactor)
+                || !(heatCapacityJPerK > 1e-9))
+            return 0.0;
+        return (1.0 - lossFactor)
+                * com.chemical.chemistry.ThermalModel.AMBIENT_LOSS_W_PER_K
+                * (temperatureC - com.chemical.chemistry.ThermalModel.AMBIENT_C)
+                * com.chemical.ChemConstants.TICK_SECONDS / heatCapacityJPerK;
+    }
+
+    /**
+     * V2.2: one step of the legacy exponential temperature path, kept pure so
+     * the glass-vs-steel cooling difference is testable without a server tick.
+     * The loss factor scales the whole convergence rate, exactly like the P5.4
+     * insulation factor did before the shell material joined the same product.
+     */
+    public static double simpleCoolingStep(double temperatureC, double targetC, double rate,
+                                           double lossFactor)
+    {
+        double next = temperatureC + (targetC - temperatureC) * rate * lossFactor;
+        return Math.abs(next - targetC) < 0.5 ? targetC : next;
     }
 
     /** How the dropping funnel dose is controlled (P2-E). */
@@ -1359,8 +1430,11 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Drives the temperature towards the current heat target (legacy or thermal model). */
     private void updateTemperature()
     {
-        // P5.4: a touching insulation block halves the environmental heat loss.
-        double lossFactor = insulationFactor(hasAdjacentInsulation());
+        // P5.4 + V2.2: one multiplier unifies the touching polymer-insulation
+        // block (0.5) with the shell material's conductivity factor (glass 1.0
+        // reference, teflon 0.9, ceramic 1.1, steel 1.8), clamped to [0.25, 2.0].
+        // Both the continuous ODE boundary path and the simple cooling path use it.
+        double lossFactor = environmentHeatLossFactor();
         if (useThermalModel())
         {
             double before = container.getTemperature();
@@ -1368,28 +1442,25 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             double power = machinePowerWatts();
             double next = com.chemical.chemistry.ThermalModel.step(container, target, power,
                     com.chemical.ChemConstants.TICK_SECONDS);
-            if (lossFactor < 1.0)
-            {
-                // ThermalModel already removed the full ambient loss; add back the
-                // insulated share so the heater term is untouched and only the
-                // environmental loss shrinks by the insulation factor.
-                double capacity = com.chemical.chemistry.EnergyBalance.heatCapacity(container);
-                if (capacity > 1e-9)
-                    next = com.chemical.ChemConstants.clampTemperature(next
-                            + (1.0 - lossFactor)
-                            * com.chemical.chemistry.ThermalModel.AMBIENT_LOSS_W_PER_K
-                            * (before - com.chemical.chemistry.ThermalModel.AMBIENT_C)
-                            * com.chemical.ChemConstants.TICK_SECONDS / capacity);
-            }
+            // ODE boundary path: ThermalModel already removed the full ambient
+            // loss; re-apply the combined multiplier so the heater/coolant terms
+            // are untouched and only the environmental loss scales. At the glass
+            // reference the correction is exactly zero.
+            double capacity = com.chemical.chemistry.EnergyBalance.heatCapacity(container);
+            if (capacity > 1e-9 && Math.abs(lossFactor - 1.0) > 1e-9)
+                next = com.chemical.ChemConstants.clampTemperature(next
+                        + thermalAmbientLossCorrectionC(before, lossFactor, capacity));
             if (Math.abs(next - before) > 0.05) markForSync();
             container.setTemperature(next);
             return;
         }
+        // Simple cooling path: the same combined multiplier scales the
+        // exponential convergence (legacy vessels, no machine power / jacket).
         double target = heatTarget();
         double temp = container.getTemperature();
-        double next = temp + (target - temp) * coolingRate() * lossFactor;
+        double next = simpleCoolingStep(temp, target, coolingRate(), lossFactor);
         if (Math.abs(next - temp) > 0.05) markForSync();
-        container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
+        container.setTemperature(next);
     }
 
     /**
@@ -1458,6 +1529,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         if (!neighbourCacheValid) refreshNeighbourCache();
         return cachedInsulation;
+    }
+
+    /** V2.2: this vessel's combined multiplier (P5.4 insulation x shell material). */
+    private double environmentHeatLossFactor()
+    {
+        return environmentHeatLossFactor(hasAdjacentInsulation(), getApparatusId());
     }
 
     private MachineSettingsBlockEntity machineBelow()

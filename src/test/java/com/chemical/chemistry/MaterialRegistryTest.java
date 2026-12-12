@@ -80,6 +80,31 @@ class MaterialRegistryTest
     }
 
     @Test
+    void heatLossFactorsFollowTheConductivityOrder()
+    {
+        // V2.2: low conductivity keeps a vessel warm longer; glass is the reference.
+        double teflon = MaterialRegistry.heatLossFactor("valve");
+        double glass = MaterialRegistry.heatLossFactor("beaker");
+        double ceramic = MaterialRegistry.heatLossFactor("mortar");
+        double steel = MaterialRegistry.heatLossFactor("pump");
+
+        assertEquals(0.9, teflon, 1e-9);
+        assertEquals(1.0, glass, 1e-9);
+        assertEquals(1.1, ceramic, 1e-9);
+        assertEquals(1.8, steel, 1e-9);
+        assertTrue(teflon < glass && glass < ceramic && ceramic < steel,
+                "teflon < glass < ceramic < steel must stay monotonic");
+    }
+
+    @Test
+    void heatLossFactorDefaultsToGlassForUnknownApparatus()
+    {
+        assertEquals(1.0, MaterialRegistry.heatLossFactor(null), 1e-9);
+        assertEquals(1.0, MaterialRegistry.heatLossFactor(""), 1e-9);
+        assertEquals(1.0, MaterialRegistry.heatLossFactor("no_such_apparatus"), 1e-9);
+    }
+
+    @Test
     void pressureThresholdsFollowTheMaterialRating()
     {
         double ambient = MaterialRegistry.AMBIENT_PRESSURE_KPA;

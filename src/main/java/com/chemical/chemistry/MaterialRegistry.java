@@ -43,6 +43,18 @@ public final class MaterialRegistry
     public static final String FAILURE_SHATTER = "shatter";
     public static final String FAILURE_DEFORM = "deform";
 
+    // V2.2 environmental heat-loss multipliers of the shell material. Glass is
+    // the reference; these are gameplay approximations of the conductivity
+    // column, not the W/(m K) value itself.
+    /** V2.2: glass reference, the factor every unknown material falls back to. */
+    public static final double GLASS_HEAT_LOSS_FACTOR = 1.0;
+    /** V2.2: steel shell drains heat ~1.8x faster than glass. */
+    public static final double STEEL_HEAT_LOSS_FACTOR = 1.8;
+    /** V2.2: low-conductivity teflon keeps the vessel warm longer (0.9x). */
+    public static final double TEFLON_HEAT_LOSS_FACTOR = 0.9;
+    /** V2.2: ceramic sits between glass and steel (1.1x). */
+    public static final double CERAMIC_HEAT_LOSS_FACTOR = 1.1;
+
     /** In-code copy of the glass row, used when no data file can be loaded. */
     public static final Material DEFAULT_MATERIAL = new Material(DEFAULT_MATERIAL_ID,
             100.0, 1.0, true, List.of("glass"), FailureMode.SHATTER);
@@ -217,6 +229,31 @@ public final class MaterialRegistry
     public static double conductivity(String apparatusId)
     {
         return materialFor(apparatusId).conductivityWMk();
+    }
+
+    /**
+     * V2.2: multiplier the vessel applies to its environmental heat loss for
+     * the shell material of {@code apparatusId}. Glass is the reference (1.0);
+     * steel (45 W/(m K)) loses heat 1.8x faster, ceramic (1.5) 1.1x and teflon
+     * (0.25) keeps the vessel warm 0.9x. These are deliberate gameplay
+     * approximations, not the conductivity column rebased: a data pack may
+     * change conductivity without silently changing the feel of the thermal
+     * model.
+     *
+     * <p>The P5.4 polymer-insulation block is a separate multiplier; the vessel
+     * combines both and clamps the product to [0.25, 2.0]. Unknown / empty /
+     * null apparatus ids resolve to glass like every other lookup, so legacy
+     * vessels keep their old cooling behaviour.</p>
+     */
+    public static double heatLossFactor(String apparatusId)
+    {
+        return switch (materialFor(apparatusId).id())
+        {
+            case "steel" -> STEEL_HEAT_LOSS_FACTOR;
+            case "teflon" -> TEFLON_HEAT_LOSS_FACTOR;
+            case "ceramic" -> CERAMIC_HEAT_LOSS_FACTOR;
+            default -> GLASS_HEAT_LOSS_FACTOR;
+        };
     }
 
     /** Whether the apparatus shell is visually transparent. */
