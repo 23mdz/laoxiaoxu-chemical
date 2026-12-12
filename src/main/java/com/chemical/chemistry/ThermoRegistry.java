@@ -88,7 +88,14 @@ public final class ThermoRegistry
         try
         {
             var root = JsonParser.parseString(Files.readString(path));
-            var arr = root.isJsonArray() ? root.getAsJsonArray()
+            if (!isThermoTable(root))
+            {
+                // Not a thermo table (e.g. the sibling gibbs/ data). Skip quietly:
+                // a foreign schema must never throw during load.
+                ChemicalMod.LOGGER.debug("Skipping non-thermo table {}", path.getFileName());
+                return;
+            }
+            com.google.gson.JsonArray arr = root.isJsonArray() ? root.getAsJsonArray()
                     : root.getAsJsonObject().getAsJsonArray("thermo");
             for (JsonElement el : arr)
             {
@@ -103,6 +110,21 @@ public final class ThermoRegistry
             ChemicalMod.LOGGER.error("Bad thermo file {}", path, e);
         }
     }
+    /**
+     * True only for a thermo table: a JSON array, or an object with a
+     * {@code thermo} array. This keeps sibling data such as
+     * {@code thermo/gibbs/builtin.json} (top-level {@code gibbs}) from being
+     * parsed as a thermo table.
+     */
+    static boolean isThermoTable(com.google.gson.JsonElement root)
+    {
+        if (root == null) return false;
+        if (root.isJsonArray()) return true;
+        return root.isJsonObject()
+                && root.getAsJsonObject().has("thermo")
+                && root.getAsJsonObject().get("thermo").isJsonArray();
+    }
+
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
     {
