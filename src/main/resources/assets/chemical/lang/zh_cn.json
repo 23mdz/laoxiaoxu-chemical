@@ -1111,6 +1111,8 @@
   "item.chemical.limestone": "石灰岩",
   "item.chemical.sulfur_ore": "硫磺矿",
   "item.chemical.peat_block": "泥炭块",
+  "block.chemical.scorched_stone": "灼痕石",
+  "item.chemical.scorched_stone": "灼痕石",
   "item.chemical.rock_salt": "岩盐",
   "item.chemical.salt": "精制盐",
   "item.chemical.sulfur": "硫磺",

@@ -95,6 +95,7 @@ public class ChemicalMod
         ChemicalRegistries.registerResources();
         ChemicalRegistries.registerPolymerProducts();
         ChemicalRegistries.registerController();
+        ChemicalRegistries.registerScorchedStone();
 
         ChemicalRegistries.MACHINE_SETTINGS_MENU = ChemicalRegistries.MENUS.register("machine_settings",
             () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
@@ -389,6 +390,10 @@ public class ChemicalMod
             if (ChemicalRegistries.CONTROLLER_ITEM != null
                     && ChemicalRegistries.CONTROLLER_ITEM.isPresent())
                 output.accept(new ItemStack(ChemicalRegistries.CONTROLLER_ITEM.get()));
+            // P2.5: the breakable block an accident leaves behind
+            if (ChemicalRegistries.SCORCHED_STONE_ITEM != null
+                    && ChemicalRegistries.SCORCHED_STONE_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.SCORCHED_STONE_ITEM.get()));
                 })
                 .build());
     }

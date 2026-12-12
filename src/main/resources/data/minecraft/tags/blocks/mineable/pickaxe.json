@@ -3,6 +3,7 @@
   "values": [
     "chemical:salt_ore",
     "chemical:limestone",
-    "chemical:sulfur_ore"
+    "chemical:sulfur_ore",
+    "chemical:scorched_stone"
   ]
 }

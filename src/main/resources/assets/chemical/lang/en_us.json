@@ -1111,6 +1111,8 @@
   "item.chemical.limestone": "Limestone",
   "item.chemical.sulfur_ore": "Sulfur Ore",
   "item.chemical.peat_block": "Peat Block",
+  "block.chemical.scorched_stone": "Scorched Stone",
+  "item.chemical.scorched_stone": "Scorched Stone",
   "item.chemical.rock_salt": "Rock Salt",
   "item.chemical.salt": "Refined Salt",
   "item.chemical.sulfur": "Sulfur",

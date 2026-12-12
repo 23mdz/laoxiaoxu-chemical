@@ -141,6 +141,12 @@ public final class ChemicalRegistries
     public static RegistryObject<net.minecraft.world.inventory.MenuType<
             com.chemical.menu.ControllerMenu>> CONTROLLER_MENU;
 
+    // ------------------------------------------------------- P2.5 blast residue ----
+    /** Breakable scorched stone left by an accident blast. */
+    public static RegistryObject<Block> SCORCHED_STONE_BLOCK;
+    /** Block item of the scorched stone (creative tab / drops). */
+    public static RegistryObject<Item> SCORCHED_STONE_ITEM;
+
     private ChemicalRegistries()
     {
     }
@@ -386,6 +392,25 @@ public final class ChemicalRegistries
                                 .noOcclusion()));
         CONTROLLER_ITEM = ITEMS.register("controller",
                 () -> new BlockItem(CONTROLLER_BLOCK.get(), new Item.Properties()));
+    }
+
+    /**
+     * P2.5 blast residue: one plain block + block item. The block is the
+     * repairable trace an accident leaves around its detonation point; it drops
+     * itself and keeps stone-like hardness, but is not a worldgen resource, so
+     * it stays out of {@link #RESOURCE_ITEMS} and the worldgen self-test counts.
+     */
+    public static void registerScorchedStone()
+    {
+        SCORCHED_STONE_BLOCK = BLOCKS.register("scorched_stone",
+                () -> new com.chemical.block.ScorchedBlock(
+                        net.minecraft.world.level.block.Block.Properties.of()
+                                .mapColor(net.minecraft.world.level.material.MapColor.COLOR_BLACK)
+                                .strength(1.5f, 6.0f)
+                                .requiresCorrectToolForDrops()
+                                .sound(net.minecraft.world.level.block.SoundType.STONE)));
+        SCORCHED_STONE_ITEM = ITEMS.register("scorched_stone",
+                () -> new BlockItem(SCORCHED_STONE_BLOCK.get(), new Item.Properties()));
     }
 
     /** Registers the five P3.4 continuous process blocks, their items and the P3.5 devices. */

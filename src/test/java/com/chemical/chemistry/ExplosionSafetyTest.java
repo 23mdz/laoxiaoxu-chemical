@@ -3,6 +3,9 @@ package com.chemical.chemistry;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -46,5 +49,42 @@ class ExplosionSafetyTest
     {
         assertTrue(SafetyRegistry.preserveExplosionDrops());
         assertTrue(SafetyRegistry.explosionEnabled());
+    }
+
+    @Test
+    void scorchOffsetsStayInsideTheRadiusOneNeighbourhood()
+    {
+        assertEquals(27, ExplosionSafety.scorchOffsets().size());
+        for (BlockPos offset : ExplosionSafety.scorchOffsets())
+        {
+            assertTrue(Math.abs(offset.getX()) <= ExplosionSafety.SCORCH_RADIUS);
+            assertTrue(Math.abs(offset.getY()) <= ExplosionSafety.SCORCH_RADIUS);
+            assertTrue(Math.abs(offset.getZ()) <= ExplosionSafety.SCORCH_RADIUS);
+        }
+    }
+
+    @Test
+    void scorchSelectionKeepsAtMostNineAndStartsWithTheBlastLayer()
+    {
+        BlockPos centre = new BlockPos(7, 64, -11);
+        List<BlockPos> selected = ExplosionSafety.selectScorchPositions(centre, pos -> true);
+        assertEquals(9, ExplosionSafety.SCORCH_LIMIT);
+        assertEquals(ExplosionSafety.SCORCH_LIMIT, selected.size());
+        assertEquals(selected.size(), new HashSet<>(selected).size());
+        for (BlockPos pos : selected)
+            assertEquals(centre.getY(), pos.getY());
+    }
+
+    @Test
+    void scorchSelectionUsesTheEligibilityPredicate()
+    {
+        BlockPos centre = new BlockPos(-3, 12, 5);
+        assertEquals(List.of(centre), ExplosionSafety.selectScorchPositions(centre, centre::equals));
+
+        List<BlockPos> floor = ExplosionSafety.selectScorchPositions(
+                centre, pos -> pos.getY() == centre.getY() - 1);
+        assertEquals(ExplosionSafety.SCORCH_LIMIT, floor.size());
+        for (BlockPos pos : floor)
+            assertEquals(centre.getY() - 1, pos.getY());
     }
 }

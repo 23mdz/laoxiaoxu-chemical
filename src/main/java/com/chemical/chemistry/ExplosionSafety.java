@@ -1,6 +1,7 @@
 package com.chemical.chemistry;
 
 import com.chemical.ChemicalMod;
+import com.chemical.ChemicalRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -40,6 +41,11 @@ import java.util.function.Predicate;
  * plain vanilla call. Invariant: every block is dropped at most once and the
  * saved stacks are the same instances that were captured, so no duplication and
  * no loss.
+ *
+ * <p>P2.5 adds the visible trace: after a successful detonation the solid blocks
+ * around the blast centre become {@code chemical:scorched_stone} (at most nine,
+ * never air / liquid / block entity). The scorched block is breakable and drops
+ * itself, so the accident site can always be repaired by hand.</p>
  */
 public final class ExplosionSafety
 {
@@ -136,16 +142,117 @@ public final class ExplosionSafety
         if (!preserveDrops)
         {
             level.explode(null, x, y, z, (float) radius, Level.ExplosionInteraction.TNT);
-            return true;
         }
-        DropPreservingCalculator calculator = new DropPreservingCalculator(level, pos);
-        // The blast only *decides* what it destroys here: the calculator returns
-        // false for every recorded block, so the game neither drops nor removes
-        // it and the ray walk / entity damage stay identical to vanilla.
-        level.explode(null, null, calculator, x, y, z, (float) radius, false,
-                Level.ExplosionInteraction.TNT);
-        calculator.release();
+        else
+        {
+            DropPreservingCalculator calculator = new DropPreservingCalculator(level, pos);
+            // The blast only *decides* what it destroys here: the calculator returns
+            // false for every recorded block, so the game neither drops nor removes
+            // it and the ray walk / entity damage stay identical to vanilla.
+            level.explode(null, null, calculator, x, y, z, (float) radius, false,
+                    Level.ExplosionInteraction.TNT);
+            calculator.release();
+        }
+        // P2.5: only after the blast removed its blocks, mark what survived.
+        List<BlockPos> marks = scorch(level, pos);
+        ChemicalMod.LOGGER.info("Blast residue: {} scorched block(s) around {}", marks.size(), pos);
         return true;
+    }
+
+    // ------------------------------------------------------- P2.5 blast residue ----
+
+    /** Blasts mark the blocks within this Chebyshev radius of the centre. */
+    public static final int SCORCH_RADIUS = 1;
+    /** Hard cap on marked blocks, so a detonation stays a repairable stain. */
+    public static final int SCORCH_LIMIT = 9;
+
+    /**
+     * Candidate offsets in replacement order: the blast layer first (centre and
+     * its eight neighbours), then the layer below, then the layer above. A blast
+     * inside solid rock therefore marks its own 3x3 plane, while a blast in
+     * mid-air reaches down to the floor before touching the ceiling.
+     */
+    private static final List<BlockPos> SCORCH_CANDIDATES = scorchCandidates();
+
+    private static List<BlockPos> scorchCandidates()
+    {
+        List<BlockPos> offsets = new ArrayList<>(27);
+        addScorchLayer(offsets, 0);
+        addScorchLayer(offsets, -1);
+        addScorchLayer(offsets, 1);
+        return List.copyOf(offsets);
+    }
+
+    private static void addScorchLayer(List<BlockPos> offsets, int dy)
+    {
+        offsets.add(new BlockPos(0, dy, 0));
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                if (dx != 0 || dz != 0) offsets.add(new BlockPos(dx, dy, dz));
+    }
+
+    /** Read-only view of every offset the scorch pass may touch. */
+    public static List<BlockPos> scorchOffsets()
+    {
+        return SCORCH_CANDIDATES;
+    }
+
+    /**
+     * Pure selection used by {@link #scorch(ServerLevel, BlockPos)} and the unit
+     * tests: walks the candidates in replacement order and keeps at most
+     * {@link #SCORCH_LIMIT} positions accepted by {@code eligible}.
+     */
+    public static List<BlockPos> selectScorchPositions(BlockPos centre, Predicate<BlockPos> eligible)
+    {
+        List<BlockPos> selected = new ArrayList<>(SCORCH_LIMIT);
+        for (BlockPos offset : SCORCH_CANDIDATES)
+        {
+            if (selected.size() >= SCORCH_LIMIT) break;
+            BlockPos candidate = centre.offset(offset);
+            if (eligible.test(candidate)) selected.add(candidate);
+        }
+        return List.copyOf(selected);
+    }
+
+    /**
+     * True when a block may become blast residue: still solid, not air, not a
+     * liquid or waterlogged block, not unbreakable, and not a block entity
+     * (chests, machines and other stored state are never silently deleted by the
+     * scorch pass).
+     */
+    public static boolean isScorchable(BlockGetter level, BlockPos pos, BlockState state)
+    {
+        if (state.isAir()) return false;
+        if (!state.getFluidState().isEmpty()) return false;
+        if (!state.isSolid()) return false;
+        if (state.getDestroySpeed(level, pos) < 0.0f) return false;
+        return level.getBlockEntity(pos) == null;
+    }
+
+    /**
+     * P2.5: replaces the surviving solid blocks around {@code centre} with
+     * scorched stone, nearest layer first and at most {@link #SCORCH_LIMIT} of
+     * them. Runs after both detonation paths, so blocks the blast destroyed stay
+     * air and only its residue is marked.
+     *
+     * @return the positions that were actually replaced
+     */
+    public static List<BlockPos> scorch(ServerLevel level, BlockPos centre)
+    {
+        if (level == null || centre == null) return List.of();
+        if (ChemicalRegistries.SCORCHED_STONE_BLOCK == null
+                || !ChemicalRegistries.SCORCHED_STONE_BLOCK.isPresent()) return List.of();
+        BlockState residue = ChemicalRegistries.SCORCHED_STONE_BLOCK.get().defaultBlockState();
+        List<BlockPos> replaced = new ArrayList<>(SCORCH_LIMIT);
+        for (BlockPos candidate : selectScorchPositions(centre, pos ->
+        {
+            BlockState state = level.getBlockState(pos);
+            return state != residue && isScorchable(level, pos, state);
+        }))
+        {
+            if (level.setBlock(candidate, residue, Block.UPDATE_ALL)) replaced.add(candidate);
+        }
+        return List.copyOf(replaced);
     }
 
     /**
