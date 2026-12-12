@@ -1,0 +1,254 @@
+{
+  "schema": 1,
+  "families": [
+    {
+      "id": "test_tube",
+      "variants": [
+        "test_tube",
+        "graduated_tube",
+        "stoppered_tube",
+        "centrifuge_tube",
+        "colorimetric_tube"
+      ]
+    },
+    {
+      "id": "beaker",
+      "variants": [
+        "beaker",
+        "tall_beaker"
+      ]
+    },
+    {
+      "id": "flask",
+      "variants": [
+        "round_flask",
+        "multi_neck_flask",
+        "flat_flask",
+        "erlenmeyer",
+        "iodine_flask",
+        "kjeldahl_flask",
+        "distillation_flask",
+        "pear_flask",
+        "volumetric_flask",
+        "filter_flask",
+        "suction_flask",
+        "retort"
+      ]
+    },
+    {
+      "id": "dish",
+      "variants": [
+        "evaporating_dish",
+        "petri_dish",
+        "watch_glass",
+        "crystallizing_dish"
+      ]
+    },
+    {
+      "id": "cylinder",
+      "variants": [
+        "measuring_cylinder",
+        "measuring_cup"
+      ]
+    },
+    {
+      "id": "bottle",
+      "variants": [
+        "reagent_bottle",
+        "fine_mouth_bottle",
+        "wide_mouth_bottle",
+        "bottom_drain_bottle",
+        "brown_bottle",
+        "drop_bottle",
+        "wash_bottle",
+        "weighing_bottle"
+      ]
+    },
+    {
+      "id": "gas_bottle",
+      "variants": [
+        "gas_bottle",
+        "gas_wash_bottle",
+        "gas_drying_bottle",
+        "dewar_flask"
+      ]
+    },
+    {
+      "id": "gas_generator",
+      "variants": [
+        "gas_generator",
+        "kipp_generator"
+      ]
+    },
+    {
+      "id": "desiccator",
+      "variants": [
+        "desiccator",
+        "vacuum_desiccator"
+      ]
+    },
+    {
+      "id": "pipette",
+      "variants": [
+        "pipette",
+        "graduated_pipette",
+        "one_mark_pipette"
+      ]
+    },
+    {
+      "id": "burette",
+      "variants": [
+        "burette",
+        "acid_burette",
+        "alkali_burette",
+        "micro_burette",
+        "semimicro_burette"
+      ]
+    },
+    {
+      "id": "dropper",
+      "variants": [
+        "dropper"
+      ]
+    },
+    {
+      "id": "gauge",
+      "variants": [
+        "thermometer",
+        "hydrometer",
+        "saccharimeter",
+        "balance"
+      ]
+    },
+    {
+      "id": "indicator",
+      "variants": [
+        "litmus_paper",
+        "phenolphthalein",
+        "methyl_orange"
+      ]
+    },
+    {
+      "id": "condenser",
+      "variants": [
+        "condenser",
+        "liebig_condenser",
+        "allihn_condenser",
+        "coil_condenser",
+        "air_condenser"
+      ]
+    },
+    {
+      "id": "fractionating_column",
+      "variants": [
+        "fractionating_tube",
+        "fractionating_column",
+        "rectifying_column",
+        "drying_tube",
+        "drying_tower"
+      ]
+    },
+    {
+      "id": "connecting_tube",
+      "variants": [
+        "connecting_tube",
+        "siphon",
+        "y_tube",
+        "t_tube"
+      ]
+    },
+    {
+      "id": "stopper",
+      "variants": [
+        "stopper",
+        "glass_stopper"
+      ]
+    },
+    {
+      "id": "valve",
+      "variants": [
+        "valve"
+      ]
+    },
+    {
+      "id": "distilling_head",
+      "variants": [
+        "distilling_head",
+        "fractionating_head",
+        "thermometer_adapter",
+        "receiver_adapter",
+        "connector"
+      ]
+    },
+    {
+      "id": "funnel",
+      "variants": [
+        "funnel",
+        "glass_funnel",
+        "fritted_funnel",
+        "buchner_funnel",
+        "fritted_filter_ball",
+        "fritted_filter"
+      ]
+    },
+    {
+      "id": "separating_funnel",
+      "variants": [
+        "separating_funnel",
+        "globe_sep_funnel",
+        "pear_sep_funnel",
+        "cylindrical_sep_funnel",
+        "drop_funnel",
+        "pressure_equalizing_funnel"
+      ]
+    },
+    {
+      "id": "stir_rod",
+      "variants": [
+        "stir_rod"
+      ]
+    },
+    {
+      "id": "alcohol_lamp",
+      "variants": [
+        "alcohol_lamp"
+      ]
+    },
+    {
+      "id": "mortar",
+      "variants": [
+        "mortar"
+      ]
+    },
+    {
+      "id": "heating_mantle",
+      "variants": [
+        "heating_mantle"
+      ]
+    },
+    {
+      "id": "magnetic_stirrer",
+      "variants": [
+        "magnetic_stirrer"
+      ]
+    },
+    {
+      "id": "compressor",
+      "variants": [
+        "compressor"
+      ]
+    },
+    {
+      "id": "pump",
+      "variants": [
+        "pump"
+      ]
+    },
+    {
+      "id": "electrolysis_cell",
+      "variants": [
+        "electrolysis_cell"
+      ]
+    }
+  ]
+}
