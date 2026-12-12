@@ -14,6 +14,11 @@ import java.util.List;
  *
  * <p>The network passes a reusable scratch id list into the hot methods so the
  * per-tick flow pass does not allocate a list per edge.</p>
+ *
+ * <p>Invariant: {@link #equalizeLiquid} and {@link #transferLiquid} allocate a
+ * millilitre budget by each species' volume share of the source, not in map
+ * iteration order. A 50/50 water/ethanol source therefore stays 50/50 after a
+ * partial transfer, and reversing the key order cannot change the result.</p>
  */
 public final class FluidTransport
 {
@@ -54,15 +59,20 @@ public final class FluidTransport
         if (Math.abs(difference) < 1e-6) return 0;
         IChemicalContainer source = difference > 0 ? a : b;
         IChemicalContainer target = difference > 0 ? b : a;
-        double budget = Math.min(maxMl, Math.abs(difference) / 2.0);
-        if (budget <= 1e-6) return 0;
+        double sourceVolume = liquidVolume(source);
+        double targetFree = target.getFreeVolume();
+        double budget = Math.min(Math.min(maxMl, Math.abs(difference) / 2.0),
+                Math.min(sourceVolume, targetFree));
+        if (budget <= 1e-6 || sourceVolume <= 1e-6) return 0;
 
+        // Move the same volume fraction of every species: composition is
+        // conserved and map order cannot bias the transfer.
+        double fraction = Math.min(1.0, budget / sourceVolume);
         double moved = 0;
         liquids(source, scratch);
         for (String id : scratch)
         {
-            if (budget - moved <= 1e-6) break;
-            double grams = Math.min(gramsForMl(source, id, budget - moved), source.getMass(id));
+            double grams = source.getMass(id) * fraction;
             if (grams <= 1e-9) continue;
             double got = move(source, target, id, grams);
             moved += volumeOf(source, id, got);
@@ -84,12 +94,17 @@ public final class FluidTransport
                                         List<String> scratch)
     {
         if (from == null || to == null || maxMl <= 0) return 0;
+        double sourceVolume = liquidVolume(from);
+        double budget = Math.min(maxMl, Math.min(sourceVolume, to.getFreeVolume()));
+        if (budget <= 1e-6 || sourceVolume <= 1e-6) return 0;
+
+        // Proportional allocation by volume share (see class invariant).
+        double fraction = Math.min(1.0, budget / sourceVolume);
         double moved = 0;
         liquids(from, scratch);
         for (String id : scratch)
         {
-            if (maxMl - moved <= 1e-6) break;
-            double grams = Math.min(gramsForMl(from, id, maxMl - moved), from.getMass(id));
+            double grams = from.getMass(id) * fraction;
             if (grams <= 1e-9) continue;
             double got = move(from, to, id, grams);
             moved += volumeOf(from, id, got);
