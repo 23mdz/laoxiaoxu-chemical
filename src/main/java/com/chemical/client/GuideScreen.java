@@ -721,7 +721,9 @@ public final class GuideScreen extends Screen
         int row = y + 3;
 
         mockRow(graphics, px, rowWidth, row,
-                Component.translatable("chemical.reactor.temperature", "82.4"),
+                Component.translatable("chemical.reactor.temperature",
+                        UnitPreferences.formatTemperature(
+                                UnitPreferences.kelvinFromCelsius(82.4), 1)),
                 focus == 0, 0xFFE8E8F8);
         row += 10;
         mockRow(graphics, px, rowWidth, row,

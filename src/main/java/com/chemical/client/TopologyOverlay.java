@@ -209,7 +209,7 @@ public final class TopologyOverlay
             boolean fault = fault(device.status());
             rows.add(new Row(Component.translatable("chemical.overlay.device",
                     device.kind(), device.status().isBlank() ? "-" : device.status(),
-                    BalanceSnapshot.fmt(device.temperatureK(), 1)),
+                    UnitPreferences.formatTemperature(device.temperatureK(), 1)),
                     fault ? COLOR_BAD : COLOR_TEXT));
         }
         if (snapshot.devices().size() > devices)

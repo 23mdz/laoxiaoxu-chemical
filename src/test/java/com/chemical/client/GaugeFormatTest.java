@@ -1,6 +1,7 @@
 package com.chemical.client;
 
 import com.chemical.container.SimpleChemicalContainer;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -20,6 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GaugeFormatTest
 {
+    @AfterEach
+    void restoreDefaultUnits()
+    {
+        UnitPreferences.reset();
+    }
+
     @Test
     void temperatureLineShowsOneDecimalAndUnit()
     {
@@ -107,6 +114,20 @@ class GaugeFormatTest
         container.setTemperature(20.0);
         assertEquals(List.of("T  20.0 \u00b0C", "P  0 kPa", "\u7eaf\u5ea6 --"),
                 GaugeFormat.lines(container, 0.0));
+    }
+
+    @Test
+    void gaugeLinesFollowTheSelectedUnits()
+    {
+        UnitPreferences.setTemperatureUnit(TemperatureUnit.FAHRENHEIT);
+        UnitPreferences.setPressureUnit(PressureUnit.ATM);
+        assertEquals("T  32.0 \u00b0F", GaugeFormat.temperatureLine(0.0));
+        assertEquals("P  1.000 atm", GaugeFormat.pressureLine(101.325));
+
+        UnitPreferences.setTemperatureUnit(TemperatureUnit.KELVIN);
+        UnitPreferences.setPressureUnit(PressureUnit.BAR);
+        assertEquals("T  273.15 K", GaugeFormat.temperatureLine(0.0));
+        assertEquals("P  1.013 bar", GaugeFormat.pressureLine(101.325));
     }
 
     @Test

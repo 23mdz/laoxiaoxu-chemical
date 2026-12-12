@@ -64,6 +64,10 @@ public final class GaugeOverlay
     {
         if (installed) return;
         installed = true;
+        // V3.2: the gauge is the first reader of the client unit preference, so
+        // the existing client setup entry point also installs the persisted
+        // preference and the /chemical units client command (idempotent).
+        UnitPreferences.install();
         MinecraftForge.EVENT_BUS.addListener(GaugeOverlay::onRenderGui);
     }
 

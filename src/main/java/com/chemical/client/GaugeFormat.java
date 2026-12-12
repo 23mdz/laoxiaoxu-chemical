@@ -3,7 +3,6 @@ package com.chemical.client;
 import com.chemical.container.IChemicalContainer;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
 
@@ -20,6 +19,9 @@ import java.util.function.ToDoubleFunction;
  * P  xxx kPa
  * 纯度 xx%
  * </pre>
+ * <p>V3.2: the temperature and pressure suffixes and values follow
+ * {@link UnitPreferences} (K/°C/°F, kPa/bar/atm); the purity line is
+ * dimensionless and unchanged.</p>
  * <p>Unavailable readings fall back to {@code --}: an empty container has no
  * purity, and a non-finite temperature/pressure is treated as unavailable
  * instead of rendering {@code NaN}.</p>
@@ -63,16 +65,17 @@ public final class GaugeFormat
                 purityLine(container));
     }
 
-    /** {@code T  xx.x °C}. */
+    /** {@code T  xx.x °C} (V3.2: value and suffix follow {@link UnitPreferences}). */
     public static String temperatureLine(double celsius)
     {
-        return "T  " + temperature(celsius) + " \u00b0C";
+        return "T  " + UnitPreferences.formatTemperature(
+                UnitPreferences.kelvinFromCelsius(celsius));
     }
 
-    /** {@code P  xxx kPa}. */
+    /** {@code P  xxx kPa} (V3.2: value and suffix follow {@link UnitPreferences}). */
     public static String pressureLine(double kpa)
     {
-        return "P  " + pressure(kpa) + " kPa";
+        return "P  " + UnitPreferences.formatPressure(kpa);
     }
 
     /** {@code 纯度 xx%}, or {@code 纯度 --} when the container is empty. */
@@ -120,19 +123,6 @@ public final class GaugeFormat
             total += grams;
         }
         return total > 0.0 ? weighted / total : Double.NaN;
-    }
-
-    /** One-decimal temperature value, or {@link #NONE}. */
-    static String temperature(double celsius)
-    {
-        return Double.isFinite(celsius) ? String.format(Locale.ROOT, "%.1f", celsius) : NONE;
-    }
-
-    /** Integer kPa value (negative pressures clamp to 0), or {@link #NONE}. */
-    static String pressure(double kpa)
-    {
-        if (!Double.isFinite(kpa)) return NONE;
-        return Long.toString(Math.round(Math.max(0.0, kpa)));
     }
 
     /** Integer percentage (0..100), or {@link #NONE}. */

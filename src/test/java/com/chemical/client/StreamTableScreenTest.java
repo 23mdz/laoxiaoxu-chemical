@@ -2,6 +2,8 @@ package com.chemical.client;
 
 import com.chemical.network.BalanceSnapshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -9,6 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,6 +26,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class StreamTableScreenTest
 {
+    @AfterEach
+    void restoreDefaultUnits()
+    {
+        UnitPreferences.reset();
+    }
+
     private static BalanceSnapshot.DeviceRow device(String id, String kind, double holdupMol,
                                                     double holdupGrams, double massResidual,
                                                     double duty, int pumpRpm)
@@ -161,5 +170,66 @@ class StreamTableScreenTest
         TopologyOverlay.setEnabledForTest(true);
         assertTrue(TopologyOverlay.enabled());
         TopologyOverlay.setEnabledForTest(false);
+    }
+
+    @Test
+    void streamAndDeviceRowsFollowTheSelectedUnits()
+    {
+        BalanceSnapshot snapshot = snapshot();
+        UnitPreferences.setTemperatureUnit(TemperatureUnit.KELVIN);
+        UnitPreferences.setPressureUnit(PressureUnit.ATM);
+
+        Object[] stream = argumentsOfLine(StreamTableScreen.buildLines(snapshot,
+                StreamTableScreen.Tab.STREAMS, true), "chemical.streams.temp_pressure");
+        assertNotNull(stream, "advanced stream rows must carry a temperature/pressure line");
+        assertEquals("340.0 K", stream[0]);
+        assertEquals("1.0 atm", stream[1]);
+
+        Object[] device = argumentsOfLine(StreamTableScreen.buildLines(snapshot,
+                StreamTableScreen.Tab.DEVICES, false), "chemical.streams.device_state");
+        assertNotNull(device);
+        assertEquals("340.0 K", device[0]);
+        assertEquals("1.0 atm", device[1]);
+
+        UnitPreferences.setPressureUnit(PressureUnit.BAR);
+        Object[] bar = argumentsOfLine(StreamTableScreen.buildLines(snapshot,
+                StreamTableScreen.Tab.DEVICES, false), "chemical.streams.device_state");
+        assertNotNull(bar);
+        assertEquals("1.0 bar", bar[1]);
+    }
+
+    @Test
+    void overlayDeviceTemperatureFollowsTheSelectedUnits()
+    {
+        UnitPreferences.setTemperatureUnit(TemperatureUnit.FAHRENHEIT);
+        Object[] device = argumentsOfRow(TopologyOverlay.rows(snapshot(), 0L),
+                "chemical.overlay.device");
+        assertNotNull(device, "the overlay must render a device temperature row");
+        // 340 K = 66.85 °C = 152.33 °F, one decimal
+        assertEquals("152.3 \u00b0F", device[2]);
+    }
+
+    /** Arguments of the first overlay row with this translatable key, or null. */
+    private static Object[] argumentsOfRow(List<TopologyOverlay.Row> rows, String key)
+    {
+        for (TopologyOverlay.Row row : rows)
+        {
+            if (row.text().getContents() instanceof TranslatableContents contents
+                    && key.equals(contents.getKey()))
+                return contents.getArgs();
+        }
+        return null;
+    }
+
+    /** Arguments of the first table line with this translatable key, or null. */
+    private static Object[] argumentsOfLine(List<StreamTableScreen.Line> lines, String key)
+    {
+        for (StreamTableScreen.Line line : lines)
+        {
+            if (line.text().getContents() instanceof TranslatableContents contents
+                    && key.equals(contents.getKey()))
+                return contents.getArgs();
+        }
+        return null;
     }
 }

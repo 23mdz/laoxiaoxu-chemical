@@ -406,8 +406,8 @@ public class StreamTableScreen extends Screen
                     phaseLabel(stream.phase())), COLOR_TEXT, 1));
             if (!advanced) continue;
             lines.add(new Line(Component.translatable("chemical.streams.temp_pressure",
-                    BalanceSnapshot.fmt(stream.temperatureK(), 1),
-                    BalanceSnapshot.fmt(stream.pressurePa() / 1000.0, 1),
+                    UnitPreferences.formatTemperature(stream.temperatureK(), 1),
+                    UnitPreferences.formatPressure(stream.pressurePa() / 1000.0, 1),
                     phaseLabel(stream.phase())), COLOR_DIM, 1));
             for (ComponentRow component : stream.components())
                 lines.add(new Line(speciesName(component.speciesId()).copy().append("  ")
@@ -435,8 +435,8 @@ public class StreamTableScreen extends Screen
             lines.add(new Line(Component.literal(device.kind() + "  " + device.id()),
                     statusColor(device.status()), 0));
             lines.add(new Line(Component.translatable("chemical.streams.device_state",
-                    BalanceSnapshot.fmt(device.temperatureK(), 1),
-                    BalanceSnapshot.fmt(device.pressurePa() / 1000.0, 1)), COLOR_TEXT, 1));
+                    UnitPreferences.formatTemperature(device.temperatureK(), 1),
+                    UnitPreferences.formatPressure(device.pressurePa() / 1000.0, 1)), COLOR_TEXT, 1));
             if (!advanced) continue;
             if (!device.topComponent().isBlank())
                 lines.add(new Line(speciesName(device.topComponent()), COLOR_DIM, 1));

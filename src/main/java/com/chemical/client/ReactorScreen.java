@@ -291,13 +291,16 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         if (channelTierButton == null && vessel.hasSimChannelMetrics()) installChannelTierControl();
 
         graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
-        // P4.4: the setpoint summary and the measured temperature share one
-        // SetpointReadout, so the panel always shows the pair together.
-        SetpointReadout readout = SetpointReadout.of(thermoSetpoint, container.getTemperature());
+        // P4.4/V3.2: the setpoint summary and the measured temperature share one
+        // scale - the client's current temperature unit - so the pair is always
+        // comparable; the hysteresis is a difference and converts without offset.
         if (thermoControlsInstalled)
             graphics.drawString(font, Component.translatable("chemical.reactor.thermo_summary",
-                            readout.setpointText(),
-                            String.format("%.1f", thermoHysteresis)),
+                            UnitPreferences.formatTemperature(
+                                    UnitPreferences.kelvinFromCelsius(thermoSetpoint),
+                                    SetpointReadout.SETPOINT_DECIMALS),
+                            UnitPreferences.formatTemperatureDelta(thermoHysteresis,
+                                    SetpointReadout.SETPOINT_DECIMALS)),
                     leftPos + 8, topPos + 36, 0xC0C0D0, false);
         if (doseControlsInstalled)
             graphics.drawString(font, Component.translatable("chemical.reactor.dose_summary",
@@ -306,7 +309,9 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
 
         int y = topPos + 24 + (thermoControlsInstalled ? 26 : 0) + (doseControlsInstalled ? 32 : 0);
         graphics.drawString(font, Component.translatable("chemical.reactor.temperature",
-                readout.measuredText(SetpointReadout.REACTOR_TEMPERATURE_DECIMALS)),
+                UnitPreferences.formatTemperature(
+                        UnitPreferences.kelvinFromCelsius(container.getTemperature()),
+                        SetpointReadout.REACTOR_TEMPERATURE_DECIMALS)),
                 leftPos + 10, y, 0xD0D0D0, false);
         y += 12;
         graphics.drawString(font, Component.translatable("chemical.reactor.dtdt",
@@ -316,7 +321,9 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
 
         double pressure = PressureModel.pressureKpa(container);
         graphics.drawString(font, Component.translatable("chemical.reactor.pressure",
-                pressure > 1e-6 ? String.format("%.1f", pressure) : "--"), leftPos + 10, y, 0xD0D0D0, false);
+                pressure > 1e-6 ? UnitPreferences.formatPressure(pressure, 1)
+                        : UnitPreferences.formatPressure(Double.NaN, 1)),
+                leftPos + 10, y, 0xD0D0D0, false);
         y += 12;
 
         var phEstimate = PhCalculator.estimate(container);
