@@ -23,7 +23,7 @@
 
 - 5 个 `package-info.java` 统一四段式：**Problem it solves / Invariants / Dependency direction / Callers**，并显式声明 core 包“不 import MC、只向下依赖”。
 - 5 个公共类注释补 `Problem:` / `Invariants:` / `Callers:` 三段，保留原说明不删。
-- 验证方式：`./gradlew compileJava` — **BUILD SUCCESSFUL in 11s**（2026-12-13，`--offline`；编译告警为既有的 7 条 deprecation，不是本轮引入）。
+- 验证方式：`./gradlew compileJava` — **BUILD SUCCESSFUL in 7s**（2026-12-13，`--offline`；编译告警为既有的 7 条 deprecation，不是本轮引入）。
 
 ---
 
@@ -63,9 +63,9 @@
 | `systems.generator.max_ms_per_tick` | 0.30 | 生成/提案系统 |
 | `systems.network.max_ms_per_tick` | 0.40 | 管网调度系统 |
 | `degrade_after_ticks` | 20 | 连续超预算多少次后降级 |
-| `degrade_factor` | 0.5 | 降级后保留的可选工作比例（0 = 全停） |
+| `degrade_factor` | 0.5 | 配置项，`BudgetGovernor` 暴露并在 `/chemical budgets` 显示；**当前没有系统按此比例缩放工作**（见下） |
 
-降级规则：连续 `degrade_after_ticks` 次超预算 → 该系统的可选工作乘 `degrade_factor`；恢复窗口同样按样本数。缺文件/缺字段/坏 JSON 回落内置默认，不抛异常；`max_ms_per_tick=0` 表示只测量不降级。
+降级规则：连续 `degrade_after_ticks` 次超预算 → 该系统被标记为 degraded；恢复窗口同样按样本数。`degrade_factor` 目前只是配置/展示值——**puddle 的降级是硬跳过额外效果**（不伤害/不腐蚀/不点燃/不中毒，只保留无害的寿命记账），不是“乘 0.5”。缺文件/缺字段/坏 JSON 回落内置默认，不抛异常；`max_ms_per_tick=0` 表示只测量不降级；未知系统忽略并告警；`reload` 失败保留上一份良好表。
 
 **接入状态（截至本文写作）**：
 
@@ -73,10 +73,10 @@
 | --- | --- | --- |
 | network | ✅ `recordNanos` | `apparatus/network/NetworkScheduler.java` |
 | puddle | ✅ `recordNanos` + `isDegraded` 跳过额外效果 | `block/PuddleBlock.java` |
-| explosion | ✅ `recordNanos`（延迟降级未实现） | `chemistry/ExplosionSafety.java` |
+| explosion | ✅ `recordNanos`；降级时**不延迟一 tick**：`scheduleTick` 只调 `Block#tick`，没有方块会从 tick 钩子重入 `detonate`，会静默丢失爆炸；代码注释说明这是设计允许的回退（只测量/报告） | `chemistry/ExplosionSafety.java` |
 | reaction / hazard / generator | ❌ 只有预算行，尚无 `recordNanos` 调用 | 全仓 grep 仅 network/puddle/explosion 三处 |
 
-命令：`/chemical budgets` 打印每系统预算与当前降级状态。**验证状态：本轮的代码改动由并行的预算任务负责，本文作者未重跑 JUnit/SELFTEST；数字与接入结论以该任务最终报告为准（未验证）。本文所在提交只含“契约记录”这一份文档，`budgets.json` 与 `BudgetRegistry`/`BudgetGovernor`/接入代码由预算任务自行提交。**
+命令：`/chemical budgets` 打印每系统预算与当前降级状态。**验证状态（已复跑）**：预算代码在 `df18ec2`；JUnit **1396/0**、SELFTEST **2357+29/0**；`reaction`/`hazard`/`generator` 仍只有预算行与 Governor API，无 `recordNanos` 调用点；`explosion` 只测量、不做延迟降级（`scheduleTick` 无法安全重入 detonate）。
 
 ### 3.2 场景预算与历史实测（引用，不重跑）
 
