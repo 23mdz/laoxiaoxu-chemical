@@ -42,7 +42,7 @@ class ApparatusFamiliesTest
 {
     private static final String RESOURCE_DIR = "/assets/chemical/apparatus/";
     private static final int LEGACY_COUNT = 99;
-    private static final int FAMILY_COUNT = 35;
+    private static final int FAMILY_COUNT = 36;
     private static final int ALIAS_COUNT = 99;
 
     private static JsonElement document(String name) throws IOException
@@ -150,14 +150,14 @@ class ApparatusFamiliesTest
     }
 
     @Test
-    void retortStaysExactWhileAliasResolvesToTheFlaskFamily()
+    void exactLegacyStaysExactWhileAliasResolvesToItsFamily()
     {
-        ApparatusType exact = ApparatusRegistry.get("retort").orElseThrow();
-        assertEquals("retort", exact.id(), "get() must not alias-resolve");
-        assertEquals("Retort", exact.nameEn());
-        ApparatusType viaAlias = ApparatusRegistry.getOrAlias("retort").orElseThrow();
+        ApparatusType exact = ApparatusRegistry.get("round_flask").orElseThrow();
+        assertEquals("round_flask", exact.id(), "get() must not alias-resolve");
+        ApparatusType viaAlias = ApparatusRegistry.getOrAlias("round_flask").orElseThrow();
         assertEquals("flask", viaAlias.id());
-        assertEquals("flask", ApparatusRegistry.familyOf("retort").orElseThrow());
+        assertEquals("flask", ApparatusRegistry.familyOf("round_flask").orElseThrow());
+        assertEquals("retort", ApparatusRegistry.getOrAlias("retort").orElseThrow().id());
     }
 
     @Test
@@ -168,7 +168,7 @@ class ApparatusFamiliesTest
         List<ApparatusType> variants = ApparatusRegistry.variantsOf("flask");
         assertEquals(11, variants.size());
         assertEquals(expected, ids(variants));
-        assertTrue(ids(variants).contains("retort"));
+        assertTrue(ids(variants).contains("distillation_flask"));
     }
 
     @Test
@@ -199,9 +199,10 @@ class ApparatusFamiliesTest
      * restores the family afterwards).
      */
     @Test
-    void aLaterRegistrationOverridesTheFamilyType()
+    void aLaterRegistrationOverridesTheFamilyType() throws IOException
     {
         ApparatusType family = ApparatusRegistry.get("flask").orElseThrow();
+        String exactRoundFlask = legacyEntry("round_flask").get("name_en").getAsString();
         try
         {
             JsonObject override = new JsonObject();
@@ -209,15 +210,15 @@ class ApparatusFamiliesTest
             override.addProperty("name_en", "Flask Override");
             ApparatusRegistry.register(ApparatusRegistry.parseApparatus(override));
             assertEquals("Flask Override", ApparatusRegistry.get("flask").orElseThrow().nameEn());
-            assertEquals("Flask Override", ApparatusRegistry.getOrAlias("retort").orElseThrow().nameEn());
-            assertEquals("Retort", ApparatusRegistry.get("retort").orElseThrow().nameEn(),
-                    "exact legacy retort must not pick up the family override");
+            assertEquals("Flask Override", ApparatusRegistry.getOrAlias("round_flask").orElseThrow().nameEn());
+            assertEquals(exactRoundFlask, ApparatusRegistry.get("round_flask").orElseThrow().nameEn(),
+                    "exact legacy round_flask must not pick up the family override");
         }
         finally
         {
             ApparatusRegistry.register(family);
         }
-        assertEquals("Flask", ApparatusRegistry.getOrAlias("retort").orElseThrow().nameEn());
-        assertEquals("Retort", ApparatusRegistry.get("retort").orElseThrow().nameEn());
+        assertEquals("Flask", ApparatusRegistry.getOrAlias("round_flask").orElseThrow().nameEn());
+        assertEquals(exactRoundFlask, ApparatusRegistry.get("round_flask").orElseThrow().nameEn());
     }
 }
