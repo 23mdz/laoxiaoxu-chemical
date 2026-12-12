@@ -1,6 +1,11 @@
 Chemical asset notice
 =====================
 
+This notice covers assets only. The Chemical source code, data files and
+documentation are licensed under the MIT License in LICENSE.txt; the MIT
+license grants no rights to Minecraft, Minecraft Forge or any other
+third-party work.
+
 All Chemical-specific visual and audio assets in this repository were produced
 for this project:
 

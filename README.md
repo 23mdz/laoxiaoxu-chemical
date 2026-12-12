@@ -301,3 +301,33 @@ com.chemical
   network       ChemicalNetwork (C2S settings/redstone/stream snapshot + S2C trend/stream snapshot packets)
   debug         self-test suites (legacy removal, redstone control, thermal scenarios, organic types, flowsheet, continuous units, production line, P3.5 devices, distillation column, P3.6 channels, P3.7 worldgen/polymer/economy, P3.8 controller, P3.9 save migration)
 ```
+
+## License
+
+Chemical is released under the MIT License.
+
+Copyright (c) 2026 laoxiaoxu
+
+The full text is in [LICENSE.txt](LICENSE.txt). The MIT license covers the
+source code, data files and documentation authored in this repository. Visual,
+audio and model assets are project-original as described in
+[ASSET_NOTICE.txt](ASSET_NOTICE.txt); Minecraft, Minecraft Forge and their
+assets remain the property of their respective owners and are not covered by
+this license.
+
+## 项目链接
+
+- GitHub: <https://github.com/laoxiaoxu/chemical>
+- Issue tracker: <https://github.com/laoxiaoxu/chemical/issues>
+- 更新记录：[changelog.txt](changelog.txt)
+
+## 作者与致谢
+
+- 作者 / 维护者：laoxiaoxu（`mod_authors`，显示于 Forge 模组列表）
+- 第三方署名、Forge / FML / MCP 声明与致谢：[CREDITS.txt](CREDITS.txt)
+
+## 素材声明
+
+- [ASSET_NOTICE.txt](ASSET_NOTICE.txt)：本项目贴图、模型、界面美术与音效的
+  来源和授权范围；仓库不包含第三方素材。
+- 若后续引入任何第三方素材，必须先在 `ASSET_NOTICE.txt` 记录来源与许可证。
