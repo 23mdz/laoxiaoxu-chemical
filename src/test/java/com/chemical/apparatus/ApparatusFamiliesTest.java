@@ -42,7 +42,7 @@ class ApparatusFamiliesTest
 {
     private static final String RESOURCE_DIR = "/assets/chemical/apparatus/";
     private static final int LEGACY_COUNT = 99;
-    private static final int FAMILY_COUNT = 30;
+    private static final int FAMILY_COUNT = 35;
     private static final int ALIAS_COUNT = 99;
 
     private static JsonElement document(String name) throws IOException
@@ -161,12 +161,12 @@ class ApparatusFamiliesTest
     }
 
     @Test
-    void flaskExposesItsTwelveLegacyVariants() throws IOException
+    void flaskExposesItsElevenLegacyVariants() throws IOException
     {
         List<String> expected = familyTable().get("flask");
-        assertEquals(12, expected.size(), "families.json must list 12 flask variants");
+        assertEquals(11, expected.size(), "families.json must list 11 flask variants");
         List<ApparatusType> variants = ApparatusRegistry.variantsOf("flask");
-        assertEquals(12, variants.size());
+        assertEquals(11, variants.size());
         assertEquals(expected, ids(variants));
         assertTrue(ids(variants).contains("retort"));
     }
