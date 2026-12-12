@@ -11,10 +11,15 @@ import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -54,6 +59,115 @@ public class PipeBlockEntity extends BlockEntity implements NetworkNode
     public void loadFromItem(CompoundTag tag)
     {
         if (tag != null) buffer.deserializeNBT(tag);
+    }
+
+    // ------------------------------------------------------------------ P2.10
+    // Visible flow: while the buffer holds something, the pipe puffs a particle
+    // every few ticks. The rule is server side only and stateless - it reads
+    // the buffer and the game time, so nothing is written on the client.
+
+    /** One particle burst every fifth game tick. */
+    public static final int FLOW_INTERVAL_TICKS = 5;
+    /** Colour used when the dominant buffer substance cannot be resolved. */
+    public static final int FLOW_FALLBACK_COLOR = 0x66CCFF;
+    /** Distance from the pipe centre towards a connected arm, in blocks. */
+    private static final double FLOW_OFFSET = 0.2;
+    /** Upper bound of the 1..2 particles per burst. */
+    private static final int FLOW_MAX_PARTICLES = 2;
+
+    /**
+     * Pure emission rule: an empty buffer never emits, a non-empty buffer
+     * emits one burst on every {@value #FLOW_INTERVAL_TICKS}th game tick.
+     * Kept free of level state so a plain JUnit test can pin the cadence.
+     */
+    public static boolean shouldEmit(boolean empty, long gameTime)
+    {
+        return !empty && gameTime % FLOW_INTERVAL_TICKS == 0;
+    }
+
+    /**
+     * Server ticker installed by {@code PipeBlock#getTicker}. Emits one or two
+     * particles inside the pipe - at the centre for an isolated pipe, otherwise
+     * {@value #FLOW_OFFSET} blocks into a random connected arm. Liquids show
+     * vanilla water droplets, everything else a dust puff tinted with the
+     * dominant substance colour.
+     */
+    public static void serverTick(Level level, BlockPos pos, BlockState state, PipeBlockEntity pipe)
+    {
+        if (level == null || pipe == null || level.isClientSide) return;
+        if (!shouldEmit(pipe.buffer.isEmpty(), level.getGameTime())) return;
+
+        RandomSource random = level.random;
+        ParticleOptions particle = flowParticle(pipe.buffer);
+        int particles = 1 + random.nextInt(FLOW_MAX_PARTICLES);
+        for (int i = 0; i < particles; i++)
+        {
+            Direction arm = connectedArm(state, random);
+            double x = pos.getX() + 0.5 + (arm == null ? 0.0 : arm.getStepX() * FLOW_OFFSET);
+            double y = pos.getY() + 0.5 + (arm == null ? 0.0 : arm.getStepY() * FLOW_OFFSET);
+            double z = pos.getZ() + 0.5 + (arm == null ? 0.0 : arm.getStepZ() * FLOW_OFFSET);
+            com.chemical.chemistry.Effects.particle(level, particle, x, y, z, 0.02, 0.02, 0.02);
+        }
+    }
+
+    /** A connected arm picked uniformly, or null when the pipe is isolated. */
+    private static Direction connectedArm(BlockState state, RandomSource random)
+    {
+        Direction picked = null;
+        int connected = 0;
+        for (Direction dir : Direction.values())
+        {
+            if (!state.getValue(PipeBlock.propertyFor(dir))) continue;
+            connected++;
+            if (random.nextInt(connected) == 0) picked = dir;
+        }
+        return picked;
+    }
+
+    /** Dominant buffer component by volume, or "" when the buffer is empty. */
+    private static String dominantSubstance(IChemicalContainer container)
+    {
+        String dominant = "";
+        double best = 0.0;
+        for (Map.Entry<String, Double> entry : container.getContents().entrySet())
+        {
+            double volume = container.getVolume(entry.getKey());
+            if (volume > best)
+            {
+                best = volume;
+                dominant = entry.getKey();
+            }
+        }
+        return dominant;
+    }
+
+    /**
+     * Particle for the current contents: water droplets for a liquid, coloured
+     * dust otherwise. An unknown or broken substance falls back to
+     * {@link #FLOW_FALLBACK_COLOR} instead of breaking the tick.
+     */
+    private static ParticleOptions flowParticle(IChemicalContainer container)
+    {
+        String dominant = dominantSubstance(container);
+        com.chemical.api.Substance substance = null;
+        if (!dominant.isEmpty())
+        {
+            try
+            {
+                substance = com.chemical.chemistry.SubstanceManager.get(dominant).orElse(null);
+            }
+            catch (RuntimeException ignored)
+            {
+                // a broken substance registry must not stop the flow tick
+            }
+        }
+        if (substance != null && substance.state() == com.chemical.api.SubstanceState.LIQUID)
+            return ParticleTypes.DRIPPING_WATER;
+        int rgb = substance == null ? FLOW_FALLBACK_COLOR : substance.color() & 0xFFFFFF;
+        return new DustParticleOptions(new Vector3f(
+                ((rgb >> 16) & 0xFF) / 255.0F,
+                ((rgb >> 8) & 0xFF) / 255.0F,
+                (rgb & 0xFF) / 255.0F), 0.9F);
     }
 
     @Override

@@ -95,7 +95,14 @@ public class PipeBlock extends BaseEntityBlock
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type)
     {
-        return null; // flow is driven by the network scheduler
+        // P2.10: flow particles are a server-side effect; the client path stays
+        // a no-op so no visual state is ever written client side
+        if (level.isClientSide) return null;
+        return (l, p, s, be) ->
+        {
+            if (be instanceof com.chemical.blockentity.PipeBlockEntity pipe)
+                com.chemical.blockentity.PipeBlockEntity.serverTick(l, p, s, pipe);
+        };
     }
 
     @Override
