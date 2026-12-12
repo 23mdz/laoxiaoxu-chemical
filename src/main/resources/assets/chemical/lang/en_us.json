@@ -787,6 +787,7 @@
   "chemical.guide.close": "Close",
   "chemical.guide.routes": "Routes",
   "chemical.guide.hint": "Esc closes - Preview: 5 s hologram",
+  "chemical.guide.glossary.hint": "Glossary: /chemical glossary (click to open)",
   "chemical.guide.progress": "%s%% converted",
   "chemical.guide.mock.main": "Main %s mol/tick",
   "chemical.guide.mock.side": "Side %s mol/tick",

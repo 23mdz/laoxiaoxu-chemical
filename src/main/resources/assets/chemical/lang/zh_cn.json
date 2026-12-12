@@ -787,6 +787,7 @@
   "chemical.guide.close": "关闭",
   "chemical.guide.routes": "反应路线",
   "chemical.guide.hint": "Esc 关闭 · 预览生成 5 秒全息",
+  "chemical.guide.glossary.hint": "化学词典：/chemical glossary（点击打开）",
   "chemical.guide.progress": "转化 %s%%",
   "chemical.guide.mock.main": "主反应 %s mol/tick",
   "chemical.guide.mock.side": "副反应 %s mol/tick",

@@ -30,7 +30,13 @@ import java.util.List;
 public final class GuideScreen extends Screen
 {
     private static final int PANEL_WIDTH = 320;
-    private static final int PANEL_HEIGHT = 212;
+    // V3.3: 14 px taller than P1.10 so the glossary entry hint fits under the
+    // two content panels without moving or resizing any existing control.
+    private static final int PANEL_HEIGHT = 226;
+    /** Height of the two content panels (kept at the old 156 px). */
+    private static final int CONTENT_HEIGHT = PANEL_HEIGHT - 70;
+    /** Additive glossary entry strip drawn under the content panels. */
+    private static final int GLOSSARY_HINT_HEIGHT = 14;
     private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5};
 
     /** 100 client ticks = 5 s. */
@@ -277,6 +283,9 @@ public final class GuideScreen extends Screen
     public static void installHologramTicker()
     {
         TopologyOverlay.install();
+        // V3.3: the client command dispatcher needs a setup-time listener; the
+        // guide setup is already the single client-setup call for this screen.
+        GlossaryClient.install();
         if (tickerInstalled) return;
         tickerInstalled = true;
         MinecraftForge.EVENT_BUS.addListener(GuideScreen::onClientTick);
@@ -498,11 +507,11 @@ public final class GuideScreen extends Screen
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
     {
         renderBackground(graphics);
-        drawPanel(graphics);
+        drawPanel(graphics, mouseX, mouseY);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    private void drawPanel(GuiGraphics graphics)
+    private void drawPanel(GuiGraphics graphics, int mouseX, int mouseY)
     {
         int x = panelX;
         int y = panelY;
@@ -517,12 +526,52 @@ public final class GuideScreen extends Screen
 
         drawChapterList(graphics, x + 8, y + 26);
         drawPage(graphics, x + 106, y + 26, PANEL_WIDTH - 114);
+        drawGlossaryHint(graphics, mouseX, mouseY);
+    }
+
+    /**
+     * V3.3 entry point: one clickable strip under the panels that runs the
+     * client-local {@code /chemical glossary} command. No widget is added, so
+     * the manual keeps its existing controls, chapters and pages.
+     */
+    private void drawGlossaryHint(GuiGraphics graphics, int mouseX, int mouseY)
+    {
+        int x = panelX + 8;
+        int y = panelY + 26 + CONTENT_HEIGHT;
+        int width = PANEL_WIDTH - 16;
+        boolean hover = isGlossaryHint(mouseX, mouseY);
+        graphics.fill(x, y, x + width, y + GLOSSARY_HINT_HEIGHT, hover ? 0xFF1B2738 : 0xFF121821);
+        graphics.fill(x, y, x + width, y + 1, hover ? 0xFF6FA8DC : 0xFF2C3A4E);
+        String text = font.plainSubstrByWidth(
+                Component.translatable("chemical.guide.glossary.hint").getString(), width - 8);
+        graphics.drawString(font, text, x + 4, y + 3, hover ? 0xFFF5D04E : 0xFFA0B0C8, false);
+    }
+
+    private boolean isGlossaryHint(double mouseX, double mouseY)
+    {
+        int x = panelX + 8;
+        int y = panelY + 26 + CONTENT_HEIGHT;
+        return mouseX >= x && mouseX < x + PANEL_WIDTH - 16
+                && mouseY >= y && mouseY < y + GLOSSARY_HINT_HEIGHT;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    {
+        if (button == 0 && isGlossaryHint(mouseX, mouseY))
+        {
+            // Close first: the command prints into chat, which the screen masks.
+            onClose();
+            GlossaryClient.openGlossary();
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private void drawChapterList(GuiGraphics graphics, int x, int y)
     {
         int lw = 92;
-        int lh = PANEL_HEIGHT - 56;
+        int lh = CONTENT_HEIGHT;
         graphics.fill(x, y, x + lw, y + lh, 0xFF10151D);
         graphics.fill(x, y, x + lw, y + 1, 0xFF2C3A4E);
 
@@ -556,7 +605,7 @@ public final class GuideScreen extends Screen
 
     private void drawPage(GuiGraphics graphics, int x, int y, int width)
     {
-        int height = PANEL_HEIGHT - 56;
+        int height = CONTENT_HEIGHT;
         graphics.fill(x, y, x + width, y + height, 0xFF10151D);
         graphics.fill(x, y, x + width, y + 1, 0xFF2C3A4E);
 
