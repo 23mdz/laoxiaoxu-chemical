@@ -58,6 +58,15 @@ public final class ChemicalNetwork
                 StreamSnapshotRequestC2S::handle);
         CHANNEL.registerMessage(11, StreamSnapshotS2C.class, StreamSnapshotS2C::encode,
                 StreamSnapshotS2C::decode, StreamSnapshotS2C::handle);
+        // P1.5: right-click variant chooser. The client only names the variant;
+        // the server checks it belongs to the stack's family before writing NBT.
+        CHANNEL.registerMessage(12, VariantSelectC2S.class, VariantSelectC2S::encode,
+                VariantSelectC2S::decode, VariantSelectC2S::handle);
+    }
+
+    public static void sendVariantSelect(net.minecraft.world.InteractionHand hand, String variantId)
+    {
+        CHANNEL.send(PacketDistributor.SERVER.noArg(), new VariantSelectC2S(hand, variantId));
     }
 
     public static void sendMachineControl(BlockPos pos, byte mode)
@@ -850,6 +859,46 @@ public final class ChemicalNetwork
             NetworkEvent.Context context = ctx.get();
             context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> com.chemical.client.StreamClientCache.accept(msg)));
+            context.setPacketHandled(true);
+        }
+    }
+
+    /**
+     * P1.5 client -> server: switch the family apparatus stack in {@code hand}
+     * to {@code variantId}. The server re-resolves the stack's family, rejects
+     * anything outside it, writes the {@code apparatus_variant} NBT, resets the
+     * seal and re-syncs the slot.
+     */
+    public record VariantSelectC2S(net.minecraft.world.InteractionHand hand, String variantId)
+    {
+        public static void encode(VariantSelectC2S msg, FriendlyByteBuf buf)
+        {
+            buf.writeVarInt(msg.hand.ordinal());
+            buf.writeUtf(msg.variantId, 64);
+        }
+
+        public static VariantSelectC2S decode(FriendlyByteBuf buf)
+        {
+            net.minecraft.world.InteractionHand[] hands = net.minecraft.world.InteractionHand.values();
+            int ordinal = buf.readVarInt();
+            net.minecraft.world.InteractionHand hand = ordinal >= 0 && ordinal < hands.length
+                    ? hands[ordinal] : net.minecraft.world.InteractionHand.MAIN_HAND;
+            return new VariantSelectC2S(hand, buf.readUtf(64));
+        }
+
+        public static void handle(VariantSelectC2S msg, Supplier<NetworkEvent.Context> ctx)
+        {
+            NetworkEvent.Context context = ctx.get();
+            context.enqueueWork(() ->
+            {
+                var player = context.getSender();
+                if (player == null) return;
+                net.minecraft.world.item.ItemStack stack = player.getItemInHand(msg.hand);
+                if (!com.chemical.item.ApparatusVariants.applyVariant(stack, msg.variantId)) return;
+                // the tag was mutated in place: write the slot back and re-sync it
+                player.setItemInHand(msg.hand, stack);
+                player.inventoryMenu.broadcastChanges();
+            });
             context.setPacketHandled(true);
         }
     }

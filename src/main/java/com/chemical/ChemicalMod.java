@@ -112,6 +112,10 @@ public class ChemicalMod
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                         com.chemical.menu.PourMenu::fromBuffer));
 
+        ChemicalRegistries.VARIANT_MENU = ChemicalRegistries.MENUS.register("apparatus_variant",
+                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                        com.chemical.menu.VariantMenu::fromBuffer));
+
         ChemicalRegistries.PROCESS_MENU = ChemicalRegistries.MENUS.register("process",
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                         com.chemical.menu.ProcessMenu::fromBuffer));
@@ -223,6 +227,9 @@ public class ChemicalMod
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.POUR_MENU.get(),
                     com.chemical.client.PourScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.VARIANT_MENU.get(),
+                    com.chemical.client.VariantScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.PROCESS_MENU.get(),
                     com.chemical.client.ProcessScreen::new);

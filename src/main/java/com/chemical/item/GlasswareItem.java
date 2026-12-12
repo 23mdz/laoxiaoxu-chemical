@@ -5,9 +5,14 @@ import com.chemical.apparatus.ApparatusType;
 import com.chemical.util.ContainerItemBehavior;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 
@@ -48,6 +53,24 @@ public class GlasswareItem extends Item
     public ICapabilityProvider initCapabilities(ItemStack stack, @Nullable CompoundTag nbt)
     {
         return ContainerItemBehavior.provider(stack, getType().defaultCapacity(), getType().hasFlag("SEALED"));
+    }
+
+    /**
+     * P1.5: sneak + right-click with a family stack in the main hand opens the
+     * variant chooser; plain use is unchanged.
+     */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand)
+    {
+        InteractionResultHolder<ItemStack> menu = ApparatusVariants.handleSneakUseResult(level, player, hand);
+        return menu != null ? menu : super.use(level, player, hand);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context)
+    {
+        InteractionResult menu = ApparatusVariants.handleSneakUse(context.getLevel(), context.getPlayer());
+        return menu != null ? menu : super.useOn(context);
     }
 
     @Override

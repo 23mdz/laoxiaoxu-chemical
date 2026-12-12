@@ -5,10 +5,15 @@ import com.chemical.apparatus.ApparatusType;
 import com.chemical.util.ContainerItemBehavior;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
@@ -105,6 +110,24 @@ public class GenericApparatusItem extends BlockItem
     public static ApparatusType typeOf(ItemStack stack)
     {
         return ApparatusRegistry.resolve(idOf(stack), variantOf(stack));
+    }
+
+    /**
+     * P1.5: sneak + right-click with a family stack in the main hand opens the
+     * variant chooser; a plain right-click keeps placing the block.
+     */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand)
+    {
+        InteractionResultHolder<ItemStack> menu = ApparatusVariants.handleSneakUseResult(level, player, hand);
+        return menu != null ? menu : super.use(level, player, hand);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context)
+    {
+        InteractionResult menu = ApparatusVariants.handleSneakUse(context.getLevel(), context.getPlayer());
+        return menu != null ? menu : super.useOn(context);
     }
 
     @Override

@@ -63,6 +63,8 @@ public final class ChemicalRegistries
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.StatusMenu>> STATUS_MENU;
     /** Amount chooser for pouring a held container into a vessel. */
     public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.PourMenu>> POUR_MENU;
+    /** Right-click variant chooser of a family apparatus item. */
+    public static net.minecraftforge.registries.RegistryObject<net.minecraft.world.inventory.MenuType<com.chemical.menu.VariantMenu>> VARIANT_MENU;
     /** Pump block positions for the block entity type. */
     public static final java.util.List<RegistryObject<Block>> PUMP_BLOCKS = new java.util.ArrayList<>();
     /** Pipe blocks (one block entity type for all of them). */
