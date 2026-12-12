@@ -25,10 +25,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * this test replays an under-dose, an endpoint and an over-dose without a
  * level.</p>
  *
- * <p><b>Model note:</b> {@link PhCalculator} treats a strong acid + strong base
- * mixture as already neutralised (pH 7.0), so it cannot produce a gradual pH
- * ramp by itself. The per-drop pH values below are therefore explicit readings;
- * the container test at the end pins the composition-based
+ * <p><b>Model note:</b> {@link PhCalculator} now follows the net strong
+ * acid/base concentration (P4.3b), so it can produce the pH ramp by itself;
+ * the per-drop pH values below are still explicit readings so this test pins
+ * the pure endpoint/session rules independently of the calculator. The
+ * container test at the end pins the composition-based
  * {@link Indicators#colourOf} contract only.</p>
  */
 class TitrationEndpointTest

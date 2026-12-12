@@ -196,6 +196,8 @@
   "chemical.msg.lamp_off": "Alcohol lamp put out",
   "chemical.tooltip.mass": "Total mass: %s g",
   "chemical.msg.titrate": "Added %s mL. Vessel is now %s",
+  "chemical.msg.titration_total": "Titration: %s mL total, pH %s%s",
+  "chemical.msg.titration_endpoint": ", endpoint at %s mL",
   "advancements.chemical.root.title": "Chemical",
   "advancements.chemical.root.description": "Laboratory glassware, chemistry and a lot of glass",
   "advancements.chemical.bottle.title": "First Bottle",

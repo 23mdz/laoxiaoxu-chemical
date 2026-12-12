@@ -196,6 +196,8 @@
   "chemical.msg.lamp_off": "酒精灯已熄灭",
   "chemical.tooltip.mass": "总质量: %s g",
   "chemical.msg.titrate": "滴加 %s mL，容器现在是%s",
+  "chemical.msg.titration_total": "滴定累计 %s mL，pH %s%s",
+  "chemical.msg.titration_endpoint": "，终点 %s mL",
   "advancements.chemical.root.title": "化学",
   "advancements.chemical.root.description": "实验器材、化学反应，和数不清的玻璃",
   "advancements.chemical.bottle.title": "第一瓶试剂",

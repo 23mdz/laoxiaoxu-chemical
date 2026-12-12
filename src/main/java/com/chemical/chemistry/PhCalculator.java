@@ -10,10 +10,15 @@ import java.util.OptionalDouble;
  * <p>Only aqueous systems get a pH (water present). Strong acids/bases are
  * treated as fully dissociated (one proton / one hydroxide per molecule);
  * weak acids/bases use the Henderson-Hasselbalch approximation. When both a
- * strong acid and a strong base are present they are assumed neutralised
- * (the neutralisation reaction has already consumed them). This is a
- * gameplay model, not a thermodynamic one, but it keeps the familiar order
- * of magnitude: 0.1 M HCl ~ pH 1, 0.1 M NaOH ~ pH 13, 0.1 M acetic ~ 2.9.</p>
+ * strong acid and a strong base are present the <em>net</em> strong
+ * concentration {@code d = strongAcid - strongBase} decides the pH: an acid
+ * excess (d &gt; 0) gives {@code -log10(d)}, a base excess (d &lt; 0) gives
+ * {@code 14 + log10(-d)} and an exact stoichiometric match is neutral. This
+ * makes a burette titration produce a real pH curve instead of a jump from a
+ * strong acid to a strong base. Weak acids/bases only decide the pH when no
+ * strong acid/base is present. This is a gameplay model, not a thermodynamic
+ * one, but it keeps the familiar order of magnitude: 0.1 M HCl ~ pH 1,
+ * 0.1 M NaOH ~ pH 13, 0.1 M acetic ~ 2.9.</p>
  */
 public final class PhCalculator
 {
@@ -66,15 +71,22 @@ public final class PhCalculator
         }
 
         double pH;
-        if (strongAcid > 0)
+        if (strongAcid > 0 || strongBase > 0)
         {
-            // strong base fully neutralises the strong acid before it shows
-            if (strongBase > 0) return OptionalDouble.of(7.0);
-            pH = -Math.log10(Math.max(strongAcid, 1e-12));
-        }
-        else if (strongBase > 0)
-        {
-            pH = 14.0 + Math.log10(Math.max(strongBase, 1e-12));
+            double net = strongAcid - strongBase;
+            if (net > 0)
+            {
+                pH = -Math.log10(Math.max(net, 1e-12));
+            }
+            else if (net < 0)
+            {
+                pH = 14.0 + Math.log10(Math.max(-net, 1e-12));
+            }
+            else
+            {
+                // exactly stoichiometric: the neutralisation consumes both sides
+                return OptionalDouble.of(7.0);
+            }
         }
         else if (weakAcidConc > 0)
         {

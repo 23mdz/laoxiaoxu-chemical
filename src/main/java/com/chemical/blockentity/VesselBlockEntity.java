@@ -16,6 +16,7 @@ import com.chemical.apparatus.network.NodeKind;
 import com.chemical.apparatus.network.NetworkAlarm;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.core.save.SaveCategory;
+import com.chemical.chemistry.Titration;
 import net.minecraft.core.Direction;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -33,6 +34,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 /**
  * A placed piece of apparatus: stores its {@link SimpleChemicalContainer},
@@ -107,6 +109,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public static final double MAX_THERMO_HYSTERESIS_C = 50.0;
     /** Absolute bound of a persisted dT/dt snapshot (K per tick); larger tags are rejected. */
     public static final double MAX_SIM_DTDT_K_PER_TICK = 1.0e6;
+    /** Absolute bound of a persisted titration volume (mL); larger tags are rejected. */
+    public static final double MAX_TITRATION_ML = 1.0e5;
 
     private final SimpleChemicalContainer container = new SimpleChemicalContainer(500);
     private final SimpleChemicalContainer dosingBuffer = new SimpleChemicalContainer(500);
@@ -124,6 +128,16 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private double thermoHysteresisC = DEFAULT_THERMO_HYSTERESIS_C;
     /** Latched SWITCH output; survives ticks inside the hysteresis band. */
     private boolean thermoLatched;
+    /**
+     * P4.3b: burette titration carried by this vessel. The session accumulates
+     * the delivered volume and remembers the first drop that crossed the
+     * endpoint; {@code titrationEndpointMl}/{@code titrationEndpointPh} stay
+     * NaN until then (NaN is also the "not reached" form written to NBT).
+     */
+    private Titration.Session titration = new Titration.Session();
+    private double titrationMl;
+    private double titrationEndpointMl = Double.NaN;
+    private double titrationEndpointPh = Double.NaN;
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
     /** Snapshot fields for the reactor panel (synced from the server). */
     private double simDTdt;
@@ -522,6 +536,151 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         return engine;
     }
 
+    // ---------------------------------------------------------- titration ----
+
+    /**
+     * P4.3b: records one burette addition. The cumulative volume and the first
+     * endpoint crossing are kept by a {@link Titration.Session} (target pH 7.0
+     * for the strong acid / strong base case), so a drop after the endpoint
+     * still accumulates volume but never reports a second endpoint.
+     *
+     * @return the after-drop pH when this addition crossed the endpoint, empty
+     *         otherwise (including for a drop after the endpoint)
+     */
+    public OptionalDouble recordTitration(double addedMl, OptionalDouble before, OptionalDouble after)
+    {
+        OptionalDouble hit = titration.deliver(addedMl, before, after);
+        titrationMl = titration.deliveredMl();
+        if (titration.reached())
+        {
+            titrationEndpointMl = titration.endpointMl().orElse(Double.NaN);
+            titrationEndpointPh = titration.endpointPh().orElse(Double.NaN);
+        }
+        setChanged();
+        return hit;
+    }
+
+    /** Delivered titration volume so far, millilitres. */
+    public double getTitrationMl()
+    {
+        return titrationMl;
+    }
+
+    /** Cumulative volume at the first endpoint crossing, or NaN before it. */
+    public double getTitrationEndpointMl()
+    {
+        return titrationEndpointMl;
+    }
+
+    /** pH at the first endpoint crossing, or NaN before it. */
+    public double getTitrationEndpointPh()
+    {
+        return titrationEndpointPh;
+    }
+
+    /** True once a drop crossed the endpoint (the NaN sentinel was replaced). */
+    public boolean hasTitrationEndpoint()
+    {
+        return Double.isFinite(titrationEndpointMl) && Double.isFinite(titrationEndpointPh);
+    }
+
+    /** True when there is an unfinished or finished titration to reset. */
+    public boolean hasTitrationState()
+    {
+        return titrationMl > 0 || hasTitrationEndpoint();
+    }
+
+    /**
+     * P4.3b: clears the burette session. Called when the vessel is emptied (a
+     * fresh filling starts a new titration, not the continuation of the old
+     * one) and before loading persisted state.
+     */
+    public void resetTitration()
+    {
+        titration = new Titration.Session();
+        titrationMl = 0;
+        titrationEndpointMl = Double.NaN;
+        titrationEndpointPh = Double.NaN;
+        setChanged();
+    }
+
+    /** Restores the transient session from the persisted / synced fields. */
+    private void rebuildTitrationSession()
+    {
+        titration = new Titration.Session();
+        if (!(titrationMl > 0))
+        {
+            titrationMl = 0;
+            titrationEndpointMl = Double.NaN;
+            titrationEndpointPh = Double.NaN;
+            return;
+        }
+        double delivered = titrationMl;
+        if (hasTitrationEndpoint())
+        {
+            // replay the crossing with a synthetic before-pH on the other side
+            // of the target, then the volume delivered after the endpoint
+            double target = Titration.STRONG_ACID_BASE_TARGET;
+            double before = titrationEndpointPh >= target ? target - 0.5 : target + 0.5;
+            titration.deliver(Math.min(delivered, titrationEndpointMl),
+                    OptionalDouble.of(before), OptionalDouble.of(titrationEndpointPh));
+            double rest = delivered - titration.endpointMl().orElse(0);
+            if (rest > 0) titration.deliver(rest, OptionalDouble.empty(), OptionalDouble.empty());
+        }
+        else
+        {
+            titration.deliver(delivered, OptionalDouble.empty(), OptionalDouble.empty());
+        }
+        titrationMl = titration.deliveredMl();
+        titrationEndpointMl = titration.endpointMl().orElse(Double.NaN);
+        titrationEndpointPh = titration.endpointPh().orElse(Double.NaN);
+    }
+
+    /** P4.3b: writes the titration state; NaN endpoints mean "not reached yet". */
+    public static void saveTitration(CompoundTag tag, double ml,
+                                     double endpointMl, double endpointPh)
+    {
+        net.minecraft.nbt.CompoundTag titrationTag = new net.minecraft.nbt.CompoundTag();
+        titrationTag.putDouble("ml", Double.isFinite(ml) && ml > 0 ? ml : 0.0);
+        if (Double.isFinite(endpointMl) && Double.isFinite(endpointPh) && endpointMl > 0)
+        {
+            titrationTag.putDouble("endpoint_ml", endpointMl);
+            titrationTag.putDouble("endpoint_ph", endpointPh);
+        }
+        tag.put("titration", titrationTag);
+    }
+
+    /**
+     * P4.3b: reads {@link #saveTitration} state.
+     *
+     * @return {@code {delivered mL, endpoint mL or NaN, endpoint pH or NaN}}
+     */
+    public static double[] readTitration(CompoundTag tag, java.util.List<String> diagnostics)
+    {
+        double ml = 0;
+        double endpointMl = Double.NaN;
+        double endpointPh = Double.NaN;
+        if (tag.contains("titration"))
+        {
+            net.minecraft.nbt.CompoundTag titrationTag = tag.getCompound("titration");
+            ml = finiteClamped(titrationTag.getDouble("ml"), 0, MAX_TITRATION_ML, 0,
+                    "titration.ml", diagnostics);
+            if (titrationTag.contains("endpoint_ml") && titrationTag.contains("endpoint_ph"))
+            {
+                double volume = finiteClamped(titrationTag.getDouble("endpoint_ml"), 0,
+                        MAX_TITRATION_ML, 0, "titration.endpoint_ml", diagnostics);
+                double pH = finiteClamped(titrationTag.getDouble("endpoint_ph"), 0, 14, 0,
+                        "titration.endpoint_ph", diagnostics);
+                if (volume > 0)
+                {
+                    endpointMl = volume;
+                    endpointPh = pH;
+                }
+            }
+        }
+        return new double[]{ml, endpointMl, endpointPh};
+    }
+
     /**
      * Resolves the apparatus id once. A valid id from item placement or NBT
      * always wins; a per-id vessel block (chemical:beaker,
@@ -838,6 +997,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         // ticks; NetworkScheduler.networkAt reuses the cached network).
         if (level.getGameTime() % 20 == 0) be.updateNetworkAlarm(level, pos);
 
+        // P4.3b: an emptied vessel starts a fresh titration, however it was
+        // emptied (scooped, exploded by ReactionEngine, replaced by a command)
+        if (be.container.isEmpty() && be.hasTitrationState()) be.resetTitration();
+
         // idle vessels do nothing at all
         if (be.container.isEmpty() && be.attachments.isEmpty() && !be.lampLit
                 && !be.hasHeatSource() && be.container.getTemperature() <= ROOM_TEMPERATURE + 0.5)
@@ -1010,6 +1173,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         result = 31 * result + Long.hashCode(Math.round(thermoSetpointC * 10.0));
         result = 31 * result + Long.hashCode(Math.round(thermoHysteresisC * 10.0));
         result = 31 * result + Boolean.hashCode(thermoLatched);
+        // P4.3b: the burette readout is part of the synced snapshot
+        result = 31 * result + Long.hashCode(Math.round(titrationMl * 1000.0));
+        result = 31 * result + Long.hashCode(Math.round(
+                (Double.isFinite(titrationEndpointMl) ? titrationEndpointMl : -1) * 1000.0));
+        result = 31 * result + Long.hashCode(Math.round(
+                (Double.isFinite(titrationEndpointPh) ? titrationEndpointPh : -1) * 1000.0));
         // P3.6-5: channel metrics change while a multi-channel reaction competes,
         // so the dashboard must refresh when they do (still throttled to one
         // snapshot per 20 ticks by the ticker, never every tick)
@@ -1767,6 +1936,11 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         }
         // old saves / command placement may carry no (or an empty) apparatus id:
         // derive it from the block before anything reads it
+        double[] titrationState = readTitration(tag, loadDiagnostics);
+        titrationMl = titrationState[0];
+        titrationEndpointMl = titrationState[1];
+        titrationEndpointPh = titrationState[2];
+        rebuildTitrationSession();
         resolveApparatusId();
         cachedBehaviors = null;
         neighbourCacheValid = false;
@@ -1788,6 +1962,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         tag.putBoolean("sandboxEnabled", sandboxEnabled);
         tag.put("engine", engine.save());
         tag.put("dosing", dosingBuffer.serializeNBT());
+        saveTitration(tag, titrationMl, titrationEndpointMl, titrationEndpointPh);
         tag.putDouble("dose", manualDoseMlPerTick);
         tag.putDouble("maxDose", maxDoseMlPerTick);
         tag.putByte("doseMode", doseControlMode.id());
@@ -1811,6 +1986,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (!variant.isEmpty()) tag.putString("apparatus_variant", variant);
         tag.putBoolean("lampLit", lampLit);
         tag.putBoolean("valveOpen", valveOpen);
+        saveTitration(tag, titrationMl, titrationEndpointMl, titrationEndpointPh);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (String a : attachments) list.add(net.minecraft.nbt.StringTag.valueOf(a));
         tag.put("attachments", list);

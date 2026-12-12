@@ -336,19 +336,30 @@ public final class VesselInteractions
             // burette instead of being deleted
             double leftover = vesselContainer.insert(first, got);
             if (leftover > 1e-9) heldContainer.insert(first, leftover);
-            double added = got - leftover;
+            double addedMl = (got - leftover) * perGram;
+            var after = com.chemical.chemistry.PhCalculator.estimate(vesselContainer);
+            // P4.3b: the vessel owns the cumulative session (target pH 7.0), so
+            // a drop after the endpoint stays volume-only and the readout
+            // survives a block-entity reload (NBT round-trip)
+            var endpoint = vessel.recordTitration(addedMl, before, after);
             syncVessel(level, pos, vessel);
             syncInventory(player);
-            var after = com.chemical.chemistry.PhCalculator.estimate(vesselContainer);
-            String phText = after.isPresent() ? String.format("%.2f", after.getAsDouble()) : "--";
-            var crossed = com.chemical.chemistry.Titration.endpointCrossing(
-                    before, after, com.chemical.chemistry.Titration.STRONG_ACID_BASE_TARGET);
-            if (crossed.isPresent())
+            var indicator = titrationIndicator(vessel);
+            Component phReadout = phComponent(indicator, after);
+            if (endpoint.isPresent())
+            {
                 player.displayClientMessage(Component.translatable("chemical.msg.endpoint",
-                        String.format("%.2f", crossed.getAsDouble())), false);
+                        phComponent(indicator, endpoint.getAsDouble())), false);
+            }
             player.displayClientMessage(Component.translatable("chemical.msg.titrate",
-                            String.format("%.3f", added * perGram), phText),
+                            String.format("%.3f", addedMl), phReadout),
                     true);
+            Component endpointSuffix = vessel.hasTitrationEndpoint()
+                    ? Component.translatable("chemical.msg.titration_endpoint",
+                            String.format("%.1f", vessel.getTitrationEndpointMl()))
+                    : Component.literal("");
+            player.displayClientMessage(Component.translatable("chemical.msg.titration_total",
+                    String.format("%.1f", vessel.getTitrationMl()), phReadout, endpointSuffix), false);
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 0.6f, 1.6f);
             return InteractionResult.SUCCESS;
         }
@@ -427,6 +438,7 @@ public final class VesselInteractions
                     heldContainer.insert(densest, got);
                     if (got > 0)
                     {
+                        if (vesselContainer.isEmpty()) vessel.resetTitration();
                         level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1f, 1f);
                         syncVessel(level, pos, vessel);
                         syncInventory(player);
@@ -439,6 +451,7 @@ public final class VesselInteractions
             double moved = ContainerTransfer.move(vesselContainer, heldContainer, false);
             if (moved > 0)
             {
+                if (vesselContainer.isEmpty()) vessel.resetTitration();
                 level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.BLOCKS, 1f, 1f);
                 syncVessel(level, pos, vessel);
                 syncInventory(player);
@@ -674,6 +687,71 @@ public final class VesselInteractions
 
     private record pHResult(String key)
     {
+    }
+
+    /**
+     * P4.3b: indicator whose transition colours the titration pH readout.
+     * A placed indicator vessel or a mounted indicator wins, then an indicator
+     * substance inside the vessel; with none of them the phenolphthalein
+     * default is used. Litmus is registered as {@code litmus_paper}.
+     */
+    private static com.chemical.chemistry.Indicators.Indicator titrationIndicator(VesselBlockEntity vessel)
+    {
+        String[] priority = {"litmus_paper", "litmus", "phenolphthalein", "methyl_orange"};
+        for (String id : priority)
+        {
+            if (id.equals(vessel.getApparatusId()) || vessel.getAttachments().contains(id))
+                return indicatorOrDefault(id);
+        }
+        for (String id : priority)
+        {
+            if (vessel.getContainer().getMass(id) > 0) return indicatorOrDefault(id);
+        }
+        return indicatorOrDefault("phenolphthalein");
+    }
+
+    /** Registry indicator, or a builtin-shaped fallback for a headless host. */
+    private static com.chemical.chemistry.Indicators.Indicator indicatorOrDefault(String id)
+    {
+        String resolved = "litmus".equals(id) ? "litmus_paper" : id;
+        var indicator = com.chemical.chemistry.Indicators.get(resolved);
+        if (indicator.isPresent()) return indicator.get();
+        return switch (resolved)
+        {
+            case "litmus_paper" -> new com.chemical.chemistry.Indicators.Indicator(
+                    resolved, "red", "blue", "purple", 7.0);
+            case "methyl_orange" -> new com.chemical.chemistry.Indicators.Indicator(
+                    resolved, "red", "yellow", "orange", 3.1);
+            default -> new com.chemical.chemistry.Indicators.Indicator(
+                    resolved, "colorless", "pink", "colorless", 8.2);
+        };
+    }
+
+    /** pH text coloured by the indicator's transition (grey when not aqueous). */
+    private static Component phComponent(com.chemical.chemistry.Indicators.Indicator indicator,
+                                         java.util.OptionalDouble ph)
+    {
+        if (ph.isEmpty() || !Double.isFinite(ph.getAsDouble()))
+            return Component.literal("--").withStyle(net.minecraft.ChatFormatting.GRAY);
+        return phComponent(indicator, ph.getAsDouble());
+    }
+
+    /** pH text coloured by the indicator's transition. */
+    private static Component phComponent(com.chemical.chemistry.Indicators.Indicator indicator, double ph)
+    {
+        String colour = com.chemical.chemistry.Indicators.colourAt(indicator, ph);
+        net.minecraft.ChatFormatting formatting = switch (colour)
+        {
+            case "red" -> net.minecraft.ChatFormatting.RED;
+            case "yellow" -> net.minecraft.ChatFormatting.YELLOW;
+            case "blue" -> net.minecraft.ChatFormatting.BLUE;
+            case "orange" -> net.minecraft.ChatFormatting.GOLD;
+            case "purple" -> net.minecraft.ChatFormatting.DARK_PURPLE;
+            case "violet", "pink" -> net.minecraft.ChatFormatting.LIGHT_PURPLE;
+            case "green" -> net.minecraft.ChatFormatting.GREEN;
+            default -> net.minecraft.ChatFormatting.GRAY; // colourless
+        };
+        return Component.literal(String.format("%.2f", ph)).withStyle(formatting);
     }
 
     private static pHResult estimatePh(IChemicalContainer vessel)
