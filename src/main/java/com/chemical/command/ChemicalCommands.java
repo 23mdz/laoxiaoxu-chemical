@@ -2,7 +2,11 @@ package com.chemical.command;
 
 import com.chemical.ChemicalMod;
 import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.chemistry.SubstanceManager;
 import com.chemical.container.ChemicalContainerCapability;
+import com.chemical.core.thermo.impl.GibbsFeasibility;
+import com.chemical.reaction.Reaction;
+import com.chemical.reaction.ReactionRegistry;
 import com.chemical.reaction.route.RouteBrowser;
 import com.chemical.reaction.route.RouteQuery;
 import com.chemical.reaction.route.RouteReport;
@@ -55,6 +59,12 @@ public final class ChemicalCommands
     private static final int VESSEL_CHANNEL_SPAWN_CHUNKS = 10;
     /** Upper bound for the per-player chunk scan (commands must stay cheap). */
     private static final int VESSEL_CHANNEL_PLAYER_CHUNKS = 10;
+    /** Reaction vessel flag that marks an electrolysis-driven reaction. */
+    private static final String ELECTROLYSIS_FLAG = "ELECTROLYSES";
+    /** Temperature of the bundled formation values: 298.15 K at 1 bar. */
+    private static final double FEASIBILITY_REFERENCE_TEMPERATURE_K = 298.15;
+    /** Bundled Gibbs formation table; loaded lazily because the command is rare. */
+    private static GibbsFeasibility sharedFeasibility;
 
     private ChemicalCommands()
     {
@@ -75,6 +85,19 @@ public final class ChemicalCommands
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .executes(ctx -> dumpReaction(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"))))))
+                // P6b.5 three-state Gibbs screen: the electrolysis flag may come
+                // from the reaction data (ELECTROLYSES vessel flag) or the command.
+                .then(Commands.literal("feasibility")
+                        .then(Commands.literal("--electrolysis")
+                                .then(Commands.argument("reaction", StringArgumentType.word())
+                                        .executes(ctx -> feasibility(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "reaction"), true))))
+                        .then(Commands.argument("reaction", StringArgumentType.word())
+                                .executes(ctx -> feasibility(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "reaction"), false))
+                                .then(Commands.literal("--electrolysis")
+                                        .executes(ctx -> feasibility(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "reaction"), true)))))
                 .then(Commands.literal("audit")
                         .then(Commands.literal("content").executes(ctx -> auditContent(ctx.getSource()))))
                 .then(Commands.literal("content").requires(src -> src.hasPermission(2))
@@ -270,6 +293,131 @@ public final class ChemicalCommands
                                 + " " + channel.conditions()), false);
         }
         return 1;
+    }
+
+    /**
+     * {@code /chemical feasibility <reaction_id> [--electrolysis]}: P6b.5
+     * three-state Gibbs screen. The mole stoichiometry is derived from the
+     * declared input/output masses (negative reactants, positive products) and
+     * the electrolysis flag comes from the reaction's ELECTROLYSES vessel flag
+     * and/or the command argument (either one enables it). Only the bundled
+     * 298.15 K formation values are used; an UNKNOWN result is reported as
+     * unknown and is never coerced into INFEASIBLE.
+     */
+    private static int feasibility(CommandSourceStack source, String reactionId, boolean electrolysisRequested)
+    {
+        var found = ReactionRegistry.get(reactionId);
+        if (found.isEmpty())
+        {
+            source.sendFailure(Component.literal("unknown reaction: " + reactionId));
+            return 0;
+        }
+        List<String> lines;
+        try
+        {
+            lines = feasibilityLines(found.get(), feasibilityTable(), electrolysisRequested);
+        }
+        catch (RuntimeException e)
+        {
+            source.sendFailure(Component.literal("feasibility failed: " + e.getMessage()));
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    /** Pure text builder of the {@code /chemical feasibility} output; tested headlessly. */
+    static List<String> feasibilityLines(Reaction reaction, GibbsFeasibility table, boolean electrolysisRequested)
+    {
+        boolean electrolysis = electrolysisRequested || reaction.requiresFlag(ELECTROLYSIS_FLAG);
+        Map<String, Double> stoichiometry = reactionStoichiometry(reaction);
+        GibbsFeasibility.Assessment assessment = stoichiometry == null
+                ? new GibbsFeasibility.Assessment(GibbsFeasibility.Feasibility.UNKNOWN, null, electrolysis)
+                : table.assess(stoichiometry, electrolysis);
+
+        List<String> lines = new ArrayList<>();
+        lines.add("reaction " + reaction.id() + " feasibility: " + assessment.feasibility());
+        if (assessment.feasibility() == GibbsFeasibility.Feasibility.UNKNOWN)
+        {
+            List<String> missing = missingFormationIds(table, stoichiometry);
+            String detail;
+            if (reaction.hasChannels())
+                detail = "reaction declares " + reaction.channels().size()
+                        + " channel(s), channel stoichiometry is not lumped";
+            else if (stoichiometry == null)
+                detail = "reaction declares no usable inputs/outputs";
+            else
+                detail = "no verified formation energy";
+            lines.add("  dG = n/a, K = n/a (" + detail + ")");
+            if (!missing.isEmpty()) lines.add("  unknown substances: " + String.join(", ", missing));
+            lines.add("  unknown: 未知，不判不可行");
+        }
+        else
+        {
+            double deltaG = assessment.deltaGKJPerMol();
+            lines.add(String.format(Locale.ROOT, "  dG = %.3f kJ/mol (sum nu*dGf, %.2f K)",
+                    deltaG, FEASIBILITY_REFERENCE_TEMPERATURE_K));
+            lines.add(String.format(Locale.ROOT, "  K = %.4e at %.2f K",
+                    GibbsFeasibility.equilibriumK(deltaG, FEASIBILITY_REFERENCE_TEMPERATURE_K),
+                    FEASIBILITY_REFERENCE_TEMPERATURE_K));
+        }
+        lines.add("  electrolysis: " + electrolysis + " ("
+                + electrolysisSource(reaction, electrolysisRequested) + ")");
+        if (assessment.feasibility() == GibbsFeasibility.Feasibility.EQUILIBRIUM)
+            lines.add("  note: |dG| is inside the 1.0 kJ/mol equilibrium band (modelling choice)");
+        else if (assessment.feasibility() == GibbsFeasibility.Feasibility.INFEASIBLE)
+            lines.add("  note: positive dG cannot run without external work "
+                    + "(an electrolysis flag would allow it)");
+        else if (assessment.feasibility() == GibbsFeasibility.Feasibility.FEASIBLE && electrolysis
+                && assessment.deltaGKJPerMol() != null && assessment.deltaGKJPerMol() > 0.0)
+            lines.add("  note: positive dG is driven by external electric work (electrolysis)");
+        return lines;
+    }
+
+    /** Mole stoichiometry of the declared reaction: negative inputs, positive outputs. */
+    private static Map<String, Double> reactionStoichiometry(Reaction reaction)
+    {
+        Map<String, Double> stoichiometry = new LinkedHashMap<>();
+        addStoichiometry(stoichiometry, reaction.inputs(), -1.0);
+        addStoichiometry(stoichiometry, reaction.outputs(), 1.0);
+        stoichiometry.entrySet().removeIf(entry -> Math.abs(entry.getValue()) < 1.0e-12);
+        return stoichiometry.isEmpty() ? null : stoichiometry;
+    }
+
+    private static void addStoichiometry(Map<String, Double> target, List<Reaction.Amount> amounts, double sign)
+    {
+        for (Reaction.Amount amount : amounts)
+        {
+            if (!Double.isFinite(amount.grams()) || amount.grams() <= 0.0) continue;
+            double molarMass = SubstanceManager.getOrFallback(amount.id()).molarMass();
+            if (!Double.isFinite(molarMass) || molarMass <= 0.0) continue;
+            target.merge(amount.id(), sign * amount.grams() / molarMass, Double::sum);
+        }
+    }
+
+    private static List<String> missingFormationIds(GibbsFeasibility table, Map<String, Double> stoichiometry)
+    {
+        List<String> missing = new ArrayList<>();
+        if (stoichiometry == null) return missing;
+        for (String substance : stoichiometry.keySet())
+            if (table.find(substance).filter(GibbsFeasibility.FormationData::known).isEmpty())
+                missing.add(substance);
+        return missing;
+    }
+
+    private static String electrolysisSource(Reaction reaction, boolean requested)
+    {
+        boolean declared = reaction.requiresFlag(ELECTROLYSIS_FLAG);
+        if (requested && declared) return "command --electrolysis + reaction ELECTROLYSES flag";
+        if (requested) return "command --electrolysis";
+        if (declared) return "reaction ELECTROLYSES flag";
+        return "not declared";
+    }
+
+    private static synchronized GibbsFeasibility feasibilityTable()
+    {
+        if (sharedFeasibility == null) sharedFeasibility = GibbsFeasibility.loadBundled();
+        return sharedFeasibility;
     }
 
 
