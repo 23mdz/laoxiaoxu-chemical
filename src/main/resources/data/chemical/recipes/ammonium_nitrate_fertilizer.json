@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "chemical:substance",
+      "substance": "ammonium_nitrate",
+      "grams": 1.0
+    },
+    {
+      "item": "minecraft:bone_meal"
+    },
+    {
+      "item": "minecraft:bone_meal"
+    },
+    {
+      "item": "minecraft:bone_meal"
+    }
+  ],
+  "result": {
+    "item": "chemical:ammonium_nitrate_fertilizer",
+    "count": 2
+  }
+}

@@ -1280,6 +1280,10 @@
   "chemical.overlay.more": "+%s",
   "chemical.overlay.help": "B: toggle overlay",
   "chemical.overlay.fault": "fault",
+  "item.chemical.ammonium_nitrate_fertilizer": "Ammonium Nitrate Fertilizer",
+  "chemical.fertilizer.hint": "Bone-meal growth over a 3x3 area; use on crops or soil.",
+  "item.chemical.dynamite": "Dynamite",
+  "chemical.dynamite.hint": "Right-click to light a 40-tick fuse; blast radius up to %s blocks (server cap applies).",
   "block.chemical.puddle": "Chemical Puddle",
   "entity.chemical.throwable_vessel": "Thrown Reagent Bottle"
 }

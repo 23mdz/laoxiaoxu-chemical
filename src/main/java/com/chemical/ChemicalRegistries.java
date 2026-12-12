@@ -137,6 +137,14 @@ public final class ChemicalRegistries
     /** Polymer insulation block (building material made from sheet + adhesive). */
     public static RegistryObject<Block> POLYMER_INSULATION_BLOCK;
 
+    // ---------------------------------------------------- P5.1/P5.2 products ----
+    /** Product items with a world effect (fertilizer, dynamite), in creative order. */
+    public static final java.util.List<RegistryObject<Item>> PRODUCT_ITEMS = new java.util.ArrayList<>();
+    /** P5.1 ammonium nitrate fertilizer (3x3 bone-meal growth). */
+    public static RegistryObject<Item> AMMONIUM_NITRATE_FERTILIZER_ITEM;
+    /** P5.2 dynamite (40-tick fuse, ExplosionSafety blast). */
+    public static RegistryObject<Item> DYNAMITE_ITEM;
+
     // ------------------------------------------------- P3.4-P3.7 hazard puddles ----
     /** Spilled acid / flammable / toxic puddle block (P3.5). */
     public static RegistryObject<Block> PUDDLE_BLOCK;
@@ -408,6 +416,23 @@ public final class ChemicalRegistries
         POLYMER_ITEMS.add(ITEMS.register("polymer_insulation_block",
                 () -> new com.chemical.item.PolymerBlockItem(POLYMER_INSULATION_BLOCK.get(),
                         new Item.Properties())));
+    }
+
+    /**
+     * P5.1/P5.2 product exit: the ammonium nitrate fertilizer (bone-meal growth
+     * over a 3x3 area) and dynamite (40-tick fuse, {@code ExplosionSafety}
+     * blast). Both are ordinary items with a right-click world effect; their
+     * recipes live under {@code data/chemical/recipes} and their Forge tags
+     * under {@code data/forge/tags/items}.
+     */
+    public static void registerProducts()
+    {
+        AMMONIUM_NITRATE_FERTILIZER_ITEM = ITEMS.register("ammonium_nitrate_fertilizer",
+                () -> new com.chemical.item.FertilizerItem(new Item.Properties()));
+        DYNAMITE_ITEM = ITEMS.register("dynamite",
+                () -> new com.chemical.item.DynamiteItem(new Item.Properties()));
+        PRODUCT_ITEMS.add(AMMONIUM_NITRATE_FERTILIZER_ITEM);
+        PRODUCT_ITEMS.add(DYNAMITE_ITEM);
     }
 
     public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)

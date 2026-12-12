@@ -1280,6 +1280,10 @@
   "chemical.overlay.more": "+%s",
   "chemical.overlay.help": "B 切换叠加",
   "chemical.overlay.fault": "故障",
+  "item.chemical.ammonium_nitrate_fertilizer": "硝酸铵肥料",
+  "chemical.fertilizer.hint": "3x3 骨粉催长；对作物或泥土使用。",
+  "item.chemical.dynamite": "炸药",
+  "chemical.dynamite.hint": "右键点燃，40 tick 后爆炸，半径最高 %s 格（受服务器上限限制）。",
   "block.chemical.puddle": "化学水坑",
   "entity.chemical.throwable_vessel": "投掷的试剂瓶"
 }

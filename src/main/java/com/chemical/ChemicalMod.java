@@ -94,6 +94,7 @@ public class ChemicalMod
         ChemicalRegistries.registerContinuousProcess();
         ChemicalRegistries.registerResources();
         ChemicalRegistries.registerPolymerProducts();
+        ChemicalRegistries.registerProducts();
         ChemicalRegistries.registerController();
         ChemicalRegistries.registerScorchedStone();
         ChemicalRegistries.registerHazards();
@@ -408,6 +409,9 @@ public class ChemicalMod
             // P3.7 polymer products: sheet / pipe / fibre / adhesive / coating /
             // filter / grease / fuel / waste + the insulation building block
             for (var entry : ChemicalRegistries.POLYMER_ITEMS)
+                if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
+            // P5.1/P5.2 product exit: fertilizer and dynamite
+            for (var entry : ChemicalRegistries.PRODUCT_ITEMS)
                 if (entry.isPresent()) output.accept(new ItemStack(entry.get()));
             // P3.8 process controller
             if (ChemicalRegistries.CONTROLLER_ITEM != null
