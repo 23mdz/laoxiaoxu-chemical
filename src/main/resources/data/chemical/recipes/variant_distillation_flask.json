@@ -1,11 +1,11 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    {"item": "chemical:flask"},
+    {"item": "chemical:round_flask"},
     {"item": "chemical:connector"}
   ],
   "result": {
-    "item": "chemical:flask",
+    "item": "chemical:round_flask",
     "count": 1,
     "nbt": "{apparatus_variant:\"distillation_flask\"}"
   }

@@ -1,11 +1,11 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    {"item": "chemical:bottle"},
+    {"item": "chemical:reagent_bottle"},
     {"item": "minecraft:brown_dye"}
   ],
   "result": {
-    "item": "chemical:bottle",
+    "item": "chemical:reagent_bottle",
     "count": 1,
     "nbt": "{apparatus_variant:\"brown_bottle\"}"
   }
