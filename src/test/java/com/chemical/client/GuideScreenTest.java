@@ -21,8 +21,8 @@ class GuideScreenTest
     {
         GuideScreen guide = new GuideScreen();
         int controls = guide.buildControlsForTest();
-        assertEquals(10, controls, "9 controls before P1.10 + apparatus chapter button");
-        assertEquals(4, guide.chapterCount());
-        assertEquals(15, guide.totalPages(), "4 + 3 + 3 + 5 pages");
+        assertEquals(11, controls, "10 controls before V1-V6 reference chapter + chapter button");
+        assertEquals(5, guide.chapterCount());
+        assertEquals(18, guide.totalPages(), "4 + 3 + 3 + 5 + 3 pages");
     }
 }

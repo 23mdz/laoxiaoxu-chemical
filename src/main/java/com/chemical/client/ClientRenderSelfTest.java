@@ -201,8 +201,9 @@ public final class ClientRenderSelfTest
             guidePages = guide.totalPages();
             // P3.8-2: the third chapter (distillation / PID / diagnostics) adds
             // the chapter button and the advanced toggle; P1.10 adds the
-            // apparatus family appendix: 4 chapters, 15 pages, 10 controls.
-            boolean ok = guideControls == 10 && guidePages == 15 && guide.chapterCount() == 4;
+            // apparatus family appendix; V1-V6 adds the reference chapter:
+            // 5 chapters, 18 pages, 11 controls.
+            boolean ok = guideControls == 11 && guidePages == 18 && guide.chapterCount() == 5;
             if (ok)
                 ChemicalMod.LOGGER.info("[CLIENT-PASS] guide screen built - {} control(s), {} chapter(s), {} page(s)",
                         guideControls, guide.chapterCount(), guidePages);

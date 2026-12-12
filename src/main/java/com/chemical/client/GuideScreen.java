@@ -37,7 +37,13 @@ public final class GuideScreen extends Screen
     private static final int CONTENT_HEIGHT = PANEL_HEIGHT - 70;
     /** Additive glossary entry strip drawn under the content panels. */
     private static final int GLOSSARY_HINT_HEIGHT = 14;
-    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5};
+    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5, 3};
+    /**
+     * V1-V6 lesson 5 (drugs/infection, the six toxic classes, units/glossary/
+     * search): three paragraph pages without a diagram, appended after the
+     * apparatus appendix so lessons 1-4 keep their pages.
+     */
+    private static final int REFERENCE_CHAPTER = 4;
 
     /** 100 client ticks = 5 s. */
     private static final int HOLOGRAM_TICKS = 100;
@@ -75,6 +81,12 @@ public final class GuideScreen extends Screen
                     "chemical.guide.page.4.3.title",
                     "chemical.guide.page.4.4.title",
                     "chemical.guide.page.4.5.title"
+            },
+            // V1-V6 player reference: health, hazards, display units and lookup.
+            {
+                    "chemical.guide.page.5.1.title",
+                    "chemical.guide.page.5.2.title",
+                    "chemical.guide.page.5.3.title"
             }
     };
 
@@ -101,6 +113,11 @@ public final class GuideScreen extends Screen
                     "chemical.guide.short.4.3",
                     "chemical.guide.short.4.4",
                     "chemical.guide.short.4.5"
+            },
+            {
+                    "chemical.guide.short.5.1",
+                    "chemical.guide.short.5.2",
+                    "chemical.guide.short.5.3"
             }
     };
 
@@ -204,6 +221,22 @@ public final class GuideScreen extends Screen
                             "chemical.guide.page.4.5.line.3",
                             "chemical.guide.page.4.5.line.4"
                     }
+            },
+            // V1-V6 lesson 5: one sentence per key; drawPage wraps these over
+            // the full content panel instead of drawing a diagram.
+            {
+                    {
+                            "chemical.guide.page.5.1.line.1",
+                            "chemical.guide.page.5.1.line.2"
+                    },
+                    {
+                            "chemical.guide.page.5.2.line.1",
+                            "chemical.guide.page.5.2.line.2"
+                    },
+                    {
+                            "chemical.guide.page.5.3.line.1",
+                            "chemical.guide.page.5.3.line.2"
+                    }
             }
     };
 
@@ -249,6 +282,7 @@ public final class GuideScreen extends Screen
     private Button chapterB;
     private Button chapterC;
     private Button chapterD;
+    private Button chapterE;
     private Button advancedToggle;
     private Button previousButton;
     private Button nextButton;
@@ -351,10 +385,17 @@ public final class GuideScreen extends Screen
                 .bounds(panelX + 10, panelY + 146, 84, 18).build());
         controlsBuilt++;
 
-        // P1.10: lesson 4 (the 36 apparatus families) is the last chapter button.
+        // P1.10: lesson 4 (the 36 apparatus families) keeps its slot; the V1-V6
+        // reference lesson 5 button fills the gap between the page list panel
+        // and the footer row, so lessons 1-4 keep their positions.
         chapterD = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.4"), b -> selectChapter(3))
                 .bounds(panelX + 10, panelY + 164, 84, 18).build());
+        controlsBuilt++;
+
+        chapterE = addRenderableWidget(Button.builder(
+                        Component.translatable("chemical.guide.chapter.5"), b -> selectChapter(4))
+                .bounds(panelX + 10, panelY + 182, 84, 18).build());
         controlsBuilt++;
 
         int footerY = panelY + PANEL_HEIGHT - 26;
@@ -467,6 +508,11 @@ public final class GuideScreen extends Screen
         {
             chapterD.active = chapter != 3;
             chapterD.setMessage(chapterLabel(3));
+        }
+        if (chapterE != null)
+        {
+            chapterE.active = chapter != REFERENCE_CHAPTER;
+            chapterE.setMessage(chapterLabel(REFERENCE_CHAPTER));
         }
         if (advancedToggle != null)
         {
@@ -612,6 +658,14 @@ public final class GuideScreen extends Screen
         graphics.drawString(font, Component.translatable(PAGE_TITLE_KEYS[chapter][page]),
                 x + 4, y + 4, 0xFFF5D04E, false);
 
+        // V1-V6 lesson 5: two wrapped sentences fill the page panel and there is
+        // no diagram row; lessons 1-4 keep the four-line caption plus art.
+        if (chapter == REFERENCE_CHAPTER)
+        {
+            drawReferenceText(graphics, x, y, width);
+            return;
+        }
+
         int lineY = y + 20;
         for (String key : PAGE_LINE_KEYS[chapter][page])
         {
@@ -635,6 +689,25 @@ public final class GuideScreen extends Screen
 
         if (showAdvanced && chapter == 2)
             drawAdvanced(graphics, x + 2, diagramY, width - 4, diagramHeight);
+    }
+
+    /**
+     * V1-V6 lesson 5 body: one sentence per lang key, wrapped at the panel width
+     * so the reference pages can carry a paragraph instead of short captions.
+     */
+    private void drawReferenceText(GuiGraphics graphics, int x, int y, int width)
+    {
+        int textY = y + 20;
+        for (String key : PAGE_LINE_KEYS[chapter][page])
+        {
+            for (FormattedCharSequence part : font.split(
+                    Component.translatable(key), width - 8))
+            {
+                graphics.drawString(font, part, x + 4, textY, 0xFFD4DAE4, false);
+                textY += 10;
+            }
+            textY += 3;
+        }
     }
 
     /**
