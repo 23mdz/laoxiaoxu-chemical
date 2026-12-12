@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:iron_ingot"},
+    {"item": "minecraft:iron_ingot"},
+    {"item": "minecraft:piston"}
+  ],
+  "result": {
+    "item": "chemical:compressor",
+    "count": 1
+  }
+}

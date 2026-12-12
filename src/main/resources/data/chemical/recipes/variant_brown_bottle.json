@@ -1,7 +1,7 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    {"item": "chemical:reagent_bottle"},
+    {"item": "chemical:bottle"},
     {"item": "minecraft:brown_dye"}
   ],
   "result": {

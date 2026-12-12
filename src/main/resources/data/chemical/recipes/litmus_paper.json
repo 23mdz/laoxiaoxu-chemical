@@ -12,7 +12,8 @@
     }
   ],
   "result": {
-    "item": "chemical:litmus_paper",
-    "count": 1
+    "item": "chemical:indicator",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"litmus_paper\"}"
   }
 }

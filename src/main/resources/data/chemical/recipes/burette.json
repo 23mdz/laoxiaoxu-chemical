@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:redstone"}
+  ],
+  "result": {
+    "item": "chemical:burette",
+    "count": 1
+  }
+}

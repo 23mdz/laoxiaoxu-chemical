@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:separating_funnel"},
+    {"item": "minecraft:iron_ingot"}
+  ],
+  "result": {
+    "item": "chemical:separating_funnel",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"drop_funnel\"}"
+  }
+}

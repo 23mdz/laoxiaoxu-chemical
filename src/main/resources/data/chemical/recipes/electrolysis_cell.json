@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:copper_ingot"},
+    {"item": "minecraft:iron_ingot"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:electrolysis_cell",
+    "count": 1
+  }
+}

@@ -153,6 +153,7 @@ public final class SurvivalEconomySelfTest
             check("all three survival chains completed (biomass " + a + ", mineral " + b
                     + ", polymer " + c + ")", a && b && c);
             survivalReachability();
+            variantRecipeCoverage();
             productUses();
             progressAndJei();
         }
@@ -1383,6 +1384,52 @@ public final class SurvivalEconomySelfTest
                 substances.contains("chlorine") && substances.contains(IRON_TRICHLORIDE));
     }
 
+    /**
+     * P1.5d: every apparatus variant must be produced by a loaded crafting
+     * recipe, either as the family base item or as family id +
+     * {@code apparatus_variant} NBT. This is the runtime counterpart of the
+     * data-pack completion in {@code tools/migrate_apparatus_recipes.py}; a
+     * missing recipe would leave that variant creative-only forever.
+     */
+    private static void variantRecipeCoverage()
+    {
+        Set<String> produced = new java.util.HashSet<>();
+        for (Recipe<?> recipe : level.getRecipeManager().getRecipes())
+        {
+            try
+            {
+                ItemStack result = recipe.getResultItem(level.registryAccess());
+                if (result.isEmpty() || result.getItem() == Items.AIR) continue;
+                ResourceLocation key = BuiltInRegistries.ITEM.getKey(result.getItem());
+                if (key == null || !"chemical".equals(key.getNamespace())) continue;
+                produced.add(key.getPath());
+                String variant = com.chemical.item.GenericApparatusItem.variantOf(result);
+                if (!variant.isEmpty()) produced.add(variant);
+            }
+            catch (RuntimeException ignored)
+            {
+                // a recipe that cannot produce its display stack is not a source
+            }
+        }
+        List<String> missing = new ArrayList<>();
+        for (com.chemical.apparatus.ApparatusType family
+                : com.chemical.apparatus.ApparatusRegistry.families())
+        {
+            List<com.chemical.apparatus.ApparatusType> variants =
+                    com.chemical.apparatus.ApparatusRegistry.variantsOf(family.id());
+            for (int index = 0; index < variants.size(); index++)
+            {
+                String variant = variants.get(index).id();
+                if (produced.contains(variant)) continue;
+                // an untagged family result is the base variant
+                if (index == 0 && produced.contains(family.id())) continue;
+                missing.add(variant);
+            }
+        }
+        check("every apparatus variant has a crafting recipe (" + produced.size()
+                + " result ids, missing " + missing + ")", missing.isEmpty());
+    }
+
     private static boolean closeOverRecipes(Set<String> items, Set<String> substances)
     {
         boolean changed = false;
@@ -1427,6 +1474,12 @@ public final class SurvivalEconomySelfTest
                 }
                 if (!satisfied) continue;
                 if (items.add(key.toString())) changed = true;
+                // P1.5d: the recipe result is family id + apparatus_variant NBT.
+                // Transition recipes still consume the legacy variant ids, so
+                // the family stack also counts as that legacy id here (the
+                // family aliases resolve both in game).
+                String variant = com.chemical.item.GenericApparatusItem.variantOf(result);
+                if (!variant.isEmpty() && items.add("chemical:" + variant)) changed = true;
                 IChemicalContainer container = containerOf(result);
                 if (container != null)
                     for (String id : container.getContents().keySet())

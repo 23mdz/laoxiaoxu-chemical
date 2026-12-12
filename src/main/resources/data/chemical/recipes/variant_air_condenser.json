@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:condenser"},
+    {"item": "minecraft:iron_ingot"}
+  ],
+  "result": {
+    "item": "chemical:condenser",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"air_condenser\"}"
+  }
+}

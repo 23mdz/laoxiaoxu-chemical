@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:gas_bottle"},
+    {"item": "chemical:salt"}
+  ],
+  "result": {
+    "item": "chemical:gas_bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"gas_drying_bottle\"}"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:slime_ball"}
+  ],
+  "result": {
+    "item": "chemical:dropper",
+    "count": 1
+  }
+}

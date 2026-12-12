@@ -126,6 +126,7 @@ public final class ContainerSelfTest
             pipetteScoopsItsCapacity(level);
             separatingFunnelDrawsDensest(level);
             indicatorDroppersTestPh(level);
+            variantCraftResultsInteract(level);
             droppingFunnelChargedThroughBottle(level);
             pourAmounts(level);
             mortarGrinding(level);
@@ -826,6 +827,73 @@ public final class ContainerSelfTest
                 result == net.minecraft.world.InteractionResult.SUCCESS);
         check("B8: litmus paper moves no liquid",
                 Math.abs(totalMass(beaker.getContainer()) - before) < 1e-9);
+    }
+
+    /**
+     * P1.5d: the migrated recipes produce the family item with the legacy
+     * variant in NBT ({@code chemical:gauge + apparatus_variant:"thermometer"},
+     * {@code chemical:indicator + apparatus_variant:"litmus_paper"}). The
+     * interaction branches must resolve that variant again, otherwise a freshly
+     * crafted thermometer mounts as "gauge" and the redstone / pH branches stay
+     * unreachable.
+     */
+    private static void variantCraftResultsInteract(ServerLevel level)
+    {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var thermometerRecipe = level.getRecipeManager().byKey(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", "thermometer"));
+        ItemStack thermometer = thermometerRecipe
+                .map(recipe -> recipe.getResultItem(level.registryAccess()))
+                .orElse(ItemStack.EMPTY);
+        check("P1.5d: thermometer recipe yields chemical:gauge + variant thermometer",
+                !thermometer.isEmpty()
+                        && thermometer.is(com.chemical.ChemicalRegistries.apparatusItem("gauge"))
+                        && "thermometer".equals(
+                                com.chemical.item.GenericApparatusItem.variantOf(thermometer)));
+
+        BlockPos pos = placeBeaker(level, 38);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            check("P1.5d thermometer vessel placed", false);
+            return;
+        }
+        var mounted = useOnBlock(level, player, pos, thermometer.copy());
+        check("P1.5d: the crafted gauge item mounts as a thermometer (attachments="
+                        + vessel.getAttachments() + ")",
+                mounted == net.minecraft.world.InteractionResult.SUCCESS
+                        && vessel.getAttachments().contains("thermometer"));
+        vessel.getContainer().setTemperature(120.0);
+        check("P1.5d: the mounted thermometer drives the redstone output ("
+                        + vessel.thermometerOutput() + ")",
+                vessel.hasAttachment("thermometer") && vessel.thermometerOutput() > 0);
+        check("P1.5d: a family id attachment resolves to its base variant (gauge matches "
+                        + "thermometer, hydrometer does not)",
+                com.chemical.apparatus.ApparatusRegistry.sameVariant("gauge", "thermometer")
+                        && !com.chemical.apparatus.ApparatusRegistry.sameVariant("hydrometer", "thermometer"));
+
+        BlockPos litmusPos = placeBeaker(level, 39);
+        if (!(level.getBlockEntity(litmusPos) instanceof VesselBlockEntity litmusVessel))
+        {
+            check("P1.5d litmus vessel placed", false);
+            return;
+        }
+        litmusVessel.getContainer().insert("water", 100.0);
+        var litmusRecipe = level.getRecipeManager().byKey(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", "litmus_paper"));
+        ItemStack litmus = litmusRecipe
+                .map(recipe -> recipe.getResultItem(level.registryAccess()))
+                .orElse(ItemStack.EMPTY);
+        check("P1.5d: litmus recipe yields chemical:indicator + variant litmus_paper",
+                !litmus.isEmpty()
+                        && litmus.is(com.chemical.ChemicalRegistries.apparatusItem("indicator"))
+                        && "litmus_paper".equals(
+                                com.chemical.item.GenericApparatusItem.variantOf(litmus)));
+        double before = totalMass(litmusVessel.getContainer());
+        var phResult = useOnBlock(level, player, litmusPos, litmus.copy());
+        check("P1.5d: the crafted family litmus paper runs the pH branch (SUCCESS)",
+                phResult == net.minecraft.world.InteractionResult.SUCCESS);
+        check("P1.5d: the crafted litmus paper moves no liquid",
+                Math.abs(totalMass(litmusVessel.getContainer()) - before) < 1e-9);
     }
 
     /**

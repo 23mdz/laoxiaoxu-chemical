@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:test_tube"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:test_tube",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"colorimetric_tube\"}"
+  }
+}

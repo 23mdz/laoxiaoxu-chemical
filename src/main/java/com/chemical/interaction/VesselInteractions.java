@@ -2,6 +2,8 @@ package com.chemical.interaction;
 
 import com.chemical.ChemicalRegistries;
 import com.chemical.api.SubstanceState;
+import com.chemical.apparatus.ApparatusRegistry;
+import com.chemical.apparatus.ApparatusType;
 import com.chemical.block.VesselBlock;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.container.ChemicalContainerCapability;
@@ -68,7 +70,7 @@ public final class VesselInteractions
         {
             // indicators and handheld glassware produce a server-side readout
             // or attach to the neck: the client reports a handled click
-            if (isIndicator(held)
+            if (isIndicator(held) || isAttachable(held)
                     || (heldContainer == null && held.getItem() instanceof GlasswareItem))
                 return InteractionResult.SUCCESS;
             if (heldContainer == null)
@@ -170,20 +172,31 @@ public final class VesselInteractions
         return InteractionResult.SUCCESS;
     }
 
-    /** Right-click with an ATTACH item: mount it on a free neck. */
+    /**
+     * Right-click with an ATTACH item: mount it on a free neck.
+     *
+     * <p>The item kind is not decisive any more: the family split makes a
+     * thermometer a {@code chemical:gauge} glassware stack and a dropping
+     * funnel a {@code chemical:separating_funnel} vessel stack, so the type is
+     * resolved from the stack's variant / family instead of the item class.
+     * The mounted id is the resolved variant (e.g. {@code thermometer}), which
+     * is what the shape / port / redstone checks expect.</p>
+     */
     private static InteractionResult attach(Level level, BlockPos pos, Player player,
                                             VesselBlockEntity vessel, ItemStack held)
     {
-        if (!(held.getItem() instanceof GlasswareItem glass) || !glass.getType().hasFlag("ATTACH"))
+        String attachmentId = apparatusIdOf(held);
+        ApparatusType attachmentType = ApparatusRegistry.get(attachmentId).orElse(null);
+        if (attachmentType == null || !attachmentType.hasFlag("ATTACH"))
             return null;
         if (vessel.getAttachments().size() >= vessel.ports())
         {
             player.displayClientMessage(Component.translatable("chemical.msg.no_port"), true);
             return InteractionResult.SUCCESS;
         }
-        vessel.addAttachment(glass.getApparatusId());
+        vessel.addAttachment(attachmentId);
         // a charged dropping funnel pours its reservoir into the vessel's
-        if (isDosingFunnel(glass.getApparatusId()))
+        if (isDosingFunnel(attachmentId))
         {
             var heldContainer = held.getCapability(ChemicalContainerCapability.CAPABILITY)
                     .resolve().orElse(null);
@@ -194,8 +207,15 @@ public final class VesselInteractions
         syncVessel(level, pos, vessel);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_PLACE, SoundSource.BLOCKS, 1f, 1f);
         player.displayClientMessage(Component.translatable("chemical.msg.attached",
-                Component.translatable("item.chemical." + glass.getApparatusId())), true);
+                Component.translatable("item.chemical." + attachmentId)), true);
         return InteractionResult.SUCCESS;
+    }
+
+    /** True when the held stack resolves to an ATTACH variant. */
+    private static boolean isAttachable(ItemStack held)
+    {
+        return ApparatusRegistry.get(apparatusIdOf(held))
+                .map(type -> type.hasFlag("ATTACH")).orElse(false);
     }
 
     /**
@@ -604,17 +624,33 @@ public final class VesselInteractions
     }
 
     /**
-     * Apparatus id of a held item, whatever kind of item carries it: handheld
-     * glassware, a placeable vessel item (burette) or the generic runtime
-     * apparatus item (id in NBT). Empty when the item is none of those.
+     * Behaviour id of a held apparatus, whatever kind of item carries it:
+     * handheld glassware, a placeable vessel item (burette) or the generic
+     * runtime apparatus item (id in NBT). The stack's {@code
+     * apparatus_variant} tag wins when it belongs to the item's family, and a
+     * bare family id falls back to its base variant, so a recipe result
+     * {@code chemical:gauge + apparatus_variant:"thermometer"} is treated as a
+     * thermometer again instead of as the family id. Empty when the item is not
+     * an apparatus item.
      */
     private static String apparatusIdOf(ItemStack stack)
     {
         Item item = stack.getItem();
-        if (item instanceof GlasswareItem glass) return glass.getApparatusId();
-        if (item instanceof VesselItem vessel) return vessel.getApparatusId();
-        if (item instanceof GenericApparatusItem) return GenericApparatusItem.idOf(stack);
-        return "";
+        String id;
+        if (item instanceof GlasswareItem glass) id = glass.getApparatusId();
+        else if (item instanceof VesselItem vessel) id = vessel.getApparatusId();
+        else if (item instanceof GenericApparatusItem) id = GenericApparatusItem.idOf(stack);
+        else return "";
+        if (id.isEmpty()) return "";
+        String variant = GenericApparatusItem.variantOf(stack);
+        if (!variant.isEmpty())
+        {
+            var family = ApparatusRegistry.familyOf(id);
+            if (family.isPresent()
+                    && ApparatusRegistry.familyOf(variant).map(family.get()::equals).orElse(false))
+                return variant;
+        }
+        return ApparatusRegistry.baseVariantOf(id);
     }
 
     private static boolean isBurette(String apparatusId)

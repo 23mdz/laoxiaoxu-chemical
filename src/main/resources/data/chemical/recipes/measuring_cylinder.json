@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:paper"}
+  ],
+  "result": {
+    "item": "chemical:cylinder",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"measuring_cylinder\"}"
+  }
+}

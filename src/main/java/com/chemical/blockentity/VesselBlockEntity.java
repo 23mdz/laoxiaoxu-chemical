@@ -425,7 +425,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
      */
     public int thermometerOutput()
     {
-        if (!attachments.contains("thermometer")) return 0;
+        if (!hasAttachment("thermometer")) return 0;
         if (thermoMode == ThermoMode.SWITCH)
             return thermoLatched ? 15 : 0;
         return linearThermometerOutput(container.getTemperature());
@@ -434,7 +434,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Updates the SWITCH latch once per tick (server side). */
     private void updateThermometer()
     {
-        if (thermoMode != ThermoMode.SWITCH || !attachments.contains("thermometer")) return;
+        if (thermoMode != ThermoMode.SWITCH || !hasAttachment("thermometer")) return;
         double temperature = container.getTemperature();
         double high = thermoSetpointC + thermoHysteresisC * 0.5;
         double low = thermoSetpointC - thermoHysteresisC * 0.5;
@@ -739,6 +739,26 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public List<String> getAttachments()
     {
         return attachments;
+    }
+
+    /**
+     * Variant-aware attachment test: a saved exact legacy id
+     * ({@code thermometer}) and a family id ({@code gauge}, written when a
+     * family stack has no explicit variant) must both satisfy the check, while
+     * another variant of the family ({@code hydrometer}) must not.
+     */
+    public boolean hasAttachment(String apparatusId)
+    {
+        return hasAttachment(attachments, apparatusId);
+    }
+
+    /** Static form of {@link #hasAttachment(String)} for the comparator helper. */
+    private static boolean hasAttachment(List<String> mounted, String apparatusId)
+    {
+        if (mounted == null || apparatusId == null || apparatusId.isEmpty()) return false;
+        for (String id : mounted)
+            if (com.chemical.apparatus.ApparatusRegistry.sameVariant(id, apparatusId)) return true;
+        return false;
     }
 
     public void addAttachment(String attachmentId)
@@ -1257,7 +1277,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
      */
     public static int analogOutputFor(java.util.List<String> attachments, double temperatureC)
     {
-        if (attachments == null || !attachments.contains("thermometer")) return 0;
+        if (attachments == null || !hasAttachment(attachments, "thermometer")) return 0;
         return linearThermometerOutput(temperatureC);
     }
 
@@ -1780,7 +1800,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             tag.put("simFunnel", funnel);
         }
         // thermometer configuration and live output for the reactor panel
-        if (attachments.contains("thermometer"))
+        if (hasAttachment("thermometer"))
         {
             tag.putByte("thermoMode", thermoMode.id());
             tag.putDouble("thermoSetpoint", thermoSetpointC);

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:separating_funnel"},
+    {"item": "minecraft:glass_pane"}
+  ],
+  "result": {
+    "item": "chemical:separating_funnel",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"pear_sep_funnel\"}"
+  }
+}

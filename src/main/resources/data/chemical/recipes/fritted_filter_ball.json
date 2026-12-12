@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass_pane"},
+    {"item": "minecraft:paper"}
+  ],
+  "result": {
+    "item": "chemical:filter",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"fritted_filter_ball\"}"
+  }
+}

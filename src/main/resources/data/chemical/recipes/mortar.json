@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:stone"},
+    {"item": "minecraft:stone"}
+  ],
+  "result": {
+    "item": "chemical:mortar",
+    "count": 1
+  }
+}

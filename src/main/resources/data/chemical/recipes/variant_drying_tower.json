@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:drying_tube"},
+    {"item": "chemical:salt"}
+  ],
+  "result": {
+    "item": "chemical:drying_tube",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"drying_tower\"}"
+  }
+}

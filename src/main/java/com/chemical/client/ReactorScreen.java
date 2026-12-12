@@ -62,7 +62,7 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
             doseMode = vessel.getDoseControlMode();
             manualDose = vessel.getManualDoseMlPerTick();
             maxDose = vessel.getMaxDoseMlPerTick();
-            if (vessel.getAttachments().contains("thermometer")) installThermometerControls();
+            if (vessel.hasAttachment("thermometer")) installThermometerControls();
             if (vessel.hasDosingFunnel()) installDoseControls();
         }
         if (vessel != null && vessel.hasValve())

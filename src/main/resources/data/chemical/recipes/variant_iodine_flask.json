@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:flask"},
+    {"item": "minecraft:brown_dye"}
+  ],
+  "result": {
+    "item": "chemical:flask",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"iodine_flask\"}"
+  }
+}

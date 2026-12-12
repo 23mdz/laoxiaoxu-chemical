@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:flask"},
+    {"item": "minecraft:paper"}
+  ],
+  "result": {
+    "item": "chemical:flask",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"volumetric_flask\"}"
+  }
+}

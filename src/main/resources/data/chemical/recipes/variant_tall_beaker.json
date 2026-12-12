@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:beaker"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:beaker",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"tall_beaker\"}"
+  }
+}

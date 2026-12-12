@@ -10,6 +10,7 @@ Exit code 0 = clean.
 """
 
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -55,6 +56,12 @@ def main() -> int:
     if isinstance(families, dict):
         families = families.get("families", [])
     family_ids = {f["id"] for f in families if isinstance(f, dict) and f.get("id")}
+    # P1.5d: a recipe result may be family id + apparatus_variant NBT; the
+    # variant must belong to that family (a typo would silently craft the family
+    # base item instead of the intended variant).
+    family_variants = {f["id"]: set(f.get("variants", []))
+                       for f in families if isinstance(f, dict) and f.get("id")}
+    variant_recipes = 0
     print(f"jar={jar.name} entries={len(names)} apparatus={len(ids)} placeable={len(placeable)} "
           f"families={len(family_ids)}")
 
@@ -112,6 +119,7 @@ def main() -> int:
 
     # 4. recipes (family ids are valid ingredient/result/key references too)
     recipe_items = item_models | family_ids
+    produced_variants = set()
     for name in sorted(n for n in names if n.startswith("data/chemical/recipes/") and n.endswith(".json")):
         doc = j(z, name)
         if doc is None:
@@ -125,7 +133,23 @@ def main() -> int:
                 problems.append(f"{name}:{where}: unknown item {iid}")
 
         if "result" in doc and isinstance(doc["result"], dict):
-            need(doc["result"].get("item", ""), "result")
+            result = doc["result"]
+            need(result.get("item", ""), "result")
+            short = result.get("item", "").split(":", 1)[-1]
+            nbt = result.get("nbt")
+            variant = ""
+            if isinstance(nbt, str):
+                match = re.search(r'apparatus_variant\s*:\s*"([^"]+)"', nbt)
+                if match:
+                    variant = match.group(1)
+            if variant:
+                variant_recipes += 1
+                produced_variants.add(variant)
+                if short in family_variants and variant not in family_variants[short]:
+                    problems.append(f"{name}:result: variant {variant} is not in family {short}")
+            elif short in family_variants:
+                # a family result without the tag is the family base variant
+                produced_variants.add(short)
         for ing in doc.get("ingredients", []):
             if isinstance(ing, dict):
                 need(ing.get("item", ""), "ingredient")
@@ -134,6 +158,22 @@ def main() -> int:
             for v in vals:
                 if isinstance(v, dict):
                     need(v.get("item", ""), "key")
+
+    # P1.5d: every variant of every family must be produced by a bundled
+    # crafting recipe. A family result without NBT covers the base variant, so
+    # families whose base id equals the family id (test_tube, funnel, ...) pass.
+    missing_variants = []
+    for family_id, variants in family_variants.items():
+        variant_list = list(variants)
+        for index, variant in enumerate(variant_list):
+            if variant in produced_variants:
+                continue
+            if index == 0 and family_id in produced_variants:
+                continue
+            missing_variants.append(variant)
+    if missing_variants:
+        problems.append(f"variants without a recipe: {', '.join(sorted(missing_variants))}")
+    print(f"recipe_results variants={len(produced_variants)} variant_recipes={variant_recipes}")
 
     # 5. advancements: icon + parent
     adv_names = {n.split("/")[-1][:-5] for n in names

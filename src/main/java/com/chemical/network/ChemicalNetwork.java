@@ -344,7 +344,7 @@ public final class ChemicalNetwork
         if (!canControl(player, pos)) return false;
         if (!(player.level().getBlockEntity(pos)
                 instanceof com.chemical.blockentity.VesselBlockEntity vessel)) return false;
-        if (!vessel.getAttachments().contains("thermometer")) return false;
+        if (!vessel.hasAttachment("thermometer")) return false;
         vessel.setThermoMode(com.chemical.blockentity.VesselBlockEntity.ThermoMode.byId(mode));
         if (Double.isFinite(setpoint)) vessel.setThermoSetpointC(setpoint);
         if (Double.isFinite(hysteresis)) vessel.setThermoHysteresisC(hysteresis);

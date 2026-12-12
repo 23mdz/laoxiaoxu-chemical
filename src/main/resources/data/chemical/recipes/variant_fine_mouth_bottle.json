@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:bottle"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"fine_mouth_bottle\"}"
+  }
+}

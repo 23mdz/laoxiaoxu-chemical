@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:branch_tube"},
+    {"item": "minecraft:glass_pane"}
+  ],
+  "result": {
+    "item": "chemical:branch_tube",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"t_tube\"}"
+  }
+}

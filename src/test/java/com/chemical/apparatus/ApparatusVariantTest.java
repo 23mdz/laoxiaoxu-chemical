@@ -138,6 +138,29 @@ class ApparatusVariantTest
     }
 
     @Test
+    void familyIdResolvesToItsBaseVariantForAttachmentChecks()
+    {
+        // P1.5d: an attachment saved as a family id behaves as the family base
+        // variant; the variant id itself and a different variant keep their id.
+        assertEquals("thermometer", ApparatusRegistry.baseVariantOf("gauge"));
+        assertEquals("thermometer", ApparatusRegistry.baseVariantOf("thermometer"));
+        assertEquals("hydrometer", ApparatusRegistry.baseVariantOf("hydrometer"));
+        assertEquals("litmus_paper", ApparatusRegistry.baseVariantOf("indicator"));
+        assertEquals("test_tube", ApparatusRegistry.baseVariantOf("test_tube"),
+                "a family whose base variant is the family id stays unchanged");
+        assertEquals("", ApparatusRegistry.baseVariantOf(""));
+        assertEquals("", ApparatusRegistry.baseVariantOf(null));
+
+        assertTrue(ApparatusRegistry.sameVariant("gauge", "thermometer"),
+                "a family id attachment must satisfy the legacy thermometer check");
+        assertTrue(ApparatusRegistry.sameVariant("thermometer", "gauge"));
+        assertFalse(ApparatusRegistry.sameVariant("hydrometer", "thermometer"),
+                "another gauge variant is not a thermometer");
+        assertFalse(ApparatusRegistry.sameVariant("", "thermometer"));
+        assertFalse(ApparatusRegistry.sameVariant("gauge", ""));
+    }
+
+    @Test
     void unknownIdsFallBackLikeTheyDidBefore()
     {
         assertEquals("beaker", ApparatusRegistry.resolve("no_such_apparatus", "").id());

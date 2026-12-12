@@ -14,7 +14,8 @@
     }
   },
   "result": {
-    "item": "chemical:thermometer",
-    "count": 1
+    "item": "chemical:gauge",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"thermometer\"}"
   }
 }

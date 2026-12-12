@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:desiccator"},
+    {"item": "minecraft:iron_ingot"}
+  ],
+  "result": {
+    "item": "chemical:desiccator",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"vacuum_desiccator\"}"
+  }
+}

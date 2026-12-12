@@ -196,6 +196,34 @@ public final class ApparatusRegistry
         return List.copyOf(out);
     }
 
+    /**
+     * P1.5d: behaviour id of an apparatus reference when only "which variant is
+     * this" matters. A family id stands for its first (base) variant, so a
+     * family stack without an explicit {@code apparatus_variant} tag behaves
+     * like the legacy base item it replaced (e.g. {@code gauge -> thermometer}).
+     * A legacy variant id or a non-family id resolves to itself.
+     */
+    public static String baseVariantOf(String id)
+    {
+        if (id == null || id.isEmpty()) return "";
+        List<String> variants = FAMILY_VARIANTS.get(id);
+        return variants == null || variants.isEmpty() ? id : variants.get(0);
+    }
+
+    /**
+     * True when {@code mountedId} names the same variant as {@code wantedId}.
+     * A bare family id matches its base variant (a {@code gauge} attachment is
+     * a thermometer), while a different variant of the family ({@code
+     * hydrometer}) does not. Used by the attachment checks so saved exact
+     * legacy ids and new family ids keep behaving the same after the P1.5d
+     * recipe migration.
+     */
+    public static boolean sameVariant(String mountedId, String wantedId)
+    {
+        String mounted = baseVariantOf(mountedId);
+        return !mounted.isEmpty() && mounted.equals(baseVariantOf(wantedId));
+    }
+
     /** All registered family types, in families.json order. */
     public static List<ApparatusType> families()
     {
