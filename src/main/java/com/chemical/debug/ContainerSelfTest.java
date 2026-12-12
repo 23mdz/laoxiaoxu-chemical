@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /**
  * Headless self-test for the container plumbing, enabled with the environment
  * variable {@code CHEMICAL_SELFTEST=1} (e.g. {@code gradlew runServer}).
@@ -131,6 +133,7 @@ public final class ContainerSelfTest
             valveGatesNetwork(level);
             frittedFiltersAttach(level);
             explosionSafetyConfig();
+            explosionPreservesDrops(level);
         }
         catch (Exception e)
         {
@@ -1148,6 +1151,136 @@ public final class ContainerSelfTest
                         && Math.abs(com.chemical.chemistry.ExplosionSafety.radiusFor(1.0e6)
                         - com.chemical.chemistry.SafetyRegistry.explosionRadiusCap()) < 1e-9
                         && com.chemical.chemistry.ExplosionSafety.radiusFor(0.0) == 0.0);
+    }
+
+    /**
+     * P2.1b: preserve_explosion_drops really takes effect. A real server-side
+     * detonation in an empty test cell must remove the vessel and the blocks the
+     * blast destroys, keep the vessel item (with its contents) exactly once,
+     * pop the saved stacks at the blast centre and never duplicate a drop. The
+     * second blast runs with the option off and must keep the vanilla drop
+     * positions.
+     */
+    private static void explosionPreservesDrops(ServerLevel level)
+    {
+        BlockPos pos = new BlockPos(50, 120, 0);
+        prepareBlastCell(level, pos);
+        var beaker = com.chemical.ChemicalRegistries.VESSEL_BLOCKS.get("beaker").get();
+        level.setBlockAndUpdate(pos, beaker.defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity vessel))
+        {
+            check("explosion test vessel placed", false);
+            return;
+        }
+        vessel.getContainer().insert("water", 123.0);
+        vessel.addAttachment("fritted_filter");
+        level.setBlockAndUpdate(pos.east(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos.west(), Blocks.DIRT.defaultBlockState());
+
+        check("preserve explosion detonates",
+                com.chemical.chemistry.ExplosionSafety.explode(level, pos, 1.0, true));
+        check("preserve explosion removes the vessel block", level.getBlockState(pos).isAir());
+        check("preserve explosion removes the blast-destroyed blocks",
+                level.getBlockState(pos.east()).isAir() && level.getBlockState(pos.west()).isAir());
+
+        var items = explosionDrops(level, pos);
+        var vesselDrops = items.stream()
+                .filter(item -> item.getItem().getItem() == beaker.asItem()).toList();
+        check("the preserved vessel drops exactly once (" + vesselDrops.size() + ")",
+                vesselDrops.size() == 1);
+        double water = -1.0;
+        if (vesselDrops.size() == 1)
+        {
+            var cap = vesselDrops.get(0).getItem()
+                    .getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
+            water = cap == null ? -1.0 : cap.getMass("water");
+        }
+        check("the preserved vessel drop keeps its contents ("
+                        + String.format("%.1f", water) + " g water)",
+                Math.abs(water - 123.0) < 1e-6);
+        var cobble = dropOf(items, net.minecraft.world.item.Items.COBBLESTONE);
+        check("the preserved stone drop is popped at the blast centre",
+                cobble != null && distanceToBlockCentre(cobble, pos) < 0.5);
+        var filterItem = com.chemical.ChemicalRegistries.apparatusItem("fritted_filter");
+        check("a mounted apparatus still drops after a preserving blast",
+                filterItem != null && countItem(items, filterItem) == 1);
+        check("the preserving blast does not duplicate or lose a saved drop",
+                items.size() == 4
+                        && countItem(items, net.minecraft.world.item.Items.COBBLESTONE) == 1
+                        && countItem(items, net.minecraft.world.item.Items.DIRT) == 1);
+
+        BlockPos vanillaPos = new BlockPos(60, 120, 0);
+        prepareBlastCell(level, vanillaPos);
+        level.setBlockAndUpdate(vanillaPos, beaker.defaultBlockState());
+        if (!(level.getBlockEntity(vanillaPos) instanceof VesselBlockEntity vanillaVessel))
+        {
+            check("vanilla explosion test vessel placed", false);
+            return;
+        }
+        vanillaVessel.getContainer().insert("water", 123.0);
+        level.setBlockAndUpdate(vanillaPos.east(), Blocks.STONE.defaultBlockState());
+
+        check("vanilla explosion detonates with preserve off",
+                com.chemical.chemistry.ExplosionSafety.explode(level, vanillaPos, 1.0, false));
+        check("vanilla explosion removes the vessel block", level.getBlockState(vanillaPos).isAir());
+        var vanillaItems = explosionDrops(level, vanillaPos);
+        var vanillaVesselDrops = vanillaItems.stream()
+                .filter(item -> item.getItem().getItem() == beaker.asItem()).toList();
+        check("preserve off still drops the vessel exactly once (" + vanillaVesselDrops.size() + ")",
+                vanillaVesselDrops.size() == 1);
+        double vanillaWater = -1.0;
+        if (vanillaVesselDrops.size() == 1)
+        {
+            var cap = vanillaVesselDrops.get(0).getItem()
+                    .getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
+            vanillaWater = cap == null ? -1.0 : cap.getMass("water");
+        }
+        check("preserve off still drops the vessel contents ("
+                        + String.format("%.1f", vanillaWater) + " g water)",
+                Math.abs(vanillaWater - 123.0) < 1e-6);
+        var vanillaCobble = dropOf(vanillaItems, net.minecraft.world.item.Items.COBBLESTONE);
+        check("preserve off keeps the vanilla drop position of the stone",
+                vanillaCobble != null && distanceToBlockCentre(vanillaCobble, vanillaPos.east()) < 0.5);
+    }
+
+    /** Clears the empty test cell so a blast can only reach the blocks the test places. */
+    private static void prepareBlastCell(ServerLevel level, BlockPos centre)
+    {
+        for (BlockPos p : BlockPos.betweenClosed(centre.offset(-4, -4, -4), centre.offset(4, 4, 4)))
+        {
+            if (!level.getBlockState(p).isAir()) level.removeBlock(p, false);
+        }
+    }
+
+    /** Item entities spawned by the test blast around {@code centre}. */
+    private static List<net.minecraft.world.entity.item.ItemEntity> explosionDrops(
+            ServerLevel level, BlockPos centre)
+    {
+        return level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(centre.getX(), centre.getY(), centre.getZ(),
+                        centre.getX() + 1, centre.getY() + 1, centre.getZ() + 1).inflate(4.0));
+    }
+
+    private static net.minecraft.world.entity.item.ItemEntity dropOf(
+            List<net.minecraft.world.entity.item.ItemEntity> items, net.minecraft.world.item.Item item)
+    {
+        for (var entity : items) if (entity.getItem().getItem() == item) return entity;
+        return null;
+    }
+
+    private static long countItem(
+            List<net.minecraft.world.entity.item.ItemEntity> items, net.minecraft.world.item.Item item)
+    {
+        return items.stream().filter(entity -> entity.getItem().getItem() == item).count();
+    }
+
+    private static double distanceToBlockCentre(
+            net.minecraft.world.entity.item.ItemEntity entity, BlockPos pos)
+    {
+        double dx = entity.getX() - (pos.getX() + 0.5);
+        double dy = entity.getY() - (pos.getY() + 0.5);
+        double dz = entity.getZ() - (pos.getZ() + 0.5);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     private static void check(String name, boolean ok)
