@@ -42,6 +42,16 @@ public class ReactionEngine
 
         BlockPos getBlockPos();
 
+        /**
+         * V2.1: apparatus id owning the vessel shell, used to resolve the
+         * material (pressure rating, failure mode) of an accident. Hosts with
+         * no apparatus keep the default material; null / blank is accepted.
+         */
+        default String apparatusId()
+        {
+            return "";
+        }
+
         /** True when the host supports this flag (apparatus flag / attachment / machine below). */
         boolean supports(String flag);
 
@@ -570,6 +580,7 @@ public class ReactionEngine
     {
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
+        String apparatusId = host.apparatusId();
 
         // Ignition chain first: flammable gas next to an open flame detonates
         // even in an open vessel, which is the point of a leak hazard. The
@@ -581,7 +592,7 @@ public class ReactionEngine
             double flammableKg = com.chemical.chemistry.Safety.flammableGasKg(container);
             if (flammableKg >= com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG
                     && com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(serverLevel, pos))
-                exploded = detonate(serverLevel, pos, container, flammableKg, "ignition");
+                exploded = detonate(serverLevel, pos, container, flammableKg, "ignition", apparatusId);
 
             // A sealed vessel far above its pressure limit also detonates on
             // the server; the blast consumes the contents, so the ordinary
@@ -590,8 +601,15 @@ public class ReactionEngine
             if (!exploded)
             {
                 double equivalentKg = com.chemical.chemistry.Safety.overpressureExplosionKg(container);
-                exploded = equivalentKg > 0.0
-                        && detonate(serverLevel, pos, container, equivalentKg, "overpressure");
+                // V2.1: the shell material has to fail before the gas equivalent
+                // becomes a blast. Glass (100 kPa) and ceramic (150) shatter,
+                // while a steel (1000) or teflon (500) hull holds under the same
+                // overpressure and only the ordinary vent below stays active.
+                boolean shellFails = equivalentKg > 0.0
+                        && com.chemical.chemistry.MaterialRegistry.failsUnderPressure(
+                                apparatusId, com.chemical.chemistry.PressureModel.pressureKpa(container));
+                if (shellFails)
+                    exploded = detonate(serverLevel, pos, container, equivalentKg, "overpressure", apparatusId);
             }
             if (exploded) container.clear();
         }
@@ -617,11 +635,13 @@ public class ReactionEngine
      * happened, so a disabled or failed explosion leaves no stray document.
      */
     private boolean detonate(net.minecraft.server.level.ServerLevel level, BlockPos pos,
-                             IChemicalContainer container, double equivalentKg, String cause)
+                             IChemicalContainer container, double equivalentKg, String cause,
+                             String apparatusId)
     {
         net.minecraft.world.item.ItemStack report =
                 com.chemical.chemistry.ExplosionSafety.createIncidentReport(level, pos, container, cause);
-        if (!com.chemical.chemistry.ExplosionSafety.explode(level, pos, equivalentKg)) return false;
+        if (!com.chemical.chemistry.ExplosionSafety.explode(level, pos, equivalentKg, apparatusId))
+            return false;
         com.chemical.chemistry.ExplosionSafety.dropIncidentReport(level, pos, report);
         return true;
     }

@@ -41,6 +41,13 @@ public final class VesselReactionHost implements ReactionEngine.Host
         return vessel.getBlockPos();
     }
 
+    /** V2.1: the shell material is resolved from the placed apparatus id. */
+    @Override
+    public String apparatusId()
+    {
+        return vessel.getApparatusId();
+    }
+
     @Override
     public boolean supports(String flag)
     {

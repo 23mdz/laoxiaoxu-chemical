@@ -87,4 +87,44 @@ class ExplosionSafetyTest
         for (BlockPos pos : floor)
             assertEquals(centre.getY() - 1, pos.getY());
     }
+
+    // ------------------------------------------------- V2.1 shell materials ----
+
+    @Test
+    void shatteringShellsKeepTheRadiusAndDeformingShellsContainIt()
+    {
+        double base = ExplosionSafety.radiusFor(1.0);
+        // glass and ceramic shatter: the blast keeps the full radius
+        assertEquals(base, ExplosionSafety.radiusFor(1.0, "beaker"), 1e-9);
+        assertEquals(base, ExplosionSafety.radiusFor(1.0, "mortar"), 1e-9);
+        // steel and teflon deform: 60% of the radius
+        assertEquals(base * ExplosionSafety.DEFORM_RADIUS_MULTIPLIER,
+                ExplosionSafety.radiusFor(1.0, "pump"), 1e-9);
+        assertEquals(base * ExplosionSafety.DEFORM_RADIUS_MULTIPLIER,
+                ExplosionSafety.radiusFor(1.0, "valve"), 1e-9);
+        // unknown apparatus ids fall back to the default glass material
+        assertEquals(base, ExplosionSafety.radiusFor(1.0, "no_such_apparatus"), 1e-9);
+        // the material never lifts the configured cap and keeps zero mass at zero
+        assertEquals(SafetyRegistry.explosionRadiusCap(),
+                ExplosionSafety.radiusFor(1.0e6, "beaker"), 1e-9);
+        assertEquals(0.0, ExplosionSafety.radiusFor(0.0, "pump"));
+    }
+
+    @Test
+    void failureModeDecidesTheBlastPresentation()
+    {
+        assertEquals(MaterialRegistry.FailureMode.SHATTER, MaterialRegistry.failure("beaker"));
+        assertEquals(MaterialRegistry.FailureMode.DEFORM, MaterialRegistry.failure("pump"));
+        // a deforming shell scorches fewer blocks than a shattering one
+        assertEquals(ExplosionSafety.SCORCH_LIMIT, ExplosionSafety.scorchLimit("beaker"));
+        assertEquals(ExplosionSafety.DEFORM_SCORCH_LIMIT, ExplosionSafety.scorchLimit("compressor"));
+        BlockPos centre = new BlockPos(6, 41, -8);
+        assertEquals(ExplosionSafety.DEFORM_SCORCH_LIMIT,
+                ExplosionSafety.selectScorchPositions(centre,
+                        ExplosionSafety.DEFORM_SCORCH_LIMIT, pos -> true).size());
+        // glass shards are louder / more numerous than the smoke of a bent hull
+        assertTrue(ExplosionSafety.SHATTER_PARTICLES > ExplosionSafety.DEFORM_PARTICLES);
+        assertTrue(ExplosionSafety.SHATTER_RADIUS_MULTIPLIER
+                > ExplosionSafety.DEFORM_RADIUS_MULTIPLIER);
+    }
 }

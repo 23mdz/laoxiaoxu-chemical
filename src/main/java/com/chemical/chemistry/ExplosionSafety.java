@@ -11,8 +11,11 @@ import com.chemical.telemetry.TrendService;
 import com.chemical.telemetry.TrendSource;
 import com.chemical.telemetry.TrendSources;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.ItemStack;
@@ -81,6 +84,45 @@ public final class ExplosionSafety
         return Math.min(SafetyRegistry.explosionRadiusCap(), requested);
     }
 
+    // ---------------------------------------------------- V2.1 shell materials ----
+
+    /** A shattering shell (glass / ceramic) keeps the full blast radius. */
+    public static final double SHATTER_RADIUS_MULTIPLIER = 1.0;
+    /** A shell that deforms instead of shattering contains 60% of the blast radius. */
+    public static final double DEFORM_RADIUS_MULTIPLIER = 0.6;
+    /** Glass shards fly further than the smoke of a bent steel hull. */
+    public static final int SHATTER_PARTICLES = 24;
+    /** Deforming shells only puff a little smoke. */
+    public static final int DEFORM_PARTICLES = 8;
+
+    /**
+     * V2.1 material-aware radius: the shatter / deform failure mode of the
+     * apparatus shell scales {@link #radiusFor(double)} before the global cap.
+     * Glass keeps the full radius, while steel and teflon contain a blast to
+     * {@value #DEFORM_RADIUS_MULTIPLIER} of it.
+     */
+    public static double radiusFor(double equivalentKg, String apparatusId)
+    {
+        return radiusFor(equivalentKg, MaterialRegistry.failure(apparatusId));
+    }
+
+    /** Same as {@link #radiusFor(double, String)} with an explicit failure mode. */
+    public static double radiusFor(double equivalentKg, MaterialRegistry.FailureMode failure)
+    {
+        double base = radiusFor(equivalentKg);
+        if (base <= 0.0) return 0.0;
+        double factor = failure == MaterialRegistry.FailureMode.DEFORM
+                ? DEFORM_RADIUS_MULTIPLIER : SHATTER_RADIUS_MULTIPLIER;
+        return Math.min(SafetyRegistry.explosionRadiusCap(), base * factor);
+    }
+
+    /** How many blocks a blast in a shell of this material may mark as residue. */
+    public static int scorchLimit(String apparatusId)
+    {
+        return MaterialRegistry.failure(apparatusId) == MaterialRegistry.FailureMode.DEFORM
+                ? DEFORM_SCORCH_LIMIT : SCORCH_LIMIT;
+    }
+
     /**
      * True when the 3x3x3 block neighbourhood around {@code pos} contains an
      * open ignition source: fire or soul fire ({@link BlockTags#FIRE}), lava
@@ -140,9 +182,46 @@ public final class ExplosionSafety
     public static boolean explode(ServerLevel level, BlockPos pos, double equivalentKg,
                                   boolean preserveDrops)
     {
+        return detonate(level, pos, equivalentKg, null, preserveDrops);
+    }
+
+    /**
+     * V2.1: detonation whose presentation follows the vessel material. A glass
+     * or ceramic shell shatters (glass-break audio, a wide shard burst, the
+     * full radius, the full scorch residue), while steel and teflon deform
+     * (anvil audio, a little smoke, {@value #DEFORM_RADIUS_MULTIPLIER} of the
+     * radius and fewer scorched blocks). A null or unknown apparatus id falls
+     * back to the default material (glass).
+     *
+     * @return true when an explosion was spawned
+     */
+    public static boolean explode(ServerLevel level, BlockPos pos, double equivalentKg,
+                                  String apparatusId)
+    {
+        return explode(level, pos, equivalentKg, apparatusId,
+                SafetyRegistry.preserveExplosionDrops());
+    }
+
+    /** Material-aware detonation with an explicit drops policy. */
+    public static boolean explode(ServerLevel level, BlockPos pos, double equivalentKg,
+                                  String apparatusId, boolean preserveDrops)
+    {
+        return detonate(level, pos, equivalentKg,
+                MaterialRegistry.materialFor(apparatusId), preserveDrops);
+    }
+
+    /**
+     * Shared detonation core. {@code material == null} is the legacy call site
+     * and keeps the pre-V2.1 presentation exactly (no material audio / burst,
+     * full radius, {@link #SCORCH_LIMIT} residue).
+     */
+    private static boolean detonate(ServerLevel level, BlockPos pos, double equivalentKg,
+                                    MaterialRegistry.Material material, boolean preserveDrops)
+    {
         if (level == null || pos == null) return false;
         if (!SafetyRegistry.explosionEnabled()) return false;
-        double radius = radiusFor(equivalentKg);
+        double radius = material == null
+                ? radiusFor(equivalentKg) : radiusFor(equivalentKg, material.failure());
         if (radius <= 0.0) return false;
         ChemicalMod.LOGGER.info("Explosion at {} ({} kg TNT equivalent, radius {}, preserve drops {})",
                 pos, equivalentKg, radius, preserveDrops);
@@ -163,10 +242,33 @@ public final class ExplosionSafety
                     Level.ExplosionInteraction.TNT);
             calculator.release();
         }
+        if (material != null) shellEffects(level, pos, material);
         // P2.5: only after the blast removed its blocks, mark what survived.
-        List<BlockPos> marks = scorch(level, pos);
+        int limit = material == null ? SCORCH_LIMIT
+                : material.failure() == MaterialRegistry.FailureMode.DEFORM
+                ? DEFORM_SCORCH_LIMIT : SCORCH_LIMIT;
+        List<BlockPos> marks = scorch(level, pos, limit);
         ChemicalMod.LOGGER.info("Blast residue: {} scorched block(s) around {}", marks.size(), pos);
         return true;
+    }
+
+    /** V2.1: the audible and visible signature of a shell failure. */
+    private static void shellEffects(ServerLevel level, BlockPos pos,
+                                     MaterialRegistry.Material material)
+    {
+        double x = pos.getX() + 0.5;
+        double y = pos.getY() + 0.5;
+        double z = pos.getZ() + 0.5;
+        if (material.failure() == MaterialRegistry.FailureMode.DEFORM)
+        {
+            level.playSound(null, x, y, z, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.0F, 0.8F);
+            level.sendParticles(ParticleTypes.SMOKE, x, y, z, DEFORM_PARTICLES, 0.4, 0.3, 0.4, 0.01);
+        }
+        else
+        {
+            level.playSound(null, x, y, z, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1.2F, 0.9F);
+            level.sendParticles(ParticleTypes.CRIT, x, y, z, SHATTER_PARTICLES, 0.7, 0.6, 0.7, 0.15);
+        }
     }
 
     // ------------------------------------------------- P2.8 incident report ----
@@ -316,6 +418,8 @@ public final class ExplosionSafety
     public static final int SCORCH_RADIUS = 1;
     /** Hard cap on marked blocks, so a detonation stays a repairable stain. */
     public static final int SCORCH_LIMIT = 9;
+    /** V2.1: a shell that deforms instead of shattering marks fewer blocks. */
+    public static final int DEFORM_SCORCH_LIMIT = 3;
 
     /**
      * Candidate offsets in replacement order: the blast layer first (centre and
@@ -355,10 +459,21 @@ public final class ExplosionSafety
      */
     public static List<BlockPos> selectScorchPositions(BlockPos centre, Predicate<BlockPos> eligible)
     {
-        List<BlockPos> selected = new ArrayList<>(SCORCH_LIMIT);
+        return selectScorchPositions(centre, SCORCH_LIMIT, eligible);
+    }
+
+    /**
+     * Same as {@link #selectScorchPositions(BlockPos, Predicate)} with an
+     * explicit cap, so a deforming shell can leave a smaller residue.
+     */
+    public static List<BlockPos> selectScorchPositions(BlockPos centre, int limit,
+                                                       Predicate<BlockPos> eligible)
+    {
+        if (centre == null || eligible == null || limit <= 0) return List.of();
+        List<BlockPos> selected = new ArrayList<>(Math.max(1, Math.min(SCORCH_LIMIT, limit)));
         for (BlockPos offset : SCORCH_CANDIDATES)
         {
-            if (selected.size() >= SCORCH_LIMIT) break;
+            if (selected.size() >= limit) break;
             BlockPos candidate = centre.offset(offset);
             if (eligible.test(candidate)) selected.add(candidate);
         }
@@ -390,12 +505,24 @@ public final class ExplosionSafety
      */
     public static List<BlockPos> scorch(ServerLevel level, BlockPos centre)
     {
-        if (level == null || centre == null) return List.of();
+        return scorch(level, centre, SCORCH_LIMIT);
+    }
+
+    /**
+     * V2.1: same scorch pass with an explicit cap, so a deforming steel or
+     * teflon shell leaves {@value #DEFORM_SCORCH_LIMIT} marks instead of
+     * {@value #SCORCH_LIMIT}.
+     *
+     * @return the positions that were actually replaced
+     */
+    public static List<BlockPos> scorch(ServerLevel level, BlockPos centre, int limit)
+    {
+        if (level == null || centre == null || limit <= 0) return List.of();
         if (ChemicalRegistries.SCORCHED_STONE_BLOCK == null
                 || !ChemicalRegistries.SCORCHED_STONE_BLOCK.isPresent()) return List.of();
         BlockState residue = ChemicalRegistries.SCORCHED_STONE_BLOCK.get().defaultBlockState();
-        List<BlockPos> replaced = new ArrayList<>(SCORCH_LIMIT);
-        for (BlockPos candidate : selectScorchPositions(centre, pos ->
+        List<BlockPos> replaced = new ArrayList<>(Math.max(1, Math.min(SCORCH_LIMIT, limit)));
+        for (BlockPos candidate : selectScorchPositions(centre, limit, pos ->
         {
             BlockState state = level.getBlockState(pos);
             return state != residue && isScorchable(level, pos, state);
