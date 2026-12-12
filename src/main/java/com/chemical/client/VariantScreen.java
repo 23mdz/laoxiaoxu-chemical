@@ -24,11 +24,15 @@ import java.util.Locale;
  */
 public class VariantScreen extends AbstractContainerScreen<VariantMenu>
 {
-    private static final int WIDTH = 200;
+    private static final int MIN_WIDTH = 200;
     private static final int COLUMNS = 2;
-    private static final int BUTTON_WIDTH = 88;
+    /** Variant buttons are never narrower than this, so long English names fit. */
+    private static final int MIN_BUTTON_WIDTH = 150;
     private static final int BUTTON_HEIGHT = 20;
     private static final int ROW_HEIGHT = 24;
+    private static final int PADDING = 8;
+    /** Horizontal gap between two columns. */
+    private static final int COLUMN_GAP = 4;
     /** Title line plus the family line above the variant grid. */
     private static final int HEADER = 30;
     /** Current-variant line plus the close button below the grid. */
@@ -46,30 +50,66 @@ public class VariantScreen extends AbstractContainerScreen<VariantMenu>
         variantList = ApparatusVariants.variantsOf(held);
         family = ApparatusVariants.familyType(held).orElse(null);
         currentVariant = ApparatusVariants.effectiveVariant(held);
-        imageWidth = WIDTH;
-        imageHeight = HEADER + Math.max(1, (variantList.size() + COLUMNS - 1) / COLUMNS) * ROW_HEIGHT + FOOTER;
+        imageWidth = MIN_WIDTH; // refined in init() once the font is available
+        imageHeight = panelHeight(variantList.size());
         inventoryLabelY = 1000; // no inventory
+    }
+
+    private static int panelHeight(int variants)
+    {
+        int rows = Math.max(1, (variants + COLUMNS - 1) / COLUMNS);
+        return HEADER + rows * ROW_HEIGHT + FOOTER;
     }
 
     @Override
     protected void init()
     {
-        super.init();
+        // the panel must be wide enough for the widest label, otherwise the
+        // centred button text is clipped at both ends
         chinese = chinese();
+        imageWidth = measuredWidth();
+        imageHeight = panelHeight(variantList.size());
+        super.init();
+        int buttonWidth = buttonWidth();
         for (int index = 0; index < variantList.size(); index++)
         {
             ApparatusType variant = variantList.get(index);
             int column = index % COLUMNS;
             int row = index / COLUMNS;
             Button button = Button.builder(buttonLabel(variant), b -> select(variant))
-                    .bounds(leftPos + 8 + column * (BUTTON_WIDTH + 4),
+                    .bounds(leftPos + PADDING + column * (buttonWidth + COLUMN_GAP),
                             topPos + HEADER + row * ROW_HEIGHT,
-                            BUTTON_WIDTH, BUTTON_HEIGHT)
+                            buttonWidth, BUTTON_HEIGHT)
                     .build();
             addRenderableWidget(button);
         }
         addRenderableWidget(Button.builder(Component.translatable("chemical.variant.close"), b -> onClose())
-                .bounds(leftPos + 8, topPos + imageHeight - 24, imageWidth - 16, BUTTON_HEIGHT).build());
+                .bounds(leftPos + PADDING, topPos + imageHeight - 24, imageWidth - PADDING * 2, BUTTON_HEIGHT).build());
+    }
+
+    /** Auto width of one variant button: the widest label plus a margin, ≥ 150. */
+    private int buttonWidth()
+    {
+        int widest = 0;
+        for (ApparatusType variant : variantList)
+            widest = Math.max(widest, font.width(buttonLabel(variant)));
+        return Math.max(MIN_BUTTON_WIDTH, widest + 16);
+    }
+
+    /**
+     * Width that fits the title, family line, the two-column variant grid, the
+     * current-variant line and the close button; at least {@link #MIN_WIDTH}.
+     */
+    private int measuredWidth()
+    {
+        int widest = font.width(title);
+        if (family != null) widest = Math.max(widest, font.width(familyLine()));
+        widest = Math.max(widest, font.width(currentLine()));
+        if (variantList.isEmpty())
+            widest = Math.max(widest, font.width(Component.translatable("chemical.variant.empty")));
+        widest = Math.max(widest, font.width(Component.translatable("chemical.variant.close")));
+        int grid = COLUMNS * buttonWidth() + (COLUMNS - 1) * COLUMN_GAP + PADDING * 2;
+        return Math.max(Math.max(MIN_WIDTH, widest + PADDING * 2 + 8), grid);
     }
 
     private void select(ApparatusType variant)
@@ -103,21 +143,31 @@ public class VariantScreen extends AbstractContainerScreen<VariantMenu>
         return language != null && language.toLowerCase(Locale.ROOT).startsWith("zh");
     }
 
+    private Component familyLine()
+    {
+        return Component.translatable("chemical.variant.family",
+                chinese ? family.nameZh() : family.nameEn(), variantList.size());
+    }
+
+    private Component currentLine()
+    {
+        return Component.translatable("chemical.variant.current", currentName());
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
     {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
+        graphics.drawString(font, title, leftPos + PADDING, topPos + 8, 0xE8E8F8, false);
         if (family != null)
-            graphics.drawString(font, Component.translatable("chemical.variant.family",
-                    chinese ? family.nameZh() : family.nameEn(), variantList.size()).getString(),
-                    leftPos + 8, topPos + 20, 0x9AA0B8, false);
+            graphics.drawString(font, familyLine().getString(),
+                    leftPos + PADDING, topPos + 20, 0x9AA0B8, false);
         if (variantList.isEmpty())
             graphics.drawString(font, Component.translatable("chemical.variant.empty").getString(),
-                    leftPos + 8, topPos + HEADER + 4, 0xB0B0C0, false);
-        graphics.drawString(font, Component.translatable("chemical.variant.current", currentName()).getString(),
-                leftPos + 8, topPos + imageHeight - 38, 0x9AA0B8, false);
+                    leftPos + PADDING, topPos + HEADER + 4, 0xB0B0C0, false);
+        graphics.drawString(font, currentLine().getString(),
+                leftPos + PADDING, topPos + imageHeight - 38, 0x9AA0B8, false);
     }
 
     @Override
