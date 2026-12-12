@@ -151,6 +151,7 @@ public final class ContainerSelfTest
             ChemicalMod.LOGGER.info("=== self-test done, {} failure(s) ===", FAILURES);
             ChemistrySelfTest.run(server.overworld());
             BleachDataSelfTest.run();
+            ToxicityClassSelfTest.run();
             WorkflowSelfTest.run();
             WorldIntegrationSelfTest.run(server.overworld());
             ThermalScenarioSelfTest.run();

@@ -35,6 +35,14 @@ public final class SafetyRegistry
     public static final int DEFAULT_HAZARD_MAX_LEVEL = 5;
     /** Smallest per-dimension cap (0 keeps the data but disables the level). */
     public static final int MIN_HAZARD_MAX_LEVEL = 0;
+    /**
+     * V1.2: the six toxic classes plus {@code unknown}, keyed exactly like
+     * {@link com.chemical.chemistry.hazard.ToxicClass#key()}. Each one has its own
+     * switch and level cap in {@code data/chemical/safety} / {@code safety.json}.
+     */
+    public static final List<String> TOXIC_CLASSES = List.of(
+            "corrosive_gas", "asphyxiant", "nerve_agent", "fluoride",
+            "pulmonary_irritant", "systemic_poison", "unknown");
 
     private static double pressureLimitKpa = 300.0;
     private static boolean overpressure = true;
@@ -48,11 +56,16 @@ public final class SafetyRegistry
     private static volatile Map<String, Boolean> hazardDimensionEnabled = Map.of();
     /** Per-dimension level caps (0..{@value #DEFAULT_HAZARD_MAX_LEVEL}). */
     private static volatile Map<String, Integer> hazardDimensionMaxLevel = Map.of();
+    /** V1.2 per-toxic-class switches; same forgiving default as the dimensions. */
+    private static volatile Map<String, Boolean> toxicClassSwitches = Map.of();
+    /** V1.2 per-toxic-class level caps (0..{@value #DEFAULT_HAZARD_MAX_LEVEL}). */
+    private static volatile Map<String, Integer> toxicClassCaps = Map.of();
     private static volatile boolean loaded = false;
 
     static
     {
         resetHazardPolicy();
+        resetToxicClassPolicy();
     }
 
     private SafetyRegistry()
@@ -152,6 +165,55 @@ public final class SafetyRegistry
         return Math.max(MIN_HAZARD_MAX_LEVEL, Math.min(DEFAULT_HAZARD_MAX_LEVEL, value));
     }
 
+    // ----------------------------------------------------- V1.2 toxic classes ----
+
+    /** Whether a toxic class is active; unknown keys default to on (forgiving). */
+    public static boolean toxicClassEnabled(String toxicClass)
+    {
+        if (toxicClass == null) return false;
+        return toxicClassSwitches.getOrDefault(normalizeToxicClass(toxicClass), true);
+    }
+
+    /** Server cap for one toxic class, 0..{@value #DEFAULT_HAZARD_MAX_LEVEL}; default 5. */
+    public static int toxicClassMaxLevel(String toxicClass)
+    {
+        if (toxicClass == null) return DEFAULT_HAZARD_MAX_LEVEL;
+        return toxicClassCaps.getOrDefault(normalizeToxicClass(toxicClass), DEFAULT_HAZARD_MAX_LEVEL);
+    }
+
+    /**
+     * Applies the per-class policy to a raw toxic level: a disabled class
+     * reports 0 and an enabled one is clamped to its server cap. This is the
+     * sibling of {@link #clampHazardLevel(String, int)} for the six V1.2
+     * dispatcher classes; the {@code toxic} dimension cap still applies first.
+     */
+    public static int clampToxicClassLevel(String toxicClass, int level)
+    {
+        if (!toxicClassEnabled(toxicClass)) return 0;
+        return Math.max(0, Math.min(level, toxicClassMaxLevel(toxicClass)));
+    }
+
+    /**
+     * Sets one toxic class's switch and cap (safety JSON or a server command).
+     * The cap is clamped into 0..5; a blank key is ignored.
+     */
+    public static void setToxicClassPolicy(String toxicClass, boolean enabled, int maxLevel)
+    {
+        if (toxicClass == null || toxicClass.isBlank()) return;
+        String key = normalizeToxicClass(toxicClass);
+        Map<String, Boolean> switches = new HashMap<>(toxicClassSwitches);
+        switches.put(key, enabled);
+        toxicClassSwitches = Map.copyOf(switches);
+        Map<String, Integer> caps = new HashMap<>(toxicClassCaps);
+        caps.put(key, clampHazardMaxLevel(maxLevel));
+        toxicClassCaps = Map.copyOf(caps);
+    }
+
+    private static String normalizeToxicClass(String toxicClass)
+    {
+        return toxicClass.trim().toLowerCase(Locale.ROOT);
+    }
+
     private static String normalizeDimension(String dimension)
     {
         return dimension.trim().toLowerCase(Locale.ROOT);
@@ -168,6 +230,19 @@ public final class SafetyRegistry
         }
         hazardDimensionEnabled = Map.copyOf(switches);
         hazardDimensionMaxLevel = Map.copyOf(caps);
+    }
+
+    private static synchronized void resetToxicClassPolicy()
+    {
+        Map<String, Boolean> switches = new HashMap<>();
+        Map<String, Integer> caps = new HashMap<>();
+        for (String toxicClass : TOXIC_CLASSES)
+        {
+            switches.put(toxicClass, true);
+            caps.put(toxicClass, DEFAULT_HAZARD_MAX_LEVEL);
+        }
+        toxicClassSwitches = Map.copyOf(switches);
+        toxicClassCaps = Map.copyOf(caps);
     }
 
     public static synchronized void loadBuiltin()
@@ -231,6 +306,18 @@ public final class SafetyRegistry
                 setHazardPolicy(entry.getKey(), enabled, cap);
             }
         }
+        if (o.has("toxic_classes") && o.get("toxic_classes").isJsonObject())
+        {
+            for (Map.Entry<String, JsonElement> entry : o.getAsJsonObject("toxic_classes").entrySet())
+            {
+                if (!entry.getValue().isJsonObject()) continue;
+                JsonObject toxicClass = entry.getValue().getAsJsonObject();
+                boolean enabled = !toxicClass.has("enabled") || toxicClass.get("enabled").getAsBoolean();
+                int cap = toxicClass.has("max_level")
+                        ? toxicClass.get("max_level").getAsInt() : DEFAULT_HAZARD_MAX_LEVEL;
+                setToxicClassPolicy(entry.getKey(), enabled, cap);
+            }
+        }
     }
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
@@ -238,6 +325,7 @@ public final class SafetyRegistry
         pressureLimitKpa = 300.0; overpressure = true; bumping = true; toxicGas = true; corrosion = true;
         explosionEnabled = true; explosionRadiusCap = DEFAULT_EXPLOSION_RADIUS_CAP; preserveExplosionDrops = true;
         resetHazardPolicy();
+        resetToxicClassPolicy();
         loaded = false;
         loadBuiltin();
     }

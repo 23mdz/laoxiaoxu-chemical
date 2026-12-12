@@ -5,6 +5,8 @@ import com.chemical.api.SubstanceState;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.chemistry.GasHazards;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.chemistry.hazard.ToxicClass;
+import com.chemical.chemistry.hazard.ToxicityEffects;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -159,6 +161,10 @@ public class ReactionEngine
     private int warningTicks;
     /** P3.9: ticks until the next accident effect may hit (one hit per warning window). */
     private int accidentCooldownTicks;
+    /** V1.2: class effects whose delayed phase (pulmonary latency, ...) is still pending. */
+    private final java.util.List<GasEffects.Delayed> pendingToxicity = new java.util.ArrayList<>();
+    /** Hard cap so a long leak cannot grow the pending list without bound. */
+    private static final int MAX_PENDING_TOXICITY = 256;
 
     /**
      * One channel that was compiled into the last ODE network.
@@ -214,6 +220,8 @@ public class ReactionEngine
         // P3.9: only products of this tick count; the accessor keeps the last
         // populated step for diagnostics until the next tick overwrites it.
         lastAccidentProducts.clear();
+        // V1.2: deliver delayed class symptoms (pulmonary oedema latency, ...).
+        processPendingToxicity();
 
         IChemicalContainer container = host.getContainer();
         if (container.isEmpty())
@@ -394,9 +402,13 @@ public class ReactionEngine
             return;
         }
         warningTicks++;
+        GasHazards.ImminentToxic imminentToxic = GasHazards.imminentToxic(imminent).orElse(null);
+        ToxicClass warningClass = imminentToxic == null ? ToxicClass.UNKNOWN : imminentToxic.toxicClass();
+        String warningSubstance = imminentToxic == null ? "" : imminentToxic.substanceId();
         if (host.getLevel() != null)
             GasEffects.warn(host.getLevel(), host.getBlockPos(),
-                    warningTicks == 1 || warningTicks % GasHazards.WARNING_TICKS == 0);
+                    warningTicks == 1 || warningTicks % GasHazards.WARNING_TICKS == 0,
+                    warningTicks == 1, warningClass, warningSubstance);
     }
 
     /** Declared products of the reactions eligible this tick, grams. */
@@ -473,8 +485,43 @@ public class ReactionEngine
         }
         if (lastAccidentProducts.isEmpty() || container.isSealed()) return;
         if (warningTicks < GasHazards.WARNING_TICKS) return;
-        GasEffects.accident(host.getLevel(), host.getBlockPos(), lastAccidentProducts);
+        scheduleToxicity(GasEffects.accident(host.getLevel(), host.getBlockPos(),
+                lastAccidentProducts));
         accidentCooldownTicks = GasHazards.WARNING_TICKS;
+    }
+
+    /** V1.2: queue delayed class symptoms; drops the oldest half if the list caps out. */
+    private void scheduleToxicity(java.util.List<GasEffects.Delayed> delayed)
+    {
+        if (delayed == null || delayed.isEmpty()) return;
+        if (pendingToxicity.size() + delayed.size() > MAX_PENDING_TOXICITY)
+            pendingToxicity.subList(0, pendingToxicity.size() / 2).clear();
+        pendingToxicity.addAll(delayed);
+    }
+
+    /**
+     * V1.2: applies every pending delayed phase that is due. Re-checks that the
+     * player is still alive and in the same level, so a despawning vessel or a
+     * respawned player cannot receive a stale effect.
+     */
+    private void processPendingToxicity()
+    {
+        if (pendingToxicity.isEmpty()) return;
+        Level level = host.getLevel();
+        if (level == null)
+        {
+            pendingToxicity.clear();
+            return;
+        }
+        long now = level.getGameTime();
+        var iterator = pendingToxicity.iterator();
+        while (iterator.hasNext())
+        {
+            GasEffects.Delayed delayed = iterator.next();
+            if (now < delayed.dueGameTick()) continue;
+            iterator.remove();
+            GasEffects.applyDelayed(level, delayed);
+        }
     }
 
     /** P3.9: hazardous products of the last ODE step, grams (diagnostics/tests). */
@@ -1053,7 +1100,7 @@ public class ReactionEngine
             vessel.setChanged();
         }
         if (remaining > 1e-6)
-            GasEffects.leak(level, pos, gas, remaining);
+            scheduleToxicity(GasEffects.leak(level, pos, gas, remaining));
     }
 
     /**
@@ -1520,13 +1567,18 @@ public class ReactionEngine
         }
 
         /**
-         * P3.8: gas leak visuals + graded inhalation. The radius, poison
-         * duration and poison amplifier come from the toxic effect curve of
-         * the gas's level; activated carbon / charcoal in the offhand or
-         * inventory lowers the level by one and halves the duration.
+         * P3.8 + V1.2: gas leak visuals + toxic-class inhalation. The class
+         * table in {@link ToxicityEffects} decides what the exposure does; the
+         * cloud radius still comes from the toxic effect curve, and activated
+         * carbon / charcoal in the offhand or inventory removes one class level
+         * and halves every duration. Delayed phases are returned to the engine,
+         * which schedules them on its own tick.
+         *
+         * @return delayed class phases that must be scheduled, empty when none
          */
-        public static void leak(Level level, BlockPos pos, Substance gas, double grams)
+        public static java.util.List<Delayed> leak(Level level, BlockPos pos, Substance gas, double grams)
         {
+            if (level == null || level.isClientSide) return java.util.List.of();
             int particles = (int) Math.min(30, 5 + grams / 10);
             for (int i = 0; i < particles; i++)
             {
@@ -1537,19 +1589,22 @@ public class ReactionEngine
                         pos.getX() + 0.5 + dx, pos.getY() + 1.0, pos.getZ() + 0.5 + dz,
                         dx * 0.2, 0.02 + level.random.nextDouble() * 0.03, dz * 0.2);
             }
+            ToxicClass toxicClass = com.chemical.chemistry.HazardRegistry.toxicClass(gas.id());
             int toxicLevel = com.chemical.chemistry.HazardRegistry.level(
                     gas.id(), com.chemical.chemistry.HazardRegistry.Dimension.TOXIC);
+            int classLevel = ToxicityEffects.effectiveLevel(toxicClass, toxicLevel);
             int corrosiveLevel = com.chemical.chemistry.HazardRegistry.level(
                     gas.id(), com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE);
-            boolean toxic = toxicLevel > 0
+            boolean toxic = classLevel > 0
                     && com.chemical.chemistry.SafetyRegistry.enableToxicGas();
             boolean corrosive = corrosiveLevel > 0
                     && com.chemical.chemistry.SafetyRegistry.enableCorrosion();
+            java.util.List<Delayed> delayed = new java.util.ArrayList<>();
             if (toxic || corrosive)
             {
                 // one shared cloud: the larger of the toxic / corrosive radii
                 double radius = Math.max(1.0, Math.max(
-                        toxic ? GasHazards.inhalationRadiusBlocks(toxicLevel) : 0.0,
+                        toxic ? GasHazards.inhalationRadiusBlocks(classLevel) : 0.0,
                         corrosive ? GasHazards.corrosiveRadiusBlocks(corrosiveLevel) : 0.0));
                 double corrosiveDamage = corrosive
                         ? com.chemical.chemistry.HazardRegistry.effect(
@@ -1561,22 +1616,27 @@ public class ReactionEngine
                                 com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE,
                                 corrosiveLevel).armorDamage())
                         : 0;
+                boolean redHaze = toxic && ToxicityEffects.plan(toxicClass, classLevel).redParticles();
                 for (var player : new java.util.ArrayList<>(level.players()))
                 {
                     if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                             >= radius * radius) continue;
-                    GasHazards.Inhalation inhalation = toxic
-                            ? GasHazards.inhalation(gas.id(), hasAdsorbent(player)) : null;
-                    double damage = Math.max(inhalation == null ? 0.0 : inhalation.damageHp(),
-                            corrosiveDamage);
+                    ToxicityEffects.Plan plan = toxic
+                            ? ToxicityEffects.plan(toxicClass, classLevel, hasAdsorbent(player))
+                            : ToxicityEffects.none(toxicClass);
+                    double damage = Math.max(plan.damageHp(), corrosiveDamage);
                     if (damage > 0)
                         player.hurt(level.damageSources().magic(), (float) damage);
-                    if (inhalation != null && inhalation.durationTicks() > 0)
-                        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                net.minecraft.world.effect.MobEffects.POISON,
-                                inhalation.durationTicks(), inhalation.amplifier()));
-                    if (corrosiveArmor > 0) damageArmor(player, corrosiveArmor);
+                    applyPotions(player, plan.immediate());
+                    int armor = Math.max(plan.armorDamage(), corrosiveArmor);
+                    if (armor > 0) damageArmor(player, armor);
+                    String hint = ToxicityEffects.exposureHint(plan.toxicClass(), gas.id());
+                    if (!hint.isEmpty())
+                        player.displayClientMessage(net.minecraft.network.chat.Component.literal(hint), true);
+                    if (plan.hasDelayed())
+                        delayed.add(new Delayed(player, level.getGameTime() + plan.delayedTicks(), plan));
                 }
+                if (redHaze) redHaze(level, pos, classLevel);
             }
             else if (gas.hasFlag("flammable"))
             {
@@ -1588,20 +1648,98 @@ public class ReactionEngine
                             pos.getZ() + 0.5 + level.random.nextDouble() - 0.5,
                             0, 0.01, 0);
             }
+            return delayed;
+        }
+
+        /**
+         * One delayed class phase owned by the engine until it is due.
+         *
+         * @param player      exposed player
+         * @param dueGameTick {@link Level#getGameTime()} at which to deliver it
+         * @param plan        plan carrying the delayed potion list
+         */
+        public record Delayed(net.minecraft.world.entity.player.Player player, long dueGameTick,
+                              ToxicityEffects.Plan plan)
+        {
+        }
+
+        /** V1.2: delivers the delayed phase of a plan (pulmonary oedema, ...). */
+        public static void applyDelayed(Level level, Delayed delayed)
+        {
+            if (level == null || delayed == null) return;
+            var player = delayed.player();
+            if (player == null || !player.isAlive() || player.level() != level) return;
+            ToxicityEffects.Plan plan = delayed.plan();
+            if (plan.delayedDamageHp() > 0)
+                player.hurt(level.damageSources().magic(), (float) plan.delayedDamageHp());
+            applyPotions(player, plan.delayed());
+        }
+
+        private static void applyPotions(net.minecraft.world.entity.player.Player player,
+                                         java.util.List<ToxicityEffects.Potion> potions)
+        {
+            for (ToxicityEffects.Potion potion : potions)
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        mobEffect(potion.kind()), potion.durationTicks(), potion.amplifier()));
+        }
+
+        private static net.minecraft.world.effect.MobEffect mobEffect(ToxicityEffects.Kind kind)
+        {
+            return switch (kind)
+            {
+                case SLOWNESS -> net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN;
+                case WEAKNESS -> net.minecraft.world.effect.MobEffects.WEAKNESS;
+                case DARKNESS -> net.minecraft.world.effect.MobEffects.DARKNESS;
+                case MINING_FATIGUE -> net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN;
+                case NAUSEA -> net.minecraft.world.effect.MobEffects.CONFUSION;
+                case POISON -> net.minecraft.world.effect.MobEffects.POISON;
+                case HARM -> net.minecraft.world.effect.MobEffects.HARM;
+            };
+        }
+
+        /** V1.2: the corrosive-gas red haze, emitted once per leak. */
+        private static void redHaze(Level level, BlockPos pos, int strength)
+        {
+            var red = new net.minecraft.core.particles.DustParticleOptions(
+                    new org.joml.Vector3f(1.0F, 0.1F, 0.05F), 1.0F);
+            int puffs = 6 + strength * 2;
+            for (int i = 0; i < puffs; i++)
+                com.chemical.chemistry.Effects.particle(level, red,
+                        pos.getX() + 0.5 + (level.random.nextDouble() - 0.5) * 1.6,
+                        pos.getY() + 0.8 + level.random.nextDouble() * 0.8,
+                        pos.getZ() + 0.5 + (level.random.nextDouble() - 0.5) * 1.6,
+                        0, 0.01, 0);
         }
 
         /**
          * P3.11: the pre-accident sizzle. A low-volume fire-extinguish hiss
          * plus a little smoke; the engine calls it every warning tick and
-         * only asks for the sound on the first/second boundaries.
+         * only asks for the sound on the first/second boundaries. V1.2 adds the
+         * toxic-class hint once, when the warning starts (the 1 s warning names
+         * the class; carbon monoxide stays silent because it is odourless).
          */
-        public static void warn(Level level, BlockPos pos, boolean hiss)
+        public static void warn(Level level, BlockPos pos, boolean hiss, boolean firstWarning,
+                                ToxicClass toxicClass, String substanceId)
         {
             if (level == null || level.isClientSide) return;
             if (hiss)
+            {
                 level.playSound(null, pos,
                         net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
                         net.minecraft.sounds.SoundSource.BLOCKS, 0.35f, 1.4f);
+            }
+            if (firstWarning)
+            {
+                String hint = ToxicityEffects.warningHint(toxicClass, substanceId);
+                if (!hint.isEmpty())
+                    for (var player : level.players())
+                    {
+                        if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                                > 256.0) continue;
+                        player.displayClientMessage(
+                                net.minecraft.network.chat.Component.literal(hint), true);
+                    }
+            }
             for (int i = 0; i < 2; i++)
             {
                 if (!level.random.nextBoolean()) continue;
@@ -1615,19 +1753,28 @@ public class ReactionEngine
         }
 
         /**
-         * P3.9: applies the hazards of freshly produced products. The products
-         * and their dimensions come from the substance ids only, so the same
-         * code covers chlorine, hydrogen, sulfuric acid, ... without naming
-         * any reaction or substance.
+         * P3.9 + V1.2: applies the hazards of freshly produced products. The
+         * products and their dimensions come from the substance ids only, so
+         * the same code covers chlorine, hydrogen, sulfuric acid, ... without
+         * naming any reaction or substance. The toxic dimension is dispatched
+         * through {@link ToxicityEffects} and keeps delayed phases for the
+         * engine to schedule.
+         *
+         * @return delayed class phases, empty when none
          */
-        public static void accident(Level level, BlockPos pos, java.util.Map<String, Double> products)
+        public static java.util.List<Delayed> accident(Level level, BlockPos pos,
+                                                       java.util.Map<String, Double> products)
         {
-            if (level == null || level.isClientSide || products == null || products.isEmpty()) return;
+            if (level == null || level.isClientSide || products == null || products.isEmpty())
+                return java.util.List.of();
+            java.util.List<Delayed> delayed = new java.util.ArrayList<>();
             for (GasHazards.Accident accident : GasHazards.accidents(products))
-                applyAccident(level, pos, accident);
+                applyAccident(level, pos, accident, delayed);
+            return delayed;
         }
 
-        private static void applyAccident(Level level, BlockPos pos, GasHazards.Accident accident)
+        private static void applyAccident(Level level, BlockPos pos, GasHazards.Accident accident,
+                                          java.util.List<Delayed> delayed)
         {
             double radius = Math.max(1.0, accident.radiusBlocks());
             for (var player : new java.util.ArrayList<>(level.players()))
@@ -1639,14 +1786,20 @@ public class ReactionEngine
                 {
                     case TOXIC ->
                     {
-                        GasHazards.Inhalation inhalation =
-                                GasHazards.inhalation(accident.substanceId(), carbon);
-                        if (inhalation.damageHp() > 0)
-                            player.hurt(level.damageSources().magic(), (float) inhalation.damageHp());
-                        if (inhalation.durationTicks() > 0)
-                            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                    net.minecraft.world.effect.MobEffects.POISON,
-                                    inhalation.durationTicks(), inhalation.amplifier()));
+                        ToxicClass toxicClass =
+                                com.chemical.chemistry.HazardRegistry.toxicClass(accident.substanceId());
+                        ToxicityEffects.Plan plan = ToxicityEffects.plan(
+                                toxicClass, accident.level(), carbon);
+                        if (plan.damageHp() > 0)
+                            player.hurt(level.damageSources().magic(), (float) plan.damageHp());
+                        applyPotions(player, plan.immediate());
+                        String hint = ToxicityEffects.exposureHint(plan.toxicClass(), accident.substanceId());
+                        if (!hint.isEmpty())
+                            player.displayClientMessage(
+                                    net.minecraft.network.chat.Component.literal(hint), true);
+                        if (plan.hasDelayed())
+                            delayed.add(new Delayed(player,
+                                    level.getGameTime() + plan.delayedTicks(), plan));
                     }
                     case CORROSIVE ->
                     {

@@ -237,14 +237,18 @@ public final class ExplosionSafety
         points.add(new IncidentReport.Point(0.0, measured));
 
         int overpressureTick = peak >= limit ? (int) Math.min(Integer.MAX_VALUE, peakTick) : -1;
+        String dominant = dominantSubstance(container);
+        com.chemical.chemistry.hazard.ToxicClass toxicClass =
+                com.chemical.chemistry.HazardRegistry.toxicClass(dominant);
         IncidentReport report = new IncidentReport(gameTime,
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 peak, overpressureTick, apparatusName(level, pos), container.getTemperature(),
-                dominantSubstance(container), limit, cause, points);
+                dominant, limit, cause, toxicClass, points);
         ChemicalMod.LOGGER.info("Incident report ({}): {} peak {} kPa, {} curve point(s), "
-                        + "overpressure tick {}", cause, pos,
+                        + "overpressure tick {}, toxic class {}",
+                cause, pos,
                 String.format(java.util.Locale.ROOT, "%.1f", peak),
-                report.trendPointCount(), overpressureTick);
+                report.trendPointCount(), overpressureTick, toxicClass.key());
         return item.createStack(report);
     }
 

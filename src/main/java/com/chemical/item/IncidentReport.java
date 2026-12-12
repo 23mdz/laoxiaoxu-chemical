@@ -1,5 +1,6 @@
 package com.chemical.item;
 
+import com.chemical.chemistry.hazard.ToxicClass;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
@@ -50,6 +51,11 @@ public final class IncidentReport
     public static final String LIMIT_KEY = "limit_kpa";
     /** String: {@code ignition}, {@code overpressure} or {@code unknown}. */
     public static final String CAUSE_KEY = "cause";
+    /**
+     * String: V1.2 toxic class of the dominant substance ({@code corrosive_gas},
+     * ... or {@code unknown}). Always written, including {@code unknown}.
+     */
+    public static final String TOXIC_CLASS_KEY = "toxic_class";
     /** Compound holding the two compressed curve lists. */
     public static final String TREND_KEY = "trend";
     /** Short list: deciseconds relative to the incident (0 = the detonation). */
@@ -80,6 +86,7 @@ public final class IncidentReport
     private final String dominantSubstance;
     private final double limitKpa;
     private final String cause;
+    private final ToxicClass toxicClass;
     private final List<Point> trend;
 
     /**
@@ -102,6 +109,21 @@ public final class IncidentReport
                           int overpressureTick, String containerApparatus, double temperatureC,
                           String dominantSubstance, double limitKpa, String cause, List<Point> trend)
     {
+        this(time, x, y, z, peakPressureKpa, overpressureTick, containerApparatus, temperatureC,
+                dominantSubstance, limitKpa, cause, ToxicClass.UNKNOWN, trend);
+    }
+
+    /**
+     * V1.2 full constructor: the first overload keeps every pre-V1.2 call site
+     * source-compatible and defaults the class to {@link ToxicClass#UNKNOWN}.
+     *
+     * @param toxicClass toxic class of {@code dominantSubstance}, never null
+     */
+    public IncidentReport(long time, double x, double y, double z, double peakPressureKpa,
+                          int overpressureTick, String containerApparatus, double temperatureC,
+                          String dominantSubstance, double limitKpa, String cause,
+                          ToxicClass toxicClass, List<Point> trend)
+    {
         this.time = time;
         this.x = finiteOrZero(x);
         this.y = finiteOrZero(y);
@@ -113,6 +135,7 @@ public final class IncidentReport
         this.dominantSubstance = dominantSubstance == null ? "" : dominantSubstance;
         this.limitKpa = Math.max(0.0, finiteOrZero(limitKpa));
         this.cause = cause == null || cause.isEmpty() ? "unknown" : cause;
+        this.toxicClass = toxicClass == null ? ToxicClass.UNKNOWN : toxicClass;
         this.trend = normalize(trend);
     }
 
@@ -194,6 +217,12 @@ public final class IncidentReport
         return cause;
     }
 
+    /** V1.2 toxic class of the dominant substance; {@link ToxicClass#UNKNOWN} when unclassified. */
+    public ToxicClass toxicClass()
+    {
+        return toxicClass;
+    }
+
     /** Immutable pressure curve, oldest sample first. */
     public List<Point> trend()
     {
@@ -229,6 +258,7 @@ public final class IncidentReport
         incident.putString(DOMINANT_SUBSTANCE_KEY, dominantSubstance);
         incident.putDouble(LIMIT_KEY, limitKpa);
         incident.putString(CAUSE_KEY, cause);
+        incident.putString(TOXIC_CLASS_KEY, toxicClass.key());
         incident.put(TREND_KEY, encodeTrend());
         parent.put(NBT_KEY, incident);
         return parent;
@@ -293,6 +323,7 @@ public final class IncidentReport
                 incident.getString(DOMINANT_SUBSTANCE_KEY),
                 incident.getDouble(LIMIT_KEY),
                 incident.getString(CAUSE_KEY),
+                ToxicClass.byKey(incident.getString(TOXIC_CLASS_KEY)).orElse(ToxicClass.UNKNOWN),
                 points);
     }
 
@@ -319,6 +350,7 @@ public final class IncidentReport
         lines.add("  apparatus: " + (containerApparatus.isEmpty() ? "unknown" : containerApparatus));
         lines.add("  contents: " + (dominantSubstance.isEmpty() ? "empty" : dominantSubstance)
                 + ", " + format("%.1f", temperatureC) + " C");
+        lines.add("  toxic class: " + toxicClass.key());
         lines.add("  peak pressure: " + format("%.1f", peakPressureKpa) + " kPa (limit "
                 + format("%.1f", limitKpa) + " kPa)");
         lines.add(overpressured()

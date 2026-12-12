@@ -1,5 +1,6 @@
 package com.chemical.item;
 
+import com.chemical.chemistry.hazard.ToxicClass;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -10,6 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -286,5 +288,59 @@ class IncidentReportTest
                 "beaker", 20.0, "water", 300.0, "ignition", List.of());
         assertEquals(1, noCurve.recentLines(10).size());
         assertTrue(noCurve.recentLines(10).get(0).contains("0 of 0"));
+    }
+
+    // ------------------------------------------------- V1.2 toxic class ----
+
+    @Test
+    void toxicClassRoundTripsThroughTheIncidentNbt()
+    {
+        IncidentReport report = new IncidentReport(1L, 0.0, 0.0, 0.0, 100.0, -1,
+                "beaker", 20.0, "chlorine", 300.0, "overpressure",
+                ToxicClass.CORROSIVE_GAS, List.of());
+        CompoundTag incident = report.writeTo(new CompoundTag()).getCompound("incident");
+        assertEquals(Tag.TAG_STRING, incident.get(IncidentReport.TOXIC_CLASS_KEY).getId(),
+                "toxic_class must be written as a string");
+        assertEquals("corrosive_gas", incident.getString(IncidentReport.TOXIC_CLASS_KEY));
+
+        IncidentReport read = IncidentReport.read(report.writeTo(new CompoundTag()));
+        assertNotNull(read);
+        assertEquals(ToxicClass.CORROSIVE_GAS, read.toxicClass());
+    }
+
+    @Test
+    void unknownToxicClassIsStillWrittenAndDefaultsToUnknown()
+    {
+        IncidentReport report = new IncidentReport(2L, 0.0, 0.0, 0.0, 90.0, -1,
+                "beaker", 20.0, "water", 300.0, "ignition", List.of());
+        CompoundTag incident = report.writeTo(new CompoundTag()).getCompound("incident");
+        assertEquals("unknown", incident.getString(IncidentReport.TOXIC_CLASS_KEY),
+                "UNKNOWN must be written, not omitted");
+        assertEquals(ToxicClass.UNKNOWN, IncidentReport.read(report.writeTo(new CompoundTag())).toxicClass());
+
+        // A hand-made tag without the key still reads as UNKNOWN (old reports).
+        CompoundTag legacy = new CompoundTag();
+        CompoundTag inner = new CompoundTag();
+        inner.putLong(IncidentReport.TIME_KEY, 3L);
+        inner.putDouble(IncidentReport.X_KEY, 0.0);
+        inner.putDouble(IncidentReport.Y_KEY, 0.0);
+        inner.putDouble(IncidentReport.Z_KEY, 0.0);
+        inner.putDouble(IncidentReport.PEAK_PRESSURE_KEY, 50.0);
+        legacy.put(IncidentReport.NBT_KEY, inner);
+        assertEquals(ToxicClass.UNKNOWN, IncidentReport.read(legacy).toxicClass());
+    }
+
+    @Test
+    void summaryShowsTheToxicClass()
+    {
+        IncidentReport report = new IncidentReport(4L, 1.0, 2.0, 3.0, 120.0, -1,
+                "beaker", 25.0, "carbon_monoxide", 300.0, "ignition",
+                ToxicClass.ASPHYXIANT, List.of());
+        assertTrue(String.join("\n", report.summaryLines()).contains("toxic class: asphyxiant"),
+                String.join("\n", report.summaryLines()));
+
+        IncidentReport bare = new IncidentReport(0L, 0.0, 0.0, 0.0, 0.0, -1,
+                "", 0.0, "", 300.0, "", List.of());
+        assertTrue(String.join("\n", bare.summaryLines()).contains("toxic class: unknown"));
     }
 }

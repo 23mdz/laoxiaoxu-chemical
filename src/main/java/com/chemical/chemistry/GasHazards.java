@@ -208,6 +208,43 @@ public final class GasHazards
     // ------------------------------------------------------------ P3.11 ----
 
     /**
+     * V1.2: the toxic class a 1 s warning should name. It is the class of the
+     * imminent hazardous product with the highest toxic level (ties broken by
+     * substance id, so the pick is deterministic).
+     *
+     * @param substanceId produced substance id
+     * @param toxicClass  classifier class
+     * @param level       effective toxic level
+     */
+    public record ImminentToxic(String substanceId, com.chemical.chemistry.hazard.ToxicClass toxicClass,
+                                int level)
+    {
+    }
+
+    /**
+     * Picks the most toxic imminent product so the warning and the incident
+     * report can name its class. Empty when no positive-gram product carries a
+     * toxic level (including the server-policy switch).
+     */
+    public static java.util.Optional<ImminentToxic> imminentToxic(Map<String, Double> imminentProducts)
+    {
+        if (imminentProducts == null || imminentProducts.isEmpty()) return java.util.Optional.empty();
+        ImminentToxic best = null;
+        for (Map.Entry<String, Double> entry : imminentProducts.entrySet())
+        {
+            String id = entry.getKey();
+            Double grams = entry.getValue();
+            if (id == null || grams == null || !Double.isFinite(grams) || grams <= 0.0) continue;
+            int level = HazardRegistry.level(id, HazardRegistry.Dimension.TOXIC);
+            if (level <= 0) continue;
+            if (best == null || level > best.level()
+                    || (level == best.level() && id.compareTo(best.substanceId()) < 0))
+                best = new ImminentToxic(id, HazardRegistry.toxicClass(id), level);
+        }
+        return java.util.Optional.ofNullable(best);
+    }
+
+    /**
      * P3.11 imminent-accident check: the sealed pressure is within 10 % of the
      * limit, or the reaction network is about to emit a hazardous product.
      *
