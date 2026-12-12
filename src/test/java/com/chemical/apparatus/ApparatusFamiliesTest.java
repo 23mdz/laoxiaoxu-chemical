@@ -130,6 +130,59 @@ class ApparatusFamiliesTest
         assertEquals(firstVariant.get("capacity").getAsInt(), flask.capacity());
     }
 
+    /** P1.7: every family carries a player-facing English and Chinese name. */
+    @Test
+    void familiesCarryBilingualNamesFromTheTable() throws IOException
+    {
+        for (JsonElement el : document("families.json").getAsJsonObject().getAsJsonArray("families"))
+        {
+            JsonObject family = el.getAsJsonObject();
+            String id = family.get("id").getAsString();
+            String nameEn = family.get("name_en").getAsString();
+            String nameZh = family.get("name_zh").getAsString();
+            assertFalse(nameEn.isBlank(), id + " is missing name_en");
+            assertFalse(nameZh.isBlank(), id + " is missing name_zh");
+            ApparatusType type = ApparatusRegistry.get(id).orElseThrow();
+            assertEquals(nameEn, type.nameEn(), id + " nameEn");
+            assertEquals(nameZh, type.nameZh(), id + " nameZh");
+        }
+        // spot-check the Chinese terms players actually know
+        assertEquals("烧瓶", ApparatusRegistry.get("flask").orElseThrow().nameZh());
+        assertEquals("试管", ApparatusRegistry.get("test_tube").orElseThrow().nameZh());
+        assertEquals("分液漏斗", ApparatusRegistry.get("separating_funnel").orElseThrow().nameZh());
+        assertEquals("电解槽", ApparatusRegistry.get("electrolysis_cell").orElseThrow().nameZh());
+    }
+
+    /** Older family tables without names keep the derived names instead of loading blank. */
+    @Test
+    void familyNamesFallBackWhenTheTableOmitsThem() throws IOException
+    {
+        JsonArray families = document("families.json").getAsJsonObject().getAsJsonArray("families");
+        try
+        {
+            JsonObject bare = new JsonObject();
+            bare.addProperty("id", "flask");
+            JsonArray variants = new JsonArray();
+            variants.add("round_flask");
+            bare.add("variants", variants);
+            JsonArray single = new JsonArray();
+            single.add(bare);
+            ApparatusRegistry.loadFamilies(single);
+            ApparatusType flask = ApparatusRegistry.get("flask").orElseThrow();
+            assertEquals("Flask", flask.nameEn(), "snake_case -> Title Case fallback");
+            assertEquals(legacyEntry("round_flask").get("name_zh").getAsString(), flask.nameZh(),
+                    "a missing name_zh falls back to the first variant");
+        }
+        finally
+        {
+            // loadFamilies re-registers the full table, restoring names and variants
+            ApparatusRegistry.loadFamilies(families);
+        }
+        assertEquals("Flask", ApparatusRegistry.get("flask").orElseThrow().nameEn());
+        assertEquals("烧瓶", ApparatusRegistry.get("flask").orElseThrow().nameZh());
+        assertEquals(11, ApparatusRegistry.variantsOf("flask").size());
+    }
+
     @Test
     void everyLegacyIdResolvesThroughItsAlias() throws IOException
     {

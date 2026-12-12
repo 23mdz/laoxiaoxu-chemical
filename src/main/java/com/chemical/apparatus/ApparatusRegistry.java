@@ -326,9 +326,11 @@ public final class ApparatusRegistry
 
     /**
      * Registers one {@link ApparatusType} per family: id = family id, attributes
-     * copied from the family's first registered variant, English name derived
-     * from the family id ({@code snake_case -> Title Case}). A family whose
-     * variants are all missing is skipped with a warning.
+     * copied from the family's first registered variant, names from the
+     * {@code name_en} / {@code name_zh} fields of families.json. Older data packs
+     * that omit the names keep the derived English name ({@code snake_case ->
+     * Title Case}) and the first variant's Chinese name. A family whose variants
+     * are all missing is skipped with a warning.
      *
      * <p>Package-private so the pure unit test can drive the same code without
      * booting Minecraft.</p>
@@ -361,11 +363,25 @@ public final class ApparatusRegistry
             ChemicalMod.LOGGER.warn("Apparatus family '{}' has no registered variant - skipped", familyId);
             return;
         }
-        register(new ApparatusType(familyId, displayName(familyId), template.nameZh(),
+        // P1.7: the player-facing bilingual names live in families.json; data
+        // that predates them keeps the old derived names.
+        String nameEn = textOrEmpty(o, "name_en");
+        if (nameEn.isEmpty()) nameEn = displayName(familyId);
+        String nameZh = textOrEmpty(o, "name_zh");
+        if (nameZh.isEmpty()) nameZh = template.nameZh();
+        register(new ApparatusType(familyId, nameEn, nameZh,
                 template.shape(), template.capacity(), template.capacities(), template.flags(),
                 template.color(), template.prompt(), template.condensingEfficiency(),
                 template.portType(), template.behaviors()));
         FAMILY_VARIANTS.put(familyId, List.copyOf(variants));
+    }
+
+    /** A non-blank string field, or {@code ""} when it is absent / not a string. */
+    private static String textOrEmpty(JsonObject o, String key)
+    {
+        JsonElement el = o.get(key);
+        if (el == null || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isString()) return "";
+        return el.getAsString().trim();
     }
 
     /** {@code test_tube -> Test Tube}; mirror of the legacy {@code name_en} style. */
