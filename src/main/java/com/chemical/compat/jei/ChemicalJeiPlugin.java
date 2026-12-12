@@ -4,7 +4,10 @@ import com.chemical.ChemicalRegistries;
 import com.chemical.api.Substance;
 import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.apparatus.ApparatusType;
+import com.chemical.chemistry.HazardRegistry;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.chemistry.hazard.HazardAssessment;
+import com.chemical.core.species.impl.SpeciesExtras;
 import com.chemical.core.thermo.impl.GibbsFeasibility;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionFeasibility;
@@ -130,12 +133,21 @@ public class ChemicalJeiPlugin implements IModPlugin
         registration.addRecipes(ROUTE_TYPE, routes);
     }
 
-    /** Wrapper so JEI can show a substance. */
-    public record SubstanceInfo(Substance substance)
+    /**
+     * Wrapper so JEI can show a substance. The identity view is resolved once
+     * per entry at registration time; the page itself never computes recipes.
+     */
+    public record SubstanceInfo(Substance substance, SubstanceIdentity identity)
     {
+        public SubstanceInfo(Substance substance)
+        {
+            this(substance, SubstanceIdentity.of(substance,
+                    SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY)));
+        }
+
         public String title()
         {
-            return substance.nameEn() + " (" + substance.formula() + ")";
+            return identity.chemicalName() + " (" + substance.formula() + ")";
         }
 
         public String state()
@@ -166,11 +178,17 @@ public class ChemicalJeiPlugin implements IModPlugin
         }
     }
 
-    /** Substance information page. */
+    /**
+     * Substance information page. V1.6 shows the identity of the species only:
+     * chemical name, common name, hazard class/route and the drug effect
+     * summary, plus the physical constants. It intentionally shows no recipe,
+     * production or acquisition information.
+     */
     public static class SubstanceCategory implements IRecipeCategory<SubstanceInfo>
     {
         private static final int WIDTH = 176;
-        private static final int HEIGHT = 62;
+        private static final int HEIGHT = 122;
+        private static final int LINE = 10;
         private final IDrawable background;
         private final IDrawable icon;
 
@@ -217,15 +235,66 @@ public class ChemicalJeiPlugin implements IModPlugin
         {
             var font = Minecraft.getInstance().font;
             Substance substance = recipe.substance();
-            graphics.drawString(font, recipe.title(), 4, 4, 0xFF202020, false);
-            graphics.drawString(font, "state: " + recipe.state(), 4, 16, 0xFF404040, false);
-            graphics.drawString(font, String.format(Locale.ROOT, "density: %.3f g/mL", substance.density()),
-                    4, 26, 0xFF404040, false);
-            graphics.drawString(font, String.format(Locale.ROOT, "M: %.2f g/mol  bp %.1f C  mp %.1f C",
-                    substance.molarMass(), substance.boilingC(), substance.meltingC()), 4, 36, 0xFF404040, false);
+            SubstanceIdentity identity = recipe.identity();
+            HazardAssessment hazard = HazardRegistry.assessment(substance);
+
+            int y = 4;
+            graphics.drawString(font, clipped(font, recipe.title()), 4, y, 0xFF202020, false);
+            y += LINE + 1;
+            graphics.drawString(font, clipped(font, "common: " + identity.commonName()), 4, y,
+                    0xFF404040, false);
+            y += LINE + 1;
+            graphics.drawString(font, clipped(font, "class/route: " + identity.category()), 4, y,
+                    0xFF404040, false);
+            y += LINE + 1;
+            graphics.drawString(font, clipped(font, "levels C/F/T/R: "
+                    + hazardLevel(hazard.corrosiveLevel()) + "/" + hazardLevel(hazard.flammableLevel())
+                    + "/" + hazardLevel(hazard.toxicLevel()) + "/" + hazardLevel(hazard.reactiveLevel())),
+                    4, y, 0xFF606060, false);
+            y += LINE + 1;
+
+            y = drawWrapped(font, graphics, "effects: " + identity.effects(), 4, y,
+                    0xFF404040, WIDTH - 8, 3);
+            y = Math.max(y, 58);
+            graphics.drawString(font, String.format(Locale.ROOT,
+                    "state: %s  density: %.3f g/mL", recipe.state(), substance.density()),
+                    4, y, 0xFF404040, false);
+            y += LINE;
+            graphics.drawString(font, String.format(Locale.ROOT,
+                    "M: %.2f g/mol  bp %.1f C  mp %.1f C",
+                    substance.molarMass(), substance.boilingC(), substance.meltingC()),
+                    4, y, 0xFF404040, false);
+            y += LINE;
             if (!substance.flags().isEmpty())
-                graphics.drawString(font, "flags: " + String.join(", ", substance.flags()),
-                        4, 46, 0xFF606060, false);
+                graphics.drawString(font, clipped(font, "flags: " + String.join(", ", substance.flags())),
+                        4, y, 0xFF606060, false);
+        }
+
+        /** Draws one label, truncating it at the page width instead of overflowing. */
+        private static String clipped(net.minecraft.client.gui.Font font, String line)
+        {
+            return font.plainSubstrByWidth(line, WIDTH - 8);
+        }
+
+        /** Draws up to {@code maxLines} wrapped lines and returns the next free y. */
+        private static int drawWrapped(net.minecraft.client.gui.Font font, GuiGraphics graphics,
+                                       String text, int x, int y, int color, int width, int maxLines)
+        {
+            String rest = text;
+            for (int line = 0; line < maxLines && !rest.isEmpty(); line++)
+            {
+                String part = font.plainSubstrByWidth(rest, width);
+                graphics.drawString(font, part, x, y, color, false);
+                y += LINE;
+                rest = rest.substring(part.length()).stripLeading();
+            }
+            return y;
+        }
+
+        /** Compact hazard level, {@code -} for "not classified". */
+        private static String hazardLevel(int level)
+        {
+            return level == HazardAssessment.UNKNOWN_LEVEL ? "-" : Integer.toString(level);
         }
     }
 

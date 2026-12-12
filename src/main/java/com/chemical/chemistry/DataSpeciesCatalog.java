@@ -170,8 +170,8 @@ public final class DataSpeciesCatalog implements SpeciesCatalog
     // ------------------------------------------------------------------
 
     /**
-     * Parses the optional {@code functional_groups}, {@code structure} and
-     * {@code properties} fields of one substance entry.
+     * Parses the optional {@code common_name}, {@code functional_groups},
+     * {@code structure} and {@code properties} fields of one substance entry.
      *
      * <p>Old entries without any of them return {@link SpeciesExtras#EMPTY}.
      * Malformed optional data throws {@link IllegalArgumentException} so the
@@ -183,6 +183,7 @@ public final class DataSpeciesCatalog implements SpeciesCatalog
     public static SpeciesExtras parseExtras(JsonObject object, String formula)
     {
         if (object == null) throw new IllegalArgumentException("substance entry must not be null");
+        String commonName = parseCommonName(object);
         List<String> functionalGroups = parseFunctionalGroups(object);
         List<Atom> atoms = new ArrayList<>();
         List<Bond> bonds = new ArrayList<>();
@@ -194,9 +195,19 @@ public final class DataSpeciesCatalog implements SpeciesCatalog
             parseStructure(structure.getAsJsonObject(), atoms, bonds);
         }
         List<PropertyValue> properties = parseProperties(object);
-        SpeciesExtras extras = new SpeciesExtras(functionalGroups, atoms, bonds, properties);
+        SpeciesExtras extras = new SpeciesExtras(commonName, functionalGroups, atoms, bonds, properties);
         if (extras.hasStructure()) validateStructureAgainstFormula(formula, extras);
         return extras;
+    }
+
+    /** Top-level {@code common_name}; missing, null or blank entries default to empty. */
+    private static String parseCommonName(JsonObject object)
+    {
+        JsonElement element = object.get("common_name");
+        if (element == null || element.isJsonNull()) return "";
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException("common_name must be a string");
+        return element.getAsString().trim();
     }
 
     private static List<String> parseFunctionalGroups(JsonObject object)
