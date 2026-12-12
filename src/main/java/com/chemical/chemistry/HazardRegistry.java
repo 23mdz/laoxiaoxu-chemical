@@ -1,5 +1,12 @@
 package com.chemical.chemistry;
 
+import com.chemical.api.Substance;
+import com.chemical.api.SubstanceState;
+import com.chemical.chemistry.hazard.HazardAnnotation;
+import com.chemical.chemistry.hazard.HazardAssessment;
+import com.chemical.chemistry.hazard.HazardClassifier;
+import com.chemical.chemistry.hazard.Route;
+import com.chemical.chemistry.hazard.ToxicClass;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -11,6 +18,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -45,6 +53,16 @@ public final class HazardRegistry
     private static final double DEFAULT_CONFIDENCE = 0.5;
     private static final String HAZARDS_RESOURCE = "data/chemical/hazards.json";
     private static final String SUBSTANCES_RESOURCE = "data/chemical/substances/builtin.json";
+    /**
+     * The shipped substance catalog. {@link #assessment(String)} resolves the
+     * metadata the classifier needs from these files, so the 208 shipped ids
+     * are assessable in a pure JUnit JVM without booting Forge.
+     */
+    private static final List<String> SUBSTANCE_CATALOG_RESOURCES = List.of(
+            SUBSTANCES_RESOURCE,
+            "data/chemical/substances/p4_ions.json",
+            "data/chemical/substances/p4_soap.json",
+            "data/chemical/substances/urotropine.json");
     private static final Effect ZERO_EFFECT = new Effect(0.0, 0.0, 0.0, 0.0, 0.0);
 
     /** Hazard dimensions shared with the safety policy and the data file. */
@@ -112,7 +130,9 @@ public final class HazardRegistry
                             Map<String, Map<Dimension, Integer>> levels,
                             Map<String, String> sources,
                             Map<String, Double> confidences,
-                            Map<String, Set<String>> flags)
+                            Map<String, Set<String>> flags,
+                            Map<String, HazardAnnotation> annotations,
+                            Map<String, Substance> substances)
     {
         static Snapshot empty()
         {
@@ -123,14 +143,17 @@ public final class HazardRegistry
                 java.util.Arrays.fill(curve, ZERO_EFFECT);
                 curves.put(dimension, curve);
             }
-            return new Snapshot(Collections.unmodifiableMap(curves), Map.of(), Map.of(), Map.of(), Map.of());
+            return new Snapshot(Collections.unmodifiableMap(curves), Map.of(), Map.of(), Map.of(), Map.of(),
+                    Map.of(), Map.of());
         }
 
         static Snapshot of(Map<Dimension, Effect[]> curves,
                            Map<String, Map<Dimension, Integer>> levels,
                            Map<String, String> sources,
                            Map<String, Double> confidences,
-                           Map<String, Set<String>> flags)
+                           Map<String, Set<String>> flags,
+                           Map<String, HazardAnnotation> annotations,
+                           Map<String, Substance> substances)
         {
             Map<Dimension, Effect[]> frozenCurves = new EnumMap<>(Dimension.class);
             for (Map.Entry<Dimension, Effect[]> entry : curves.entrySet())
@@ -139,7 +162,9 @@ public final class HazardRegistry
                     Collections.unmodifiableMap(new LinkedHashMap<>(levels)),
                     Collections.unmodifiableMap(new LinkedHashMap<>(sources)),
                     Collections.unmodifiableMap(new LinkedHashMap<>(confidences)),
-                    Collections.unmodifiableMap(new LinkedHashMap<>(flags)));
+                    Collections.unmodifiableMap(new LinkedHashMap<>(flags)),
+                    Collections.unmodifiableMap(new LinkedHashMap<>(annotations)),
+                    Collections.unmodifiableMap(new LinkedHashMap<>(substances)));
         }
     }
 
@@ -223,6 +248,53 @@ public final class HazardRegistry
         return table().levels().size();
     }
 
+    /**
+     * V1.1 automatic hazard classification for one shipped substance:
+     * handwritten annotation first, then the data-driven rules, then
+     * {@link HazardAssessment#UNKNOWN}. The four levels are always present;
+     * they are {@link HazardAssessment#UNKNOWN_LEVEL} when nothing classified
+     * the substance (the classifier never guesses 0 for "unknown").
+     *
+     * <p>Substance metadata comes from the shipped catalog resources, so the
+     * 208 shipped ids resolve in a plain JUnit JVM. A content-pack substance
+     * registered through {@code SubstanceManager} also resolves when Forge is
+     * loaded.</p>
+     */
+    public static HazardAssessment assessment(String substanceId)
+    {
+        if (substanceId == null) return HazardAssessment.UNKNOWN;
+        Snapshot table = table();
+        Substance substance = table.substances().get(substanceId);
+        if (substance == null) substance = SubstanceManager.get(substanceId).orElse(null);
+        if (substance == null) return HazardAssessment.UNKNOWN;
+        return HazardClassifier.classify(substance, table.annotations().get(substanceId));
+    }
+
+    /** Assessment of an explicit substance, using the handwritten table by its id. */
+    public static HazardAssessment assessment(Substance substance)
+    {
+        if (substance == null) return HazardAssessment.UNKNOWN;
+        return HazardClassifier.classify(substance, table().annotations().get(substance.id()));
+    }
+
+    /** Toxic class of one substance; {@link ToxicClass#UNKNOWN} when unclassified. */
+    public static ToxicClass toxicClass(String substanceId)
+    {
+        return assessment(substanceId).toxicClass();
+    }
+
+    /** Dominant exposure route; {@link Route#UNKNOWN} when unclassified. */
+    public static Route route(String substanceId)
+    {
+        return assessment(substanceId).route();
+    }
+
+    /** Ids the classifier can resolve from the shipped substance catalog. */
+    public static Set<String> assessmentIds()
+    {
+        return Set.copyOf(table().substances().keySet());
+    }
+
     public static synchronized void loadBuiltin()
     {
         if (loaded) return;
@@ -304,6 +376,7 @@ public final class HazardRegistry
         Map<String, Map<Dimension, Integer>> levels = new LinkedHashMap<>();
         Map<String, String> sources = new LinkedHashMap<>();
         Map<String, Double> confidences = new LinkedHashMap<>();
+        Map<String, HazardAnnotation> annotations = new LinkedHashMap<>();
         JsonElement substancesElement = root.get("substances");
         JsonArray substances = substancesElement != null && substancesElement.isJsonArray()
                 ? substancesElement.getAsJsonArray() : new JsonArray();
@@ -328,10 +401,12 @@ public final class HazardRegistry
             levels.put(id, parseLevels(entry, id, where));
             sources.put(id, string(entry, "source") == null ? "" : string(entry, "source").trim());
             confidences.put(id, parseConfidence(entry, id, where));
+            HazardAnnotation annotation = parseAnnotation(entry, id, where);
+            if (annotation != null) annotations.put(id, annotation);
         }
 
         Map<String, Set<String>> flags = loadSubstanceFlags();
-        return Snapshot.of(curves, levels, sources, confidences, flags);
+        return Snapshot.of(curves, levels, sources, confidences, flags, annotations, loadSubstanceCatalog());
     }
 
     private static Map<Dimension, Effect[]> defaultCurves()
@@ -447,6 +522,172 @@ public final class HazardRegistry
             return Math.max(0.0, Math.min(1.0, confidence));
         }
         return confidence;
+    }
+
+    /**
+     * Reads the optional handwritten class/route fields from one hazards.json
+     * entry. Levels are read directly (not through {@link #parseLevels(JsonObject,
+     * String, String)}) so a dimension the annotation omits can fall back to a
+     * rule instead of being silently forced to 0. Returns null when the entry
+     * carries no handwritten annotation at all.
+     */
+    private static HazardAnnotation parseAnnotation(JsonObject entry, String id, String where)
+    {
+        JsonElement levelsElement = entry.get("levels");
+        JsonObject levels = levelsElement != null && levelsElement.isJsonObject()
+                ? levelsElement.getAsJsonObject() : null;
+        Integer corrosive = levels == null ? null : annotationLevel(levels, "corrosive", id, where);
+        Integer flammable = levels == null ? null : annotationLevel(levels, "flammable", id, where);
+        Integer toxic = levels == null ? null : annotationLevel(levels, "toxic", id, where);
+        Integer reactive = levels == null ? null : annotationLevel(levels, "reactive", id, where);
+
+        String classKey = string(entry, "toxic_class");
+        if (classKey == null) classKey = string(entry, "class");
+        ToxicClass toxicClass = null;
+        if (classKey != null && !classKey.isBlank())
+        {
+            Optional<ToxicClass> parsed = ToxicClass.byKey(classKey);
+            if (parsed.isPresent()) toxicClass = parsed.get();
+            else warn("{}: substance '{}' has unknown toxic class '{}'; rule fallback is allowed", where, id, classKey);
+        }
+        Route route = null;
+        String routeKey = string(entry, "route");
+        if (routeKey != null && !routeKey.isBlank())
+        {
+            Optional<Route> parsed = Route.byKey(routeKey);
+            if (parsed.isPresent()) route = parsed.get();
+            else warn("{}: substance '{}' has unknown route '{}'; rule fallback is allowed", where, id, routeKey);
+        }
+
+        HazardAnnotation annotation = new HazardAnnotation(corrosive, flammable, toxic, reactive, toxicClass, route);
+        return annotation.isEmpty() ? null : annotation;
+    }
+
+    private static Integer annotationLevel(JsonObject levels, String dimension, String id, String where)
+    {
+        JsonElement value = levels.get(dimension);
+        if (value == null) return null;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber())
+        {
+            warn("{}: substance '{}' handwritten '{}' level must be a number", where, id, dimension);
+            return null;
+        }
+        int level = value.getAsInt();
+        if (level < 0 || level > MAX_LEVEL)
+        {
+            warn("{}: substance '{}' handwritten '{}' level {} clamped into 0..{}",
+                    where, id, dimension, level, MAX_LEVEL);
+            level = Math.max(0, Math.min(MAX_LEVEL, level));
+        }
+        return level;
+    }
+
+    /**
+     * Loads the classifier input metadata for the shipped catalog. This is
+     * deliberately separate from {@link #loadSubstanceFlags()}: the legacy
+     * flag fallback keeps its existing builtin-only semantics.
+     */
+    private static Map<String, Substance> loadSubstanceCatalog()
+    {
+        Map<String, Substance> substances = new LinkedHashMap<>();
+        for (String resource : SUBSTANCE_CATALOG_RESOURCES)
+        {
+            String json = readResource(resource);
+            if (json == null)
+            {
+                warn("Substance catalog {} is missing; its ids cannot be assessed", resource);
+                continue;
+            }
+            try
+            {
+                JsonElement root = JsonParser.parseString(json);
+                JsonArray array;
+                if (root.isJsonArray()) array = root.getAsJsonArray();
+                else if (root.isJsonObject() && root.getAsJsonObject().has("substances")
+                        && root.getAsJsonObject().get("substances").isJsonArray())
+                    array = root.getAsJsonObject().getAsJsonArray("substances");
+                else
+                {
+                    warn("Substance catalog {} must be an array or a 'substances' object", resource);
+                    continue;
+                }
+                for (JsonElement element : array)
+                {
+                    if (!element.isJsonObject()) continue;
+                    try
+                    {
+                        Substance substance = parseCatalogSubstance(element.getAsJsonObject());
+                        if (substance != null) substances.put(substance.id(), substance);
+                    }
+                    catch (RuntimeException e)
+                    {
+                        warn("Skipping a bad substance entry in {}: {}", resource, e.getMessage());
+                    }
+                }
+            }
+            catch (RuntimeException e)
+            {
+                warn("Cannot read substance catalog {}: {}", resource, e.toString());
+            }
+        }
+        return substances;
+    }
+
+    private static Substance parseCatalogSubstance(JsonObject entry)
+    {
+        String id = string(entry, "id");
+        if (id == null || id.isBlank()) return null;
+        String formula = string(entry, "formula");
+        String nameEn = string(entry, "name_en");
+        String nameZh = string(entry, "name_zh");
+        SubstanceState state = parseState(string(entry, "state"));
+        Set<String> flags = new LinkedHashSet<>();
+        JsonElement flagsElement = entry.get("flags");
+        if (flagsElement != null && flagsElement.isJsonArray())
+            for (JsonElement flag : flagsElement.getAsJsonArray())
+                if (flag.isJsonPrimitive())
+                    flags.add(flag.getAsString().trim().toLowerCase(Locale.ROOT));
+        return new Substance(id,
+                formula == null ? "" : formula,
+                nameEn == null ? id : nameEn,
+                nameZh == null ? (nameEn == null ? id : nameEn) : nameZh,
+                state,
+                parseColor(string(entry, "color")),
+                number(entry, "density", 1.0),
+                number(entry, "molar_mass", 0.0),
+                number(entry, "melting_c", 0.0),
+                number(entry, "boiling_c", 100.0),
+                flags);
+    }
+
+    private static SubstanceState parseState(String value)
+    {
+        if (value == null) return SubstanceState.LIQUID;
+        try
+        {
+            return SubstanceState.from(value);
+        }
+        catch (RuntimeException e)
+        {
+            warn("Unknown substance state '{}'; assuming liquid", value);
+            return SubstanceState.LIQUID;
+        }
+    }
+
+    /** Parses {@code "#RRGGBB"}; invalid/missing colors fall back to opaque white. */
+    private static int parseColor(String value)
+    {
+        if (value == null) return 0xFFFFFFFF;
+        String hex = value.trim();
+        if (hex.startsWith("#")) hex = hex.substring(1);
+        try
+        {
+            return 0xFF000000 | Integer.parseInt(hex, 16);
+        }
+        catch (NumberFormatException e)
+        {
+            return 0xFFFFFFFF;
+        }
     }
 
     private static Map<String, Set<String>> loadSubstanceFlags()
