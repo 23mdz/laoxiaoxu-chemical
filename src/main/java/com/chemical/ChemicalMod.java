@@ -266,6 +266,8 @@ public class ChemicalMod
                         net.minecraft.client.renderer.RenderType.cutout());
             // P2-F: client tick hook for the lab manual preview hologram
             com.chemical.client.GuideScreen.installHologramTicker();
+            // P2.9: world-in gauge readout on the crosshair (client-only, read-only)
+            com.chemical.client.GaugeOverlay.install();
         });
     }
 
