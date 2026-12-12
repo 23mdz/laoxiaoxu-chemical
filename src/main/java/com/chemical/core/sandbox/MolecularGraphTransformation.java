@@ -1,5 +1,6 @@
 package com.chemical.core.sandbox;
 
+import com.chemical.core.species.AutoSpeciesRegistry;
 import com.chemical.core.species.SpeciesApi.SpeciesCatalog;
 import com.chemical.core.species.SpeciesApi.SpeciesDescriptor;
 
@@ -157,6 +158,31 @@ public final class MolecularGraphTransformation
         products.sort(TransformationRun.productOrder());
         return new TransformationRun(template, List.copyOf(inputs), List.copyOf(outcomes),
                 List.copyOf(products), List.copyOf(failures));
+    }
+
+    /**
+     * Applies a template and auto-registers products that are unknown to the
+     * hand-written catalog (V1.5 infinite sandbox). Each unregistered product is
+     * canonicalized and valence-checked again by {@link AutoSpeciesRegistry};
+     * resolved mappings replace the original product entries so the returned
+     * run's products carry a species id/descriptor.
+     *
+     * <p>The registration is strict and atomic: if the template run reports any
+     * violation (conservation, valence, template or empty structure), nothing is
+     * registered; if any product fails registration, no product of the batch is
+     * committed and the run is returned unchanged with the structured rejection
+     * violations appended. Hand-written catalog structures always win over auto
+     * ids. Build the next transformation from
+     * {@link AutoSpeciesRegistry#catalogSnapshot()} (or use
+     * {@link Reactant#of(SpeciesDescriptor)}) to chain a further conversion with
+     * an auto product as reactant.</p>
+     */
+    public TransformationRun applyAndRegister(ReactionTemplate template,
+                                              List<Reactant> reactants,
+                                              AutoSpeciesRegistry registry)
+    {
+        if (registry == null) throw new SandboxException("auto species registry must not be null");
+        return registry.registerProducts(apply(template, reactants));
     }
 
     /**
