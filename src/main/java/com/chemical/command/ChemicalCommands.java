@@ -93,6 +93,8 @@ public final class ChemicalCommands
         // otherwise spawn apparatus or inspect every vessel with it
         var chemical = Commands.literal("chemical").requires(src -> src.hasPermission(2))
                 .then(Commands.literal("inspect").executes(ctx -> inspect(ctx.getSource())))
+                .then(SearchCommands.searchNode())
+                .then(SearchCommands.knowledgeNode())
                 .then(Commands.literal("dump")
                         .then(Commands.literal("substance")
                                 .then(Commands.argument("id", StringArgumentType.word())
