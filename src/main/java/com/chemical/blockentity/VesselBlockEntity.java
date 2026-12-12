@@ -48,6 +48,18 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 {
     public static final double ROOM_TEMPERATURE = 20.0;
     public static final double HEATING_TEMPERATURE = 250.0;
+    /** P5.4: heat-loss multiplier when a polymer insulation block touches the vessel. */
+    public static final double INSULATION_LOSS_FACTOR = 0.5;
+
+    /**
+     * P5.4: multiplier applied to the vessel's environmental heat loss. A
+     * touching polymer insulation block halves the loss; the function is pure
+     * so the insulation contract is testable without a level.
+     */
+    public static double insulationFactor(boolean adjacent)
+    {
+        return adjacent ? INSULATION_LOSS_FACTOR : 1.0;
+    }
 
     /** How the dropping funnel dose is controlled (P2-E). */
     public enum DoseControlMode
@@ -204,6 +216,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private MachineSettingsBlockEntity cachedMachine;
     private CoolingJacketBlockEntity cachedJacket;
     private CompressorBlockEntity cachedCompressor;
+    /** P5.4: one of the six faces touches a polymer insulation block. */
+    private boolean cachedInsulation;
     /** Last redstone level pushed to comparators (thermometer attachment). */
     private int lastAnalogOutput;
     /** P2.6: the containing network reported a failure status (server side). */
@@ -1176,6 +1190,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Drives the temperature towards the current heat target (legacy or thermal model). */
     private void updateTemperature()
     {
+        // P5.4: a touching insulation block halves the environmental heat loss.
+        double lossFactor = insulationFactor(hasAdjacentInsulation());
         if (useThermalModel())
         {
             double before = container.getTemperature();
@@ -1183,13 +1199,26 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             double power = machinePowerWatts();
             double next = com.chemical.chemistry.ThermalModel.step(container, target, power,
                     com.chemical.ChemConstants.TICK_SECONDS);
+            if (lossFactor < 1.0)
+            {
+                // ThermalModel already removed the full ambient loss; add back the
+                // insulated share so the heater term is untouched and only the
+                // environmental loss shrinks by the insulation factor.
+                double capacity = com.chemical.chemistry.EnergyBalance.heatCapacity(container);
+                if (capacity > 1e-9)
+                    next = com.chemical.ChemConstants.clampTemperature(next
+                            + (1.0 - lossFactor)
+                            * com.chemical.chemistry.ThermalModel.AMBIENT_LOSS_W_PER_K
+                            * (before - com.chemical.chemistry.ThermalModel.AMBIENT_C)
+                            * com.chemical.ChemConstants.TICK_SECONDS / capacity);
+            }
             if (Math.abs(next - before) > 0.05) markForSync();
             container.setTemperature(next);
             return;
         }
         double target = heatTarget();
         double temp = container.getTemperature();
-        double next = temp + (target - temp) * coolingRate();
+        double next = temp + (target - temp) * coolingRate() * lossFactor;
         if (Math.abs(next - temp) > 0.05) markForSync();
         container.setTemperature(Math.abs(next - target) < 0.5 ? target : next);
     }
@@ -1228,6 +1257,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         cachedMachine = null;
         cachedJacket = null;
         cachedCompressor = null;
+        cachedInsulation = false;
         if (level == null) return;
         BlockPos below = worldPosition.below();
         if (level.getBlockEntity(below) instanceof MachineSettingsBlockEntity machine) cachedMachine = machine;
@@ -1240,6 +1270,25 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
                 break;
             }
         }
+        // P5.4: the six direct neighbours are checked once per tick, like the
+        // machine/jacket lookups above; the loop is separate because the jacket
+        // loop above breaks on its first hit.
+        for (Direction dir : Direction.values())
+        {
+            if (level.getBlockState(worldPosition.relative(dir)).getBlock()
+                    instanceof com.chemical.block.PolymerInsulationBlock)
+            {
+                cachedInsulation = true;
+                break;
+            }
+        }
+    }
+
+    /** P5.4: true when one of the six touching blocks is polymer insulation. */
+    private boolean hasAdjacentInsulation()
+    {
+        if (!neighbourCacheValid) refreshNeighbourCache();
+        return cachedInsulation;
     }
 
     private MachineSettingsBlockEntity machineBelow()

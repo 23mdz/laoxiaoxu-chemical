@@ -408,11 +408,10 @@ public final class ChemicalRegistries
                     () -> new com.chemical.item.PolymerProductItem(product)));
         }
 
+        // P5.4: dedicated plain Block (hardness 0.8, no block entity); the
+        // vessel thermal model recognises this class for its insulation check.
         POLYMER_INSULATION_BLOCK = BLOCKS.register("polymer_insulation_block",
-                () -> new Block(net.minecraft.world.level.block.Block.Properties.of()
-                        .mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GRAY)
-                        .strength(1.4f, 3.0f)
-                        .sound(net.minecraft.world.level.block.SoundType.STONE)));
+                com.chemical.block.PolymerInsulationBlock::new);
         POLYMER_ITEMS.add(ITEMS.register("polymer_insulation_block",
                 () -> new com.chemical.item.PolymerBlockItem(POLYMER_INSULATION_BLOCK.get(),
                         new Item.Properties())));
