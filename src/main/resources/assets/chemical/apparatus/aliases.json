@@ -53,6 +53,10 @@
       "family": "flask",
       "variant": "kjeldahl_flask"
     },
+    "distillation_flask": {
+      "family": "flask",
+      "variant": "distillation_flask"
+    },
     "pear_flask": {
       "family": "flask",
       "variant": "pear_flask"
@@ -70,12 +74,8 @@
       "variant": "suction_flask"
     },
     "retort": {
-      "family": "flask",
+      "family": "retort",
       "variant": "retort"
-    },
-    "distillation_flask": {
-      "family": "distillation_flask",
-      "variant": "distillation_flask"
     },
     "evaporating_dish": {
       "family": "dish",
@@ -214,19 +214,19 @@
       "variant": "saccharimeter"
     },
     "balance": {
-      "family": "gauge",
+      "family": "balance",
       "variant": "balance"
     },
     "litmus_paper": {
-      "family": "litmus_paper",
+      "family": "indicator",
       "variant": "litmus_paper"
     },
     "phenolphthalein": {
-      "family": "phenolphthalein",
+      "family": "indicator",
       "variant": "phenolphthalein"
     },
     "methyl_orange": {
-      "family": "methyl_orange",
+      "family": "indicator",
       "variant": "methyl_orange"
     },
     "condenser": {
@@ -278,11 +278,11 @@
       "variant": "siphon"
     },
     "y_tube": {
-      "family": "connecting_tube",
+      "family": "branch_tube",
       "variant": "y_tube"
     },
     "t_tube": {
-      "family": "connecting_tube",
+      "family": "branch_tube",
       "variant": "t_tube"
     },
     "stopper": {
@@ -314,7 +314,7 @@
       "variant": "receiver_adapter"
     },
     "connector": {
-      "family": "distilling_head",
+      "family": "connector",
       "variant": "connector"
     },
     "funnel": {
