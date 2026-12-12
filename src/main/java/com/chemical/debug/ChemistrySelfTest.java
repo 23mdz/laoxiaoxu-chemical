@@ -6,12 +6,19 @@ import com.chemical.reaction.ReactionRegistry;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Set;
 
 /**
  * Headless chemistry scenarios: purity gating, passivation, azeotropic
- * distillation and precipitation, executed without a world.
+ * distillation and precipitation, executed against containers without a world.
+ * The P2.4 ignition chain also places real fire/lava/torch blocks in the
+ * server level, so the "is there an ignition source" predicate is checked
+ * against actual world state instead of a stub.
  */
 public final class ChemistrySelfTest
 {
@@ -31,7 +38,7 @@ public final class ChemistrySelfTest
         }
     }
 
-    public static int run()
+    public static int run(ServerLevel level)
     {
         ChemicalMod.LOGGER.info("=== Chemical chemistry self-test ===");
         reactorBasics();
@@ -68,6 +75,7 @@ public final class ChemistrySelfTest
         compatMapping();
         pressureSafety();
         overpressureExplosion();
+        ignitionChain(level);
         titrationEndpoint();
         dataReload();
         metalActivity();
@@ -1003,6 +1011,165 @@ public final class ChemistrySelfTest
         open.setPressureBoostKpa(threshold + 50.0);
         check("unsealed vessel never arms the over-pressure blast",
                 com.chemical.chemistry.Safety.overpressureExplosionKg(open) == 0.0);
+    }
+
+    /**
+     * P2.4: flammable-gas TNT equivalent and the ignition-source search. The
+     * gas side is pure container math; the source side places real blocks in
+     * the running server level, one family at a time, and asks
+     * {@link com.chemical.chemistry.ExplosionSafety#hasIgnitionSource} whether
+     * the 3x3x3 neighbourhood sees them.
+     */
+    private static void ignitionChain(ServerLevel level)
+    {
+        double h2Tnt = com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("hydrogen");
+        double ch4Tnt = com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("methane");
+
+        // H2: 0.32 g = 0.1587 mol -> 0.01085 kg TNT, just above the 0.01 kg arm point.
+        var hydrogen = new SimpleChemicalContainer(30000);
+        hydrogen.insert("hydrogen", 0.32);
+        double h2Kg = com.chemical.chemistry.Safety.flammableGasKg(hydrogen);
+        check("H2 flammable gas is moles x tnt_kg_per_mol (" + String.format("%.5f", h2Kg) + " kg)",
+                Math.abs(h2Kg - 0.32 / 2.016 * h2Tnt) < 1e-12);
+        check("H2 above the 0.01 kg ignition threshold",
+                h2Kg >= com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG);
+        check("H2 below the sealed over-pressure floor is still an ignition hazard",
+                h2Kg < com.chemical.chemistry.Safety.MIN_OVERPRESSURE_TNT_KG);
+
+        // CH4: 1.604 g = 0.1 mol.
+        var methane = new SimpleChemicalContainer(30000);
+        methane.insert("methane", 1.604);
+        double ch4Kg = com.chemical.chemistry.Safety.flammableGasKg(methane);
+        check("CH4 flammable gas is moles x tnt_kg_per_mol (" + String.format("%.5f", ch4Kg) + " kg)",
+                Math.abs(ch4Kg - 0.1 * ch4Tnt) < 1e-12);
+
+        // Mixture: the equivalents add up by mole, the inert oxygen counts for nothing.
+        var mixture = new SimpleChemicalContainer(30000);
+        mixture.insert("hydrogen", 0.2016);
+        mixture.insert("methane", 1.604);
+        mixture.insert("oxygen", 10.0);
+        double mixKg = com.chemical.chemistry.Safety.flammableGasKg(mixture);
+        check("H2/CH4 mixture adds both equivalents and ignores inert gas ("
+                        + String.format("%.5f", mixKg) + " kg)",
+                Math.abs(mixKg - (0.1 * h2Tnt + 0.1 * ch4Tnt)) < 1e-12);
+
+        // Sealing is irrelevant to the ignition chain: a leak is the hazard.
+        hydrogen.setSealed(true);
+        check("sealed and open vessels carry the same flammable equivalent",
+                Math.abs(com.chemical.chemistry.Safety.flammableGasKg(hydrogen) - h2Kg) < 1e-12);
+
+        // Data-driven: only known flammable gases contribute.
+        var inert = new SimpleChemicalContainer(30000);
+        inert.insert("oxygen", 5.0);
+        check("gas without combustion data contributes no ignition equivalent",
+                com.chemical.chemistry.Safety.flammableGasKg(inert) == 0.0);
+        var unknown = new SimpleChemicalContainer(30000);
+        unknown.insert("unobtainium_gas", 5.0);
+        check("unknown gas contributes no ignition equivalent",
+                com.chemical.chemistry.Safety.flammableGasKg(unknown) == 0.0);
+        var liquid = new SimpleChemicalContainer(30000);
+        liquid.insert("ethanol", 10.0);
+        check("flammable liquid is not an ignition gas",
+                com.chemical.chemistry.Safety.flammableGasKg(liquid) == 0.0);
+        check("empty container has no ignition equivalent",
+                com.chemical.chemistry.Safety.flammableGasKg(new SimpleChemicalContainer(500)) == 0.0);
+
+        // The arm point itself: 0.1 g H2 is ~0.0034 kg, below the threshold.
+        var trace = new SimpleChemicalContainer(30000);
+        trace.insert("hydrogen", 0.1);
+        check("trace H2 stays below the 0.01 kg ignition threshold",
+                com.chemical.chemistry.Safety.flammableGasKg(trace)
+                        < com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG);
+        check("ignition threshold constant is 0.01 kg TNT",
+                com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG == 0.01);
+
+        if (level == null)
+        {
+            check("ignition-source test needs a server level", false);
+            return;
+        }
+
+        BlockPos centre = new BlockPos(-40, 200, -40);
+        clearIgnitionArea(level, centre);
+        check("cleared test area has no ignition source",
+                !com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(level, centre));
+        check("stone and water are not ignition sources",
+                !ignitionAround(level, centre,
+                        Blocks.STONE.defaultBlockState(), Blocks.WATER.defaultBlockState(), 1, 0, 0));
+
+        check("adjacent fire is an ignition source",
+                fireAround(level, centre, Blocks.NETHERRACK.defaultBlockState(),
+                        Blocks.FIRE.defaultBlockState(), 1, 0, 0));
+        check("adjacent soul fire is an ignition source",
+                fireAround(level, centre, Blocks.SOUL_SOIL.defaultBlockState(),
+                        Blocks.SOUL_FIRE.defaultBlockState(), -1, 0, 0));
+        check("adjacent lava is an ignition source",
+                ignitionAround(level, centre, Blocks.LAVA.defaultBlockState(), 0, 0, 1));
+        check("adjacent campfire is an ignition source",
+                ignitionAround(level, centre, Blocks.CAMPFIRE.defaultBlockState(), 0, -1, 0));
+        check("adjacent soul campfire is an ignition source",
+                ignitionAround(level, centre, Blocks.SOUL_CAMPFIRE.defaultBlockState(), 0, 1, 0));
+        check("adjacent torch is an ignition source",
+                ignitionAround(level, centre, Blocks.TORCH.defaultBlockState(), 1, 1, 0));
+        check("adjacent wall torch is an ignition source",
+                ignitionAround(level, centre, Blocks.WALL_TORCH.defaultBlockState(), -1, 1, 0));
+        check("fire two blocks away is outside the 3x3x3 search",
+                !fireAround(level, centre, Blocks.NETHERRACK.defaultBlockState(),
+                        Blocks.FIRE.defaultBlockState(), 2, 0, 0));
+        check("fire three blocks away is outside the 3x3x3 search",
+                !fireAround(level, centre, Blocks.NETHERRACK.defaultBlockState(),
+                        Blocks.FIRE.defaultBlockState(), 0, 0, 3));
+    }
+
+    /** Clears a 7x5x7 box so no leftover block can act as an ignition source. */
+    private static void clearIgnitionArea(ServerLevel level, BlockPos centre)
+    {
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dy = -2; dy <= 2; dy++)
+                for (int dz = -3; dz <= 3; dz++)
+                    level.setBlock(centre.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2);
+    }
+
+    /** Places one block, asks the predicate, then removes it again. */
+    private static boolean ignitionAround(ServerLevel level, BlockPos centre, BlockState state,
+                                          int dx, int dy, int dz)
+    {
+        BlockPos pos = centre.offset(dx, dy, dz);
+        level.setBlock(pos, state, 2);
+        boolean found = com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(level, centre);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        return found;
+    }
+
+    /** Same as {@link #ignitionAround} but with two blocks in the neighbourhood. */
+    private static boolean ignitionAround(ServerLevel level, BlockPos centre, BlockState first,
+                                          BlockState second, int dx, int dy, int dz)
+    {
+        BlockPos pos = centre.offset(dx, dy, dz);
+        level.setBlock(pos, first, 2);
+        level.setBlock(pos.offset(0, 1, 0), second, 2);
+        boolean found = com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(level, centre);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(pos.offset(0, 1, 0), Blocks.AIR.defaultBlockState(), 2);
+        return found;
+    }
+
+    /**
+     * Fire needs a sturdy block below it (vanilla removes a floating fire in
+     * {@code onPlace}), so the fire test places its support first and clears
+     * both afterwards.
+     */
+    private static boolean fireAround(ServerLevel level, BlockPos centre, BlockState support,
+                                      BlockState fire, int dx, int dy, int dz)
+    {
+        BlockPos floor = centre.offset(dx, dy - 1, dz);
+        BlockPos pos = centre.offset(dx, dy, dz);
+        level.setBlock(floor, support, 2);
+        level.setBlock(pos, fire, 2);
+        boolean found = com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(level, centre);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(floor, Blocks.AIR.defaultBlockState(), 2);
+        return found;
     }
 
     /** 滴定终点：数值 pH 越过目标即到达终点。 */

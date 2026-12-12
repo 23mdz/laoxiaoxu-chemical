@@ -65,6 +65,7 @@ public final class WorldIntegrationSelfTest
             pipePlacementAgainstPump();
             pipeBranchRemoval();
             pressureVenting();
+            ignitionChain();
             reactorSyncTag();
         }
         catch (RuntimeException e)
@@ -283,6 +284,45 @@ public final class WorldIntegrationSelfTest
             VesselBlockEntity.tick(level, pos, state, be);
         check("sealed hot vessel vents gas over the limit (" + String.format("%.2f", be.getContainer().getMass("carbon_dioxide")) + " g)",
                 be.getContainer().getMass("carbon_dioxide") < 5.0);
+    }
+
+    /**
+     * P2.4 end-to-end: a vessel full of hydrogen sits next to an open fire. The
+     * engine tick must find the source, detonate, and clear the contents; with
+     * no fire around the same gas must stay put.
+     */
+    private static void ignitionChain()
+    {
+        BlockPos pos = area(2);
+        Block vessel = blockOf("beaker");
+        level.setBlock(pos, vessel.defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof VesselBlockEntity be))
+        {
+            check("ignition test vessel placed", false);
+            return;
+        }
+        be.loadFromItem(ChemicalRegistries.apparatusStack("beaker", 5000));
+        be.getContainer().insert("hydrogen", 0.4);
+        check("ignition test vessel holds the hydrogen charge ("
+                        + String.format("%.2f", be.getContainer().getMass("hydrogen")) + " g)",
+                be.getContainer().getMass("hydrogen") > 0.35);
+        BlockState state = level.getBlockState(pos);
+        for (int i = 0; i < 10; i++)
+            VesselBlockEntity.tick(level, pos, state, be);
+        check("flammable gas without a fire source stays in the vessel ("
+                        + String.format("%.2f", be.getContainer().getMass("hydrogen")) + " g)",
+                be.getContainer().getMass("hydrogen") > 0.35);
+
+        BlockPos firePos = pos.offset(1, 0, 0);
+        level.setBlock(firePos.below(), Blocks.NETHERRACK.defaultBlockState(), 3);
+        level.setBlock(firePos, Blocks.FIRE.defaultBlockState(), 3);
+        check("ignition source next to the vessel is detected",
+                com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(level, pos));
+        for (int i = 0; i < 10; i++)
+            VesselBlockEntity.tick(level, pos, level.getBlockState(pos), be);
+        check("flammable gas next to fire detonates and clears the vessel ("
+                        + String.format("%.2f", be.getContainer().getMass("hydrogen")) + " g)",
+                be.getContainer().getMass("hydrogen") < 1e-6);
     }
 
     /** The block update tag carries the reaction progress for the GUI. */

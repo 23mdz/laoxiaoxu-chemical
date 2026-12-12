@@ -384,16 +384,28 @@ public class ReactionEngine
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
 
-        // A sealed vessel far above its pressure limit detonates on the server;
-        // the blast consumes the contents, so the ordinary vent is skipped
-        // instead of releasing the same gas twice. Without combustion data the
-        // equivalent is 0 and the vent path below stays in charge.
+        // Ignition chain first: flammable gas next to an open flame detonates
+        // even in an open vessel, which is the point of a leak hazard. The
+        // over-pressure blast below is the alternative path, never a second
+        // blast in the same tick.
         boolean exploded = false;
         if (level instanceof net.minecraft.server.level.ServerLevel serverLevel)
         {
-            double equivalentKg = com.chemical.chemistry.Safety.overpressureExplosionKg(container);
-            exploded = equivalentKg > 0.0
-                    && com.chemical.chemistry.ExplosionSafety.explode(serverLevel, pos, equivalentKg);
+            double flammableKg = com.chemical.chemistry.Safety.flammableGasKg(container);
+            if (flammableKg >= com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG
+                    && com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(serverLevel, pos))
+                exploded = com.chemical.chemistry.ExplosionSafety.explode(serverLevel, pos, flammableKg);
+
+            // A sealed vessel far above its pressure limit also detonates on
+            // the server; the blast consumes the contents, so the ordinary
+            // vent is skipped instead of releasing the same gas twice. Without
+            // combustion data the equivalent is 0 and the vent stays in charge.
+            if (!exploded)
+            {
+                double equivalentKg = com.chemical.chemistry.Safety.overpressureExplosionKg(container);
+                exploded = equivalentKg > 0.0
+                        && com.chemical.chemistry.ExplosionSafety.explode(serverLevel, pos, equivalentKg);
+            }
             if (exploded) container.clear();
         }
 

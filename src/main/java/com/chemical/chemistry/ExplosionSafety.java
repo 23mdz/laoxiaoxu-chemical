@@ -3,12 +3,15 @@ package com.chemical.chemistry;
 import com.chemical.ChemicalMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -60,6 +63,44 @@ public final class ExplosionSafety
         if (!Double.isFinite(equivalentKg) || equivalentKg <= 0.0) return 0.0;
         double requested = BASE_RADIUS_BLOCKS + RADIUS_PER_SQRT_KG * Math.sqrt(equivalentKg);
         return Math.min(SafetyRegistry.explosionRadiusCap(), requested);
+    }
+
+    /**
+     * True when the 3x3x3 block neighbourhood around {@code pos} contains an
+     * open ignition source: fire or soul fire ({@link BlockTags#FIRE}), lava
+     * (the lava block or a {@link FluidTags#LAVA} fluid state), a
+     * campfire/soul campfire, or a torch/wall torch. The fire tag keeps modded
+     * fire included; the explicit blocks pin the vanilla furniture the tags do
+     * not cover.
+     *
+     * <p>Read-only and side-effect free, so the ignition chain can test a
+     * vessel's surroundings before deciding to detonate, and the self-test can
+     * place real blocks in a {@link ServerLevel} and assert the predicate.</p>
+     */
+    public static boolean hasIgnitionSource(BlockGetter level, BlockPos pos)
+    {
+        if (level == null || pos == null) return false;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    cursor.setWithOffset(pos, dx, dy, dz);
+                    if (isIgnitionBlock(level.getBlockState(cursor))) return true;
+                }
+        return false;
+    }
+
+    private static boolean isIgnitionBlock(BlockState state)
+    {
+        // 1.20.1 has a block tag for fire but not for lava (lava is a fluid and
+        // the tag lives in FluidTags), so lava is checked both as a block and
+        // through its fluid state.
+        return state.is(BlockTags.FIRE)
+                || state.is(Blocks.LAVA) || state.getFluidState().is(FluidTags.LAVA)
+                || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)
+                || state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH);
     }
 
     /**

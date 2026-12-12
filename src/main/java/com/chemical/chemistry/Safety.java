@@ -14,6 +14,8 @@ public final class Safety
     public static final double OVERPRESSURE_EXPLOSION_FACTOR = 1.2;
     /** Smallest blast an over-pressure vessel with combustible gas can produce, kg TNT. */
     public static final double MIN_OVERPRESSURE_TNT_KG = 0.05;
+    /** Smallest flammable-gas equivalent (kg TNT) an ignition source can set off. */
+    public static final double MIN_IGNITION_TNT_KG = 0.01;
 
     private Safety()
     {
@@ -60,6 +62,37 @@ public final class Safety
         }
         if (!(equivalentKg > 0.0) || !Double.isFinite(equivalentKg)) return 0.0;
         return Math.max(MIN_OVERPRESSURE_TNT_KG, equivalentKg);
+    }
+
+    /**
+     * TNT equivalent (kg) of every known flammable gas held in the container,
+     * independent of pressure or sealing: an open vessel leaking hydrogen next
+     * to a flame has to detonate exactly like a sealed one. Each gas adds
+     * {@code (mass / molarMass) * ExplosiveGroups.tntKgPerMol(id)}; gases with
+     * no combustion data (oxygen, nitrogen, unknown ids) contribute nothing,
+     * and condensed substances never count even when their flags say flammable.
+     *
+     * <p>Returns 0 for an empty container and for non-finite sums. The
+     * {@link com.chemical.reaction.ReactionEngine} ignition step compares the
+     * result with {@value #MIN_IGNITION_TNT_KG} before asking
+     * {@link ExplosionSafety#hasIgnitionSource}.</p>
+     */
+    public static double flammableGasKg(IChemicalContainer container)
+    {
+        double equivalentKg = 0.0;
+        for (var entry : container.getContents().entrySet())
+        {
+            if (!(entry.getValue() > 0.0)) continue;
+            var substance = SubstanceManager.get(entry.getKey());
+            if (substance.isEmpty() || substance.get().state() != SubstanceState.GAS) continue;
+            double molarMass = substance.get().molarMass();
+            if (!(molarMass > 0.0)) continue;
+            double tntKgPerMol = ExplosiveGroups.tntKgPerMol(entry.getKey());
+            if (!(tntKgPerMol > 0.0)) continue;
+            equivalentKg += (entry.getValue() / molarMass) * tntKgPerMol;
+        }
+        if (!(equivalentKg > 0.0) || !Double.isFinite(equivalentKg)) return 0.0;
+        return equivalentKg;
     }
 
     /**
