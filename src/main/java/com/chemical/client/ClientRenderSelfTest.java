@@ -100,6 +100,57 @@ public final class ClientRenderSelfTest
                         variantId, sink.vertices, height, !sink.invalid);
             }
         }
+        // P1.4: the variant layer must render through the same shape branches.
+        // For every registered family variant the variant-aware lookup has to
+        // find the variant itself (not the family's copied attributes) and,
+        // when its shape is modelled, still emit geometry. A stack / block
+        // entity only stores the legacy variant id in NBT, so this is the
+        // render-side check of the apparatus_variant plumbing.
+        int variantChecks = 0;
+        for (ApparatusType family : ApparatusRegistry.families())
+        {
+            for (ApparatusType variant : ApparatusRegistry.variantsOf(family.id()))
+            {
+                if (!variant.hasFlag("ATTACH")) continue;
+                boolean exact = variant.id().equals(
+                        ApparatusRegistry.resolve(family.id(), variant.id()).id());
+                AttachmentShape.Kind expected = AttachmentShape.kindFor(variant.shape());
+                AttachmentShape.Kind actual = AttachmentModels.kindOf(family.id(), variant.id());
+                boolean modelled = AttachmentShape.hasModel(variant.shape());
+                CountingConsumer sink = new CountingConsumer();
+                float height = 0f;
+                if (modelled)
+                {
+                    try
+                    {
+                        height = AttachmentModels.render(family.id(), variant.id(), actual,
+                                new PoseStack(), sink, 0xF000F0, 0, 9f);
+                    }
+                    catch (RuntimeException e)
+                    {
+                        failures++;
+                        ChemicalMod.LOGGER.error("[CLIENT-FAIL] family variant {} / {} threw while building geometry",
+                                family.id(), variant.id(), e);
+                        continue;
+                    }
+                }
+                vertices += sink.vertices;
+                variantChecks++;
+                boolean ok = exact && actual == expected
+                        && (!modelled || (height > 0.5f && sink.vertices >= 8 && !sink.invalid));
+                if (ok)
+                    ChemicalMod.LOGGER.info("[CLIENT-PASS] family variant {} / {} - shape {} -> {}, {} vertices",
+                            family.id(), variant.id(), variant.shape(), actual, sink.vertices);
+                else
+                {
+                    failures++;
+                    ChemicalMod.LOGGER.error("[CLIENT-FAIL] family variant {} / {} - shape {} resolved {}, "
+                                    + "exact={}, {} vertices, height {}, valid={}",
+                            family.id(), variant.id(), variant.shape(), actual, exact,
+                            sink.vertices, height, !sink.invalid);
+                }
+            }
+        }
         // P2-E: the three redesigned dashboards must build their redstone
         // controls on a client without a running level. Constructing the
         // screens is enough: init() is not called, the test hooks install the
@@ -290,8 +341,8 @@ public final class ClientRenderSelfTest
             failures++;
             ChemicalMod.LOGGER.error("[CLIENT-FAIL] stream table / overlay threw while building", e);
         }
-        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s), {} condition check(s), {} stream control(s), {} stream line(s), {} overlay row(s), {} cache check(s)",
-                attachable, representatives.size(), vertices, failures, redstoneControls, guideControls,
+        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} variant check(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s), {} condition check(s), {} stream control(s), {} stream line(s), {} overlay row(s), {} cache check(s)",
+                attachable, representatives.size(), vertices, failures, variantChecks, redstoneControls, guideControls,
                 routeControls, routeTargets, conditionPass, streamControls, streamRows, overlayRows,
                 cachePass);
     }

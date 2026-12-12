@@ -210,6 +210,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private int syncCount;
     private final List<String> attachments = new ArrayList<>();
     private String apparatusId = "";
+    /** P1.4 legacy variant id: shape / flags source, while the id above is identity. */
+    private String variant = "";
     private int tickCounter;
     private boolean lampLit;
     /** Valve state: false closes the pipe ports until the vessel is isolated. */
@@ -515,7 +517,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 
     public com.chemical.apparatus.ApparatusType getVesselType()
     {
-        String id = resolveApparatusId();
+        String id = behaviorId();
         if (id.isEmpty()) return null;
         return com.chemical.apparatus.ApparatusRegistry.get(id).orElse(null);
     }
@@ -523,6 +525,26 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public String getApparatusId()
     {
         return resolveApparatusId();
+    }
+
+    /** Legacy variant id placed with this vessel, or "" for a plain legacy vessel. */
+    public String getVariant()
+    {
+        return variant;
+    }
+
+    /**
+     * Id that owns the behaviour (shape / flags / ports): the exact legacy
+     * variant when the vessel carries one, else the family / legacy id. The
+     * identity of the vessel stays {@link #resolveApparatusId()} - the family is
+     * identity only (P1.4).
+     */
+    private String behaviorId()
+    {
+        String id = resolveApparatusId();
+        if (variant.isEmpty()) return id;
+        var exact = com.chemical.apparatus.ApparatusRegistry.get(variant);
+        return exact.isPresent() ? exact.get().id() : id;
     }
 
     /** Substance ids currently held that no longer exist in the registry. */
@@ -679,7 +701,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Never-null type for UI/rendering (placeholder for deleted apparatus). */
     public com.chemical.apparatus.ApparatusType getTypeOrPlaceholder()
     {
-        return com.chemical.apparatus.ApparatusRegistry.getOrFallback(resolveApparatusId());
+        return com.chemical.apparatus.ApparatusRegistry.getOrFallback(behaviorId());
     }
 
     public boolean isAlcoholLamp()
@@ -839,7 +861,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** Recomputes whether the neck assembly leaks and mirrors it into the container. */
     public void updatePortSeal()
     {
-        cachedPortSeal = PortRegistry.sealOf(resolveApparatusId(), attachments);
+        // the neck standard follows the placed variant (shape/flags), not the family identity
+        cachedPortSeal = PortRegistry.sealOf(behaviorId(), attachments);
         container.setSealLeaking(cachedPortSeal == SealState.LEAK);
     }
 
@@ -904,6 +927,9 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         result = 31 * result + attachments.size();
         for (String attachment : attachments) result = 31 * result + attachment.hashCode();
         result = 31 * result + Boolean.hashCode(valveOpen);
+        // P1.4: the client renderer resolves the shape from the variant, so a
+        // variant change must reach it on the next snapshot
+        result = 31 * result + variant.hashCode();
         // P2-E control state: the dashboard must update when a packet or the
         // live signal changes the dose / thermometer configuration
         result = 31 * result + doseControlMode.ordinal();
@@ -1406,6 +1432,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             apparatusId = vi.getApparatusId();
         else if (stack.getItem() instanceof com.chemical.item.GenericApparatusItem)
             apparatusId = com.chemical.item.GenericApparatusItem.idOf(stack);
+        // P1.4: the placed item carries the shape/flags source; a legacy item has none
+        variant = com.chemical.item.GenericApparatusItem.variantOf(stack);
         CompoundTag c = stack.getTagElement("container");
         if (c != null)
         {
@@ -1444,6 +1472,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     {
         stack.getOrCreateTag().put("container", container.serializeNBT());
         stack.getOrCreateTag().putString("apparatus", resolveApparatusId());
+        if (!variant.isEmpty()) stack.getOrCreateTag().putString("apparatus_variant", variant);
         stack.getOrCreateTag().putBoolean("lampLit", lampLit);
         if (!dosingBuffer.isEmpty())
             stack.getOrCreateTag().put("dosing", dosingBuffer.serializeNBT());
@@ -1464,6 +1493,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         loadDiagnostics.clear();
         if (tag.contains("container")) container.deserializeNBT(tag.getCompound("container"));
         if (tag.contains("apparatus")) apparatusId = tag.getString("apparatus");
+        if (tag.contains("apparatus_variant")) variant = tag.getString("apparatus_variant");
         if (tag.contains("lampLit")) lampLit = tag.getBoolean("lampLit");
         if (tag.contains("valveOpen")) valveOpen = tag.getBoolean("valveOpen");
         if (tag.contains("sandboxEnabled")) sandboxEnabled = tag.getBoolean("sandboxEnabled");
@@ -1636,6 +1666,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         super.saveAdditional(tag);
         tag.put("container", container.serializeNBT());
         tag.putString("apparatus", resolveApparatusId());
+        if (!variant.isEmpty()) tag.putString("apparatus_variant", variant);
         tag.putBoolean("lampLit", lampLit);
         tag.putBoolean("valveOpen", valveOpen);
         tag.putBoolean("sandboxEnabled", sandboxEnabled);
@@ -1661,6 +1692,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         BlockEntitySave.markUpdateTag(tag);
         tag.put("container", container.serializeNBT());
         tag.putString("apparatus", resolveApparatusId());
+        if (!variant.isEmpty()) tag.putString("apparatus_variant", variant);
         tag.putBoolean("lampLit", lampLit);
         tag.putBoolean("valveOpen", valveOpen);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();

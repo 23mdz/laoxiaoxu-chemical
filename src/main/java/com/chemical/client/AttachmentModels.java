@@ -257,7 +257,30 @@ public final class AttachmentModels
     /** Convenience for the renderer: resolves the shape without throwing. */
     public static AttachmentShape.Kind kindOf(String apparatusId)
     {
-        ApparatusType type = ApparatusRegistry.getOrFallback(apparatusId);
+        return kindOf(apparatusId, "");
+    }
+
+    /**
+     * Variant-aware shape lookup (P1.4): an exact legacy {@code variant} wins
+     * over the family / apparatus id, so a stack or block entity carrying
+     * {@code apparatus_variant} renders with that variant's shape through the
+     * same branches above. An empty variant keeps the legacy behaviour.
+     */
+    public static AttachmentShape.Kind kindOf(String apparatusId, String variant)
+    {
+        ApparatusType type = ApparatusRegistry.resolve(apparatusId, variant);
         return AttachmentShape.kindFor(type.shape());
+    }
+
+    /**
+     * Variant-aware geometry: the variant id is also the most specific id for
+     * the sub-shape branches above ({@code allihn}, {@code drop}, ...), so it
+     * is used as the geometry key when present.
+     */
+    public static float render(String apparatusId, String variant, AttachmentShape.Kind kind,
+                               PoseStack pose, VertexConsumer vc, int light, int overlay, float y)
+    {
+        String geometryId = variant == null || variant.isEmpty() ? apparatusId : variant;
+        return render(geometryId, kind, pose, vc, light, overlay, y);
     }
 }

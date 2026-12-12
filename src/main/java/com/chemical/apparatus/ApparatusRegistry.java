@@ -122,6 +122,26 @@ public final class ApparatusRegistry
         return get(id).orElseThrow(() -> new IllegalArgumentException("unknown apparatus: " + id));
     }
 
+    /**
+     * Variant-aware lookup used by the P1.4 item / block-entity plumbing: an
+     * exact legacy {@code variant} wins, so its shape, flags and behaviours
+     * apply; otherwise {@code apparatusId} resolves exactly as before (the
+     * family type for a family id, the exact legacy type for a legacy id).
+     *
+     * <p>A stack or block entity without the {@code apparatus_variant} tag
+     * therefore keeps the behaviour it always had, and a removed variant falls
+     * back to its family instead of breaking the item.</p>
+     */
+    public static ApparatusType resolve(String apparatusId, String variant)
+    {
+        if (variant != null && !variant.isEmpty())
+        {
+            ApparatusType exact = TYPES.get(variant);
+            if (exact != null) return exact;
+        }
+        return getOrFallback(apparatusId);
+    }
+
     private static final Set<String> WARNED_UNKNOWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**

@@ -26,8 +26,22 @@ import java.util.Map;
  */
 public final class ContainerItemBehavior
 {
+    /** P1.4 item NBT tags: the family identity plus its legacy variant id. */
+    public static final String TAG_APPARATUS = "apparatus";
+    public static final String TAG_APPARATUS_VARIANT = "apparatus_variant";
+
     private ContainerItemBehavior()
     {
+    }
+
+    /**
+     * Legacy variant id carried by an apparatus stack tag; "" means the stack
+     * predates the family / variant split, so it keeps its exact legacy
+     * behaviour. Pure tag read, no item bootstrap needed (unit-testable).
+     */
+    public static String variantOf(@Nullable CompoundTag tag)
+    {
+        return tag == null ? "" : tag.getString(TAG_APPARATUS_VARIANT);
     }
 
     /**
@@ -242,7 +256,7 @@ public final class ContainerItemBehavior
         container.putBoolean("sealed", type.hasFlag("SEALED"));
         stack.getTag().put("container", container);
         // runtime apparatus items carry their id in NBT (per-id items ignore it)
-        stack.getTag().putString("apparatus", apparatusId);
+        stack.getTag().putString(TAG_APPARATUS, apparatusId);
         return stack;
     }
 

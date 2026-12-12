@@ -20,10 +20,18 @@ import java.util.List;
  * Generic block item for runtime-defined apparatus. The apparatus id travels in
  * the item NBT ({@code apparatus}) and is copied into the block entity on
  * placement, so no per-apparatus item registration is required.
+ *
+ * <p>P1.4 adds the family/variant split on top: {@code apparatus} holds the
+ * family identity and the optional {@code apparatus_variant} tag holds the
+ * legacy variant id whose shape / flags / behaviours apply. A legacy stack has
+ * no variant tag, so {@link #typeOf(ItemStack)} keeps resolving the exact id it
+ * always did.</p>
  */
 public class GenericApparatusItem extends BlockItem
 {
-    public static final String TAG_APPARATUS = "apparatus";
+    public static final String TAG_APPARATUS = ContainerItemBehavior.TAG_APPARATUS;
+    /** Legacy variant id of the family item; an empty string means "no variant". */
+    public static final String TAG_APPARATUS_VARIANT = ContainerItemBehavior.TAG_APPARATUS_VARIANT;
 
     public GenericApparatusItem(Block block)
     {
@@ -36,18 +44,67 @@ public class GenericApparatusItem extends BlockItem
         return tag == null ? "" : tag.getString(TAG_APPARATUS);
     }
 
+    public static String variantOf(ItemStack stack)
+    {
+        return variantOf(stack.getTag());
+    }
+
+    /**
+     * NBT helper of {@link #variantOf(ItemStack)}: pure tag read, so the P1.4
+     * variant rule is unit-testable without booting Minecraft.
+     */
+    public static String variantOf(@Nullable CompoundTag tag)
+    {
+        return ContainerItemBehavior.variantOf(tag);
+    }
+
     /** Stack of a runtime apparatus with a specific capacity variant. */
     public static ItemStack createStack(String apparatusId, int capacity)
     {
-        ItemStack stack = ContainerItemBehavior.makeStack(apparatusId, capacity);
-        if (stack.getItem() instanceof GenericApparatusItem)
-            stack.getOrCreateTag().putString(TAG_APPARATUS, apparatusId);
+        return withIdentity(ContainerItemBehavior.makeStack(apparatusId, capacity), apparatusId, "");
+    }
+
+    /**
+     * Stack of {@code family} in a legacy {@code variant}: the family stays the
+     * identity in {@code apparatus}, the variant goes to
+     * {@link #TAG_APPARATUS_VARIANT} and drives shape / flags / behaviours
+     * through {@link #typeOf(ItemStack)}. The container's sealed flag follows
+     * the variant, so e.g. a stoppered test tube really starts sealed.
+     */
+    public static ItemStack createStack(String family, String variant, int capacity)
+    {
+        return withIdentity(ContainerItemBehavior.makeStack(itemIdFor(family, variant), capacity),
+                family, variant);
+    }
+
+    /** Item that can carry the stack: the family's item, else the legacy variant's. */
+    private static String itemIdFor(String family, String variant)
+    {
+        if (com.chemical.ChemicalRegistries.apparatusItem(family) != null) return family;
+        return variant == null || variant.isEmpty() ? family : variant;
+    }
+
+    /** Writes the identity tags; a per-id (glassware / vessel) item is left untouched. */
+    private static ItemStack withIdentity(ItemStack stack, String apparatusId, String variant)
+    {
+        if (!(stack.getItem() instanceof GenericApparatusItem)) return stack;
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putString(TAG_APPARATUS, apparatusId);
+        if (variant == null || variant.isEmpty()) return stack;
+        tag.putString(TAG_APPARATUS_VARIANT, variant);
+        CompoundTag container = tag.getCompound("container");
+        container.putBoolean("sealed", ApparatusRegistry.resolve(apparatusId, variant).hasFlag("SEALED"));
+        tag.put("container", container);
         return stack;
     }
 
+    /**
+     * Exact variant first (its shape / flags / behaviours), the family (or the
+     * exact legacy id) when the stack carries no variant.
+     */
     public static ApparatusType typeOf(ItemStack stack)
     {
-        return ApparatusRegistry.getOrFallback(idOf(stack));
+        return ApparatusRegistry.resolve(idOf(stack), variantOf(stack));
     }
 
     @Override

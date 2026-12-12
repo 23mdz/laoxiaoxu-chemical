@@ -151,7 +151,8 @@ public class VesselBlock extends BaseEntityBlock
         if (drop.getItem() instanceof com.chemical.item.GenericApparatusItem
                 && !vessel.getApparatusId().isEmpty())
             drop = com.chemical.item.GenericApparatusItem.createStack(
-                    vessel.getApparatusId(), vessel.getContainer().getCapacity());
+                    vessel.getApparatusId(), vessel.getVariant(),
+                    vessel.getContainer().getCapacity());
         vessel.saveToItem(drop);
         return List.of(drop);
     }
