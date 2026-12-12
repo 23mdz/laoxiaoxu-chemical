@@ -67,6 +67,7 @@ public final class ChemistrySelfTest
         solventSystem();
         compatMapping();
         pressureSafety();
+        overpressureExplosion();
         titrationEndpoint();
         dataReload();
         metalActivity();
@@ -914,6 +915,94 @@ public final class ChemistrySelfTest
         boil.setTemperature(105);
         boil.setSealed(true);
         check("sealed vessel no bumping", !com.chemical.chemistry.Safety.isBumping(boil, false));
+    }
+
+    /**
+     * P2.2/P2.3: combustion enthalpy -> TNT equivalent, and the over-pressure
+     * threshold that turns a vent into a blast.
+     */
+    private static void overpressureExplosion()
+    {
+        double tntPerKg = com.chemical.chemistry.ExplosiveGroups.TNT_KJ_PER_KG;
+        double h2Tnt = com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("hydrogen");
+        double ch4Tnt = com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("methane");
+        check("explosive group table has H2/CH4/CO/C2H4/C2H2",
+                h2Tnt > 0 && ch4Tnt > 0
+                        && com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("carbon_monoxide") > 0
+                        && com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("ethene") > 0
+                        && com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("ethyne") > 0);
+        check("hydrogen TNT equivalent is 286 kJ/mol / 4184",
+                Math.abs(h2Tnt - 286.0 / tntPerKg) < 1e-9);
+        check("methane TNT equivalent is 890 kJ/mol / 4184",
+                Math.abs(ch4Tnt - 890.0 / tntPerKg) < 1e-9);
+        boolean sourced = true;
+        for (var group : com.chemical.chemistry.ExplosiveGroups.all())
+            if (group.source().isBlank() || !"ESTIMATED".equals(group.confidence())
+                    || Math.abs(group.tntKgPerMol()
+                        - group.combustionEnthalpyKjPerMol() / tntPerKg) > 1e-9)
+                sourced = false;
+        check("every explosive group has source/confidence and tnt = Hc/4184", sourced);
+        check("gas without combustion data falls back to 0 kg TNT",
+                com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("oxygen") == 0.0
+                        && com.chemical.chemistry.ExplosiveGroups.tntKgPerMol("unobtainium") == 0.0);
+
+        double threshold = com.chemical.chemistry.SafetyRegistry.pressureLimitKpa()
+                * com.chemical.chemistry.Safety.OVERPRESSURE_EXPLOSION_FACTOR;
+
+        // H2/CH4 mixture: the equivalent is weighted by gas mole fraction.
+        var mix = new SimpleChemicalContainer(500);
+        mix.setSealed(true);
+        mix.insert("hydrogen", 0.02);
+        mix.insert("methane", 0.02);
+        double mixBase = com.chemical.chemistry.PressureModel.pressureKpa(mix);
+        mix.setPressureBoostKpa(Math.max(0.0, threshold - mixBase + 1.0));
+        double h2Moles = 0.02 / 2.016;
+        double ch4Moles = 0.02 / 16.04;
+        double expectedMix = (h2Moles * h2Tnt + ch4Moles * ch4Tnt) / (h2Moles + ch4Moles);
+        double mixKg = com.chemical.chemistry.Safety.overpressureExplosionKg(mix);
+        check("H2/CH4 over-pressure equivalent is mole-fraction weighted ("
+                        + String.format("%.4f", mixKg) + " kg)",
+                Math.abs(mixKg - expectedMix) < 1e-9);
+
+        // Threshold: at 1.2x the limit the vent path still applies.
+        var edge = new SimpleChemicalContainer(500);
+        edge.setSealed(true);
+        edge.insert("hydrogen", 0.02);
+        double edgeBase = com.chemical.chemistry.PressureModel.pressureKpa(edge);
+        edge.setPressureBoostKpa(Math.max(0.0, threshold - edgeBase - 1.0));
+        check("below 1.2x pressure limit no explosion equivalent",
+                com.chemical.chemistry.Safety.overpressureExplosionKg(edge) == 0.0);
+        edge.setPressureBoostKpa(Math.max(0.0, threshold - edgeBase + 1.0));
+        double edgeKg = com.chemical.chemistry.Safety.overpressureExplosionKg(edge);
+        check("above 1.2x pressure limit produces a blast ("
+                        + String.format("%.3f", edgeKg) + " kg)",
+                Math.abs(edgeKg - h2Tnt) < 1e-9);
+
+        // A trace of combustible gas mixed with inert gas keeps the 0.05 kg floor.
+        var trace = new SimpleChemicalContainer(500);
+        trace.setSealed(true);
+        trace.insert("nitrogen", 0.5);
+        trace.insert("hydrogen", 0.001);
+        double traceBase = com.chemical.chemistry.PressureModel.pressureKpa(trace);
+        trace.setPressureBoostKpa(Math.max(0.0, threshold - traceBase + 1.0));
+        double traceKg = com.chemical.chemistry.Safety.overpressureExplosionKg(trace);
+        check("trace combustible gas yields the 0.05 kg minimum ("
+                        + String.format("%.4f", traceKg) + " kg)",
+                Math.abs(traceKg - com.chemical.chemistry.Safety.MIN_OVERPRESSURE_TNT_KG) < 1e-9);
+
+        // No combustion data -> 0, so the caller keeps the ordinary vent.
+        var inert = new SimpleChemicalContainer(500);
+        inert.setSealed(true);
+        inert.insert("oxygen", 0.5);
+        inert.setPressureBoostKpa(threshold + 50.0);
+        check("gas without combustion data keeps the vent path",
+                com.chemical.chemistry.Safety.overpressureExplosionKg(inert) == 0.0);
+
+        var open = new SimpleChemicalContainer(500);
+        open.insert("hydrogen", 0.02);
+        open.setPressureBoostKpa(threshold + 50.0);
+        check("unsealed vessel never arms the over-pressure blast",
+                com.chemical.chemistry.Safety.overpressureExplosionKg(open) == 0.0);
     }
 
     /** 滴定终点：数值 pH 越过目标即到达终点。 */

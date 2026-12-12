@@ -1,0 +1,37 @@
+[
+  {
+    "substance": "hydrogen",
+    "combustion_enthalpy_kj_per_mol": 286.0,
+    "tnt_kg_per_mol": 0.068355640535,
+    "source": "NIST/CRC (approximate)",
+    "confidence": "ESTIMATED"
+  },
+  {
+    "substance": "methane",
+    "combustion_enthalpy_kj_per_mol": 890.0,
+    "tnt_kg_per_mol": 0.212715105163,
+    "source": "NIST/CRC (approximate)",
+    "confidence": "ESTIMATED"
+  },
+  {
+    "substance": "carbon_monoxide",
+    "combustion_enthalpy_kj_per_mol": 283.0,
+    "tnt_kg_per_mol": 0.067638623327,
+    "source": "NIST/CRC (approximate)",
+    "confidence": "ESTIMATED"
+  },
+  {
+    "substance": "ethene",
+    "combustion_enthalpy_kj_per_mol": 1411.0,
+    "tnt_kg_per_mol": 0.337237093690,
+    "source": "NIST/CRC (approximate)",
+    "confidence": "ESTIMATED"
+  },
+  {
+    "substance": "ethyne",
+    "combustion_enthalpy_kj_per_mol": 1300.0,
+    "tnt_kg_per_mol": 0.310707456979,
+    "source": "NIST/CRC (approximate)",
+    "confidence": "ESTIMATED"
+  }
+]

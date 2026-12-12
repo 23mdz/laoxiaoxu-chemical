@@ -381,10 +381,24 @@ public class ReactionEngine
      */
     private void applySafety(IChemicalContainer container)
     {
-        double vented = com.chemical.chemistry.Safety.vent(container);
-        boolean bumping = com.chemical.chemistry.Safety.isBumping(container, host.isStirring());
         Level level = host.getLevel();
         BlockPos pos = host.getBlockPos();
+
+        // A sealed vessel far above its pressure limit detonates on the server;
+        // the blast consumes the contents, so the ordinary vent is skipped
+        // instead of releasing the same gas twice. Without combustion data the
+        // equivalent is 0 and the vent path below stays in charge.
+        boolean exploded = false;
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel)
+        {
+            double equivalentKg = com.chemical.chemistry.Safety.overpressureExplosionKg(container);
+            exploded = equivalentKg > 0.0
+                    && com.chemical.chemistry.ExplosionSafety.explode(serverLevel, pos, equivalentKg);
+            if (exploded) container.clear();
+        }
+
+        double vented = exploded ? 0.0 : com.chemical.chemistry.Safety.vent(container);
+        boolean bumping = com.chemical.chemistry.Safety.isBumping(container, host.isStirring());
         if (level == null || level.isClientSide) return;
 
         if (vented > 1e-6)
