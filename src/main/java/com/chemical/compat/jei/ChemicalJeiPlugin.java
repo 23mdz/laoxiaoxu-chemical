@@ -5,7 +5,9 @@ import com.chemical.api.Substance;
 import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.apparatus.ApparatusType;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.core.thermo.impl.GibbsFeasibility;
 import com.chemical.reaction.Reaction;
+import com.chemical.reaction.ReactionFeasibility;
 import com.chemical.reaction.ReactionRegistry;
 import com.chemical.reaction.route.Route;
 import com.chemical.reaction.route.RouteBrowser;
@@ -234,6 +236,8 @@ public class ChemicalJeiPlugin implements IModPlugin
         private static final int HEIGHT = 92;
         private final IDrawable background;
         private final IDrawable icon;
+        /** P6b.5b: lazily loaded formation table; null until the first drawn page. */
+        private GibbsFeasibility gibbsTable;
 
         public ReactionCategory(IGuiHelper gui)
         {
@@ -266,6 +270,13 @@ public class ChemicalJeiPlugin implements IModPlugin
             return background;
         }
 
+        /** P6b.5b: bundled formation table, loaded once per category instance. */
+        private GibbsFeasibility gibbsTable()
+        {
+            if (gibbsTable == null) gibbsTable = GibbsFeasibility.loadBundled();
+            return gibbsTable;
+        }
+
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, ReactionInfo recipe, IFocusGroup focuses)
         {
@@ -293,6 +304,21 @@ public class ChemicalJeiPlugin implements IModPlugin
                                 "ODE k0 %.3g 1/s  Ea %.0f kJ/mol%s", reaction.kinetics().k0(),
                                 reaction.kinetics().eaKj(), reaction.kinetics().reversible() ? "  reversible" : ""),
                         4, 66, 0xFF606060, false);
+
+            // P6b.5b: three-state Gibbs badge, bottom-right. UNKNOWN renders as
+            // "?" and is never drawn as INFEASIBLE; a broken/missing table falls
+            // back to UNKNOWN instead of crashing the JEI page.
+            ReactionFeasibility.Badge badge;
+            try
+            {
+                badge = ReactionFeasibility.badge(reaction, gibbsTable());
+            }
+            catch (RuntimeException e)
+            {
+                badge = ReactionFeasibility.unknownBadge();
+            }
+            graphics.drawString(font, badge.text(), WIDTH - 4 - font.width(badge.text()),
+                    HEIGHT - 11, badge.color(), false);
         }
 
         private static String amounts(List<Reaction.Amount> amounts)

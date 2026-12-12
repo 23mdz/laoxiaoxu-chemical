@@ -67,6 +67,15 @@ $jarTail = Get-Content $jarAudit -Tail 2 | Out-String
 Log $jarTail.Trim()
 if ($LASTEXITCODE -ne 0) { $summary += "JAR: FAIL"; } else { $summary += "JAR: OK" }
 
+# Gibbs formation table audit (P6b.1/P6b.5b): coverage, confidence and source
+# discipline checked from the data files before the game or a test JVM starts.
+# A problems count above zero is a hard gate.
+$gibbsAudit = Join-Path $logDir "gibbs-audit.log"
+& $py (Join-Path $PSScriptRoot "audit_gibbs.py") --root "src/main/resources/data/chemical" *> $gibbsAudit
+$gibbsTail = Get-Content $gibbsAudit -Tail 2 | Out-String
+Log $gibbsTail.Trim()
+if ($LASTEXITCODE -ne 0) { $summary += "GIBBS: FAIL"; } else { $summary += "GIBBS: OK" }
+
 # ------------------------------------------------------------------ 3. build
 Log "[3/5] building"
 $buildLog = Join-Path $logDir "build.log"
