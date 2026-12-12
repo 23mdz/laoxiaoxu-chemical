@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "chemical:round_flask"
+      "item": "chemical:flask"
     },
     "title": {
       "translate": "advancements.chemical.fuming.title"
@@ -22,7 +22,7 @@
         "items": [
           {
             "items": [
-              "chemical:round_flask"
+              "chemical:flask"
             ]
           }
         ]

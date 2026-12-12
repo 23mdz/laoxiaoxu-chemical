@@ -200,8 +200,9 @@ public final class ClientRenderSelfTest
             guideControls = guide.buildControlsForTest();
             guidePages = guide.totalPages();
             // P3.8-2: the third chapter (distillation / PID / diagnostics) adds
-            // the chapter button and the advanced toggle; 3 chapters, 10 pages.
-            boolean ok = guideControls == 9 && guidePages == 10 && guide.chapterCount() == 3;
+            // the chapter button and the advanced toggle; P1.10 adds the
+            // apparatus family appendix: 4 chapters, 15 pages, 10 controls.
+            boolean ok = guideControls == 10 && guidePages == 15 && guide.chapterCount() == 4;
             if (ok)
                 ChemicalMod.LOGGER.info("[CLIENT-PASS] guide screen built - {} control(s), {} chapter(s), {} page(s)",
                         guideControls, guide.chapterCount(), guidePages);

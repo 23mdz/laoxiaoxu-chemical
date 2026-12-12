@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "chemical:reagent_bottle"
+      "item": "chemical:bottle"
     },
     "title": {
       "translate": "advancements.chemical.root.title"

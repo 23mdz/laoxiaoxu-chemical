@@ -5,9 +5,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * P3.8-2 Ponder lesson 3: the guide must grow by exactly one chapter, three
- * pages and the two new controls (chapter button, Details toggle) while the
- * first two chapters keep their pages.
+ * P3.8-2 Ponder lesson 3 and P1.10 apparatus appendix: the guide grows by one
+ * chapter and five pages for the 36 family names while the first three
+ * chapters keep their pages. The fourth chapter adds one more chapter button.
  *
  * <p>The same numbers are asserted by {@code ClientRenderSelfTest} inside the
  * real client; this headless test keeps the contract checked by
@@ -17,12 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class GuideScreenTest
 {
     @Test
-    void lessonThreeAddsOneChapterThreePagesAndTwoControls()
+    void apparatusChapterAddsOneChapterFivePagesAndOneControl()
     {
         GuideScreen guide = new GuideScreen();
         int controls = guide.buildControlsForTest();
-        assertEquals(9, controls, "7 original controls + chapter 3 + Details toggle");
-        assertEquals(3, guide.chapterCount());
-        assertEquals(10, guide.totalPages(), "4 + 3 + 3 pages");
+        assertEquals(10, controls, "9 controls before P1.10 + apparatus chapter button");
+        assertEquals(4, guide.chapterCount());
+        assertEquals(15, guide.totalPages(), "4 + 3 + 3 + 5 pages");
     }
 }

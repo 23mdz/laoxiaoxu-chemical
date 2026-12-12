@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "chemical:erlenmeyer"
+      "item": "chemical:flask"
     },
     "title": {
       "translate": "advancements.chemical.salicylic.title"
@@ -22,7 +22,7 @@
         "items": [
           {
             "items": [
-              "chemical:erlenmeyer"
+              "chemical:flask"
             ]
           }
         ]

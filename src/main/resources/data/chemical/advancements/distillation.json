@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "chemical:distillation_flask"
+      "item": "chemical:flask"
     },
     "title": {
       "translate": "advancements.chemical.distill.title"
@@ -21,7 +21,7 @@
         "items": [
           {
             "items": [
-              "chemical:distillation_flask"
+              "chemical:flask"
             ]
           }
         ]

@@ -31,7 +31,7 @@ public final class GuideScreen extends Screen
 {
     private static final int PANEL_WIDTH = 320;
     private static final int PANEL_HEIGHT = 212;
-    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3};
+    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5};
 
     /** 100 client ticks = 5 s. */
     private static final int HOLOGRAM_TICKS = 100;
@@ -61,6 +61,14 @@ public final class GuideScreen extends Screen
                     "chemical.guide.page.3.1.title",
                     "chemical.guide.page.3.2.title",
                     "chemical.guide.page.3.3.title"
+            },
+            // P1.10: apparatus family appendix, see design-apparatus-simplification
+            {
+                    "chemical.guide.page.4.1.title",
+                    "chemical.guide.page.4.2.title",
+                    "chemical.guide.page.4.3.title",
+                    "chemical.guide.page.4.4.title",
+                    "chemical.guide.page.4.5.title"
             }
     };
 
@@ -80,6 +88,13 @@ public final class GuideScreen extends Screen
                     "chemical.guide.short.3.1",
                     "chemical.guide.short.3.2",
                     "chemical.guide.short.3.3"
+            },
+            {
+                    "chemical.guide.short.4.1",
+                    "chemical.guide.short.4.2",
+                    "chemical.guide.short.4.3",
+                    "chemical.guide.short.4.4",
+                    "chemical.guide.short.4.5"
             }
     };
 
@@ -149,6 +164,40 @@ public final class GuideScreen extends Screen
                             "chemical.guide.page.3.3.line.3",
                             "chemical.guide.page.3.3.line.4"
                     }
+            },
+            // P1.10: the 36 apparatus families (29 glassware + 7 machines), two
+            // names per line so all of them fit without scrolling.
+            {
+                    {
+                            "chemical.guide.page.4.1.line.1",
+                            "chemical.guide.page.4.1.line.2",
+                            "chemical.guide.page.4.1.line.3",
+                            "chemical.guide.page.4.1.line.4"
+                    },
+                    {
+                            "chemical.guide.page.4.2.line.1",
+                            "chemical.guide.page.4.2.line.2",
+                            "chemical.guide.page.4.2.line.3",
+                            "chemical.guide.page.4.2.line.4"
+                    },
+                    {
+                            "chemical.guide.page.4.3.line.1",
+                            "chemical.guide.page.4.3.line.2",
+                            "chemical.guide.page.4.3.line.3",
+                            "chemical.guide.page.4.3.line.4"
+                    },
+                    {
+                            "chemical.guide.page.4.4.line.1",
+                            "chemical.guide.page.4.4.line.2",
+                            "chemical.guide.page.4.4.line.3",
+                            "chemical.guide.page.4.4.line.4"
+                    },
+                    {
+                            "chemical.guide.page.4.5.line.1",
+                            "chemical.guide.page.4.5.line.2",
+                            "chemical.guide.page.4.5.line.3",
+                            "chemical.guide.page.4.5.line.4"
+                    }
             }
     };
 
@@ -193,6 +242,7 @@ public final class GuideScreen extends Screen
     private Button chapterA;
     private Button chapterB;
     private Button chapterC;
+    private Button chapterD;
     private Button advancedToggle;
     private Button previousButton;
     private Button nextButton;
@@ -284,10 +334,18 @@ public final class GuideScreen extends Screen
                 .bounds(panelX + 10, panelY + 52, 84, 18).build());
         controlsBuilt++;
 
-        // P3.8: lesson 3 (distillation, PID, diagnostics) sits below the page list
+        // P1.10: the apparatus chapter button sits below the page list, so the
+        // page list keeps its 11 px rows and the hint is dropped in a four-chapter
+        // guide (there is no room left in the 92 px wide left panel).
         chapterC = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.3"), b -> selectChapter(2))
-                .bounds(panelX + 10, panelY + 124, 84, 18).build());
+                .bounds(panelX + 10, panelY + 146, 84, 18).build());
+        controlsBuilt++;
+
+        // P1.10: lesson 4 (the 36 apparatus families) is the last chapter button.
+        chapterD = addRenderableWidget(Button.builder(
+                        Component.translatable("chemical.guide.chapter.4"), b -> selectChapter(3))
+                .bounds(panelX + 10, panelY + 164, 84, 18).build());
         controlsBuilt++;
 
         int footerY = panelY + PANEL_HEIGHT - 26;
@@ -396,6 +454,11 @@ public final class GuideScreen extends Screen
             chapterC.active = chapter != 2;
             chapterC.setMessage(chapterLabel(2));
         }
+        if (chapterD != null)
+        {
+            chapterD.active = chapter != 3;
+            chapterD.setMessage(chapterLabel(3));
+        }
         if (advancedToggle != null)
         {
             // only lesson 3 has advanced lines, lessons 1-2 keep it greyed out
@@ -468,18 +531,22 @@ public final class GuideScreen extends Screen
                 x + 4, y + 48, 0xFFA0B0C8, false);
 
         int listY = y + 64;
+        int step = 11;
         for (int i = 0; i < pagesInChapter(); i++)
         {
             String title = (i + 1) + ". "
                     + Component.translatable(PAGE_SHORT_KEYS[chapter][i]).getString();
             int color = i == page ? 0xFFF5D04E : 0xFF8899AA;
             graphics.drawString(font, font.plainSubstrByWidth(title, lw - 10),
-                    x + 4, listY + i * 11, color, false);
+                    x + 4, listY + i * step, color, false);
         }
 
         List<FormattedCharSequence> hint =
                 font.split(Component.translatable("chemical.guide.hint"), lw - 8);
-        int hintLines = Math.min(3, hint.size());
+        // P1.10: the chapter 3/4 buttons occupy the bottom of this panel, so a
+        // four-chapter guide has no room for the hint lines.
+        int maxHintLines = chapterCount() > 3 ? 0 : 3;
+        int hintLines = Math.min(maxHintLines, hint.size());
         for (int i = 0; i < hintLines; i++)
         {
             graphics.drawString(font, hint.get(i),
@@ -512,11 +579,28 @@ public final class GuideScreen extends Screen
             drawAssembly(graphics, x + 2, diagramY, width - 4, diagramHeight, page);
         else if (chapter == 1)
             drawReactorMock(graphics, x + 2, diagramY, width - 4, diagramHeight, page);
-        else
+        else if (chapter == 2)
             drawPonderDiagram(graphics, x + 2, diagramY, width - 4, diagramHeight, page);
+        else
+            drawApparatusSummary(graphics, x + 2, diagramY, width - 4, diagramHeight);
 
         if (showAdvanced && chapter == 2)
             drawAdvanced(graphics, x + 2, diagramY, width - 4, diagramHeight);
+    }
+
+    /**
+     * P1.10: lesson 4 summary. The five pages list the 36 family names by
+     * category; this panel states the totals and that the old variant names are
+     * still the player-facing names of the variants.
+     */
+    private void drawApparatusSummary(GuiGraphics graphics, int x, int y, int width, int height)
+    {
+        String count = Component.translatable("chemical.guide.apparatus.count").getString();
+        String variants = Component.translatable("chemical.guide.apparatus.variants").getString();
+        graphics.drawString(font, font.plainSubstrByWidth(count, width - 8),
+                x + 4, y + 10, 0xFFF5D04E, false);
+        graphics.drawString(font, font.plainSubstrByWidth(variants, width - 8),
+                x + 4, y + 26, 0xFFA0B0C8, false);
     }
 
     /** Lesson 3 "Details": hides the diagram behind the four advanced lines. */
