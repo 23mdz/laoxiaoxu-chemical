@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,11 +27,31 @@ import java.util.stream.Stream;
  * in {@code assets/chemical/apparatus/*.json}; users can add or override via
  * {@code config/chemical/apparatus/*.json}; other mods can call
  * {@link #register(ApparatusType)}.
+ *
+ * <p>P1.3 adds the two-level model on top of the legacy table: every legacy
+ * apparatus id is an alias to a family (and to a variant inside it). A family
+ * is itself registered as an {@link ApparatusType} whose attributes are copied
+ * from its first registered variant, so old ids resolve to the family through
+ * {@link #get(String)} while {@link #variantsOf(String)} still exposes the
+ * legacy variant types.</p>
  */
 public final class ApparatusRegistry
 {
     private static final Map<String, ApparatusType> TYPES = new HashMap<>();
+    /** family id -> legacy variant ids, in families.json order. */
+    private static final Map<String, List<String>> FAMILY_VARIANTS = new LinkedHashMap<>();
+    /** legacy apparatus id -> family + variant, from aliases.json. */
+    private static final Map<String, Alias> ALIASES = new LinkedHashMap<>();
     private static volatile boolean builtinLoaded = false;
+
+    /** One row of aliases.json: the legacy id is {@code variant} of {@code family}. */
+    public record Alias(String family, String variant)
+    {
+    }
+
+    /** Family / alias tables are not apparatus lists and get their own loaders. */
+    private static final String FAMILIES_FILE = "families.json";
+    private static final String ALIASES_FILE = "aliases.json";
 
     private ApparatusRegistry()
     {
@@ -51,14 +72,34 @@ public final class ApparatusRegistry
     /** Reloads the apparatus table from disk (blocks/items stay frozen). */
     public static synchronized void reload()
     {
-        TYPES.clear();
+        clearTables();
         builtinLoaded = false;
         loadBuiltin();
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
     }
 
+    /** Clears every apparatus table so a reload / the pure unit test starts empty. */
+    static synchronized void clearTables()
+    {
+        TYPES.clear();
+        FAMILY_VARIANTS.clear();
+        ALIASES.clear();
+    }
+
+    /**
+     * Looks up an apparatus type; a legacy id resolves through aliases.json to
+     * the family that absorbed it. Family ids and user-defined apparatus
+     * resolve directly.
+     */
     public static Optional<ApparatusType> get(String id)
     {
+        if (id == null || id.isEmpty()) return Optional.empty();
+        Alias alias = ALIASES.get(id);
+        if (alias != null)
+        {
+            ApparatusType family = TYPES.get(alias.family());
+            if (family != null) return Optional.of(family);
+        }
         return Optional.ofNullable(TYPES.get(id));
     }
 
@@ -76,14 +117,58 @@ public final class ApparatusRegistry
     public static ApparatusType getOrFallback(String id)
     {
         boolean hasId = id != null && !id.isEmpty();
-        ApparatusType known = hasId ? TYPES.get(id) : null;
-        if (known != null) return known;
+        Optional<ApparatusType> known = hasId ? get(id) : Optional.empty();
+        if (known.isPresent()) return known.get();
         if (hasId && WARNED_UNKNOWN.add(id))
             com.chemical.ChemicalMod.LOGGER.warn("Unknown apparatus '{}' in item data - using a fallback", id);
         ApparatusType beaker = TYPES.get("beaker");
         if (beaker != null) return beaker;
         return TYPES.values().stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException("no apparatus registered"));
+    }
+
+    /**
+     * Family id owning {@code id}: a family id maps to itself, a legacy variant
+     * id maps through aliases.json, a user-defined apparatus has no family.
+     */
+    public static Optional<String> familyOf(String id)
+    {
+        if (id == null || id.isEmpty()) return Optional.empty();
+        if (FAMILY_VARIANTS.containsKey(id)) return Optional.of(id);
+        Alias alias = ALIASES.get(id);
+        if (alias != null) return Optional.of(alias.family());
+        return Optional.empty();
+    }
+
+    /**
+     * The legacy variant types of {@code family}, in families.json order.
+     * Unknown families yield an empty list; variants removed by a content pack
+     * are skipped.
+     */
+    public static List<ApparatusType> variantsOf(String family)
+    {
+        if (family == null || family.isEmpty()) return List.of();
+        List<String> ids = FAMILY_VARIANTS.get(family);
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<ApparatusType> out = new ArrayList<>(ids.size());
+        for (String id : ids)
+        {
+            ApparatusType type = TYPES.get(id);
+            if (type != null) out.add(type);
+        }
+        return List.copyOf(out);
+    }
+
+    /** All registered family types, in families.json order. */
+    public static List<ApparatusType> families()
+    {
+        List<ApparatusType> out = new ArrayList<>(FAMILY_VARIANTS.size());
+        for (String family : FAMILY_VARIANTS.keySet())
+        {
+            ApparatusType type = TYPES.get(family);
+            if (type != null) out.add(type);
+        }
+        return List.copyOf(out);
     }
 
     public static Collection<ApparatusType> all()
@@ -114,13 +199,12 @@ public final class ApparatusRegistry
                     .findResource("assets", "chemical", "apparatus");
             if (dir != null && Files.isDirectory(dir))
             {
-                try (Stream<Path> files = Files.walk(dir))
-                {
-                    files.filter(Files::isRegularFile)
-                            .filter(p -> p.toString().endsWith(".json"))
-                            .sorted()
-                            .forEach(p -> loadFile(p, "mod assets"));
-                }
+                loadDirectory(dir, "mod assets");
+                // Families are built on top of the legacy types, aliases on top
+                // of the family ids; both run before the config pass below, so
+                // config files still override the resulting types.
+                loadFamilies(dir.resolve(FAMILIES_FILE));
+                loadAliases(dir.resolve(ALIASES_FILE));
             }
         }
         catch (Exception e)
@@ -133,12 +217,9 @@ public final class ApparatusRegistry
     {
         Path dir = FMLPaths.CONFIGDIR.get().resolve("chemical").resolve("apparatus");
         if (!Files.isDirectory(dir)) return;
-        try (Stream<Path> files = Files.walk(dir))
+        try
         {
-            files.filter(Files::isRegularFile)
-                    .filter(p -> p.toString().endsWith(".json"))
-                    .sorted()
-                    .forEach(p -> loadFile(p, "config"));
+            loadDirectory(dir, "config");
         }
         catch (IOException e)
         {
@@ -146,8 +227,30 @@ public final class ApparatusRegistry
         }
     }
 
+    /** Loads every apparatus document under {@code dir}, skipping the family tables. */
+    private static void loadDirectory(Path dir, String source) throws IOException
+    {
+        try (Stream<Path> files = Files.walk(dir))
+        {
+            files.filter(Files::isRegularFile)
+                    .filter(p -> p.toString().endsWith(".json"))
+                    .filter(p -> !isFamilyDataFile(p))
+                    .sorted()
+                    .forEach(p -> loadFile(p, source));
+        }
+    }
+
+    private static boolean isFamilyDataFile(Path path)
+    {
+        String name = path.getFileName().toString();
+        return name.equals(FAMILIES_FILE) || name.equals(ALIASES_FILE);
+    }
+
     private static void loadFile(Path path, String source)
     {
+        // The generic loader only accepts apparatus lists; families.json and
+        // aliases.json have their own schema and are read by the loaders below.
+        if (isFamilyDataFile(path)) return;
         try
         {
             String text = Files.readString(path);
@@ -165,6 +268,114 @@ public final class ApparatusRegistry
         catch (Exception e)
         {
             ChemicalMod.LOGGER.error("Bad apparatus file {} ({})", path, source, e);
+        }
+    }
+
+    private static void loadFamilies(Path path)
+    {
+        if (!Files.isRegularFile(path)) return;
+        try
+        {
+            JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            if (!root.has("families")) return;
+            loadFamilies(root.getAsJsonArray("families"));
+            ChemicalMod.LOGGER.info("Loaded {} apparatus families from {}", FAMILY_VARIANTS.size(), path);
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.error("Bad apparatus family file {}", path, e);
+        }
+    }
+
+    /**
+     * Registers one {@link ApparatusType} per family: id = family id, attributes
+     * copied from the family's first registered variant, English name derived
+     * from the family id ({@code snake_case -> Title Case}). A family whose
+     * variants are all missing is skipped with a warning.
+     *
+     * <p>Package-private so the pure unit test can drive the same code without
+     * booting Minecraft.</p>
+     */
+    static synchronized void loadFamilies(JsonArray families)
+    {
+        if (families == null) return;
+        for (JsonElement el : families)
+        {
+            if (el.isJsonObject()) applyFamily(el.getAsJsonObject());
+        }
+    }
+
+    private static void applyFamily(JsonObject o)
+    {
+        if (!o.has("id")) return;
+        String familyId = o.get("id").getAsString();
+        if (familyId.isBlank()) return;
+        List<String> variants = new ArrayList<>();
+        if (o.has("variants"))
+            o.getAsJsonArray("variants").forEach(v -> variants.add(v.getAsString()));
+        ApparatusType template = null;
+        for (String variant : variants)
+        {
+            template = TYPES.get(variant);
+            if (template != null) break;
+        }
+        if (template == null)
+        {
+            ChemicalMod.LOGGER.warn("Apparatus family '{}' has no registered variant - skipped", familyId);
+            return;
+        }
+        register(new ApparatusType(familyId, displayName(familyId), template.nameZh(),
+                template.shape(), template.capacity(), template.capacities(), template.flags(),
+                template.color(), template.prompt(), template.condensingEfficiency(),
+                template.portType(), template.behaviors()));
+        FAMILY_VARIANTS.put(familyId, List.copyOf(variants));
+    }
+
+    /** {@code test_tube -> Test Tube}; mirror of the legacy {@code name_en} style. */
+    private static String displayName(String id)
+    {
+        StringBuilder out = new StringBuilder(id.length());
+        for (String part : id.split("_"))
+        {
+            if (part.isEmpty()) continue;
+            if (out.length() > 0) out.append(' ');
+            out.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        }
+        return out.toString();
+    }
+
+    private static void loadAliases(Path path)
+    {
+        if (!Files.isRegularFile(path)) return;
+        try
+        {
+            JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            if (!root.has("aliases")) return;
+            loadAliases(root.getAsJsonObject("aliases"));
+            ChemicalMod.LOGGER.info("Loaded {} apparatus aliases from {}", ALIASES.size(), path);
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.error("Bad apparatus alias file {}", path, e);
+        }
+    }
+
+    /**
+     * Reads the legacy id -> family/variant table.
+     *
+     * <p>Package-private so the pure unit test can drive the same code without
+     * booting Minecraft.</p>
+     */
+    static synchronized void loadAliases(JsonObject aliases)
+    {
+        if (aliases == null) return;
+        for (Map.Entry<String, JsonElement> entry : aliases.entrySet())
+        {
+            if (!entry.getValue().isJsonObject()) continue;
+            JsonObject o = entry.getValue().getAsJsonObject();
+            String family = o.has("family") ? o.get("family").getAsString() : entry.getKey();
+            String variant = o.has("variant") ? o.get("variant").getAsString() : entry.getKey();
+            ALIASES.put(entry.getKey(), new Alias(family, variant));
         }
     }
 
