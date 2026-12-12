@@ -176,4 +176,57 @@ class HazardSelfTest
         assertTrue(HazardRegistry.effect(null, 3).isNone());
         assertEquals(4, HazardRegistry.Dimension.values().length);
     }
+
+    @Test
+    void coreAnnotationsAreCompleteAndSourced()
+    {
+        assertEquals(40, HazardRegistry.annotatedCount());
+        boolean[] dimensionHasSeriousHazard = new boolean[HazardRegistry.Dimension.values().length];
+        for (String substance : HazardRegistry.annotatedIds())
+        {
+            String source = HazardRegistry.source(substance).orElse("");
+            assertFalse(source.isBlank(), substance + " must carry an SDS/GHS/ESTIMATED source");
+            assertTrue(source.startsWith("GHS") || source.startsWith("SDS") || source.startsWith("ESTIMATED"),
+                    substance + " source must name its provenance: " + source);
+            double confidence = HazardRegistry.confidence(substance);
+            assertTrue(confidence > 0.0 && confidence <= 1.0, substance + " confidence out of 0..1");
+
+            int sum = 0;
+            for (HazardRegistry.Dimension dimension : HazardRegistry.Dimension.values())
+            {
+                int level = HazardRegistry.rawLevel(substance, dimension);
+                assertTrue(level >= 0 && level <= HazardRegistry.MAX_LEVEL,
+                        substance + " " + dimension + " level out of 0..5");
+                sum += level;
+                if (level >= 3) dimensionHasSeriousHazard[dimension.ordinal()] = true;
+            }
+            assertTrue(sum > 0, substance + " is annotated but has no hazard level");
+        }
+        for (HazardRegistry.Dimension dimension : HazardRegistry.Dimension.values())
+            assertTrue(dimensionHasSeriousHazard[dimension.ordinal()],
+                    dimension + " needs at least one annotated substance at level >= 3");
+    }
+
+    @Test
+    void sdsAnchorsMatchTheGameBalanceTable()
+    {
+        // Strong acids / bases.
+        assertEquals(5, HazardRegistry.rawLevel("sulfuric_acid", HazardRegistry.Dimension.CORROSIVE));
+        assertEquals(4, HazardRegistry.rawLevel("hydrochloric_acid", HazardRegistry.Dimension.CORROSIVE));
+        assertEquals(1, HazardRegistry.rawLevel("citric_acid", HazardRegistry.Dimension.CORROSIVE));
+        assertEquals(4, HazardRegistry.rawLevel("sodium_hydroxide", HazardRegistry.Dimension.CORROSIVE));
+        // Toxic gases.
+        assertEquals(5, HazardRegistry.rawLevel("chlorine", HazardRegistry.Dimension.TOXIC));
+        assertEquals(5, HazardRegistry.rawLevel("carbon_monoxide", HazardRegistry.Dimension.TOXIC));
+        assertEquals(5, HazardRegistry.rawLevel("hydrogen_cyanide", HazardRegistry.Dimension.TOXIC));
+        // Flammable gases and solvents.
+        assertEquals(5, HazardRegistry.rawLevel("hydrogen", HazardRegistry.Dimension.FLAMMABLE));
+        assertEquals(5, HazardRegistry.rawLevel("diethyl_ether", HazardRegistry.Dimension.FLAMMABLE));
+        assertEquals(3, HazardRegistry.rawLevel("ethanol", HazardRegistry.Dimension.FLAMMABLE));
+        // Oxidizers / water-reactive agents.
+        assertEquals(4, HazardRegistry.rawLevel("potassium_permanganate", HazardRegistry.Dimension.REACTIVE));
+        assertEquals(5, HazardRegistry.rawLevel("sodium", HazardRegistry.Dimension.REACTIVE));
+        // The annotation overrides the flag shorthand (benzene flags only say flammable).
+        assertEquals(4, HazardRegistry.rawLevel("benzene", HazardRegistry.Dimension.TOXIC));
+    }
 }

@@ -46,5 +46,246 @@
       ]
     }
   },
-  "substances": []
+  "substances": [
+    {
+      "id": "sulfuric_acid",
+      "source": "GHS05 H314 + GHS06 H330 (PubChem CID 1118); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 5, "flammable": 0, "toxic": 2, "reactive": 1}
+    },
+    {
+      "id": "hydrochloric_acid",
+      "source": "GHS05 H314 + GHS06 H331 (PubChem CID 313); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 4, "flammable": 0, "toxic": 2, "reactive": 0}
+    },
+    {
+      "id": "nitric_acid",
+      "source": "GHS03 H272 + GHS05 H314 + GHS06 H331 (PubChem CID 944); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 4, "flammable": 0, "toxic": 2, "reactive": 4}
+    },
+    {
+      "id": "phosphoric_acid",
+      "source": "GHS05 H314 (PubChem CID 1004); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 1, "reactive": 0}
+    },
+    {
+      "id": "formic_acid",
+      "source": "GHS02 H226 + GHS05 H314 + GHS06 H331 (PubChem CID 284); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 4, "flammable": 1, "toxic": 3, "reactive": 0}
+    },
+    {
+      "id": "acetic_acid",
+      "source": "GHS02 H226 + GHS05 H314 (PubChem CID 176); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 2, "flammable": 2, "toxic": 1, "reactive": 0}
+    },
+    {
+      "id": "citric_acid",
+      "source": "ESTIMATED from GHS07 H319 eye irritation (PubChem CID 311); level = game balance",
+      "confidence": 0.6,
+      "levels": {"corrosive": 1, "flammable": 0, "toxic": 0, "reactive": 0}
+    },
+    {
+      "id": "sodium_hydroxide",
+      "source": "GHS05 H314 (PubChem CID 14798); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 4, "flammable": 0, "toxic": 1, "reactive": 0}
+    },
+    {
+      "id": "calcium_hydroxide",
+      "source": "GHS05 H315/H318 (PubChem CID 6093208); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 1, "reactive": 0}
+    },
+    {
+      "id": "calcium_oxide",
+      "source": "GHS05 H315/H318 + H335 exothermic hydration (PubChem CID 14778); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 1, "reactive": 2}
+    },
+    {
+      "id": "ammonia",
+      "source": "GHS02 H221 + GHS05 H314 + GHS06 H331 (PubChem CID 222); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 2, "flammable": 1, "toxic": 4, "reactive": 0}
+    },
+    {
+      "id": "sodium_hypochlorite",
+      "source": "GHS05 H314 + GHS09 H400, oxidizer 5.1 (PubChem CID 23665760); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 3, "reactive": 3}
+    },
+    {
+      "id": "hydrogen_peroxide",
+      "source": "GHS03 H272 + GHS05 H314 (PubChem CID 784); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 2, "reactive": 4}
+    },
+    {
+      "id": "potassium_permanganate",
+      "source": "GHS03 H272 + GHS06 H302/H332 (PubChem CID 516875); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 2, "flammable": 0, "toxic": 2, "reactive": 4}
+    },
+    {
+      "id": "potassium_nitrate",
+      "source": "GHS03 H272 (PubChem CID 24434); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 0, "toxic": 1, "reactive": 3}
+    },
+    {
+      "id": "ammonium_nitrate",
+      "source": "GHS03 H272 + H319 (PubChem CID 22967); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 0, "toxic": 1, "reactive": 4}
+    },
+    {
+      "id": "sodium_nitrate",
+      "source": "GHS03 H272 (PubChem CID 24268); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 0, "toxic": 1, "reactive": 3}
+    },
+    {
+      "id": "manganese_dioxide",
+      "source": "GHS03 oxidizer + H302/H332 (PubChem CID 14801); level = game balance",
+      "confidence": 0.8,
+      "levels": {"corrosive": 1, "flammable": 0, "toxic": 2, "reactive": 3}
+    },
+    {
+      "id": "silver_nitrate",
+      "source": "GHS03 H272 + GHS05 H314 + GHS06 H302 (PubChem CID 24470); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 2, "flammable": 0, "toxic": 3, "reactive": 3}
+    },
+    {
+      "id": "sodium",
+      "source": "GHS02 H260 water-reactive + GHS05 H314 (PubChem CID 5360545); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 4, "flammable": 4, "toxic": 0, "reactive": 5}
+    },
+    {
+      "id": "potassium",
+      "source": "GHS02 H260 water-reactive + GHS05 H314 (PubChem CID 5462222); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 4, "flammable": 4, "toxic": 0, "reactive": 5}
+    },
+    {
+      "id": "magnesium",
+      "source": "GHS02 H250/H261 powder (PubChem CID 5462224); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 4, "toxic": 0, "reactive": 3}
+    },
+    {
+      "id": "zinc",
+      "source": "ESTIMATED from GHS02 H250/H260 powder + reducing agent (PubChem CID 23994); level = game balance",
+      "confidence": 0.65,
+      "levels": {"corrosive": 0, "flammable": 2, "toxic": 1, "reactive": 2}
+    },
+    {
+      "id": "hydrogen",
+      "source": "GHS02 H220 (PubChem CID 783); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 5, "toxic": 0, "reactive": 2}
+    },
+    {
+      "id": "chlorine",
+      "source": "GHS05 H315/H319 + GHS06 H330/H335 (PubChem CID 24526); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 5, "reactive": 1}
+    },
+    {
+      "id": "carbon_monoxide",
+      "source": "GHS02 H220 + GHS06 H331 (PubChem CID 281); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 4, "toxic": 5, "reactive": 0}
+    },
+    {
+      "id": "hydrogen_cyanide",
+      "source": "GHS02 H224 + GHS06 H330 (PubChem CID 768); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 4, "toxic": 5, "reactive": 0}
+    },
+    {
+      "id": "hydrogen_sulfide",
+      "source": "GHS02 H220 + GHS06 H331 (PubChem CID 402); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 4, "toxic": 5, "reactive": 0}
+    },
+    {
+      "id": "sulfur_dioxide",
+      "source": "GHS05 H314 + GHS06 H331 (PubChem CID 1117); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 2, "flammable": 0, "toxic": 4, "reactive": 0}
+    },
+    {
+      "id": "nitrogen_dioxide",
+      "source": "GHS03 H270 + GHS05 H314 + GHS06 H330 (PubChem CID 3032552); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 3, "flammable": 0, "toxic": 4, "reactive": 2}
+    },
+    {
+      "id": "hydrogen_chloride",
+      "source": "GHS05 H314 + GHS06 H331 (PubChem CID 313); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 4, "flammable": 0, "toxic": 4, "reactive": 0}
+    },
+    {
+      "id": "methane",
+      "source": "GHS02 H220 (PubChem CID 297); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 5, "toxic": 0, "reactive": 1}
+    },
+    {
+      "id": "propane",
+      "source": "GHS02 H220 (PubChem CID 6334); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 4, "toxic": 0, "reactive": 0}
+    },
+    {
+      "id": "ethyne",
+      "source": "GHS02 H220 + decomposition (PubChem CID 6326); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 5, "toxic": 0, "reactive": 2}
+    },
+    {
+      "id": "ethanol",
+      "source": "GHS02 H225 (PubChem CID 702); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 3, "toxic": 1, "reactive": 0}
+    },
+    {
+      "id": "methanol",
+      "source": "GHS02 H225 + GHS06 H301/H331 (PubChem CID 887); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 3, "toxic": 3, "reactive": 0}
+    },
+    {
+      "id": "acetone",
+      "source": "GHS02 H225 + GHS07 H319 (PubChem CID 180); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 3, "toxic": 1, "reactive": 0}
+    },
+    {
+      "id": "diethyl_ether",
+      "source": "GHS02 H224 + peroxide formation (PubChem CID 3283); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 5, "toxic": 1, "reactive": 1}
+    },
+    {
+      "id": "benzene",
+      "source": "GHS02 H225 + GHS08 H340/H350/H372 (PubChem CID 241); level = game balance",
+      "confidence": 0.9,
+      "levels": {"corrosive": 0, "flammable": 3, "toxic": 4, "reactive": 0}
+    },
+    {
+      "id": "toluene",
+      "source": "GHS02 H225 + GHS08 H361 (PubChem CID 1140); level = game balance",
+      "confidence": 0.85,
+      "levels": {"corrosive": 0, "flammable": 3, "toxic": 2, "reactive": 0}
+    }
+  ]
 }
