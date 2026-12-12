@@ -1287,5 +1287,19 @@
   "item.chemical.dynamite": "炸药",
   "chemical.dynamite.hint": "右键点燃，40 tick 后爆炸，半径最高 %s 格（受服务器上限限制）。",
   "block.chemical.puddle": "化学水坑",
-  "entity.chemical.throwable_vessel": "投掷的试剂瓶"
+  "entity.chemical.throwable_vessel": "投掷的试剂瓶",
+  "item.chemical.medication": "药物",
+  "chemical.medication.tooltip.drug": "成分：%s（%s 克）",
+  "chemical.medication.tooltip.mass": "药片质量：%s 克",
+  "chemical.medication.tooltip.hint": "右键服用；剂量决定效果等级，耐受与成瘾会累积。",
+  "chemical.medication.tooltip.unknown": "未标注药物：%s",
+  "chemical.medication.invalid": "%s：剂量无效",
+  "chemical.drug.aspirin": "阿司匹林",
+  "chemical.drug.paracetamol": "对乙酰氨基酚",
+  "chemical.drug.penicillin": "青霉素",
+  "chemical.drug.loratadine": "氯雷他定",
+  "chemical.drug.lidocaine": "利多卡因",
+  "chemical.drug.caffeine": "咖啡因",
+  "chemical.drug.sedative_tablet": "镇静药片",
+  "chemical.drug.hallucinogen_tablet": "致幻药片"
 }

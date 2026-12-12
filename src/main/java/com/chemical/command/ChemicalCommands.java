@@ -23,10 +23,12 @@ import com.chemical.reaction.route.RouteResult;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -229,6 +231,17 @@ public final class ChemicalCommands
                         .then(Commands.argument("target", StringArgumentType.word())
                                 .executes(ctx -> propose(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "target")))))
+                // V1.3a: admin-only drug dose entry point (no acquisition path is
+                // documented here; the effect table is the data surface).
+                .then(Commands.literal("drug").requires(src -> src.hasPermission(2))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("drug", StringArgumentType.word())
+                                        .then(Commands.argument("grams",
+                                                        DoubleArgumentType.doubleArg(0.1, 100.0))
+                                                .executes(ctx -> drug(ctx.getSource(),
+                                                        EntityArgument.getPlayer(ctx, "player"),
+                                                        StringArgumentType.getString(ctx, "drug"),
+                                                        DoubleArgumentType.getDouble(ctx, "grams")))))))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())));
         dispatcher.register(chemical);
@@ -236,6 +249,10 @@ public final class ChemicalCommands
         // spellings pointing at the same command tree
         dispatcher.register(Commands.literal("chemistry")
                 .redirect(dispatcher.getRoot().getChild("chemical")));
+        // V1.3a: install the drug tick as soon as a server accepts players, so a
+        // relogged player's persisted drug state keeps metabolising (the dose
+        // paths call the same idempotent installer).
+        com.chemical.item.DrugState.install();
     }
 
     private static int inspect(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException
@@ -994,10 +1011,37 @@ public final class ChemicalCommands
     private static int reload(CommandSourceStack source)
     {
         ChemicalMod.reloadData();
+        // V1.3a: the drug table is pure data; reload it with the rest so a data
+        // pack can change dimensions/doses without restarting the server.
+        com.chemical.core.effect.EffectRegistry.reload();
         source.sendSuccess(() -> Component.literal(
                 "reloaded data tables: " + com.chemical.chemistry.SubstanceManager.all().size()
                         + " substances, " + com.chemical.reaction.ReactionRegistry.all().size()
-                        + " reactions"), false);
+                        + " reactions, " + com.chemical.core.effect.EffectRegistry.dimensionIds().size()
+                        + " drug dimensions"), false);
+        return 1;
+    }
+
+    /**
+     * {@code /chemical drug <player> <drug> <grams>}: administrator debug entry
+     * point that feeds one dose through {@code DrugState} (0.1 g resolution,
+     * thresholds from {@code data/chemical/effects/drugs.json}). This is the
+     * only command-side drug action; the player-facing path is the medication
+     * item's right-click.
+     */
+    private static int drug(CommandSourceStack source, ServerPlayer target, String drugId, double grams)
+    {
+        com.chemical.item.DrugState.DoseReport report =
+                com.chemical.item.DrugState.dose(target, drugId, grams).orElse(null);
+        if (report == null)
+        {
+            source.sendFailure(Component.literal("unknown drug or dose below 0.1 g: '" + drugId
+                    + "' (known: " + com.chemical.core.effect.EffectRegistry.drugIds() + ")"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("drug " + report.drugId() + " "
+                + com.chemical.core.effect.DrugMetabolism.formatGrams(report.grams()) + " g -> "
+                + report.levels() + " (antibiotic courses: " + report.antibioticCourses() + ")"), true);
         return 1;
     }
 

@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "kind": "drug",
+  "dose_precision_g": 0.1,
+  "source": "design-docs/design-drug-effects.md §3/§4; every numeric field is an ESTIMATED game-balance approximation, not a pharmacological measurement. Effect ids are Minecraft mob effects so levels map onto the vanilla attack / movement / mining / damage-reduction attributes.",
+  "dimensions": [
+    {
+      "id": "analgesic",
+      "label": "Analgesic",
+      "metabolism": 0.05,
+      "withdrawal_effect": "minecraft:weakness",
+      "levels": [
+        {"level": 1, "effect": "minecraft:damage_resistance", "duration_s": 45, "amplifier": 0, "extra_effects": [], "cures": [], "side_effect": null, "side_duration_s": 0, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.03},
+        {"level": 2, "effect": "minecraft:damage_resistance", "duration_s": 60, "amplifier": 0, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 6, "metabolism": 0.05, "addiction": 0.02, "tolerance": 0.05},
+        {"level": 3, "effect": "minecraft:damage_resistance", "duration_s": 75, "amplifier": 1, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.03, "tolerance": 0.07},
+        {"level": 4, "effect": "minecraft:damage_resistance", "duration_s": 90, "amplifier": 2, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.06, "tolerance": 0.1},
+        {"level": 5, "effect": "minecraft:damage_resistance", "duration_s": 120, "amplifier": 4, "extra_effects": [], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 18, "metabolism": 0.05, "addiction": 0.12, "tolerance": 0.14}
+      ]
+    },
+    {
+      "id": "antipyretic",
+      "label": "Antipyretic / anti-inflammatory",
+      "metabolism": 0.03,
+      "withdrawal_effect": null,
+      "levels": [
+        {"level": 1, "effect": "minecraft:regeneration", "duration_s": 40, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.02},
+        {"level": 2, "effect": "minecraft:regeneration", "duration_s": 50, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.02},
+        {"level": 3, "effect": "minecraft:regeneration", "duration_s": 60, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:wither"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.03},
+        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 80, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:wither", "minecraft:hunger"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.03},
+        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 100, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:wither", "minecraft:hunger", "minecraft:weakness"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.04}
+      ]
+    },
+    {
+      "id": "antibiotic",
+      "label": "Antibiotic",
+      "metabolism": 0.03,
+      "withdrawal_effect": null,
+      "levels": [
+        {"level": 1, "effect": "minecraft:regeneration", "duration_s": 60, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.03},
+        {"level": 2, "effect": "minecraft:regeneration", "duration_s": 70, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.04},
+        {"level": 3, "effect": "minecraft:regeneration", "duration_s": 80, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.04},
+        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 90, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither", "minecraft:dig_slowdown"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.05},
+        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 120, "amplifier": 2, "extra_effects": [], "cures": ["minecraft:poison", "minecraft:hunger", "minecraft:wither", "minecraft:dig_slowdown", "minecraft:movement_slowdown", "minecraft:weakness", "minecraft:blindness", "minecraft:confusion"], "side_effect": null, "side_duration_s": 0, "metabolism": 0.03, "addiction": 0.0, "tolerance": 0.06}
+      ]
+    },
+    {
+      "id": "antihistamine",
+      "label": "Antihistamine",
+      "metabolism": 0.05,
+      "withdrawal_effect": null,
+      "levels": [
+        {"level": 1, "effect": "minecraft:regeneration", "duration_s": 40, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:confusion"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 5, "metabolism": 0.05, "addiction": 0.005, "tolerance": 0.03},
+        {"level": 2, "effect": "minecraft:regeneration", "duration_s": 50, "amplifier": 0, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.005, "tolerance": 0.04},
+        {"level": 3, "effect": "minecraft:regeneration", "duration_s": 60, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness", "minecraft:dig_slowdown"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 10, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.05},
+        {"level": 4, "effect": "minecraft:regeneration", "duration_s": 80, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness", "minecraft:dig_slowdown", "minecraft:weakness"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.06},
+        {"level": 5, "effect": "minecraft:regeneration", "duration_s": 100, "amplifier": 1, "extra_effects": [], "cures": ["minecraft:confusion", "minecraft:blindness", "minecraft:dig_slowdown", "minecraft:weakness", "minecraft:hunger"], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 15, "metabolism": 0.05, "addiction": 0.01, "tolerance": 0.07}
+      ]
+    },
+    {
+      "id": "anesthetic",
+      "label": "Anesthetic",
+      "metabolism": 0.1,
+      "withdrawal_effect": "minecraft:weakness",
+      "levels": [
+        {"level": 1, "effect": "minecraft:damage_resistance", "duration_s": 5, "amplifier": 0, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 10, "metabolism": 0.1, "addiction": 0.02, "tolerance": 0.04},
+        {"level": 2, "effect": "minecraft:damage_resistance", "duration_s": 10, "amplifier": 1, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 12, "metabolism": 0.1, "addiction": 0.02, "tolerance": 0.06},
+        {"level": 3, "effect": "minecraft:damage_resistance", "duration_s": 15, "amplifier": 2, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 1}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 14, "metabolism": 0.1, "addiction": 0.03, "tolerance": 0.08},
+        {"level": 4, "effect": "minecraft:damage_resistance", "duration_s": 20, "amplifier": 3, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 1}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 16, "metabolism": 0.1, "addiction": 0.05, "tolerance": 0.1},
+        {"level": 5, "effect": "minecraft:damage_resistance", "duration_s": 30, "amplifier": 4, "extra_effects": [{"effect": "minecraft:dig_slowdown", "amplifier": 2}], "cures": [], "side_effect": "minecraft:weakness", "side_duration_s": 20, "metabolism": 0.1, "addiction": 0.08, "tolerance": 0.12}
+      ]
+    },
+    {
+      "id": "stimulant",
+      "label": "Stimulant",
+      "metabolism": 0.06,
+      "withdrawal_effect": "minecraft:movement_slowdown",
+      "levels": [
+        {"level": 1, "effect": "minecraft:movement_speed", "duration_s": 60, "amplifier": 0, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 0}, {"effect": "minecraft:damage_boost", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 15, "metabolism": 0.06, "addiction": 0.01, "tolerance": 0.04},
+        {"level": 2, "effect": "minecraft:movement_speed", "duration_s": 75, "amplifier": 0, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 0}, {"effect": "minecraft:damage_boost", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 20, "metabolism": 0.06, "addiction": 0.02, "tolerance": 0.06},
+        {"level": 3, "effect": "minecraft:movement_speed", "duration_s": 90, "amplifier": 1, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 1}, {"effect": "minecraft:damage_boost", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 25, "metabolism": 0.06, "addiction": 0.03, "tolerance": 0.08},
+        {"level": 4, "effect": "minecraft:movement_speed", "duration_s": 120, "amplifier": 1, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 1}, {"effect": "minecraft:damage_boost", "amplifier": 1}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 30, "metabolism": 0.06, "addiction": 0.05, "tolerance": 0.11},
+        {"level": 5, "effect": "minecraft:movement_speed", "duration_s": 150, "amplifier": 2, "extra_effects": [{"effect": "minecraft:dig_speed", "amplifier": 2}, {"effect": "minecraft:damage_boost", "amplifier": 1}, {"effect": "minecraft:night_vision", "amplifier": 0}], "cures": [], "side_effect": "minecraft:movement_slowdown", "side_duration_s": 40, "metabolism": 0.06, "addiction": 0.1, "tolerance": 0.15}
+      ]
+    },
+    {
+      "id": "sedative",
+      "label": "Sedative / hypnotic",
+      "metabolism": 0.05,
+      "withdrawal_effect": "minecraft:confusion",
+      "levels": [
+        {"level": 1, "effect": "minecraft:movement_slowdown", "duration_s": 45, "amplifier": 0, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 5, "metabolism": 0.05, "addiction": 0.02, "tolerance": 0.05},
+        {"level": 2, "effect": "minecraft:movement_slowdown", "duration_s": 60, "amplifier": 0, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 0}, {"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 8, "metabolism": 0.05, "addiction": 0.03, "tolerance": 0.07},
+        {"level": 3, "effect": "minecraft:movement_slowdown", "duration_s": 75, "amplifier": 1, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 1}, {"effect": "minecraft:dig_slowdown", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 10, "metabolism": 0.05, "addiction": 0.04, "tolerance": 0.09},
+        {"level": 4, "effect": "minecraft:movement_slowdown", "duration_s": 90, "amplifier": 2, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 1}, {"effect": "minecraft:dig_slowdown", "amplifier": 1}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 12, "metabolism": 0.05, "addiction": 0.06, "tolerance": 0.12},
+        {"level": 5, "effect": "minecraft:movement_slowdown", "duration_s": 120, "amplifier": 3, "extra_effects": [{"effect": "minecraft:damage_resistance", "amplifier": 2}, {"effect": "minecraft:dig_slowdown", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 15, "metabolism": 0.05, "addiction": 0.1, "tolerance": 0.15}
+      ]
+    },
+    {
+      "id": "hallucinogen",
+      "label": "Hallucinogen",
+      "metabolism": 0.08,
+      "withdrawal_effect": "minecraft:confusion",
+      "levels": [
+        {"level": 1, "effect": "minecraft:confusion", "duration_s": 30, "amplifier": 0, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 10, "metabolism": 0.08, "addiction": 0.02, "tolerance": 0.05},
+        {"level": 2, "effect": "minecraft:confusion", "duration_s": 45, "amplifier": 0, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 15, "metabolism": 0.08, "addiction": 0.03, "tolerance": 0.07},
+        {"level": 3, "effect": "minecraft:confusion", "duration_s": 60, "amplifier": 1, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 20, "metabolism": 0.08, "addiction": 0.05, "tolerance": 0.09},
+        {"level": 4, "effect": "minecraft:confusion", "duration_s": 75, "amplifier": 1, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 25, "metabolism": 0.08, "addiction": 0.08, "tolerance": 0.12},
+        {"level": 5, "effect": "minecraft:confusion", "duration_s": 90, "amplifier": 2, "extra_effects": [{"effect": "minecraft:weakness", "amplifier": 1}, {"effect": "minecraft:blindness", "amplifier": 0}], "cures": [], "side_effect": "minecraft:confusion", "side_duration_s": 30, "metabolism": 0.08, "addiction": 0.12, "tolerance": 0.15}
+      ]
+    }
+  ],
+  "drugs": [
+    {
+      "id": "aspirin",
+      "name": "Aspirin",
+      "source": "acetylsalicylic acid; dose thresholds are ESTIMATED game balance (0.5 g tablet -> level 3)",
+      "tablet_mass_g": 0.5,
+      "active": [
+        {"dimension": "analgesic", "dose_g": [0.1, 0.2, 0.4, 0.8, 1.6]},
+        {"dimension": "antipyretic", "dose_g": [0.1, 0.2, 0.4, 0.8, 1.6]}
+      ]
+    },
+    {
+      "id": "paracetamol",
+      "name": "Paracetamol",
+      "source": "acetaminophen; antipyretic-dominant, weaker analgesic (ESTIMATED)",
+      "tablet_mass_g": 0.5,
+      "active": [
+        {"dimension": "antipyretic", "dose_g": [0.1, 0.2, 0.3, 0.5, 1.0]},
+        {"dimension": "analgesic", "dose_g": [0.2, 0.4, 0.8, 1.2, 2.0]}
+      ]
+    },
+    {
+      "id": "penicillin",
+      "name": "Penicillin",
+      "source": "antibiotic; dose thresholds are ESTIMATED game balance",
+      "tablet_mass_g": 0.6,
+      "active": [
+        {"dimension": "antibiotic", "dose_g": [0.1, 0.2, 0.4, 0.8, 1.6]}
+      ]
+    },
+    {
+      "id": "loratadine",
+      "name": "Loratadine",
+      "source": "antihistamine; drowsiness is the declared side effect (ESTIMATED)",
+      "tablet_mass_g": 0.1,
+      "active": [
+        {"dimension": "antihistamine", "dose_g": [0.1, 0.2, 0.3, 0.4, 0.8]}
+      ]
+    },
+    {
+      "id": "lidocaine",
+      "name": "Lidocaine",
+      "source": "local anesthetic; short durations 5-30 s per design-drug-effects §3 (ESTIMATED)",
+      "tablet_mass_g": 0.2,
+      "active": [
+        {"dimension": "anesthetic", "dose_g": [0.1, 0.2, 0.3, 0.4, 0.8]}
+      ]
+    },
+    {
+      "id": "caffeine",
+      "name": "Caffeine",
+      "source": "stimulant; movement/mining/attack boost plus post-effect fatigue (ESTIMATED)",
+      "tablet_mass_g": 0.2,
+      "active": [
+        {"dimension": "stimulant", "dose_g": [0.1, 0.2, 0.3, 0.4, 0.8]}
+      ]
+    },
+    {
+      "id": "sedative_tablet",
+      "name": "Sedative tablet",
+      "source": "sedative/hypnotic; generic product name, no real compound claimed (ESTIMATED)",
+      "tablet_mass_g": 0.2,
+      "active": [
+        {"dimension": "sedative", "dose_g": [0.1, 0.2, 0.3, 0.4, 0.8]}
+      ]
+    },
+    {
+      "id": "hallucinogen_tablet",
+      "name": "Hallucinogen tablet",
+      "source": "hallucinogen; generic product name, no real compound claimed (ESTIMATED)",
+      "tablet_mass_g": 0.4,
+      "active": [
+        {"dimension": "hallucinogen", "dose_g": [0.1, 0.2, 0.3, 0.4, 0.8]}
+      ]
+    }
+  ]
+}

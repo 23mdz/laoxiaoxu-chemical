@@ -138,12 +138,14 @@ public final class ChemicalRegistries
     public static RegistryObject<Block> POLYMER_INSULATION_BLOCK;
 
     // ---------------------------------------------------- P5.1/P5.2 products ----
-    /** Product items with a world effect (fertilizer, dynamite), in creative order. */
+    /** Product items with a world effect (fertilizer, dynamite, medication), in creative order. */
     public static final java.util.List<RegistryObject<Item>> PRODUCT_ITEMS = new java.util.ArrayList<>();
     /** P5.1 ammonium nitrate fertilizer (3x3 bone-meal growth). */
     public static RegistryObject<Item> AMMONIUM_NITRATE_FERTILIZER_ITEM;
     /** P5.2 dynamite (40-tick fuse, ExplosionSafety blast). */
     public static RegistryObject<Item> DYNAMITE_ITEM;
+    /** V1.3a medication (right-click dose, NBT drug_id/mass_g/dose). */
+    public static RegistryObject<Item> MEDICATION_ITEM;
 
     // ------------------------------------------------- P3.4-P3.7 hazard puddles ----
     /** Spilled acid / flammable / toxic puddle block (P3.5). */
@@ -423,6 +425,12 @@ public final class ChemicalRegistries
      * blast). Both are ordinary items with a right-click world effect; their
      * recipes live under {@code data/chemical/recipes} and their Forge tags
      * under {@code data/forge/tags/items}.
+     *
+     * <p>V1.3a adds the medication item: one right-click takes its NBT dose
+     * ({@code drug_id}/{@code mass_g}/{@code dose}, 0.1 g resolution) through
+     * {@code DrugState}, whose server tick is installed on first use. The item
+     * has no crafting recipe on purpose: the effect table is the data surface,
+     * not a synthesis guide.</p>
      */
     public static void registerProducts()
     {
@@ -430,8 +438,11 @@ public final class ChemicalRegistries
                 () -> new com.chemical.item.FertilizerItem(new Item.Properties()));
         DYNAMITE_ITEM = ITEMS.register("dynamite",
                 () -> new com.chemical.item.DynamiteItem(new Item.Properties()));
+        MEDICATION_ITEM = ITEMS.register("medication",
+                () -> new com.chemical.item.MedicationItem(new Item.Properties()));
         PRODUCT_ITEMS.add(AMMONIUM_NITRATE_FERTILIZER_ITEM);
         PRODUCT_ITEMS.add(DYNAMITE_ITEM);
+        PRODUCT_ITEMS.add(MEDICATION_ITEM);
     }
 
     public static RegistryObject<Item> registerBlockWithItem(String id, Supplier<Block> block)

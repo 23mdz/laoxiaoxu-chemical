@@ -1287,5 +1287,19 @@
   "item.chemical.dynamite": "Dynamite",
   "chemical.dynamite.hint": "Right-click to light a 40-tick fuse; blast radius up to %s blocks (server cap applies).",
   "block.chemical.puddle": "Chemical Puddle",
-  "entity.chemical.throwable_vessel": "Thrown Reagent Bottle"
+  "entity.chemical.throwable_vessel": "Thrown Reagent Bottle",
+  "item.chemical.medication": "Medication",
+  "chemical.medication.tooltip.drug": "Contains: %s (%s g)",
+  "chemical.medication.tooltip.mass": "Tablet mass: %s g",
+  "chemical.medication.tooltip.hint": "Right-click to take; the dose sets the effect level, while tolerance and addiction accumulate.",
+  "chemical.medication.tooltip.unknown": "Unlabelled drug: %s",
+  "chemical.medication.invalid": "%s: no usable dose",
+  "chemical.drug.aspirin": "Aspirin",
+  "chemical.drug.paracetamol": "Paracetamol",
+  "chemical.drug.penicillin": "Penicillin",
+  "chemical.drug.loratadine": "Loratadine",
+  "chemical.drug.lidocaine": "Lidocaine",
+  "chemical.drug.caffeine": "Caffeine",
+  "chemical.drug.sedative_tablet": "Sedative tablet",
+  "chemical.drug.hallucinogen_tablet": "Hallucinogen tablet"
 }
