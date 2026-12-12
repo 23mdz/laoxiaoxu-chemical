@@ -5,10 +5,12 @@ import com.chemical.api.Substance;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
+import com.chemical.chemistry.template.ReactionTemplateRegistry;
 import com.chemical.container.ChemicalContainerCapability;
 import com.chemical.core.reaction.sandbox.CapabilityCatalog;
 import com.chemical.core.reaction.sandbox.SpeciesCapability;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
+import com.chemical.core.species.impl.SpeciesExtras;
 import com.chemical.core.thermo.impl.GibbsFeasibility;
 import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
@@ -46,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -1076,16 +1079,21 @@ public final class ChemicalCommands
 
     /**
      * {@code /chemical propose <target>}: lists the authored TEMPLATE candidate
-     * rules for a target category (or registered substance id) and, separately,
-     * the hand-authored reactions that produce it.
+     * rules for a target category (or registered substance id), the V3.1
+     * reaction-family templates that produce it, and, separately, the
+     * hand-authored reactions that produce it.
      *
-     * <p>P6b.6/P6b.8 contract: a candidate is printed as
-     * {@code source=TEMPLATE, verified=false, feasibility=UNKNOWN}. The command
-     * never claims a candidate is feasible or that a reaction exists: the rules
-     * are data-declared templates, not a screened route. When the target names a
-     * registered substance with functional-group data, its P6b.7 group estimate
-     * is printed with the ESTIMATED label; without data it stays UNKNOWN and no
-     * number is fabricated.</p>
+     * <p>P6b.6/P6b.8 contract: a category rule candidate is printed as
+     * {@code source=TEMPLATE, verified=false, feasibility=UNKNOWN}. V3.1
+     * template candidates are printed as
+     * {@code confidence=ESTIMATED, verified=false, feasibility=ESTIMATED} with
+     * their authored {@code ESTIMATED ΔG}: an ESTIMATED confidence is not
+     * UNKNOWN, but it is still a game estimate and never a literature value.
+     * The command never claims a candidate is feasible or that a reaction
+     * exists: templates are data-declared shapes, not a screened route. When
+     * the target names a registered substance with functional-group data, its
+     * P6b.7 group estimate is printed with the ESTIMATED label; without data it
+     * stays UNKNOWN and no number is fabricated.</p>
      */
     private static int propose(CommandSourceStack source, String target)
     {
@@ -1101,14 +1109,33 @@ public final class ChemicalCommands
             source.sendFailure(Component.literal("proposal rules unavailable: " + e.getMessage()));
             return 0;
         }
+
+        // V3.1: the reaction-family templates are a separate provenance. They
+        // are loaded from the classpath and gated by the conservation validator
+        // against the live substance table; a failed gate withholds them
+        // instead of presenting unvalidated candidates.
+        List<ProposalEngine.TemplateCandidate> templates = List.of();
+        String templateProblem = null;
+        try
+        {
+            ReactionTemplateRegistry.loadBuiltin(ChemicalCommands::templateSpeciesFacts);
+            templates = engine.templateCandidates(target);
+        }
+        catch (RuntimeException e)
+        {
+            templateProblem = e.getMessage();
+            ChemicalMod.LOGGER.warn("reaction-family templates withheld from /chemical propose: {}", e.getMessage());
+        }
+
         List<Reaction> authored = ReactionRegistry.reactionsProducing(target);
         String estimateLine = null;
-        java.util.Optional<Substance> substance = SubstanceManager.get(target);
+        Optional<Substance> substance = SubstanceManager.get(target);
         if (substance.isPresent())
             estimateLine = ProposalReport.estimateLine(target, GroupContribution.estimate(substance.get()));
 
-        List<String> lines = ProposalReport.lines(target, candidates, authored, estimateLine);
-        if (candidates.isEmpty() && authored.isEmpty())
+        List<String> lines = ProposalReport.lines(target, candidates, templates, authored, estimateLine,
+                templateProblem);
+        if (candidates.isEmpty() && templates.isEmpty() && authored.isEmpty())
         {
             source.sendFailure(Component.literal(lines.get(0)));
             for (int i = 1; i < lines.size(); i++)
@@ -1119,7 +1146,21 @@ public final class ChemicalCommands
             return 0;
         }
         for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
-        return Math.max(1, candidates.size() + authored.size());
+        return Math.max(1, candidates.size() + templates.size() + authored.size());
+    }
+
+    /**
+     * Species facts for the V3.1 template conservation gate, resolved from the
+     * live {@link SubstanceManager}. Unknown ids stay empty: the gate reports
+     * them as UNKNOWN_SPECIES rather than inventing a formula.
+     */
+    private static Optional<ReactionTemplateRegistry.SpeciesFacts> templateSpeciesFacts(String substanceId)
+    {
+        return SubstanceManager.get(substanceId).map(substance -> new ReactionTemplateRegistry.SpeciesFacts(
+                substance.id(), substance.formula(), substance.molarMass(),
+                SubstanceManager.extras(substance.id())
+                        .map(SpeciesExtras::totalFormalCharge)
+                        .orElse(0)));
     }
 
     /**

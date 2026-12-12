@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "tpl_polymerization",
+  "name_en": "Addition Polymerization",
+  "name_zh": "加聚反应",
+  "family": "polymerization",
+  "reactants": [
+    {"id": "ethene", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "polyethylene", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -8.0,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. The polymer substance id carries one repeat unit, so the authored stoichiometry is the nominal one-monomer-to-one-repeat-unit balance."
+}

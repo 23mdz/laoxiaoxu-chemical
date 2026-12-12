@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_saponification",
+  "name_en": "Saponification",
+  "name_zh": "皂化反应",
+  "family": "saponification",
+  "reactants": [
+    {"id": "glyceryl_tristearate", "coefficient": 1},
+    {"id": "sodium_hydroxide", "coefficient": 3}
+  ],
+  "products": [
+    {"id": "sodium_stearate", "coefficient": 3},
+    {"id": "glycerin", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -18.5,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Triglyceride plus three equivalents of hydroxide gives three carboxylate soaps and glycerin."
+}

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_sulfonation",
+  "name_en": "Aromatic Sulfonation",
+  "name_zh": "磺化反应",
+  "family": "sulfonation",
+  "reactants": [
+    {"id": "benzene", "coefficient": 1},
+    {"id": "sulfuric_acid", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "benzenesulfonic_acid", "coefficient": 1},
+    {"id": "water", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -6.8,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Aromatic ring plus sulfuric acid gives the sulfonic acid and water."
+}

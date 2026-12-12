@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "tpl_cracking",
+  "name_en": "Thermal Cracking",
+  "name_zh": "裂解反应",
+  "family": "cracking",
+  "reactants": [
+    {"id": "hexane", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "ethene", "coefficient": 1},
+    {"id": "butane", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": 14.2,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. A larger alkane is split into an alkene and a shorter alkane; the positive value marks the estimate as not spontaneous under standard conditions."
+}

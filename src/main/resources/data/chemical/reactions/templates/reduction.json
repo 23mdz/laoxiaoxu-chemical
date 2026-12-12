@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_reduction",
+  "name_en": "Reduction",
+  "name_zh": "还原反应",
+  "family": "reduction",
+  "reactants": [
+    {"id": "nitrobenzene", "coefficient": 1},
+    {"id": "hydrogen", "coefficient": 3}
+  ],
+  "products": [
+    {"id": "aniline", "coefficient": 1},
+    {"id": "water", "coefficient": 2}
+  ],
+  "estimated_delta_g_kj_per_mol": -34.2,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. The nitro group is reduced to the amine with hydrogen as the reductant."
+}

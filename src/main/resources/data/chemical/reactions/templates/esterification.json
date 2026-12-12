@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_esterification",
+  "name_en": "Esterification",
+  "name_zh": "酯化反应",
+  "family": "esterification",
+  "reactants": [
+    {"id": "acetic_acid", "coefficient": 1},
+    {"id": "ethanol", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "ethyl_acetate", "coefficient": 1},
+    {"id": "water", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -4.2,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Carboxylic acid plus alcohol gives an ester and water; the small negative value reflects a near-equilibrium condensation."
+}

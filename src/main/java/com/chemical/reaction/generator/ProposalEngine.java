@@ -1,5 +1,7 @@
 package com.chemical.reaction.generator;
 
+import com.chemical.chemistry.template.ReactionFamilyTemplate;
+import com.chemical.chemistry.template.ReactionTemplateRegistry;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -44,6 +46,63 @@ public final class ProposalEngine
             Set.of("id", "target", "required_capabilities", "source");
 
     private static volatile ProposalEngine bundled;
+
+    /**
+     * V3.1: one reaction-family template candidate for a queried target.
+     *
+     * <p>A template is data provenance, not a verified route, so
+     * {@link #verified()} is always false. The candidate carries the authored
+     * confidence: an {@code ESTIMATED} template is a definite (if estimated)
+     * statement and is therefore rendered {@code feasibility=ESTIMATED}, not
+     * UNKNOWN; the fallback label is UNKNOWN when no estimate exists.</p>
+     *
+     * @param template    matched family template
+     * @param confidence  authored confidence token (ESTIMATED)
+     * @param feasibility report label derived from the confidence
+     */
+    public record TemplateCandidate(ReactionFamilyTemplate template, String confidence, String feasibility)
+    {
+        public TemplateCandidate
+        {
+            if (template == null) throw new IllegalArgumentException("template is required");
+            if (confidence == null || confidence.isBlank())
+                throw new IllegalArgumentException("template confidence is required");
+            if (feasibility == null || feasibility.isBlank())
+                throw new IllegalArgumentException("template feasibility is required");
+        }
+
+        /** Candidate for one template; ESTIMATED confidence stays a definite estimate, not UNKNOWN. */
+        public static TemplateCandidate of(ReactionFamilyTemplate template)
+        {
+            if (template == null) throw new IllegalArgumentException("template is required");
+            String confidence = template.confidence();
+            String feasibility = ReactionFamilyTemplate.CONFIDENCE_ESTIMATED.equalsIgnoreCase(confidence)
+                    ? ReactionFamilyTemplate.CONFIDENCE_ESTIMATED
+                    : "UNKNOWN";
+            return new TemplateCandidate(template, confidence, feasibility);
+        }
+
+        /** A template candidate is never verified; only authored reaction data is. */
+        public boolean verified()
+        {
+            return false;
+        }
+
+        public String id()
+        {
+            return template.id();
+        }
+
+        public String family()
+        {
+            return template.family().token();
+        }
+
+        public double estimatedDeltaGKjPerMol()
+        {
+            return template.estimatedDeltaGKjPerMol();
+        }
+    }
 
     private final List<ProposalRule> rules;
 
@@ -151,6 +210,27 @@ public final class ProposalEngine
         List<ProposalRule> out = new ArrayList<>();
         for (ProposalRule rule : rules)
             if (rule.requiredCapabilities().contains(token)) out.add(rule);
+        return List.copyOf(out);
+    }
+
+    /**
+     * V3.1: reaction-family templates whose authored product side names
+     * {@code target} as a substance id. This is the data-driven counterpart of
+     * the category rules above: the target here is a concrete product
+     * substance, and each match keeps {@code verified=false} plus its
+     * ESTIMATED confidence (never UNKNOWN for an ESTIMATED template).
+     *
+     * <p>A target that no template produces yields an empty list: the report
+     * then states UNKNOWN instead of inventing a candidate. The registry is
+     * loaded lazily from the classpath; an unreadable/malformed bundle raises
+     * rather than silently dropping templates.</p>
+     */
+    public List<TemplateCandidate> templateCandidates(String target)
+    {
+        List<ReactionFamilyTemplate> matched = ReactionTemplateRegistry.producing(target);
+        if (matched.isEmpty()) return List.of();
+        List<TemplateCandidate> out = new ArrayList<>(matched.size());
+        for (ReactionFamilyTemplate template : matched) out.add(TemplateCandidate.of(template));
         return List.copyOf(out);
     }
 
