@@ -74,6 +74,7 @@ public final class ThermoRegistry
         try (Stream<Path> files = Files.walk(dir))
         {
             files.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".json"))
+                    .filter(p -> !p.toString().replace('\\', '/').contains("/gibbs/"))
                     .sorted().forEach(ThermoRegistry::loadFile);
         }
         catch (Exception e)
