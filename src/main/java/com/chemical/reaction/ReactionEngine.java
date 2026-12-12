@@ -3,6 +3,7 @@ package com.chemical.reaction;
 import com.chemical.api.Substance;
 import com.chemical.api.SubstanceState;
 import com.chemical.container.IChemicalContainer;
+import com.chemical.chemistry.GasHazards;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import net.minecraft.core.BlockPos;
@@ -148,6 +149,16 @@ public class ReactionEngine
     private final java.util.Map<String, Double> channelCumulativeMol = new java.util.LinkedHashMap<>();
     /** Last primary channel spec id, so a channel switch resets the conversion reference. */
     private String lastPrimaryChannelKey = "";
+    /**
+     * P3.9: hazardous substances actually produced by the last ODE step
+     * (substance id -&gt; grams). Filled from the net species rates, so the
+     * trigger follows the reaction network's real products.
+     */
+    private final java.util.Map<String, Double> lastAccidentProducts = new java.util.LinkedHashMap<>();
+    /** P3.11: consecutive ticks the imminent-accident warning has been active. */
+    private int warningTicks;
+    /** P3.9: ticks until the next accident effect may hit (one hit per warning window). */
+    private int accidentCooldownTicks;
 
     /**
      * One channel that was compiled into the last ODE network.
@@ -200,6 +211,9 @@ public class ReactionEngine
         // transient per-tick channel diagnostics; cumulative extents survive
         lastChannelRates.clear();
         lastActiveChannels = List.of();
+        // P3.9: only products of this tick count; the accessor keeps the last
+        // populated step for diagnostics until the next tick overwrites it.
+        lastAccidentProducts.clear();
 
         IChemicalContainer container = host.getContainer();
         if (container.isEmpty())
@@ -213,6 +227,8 @@ public class ReactionEngine
             odeLimitingInitial = 0;
             opTicks = 0;
             opReactionId = null;
+            warningTicks = 0;
+            accidentCooldownTicks = 0;
             return Optional.empty();
         }
 
@@ -231,6 +247,8 @@ public class ReactionEngine
                 odeLimitingInitial = 0;
                 opTicks = 0;
                 opReactionId = null;
+                warningTicks = 0;
+                accidentCooldownTicks = 0;
                 return Optional.empty();
             }
             // Opt-in per vessel: the generic sandbox gets one step only when the
@@ -258,6 +276,8 @@ public class ReactionEngine
             odeLimitingInitial = 0;
             opTicks = 0;
             opReactionId = null;
+            warningTicks = 0;
+            accidentCooldownTicks = 0;
             if (sandbox != null && (sandbox.extentTotal() > 0.0
                     || !sandbox.producedGrams().isEmpty()
                     || !sandbox.consumedGrams().isEmpty()))
@@ -296,6 +316,8 @@ public class ReactionEngine
             phase = "";
             opTicks = 0;
             opReactionId = null;
+            warningTicks = 0;
+            accidentCooldownTicks = 0;
             return Optional.empty();
         }
         Reaction primary = odeReactions.contains(reaction) ? reaction : odeReactions.get(0);
@@ -318,6 +340,9 @@ public class ReactionEngine
             odeLimitingInitial = 0;
         }
         odeActive = true;
+        // P3.11: sizzle/smoke warning while the next step is about to emit a
+        // hazardous product or a sealed vessel is close to its pressure limit.
+        updateWarning(container, odeReactions);
         double[] reference = {odeLimitingInitial};
         lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
                 host.heaterPowerWatts(), host.coolantTemperatureK(), host.coolantFlowLPerS(),
@@ -327,9 +352,14 @@ public class ReactionEngine
         {
             odeActive = false;
             reset();
+            warningTicks = 0;
             return Optional.empty();
         }
         accumulateChannelMetrics();
+        // P3.9: the accident fires on the network's real products, after the
+        // P3.11 warning window so the hiss precedes the effect.
+        collectAccidentProducts(odeReactions);
+        applyAccidentEffects(container);
         totalDuration = 100;
         progress = (int) Math.round(Math.max(0.0, lastOde.conversion()) * 100);
         phase = lastOde.conversion() >= 0.999 ? "finished" : "ode";
@@ -341,6 +371,116 @@ public class ReactionEngine
             return Optional.of(primary);
         }
         return Optional.empty();
+    }
+
+    /**
+     * P3.11: one-second sizzle warning. It checks the sealed pressure against
+     * the configured limit and the products the eligible network is about to
+     * emit; a hazardous product keeps the warning alive for
+     * {@link GasHazards#WARNING_TICKS} ticks before the accident effect fires.
+     */
+    private void updateWarning(IChemicalContainer container, List<Reaction> odeReactions)
+    {
+        double pressure = container.isSealed()
+                ? com.chemical.chemistry.PressureModel.pressureKpa(container) : 0.0;
+        // A sealed vessel is warned about pressure; an open vessel is warned
+        // about the hazardous products that are about to escape it.
+        java.util.Map<String, Double> imminent = container.isSealed()
+                ? java.util.Map.of() : imminentProducts(odeReactions);
+        if (!GasHazards.warningRequired(pressure,
+                com.chemical.chemistry.SafetyRegistry.pressureLimitKpa(), imminent))
+        {
+            warningTicks = 0;
+            return;
+        }
+        warningTicks++;
+        if (host.getLevel() != null)
+            GasEffects.warn(host.getLevel(), host.getBlockPos(),
+                    warningTicks == 1 || warningTicks % GasHazards.WARNING_TICKS == 0);
+    }
+
+    /** Declared products of the reactions eligible this tick, grams. */
+    private static java.util.Map<String, Double> imminentProducts(List<Reaction> reactions)
+    {
+        java.util.Map<String, Double> grams = new java.util.LinkedHashMap<>();
+        for (Reaction reaction : reactions)
+        {
+            addOutputs(grams, reaction.outputs());
+            for (Reaction.Channel channel : reaction.channels())
+                addOutputs(grams, channel.outputs());
+        }
+        return grams;
+    }
+
+    private static void addOutputs(java.util.Map<String, Double> grams, List<Reaction.Amount> outputs)
+    {
+        for (Reaction.Amount output : outputs)
+            if (output.grams() > 0) grams.merge(output.id(), output.grams(), Double::sum);
+    }
+
+    /**
+     * P3.9: hazardous substances net-produced by the last ODE step, grams.
+     * The ODE result rates are reaction extents (mol per step) keyed by the
+     * compiled spec id; the declared outputs turn each extent into grams.
+     */
+    private void collectAccidentProducts(List<Reaction> odeReactions)
+    {
+        lastAccidentProducts.clear();
+        if (lastOde == null) return;
+        java.util.Map<String, Double> extents = lastOde.ratesMolPerTick();
+        for (Reaction reaction : odeReactions)
+        {
+            if (!reaction.hasChannels())
+            {
+                double extent = extents.getOrDefault(reaction.id(), 0.0)
+                        - extents.getOrDefault(reaction.id() + "_reverse", 0.0);
+                addProduced(extent, reaction.outputs());
+                continue;
+            }
+            for (Reaction.Channel channel : reaction.channels())
+            {
+                String specId = reaction.id() + OdeReactionAdapter.CHANNEL_SEPARATOR + channel.id();
+                double extent = extents.getOrDefault(specId, 0.0)
+                        - extents.getOrDefault(specId + OdeReactionAdapter.CHANNEL_REVERSE_SUFFIX, 0.0);
+                addProduced(extent, channel.outputs());
+            }
+        }
+    }
+
+    private void addProduced(double extentMol, List<Reaction.Amount> outputs)
+    {
+        if (!(extentMol > 0.0)) return;
+        for (Reaction.Amount output : outputs)
+        {
+            if (!GasHazards.carriesAccidentHazard(output.id())) continue;
+            double grams = extentMol * output.grams();
+            if (grams >= GasHazards.MIN_ACCIDENT_GRAMS)
+                lastAccidentProducts.merge(output.id(), grams, Double::sum);
+        }
+    }
+
+    /**
+     * P3.9: applies the produced hazards to players near the vessel. Only the
+     * product ids matter, so the trigger is data-driven. The effect hits at
+     * most once per warning window, and only after the P3.11 warning has run.
+     */
+    private void applyAccidentEffects(IChemicalContainer container)
+    {
+        if (accidentCooldownTicks > 0)
+        {
+            accidentCooldownTicks--;
+            return;
+        }
+        if (lastAccidentProducts.isEmpty() || container.isSealed()) return;
+        if (warningTicks < GasHazards.WARNING_TICKS) return;
+        GasEffects.accident(host.getLevel(), host.getBlockPos(), lastAccidentProducts);
+        accidentCooldownTicks = GasHazards.WARNING_TICKS;
+    }
+
+    /** P3.9: hazardous products of the last ODE step, grams (diagnostics/tests). */
+    public java.util.Map<String, Double> getLastAccidentProducts()
+    {
+        return java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(lastAccidentProducts));
     }
 
     /**
@@ -1379,6 +1519,12 @@ public class ReactionEngine
         {
         }
 
+        /**
+         * P3.8: gas leak visuals + graded inhalation. The radius, poison
+         * duration and poison amplifier come from the toxic effect curve of
+         * the gas's level; activated carbon / charcoal in the offhand or
+         * inventory lowers the level by one and halves the duration.
+         */
         public static void leak(Level level, BlockPos pos, Substance gas, double grams)
         {
             int particles = (int) Math.min(30, 5 + grams / 10);
@@ -1391,22 +1537,45 @@ public class ReactionEngine
                         pos.getX() + 0.5 + dx, pos.getY() + 1.0, pos.getZ() + 0.5 + dz,
                         dx * 0.2, 0.02 + level.random.nextDouble() * 0.03, dz * 0.2);
             }
-            boolean toxic = gas.hasFlag("toxic")
+            int toxicLevel = com.chemical.chemistry.HazardRegistry.level(
+                    gas.id(), com.chemical.chemistry.HazardRegistry.Dimension.TOXIC);
+            int corrosiveLevel = com.chemical.chemistry.HazardRegistry.level(
+                    gas.id(), com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE);
+            boolean toxic = toxicLevel > 0
                     && com.chemical.chemistry.SafetyRegistry.enableToxicGas();
-            boolean corrosive = gas.hasFlag("corrosive")
+            boolean corrosive = corrosiveLevel > 0
                     && com.chemical.chemistry.SafetyRegistry.enableCorrosion();
             if (toxic || corrosive)
             {
-                double radius = 4.0;
-                for (var player : level.players())
+                // one shared cloud: the larger of the toxic / corrosive radii
+                double radius = Math.max(1.0, Math.max(
+                        toxic ? GasHazards.inhalationRadiusBlocks(toxicLevel) : 0.0,
+                        corrosive ? GasHazards.corrosiveRadiusBlocks(corrosiveLevel) : 0.0));
+                double corrosiveDamage = corrosive
+                        ? com.chemical.chemistry.HazardRegistry.effect(
+                                com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE,
+                                corrosiveLevel).damageHp()
+                        : 0.0;
+                int corrosiveArmor = corrosive
+                        ? (int) Math.round(com.chemical.chemistry.HazardRegistry.effect(
+                                com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE,
+                                corrosiveLevel).armorDamage())
+                        : 0;
+                for (var player : new java.util.ArrayList<>(level.players()))
                 {
-                    if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < radius * radius)
-                    {
-                        player.hurt(level.damageSources().magic(), (float) Math.min(4.0, 1.0 + grams / 20));
-                        if (toxic && level.random.nextInt(3) == 0)
-                            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                    net.minecraft.world.effect.MobEffects.POISON, 100, 0));
-                    }
+                    if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                            >= radius * radius) continue;
+                    GasHazards.Inhalation inhalation = toxic
+                            ? GasHazards.inhalation(gas.id(), hasAdsorbent(player)) : null;
+                    double damage = Math.max(inhalation == null ? 0.0 : inhalation.damageHp(),
+                            corrosiveDamage);
+                    if (damage > 0)
+                        player.hurt(level.damageSources().magic(), (float) damage);
+                    if (inhalation != null && inhalation.durationTicks() > 0)
+                        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                                net.minecraft.world.effect.MobEffects.POISON,
+                                inhalation.durationTicks(), inhalation.amplifier()));
+                    if (corrosiveArmor > 0) damageArmor(player, corrosiveArmor);
                 }
             }
             else if (gas.hasFlag("flammable"))
@@ -1418,6 +1587,131 @@ public class ReactionEngine
                             pos.getY() + 1.0 + level.random.nextDouble() * 0.3,
                             pos.getZ() + 0.5 + level.random.nextDouble() - 0.5,
                             0, 0.01, 0);
+            }
+        }
+
+        /**
+         * P3.11: the pre-accident sizzle. A low-volume fire-extinguish hiss
+         * plus a little smoke; the engine calls it every warning tick and
+         * only asks for the sound on the first/second boundaries.
+         */
+        public static void warn(Level level, BlockPos pos, boolean hiss)
+        {
+            if (level == null || level.isClientSide) return;
+            if (hiss)
+                level.playSound(null, pos,
+                        net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.35f, 1.4f);
+            for (int i = 0; i < 2; i++)
+            {
+                if (!level.random.nextBoolean()) continue;
+                com.chemical.chemistry.Effects.particle(level,
+                        net.minecraft.core.particles.ParticleTypes.SMOKE,
+                        pos.getX() + 0.5 + (level.random.nextDouble() - 0.5) * 0.6,
+                        pos.getY() + 1.0,
+                        pos.getZ() + 0.5 + (level.random.nextDouble() - 0.5) * 0.6,
+                        0, 0.03, 0);
+            }
+        }
+
+        /**
+         * P3.9: applies the hazards of freshly produced products. The products
+         * and their dimensions come from the substance ids only, so the same
+         * code covers chlorine, hydrogen, sulfuric acid, ... without naming
+         * any reaction or substance.
+         */
+        public static void accident(Level level, BlockPos pos, java.util.Map<String, Double> products)
+        {
+            if (level == null || level.isClientSide || products == null || products.isEmpty()) return;
+            for (GasHazards.Accident accident : GasHazards.accidents(products))
+                applyAccident(level, pos, accident);
+        }
+
+        private static void applyAccident(Level level, BlockPos pos, GasHazards.Accident accident)
+        {
+            double radius = Math.max(1.0, accident.radiusBlocks());
+            for (var player : new java.util.ArrayList<>(level.players()))
+            {
+                if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                        >= radius * radius) continue;
+                boolean carbon = hasAdsorbent(player);
+                switch (accident.dimension())
+                {
+                    case TOXIC ->
+                    {
+                        GasHazards.Inhalation inhalation =
+                                GasHazards.inhalation(accident.substanceId(), carbon);
+                        if (inhalation.damageHp() > 0)
+                            player.hurt(level.damageSources().magic(), (float) inhalation.damageHp());
+                        if (inhalation.durationTicks() > 0)
+                            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                                    net.minecraft.world.effect.MobEffects.POISON,
+                                    inhalation.durationTicks(), inhalation.amplifier()));
+                    }
+                    case CORROSIVE ->
+                    {
+                        if (accident.damageHp() > 0)
+                            player.hurt(level.damageSources().magic(), (float) accident.damageHp());
+                        int armor = (int) Math.round(com.chemical.chemistry.HazardRegistry.effect(
+                                com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE,
+                                accident.level()).armorDamage());
+                        if (armor > 0) damageArmor(player, armor);
+                    }
+                    case FLAMMABLE ->
+                    {
+                        if (accident.damageHp() > 0)
+                            player.hurt(level.damageSources().magic(), (float) accident.damageHp());
+                        if (accident.level() >= 4)
+                            player.setSecondsOnFire(
+                                    Math.min(8, Math.max(1, accident.durationTicks() / 20)));
+                    }
+                    default ->
+                    {
+                        // REACTIVE has no player effect yet; it only participates
+                        // in the data table and the ignition/explosion paths.
+                    }
+                }
+            }
+            int puffs = 3 + accident.level();
+            for (int i = 0; i < puffs; i++)
+                com.chemical.chemistry.Effects.particle(level,
+                        net.minecraft.core.particles.ParticleTypes.SMOKE,
+                        pos.getX() + 0.5 + (level.random.nextDouble() - 0.5) * 0.8,
+                        pos.getY() + 0.9,
+                        pos.getZ() + 0.5 + (level.random.nextDouble() - 0.5) * 0.8,
+                        0, 0.04, 0);
+        }
+
+        /** P3.8: offhand or inventory holds activated carbon / charcoal. */
+        private static boolean hasAdsorbent(net.minecraft.world.entity.player.Player player)
+        {
+            if (GasHazards.isAdsorbent(itemId(player.getOffhandItem()))) return true;
+            for (net.minecraft.world.item.ItemStack stack : player.getInventory().items)
+                if (GasHazards.isAdsorbent(itemId(stack))) return true;
+            return false;
+        }
+
+        private static String itemId(net.minecraft.world.item.ItemStack stack)
+        {
+            if (stack == null || stack.isEmpty()) return "";
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(stack.getItem()).getPath();
+        }
+
+        /** P3.8/P3.9: corrosive wear on the worn armour (helmet..boots). */
+        private static void damageArmor(net.minecraft.world.entity.player.Player player, int durability)
+        {
+            if (durability <= 0) return;
+            for (net.minecraft.world.entity.EquipmentSlot slot :
+                    new net.minecraft.world.entity.EquipmentSlot[]{
+                            net.minecraft.world.entity.EquipmentSlot.HEAD,
+                            net.minecraft.world.entity.EquipmentSlot.CHEST,
+                            net.minecraft.world.entity.EquipmentSlot.LEGS,
+                            net.minecraft.world.entity.EquipmentSlot.FEET})
+            {
+                net.minecraft.world.item.ItemStack stack = player.getItemBySlot(slot);
+                if (stack.isEmpty() || !stack.isDamageableItem()) continue;
+                stack.hurtAndBreak(durability, player, entity -> { });
             }
         }
     }
