@@ -6,5 +6,11 @@
   "enable_corrosion": true,
   "explosion_enabled": true,
   "explosion_radius_cap": 3.0,
-  "preserve_explosion_drops": true
+  "preserve_explosion_drops": true,
+  "hazards": {
+    "corrosive": {"enabled": true, "max_level": 5},
+    "flammable": {"enabled": true, "max_level": 5},
+    "toxic": {"enabled": true, "max_level": 5},
+    "reactive": {"enabled": true, "max_level": 5}
+  }
 }

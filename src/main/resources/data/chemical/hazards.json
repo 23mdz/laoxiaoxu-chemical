@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "dimensions": {
+    "corrosive": {
+      "description": "GHS05: acid/base burns, block burn-through and armour damage",
+      "levels": [
+        {"level": 0, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 1, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 2, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 3, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 4, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 5, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0}
+      ]
+    },
+    "flammable": {
+      "description": "GHS02: ignition, burn duration and fire radius",
+      "levels": [
+        {"level": 0, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 1, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 2, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 3, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 4, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 5, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0}
+      ]
+    },
+    "toxic": {
+      "description": "GHS06: inhalation/contact damage and cloud radius",
+      "levels": [
+        {"level": 0, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 1, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 2, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 3, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 4, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 5, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0}
+      ]
+    },
+    "reactive": {
+      "description": "GHS03 / water-reactive: oxidizer bursts, metal reaction and reducing agents",
+      "levels": [
+        {"level": 0, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 1, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 2, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 3, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 4, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0},
+        {"level": 5, "damage_hp": 0.0, "duration_s": 0, "radius_blocks": 0.0, "armor_damage": 0.0, "penetration": 0.0}
+      ]
+    }
+  },
+  "substances": []
+}
