@@ -236,4 +236,12 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
+    // V5.5 128-device stress probe (tools/benchmark/stress-128.md) is opt-in:
+    // default runs stay at the regular suite. Run it with
+    //   .\gradlew.bat test --tests "com.chemical.performance.Stress128Test" -Pstress128
+    if (!project.hasProperty('stress128')) {
+        filter {
+            excludeTestsMatching 'com.chemical.performance.Stress128Test'
+        }
+    }
 }
