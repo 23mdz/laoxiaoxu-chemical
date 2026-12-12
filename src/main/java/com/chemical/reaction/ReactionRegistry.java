@@ -26,6 +26,11 @@ import java.util.stream.Stream;
  * Data-driven reaction registry. Built-ins: data/chemical/reactions/*.json
  * (replaceable via data packs), user additions: config/chemical/reactions/.
  *
+ * <p>V1.6b: the {@code templates/} directory under a reactions root is the
+ * reaction-family catalog owned by {@code ReactionTemplateRegistry}, not a
+ * reaction document directory. The scan skips it (and template-shaped
+ * documents) instead of logging {@code Bad reaction file} for every family.</p>
+ *
  * <p>After P2 every stoichiometric reaction must declare
  * {@code kinetics.solver = "ode"}. Entries without it are rejected (and logged)
  * instead of silently falling back to the removed legacy one-shot path; unit
@@ -33,6 +38,9 @@ import java.util.stream.Stream;
  */
 public final class ReactionRegistry
 {
+    /** Directory name of the reaction-family template catalog (V1.6b). */
+    static final String TEMPLATE_DIRECTORY = "templates";
+
     private static final Map<String, Reaction> REACTIONS = new HashMap<>();
     /** Deterministic priority: more specific (more inputs/catalysts) first, then hotter. */
     private static final List<Reaction> PRIORITY = new ArrayList<>();
@@ -230,16 +238,7 @@ public final class ReactionRegistry
         {
             Path dir = ModList.get().getModFileById(ChemicalMod.MODID).getFile()
                     .findResource("data", "chemical", "reactions");
-            if (dir != null && Files.isDirectory(dir))
-            {
-                try (Stream<Path> files = Files.walk(dir))
-                {
-                    files.filter(Files::isRegularFile)
-                            .filter(p -> p.toString().endsWith(".json"))
-                            .sorted()
-                            .forEach(ReactionRegistry::loadFile);
-                }
-            }
+            if (dir != null && Files.isDirectory(dir)) loadDirectory(dir);
         }
         catch (Exception e)
         {
@@ -251,26 +250,73 @@ public final class ReactionRegistry
     {
         Path dir = FMLPaths.CONFIGDIR.get().resolve("chemical").resolve("reactions");
         if (!Files.isDirectory(dir)) return;
-        try (Stream<Path> files = Files.walk(dir))
+        loadDirectory(dir);
+    }
+
+    /**
+     * Loads every reaction document under {@code dir}, skipping the template
+     * catalog directory (V1.6b).
+     *
+     * @return the number of reactions registered
+     */
+    static int loadDirectory(Path dir)
+    {
+        int loaded = 0;
+        try
         {
-            files.filter(Files::isRegularFile)
-                    .filter(p -> p.toString().endsWith(".json"))
-                    .sorted()
-                    .forEach(ReactionRegistry::loadFile);
+            for (Path file : reactionFiles(dir)) loaded += loadFile(file);
         }
         catch (IOException e)
         {
-            ChemicalMod.LOGGER.error("Failed to load config reactions", e);
+            ChemicalMod.LOGGER.error("Failed to load reactions from {}", dir, e);
+        }
+        return loaded;
+    }
+
+    /**
+     * Reaction documents under {@code dir}: JSON files outside any
+     * {@code templates/} directory segment (V1.6b).
+     */
+    static List<Path> reactionFiles(Path dir) throws IOException
+    {
+        try (Stream<Path> files = Files.walk(dir))
+        {
+            return files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".json"))
+                    .filter(path -> !isTemplateCatalogPath(dir, path))
+                    .sorted()
+                    .toList();
         }
     }
 
-    private static void loadFile(Path path)
+    private static boolean isTemplateCatalogPath(Path root, Path file)
+    {
+        Path relative = root.relativize(file);
+        // the last segment is the file name; only parent directories can opt out
+        for (int i = 0; i < relative.getNameCount() - 1; i++)
+            if (TEMPLATE_DIRECTORY.equals(relative.getName(i).toString())) return true;
+        return false;
+    }
+
+    private static int loadFile(Path path)
     {
         try
         {
             JsonElement root = JsonParser.parseString(Files.readString(path));
             JsonArray arr = root.isJsonArray() ? root.getAsJsonArray()
                     : root.getAsJsonObject().getAsJsonArray("reactions");
+            if (arr == null)
+            {
+                if (isTemplateDocument(root))
+                {
+                    // V1.6b: a reaction-family template document is owned by
+                    // ReactionTemplateRegistry, never a bad reaction file
+                    ChemicalMod.LOGGER.debug("Skipping reaction template document {}", path);
+                    return 0;
+                }
+                ChemicalMod.LOGGER.error("Bad reaction file {}: missing 'reactions' array", path);
+                return 0;
+            }
             int n = 0;
             for (JsonElement el : arr)
             {
@@ -280,11 +326,27 @@ public final class ReactionRegistry
                 n++;
             }
             ChemicalMod.LOGGER.info("Loaded {} reactions from {}", n, path);
+            return n;
         }
         catch (Exception e)
         {
             ChemicalMod.LOGGER.error("Bad reaction file {}", path, e);
+            return 0;
         }
+    }
+
+    /**
+     * True for a reaction-family template document: a single template object or
+     * a {@code {"schema":1,"templates":[...]}} bundle, both without a
+     * {@code reactions} array (V1.6b).
+     */
+    private static boolean isTemplateDocument(JsonElement root)
+    {
+        if (!root.isJsonObject()) return false;
+        JsonObject object = root.getAsJsonObject();
+        return !object.has("reactions")
+                && (object.has("templates")
+                        || (object.has("family") && object.has("reactants")));
     }
 
     /**
