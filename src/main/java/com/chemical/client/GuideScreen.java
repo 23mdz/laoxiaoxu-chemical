@@ -30,13 +30,22 @@ import java.util.List;
 public final class GuideScreen extends Screen
 {
     private static final int PANEL_WIDTH = 320;
-    // V3.3: 14 px taller than P1.10 so the glossary entry hint fits under the
-    // two content panels without moving or resizing any existing control.
-    private static final int PANEL_HEIGHT = 226;
+    /** Top of the two content panels, relative to the panel. */
+    private static final int CONTENT_TOP = 26;
     /** Height of the two content panels (kept at the old 156 px). */
-    private static final int CONTENT_HEIGHT = PANEL_HEIGHT - 70;
-    /** Additive glossary entry strip drawn under the content panels. */
+    private static final int CONTENT_HEIGHT = 156;
+    /** Top of the footer button row, relative to the panel. */
+    private static final int FOOTER_TOP = CONTENT_TOP + CONTENT_HEIGHT + 18; // 200
     private static final int GLOSSARY_HINT_HEIGHT = 14;
+    /**
+     * V5.2c: the glossary strip starts under the footer row (2 px gap). V3.3
+     * drew it at the bottom of the content panels (top 182), which is exactly
+     * where V5.2b added the chapter 5 button (182..200), so 14 of the button's
+     * 18 rows were covered by the strip.
+     */
+    private static final int GLOSSARY_HINT_TOP = FOOTER_TOP + 18 + 2; // 220
+    /** 240 = strip bottom 234 + a 6 px bottom margin. */
+    private static final int PANEL_HEIGHT = GLOSSARY_HINT_TOP + GLOSSARY_HINT_HEIGHT + 6;
     private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5, 3};
     /**
      * V1-V6 lesson 5 (drugs/infection, the six toxic classes, units/glossary/
@@ -395,10 +404,10 @@ public final class GuideScreen extends Screen
 
         chapterE = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.5"), b -> selectChapter(4))
-                .bounds(panelX + 10, panelY + 182, 84, 18).build());
+                .bounds(panelX + 10, panelY + CONTENT_TOP + CONTENT_HEIGHT, 84, 18).build());
         controlsBuilt++;
 
-        int footerY = panelY + PANEL_HEIGHT - 26;
+        int footerY = panelY + FOOTER_TOP;
         previousButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.prev"), b -> turnPage(-1))
                 .bounds(panelX + 8, footerY, 56, 18).build());
@@ -443,6 +452,71 @@ public final class GuideScreen extends Screen
         controlsInstalled = false;
         installControls();
         return controlsBuilt;
+    }
+
+    // ------------------------------------------- headless layout probes (V5.2c)
+
+    /** Axis-aligned rectangle in screen coordinates, used by {@code GuideScreenTest}. */
+    record Rect(int x, int y, int width, int height)
+    {
+        int right()
+        {
+            return x + width;
+        }
+
+        int bottom()
+        {
+            return y + height;
+        }
+    }
+
+    Rect panelRectForTest()
+    {
+        return new Rect(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
+    }
+
+    Rect glossaryHintRectForTest()
+    {
+        return new Rect(panelX + 8, panelY + GLOSSARY_HINT_TOP,
+                PANEL_WIDTH - 16, GLOSSARY_HINT_HEIGHT);
+    }
+
+    Rect chapterButtonRectForTest(int index)
+    {
+        return rectForTest(chapterButton(index));
+    }
+
+    Rect footerButtonRectForTest()
+    {
+        return rectForTest(nextButton);
+    }
+
+    boolean isGlossaryHintForTest(double mouseX, double mouseY)
+    {
+        return isGlossaryHint(mouseX, mouseY);
+    }
+
+    Button chapterButtonForTest(int index)
+    {
+        return chapterButton(index);
+    }
+
+    private Button chapterButton(int index)
+    {
+        return switch (index)
+        {
+            case 0 -> chapterA;
+            case 1 -> chapterB;
+            case 2 -> chapterC;
+            case 3 -> chapterD;
+            case 4 -> chapterE;
+            default -> throw new IllegalArgumentException("no chapter button " + index);
+        };
+    }
+
+    private static Rect rectForTest(Button button)
+    {
+        return new Rect(button.getX(), button.getY(), button.getWidth(), button.getHeight());
     }
 
     public int chapterCount()
@@ -570,20 +644,20 @@ public final class GuideScreen extends Screen
                 x + 10, y + 8, 0xFFF0F4FF, false);
         graphics.fill(x + 8, y + 20, x + PANEL_WIDTH - 8, y + 21, 0xFF334155);
 
-        drawChapterList(graphics, x + 8, y + 26);
-        drawPage(graphics, x + 106, y + 26, PANEL_WIDTH - 114);
+        drawChapterList(graphics, x + 8, y + CONTENT_TOP);
+        drawPage(graphics, x + 106, y + CONTENT_TOP, PANEL_WIDTH - 114);
         drawGlossaryHint(graphics, mouseX, mouseY);
     }
 
     /**
-     * V3.3 entry point: one clickable strip under the panels that runs the
-     * client-local {@code /chemical glossary} command. No widget is added, so
-     * the manual keeps its existing controls, chapters and pages.
+     * V3.3 entry point: one clickable strip under the footer buttons that runs
+     * the client-local {@code /chemical glossary} command. No widget is added,
+     * so the manual keeps its existing controls, chapters and pages.
      */
     private void drawGlossaryHint(GuiGraphics graphics, int mouseX, int mouseY)
     {
         int x = panelX + 8;
-        int y = panelY + 26 + CONTENT_HEIGHT;
+        int y = panelY + GLOSSARY_HINT_TOP;
         int width = PANEL_WIDTH - 16;
         boolean hover = isGlossaryHint(mouseX, mouseY);
         graphics.fill(x, y, x + width, y + GLOSSARY_HINT_HEIGHT, hover ? 0xFF1B2738 : 0xFF121821);
@@ -596,7 +670,7 @@ public final class GuideScreen extends Screen
     private boolean isGlossaryHint(double mouseX, double mouseY)
     {
         int x = panelX + 8;
-        int y = panelY + 26 + CONTENT_HEIGHT;
+        int y = panelY + GLOSSARY_HINT_TOP;
         return mouseX >= x && mouseX < x + PANEL_WIDTH - 16
                 && mouseY >= y && mouseY < y + GLOSSARY_HINT_HEIGHT;
     }
