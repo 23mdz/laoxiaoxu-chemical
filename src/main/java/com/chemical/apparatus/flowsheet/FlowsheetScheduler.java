@@ -8,6 +8,7 @@ import com.chemical.core.flowsheet.FlowsheetApi.SolveReport;
 import com.chemical.core.flowsheet.FlowsheetApi.SolveStatus;
 import com.chemical.core.flowsheet.impl.SequentialSolver;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
@@ -41,6 +42,12 @@ import java.util.WeakHashMap;
  *   <li><b>commit mode</b>: observation (the default) solves and reports the
  *       flowsheet without writing to the world; commit mode hands hydraulic
  *       transport to the device models and suspends the legacy flow pass.</li>
+ *   <li><b>commit default (P2.11)</b>: the first time a level is seen the
+ *       {@link FlowsheetWorldData level record} fixes the default once: a
+ *       freshly generated level starts in commit mode when
+ *       {@link FlowsheetDefaults#commitNewWorlds()} is on and the level is
+ *       younger than {@link FlowsheetDefaults#NEW_WORLD_TICKS}; an existing
+ *       save stays in observation mode.</li>
  * </ul>
  *
  * <p>The scheduler is called from {@link NetworkScheduler#tick(Level)} and is
@@ -90,10 +97,13 @@ public final class FlowsheetScheduler
         LevelState state = LEVELS.get(level);
         if (state == null)
         {
-            if (networks.isEmpty()) return;
-            state = new LevelState();
+            // P2.11: the state (and with it the commit default of the level) is
+            // created on the first tick, before the first apparatus network, so
+            // the gameTime heuristic can still recognise a fresh world.
+            state = newLevelState(level);
             LEVELS.put(level, state);
         }
+        if (networks.isEmpty() && state.runs.isEmpty()) return;
         long started = System.nanoTime();
         try
         {
@@ -117,6 +127,33 @@ public final class FlowsheetScheduler
             ChemicalMod.LOGGER.error("Flowsheet scheduler threw for level {}", level.dimension().location(), exception);
         }
         state.lastTickNs = System.nanoTime() - started;
+    }
+
+    /**
+     * Creates the scheduler state of one level and applies its P2.11 commit
+     * default. The decision is stored once in {@link FlowsheetWorldData} and
+     * reused on later state creations (dimension unload, self-test reset).
+     */
+    private static LevelState newLevelState(Level level)
+    {
+        LevelState state = new LevelState();
+        if (level instanceof ServerLevel serverLevel)
+        {
+            FlowsheetWorldData data = FlowsheetWorldData.get(serverLevel);
+            if (!data.initialized())
+            {
+                long gameTime = level.getGameTime();
+                boolean commitDefault = FlowsheetDefaults.commitDefaultForNewWorld(gameTime);
+                data.initialize(commitDefault);
+                data.setDirty();
+                ChemicalMod.LOGGER.info(
+                        "Flowsheet commit default for {}: {} (gameTime {}, new-world threshold {})",
+                        level.dimension().location(), commitDefault ? "COMMIT" : "OBSERVE",
+                        gameTime, FlowsheetDefaults.NEW_WORLD_TICKS);
+            }
+            state.defaultCommitMode = data.commitDefault();
+        }
+        return state;
     }
 
     private static void reconcile(Level level, LevelState state, List<ApparatusNetwork> networks)
@@ -202,7 +239,7 @@ public final class FlowsheetScheduler
     public static Optional<FlowsheetRun> runFor(Level level, ApparatusNetwork network)
     {
         if (level == null || network == null) return Optional.empty();
-        LevelState state = LEVELS.computeIfAbsent(level, l -> new LevelState());
+        LevelState state = LEVELS.computeIfAbsent(level, FlowsheetScheduler::newLevelState);
         for (FlowsheetRun run : state.runs)
         {
             if (run.overlaps(network)) return Optional.of(run);
@@ -224,7 +261,7 @@ public final class FlowsheetScheduler
     public static List<FlowsheetRun> ensureRuns(Level level)
     {
         if (level == null) return List.of();
-        LevelState state = LEVELS.computeIfAbsent(level, l -> new LevelState());
+        LevelState state = LEVELS.computeIfAbsent(level, FlowsheetScheduler::newLevelState);
         for (ApparatusNetwork network : NetworkScheduler.networks(level))
         {
             if (network.nodeCount() > 0) runFor(level, network);
@@ -242,7 +279,7 @@ public final class FlowsheetScheduler
     public static int setLevelCommitMode(Level level, boolean enabled)
     {
         if (level == null) return 0;
-        LevelState state = LEVELS.computeIfAbsent(level, l -> new LevelState());
+        LevelState state = LEVELS.computeIfAbsent(level, FlowsheetScheduler::newLevelState);
         state.defaultCommitMode = enabled;
         List<FlowsheetRun> runs = ensureRuns(level);
         for (FlowsheetRun run : runs) run.setCommitMode(level, enabled);
@@ -347,10 +384,21 @@ public final class FlowsheetScheduler
         state.runs.clear();
     }
 
-    /** Clears all tracked state (self-tests). */
+    /**
+     * Clears all tracked state (self-tests) and re-establishes the OBSERVE
+     * baseline the suites assert. Without the empty state the next scheduler
+     * access would restore the level's stored P2.11 default, which is COMMIT in
+     * a freshly generated self-test world.
+     */
     public static void resetForTests(Level level)
     {
         unload(level);
+        if (level != null && !level.isClientSide)
+        {
+            LevelState baseline = new LevelState();
+            baseline.defaultCommitMode = false;
+            LEVELS.put(level, baseline);
+        }
         totalSteps = 0;
         totalSolves = 0;
         totalCompiles = 0;

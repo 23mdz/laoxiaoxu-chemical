@@ -36,6 +36,10 @@ public final class ContainerSelfTest
     {
         ChemicalMod.LOGGER.info("=== Chemical container self-test ===");
         ServerLevel level = server.overworld();
+        // P2.11: the suites below assert the historical OBSERVE baseline. A
+        // freshly generated self-test world would otherwise start in COMMIT
+        // because its first scheduler tick is inside the first 100 game ticks.
+        com.chemical.apparatus.flowsheet.FlowsheetScheduler.setLevelCommitMode(level, false);
         BlockPos pos = new BlockPos(0, 80, 0);
         while (!level.getBlockState(pos).isAir() && pos.getY() < 200) pos = pos.above();
 
