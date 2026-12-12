@@ -8,6 +8,8 @@ import com.chemical.chemistry.GasHazards;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.hazard.ToxicClass;
 import com.chemical.chemistry.hazard.ToxicityEffects;
+import com.chemical.chemistry.quality.BudgetGovernor;
+import com.chemical.chemistry.quality.BudgetRegistry;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -363,9 +365,19 @@ public class ReactionEngine
         // hazardous product or a sealed vessel is close to its pressure limit.
         updateWarning(container, odeReactions);
         double[] reference = {odeLimitingInitial};
-        lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
-                host.heaterPowerWatts(), host.coolantTemperatureK(), host.coolantFlowLPerS(),
-                host.dosingSource(), host.doseMlPerTick(), reference, odeKernel);
+        long reactionStartNanos = System.nanoTime();
+        try
+        {
+            lastOde = OdeReactionAdapter.step(container, odeReactions, primary,
+                    host.heaterPowerWatts(), host.coolantTemperatureK(), host.coolantFlowLPerS(),
+                    host.dosingSource(), host.doseMlPerTick(), reference, odeKernel);
+        }
+        finally
+        {
+            // Measurement only (design-platform-quality §4 C): the solve itself is
+            // unchanged, the sample just feeds /chemical budgets.
+            BudgetGovernor.recordNanos(BudgetRegistry.REACTION, System.nanoTime() - reactionStartNanos);
+        }
         odeLimitingInitial = reference[0];
         if (lastOde == null)
         {
@@ -1121,7 +1133,21 @@ public class ReactionEngine
             vessel.setChanged();
         }
         if (remaining > 1e-6)
-            scheduleToxicity(GasEffects.leak(level, pos, gas, remaining));
+        {
+            long hazardStartNanos = System.nanoTime();
+            java.util.List<GasEffects.Delayed> leakDelayed = java.util.List.of();
+            try
+            {
+                leakDelayed = GasEffects.leak(level, pos, gas, remaining);
+            }
+            finally
+            {
+                // Measurement only (design-platform-quality §4 C): the leak still
+                // runs in full, the sample just feeds /chemical budgets.
+                BudgetGovernor.recordNanos(BudgetRegistry.HAZARD, System.nanoTime() - hazardStartNanos);
+            }
+            scheduleToxicity(leakDelayed);
+        }
     }
 
     /**
@@ -1590,7 +1616,8 @@ public class ReactionEngine
         /**
          * P3.8 + V1.2: gas leak visuals + toxic-class inhalation. The class
          * table in {@link ToxicityEffects} decides what the exposure does; the
-         * cloud radius still comes from the toxic effect curve, and activated
+         * cloud radius still comes from the toxic effect curve (scaled by the
+         * hazard budget factor while degraded), and activated
          * carbon / charcoal in the offhand or inventory removes one class level
          * and halves every duration. Delayed phases are returned to the engine,
          * which schedules them on its own tick.
@@ -1600,6 +1627,12 @@ public class ReactionEngine
         public static java.util.List<Delayed> leak(Level level, BlockPos pos, Substance gas, double grams)
         {
             if (level == null || level.isClientSide) return java.util.List.of();
+            // design-platform-quality §4 C: while the hazard budget is degraded the
+            // leak still runs, but its radius and toxic class level shrink by the
+            // configured factor so the effect costs less (never a full skip).
+            double hazardScale = BudgetGovernor.isDegraded(BudgetRegistry.HAZARD)
+                    ? BudgetGovernor.factor(BudgetRegistry.HAZARD)
+                    : 1.0;
             int particles = (int) Math.min(30, 5 + grams / 10);
             for (int i = 0; i < particles; i++)
             {
@@ -1614,6 +1647,9 @@ public class ReactionEngine
             int toxicLevel = com.chemical.chemistry.HazardRegistry.level(
                     gas.id(), com.chemical.chemistry.HazardRegistry.Dimension.TOXIC);
             int classLevel = ToxicityEffects.effectiveLevel(toxicClass, toxicLevel);
+            if (hazardScale < 1.0 && classLevel > 0)
+                // a scaled-down class still exists: 0.5 level rounds to at least 1
+                classLevel = Math.max(1, (int) Math.round(classLevel * hazardScale));
             int corrosiveLevel = com.chemical.chemistry.HazardRegistry.level(
                     gas.id(), com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE);
             boolean toxic = classLevel > 0
@@ -1627,6 +1663,8 @@ public class ReactionEngine
                 double radius = Math.max(1.0, Math.max(
                         toxic ? GasHazards.inhalationRadiusBlocks(classLevel) : 0.0,
                         corrosive ? GasHazards.corrosiveRadiusBlocks(corrosiveLevel) : 0.0));
+                if (hazardScale < 1.0)
+                    radius = Math.max(1.0, radius * hazardScale);
                 double corrosiveDamage = corrosive
                         ? com.chemical.chemistry.HazardRegistry.effect(
                                 com.chemical.chemistry.HazardRegistry.Dimension.CORROSIVE,

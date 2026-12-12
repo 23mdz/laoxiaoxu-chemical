@@ -26,10 +26,16 @@ public final class NetworkScheduler
     private static final int MAX_NETWORKS_PER_LEVEL = 512;
     /** A stale network is detected at most this many ticks late (1 s). */
     private static final int STALE_SWEEP_TICKS = 20;
+    /** The shared total budget is inspected every 20 scheduler ticks. */
+    private static final int BUDGET_CHECK_TICKS = 20;
+    /** At most one over-budget warning per minute (1200 game ticks). */
+    private static final long BUDGET_WARN_INTERVAL_TICKS = 1200;
 
     private static final Map<Level, LevelState> STATES = Collections.synchronizedMap(new WeakHashMap<>());
     private static long totalScans; // for self-tests / debug
     private static long totalTicks;
+    private static long budgetCheckTicks;
+    private static long lastBudgetWarnTick = -1;
 
     private NetworkScheduler()
     {
@@ -65,6 +71,7 @@ public final class NetworkScheduler
     public static void tick(Level level)
     {
         if (level == null || level.isClientSide) return;
+        checkTotalBudget(level);
         LevelState state = STATES.get(level);
         if (state == null) return;
 
@@ -81,6 +88,43 @@ public final class NetworkScheduler
                     com.chemical.chemistry.quality.BudgetRegistry.NETWORK,
                     System.nanoTime() - start);
         }
+    }
+
+    /**
+     * design-platform-quality §4 C: every {@value #BUDGET_CHECK_TICKS} scheduler
+     * ticks compare the summed system averages with the shared
+     * {@code total_max_ms_per_tick}. The warning is advisory only and
+     * rate-limited to one per minute: no network is skipped or throttled.
+     */
+    private static void checkTotalBudget(Level level)
+    {
+        budgetCheckTicks++;
+        if (budgetCheckTicks % BUDGET_CHECK_TICKS != 0) return;
+        if (!com.chemical.chemistry.quality.BudgetGovernor.totalOverBudget()) return;
+        long gameTime = level.getGameTime();
+        if (lastBudgetWarnTick >= 0 && gameTime - lastBudgetWarnTick < BUDGET_WARN_INTERVAL_TICKS)
+            return;
+        lastBudgetWarnTick = gameTime;
+        StringBuilder systems = new StringBuilder();
+        for (com.chemical.chemistry.quality.BudgetGovernor.View view
+                : com.chemical.chemistry.quality.BudgetGovernor.views())
+        {
+            if (view.averageMs() <= 0.0) continue;
+            if (systems.length() > 0) systems.append(", ");
+            systems.append(view.system()).append('=').append(formatMillis(view.averageMs()));
+            if (view.degraded()) systems.append(" (degraded)");
+        }
+        ChemicalMod.LOGGER.warn(
+                "Tick budget over: {} ms/tick > {} ms/tick (total_max_ms_per_tick); {}",
+                formatMillis(com.chemical.chemistry.quality.BudgetGovernor.totalMillis()),
+                formatMillis(com.chemical.chemistry.quality.BudgetRegistry.totalMaxMsPerTick()),
+                systems);
+    }
+
+    /** Three-decimal millisecond text for the over-budget warning. */
+    private static String formatMillis(double millis)
+    {
+        return String.format(java.util.Locale.ROOT, "%.3f", millis);
     }
 
     /** The pre-budget tick body; separate so the measurement covers all of it. */
@@ -260,6 +304,8 @@ public final class NetworkScheduler
         com.chemical.apparatus.flowsheet.FlowsheetScheduler.resetForTests(level);
         totalScans = 0;
         totalTicks = 0;
+        budgetCheckTicks = 0;
+        lastBudgetWarnTick = -1;
     }
 
     /**

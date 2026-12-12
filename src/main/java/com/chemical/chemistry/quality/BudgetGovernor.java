@@ -156,6 +156,47 @@ public final class BudgetGovernor
         }
     }
 
+    /**
+     * Sum of every known system's rolling average, ms per tick: the current
+     * shared-budget workload. Systems without samples contribute 0.
+     */
+    public static double totalMillis()
+    {
+        try
+        {
+            synchronized (LOCK)
+            {
+                syncTable();
+                return totalAverageLocked();
+            }
+        }
+        catch (Throwable ignored)
+        {
+            return 0.0;
+        }
+    }
+
+    /**
+     * True when {@link #totalMillis()} exceeds the shared
+     * {@link BudgetRegistry#totalMaxMsPerTick()}. Advisory only: callers warn,
+     * the governor never stops or throttles a system for it.
+     */
+    public static boolean totalOverBudget()
+    {
+        try
+        {
+            synchronized (LOCK)
+            {
+                syncTable();
+                return totalAverageLocked() > BudgetRegistry.totalMaxMsPerTick();
+            }
+        }
+        catch (Throwable ignored)
+        {
+            return false;
+        }
+    }
+
     /** Most recent sample, ms; 0 before any sample. */
     public static double lastMs(String system)
     {
@@ -289,6 +330,17 @@ public final class BudgetGovernor
             state.degraded = false;
             state.consecutiveOver = 0;
         }
+    }
+
+    private static double totalAverageLocked()
+    {
+        double sum = 0.0;
+        for (BudgetRegistry.Budget budget : BudgetRegistry.systems())
+        {
+            State state = STATES.get(budget.system());
+            if (state != null) sum += average(state);
+        }
+        return sum;
     }
 
     private static double average(State state)

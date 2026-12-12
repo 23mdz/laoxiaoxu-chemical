@@ -1,5 +1,7 @@
 package com.chemical.reaction.generator;
 
+import com.chemical.chemistry.quality.BudgetGovernor;
+import com.chemical.chemistry.quality.BudgetRegistry;
 import com.chemical.chemistry.template.ReactionFamilyTemplate;
 import com.chemical.chemistry.template.ReactionTemplateRegistry;
 import com.google.gson.JsonArray;
@@ -227,11 +229,27 @@ public final class ProposalEngine
      */
     public List<TemplateCandidate> templateCandidates(String target)
     {
-        List<ReactionFamilyTemplate> matched = ReactionTemplateRegistry.producing(target);
-        if (matched.isEmpty()) return List.of();
-        List<TemplateCandidate> out = new ArrayList<>(matched.size());
-        for (ReactionFamilyTemplate template : matched) out.add(TemplateCandidate.of(template));
-        return List.copyOf(out);
+        long startNanos = System.nanoTime();
+        try
+        {
+            List<ReactionFamilyTemplate> matched = ReactionTemplateRegistry.producing(target);
+            if (matched.isEmpty()) return List.of();
+            // design-platform-quality §4 C: a degraded generator still answers, it
+            // just returns a capped sample of the matches (never an empty answer).
+            int limit = matched.size();
+            if (BudgetGovernor.isDegraded(BudgetRegistry.GENERATOR))
+            {
+                double factor = BudgetGovernor.factor(BudgetRegistry.GENERATOR);
+                limit = Math.max(1, (int) Math.ceil(matched.size() * factor));
+            }
+            List<TemplateCandidate> out = new ArrayList<>(limit);
+            for (int i = 0; i < limit; i++) out.add(TemplateCandidate.of(matched.get(i)));
+            return List.copyOf(out);
+        }
+        finally
+        {
+            BudgetGovernor.recordNanos(BudgetRegistry.GENERATOR, System.nanoTime() - startNanos);
+        }
     }
 
     // ------------------------------------------------------------ parsing ----
