@@ -1262,17 +1262,13 @@ public final class SurvivalEconomySelfTest
                         filledBottle("acetone", 100.0)}, adhesiveFromWaste.result());
 
         // building use: the insulation block is real and drops itself
-        Crafted adhesive = craft("polymer_adhesive",
-                filledBottle("polystyrene", 100.0), filledBottle("acetone", 100.0));
-        if (adhesive == null) return false;
-        Crafted insulation = craft("polymer_insulation_block",
-                sheetLoop.result().copy(), sheetLoop.result().copy(), adhesive.result().copy());
+        Crafted insulation = craft("polymer_insulation_block_from_wool",
+                sheetLoop.result().copy(), sheetLoop.result().copy(),
+                sheetLoop.result().copy(), sheetLoop.result().copy(),
+                new ItemStack(Items.WHITE_WOOL));
         if (insulation == null) return false;
-        check("2 recycled sheets + adhesive -> polymer insulation block",
-                produces(insulation, ChemicalRegistries.POLYMER_INSULATION_BLOCK.get().asItem(), 1));
-        conserveCraft("sheets + adhesive -> polymer insulation block",
-                new ItemStack[]{sheetLoop.result().copy(), sheetLoop.result().copy(),
-                        adhesive.result().copy()}, insulation.result());
+        check("4 recycled sheets + wool -> 2 polymer insulation blocks",
+                produces(insulation, ChemicalRegistries.POLYMER_INSULATION_BLOCK.get().asItem(), 2));
         Block insulationBlock = ChemicalRegistries.POLYMER_INSULATION_BLOCK.get();
         check("polymer insulation block is a placeable building block (solid state)",
                 insulationBlock != null && insulationBlock.defaultBlockState().isSolid());

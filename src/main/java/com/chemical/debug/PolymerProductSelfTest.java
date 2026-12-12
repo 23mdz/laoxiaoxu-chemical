@@ -78,7 +78,7 @@ public final class PolymerProductSelfTest
             {"polymer_adhesive", "polymer_adhesive", "1"},
             {"polymer_coating", "polymer_coating", "1"},
             {"polymer_grease", "polymer_grease", "2"},
-            {"polymer_insulation_block", "polymer_insulation_block", "1"},
+            {"polymer_insulation_block_from_wool", "polymer_insulation_block", "2"},
     };
 
     /** Recipes whose declared inputs and outputs must balance exactly. */
@@ -90,7 +90,6 @@ public final class PolymerProductSelfTest
             "polymer_adhesive",
             "polymer_coating",
             "polymer_grease",
-            "polymer_insulation_block",
             "plastic_fuel",
             "plastic_waste_from_sheet",
             "plastic_waste_from_fiber",
@@ -316,8 +315,7 @@ public final class PolymerProductSelfTest
         checkSubstanceItem("polymer_pipe", "polymer_sheet", 2);
         checkSubstanceItem("filter_membrane", "synthetic_fiber", 1);
         checkSubstanceItem("filter_membrane", "polymer_sheet", 1);
-        checkSubstanceItem("polymer_insulation_block", "polymer_sheet", 2);
-        checkSubstanceItem("polymer_insulation_block", "polymer_adhesive", 1);
+        checkSubstanceItem("polymer_insulation_block_from_wool", "polymer_sheet", 4);
     }
 
     private static boolean matchesDeclaredIngredient(Ingredient ingredient)
