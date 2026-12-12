@@ -44,6 +44,22 @@ import java.util.regex.PatternSyntaxException;
  * Within one condition list the values are OR-ed. A missing condition is not
  * constrained. A rule with no conditions is rejected so a malformed data pack
  * cannot turn into a catch-all.</p>
+ *
+ * <p><strong>Problem:</strong> turn the shipped rule document plus hand-written
+ * seed values into one deterministic four-dimension assessment, without
+ * hard-coding substance ids in Java.</p>
+ *
+ * <p><strong>Invariants:</strong> hand-written non-null fields win per field;
+ * rules run in file order and the first match wins; no match and no annotation
+ * yields {@link HazardAssessment#UNKNOWN} rather than a guess; a null substance
+ * yields UNKNOWN; the class holds no mutable per-call state, only the reloaded
+ * static snapshot. <strong>Mutable state:</strong> the static snapshot and
+ * loaded flag, swapped on reload.</p>
+ *
+ * <p><strong>Callers:</strong> {@link HazardRegistry} (the public assessment
+ * view), {@code ChemicalCommands} for hazard inspection, and the headless
+ * self-test/JUnit suites that check the 20 textbook anchors and the
+ * precedence rules.</p>
  */
 public final class HazardClassifier
 {

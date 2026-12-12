@@ -18,6 +18,21 @@ import java.util.List;
  *   <li>Implementations must be stateless apart from the last failure reason
  *       and must be safe to call from a background thread.</li>
  * </ul>
+ *
+ * <h2>Problem</h2>
+ * <p>One adapter per online source, so the review gate and the configuration
+ * stay source-agnostic and a fake provider can drive the JUnit suite offline.</p>
+ *
+ * <h2>Invariants</h2>
+ * <p>Summarised by the contract above: no exception on any failure, empty list
+ * plus a recorded reason, absolute URLs only, and no side effects on game data
+ * or the knowledge store (adoption is {@link SearchService}'s job).</p>
+ *
+ * <h2>Callers</h2>
+ * <p>{@link SearchService} calls {@link #search(String, int)} and reads
+ * {@link #lastFailureReason()}; {@link DdgProvider} and custom-endpoint
+ * implementations are the shipped providers; tests substitute a fake provider.
+ * Never called directly by the command layer.</p>
  */
 public interface SearchProvider
 {

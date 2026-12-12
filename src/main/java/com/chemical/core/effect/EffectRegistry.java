@@ -33,6 +33,23 @@ import java.util.Set;
  * extra_effects} (several mob effects for one level) and {@code cures} (effect
  * ids the dose removes). Values are game-balance ESTIMATED approximations, not
  * pharmacological measurements.</p>
+ *
+ * <p><strong>Problem:</strong> a dose must resolve to one data-authored effect
+ * row per dimension instead of hard-coded potion logic.</p>
+ *
+ * <p><strong>Invariants:</strong> levels are clamped into
+ * {@value #MIN_LEVEL}..{@value #MAX_LEVEL}; the public table is read-only and
+ * reloaded as one snapshot; a missing/corrupt document leaves the registry empty
+ * (no effects) and never throws; every numeric value is ESTIMATED game balance,
+ * never a pharmacological measurement. <strong>Mutable state:</strong> only the
+ * private static volatility/loading fields, replaced on reload; the exposed
+ * records are immutable.</p>
+ *
+ * <p><strong>Callers:</strong> {@link com.chemical.chemistry.DrugState} and
+ * {@link com.chemical.item.MedicationItem} for dose application,
+ * {@link SarEngine} for structure-derived dimensions, {@code ChemicalCommands}
+ * for the drug inspection commands, and the headless JUnit suites that assert
+ * the shipped data and the dose maths.</p>
  */
 public final class EffectRegistry
 {

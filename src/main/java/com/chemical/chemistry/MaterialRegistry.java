@@ -28,6 +28,22 @@ import java.util.Map;
  *
  * <p>Nothing in this class touches Minecraft, so the pressure thresholds, the
  * default mapping and the failure modes can be asserted in a plain JUnit JVM.</p>
+ *
+ * <p><strong>Problem:</strong> every apparatus shell must resolve to one
+ * reviewable material row (pressure rating, conductivity, transparency,
+ * construction blocks, failure mode) instead of per-block Java constants.</p>
+ *
+ * <p><strong>Invariants:</strong> an unknown apparatus or material falls back to
+ * {@link #DEFAULT_MATERIAL} (glass), never to null; documented values are
+ * clamped/validated at construction; the public table is replaced as one
+ * immutable snapshot on reload; a missing/corrupt document keeps the built-in
+ * glass defaults and never crashes the game. <strong>Mutable state:</strong>
+ * only the private static loaded snapshot and lazy-load flag.</p>
+ *
+ * <p><strong>Callers:</strong> {@link VesselBlockEntity} (shell resolution and
+ * heat-loss factor), {@link ExplosionSafety} (pressure gate and blast radius by
+ * material) and {@code ReactionEngine} (material-aware heat loss); JUnit asserts
+ * the table and the fallbacks headless.</p>
  */
 public final class MaterialRegistry
 {

@@ -48,6 +48,8 @@
 | 要做过程控制/流程可视化 | [14 P3.8 趋势/PID/可视化](14-p3.8-visualization.md) → [趋势与 PID](p3/p3.8-telemetry-pid.md) → [流股表/叠加/Ponder](p3/p3.8-streams-art.md) → [P3.9 GUI 验收](p3/p3.9-final.md) |
 | 要做存档/内容包/API | [P3.9 最终报告](p3/p3.9-report.md) → [P3.9-1 存档/内容包/API](p3/p3.9-save-api.md) → [05 §5.7/§5.13](05-content-schema.md) → [08 §8.13](08-extending.md) |
 | 要教人玩/搭服务器/看多人验收 | [P7 教学与多人手册](p7-manual.md) → [00 新手入门](00-新手入门.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
+| 刚玩 V1–V6 新内容 | [L1 玩家手册](player-guide-v1-v6.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
+| 要改 V1–V6 新数据/写扩展 | [L2 数据格式](data-pack-v1-v6.md) → [L3 扩展指南](dev-extend-v1-v6.md) → [平台质量](quality-platform.md) |
 | 要做无机离子/沙盒/ContentPack v3 | [1.46.0 发布候选](p4/release-1.46.0.md) → [ContentPack v3](p4/contentpack-v3.md) → [05 §5.7.3/§5.9](05-content-schema.md) |
 | 要写数据包/加反应 | [05 数据格式](05-content-schema.md) → [08 扩展指南](08-extending.md) → [P2 迁移报告](p2/migration-report.md) |
 | 要改内核/调性能 | [03 仿真内核](03-simulation-kernel.md) → [07 测试与性能](07-testing-and-performance.md) |
@@ -74,6 +76,10 @@
 | [13-p3.7-economy.md](13-p3.7-economy.md) | P3.7：资源 worldgen/预处理、聚合物描述符、10 产品 + 绝缘方块、三条回收闭环、生存三链读数、GUI 部分通过与限制 |
 | [14-p3.8-visualization.md](14-p3.8-visualization.md) | P3.8：TrendRecorder/TrendService、PID 控制器与 40.193 °C 闭环、StreamTable/Overlay/Balance 快照、Ponder 第 3 章、17 张 GUI 证据与限制 |
 | [p7-manual.md](p7-manual.md) | **P7 教学、文档与多人手册**：两条判断线（分离靠物性/转化靠条件）、事故报告与路线浏览器教材、三层文档索引（L1/L2/L3）、幽默命名层规则、`config/chemical/safety.json` 服务器条例示例、双客户端与 soak 验收状态、`/chemical propose` 与 `/chemical flowsheet plan` 速查 |
+| [player-guide-v1-v6.md](player-guide-v1-v6.md) | **V1–V6 玩家手册（L1）**：药物/危害/感染/单位/词典/搜索/挑战/天气/统计/事故档案，每项“是什么 + 怎么用”，无开发术语、无合成/收率内容 |
+| [data-pack-v1-v6.md](data-pack-v1-v6.md) | **V1–V6 数据格式（L2）**：`hazards.toxic`、`drugs.json`、`sar_rules`、`infection`、`materials`、`templates`、`search` 配置的每个字段一行说明 + 可运行 JSON 示例，含覆盖方式与限制 |
+| [dev-extend-v1-v6.md](dev-extend-v1-v6.md) | **V1–V6 扩展指南（L3）**：`SearchProvider`、`HazardClassifier`、`ReactionTemplateRegistry`、`AutoSpeciesRegistry` 的 javadoc/API 示例、依赖方向与“还没做的 SPI” |
+| [quality-platform.md](quality-platform.md) | **平台质量落地**：五类可读性审计、依赖方向实测、预算表、1000 设备压测方法（当前未执行）、文档门禁、新人半天演练计时表 |
 | [p4/release-1.46.0.md](p4/release-1.46.0.md) | **1.46.0 发布候选说明（P4.0–P4.4）**：范围、已验证数字（208/137/895/2091）、验收状态（2 h soak/双客户端进行中）、限制与产物策略 |
 | [p4/contentpack-v3.md](p4/contentpack-v3.md) | P4.4 ContentPack schema v3：ionic_reactions/electrolytes/equilibria/sandbox_templates/chains、合并/校验规则、运行时 overlay 与测试 |
 | [p2/migration-report.md](p2/migration-report.md) | P2 数据迁移报告：123/116/7、类别参数表、逐条 duration→k0、催化剂显式参数、人工复核 |

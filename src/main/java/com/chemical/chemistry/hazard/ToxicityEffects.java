@@ -26,6 +26,20 @@ import java.util.Set;
  * the pre-V1.2 generic poison behaviour of the substance's toxic level instead
  * of guessing a class. {@link SafetyRegistry} owns the per-class server switch
  * and level cap; both are applied in {@link #plan(ToxicClass, int, boolean)}.</p>
+ *
+ * <p><strong>Problem:</strong> map one toxic class plus one game level to the
+ * concrete damage/effect plan a caller can apply, with all parameters in one
+ * reviewable table.</p>
+ *
+ * <p><strong>Invariants:</strong> the returned {@link Plan} is immutable and
+ * already clamped (level within {@code 0..HazardRegistry.MAX_LEVEL}, non-negative
+ * damage/duration, amplifiers {@code 0..4}); a disabled class or an exhausted
+ * cap yields the neutral/fallback plan instead of an exception; the table is
+ * pure Java and contains no substance names, recipes or measured constants.</p>
+ *
+ * <p><strong>Callers:</strong> {@code ReactionEngine.GasEffects} applies the plan
+ * to a player; {@link SafetyRegistry} supplies the switch/cap inputs; the
+ * headless self-test suite asserts every class parameter.</p>
  */
 public final class ToxicityEffects
 {
