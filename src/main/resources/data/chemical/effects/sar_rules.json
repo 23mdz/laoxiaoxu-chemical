@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "kind": "sar",
+  "source": "design-docs/design-drug-effects.md §3.5. Structural rule matching only (not QSAR prediction). Every level is a game-balance ESTIMATED/approximation unless the rule carries a literature anchor for the named drug scaffold.",
+  "match_semantics": "A rule matches either a molecular graph ('match') or, when the species has no authored graph, functional-group tags ('tags'). With a graph present, 'match' wins and tags are ignored; a tag-only rule still matches a graph-less input. 'match.aromatic_rings' is a minimum Kekule-aromatic ring count (6-membered with 3 double bonds, or 5-membered with 2 double bonds and a heteroatom), 'match.min_atoms' is the heavy-atom count, 'match.elements' maps element symbol -> minimum heavy-atom count, and 'match.subgraphs' lists ids from 'patterns' that must all match (subgraph isomorphism, reusing core.sandbox). Values inside 'tags.all' must all be present, 'tags.any' needs at least one, 'tags.none' must be absent; tags are case-insensitive. A rule with neither condition is rejected (no catch-all).",
+  "confidence_semantics": "LITERATURE = the rule matches a named drug scaffold with a textbook anchor (aspirin, paracetamol, benzocaine, caffeine). ESTIMATED = a scaffold approximation (antihistamine / amphetamine-like); the game effect is a balance guess, not a pharmacological claim. A molecule matching no rule gets all levels 0 with UNKNOWN confidence - the engine refuses to guess.",
+  "level_semantics": "Game severity 0..5 per dimension, matching data/chemical/effects/drugs.json level rows. 0 means 'no effect' and is never authored in a rule; rules author level 1..5.",
+  "fallback": "No rule matched -> Assessment.unknown(): all eight dimensions at level 0 and confidence UNKNOWN. Hand-written drug entries in data/chemical/effects/drugs.json always win: SarEngine returns a handwritten assessment (handwritten drug id, no inferred levels) for a covered species id, so inference never overwrites the authored entry. 'handwritten' maps a species id to the drug id that covers it.",
+  "patterns": {
+    "ester": {
+      "description": "Carboxylate ester R-C(=O)-O-R' in either authoring direction; the bridging oxygen must carry no H, which excludes the carboxylic-acid O-H.",
+      "atoms": [
+        {"label": "c1", "element": "C", "degree": {"min": 1, "max": 4}},
+        {"label": "o", "element": "O", "implicit_h": 0, "degree": 2},
+        {"label": "c2", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "o2", "element": "O", "implicit_h": 0, "degree": 1}
+      ],
+      "bonds": [
+        {"first": "c1", "second": "o", "order": 1},
+        {"first": "o", "second": "c2", "order": 1},
+        {"first": "c2", "second": "o2", "orders": [2]}
+      ]
+    },
+    "carboxyl": {
+      "description": "Carboxylic acid C(=O)-O-H.",
+      "atoms": [
+        {"label": "c", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "o", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "oh", "element": "O", "implicit_h": 1, "degree": 1}
+      ],
+      "bonds": [
+        {"first": "c", "second": "o", "orders": [2]},
+        {"first": "c", "second": "oh", "order": 1}
+      ]
+    },
+    "phenol": {
+      "description": "Aromatic ring carbon bearing a hydroxyl group (C-OH).",
+      "atoms": [
+        {"label": "c", "element": "C", "degree": 3},
+        {"label": "o", "element": "O", "implicit_h": 1, "degree": 1}
+      ],
+      "bonds": [
+        {"first": "c", "second": "o", "order": 1}
+      ]
+    },
+    "amide": {
+      "description": "Amide C(=O)-N; primary and secondary amides both match (N-H 1..2).",
+      "atoms": [
+        {"label": "c", "element": "C", "degree": 3},
+        {"label": "o", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n", "element": "N", "implicit_h": {"min": 1, "max": 2}, "degree": {"min": 1, "max": 2}}
+      ],
+      "bonds": [
+        {"first": "c", "second": "o", "orders": [2]},
+        {"first": "c", "second": "n", "order": 1}
+      ]
+    },
+    "primary_amine_on_ring": {
+      "description": "Primary amine -NH2 attached to a ring carbon (aniline-type); aliphatic primary amines have a lower-degree carbon and do not match.",
+      "atoms": [
+        {"label": "n", "element": "N", "implicit_h": 2, "degree": 1},
+        {"label": "c", "element": "C", "degree": 3}
+      ],
+      "bonds": [
+        {"first": "n", "second": "c", "order": 1}
+      ]
+    },
+    "tertiary_amine": {
+      "description": "Tertiary amine N(C)(C)(C) with no N-H, the basic centre of the antihistamine scaffold approximation.",
+      "atoms": [
+        {"label": "n", "element": "N", "implicit_h": 0, "degree": 3},
+        {"label": "c1", "element": "C", "degree": {"min": 1, "max": 4}},
+        {"label": "c2", "element": "C", "degree": {"min": 1, "max": 4}},
+        {"label": "c3", "element": "C", "degree": {"min": 1, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "n", "second": "c1", "order": 1},
+        {"first": "n", "second": "c2", "order": 1},
+        {"first": "n", "second": "c3", "order": 1}
+      ]
+    },
+    "xanthine": {
+      "description": "Xanthine / methylxanthine fused purine-dione skeleton: pyrimidine-2,6-dione ring fused to the imidazole ring (N-C=N).",
+      "atoms": [
+        {"label": "n1", "element": "N", "degree": {"min": 2, "max": 3}},
+        {"label": "c2", "element": "C", "degree": 3},
+        {"label": "o2", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n3", "element": "N", "degree": {"min": 2, "max": 3}},
+        {"label": "c4", "element": "C", "degree": 3},
+        {"label": "c5", "element": "C", "degree": 3},
+        {"label": "c6", "element": "C", "degree": 3},
+        {"label": "o6", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n9", "element": "N", "degree": {"min": 2, "max": 3}},
+        {"label": "c8", "element": "C", "degree": {"min": 2, "max": 3}, "implicit_h": {"min": 0, "max": 1}},
+        {"label": "n7", "element": "N", "degree": {"min": 2, "max": 3}}
+      ],
+      "bonds": [
+        {"first": "n1", "second": "c2", "order": 1},
+        {"first": "c2", "second": "o2", "orders": [2]},
+        {"first": "c2", "second": "n3", "order": 1},
+        {"first": "n3", "second": "c4", "order": 1},
+        {"first": "c4", "second": "c5", "orders": [2]},
+        {"first": "c5", "second": "c6", "order": 1},
+        {"first": "c6", "second": "o6", "orders": [2]},
+        {"first": "c6", "second": "n1", "order": 1},
+        {"first": "c4", "second": "n9", "order": 1},
+        {"first": "n9", "second": "c8", "orders": [2]},
+        {"first": "c8", "second": "n7", "order": 1},
+        {"first": "n7", "second": "c5", "order": 1}
+      ]
+    },
+    "phenethylamine_alpha_methyl": {
+      "description": "Aryl-CH2-CH(CH3)-N skeleton: an alpha-methyl phenethylamine (amphetamine-like). The nitrogen may be primary or secondary.",
+      "atoms": [
+        {"label": "c1", "element": "C", "degree": 3, "implicit_h": 0},
+        {"label": "c2", "element": "C", "degree": 2, "implicit_h": 2},
+        {"label": "c3", "element": "C", "degree": 3, "implicit_h": 1},
+        {"label": "n", "element": "N", "degree": {"min": 1, "max": 2}, "implicit_h": {"min": 1, "max": 2}}
+      ],
+      "bonds": [
+        {"first": "c1", "second": "c2", "order": 1},
+        {"first": "c2", "second": "c3", "order": 1},
+        {"first": "c3", "second": "n", "order": 1}
+      ]
+    }
+  },
+  "handwritten": {
+    "acetylsalicylic_acid": "aspirin",
+    "acetaminophen": "paracetamol"
+  },
+  "rules": [
+    {
+      "id": "salicylate_ester",
+      "comment": "Acetylated salicylic acid skeleton: aromatic ring + carboxylate ester + carboxylic acid. Literature anchor: aspirin (acetylsalicylic acid).",
+      "reference": "aspirin",
+      "confidence": "LITERATURE",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 9,
+        "elements": {"C": 9, "O": 4},
+        "subgraphs": ["ester", "carboxyl"]
+      },
+      "tags": {"all": ["aromatic", "ester", "carboxyl"]},
+      "effects": {"analgesic": 3, "antipyretic": 3}
+    },
+    {
+      "id": "paracetamol_skeleton",
+      "comment": "Phenol + amide (N-acetylated aminophenol). Literature anchor: paracetamol (acetaminophen); antipyretic-dominant with a weaker analgesic level.",
+      "reference": "paracetamol",
+      "confidence": "LITERATURE",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 8,
+        "elements": {"C": 8, "N": 1, "O": 2},
+        "subgraphs": ["phenol", "amide"]
+      },
+      "tags": {"all": ["aromatic", "hydroxyl", "amide"]},
+      "effects": {"antipyretic": 3, "analgesic": 2}
+    },
+    {
+      "id": "benzocaine_ester_amine",
+      "comment": "Aromatic ester with a ring-bound primary amine (benzocaine skeleton). Literature anchor: benzocaine (local anaesthetic).",
+      "reference": "benzocaine",
+      "confidence": "LITERATURE",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 9,
+        "elements": {"C": 9, "N": 1, "O": 2},
+        "subgraphs": ["ester", "primary_amine_on_ring"]
+      },
+      "tags": {"all": ["aromatic", "ester", "amine"]},
+      "effects": {"anesthetic": 3}
+    },
+    {
+      "id": "xanthine_purine",
+      "comment": "Xanthine / methylxanthine purine-dione skeleton. Literature anchor: caffeine (also theophylline/theobromine share the scaffold); level 2 is the game value for a standard dose.",
+      "reference": "caffeine",
+      "confidence": "LITERATURE",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 11,
+        "elements": {"C": 5, "N": 4, "O": 2},
+        "subgraphs": ["xanthine"]
+      },
+      "tags": {"any": ["xanthine", "purine", "methylxanthine"]},
+      "effects": {"stimulant": 2}
+    },
+    {
+      "id": "amphetamine_skeleton",
+      "comment": "Alpha-methyl phenethylamine scaffold approximation (game estimate, not a pharmacological claim).",
+      "reference": "amphetamine-like stimulants",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 9,
+        "elements": {"C": 9, "N": 1},
+        "subgraphs": ["phenethylamine_alpha_methyl"]
+      },
+      "tags": {"all": ["aromatic", "amine", "alkyl"]},
+      "effects": {"stimulant": 4}
+    },
+    {
+      "id": "antihistamine_skeleton",
+      "comment": "Two aromatic rings plus a tertiary amine: a coarse antihistamine scaffold approximation (loratadine/chlorpheniramine-like). ESTIMATED, deliberately broad, and the tag fallback also requires a halo or ether tag so aniline itself does not match.",
+      "reference": "antihistamine scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 2,
+        "min_atoms": 14,
+        "elements": {"C": 14, "N": 1},
+        "subgraphs": ["tertiary_amine"]
+      },
+      "tags": {"all": ["aromatic", "amine"], "any": ["halo", "ether"]},
+      "effects": {"antihistamine": 2}
+    }
+  ]
+}

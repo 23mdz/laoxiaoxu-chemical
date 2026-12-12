@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "description": "V1.4 JUnit fixture emulating a content pack that adds one SAR rule. The scaffold tag and the rule id are test-only; this is not a pharmacological claim. The rule references the built-in 'ester' pattern, so it also proves that a pack rule can reuse shipped patterns and take effect immediately.",
+  "rules": [
+    {
+      "id": "test_ester_probe",
+      "comment": "Test-only rule: any molecule with a matching ester pattern (or a species tagged test_scaffold) infers sedative level 1. Proves a newly loaded pack rule takes effect.",
+      "reference": "V1.4 test fixture",
+      "confidence": "ESTIMATED",
+      "match": {
+        "min_atoms": 9,
+        "subgraphs": ["ester"]
+      },
+      "tags": {"all": ["test_scaffold"]},
+      "effects": {"sedative": 1}
+    }
+  ]
+}
