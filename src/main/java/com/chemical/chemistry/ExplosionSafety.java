@@ -221,12 +221,38 @@ public final class ExplosionSafety
     }
 
     /**
-     * Shared detonation core. {@code material == null} is the legacy call site
-     * and keeps the pre-V2.1 presentation exactly (no material audio / burst,
-     * full radius, {@link #SCORCH_LIMIT} residue).
+     * Budgeted detonation wrapper for design-platform-quality §4 C: the real
+     * blast cost is measured per detonation and fed to
+     * {@code BudgetGovernor} under the {@code explosion} system.
+     *
+     * <p><b>Degradation note.</b> The intended degraded action is "delay one
+     * tick". The only vanilla deferral available here is
+     * {@code level.scheduleTick(pos, block, 1)}, and that hook invokes
+     * {@code Block#tick} on the block at {@code pos}: no vessel block re-enters
+     * {@code detonate()} from a scheduled tick, so scheduling would silently drop
+     * the blast. This is the fallback the design allows - keep the original
+     * logic and only measure/report. {@code /chemical budgets} still shows the
+     * explosion cost (and flags it degraded after the configured streak).</p>
      */
     private static boolean detonate(ServerLevel level, BlockPos pos, double equivalentKg,
                                     MaterialRegistry.Material material, boolean preserveDrops)
+    {
+        long start = System.nanoTime();
+        try
+        {
+            return detonateNow(level, pos, equivalentKg, material, preserveDrops);
+        }
+        finally
+        {
+            com.chemical.chemistry.quality.BudgetGovernor.recordNanos(
+                    com.chemical.chemistry.quality.BudgetRegistry.EXPLOSION,
+                    System.nanoTime() - start);
+        }
+    }
+
+    /** The pre-budget detonation body; unchanged behaviour. */
+    private static boolean detonateNow(ServerLevel level, BlockPos pos, double equivalentKg,
+                                       MaterialRegistry.Material material, boolean preserveDrops)
     {
         if (level == null || pos == null) return false;
         if (!SafetyRegistry.explosionEnabled()) return false;

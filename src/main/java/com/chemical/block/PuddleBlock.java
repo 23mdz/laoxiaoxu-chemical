@@ -114,13 +114,50 @@ public class PuddleBlock extends Block
     @Override
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random)
     {
-        int puddleLevel = state.getValue(LEVEL);
-        switch (state.getValue(TYPE))
+        long start = System.nanoTime();
+        try
         {
-            case ACID -> tickAcid(level, pos, puddleLevel, random);
-            case FLAMMABLE -> tickFlammable(level, pos, puddleLevel, random);
-            case TOXIC -> tickToxic(level, pos, puddleLevel, random);
+            // design-platform-quality §4 C: each puddle records its own random-tick
+            // cost. While the puddle budget is degraded the tick keeps only the
+            // harmless lifetime bookkeeping (see tickDegraded) - no entity damage,
+            // no corrosion, no ignition and no poison.
+            if (com.chemical.chemistry.quality.BudgetGovernor.isDegraded(
+                    com.chemical.chemistry.quality.BudgetRegistry.PUDDLE))
+            {
+                tickDegraded(level, pos, state, random);
+                return;
+            }
+            int puddleLevel = state.getValue(LEVEL);
+            switch (state.getValue(TYPE))
+            {
+                case ACID -> tickAcid(level, pos, puddleLevel, random);
+                case FLAMMABLE -> tickFlammable(level, pos, puddleLevel, random);
+                case TOXIC -> tickToxic(level, pos, puddleLevel, random);
+            }
         }
+        finally
+        {
+            com.chemical.chemistry.quality.BudgetGovernor.recordNanos(
+                    com.chemical.chemistry.quality.BudgetRegistry.PUDDLE,
+                    System.nanoTime() - start);
+        }
+    }
+
+    /**
+     * Degraded puddle tick: one merged, harmless pass. It only applies the slow
+     * evaporation that keeps a puddle finite; the damaging or explosive effects
+     * (contact damage, armour/shield wear, block corrosion, ignition and poison)
+     * are skipped for this tick and resume once the governor leaves the degraded
+     * state. Nothing here can throw: a budget failure must never crash a chunk.
+     */
+    private void tickDegraded(ServerLevel level, BlockPos pos, BlockState state,
+                              RandomSource random)
+    {
+        if (state.getValue(TYPE) != Type.TOXIC) return;
+        int puddleLevel = state.getValue(LEVEL);
+        if (random.nextDouble() >= HazardPuddleRules.evaporationChance(puddleLevel)) return;
+        if (puddleLevel <= 1) level.removeBlock(pos, false);
+        else level.setBlock(pos, state.setValue(LEVEL, puddleLevel - 1), 3);
     }
 
     private void tickAcid(ServerLevel level, BlockPos pos, int puddleLevel, RandomSource random)

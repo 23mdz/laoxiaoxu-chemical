@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "total_max_ms_per_tick": 2.0,
+  "systems": {
+    "puddle": {
+      "max_ms_per_tick": 0.20,
+      "degrade_after_ticks": 20,
+      "degrade_factor": 0.5
+    },
+    "explosion": {
+      "max_ms_per_tick": 0.15,
+      "degrade_after_ticks": 20,
+      "degrade_factor": 0.5
+    },
+    "reaction": {
+      "max_ms_per_tick": 0.50,
+      "degrade_after_ticks": 20,
+      "degrade_factor": 0.5
+    },
+    "hazard": {
+      "max_ms_per_tick": 0.20,
+      "degrade_after_ticks": 20,
+      "degrade_factor": 0.5
+    },
+    "generator": {
+      "max_ms_per_tick": 0.30,
+      "degrade_after_ticks": 20,
+      "degrade_factor": 0.5
+    },
+    "network": {
+      "max_ms_per_tick": 0.40,
+      "degrade_after_ticks": 20,
+      "degrade_factor": 0.5
+    }
+  }
+}

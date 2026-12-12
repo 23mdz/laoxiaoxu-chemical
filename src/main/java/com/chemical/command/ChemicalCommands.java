@@ -255,6 +255,8 @@ public final class ChemicalCommands
                                                         DoubleArgumentType.getDouble(ctx, "grams")))))))
                 // V6: current-dimension network tick statistics (read-only).
                 .then(Commands.literal("stats").executes(ctx -> stats(ctx.getSource())))
+                // Quality §4 C: per-system tick budget consumption (read-only).
+                .then(Commands.literal("budgets").executes(ctx -> budgets(ctx.getSource())))
                 // V6: read-only archive of incident reports near the player.
                 .then(Commands.literal("incidents").executes(ctx -> incidents(ctx.getSource())))
                 // V6: challenge mode on/off (config default in challenge.json).
@@ -917,6 +919,43 @@ public final class ChemicalCommands
         return 1;
     }
 
+    // ---------------------------------------------- tick budget (quality §4) ----
+
+    /**
+     * Pure chat report of the unified tick budget table: one row per system with
+     * its configured max, rolling average, last sample, degraded flag and
+     * effective factor, plus the shared whole-server budget in the header.
+     */
+    static List<String> budgetLines(List<com.chemical.chemistry.quality.BudgetGovernor.View> views,
+                                    double totalMaxMsPerTick)
+    {
+        List<String> lines = new ArrayList<>((views == null ? 0 : views.size()) + 1);
+        lines.add(String.format(Locale.ROOT,
+                "Chemical tick budgets (total max %.2f ms/tick)", totalMaxMsPerTick));
+        if (views != null)
+        {
+            for (com.chemical.chemistry.quality.BudgetGovernor.View view : views)
+                lines.add(String.format(Locale.ROOT,
+                        "  %-9s max %5.2f ms  avg %6.3f ms  last %6.3f ms"
+                                + "  degraded %s  factor %.2f  samples %d",
+                        view.system(), view.maxMsPerTick(), view.averageMs(), view.lastMs(),
+                        view.degraded() ? "YES" : "no", view.factor(), view.samples()));
+        }
+        return List.copyOf(lines);
+    }
+
+    /**
+     * {@code /chemical budgets}: read-only per-system budget consumption. It never
+     * reloads or resets the governor, so two invocations show real movement.
+     */
+    private static int budgets(CommandSourceStack source)
+    {
+        for (String line : budgetLines(com.chemical.chemistry.quality.BudgetGovernor.views(),
+                com.chemical.chemistry.quality.BudgetRegistry.totalMaxMsPerTick()))
+            source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
     // -------------------------------------------------- V6 incident archive ----
 
     /**
@@ -1165,13 +1204,19 @@ public final class ChemicalCommands
         // V1.3a: the drug table is pure data; reload it with the rest so a data
         // pack can change dimensions/doses without restarting the server.
         com.chemical.core.effect.EffectRegistry.reload();
+        // Quality §4 C: the unified tick budget table is data too. A successful
+        // reload bumps its generation, which resets the governor on next access;
+        // a corrupt document keeps the previous good table.
+        com.chemical.chemistry.quality.BudgetRegistry.reload();
         // V6: challenge switches are data too, so /chemical reload re-reads them
         ChallengeMode.reload();
         source.sendSuccess(() -> Component.literal(
                 "reloaded data tables: " + com.chemical.chemistry.SubstanceManager.all().size()
                         + " substances, " + com.chemical.reaction.ReactionRegistry.all().size()
                         + " reactions, " + com.chemical.core.effect.EffectRegistry.dimensionIds().size()
-                        + " drug dimensions"), false);
+                        + " drug dimensions, "
+                        + com.chemical.chemistry.quality.BudgetRegistry.systems().size()
+                        + " tick budgets"), false);
         return 1;
     }
 

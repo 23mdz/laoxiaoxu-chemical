@@ -69,7 +69,23 @@ public final class NetworkScheduler
         if (state == null) return;
 
         long start = System.nanoTime();
+        try
+        {
+            tickTracked(level, state, start);
+        }
+        finally
+        {
+            // Read-only statistic (design-platform-quality §4 C): the budget never
+            // changes what the network pass does, it only feeds /chemical budgets.
+            com.chemical.chemistry.quality.BudgetGovernor.recordNanos(
+                    com.chemical.chemistry.quality.BudgetRegistry.NETWORK,
+                    System.nanoTime() - start);
+        }
+    }
 
+    /** The pre-budget tick body; separate so the measurement covers all of it. */
+    private static void tickTracked(Level level, LevelState state, long start)
+    {
         if (!state.dirty.isEmpty())
             rebuild(level, state);
 
