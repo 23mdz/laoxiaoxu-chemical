@@ -191,7 +191,13 @@ public final class ChemicalCommands
                                 .then(Commands.argument("state",
                                                 com.mojang.brigadier.arguments.BoolArgumentType.bool())
                                         .executes(ctx -> flowsheetCommit(ctx.getSource(),
-                                                com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "state"))))))
+                                                com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "state")))))
+                        // P6c: dry-run plan for one route target (RouteBrowser x
+                        // apparatus requirement). Never places a block.
+                        .then(Commands.literal("plan")
+                                .then(Commands.argument("target", StringArgumentType.word())
+                                        .executes(ctx -> flowsheetPlan(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "target"))))))
                 .then(Commands.literal("stream")
                         .executes(ctx -> streamSummary(ctx.getSource())))
                 // P3.8-2: material/energy balance of one network, printed from the
@@ -1107,6 +1113,32 @@ public final class ChemicalCommands
         }
         proposeCatalogLoaded = true;
         return proposeCatalog;
+    }
+
+    /**
+     * {@code /chemical flowsheet plan <target>}: dry-run plan from the first
+     * route the existing {@link RouteBrowser} computes. Prints the ordered steps
+     * and the apparatus requirement; never places a block. A target without a
+     * route reports the {@value FlowsheetPlan#NO_ROUTE} token.
+     */
+    private static int flowsheetPlan(CommandSourceStack source, String target)
+    {
+        RouteResult result = RouteBrowser.fromRegistry().routes(RouteQuery.of(target)
+                .withMaxSteps(RouteQuery.DEFAULT_MAX_STEPS)
+                .withMaxRoutes(1));
+        List<String> lines = FlowsheetPlan.lines(result);
+        if (FlowsheetPlan.first(result) == null)
+        {
+            source.sendFailure(Component.literal(lines.get(0)));
+            for (int i = 1; i < lines.size(); i++)
+            {
+                String extra = lines.get(i);
+                source.sendSuccess(() -> Component.literal(extra), false);
+            }
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
     }
 
     private static VesselBlockEntity lookedAtVessel(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException
