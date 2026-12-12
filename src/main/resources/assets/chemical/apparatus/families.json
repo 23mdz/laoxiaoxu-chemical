@@ -27,17 +27,17 @@
         "erlenmeyer",
         "iodine_flask",
         "kjeldahl_flask",
+        "distillation_flask",
         "pear_flask",
         "volumetric_flask",
         "filter_flask",
-        "suction_flask",
-        "retort"
+        "suction_flask"
       ]
     },
     {
-      "id": "distillation_flask",
+      "id": "retort",
       "variants": [
-        "distillation_flask"
+        "retort"
       ]
     },
     {
@@ -121,25 +121,20 @@
       "variants": [
         "thermometer",
         "hydrometer",
-        "saccharimeter",
+        "saccharimeter"
+      ]
+    },
+    {
+      "id": "balance",
+      "variants": [
         "balance"
       ]
     },
     {
-      "id": "litmus_paper",
+      "id": "indicator",
       "variants": [
-        "litmus_paper"
-      ]
-    },
-    {
-      "id": "phenolphthalein",
-      "variants": [
-        "phenolphthalein"
-      ]
-    },
-    {
-      "id": "methyl_orange",
-      "variants": [
+        "litmus_paper",
+        "phenolphthalein",
         "methyl_orange"
       ]
     },
@@ -172,7 +167,12 @@
       "id": "connecting_tube",
       "variants": [
         "connecting_tube",
-        "siphon",
+        "siphon"
+      ]
+    },
+    {
+      "id": "branch_tube",
+      "variants": [
         "y_tube",
         "t_tube"
       ]
@@ -196,7 +196,12 @@
         "distilling_head",
         "fractionating_head",
         "thermometer_adapter",
-        "receiver_adapter",
+        "receiver_adapter"
+      ]
+    },
+    {
+      "id": "connector",
+      "variants": [
         "connector"
       ]
     },

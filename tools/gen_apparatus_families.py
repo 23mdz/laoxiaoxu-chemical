@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the P1 apparatus family/alias tables from the legacy builtin list.
 
-The 35-family split is the conservative choice: 28 glassware families plus
+The 36-family split is the conservative baseline: 29 glassware families plus
 the seven machines (each machine stays a single verb).
 
 Run from the repository root:
@@ -23,9 +23,10 @@ FAMILIES: list[tuple[str, list[str]]] = [
                    "centrifuge_tube", "colorimetric_tube"]),
     ("beaker", ["beaker", "tall_beaker"]),
     ("flask", ["round_flask", "multi_neck_flask", "flat_flask", "erlenmeyer",
-               "iodine_flask", "kjeldahl_flask", "pear_flask",
-               "volumetric_flask", "filter_flask", "suction_flask", "retort"]),
-    ("distillation_flask", ["distillation_flask"]),
+               "iodine_flask", "kjeldahl_flask", "distillation_flask",
+               "pear_flask", "volumetric_flask", "filter_flask",
+               "suction_flask"]),
+    ("retort", ["retort"]),
     ("dish", ["evaporating_dish", "petri_dish", "watch_glass",
               "crystallizing_dish"]),
     ("cylinder", ["measuring_cylinder", "measuring_cup"]),
@@ -40,21 +41,21 @@ FAMILIES: list[tuple[str, list[str]]] = [
     ("burette", ["burette", "acid_burette", "alkali_burette", "micro_burette",
                  "semimicro_burette"]),
     ("dropper", ["dropper"]),
-    ("gauge", ["thermometer", "hydrometer", "saccharimeter", "balance"]),
-    ("litmus_paper", ["litmus_paper"]),
-    ("phenolphthalein", ["phenolphthalein"]),
-    ("methyl_orange", ["methyl_orange"]),
+    ("gauge", ["thermometer", "hydrometer", "saccharimeter"]),
+    ("balance", ["balance"]),
+    ("indicator", ["litmus_paper", "phenolphthalein", "methyl_orange"]),
     ("condenser", ["condenser", "liebig_condenser", "allihn_condenser",
                    "coil_condenser", "air_condenser"]),
     ("fractionating_column", ["fractionating_tube", "fractionating_column",
                               "rectifying_column"]),
     ("drying_tube", ["drying_tube", "drying_tower"]),
-    ("connecting_tube", ["connecting_tube", "siphon", "y_tube", "t_tube"]),
+    ("connecting_tube", ["connecting_tube", "siphon"]),
+    ("branch_tube", ["y_tube", "t_tube"]),
     ("stopper", ["stopper", "glass_stopper"]),
     ("valve", ["valve"]),
     ("distilling_head", ["distilling_head", "fractionating_head",
-                         "thermometer_adapter", "receiver_adapter",
-                         "connector"]),
+                         "thermometer_adapter", "receiver_adapter"]),
+    ("connector", ["connector"]),
     ("funnel", ["funnel", "glass_funnel", "fritted_funnel",
                 "buchner_funnel"]),
     ("filter", ["fritted_filter_ball", "fritted_filter"]),
@@ -100,8 +101,8 @@ def main() -> None:
             alias[variant] = {"family": family, "variant": variant}
             mapped.append(variant)
 
-    if len(FAMILIES) != 35:
-        fail(f"expected 35 families, found {len(FAMILIES)}")
+    if len(FAMILIES) != 36:
+        fail(f"expected 36 families, found {len(FAMILIES)}")
     if len(mapped) != 99 or len(set(mapped)) != 99:
         fail(f"expected 99 unique legacy ids, found {len(mapped)}")
 
