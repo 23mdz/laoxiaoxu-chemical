@@ -137,4 +137,43 @@ class HazardSelfTest
         assertThrows(IllegalArgumentException.class,
                 () -> HazardRegistry.applyJson("{not json", TEST_WHERE));
     }
+
+    @Test
+    void everyDimensionHasFiveDistinguishableEffectLevels()
+    {
+        for (HazardRegistry.Dimension dimension : HazardRegistry.Dimension.values())
+        {
+            HazardRegistry.Effect level0 = HazardRegistry.effect(dimension, 0);
+            assertTrue(level0.isNone(), dimension + " level 0 must be inert");
+
+            HazardRegistry.Effect previous = level0;
+            for (int level = 1; level <= HazardRegistry.MAX_LEVEL; level++)
+            {
+                HazardRegistry.Effect current = HazardRegistry.effect(dimension, level);
+                assertTrue(current.damageHp() > previous.damageHp(),
+                        dimension + " level " + level + " must raise damage over level " + (level - 1));
+                assertTrue(current.durationS() >= previous.durationS(), dimension + " duration must not fall");
+                assertTrue(current.radiusBlocks() >= previous.radiusBlocks(), dimension + " radius must not fall");
+                assertTrue(current.armorDamage() >= previous.armorDamage(), dimension + " armour damage must not fall");
+                assertTrue(current.penetration() >= previous.penetration(), dimension + " penetration must not fall");
+                assertTrue(current.penetration() <= 1.0, dimension + " penetration stays within 0..1");
+                previous = current;
+            }
+            assertTrue(previous.damageHp() >= 3.0, dimension + " level 5 must be clearly dangerous");
+            assertTrue(previous.durationS() > level0.durationS(), dimension + " level 5 must last");
+        }
+    }
+
+    @Test
+    void effectRequestsAreClampedIntoTheCurveRange()
+    {
+        for (HazardRegistry.Dimension dimension : HazardRegistry.Dimension.values())
+        {
+            assertEquals(HazardRegistry.effect(dimension, 0), HazardRegistry.effect(dimension, -7));
+            assertEquals(HazardRegistry.effect(dimension, HazardRegistry.MAX_LEVEL),
+                    HazardRegistry.effect(dimension, 99));
+        }
+        assertTrue(HazardRegistry.effect(null, 3).isNone());
+        assertEquals(4, HazardRegistry.Dimension.values().length);
+    }
 }
