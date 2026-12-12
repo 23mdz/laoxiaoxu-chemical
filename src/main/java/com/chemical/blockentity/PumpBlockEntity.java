@@ -3,6 +3,8 @@ package com.chemical.blockentity;
 import com.chemical.ChemicalRegistries;
 import com.chemical.block.PumpBlock;
 import com.chemical.container.IChemicalContainer;
+import com.chemical.apparatus.network.ApparatusNetwork;
+import com.chemical.apparatus.network.NetworkAlarm;
 import com.chemical.apparatus.network.NetworkNode;
 import com.chemical.apparatus.network.NetworkPort;
 import com.chemical.apparatus.network.NetworkPorts;
@@ -58,6 +60,8 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
     private MachineSettingsBlockEntity.ControlMode controlMode = MachineSettingsBlockEntity.ControlMode.MANUAL;
     /** Strongest neighbour signal 0..15 (transient, update-tag only). */
     private int redstoneSignal;
+    /** P2.7: the containing network reported a failure status (synced to clients). */
+    private boolean alarmActive;
     /** Last snapshot pushed to clients (dashboard sync). */
     private int lastSyncSignature;
     /**
@@ -178,6 +182,25 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
+    /** P2.7: true while the containing network reports a failure status. */
+    public boolean isAlarmActive()
+    {
+        return alarmActive;
+    }
+
+    /**
+     * P2.7: sets the network alarm flag. Persisted and pushed to clients so the
+     * renderer can stop the gears; only a change marks and syncs the block.
+     */
+    public void setAlarmActive(boolean active)
+    {
+        if (active == alarmActive) return;
+        alarmActive = active;
+        setChanged();
+        if (level != null && !level.isClientSide)
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
     /**
      * Speed after the redstone mode modulation: ANALOG scales the configured
      * RPM by signal / 15, SWITCH runs at the full RPM while the signal is
@@ -224,6 +247,9 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         }
         if (pump.tickCounter % 20 == 0)
         {
+            // P2.7: sample the network alarm once per second; a pump without a
+            // network (or in a clean network) is not alarming
+            pump.updateNetworkAlarm(level, pos);
             // keep an open dashboard live (the tank used to freeze at the value
             // it had when the screen was opened)
             int signature = pump.stateSignature();
@@ -235,13 +261,30 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         }
     }
 
+    /**
+     * P2.7: samples the alarm state of the containing network and syncs it to
+     * the clients so the renderer can stop the gears. Runs every 20 ticks from
+     * the server ticker; {@link NetworkAlarm#isAlarm} yields false for a null
+     * network, so an unconnected pump never alarms on its own.
+     */
+    private void updateNetworkAlarm(Level level, BlockPos pos)
+    {
+        ApparatusNetwork network = NetworkScheduler.networkAt(level, pos);
+        boolean alarm = NetworkAlarm.isAlarm(network);
+        if (alarm == alarmActive) return;
+        setAlarmActive(alarm);
+        // the dashboard sync below runs in the same tick: skip its duplicate
+        lastSyncSignature = stateSignature();
+    }
+
     private int stateSignature()
     {
         return (int) Math.round(tank.getMass("water") * 10.0)
                 ^ (speedRpm << 8)
                 ^ (isExtractMode() ? 0x4000 : 0)
                 ^ (controlMode.ordinal() << 16)
-                ^ (redstoneSignal << 20);
+                ^ (redstoneSignal << 20)
+                ^ (alarmActive ? 0x01000000 : 0);
     }
 
     private void transferToVessels(Level level, BlockPos pos, BlockState state)
@@ -328,6 +371,7 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         tag.putInt("speed_rpm", speedRpm);
         tag.putByte("control_mode", controlMode.id());
         tag.putInt("redstone_signal", redstoneSignal);
+        tag.putBoolean("alarm_active", alarmActive);
         return tag;
     }
 
@@ -418,6 +462,10 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         // update-tag only (never persisted): live dashboard signal
         if (tag.contains("redstone_signal"))
             redstoneSignal = Math.max(0, Math.min(15, tag.getInt("redstone_signal")));
+        // P2.7: persisted so a loaded chunk keeps the alarm state until the next
+        // 20-tick network sample; also carried by the update tag to the client
+        if (tag.contains("alarm_active"))
+            alarmActive = tag.getBoolean("alarm_active");
         lastSyncSignature = stateSignature();
     }
 
@@ -428,6 +476,7 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         tag.put("tank", tank.serializeNBT());
         tag.putInt("speed_rpm", speedRpm);
         tag.putByte("control_mode", controlMode.id());
+        tag.putBoolean("alarm_active", alarmActive);
         BlockEntitySave.stamp(SaveCategory.PUMP, tag);
     }
 }

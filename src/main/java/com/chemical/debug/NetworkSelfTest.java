@@ -53,6 +53,7 @@ public final class NetworkSelfTest
             thermometerRedstone();
             pumpWaterOnly();
             pumpBucketSlot();
+            pumpAlarmSerialization();
             coolantLoop();
             coolingJacket();
             jacketWaterOnly();
@@ -484,6 +485,37 @@ public final class NetworkSelfTest
         check("jacket dashboard has no bucket slot",
                 !jacketMenu.hasBucketSlot() && jacketMenu.slots.isEmpty());
         jacketMenu.removed(fake);
+    }
+
+    /**
+     * P2.7: the pump alarm flag drives the renderer (gears stop). It has to
+     * survive the update tag (client sync), the NBT round-trip, and must be
+     * cleared by the 20-tick sampler when the network reports no failure.
+     */
+    private static void pumpAlarmSerialization()
+    {
+        BlockPos pos = clearArea(6);
+        level.setBlock(pos, blockOf("pump").defaultBlockState(), 3);
+        if (!(level.getBlockEntity(pos) instanceof com.chemical.blockentity.PumpBlockEntity pump))
+        {
+            check("pump alarm pump placed", false);
+            return;
+        }
+        check("a fresh pump is not in alarm", !pump.isAlarmActive());
+        pump.setAlarmActive(true);
+        check("pump alarm setter updates the visible state", pump.isAlarmActive());
+        check("pump alarm reaches the client update tag",
+                pump.getUpdateTag().getBoolean("alarm_active"));
+        net.minecraft.nbt.CompoundTag saved = pump.saveWithoutMetadata();
+        check("pump alarm is persisted in NBT", saved.getBoolean("alarm_active"));
+        pump.setAlarmActive(false);
+        pump.load(saved);
+        check("pump alarm survives a save/load round-trip", pump.isAlarmActive());
+        // 20 server ticks: the sampler runs networkAt/isAlarm and clears a stale
+        // alarm because this lone pump has no failing network node
+        for (int i = 0; i < 20; i++)
+            com.chemical.blockentity.PumpBlockEntity.tick(level, pos, level.getBlockState(pos), pump);
+        check("pump tick clears a stale alarm on a clean network", !pump.isAlarmActive());
     }
 
     private static void coolantLoop()
