@@ -2,6 +2,7 @@ package com.chemical.chemistry.hazard;
 
 import com.chemical.api.Substance;
 import com.chemical.api.SubstanceState;
+import com.chemical.core.species.impl.SpeciesExtras;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -11,6 +12,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,14 +24,15 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * V1.1 data-driven hazard classifier.
+ * V1.1 data-driven hazard classifier, expanded in V7.3.
  *
  * <p>Input: a {@link Substance} plus an optional {@link HazardAnnotation}
  * (the hand-written seed data). Output: a {@link HazardAssessment}. The
  * classifier never learns substance ids: the shipped
- * {@code data/chemical/hazards/rules.json} carries 12..18 rules whose match
+ * {@code data/chemical/hazards/rules.json} carries 25..32 rules whose match
  * predicates read the existing substance fields (id, formula, state, flags,
- * elements). Rules are evaluated in file order; the first matching rule wins.
+ * elements) and, optionally, the authored functional-group tags. Rules are
+ * evaluated in file order; the first matching rule wins.
  * A substance with no matching rule and no handwritten annotation gets
  * {@link HazardAssessment#UNKNOWN} — the classifier does not guess.</p>
  *
@@ -42,8 +45,19 @@ import java.util.regex.PatternSyntaxException;
  * <p>Rule semantics: {@code ids} and {@code formula_regex} form one identity
  * group (either may match); every other listed condition must also hold.
  * Within one condition list the values are OR-ed. A missing condition is not
- * constrained. A rule with no conditions is rejected so a malformed data pack
- * cannot turn into a catch-all.</p>
+ * constrained. {@code functional_groups_all}/{@code functional_groups_any}
+ * read the optional authored structure tags (e.g. {@code nitro},
+ * {@code peroxide}) so V7.3 rules can use element + structure instead of
+ * formula text alone. A rule with no conditions is rejected so a malformed
+ * data pack cannot turn into a catch-all.</p>
+ *
+ * <p><strong>Extensibility:</strong> the shipped file is the base table. A
+ * data pack / companion mod may add a classpath
+ * {@value #RULES_EXTRA_RESOURCE} document whose rules are appended after the
+ * base rules (duplicate ids are rejected), or call
+ * {@link #extendRulesJson(String, String)} at runtime. Built-in rules
+ * therefore always keep first-match priority, and a pack cannot replace
+ * them.</p>
  *
  * <p><strong>Problem:</strong> turn the shipped rule document plus hand-written
  * seed values into one deterministic four-dimension assessment, without
@@ -58,16 +72,18 @@ import java.util.regex.PatternSyntaxException;
  *
  * <p><strong>Callers:</strong> {@link HazardRegistry} (the public assessment
  * view), {@code ChemicalCommands} for hazard inspection, and the headless
- * self-test/JUnit suites that check the 20 textbook anchors and the
- * precedence rules.</p>
+ * self-test/JUnit suites that check the textbook anchors and the precedence
+ * rules.</p>
  */
 public final class HazardClassifier
 {
     /** Classpath location of the shipped rule data. */
     public static final String RULES_RESOURCE = "data/chemical/hazards/rules.json";
-    /** Shipped rule-count contract from the long-term plan (12..18). */
-    public static final int MIN_SHIPPED_RULES = 12;
-    public static final int MAX_SHIPPED_RULES = 18;
+    /** Optional classpath extension document appended after the shipped rules. */
+    public static final String RULES_EXTRA_RESOURCE = "data/chemical/hazards/rules_extra.json";
+    /** Shipped rule-count contract: V7.3 requires at least 25 rules. */
+    public static final int MIN_SHIPPED_RULES = 25;
+    public static final int MAX_SHIPPED_RULES = 32;
 
     /** Chemical element token inside a formula: {@code CuSO4} -> Cu, S, O. */
     private static final Pattern ELEMENT_TOKEN = Pattern.compile("[A-Z][a-z]?");
@@ -95,13 +111,26 @@ public final class HazardClassifier
      */
     public static HazardAssessment classify(Substance substance, HazardAnnotation handwritten)
     {
+        return classify(substance, handwritten, null);
+    }
+
+    /**
+     * Assessment with explicit structure data. {@link HazardRegistry} passes
+     * the functional-group tags loaded with the shipped catalog; callers that
+     * have a {@link SpeciesExtras} snapshot (data packs, tests) can pass it
+     * directly. A null snapshot simply leaves the structure conditions
+     * unmatched instead of guessing.
+     */
+    public static HazardAssessment classify(Substance substance, HazardAnnotation handwritten,
+                                            SpeciesExtras extras)
+    {
         if (substance == null) return HazardAssessment.UNKNOWN;
-        HazardAssessment estimated = ruleAssessment(substance);
+        HazardAssessment estimated = ruleAssessment(substance, extras);
         if (handwritten == null || handwritten.isEmpty()) return estimated;
         return merge(handwritten, estimated);
     }
 
-    /** Number of loaded rules (the shipped file must stay in 12..18). */
+    /** Number of loaded rules (the shipped file must stay in 25..32). */
     public static int ruleCount()
     {
         return table().rules().size();
@@ -127,7 +156,20 @@ public final class HazardClassifier
         }
         try
         {
-            snapshot = parse(json, RULES_RESOURCE);
+            Snapshot base = parse(json, RULES_RESOURCE);
+            String extraJson = readResource(RULES_EXTRA_RESOURCE);
+            if (extraJson != null)
+            {
+                try
+                {
+                    base = append(base, parse(extraJson, RULES_EXTRA_RESOURCE));
+                }
+                catch (RuntimeException e)
+                {
+                    warn("Bad hazard rule extension {}; keeping the shipped rules only", RULES_EXTRA_RESOURCE);
+                }
+            }
+            snapshot = base;
         }
         catch (RuntimeException e)
         {
@@ -149,22 +191,62 @@ public final class HazardClassifier
         loaded = true;
     }
 
+    /**
+     * Appends rules from a JSON document after the currently loaded table.
+     * This is the runtime extension hook for data packs: shipped rules keep
+     * first-match priority and duplicate ids are rejected (first wins).
+     */
+    public static synchronized void extendRulesJson(String json, String where)
+    {
+        snapshot = append(table(), parse(json, where));
+        loaded = true;
+    }
+
+    /** Appends {@code extra} after {@code base}, skipping duplicate ids. */
+    private static Snapshot append(Snapshot base, Snapshot extra)
+    {
+        List<Rule> merged = new ArrayList<>(base.rules());
+        Set<String> seen = new HashSet<>();
+        for (Rule rule : base.rules()) seen.add(rule.id());
+        for (Rule rule : extra.rules())
+        {
+            if (!seen.add(rule.id()))
+            {
+                warn("Hazard rule extension repeats id '{}'; the first rule wins", rule.id());
+                continue;
+            }
+            merged.add(rule);
+        }
+        return new Snapshot(List.copyOf(merged));
+    }
+
     private static Snapshot table()
     {
         if (!loaded) loadBuiltin();
         return snapshot;
     }
 
-    private static HazardAssessment ruleAssessment(Substance substance)
+    private static HazardAssessment ruleAssessment(Substance substance, SpeciesExtras extras)
     {
         Set<String> elements = elementsOf(substance.formula());
+        Set<String> groups = groupsOf(extras);
         for (Rule rule : table().rules())
         {
-            if (!rule.match().matches(substance, elements)) continue;
+            if (!rule.match().matches(substance, elements, groups)) continue;
             return new HazardAssessment(rule.corrosive(), rule.flammable(), rule.toxic(), rule.reactive(),
                     rule.toxicClass(), rule.route(), rule.confidence());
         }
         return HazardAssessment.UNKNOWN;
+    }
+
+    /** Lower-cased authored functional-group tags; empty when no structure is authored. */
+    private static Set<String> groupsOf(SpeciesExtras extras)
+    {
+        if (extras == null || extras.functionalGroups().isEmpty()) return Set.of();
+        Set<String> groups = new LinkedHashSet<>();
+        for (String group : extras.functionalGroups())
+            if (group != null && !group.isBlank()) groups.add(group.trim().toLowerCase(Locale.ROOT));
+        return Collections.unmodifiableSet(groups);
     }
 
     private static HazardAssessment merge(HazardAnnotation written, HazardAssessment estimated)
@@ -305,16 +387,20 @@ public final class HazardClassifier
         Set<String> flagsAny = lower(strings(match, "flags_any"));
         Set<String> elementsAll = upper(strings(match, "elements_all"));
         Set<String> elementsAny = upper(strings(match, "elements_any"));
+        Set<String> groupsAll = lower(strings(match, "functional_groups_all"));
+        Set<String> groupsAny = lower(strings(match, "functional_groups_any"));
         Set<SubstanceState> states = parseStates(strings(match, "states"), id, where);
         if (states == null) return null;
         if (ids.isEmpty() && formula == null && flagsAll.isEmpty() && flagsAny.isEmpty()
-                && elementsAll.isEmpty() && elementsAny.isEmpty() && states.isEmpty())
+                && elementsAll.isEmpty() && elementsAny.isEmpty() && states.isEmpty()
+                && groupsAll.isEmpty() && groupsAny.isEmpty())
         {
             warn("{}: hazard rule '{}' has no match conditions; skipped (a catch-all is a mistake)",
                     where, id);
             return null;
         }
-        return new Match(ids, formula, flagsAll, flagsAny, states, elementsAll, elementsAny);
+        return new Match(ids, formula, flagsAll, flagsAny, states, elementsAll, elementsAny,
+                groupsAll, groupsAny);
     }
 
     private static Set<SubstanceState> parseStates(Set<String> values, String id, String where)
@@ -473,13 +559,16 @@ public final class HazardClassifier
     /**
      * One rule predicate. Identity ({@code ids}/{@code formula}) is an OR
      * group; every other set must also match. Empty sets are unconstrained.
+     * {@code groupsAll}/{@code groupsAny} read the authored functional-group
+     * tags of the substance (empty when no structure is authored).
      */
     private record Match(Set<String> ids, Pattern formula,
                          Set<String> flagsAll, Set<String> flagsAny,
                          Set<SubstanceState> states,
-                         Set<String> elementsAll, Set<String> elementsAny)
+                         Set<String> elementsAll, Set<String> elementsAny,
+                         Set<String> groupsAll, Set<String> groupsAny)
     {
-        boolean matches(Substance substance, Set<String> elements)
+        boolean matches(Substance substance, Set<String> elements, Set<String> groups)
         {
             if (!ids.isEmpty() || formula != null)
             {
@@ -492,6 +581,8 @@ public final class HazardClassifier
             if (!flagsAny.isEmpty() && Collections.disjoint(flagsAny, substance.flags())) return false;
             if (!elementsAll.isEmpty() && !elements.containsAll(elementsAll)) return false;
             if (!elementsAny.isEmpty() && Collections.disjoint(elementsAny, elements)) return false;
+            if (!groupsAll.isEmpty() && !groups.containsAll(groupsAll)) return false;
+            if (!groupsAny.isEmpty() && Collections.disjoint(groupsAny, groups)) return false;
             return true;
         }
     }

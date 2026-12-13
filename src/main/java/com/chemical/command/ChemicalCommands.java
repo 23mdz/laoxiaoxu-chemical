@@ -6,6 +6,7 @@ import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.ChallengeMode;
+import com.chemical.chemistry.FertilizerInference;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
 import com.chemical.chemistry.template.ReactionTemplateRegistry;
@@ -102,6 +103,12 @@ public final class ChemicalCommands
         // otherwise spawn apparatus or inspect every vessel with it
         var chemical = Commands.literal("chemical").requires(src -> src.hasPermission(2))
                 .then(Commands.literal("inspect").executes(ctx -> inspect(ctx.getSource())))
+                // V7.2: read-only N/P/K grade inference for one substance; no
+                // recipe/synthesis output is attached to this node.
+                .then(Commands.literal("fertilizer")
+                        .then(Commands.argument("substance", StringArgumentType.word())
+                                .executes(ctx -> fertilizer(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "substance")))))
                 .then(SearchCommands.searchNode())
                 .then(SearchCommands.knowledgeNode())
                 .then(Commands.literal("dump")
@@ -322,6 +329,54 @@ public final class ChemicalCommands
         source.sendSuccess(() -> Component.literal(
                 "  specific heat: " + com.chemical.chemistry.ThermoRegistry.specificHeat(id, sub.state()) + " J/g/K"), false);
         return 1;
+    }
+
+    /**
+     * V7.2 {@code /chemical fertilizer <substance>}: prints the elemental
+     * N/P/K grade, the 0..5 strength tier and the crop hint. Read-only; the
+     * output deliberately contains no synthesis or usage guidance.
+     */
+    private static int fertilizer(CommandSourceStack source, String id)
+    {
+        var found = SubstanceManager.get(id);
+        if (found.isEmpty())
+        {
+            source.sendFailure(Component.literal("unknown substance: " + id));
+            return 0;
+        }
+        for (String line : fertilizerLines(found.get()))
+            source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    /** Pure text builder of {@code /chemical fertilizer}; tested headlessly. */
+    static List<String> fertilizerLines(Substance substance)
+    {
+        FertilizerInference.Profile profile = FertilizerInference.infer(substance);
+        List<String> lines = new ArrayList<>();
+        lines.add("fertilizer " + profile.substanceId() + " formula="
+                + (profile.formula().isBlank() ? "?" : profile.formula()));
+        lines.add(String.format(Locale.ROOT,
+                "  grade=%s strength=%d/5 total=%.2f wt%% (N=%.2f P=%.2f K=%.2f) major=%s",
+                profile.grade(), profile.strength(), profile.totalNutrientPercent(),
+                profile.nitrogenPercent(), profile.phosphorusPercent(), profile.potassiumPercent(),
+                profile.majorNutrients().isEmpty() ? "none" : profile.majorNutrients()));
+        lines.add("  crops=" + cropLabels(profile));
+        lines.add("  provenance=" + profile.confidence() + " (" + profile.note()
+                + "; read-only, no synthesis guidance)");
+        return lines;
+    }
+
+    private static String cropLabels(FertilizerInference.Profile profile)
+    {
+        if (profile.cropUses().isEmpty()) return "none";
+        StringBuilder text = new StringBuilder();
+        for (FertilizerInference.CropUse use : profile.cropUses())
+        {
+            if (text.length() > 0) text.append(", ");
+            text.append(use.label());
+        }
+        return text.toString();
     }
 
     private static int dumpReaction(CommandSourceStack source, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException

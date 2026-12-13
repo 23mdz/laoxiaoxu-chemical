@@ -76,6 +76,7 @@ public final class ChemistrySelfTest
         pressureSafety();
         overpressureExplosion();
         combustionEstimates();
+        fertilizerAndHazardInference();
         ignitionChain(level);
         titrationEndpoint();
         dataReload();
@@ -1082,6 +1083,171 @@ public final class ChemistrySelfTest
             check("water has no combustion estimate",
                     !com.chemical.chemistry.CombustionHeatEstimator
                             .estimateComposition(water.get()).known());
+    }
+
+    /**
+     * V7.2/V7.3: fertiliser N/P/K inference and the expanded hazard rules.
+     * Pure table/API checks (no world); every value is recomputed from the
+     * shipped formula data.
+     */
+    private static void fertilizerAndHazardInference()
+    {
+        var urea = com.chemical.chemistry.SubstanceManager.get("urea");
+        check("V7.2 urea is registered for fertiliser inference", urea.isPresent());
+        if (urea.isPresent())
+        {
+            var profile = com.chemical.chemistry.FertilizerInference.infer(urea.get());
+            check("urea is N-dominant with 46.6 wt% N ("
+                            + String.format("%.2f", profile.nitrogenPercent()) + " wt%)",
+                    profile.grade() == com.chemical.chemistry.FertilizerInference.Grade.N_DOMINANT
+                            && Math.abs(profile.nitrogenPercent() - 46.6466) < 0.01);
+            check("urea reaches strength 5", profile.strength() == 5);
+            check("urea feeds leafy crops", profile.cropUses().contains(
+                    com.chemical.chemistry.FertilizerInference.CropUse.LEAFY));
+            check("fertiliser inference is marked ESTIMATED",
+                    profile.confidence() == com.chemical.chemistry.hazard.Confidence.ESTIMATED);
+        }
+
+        var saltpeter = com.chemical.chemistry.SubstanceManager.get("potassium_nitrate");
+        if (saltpeter.isPresent())
+        {
+            var profile = com.chemical.chemistry.FertilizerInference.infer(saltpeter.get());
+            check("V7.2 potassium nitrate is COMPOUND (N + K, "
+                            + String.format("%.2f", profile.totalNutrientPercent()) + " wt%)",
+                    profile.grade() == com.chemical.chemistry.FertilizerInference.Grade.COMPOUND
+                            && profile.majorNutrients().size() == 2);
+            check("potassium nitrate reaches strength 5 and feeds fruit/stress crops",
+                    profile.strength() == 5
+                            && profile.cropUses().contains(
+                                    com.chemical.chemistry.FertilizerInference.CropUse.FRUIT)
+                            && profile.cropUses().contains(
+                                    com.chemical.chemistry.FertilizerInference.CropUse.STRESS));
+        }
+        else check("V7.2 potassium nitrate is registered", false);
+
+        var phosphoric = com.chemical.chemistry.SubstanceManager.get("phosphoric_acid");
+        if (phosphoric.isPresent())
+        {
+            var profile = com.chemical.chemistry.FertilizerInference.infer(phosphoric.get());
+            check("V7.2 phosphoric acid is P-dominant (31.6 wt% P)",
+                    profile.grade() == com.chemical.chemistry.FertilizerInference.Grade.P_DOMINANT
+                            && Math.abs(profile.phosphorusPercent() - 31.6081) < 0.01);
+            check("V7.2 P fertilisers feed roots and flowers",
+                    profile.cropUses().contains(
+                            com.chemical.chemistry.FertilizerInference.CropUse.ROOT)
+                            && profile.cropUses().contains(
+                                    com.chemical.chemistry.FertilizerInference.CropUse.FLOWER_FRUIT));
+        }
+
+        var water = com.chemical.chemistry.SubstanceManager.get("water");
+        if (water.isPresent())
+        {
+            var profile = com.chemical.chemistry.FertilizerInference.infer(water.get());
+            check("V7.2 a formula without N/P/K is UNKNOWN, not guessed",
+                    !profile.known()
+                            && profile.confidence() == com.chemical.chemistry.hazard.Confidence.UNKNOWN
+                            && profile.grade() == com.chemical.chemistry.FertilizerInference.Grade.NONE
+                            && profile.strength() == 0
+                            && profile.cropUses().isEmpty());
+        }
+        check("V7.2 an unparseable formula is UNKNOWN",
+                !com.chemical.chemistry.FertilizerInference.infer("v72_bad", "Zz9").known());
+
+        check("V7.3 the shipped hazard table has at least 25 rules ("
+                        + com.chemical.chemistry.hazard.HazardClassifier.ruleCount() + ")",
+                com.chemical.chemistry.hazard.HazardClassifier.ruleCount() >= 25);
+
+        var hf = new com.chemical.api.Substance("v73_hf", "HF", "HF", "HF",
+                com.chemical.api.SubstanceState.GAS, 0xFFFFFFFF, 1.0, 20.0, -83.0, 20.0,
+                Set.of("toxic", "corrosive"));
+        check("V7.3 HF is classified as FLUORIDE by inhalation",
+                com.chemical.chemistry.hazard.HazardClassifier.classify(hf).toxicClass()
+                        == com.chemical.chemistry.hazard.ToxicClass.FLUORIDE
+                        && com.chemical.chemistry.hazard.HazardClassifier.classify(hf).route()
+                        == com.chemical.chemistry.hazard.Route.INHALE);
+
+        var h2s = com.chemical.chemistry.HazardRegistry.assessment("hydrogen_sulfide");
+        check("V7.3 hydrogen sulfide is a level-5 ASPHYXIANT",
+                h2s.toxicClass() == com.chemical.chemistry.hazard.ToxicClass.ASPHYXIANT
+                        && h2s.toxicLevel() == 5 && h2s.route()
+                        == com.chemical.chemistry.hazard.Route.INHALE);
+
+        var no2 = com.chemical.chemistry.HazardRegistry.assessment("nitrogen_dioxide");
+        check("V7.3 nitrogen dioxide is a PULMONARY_IRRITANT",
+                no2.toxicClass() == com.chemical.chemistry.hazard.ToxicClass.PULMONARY_IRRITANT
+                        && no2.route() == com.chemical.chemistry.hazard.Route.INHALE);
+
+        var so3 = com.chemical.chemistry.HazardRegistry.assessment("sulfur_trioxide");
+        check("V7.3 sulfur trioxide is corrosive and reactive",
+                so3.toxicClass() == com.chemical.chemistry.hazard.ToxicClass.PULMONARY_IRRITANT
+                        && so3.corrosiveLevel() == 4 && so3.reactiveLevel() == 2);
+
+        var iodine = com.chemical.chemistry.HazardRegistry.assessment("iodine");
+        check("V7.3 solid iodine is known and CORROSIVE_GAS",
+                iodine.isKnown()
+                        && iodine.toxicClass() == com.chemical.chemistry.hazard.ToxicClass.CORROSIVE_GAS);
+
+        var nitro = com.chemical.chemistry.HazardRegistry.assessment("nitrobenzene");
+        check("V7.3 nitrobenzene uses the authored nitro structure (SYSTEMIC_POISON)",
+                nitro.toxicClass() == com.chemical.chemistry.hazard.ToxicClass.SYSTEMIC_POISON
+                        && nitro.toxicLevel() == 4);
+
+        var naf = new com.chemical.api.Substance("v73_naf", "NaF", "NaF", "NaF",
+                com.chemical.api.SubstanceState.SOLID, 0xFFFFFFFF, 1.0, 42.0, 993.0, 1700.0,
+                Set.of("toxic"));
+        check("V7.3 sodium fluoride is FLUORIDE",
+                com.chemical.chemistry.hazard.HazardClassifier.classify(naf).toxicClass()
+                        == com.chemical.chemistry.hazard.ToxicClass.FLUORIDE);
+
+        var kcn = new com.chemical.api.Substance("v73_kcn", "KCN", "KCN", "KCN",
+                com.chemical.api.SubstanceState.SOLID, 0xFFFFFFFF, 1.0, 65.0, 634.0, 1625.0,
+                Set.of("toxic"));
+        check("V7.3 potassium cyanide is an ASPHYXIANT by ingestion",
+                com.chemical.chemistry.hazard.HazardClassifier.classify(kcn).toxicClass()
+                        == com.chemical.chemistry.hazard.ToxicClass.ASPHYXIANT
+                        && com.chemical.chemistry.hazard.HazardClassifier.classify(kcn).route()
+                        == com.chemical.chemistry.hazard.Route.INGEST);
+
+        var nan3 = new com.chemical.api.Substance("v73_nan3", "NaN3", "NaN3", "NaN3",
+                com.chemical.api.SubstanceState.SOLID, 0xFFFFFFFF, 1.0, 65.0, 275.0, 300.0,
+                Set.of("toxic"));
+        check("V7.3 sodium azide is reactive 5",
+                com.chemical.chemistry.hazard.HazardClassifier.classify(nan3).reactiveLevel() == 5);
+
+        var ncl3 = new com.chemical.api.Substance("v73_ncl3", "NCl3", "NCl3", "NCl3",
+                com.chemical.api.SubstanceState.GAS, 0xFFFFFFFF, 1.0, 120.0, -40.0, 71.0,
+                Set.of("toxic"));
+        check("V7.3 nitrogen trichloride is reactive 5 and toxic 4",
+                com.chemical.chemistry.hazard.HazardClassifier.classify(ncl3).reactiveLevel() == 5
+                        && com.chemical.chemistry.hazard.HazardClassifier.classify(ncl3).toxicLevel() == 4);
+
+        var peroxide = new com.chemical.api.Substance("v73_bpo", "C14H10O4", "BPO", "BPO",
+                com.chemical.api.SubstanceState.SOLID, 0xFFFFFFFF, 1.3, 242.0, 105.0, 300.0,
+                Set.of("oxidizer"));
+        var peroxideExtras = new com.chemical.core.species.impl.SpeciesExtras(
+                java.util.List.of("peroxide"), java.util.List.of(), java.util.List.of(), java.util.List.of());
+        check("V7.3 an authored peroxide tag classifies the organic peroxide",
+                com.chemical.chemistry.hazard.HazardClassifier
+                        .classify(peroxide, null, peroxideExtras).reactiveLevel() == 4);
+
+        try
+        {
+            int before = com.chemical.chemistry.hazard.HazardClassifier.ruleCount();
+            com.chemical.chemistry.hazard.HazardClassifier.extendRulesJson(
+                    "{\"rules\":[{\"id\":\"v73_selftest_extra\","
+                            + "\"match\":{\"formula_regex\":\"^Zz8$\"},"
+                            + "\"output\":{\"toxic\":2}}]}", "selftest");
+            check("V7.3 a data-pack document can append rules ("
+                            + before + " -> " + com.chemical.chemistry.hazard.HazardClassifier.ruleCount() + ")",
+                    com.chemical.chemistry.hazard.HazardClassifier.ruleCount() == before + 1);
+        }
+        finally
+        {
+            com.chemical.chemistry.hazard.HazardClassifier.reload();
+        }
+        check("V7.3 reload restores the shipped rule table ("
+                        + com.chemical.chemistry.hazard.HazardClassifier.ruleCount() + ")",
+                com.chemical.chemistry.hazard.HazardClassifier.ruleCount() >= 25);
     }
 
     /**

@@ -3,6 +3,7 @@ package com.chemical.chemistry.hazard;
 import com.chemical.api.Substance;
 import com.chemical.api.SubstanceState;
 import com.chemical.chemistry.HazardRegistry;
+import com.chemical.core.species.impl.SpeciesExtras;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,10 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V1.1 acceptance: the 20 textbook hazard anchors, the four-field assessment
- * for all 208 shipped substances, handwritten precedence, UNKNOWN discipline
- * and the data-driven rule loading. Pure JUnit: the classifier and the hazard
- * table read classpath resources only.
+ * V1.1/V7.3 acceptance: the 20 original textbook hazard anchors, the 10 V7.3
+ * expanded anchors (F, S, CN, NOx, halogen, peroxide, azide, nitro, NCl3),
+ * the four-field assessment for all 208 shipped substances, handwritten
+ * precedence, UNKNOWN discipline and the data-driven rule loading.
+ * Pure JUnit: the classifier and the hazard table read classpath resources
+ * only.
  */
 class HazardClassifierTest
 {
@@ -181,6 +184,92 @@ class HazardClassifierTest
                 0, 0, 5, 0, ToxicClass.PULMONARY_IRRITANT, Route.INHALE, Confidence.LITERATURE, 5);
     }
 
+    // ------------------------------------------- V7.3 expanded anchors ----
+
+    @Test
+    void anchorHydrogenSulfide()
+    {
+        assertAnchor(HazardRegistry.assessment("hydrogen_sulfide"),
+                0, 4, 5, 0, ToxicClass.ASPHYXIANT, Route.INHALE, Confidence.LITERATURE, 9);
+    }
+
+    @Test
+    void anchorNitrogenDioxide()
+    {
+        // Handwritten GHS03/GHS05/GHS06 levels blend with the irritant_gas class.
+        assertAnchor(HazardRegistry.assessment("nitrogen_dioxide"),
+                3, 0, 4, 2, ToxicClass.PULMONARY_IRRITANT, Route.INHALE, Confidence.LITERATURE, 9);
+    }
+
+    @Test
+    void anchorSulfurTrioxide()
+    {
+        // SO3 (shipped, liquid) previously fell through to the generic corrosive
+        // rule; V7.3 adds the dehydrating sulfur-oxide reading.
+        assertAnchor(HazardRegistry.assessment("sulfur_trioxide"),
+                4, 0, 4, 2, ToxicClass.PULMONARY_IRRITANT, Route.INHALE, Confidence.LITERATURE, 10);
+    }
+
+    @Test
+    void anchorIodine()
+    {
+        // Solid halogen: the halogen_agent rule only covers gas/liquid.
+        assertAnchor(HazardRegistry.assessment("iodine"),
+                3, 0, 5, 0, ToxicClass.CORROSIVE_GAS, Route.INGEST, Confidence.LITERATURE, 8);
+    }
+
+    @Test
+    void anchorNitrobenzene()
+    {
+        // Structure + element match: the authored "nitro" tag on C6H5NO2.
+        assertAnchor(HazardRegistry.assessment("nitrobenzene"),
+                0, 2, 4, 1, ToxicClass.SYSTEMIC_POISON, Route.INHALE, Confidence.ESTIMATED, 7);
+    }
+
+    @Test
+    void anchorNitrogenTrichloride()
+    {
+        assertAnchor(HazardClassifier.classify(substance("nitrogen_trichloride", "NCl3",
+                        SubstanceState.GAS, "toxic")),
+                3, 0, 4, 5, ToxicClass.PULMONARY_IRRITANT, Route.INHALE, Confidence.ESTIMATED, 12);
+    }
+
+    @Test
+    void anchorSodiumFluoride()
+    {
+        assertAnchor(HazardClassifier.classify(substance("sodium_fluoride", "NaF",
+                        SubstanceState.SOLID, "toxic")),
+                2, 0, 4, 0, ToxicClass.FLUORIDE, Route.INGEST, Confidence.ESTIMATED, 6);
+    }
+
+    @Test
+    void anchorPotassiumCyanide()
+    {
+        assertAnchor(HazardClassifier.classify(substance("potassium_cyanide", "KCN",
+                        SubstanceState.SOLID, "toxic")),
+                0, 0, 5, 0, ToxicClass.ASPHYXIANT, Route.INGEST, Confidence.LITERATURE, 5);
+    }
+
+    @Test
+    void anchorSodiumAzide()
+    {
+        assertAnchor(HazardClassifier.classify(substance("sodium_azide", "NaN3",
+                        SubstanceState.SOLID, "toxic")),
+                0, 0, 4, 5, ToxicClass.ASPHYXIANT, Route.INGEST, Confidence.ESTIMATED, 9);
+    }
+
+    @Test
+    void anchorBenzoylPeroxide()
+    {
+        // C14H10O4 has no useful formula regex: the peroxide tag is the
+        // structure signal, so the anchor passes an explicit extras snapshot.
+        SpeciesExtras extras = new SpeciesExtras(List.of("peroxide"),
+                List.of(), List.of(), List.of());
+        assertAnchor(HazardClassifier.classify(substance("benzoyl_peroxide", "C14H10O4",
+                        SubstanceState.SOLID, "oxidizer"), null, extras),
+                2, 0, 2, 4, ToxicClass.UNKNOWN, Route.CONTACT, Confidence.ESTIMATED, 8);
+    }
+
     // ------------------------------------ 208-substance contract ----
 
     @Test
@@ -304,6 +393,46 @@ class HazardClassifierTest
         assertEquals(count, new HashSet<>(ids).size(), "rule ids must be unique: " + ids);
         assertTrue(HazardClassifier.ruleIds().contains("corrosive_generic"));
         assertTrue(HazardClassifier.ruleIds().contains("asphyxiant_gas"));
+        // V7.3 coverage: at least 25 rules, including the new classes.
+        assertTrue(count >= 25, "V7.3 requires >=25 shipped rules, got " + count);
+        assertTrue(HazardClassifier.ruleIds().containsAll(List.of(
+                "halogen_solid", "fluoride_salt", "cyanide_salt", "sulfur_oxide",
+                "nitrous_oxide", "organic_peroxide", "azide", "nitrogen_trichloride",
+                "nitro_compound")), "missing V7.3 rule ids: " + HazardClassifier.ruleIds());
+    }
+
+    @Test
+    void aDataPackCanAppendRulesWithoutReplacingTheShippedOnes()
+    {
+        String json = """
+                {"rules": [
+                  {"id": "v73_data_pack_extra",
+                   "match": {"formula_regex": "^Zz7$"},
+                   "output": {"reactive": 3, "route": "contact", "confidence": "ESTIMATED"}}
+                ]}
+                """;
+        try
+        {
+            int shipped = HazardClassifier.ruleCount();
+            HazardClassifier.extendRulesJson(json, TEST_WHERE);
+            assertEquals(shipped + 1, HazardClassifier.ruleCount(), "extension must append");
+            HazardAssessment extra = HazardClassifier.classify(
+                    substance("v73_extra_target", "Zz7", SubstanceState.SOLID));
+            assertEquals(3, extra.reactiveLevel());
+            assertEquals(Route.CONTACT, extra.route());
+            assertEquals(Confidence.ESTIMATED, extra.confidence());
+            assertTrue(HazardClassifier.ruleIds().contains("corrosive_generic"),
+                    "built-in rules must survive an extension");
+
+            // Re-appending the same id is rejected: the first copy wins.
+            HazardClassifier.extendRulesJson(json, TEST_WHERE);
+            assertEquals(shipped + 1, HazardClassifier.ruleCount());
+        }
+        finally
+        {
+            HazardClassifier.reload();
+        }
+        assertEquals(27, HazardClassifier.ruleCount(), "the shipped table must be restored");
     }
 
     @Test
@@ -373,7 +502,7 @@ class HazardClassifierTest
         {
             HazardClassifier.reload();
         }
-        assertEquals(18, HazardClassifier.ruleCount(), "the shipped table must be restored");
+        assertEquals(27, HazardClassifier.ruleCount(), "the shipped table must be restored");
     }
 
     // ------------------------------------------------------------ helpers ----

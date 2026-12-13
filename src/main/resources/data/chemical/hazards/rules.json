@@ -1,8 +1,8 @@
 {
-  "schema": 1,
-  "description": "V1.1 data-driven hazard classification rules. Input is an existing Substance (id/formula/state/flags/molar mass); no new substance fields are required. Handwritten data in data/chemical/hazards.json always wins per field.",
-  "match_semantics": "Rules are evaluated in file order and the first match wins. Within one rule, 'ids' and 'formula_regex' form a single identity group (either may match); 'states', 'flags_all', 'flags_any', 'elements_all' and 'elements_any' must all also hold. Values inside one condition list are OR-ed. A rule without any condition is rejected.",
-  "confidence_semantics": "LITERATURE = textbook/GHS-calibrated rule (used for the 20 anchor substances); ESTIMATED = derived from substance features only. A substance with no matching rule and no handwritten entry is UNKNOWN (-1), never guessed.",
+  "schema": 2,
+  "description": "V1.1/V7.3 data-driven hazard classification rules: 27 shipped rules cover F, S/SO2/SO3/H2S, CN, NO/NO2/N2O, halogens, peroxides, azides, nitro structures and the original anchor classes. Input is an existing Substance (id/formula/state/flags/molar mass) plus its optional authored functional_groups. Handwritten data in data/chemical/hazards.json always wins per field.",
+  "match_semantics": "Rules are evaluated in file order and the first match wins. Within one rule, 'ids' and 'formula_regex' form a single identity group (either may match); 'states', 'flags_all', 'flags_any', 'elements_all', 'elements_any', 'functional_groups_all' and 'functional_groups_any' must all also hold. Values inside one condition list are OR-ed. Functional-group conditions read the optional authored structure tags (nitro, peroxide, ...) and do not match when no structure is authored. A rule without any condition is rejected. A data pack may append rules through data/chemical/hazards/rules_extra.json (same schema, appended after the shipped rules, duplicate ids rejected).",
+  "confidence_semantics": "LITERATURE = textbook/GHS-calibrated rule (used for the anchor substances); ESTIMATED = derived from substance features only. A substance with no matching rule and no handwritten entry is UNKNOWN (-1), never guessed.",
   "level_semantics": "Game severity 0..5 per dimension, matching data/chemical/hazards.json effect curves. corrosive = GHS05, flammable = GHS02, toxic = GHS06, reactive = GHS03/water-reactive.",
   "rules": [
     {
@@ -73,6 +73,40 @@
       }
     },
     {
+      "id": "halogen_solid",
+      "comment": "Solid halogens (iodine; solid Cl2/Br2/F2 in cold traps) share the halogen reading; V7.3 so iodine stops being UNKNOWN.",
+      "match": {
+        "formula_regex": "^(I2|Br2|Cl2|F2)$",
+        "states": ["solid"]
+      },
+      "output": {
+        "corrosive": 3,
+        "flammable": 0,
+        "toxic": 5,
+        "reactive": 0,
+        "toxic_class": "corrosive_gas",
+        "route": "ingest",
+        "confidence": "LITERATURE"
+      }
+    },
+    {
+      "id": "fluoride_salt",
+      "comment": "Condensed fluorine species (NaF, KF, NH4F, ...): systemic fluoride poison. HF itself is handled earlier; F2/Cl2 stay with the halogen rules.",
+      "match": {
+        "elements_all": ["F"],
+        "states": ["solid", "liquid"]
+      },
+      "output": {
+        "corrosive": 2,
+        "flammable": 0,
+        "toxic": 4,
+        "reactive": 0,
+        "toxic_class": "fluoride",
+        "route": "ingest",
+        "confidence": "ESTIMATED"
+      }
+    },
+    {
       "id": "asphyxiant_gas",
       "comment": "CO/HCN/H2S: chemical asphyxiants, all also flammable.",
       "match": {
@@ -86,6 +120,23 @@
         "reactive": 0,
         "toxic_class": "asphyxiant",
         "route": "inhale",
+        "confidence": "LITERATURE"
+      }
+    },
+    {
+      "id": "cyanide_salt",
+      "comment": "Solid cyanide salts (NaCN/KCN/...): ingestible cyanide source, same asphyxiant class as HCN gas (the earlier asphyxiant rule keeps HCN on the inhalation route).",
+      "match": {
+        "formula_regex": "CN",
+        "states": ["solid"]
+      },
+      "output": {
+        "corrosive": 0,
+        "flammable": 0,
+        "toxic": 5,
+        "reactive": 0,
+        "toxic_class": "asphyxiant",
+        "route": "ingest",
         "confidence": "LITERATURE"
       }
     },
@@ -143,6 +194,39 @@
       }
     },
     {
+      "id": "sulfur_oxide",
+      "comment": "SO3 is the H2SO4 anhydride: a dehydrating corrosive and airway irritant, not the SO2 pattern (SO2 keeps the irritant_gas rule).",
+      "match": {
+        "formula_regex": "^SO3$"
+      },
+      "output": {
+        "corrosive": 4,
+        "flammable": 0,
+        "toxic": 4,
+        "reactive": 2,
+        "toxic_class": "pulmonary_irritant",
+        "route": "inhale",
+        "confidence": "LITERATURE"
+      }
+    },
+    {
+      "id": "nitrous_oxide",
+      "comment": "N2O: oxidizing asphyxiant gas; neither a NO/NO2 airway irritant nor covered by the flammable-gas flag rule.",
+      "match": {
+        "formula_regex": "^N2O$",
+        "states": ["gas"]
+      },
+      "output": {
+        "corrosive": 0,
+        "flammable": 0,
+        "toxic": 3,
+        "reactive": 2,
+        "toxic_class": "asphyxiant",
+        "route": "inhale",
+        "confidence": "LITERATURE"
+      }
+    },
+    {
       "id": "peroxide_oxidizer",
       "comment": "Hydrogen peroxide: corrosive at high concentration and a strong oxidizer.",
       "match": {
@@ -159,6 +243,40 @@
       }
     },
     {
+      "id": "organic_peroxide",
+      "comment": "Authored peroxide/hydroperoxide structure tags (e.g. benzoyl peroxide C14H10O4 has no useful formula regex): strong oxidizer, contact hazard. H2O2 is handled above.",
+      "match": {
+        "functional_groups_any": ["peroxide", "hydroperoxide", "peroxy"],
+        "states": ["solid", "liquid"]
+      },
+      "output": {
+        "corrosive": 2,
+        "flammable": 0,
+        "toxic": 2,
+        "reactive": 4,
+        "toxic_class": "unknown",
+        "route": "contact",
+        "confidence": "ESTIMATED"
+      }
+    },
+    {
+      "id": "azide",
+      "comment": "Azide salts (NaN3, KN3, ...) are thermally unstable and release HN3; the N3 unit is the structural signal available from the formula.",
+      "match": {
+        "formula_regex": "N3",
+        "states": ["solid", "liquid"]
+      },
+      "output": {
+        "corrosive": 0,
+        "flammable": 0,
+        "toxic": 4,
+        "reactive": 5,
+        "toxic_class": "asphyxiant",
+        "route": "ingest",
+        "confidence": "ESTIMATED"
+      }
+    },
+    {
       "id": "oxidizer_salt",
       "comment": "Nitrate/permanganate/manganese-dioxide style oxidizers: reactive burst severity, oral route for solids.",
       "match": {
@@ -172,6 +290,22 @@
         "reactive": 4,
         "toxic_class": "unknown",
         "route": "ingest",
+        "confidence": "ESTIMATED"
+      }
+    },
+    {
+      "id": "nitrogen_trichloride",
+      "comment": "NCl3 is an explosive, corrosive and acutely toxic nitrogen halide; no other halogen/asphyxiant rule matches it.",
+      "match": {
+        "formula_regex": "^NCl3$"
+      },
+      "output": {
+        "corrosive": 3,
+        "flammable": 0,
+        "toxic": 4,
+        "reactive": 5,
+        "toxic_class": "pulmonary_irritant",
+        "route": "inhale",
         "confidence": "ESTIMATED"
       }
     },
@@ -205,6 +339,24 @@
         "reactive": 0,
         "toxic_class": "unknown",
         "route": "contact",
+        "confidence": "ESTIMATED"
+      }
+    },
+    {
+      "id": "nitro_compound",
+      "comment": "Authored nitro structure tag plus C/N/O elements (nitrobenzene, nitrotoluene): nitroaromatics are systemic poisons with an oxidizer edge. The structure tag avoids guessing from bare 'NO2' text, which nitrates would also match.",
+      "match": {
+        "functional_groups_any": ["nitro"],
+        "elements_all": ["C", "N", "O"],
+        "states": ["solid", "liquid"]
+      },
+      "output": {
+        "corrosive": 0,
+        "flammable": 2,
+        "toxic": 4,
+        "reactive": 1,
+        "toxic_class": "systemic_poison",
+        "route": "inhale",
         "confidence": "ESTIMATED"
       }
     },

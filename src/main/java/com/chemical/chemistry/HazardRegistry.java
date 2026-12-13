@@ -7,6 +7,7 @@ import com.chemical.chemistry.hazard.HazardAssessment;
 import com.chemical.chemistry.hazard.HazardClassifier;
 import com.chemical.chemistry.hazard.Route;
 import com.chemical.chemistry.hazard.ToxicClass;
+import com.chemical.core.species.impl.SpeciesExtras;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -132,7 +133,8 @@ public final class HazardRegistry
                             Map<String, Double> confidences,
                             Map<String, Set<String>> flags,
                             Map<String, HazardAnnotation> annotations,
-                            Map<String, Substance> substances)
+                            Map<String, Substance> substances,
+                            Map<String, SpeciesExtras> extras)
     {
         static Snapshot empty()
         {
@@ -144,7 +146,7 @@ public final class HazardRegistry
                 curves.put(dimension, curve);
             }
             return new Snapshot(Collections.unmodifiableMap(curves), Map.of(), Map.of(), Map.of(), Map.of(),
-                    Map.of(), Map.of());
+                    Map.of(), Map.of(), Map.of());
         }
 
         static Snapshot of(Map<Dimension, Effect[]> curves,
@@ -153,7 +155,8 @@ public final class HazardRegistry
                            Map<String, Double> confidences,
                            Map<String, Set<String>> flags,
                            Map<String, HazardAnnotation> annotations,
-                           Map<String, Substance> substances)
+                           Map<String, Substance> substances,
+                           Map<String, SpeciesExtras> extras)
         {
             Map<Dimension, Effect[]> frozenCurves = new EnumMap<>(Dimension.class);
             for (Map.Entry<Dimension, Effect[]> entry : curves.entrySet())
@@ -164,7 +167,8 @@ public final class HazardRegistry
                     Collections.unmodifiableMap(new LinkedHashMap<>(confidences)),
                     Collections.unmodifiableMap(new LinkedHashMap<>(flags)),
                     Collections.unmodifiableMap(new LinkedHashMap<>(annotations)),
-                    Collections.unmodifiableMap(new LinkedHashMap<>(substances)));
+                    Collections.unmodifiableMap(new LinkedHashMap<>(substances)),
+                    Collections.unmodifiableMap(new LinkedHashMap<>(extras)));
         }
     }
 
@@ -265,16 +269,24 @@ public final class HazardRegistry
         if (substanceId == null) return HazardAssessment.UNKNOWN;
         Snapshot table = table();
         Substance substance = table.substances().get(substanceId);
-        if (substance == null) substance = SubstanceManager.get(substanceId).orElse(null);
+        SpeciesExtras extras = table.extras().get(substanceId);
+        if (substance == null)
+        {
+            substance = SubstanceManager.get(substanceId).orElse(null);
+            extras = SubstanceManager.extras(substanceId).orElse(SpeciesExtras.EMPTY);
+        }
         if (substance == null) return HazardAssessment.UNKNOWN;
-        return HazardClassifier.classify(substance, table.annotations().get(substanceId));
+        return HazardClassifier.classify(substance, table.annotations().get(substanceId), extras);
     }
 
     /** Assessment of an explicit substance, using the handwritten table by its id. */
     public static HazardAssessment assessment(Substance substance)
     {
         if (substance == null) return HazardAssessment.UNKNOWN;
-        return HazardClassifier.classify(substance, table().annotations().get(substance.id()));
+        Snapshot table = table();
+        SpeciesExtras extras = table.extras().get(substance.id());
+        if (extras == null) extras = SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY);
+        return HazardClassifier.classify(substance, table.annotations().get(substance.id()), extras);
     }
 
     /** Toxic class of one substance; {@link ToxicClass#UNKNOWN} when unclassified. */
@@ -406,7 +418,9 @@ public final class HazardRegistry
         }
 
         Map<String, Set<String>> flags = loadSubstanceFlags();
-        return Snapshot.of(curves, levels, sources, confidences, flags, annotations, loadSubstanceCatalog());
+        Catalog catalog = loadSubstanceCatalog();
+        return Snapshot.of(curves, levels, sources, confidences, flags, annotations,
+                catalog.substances(), catalog.extras());
     }
 
     private static Map<Dimension, Effect[]> defaultCurves()
@@ -585,11 +599,14 @@ public final class HazardRegistry
     /**
      * Loads the classifier input metadata for the shipped catalog. This is
      * deliberately separate from {@link #loadSubstanceFlags()}: the legacy
-     * flag fallback keeps its existing builtin-only semantics.
+     * flag fallback keeps its existing builtin-only semantics. The optional
+     * {@code functional_groups} array is carried as {@link SpeciesExtras}
+     * (without the atom graph) so V7.3 rules can match authored structure.
      */
-    private static Map<String, Substance> loadSubstanceCatalog()
+    private static Catalog loadSubstanceCatalog()
     {
         Map<String, Substance> substances = new LinkedHashMap<>();
+        Map<String, SpeciesExtras> extras = new LinkedHashMap<>();
         for (String resource : SUBSTANCE_CATALOG_RESOURCES)
         {
             String json = readResource(resource);
@@ -616,8 +633,13 @@ public final class HazardRegistry
                     if (!element.isJsonObject()) continue;
                     try
                     {
-                        Substance substance = parseCatalogSubstance(element.getAsJsonObject());
-                        if (substance != null) substances.put(substance.id(), substance);
+                        JsonObject entry = element.getAsJsonObject();
+                        Substance substance = parseCatalogSubstance(entry);
+                        if (substance != null)
+                        {
+                            substances.put(substance.id(), substance);
+                            extras.put(substance.id(), parseCatalogExtras(entry));
+                        }
                     }
                     catch (RuntimeException e)
                     {
@@ -630,7 +652,26 @@ public final class HazardRegistry
                 warn("Cannot read substance catalog {}: {}", resource, e.toString());
             }
         }
-        return substances;
+        return new Catalog(substances, extras);
+    }
+
+    /** Authored functional-group tags only; the atom graph stays out of the hazard table. */
+    private static SpeciesExtras parseCatalogExtras(JsonObject entry)
+    {
+        JsonElement groupsElement = entry.get("functional_groups");
+        if (groupsElement == null || !groupsElement.isJsonArray()) return SpeciesExtras.EMPTY;
+        List<String> groups = new java.util.ArrayList<>();
+        for (JsonElement group : groupsElement.getAsJsonArray())
+            if (group.isJsonPrimitive() && group.getAsJsonPrimitive().isString()
+                    && !group.getAsString().isBlank())
+                groups.add(group.getAsString().trim());
+        return groups.isEmpty() ? SpeciesExtras.EMPTY
+                : new SpeciesExtras(groups, List.of(), List.of(), List.of());
+    }
+
+    /** The shipped catalog metadata and the optional structure tags. */
+    private record Catalog(Map<String, Substance> substances, Map<String, SpeciesExtras> extras)
+    {
     }
 
     private static Substance parseCatalogSubstance(JsonObject entry)
