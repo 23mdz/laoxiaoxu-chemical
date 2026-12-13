@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "kind": "use_inference",
+  "source": "V7.2b use inference; every rule value is an ESTIMATED engineering/chemistry approximation, not an agronomic, pharmacological or safety recommendation. Rules are matched against already-derived substance data only; no rule hard-codes a substance id and no rule produces synthesis or acquisition guidance.",
+  "match_semantics": "Every condition inside one rule's match block must hold (AND); values inside one list are OR-ed. Unknown inputs (unparseable formula, unknown oxygen balance, unknown heat of combustion, missing solubility) fail their condition instead of being treated as satisfied. A rule with no conditions is rejected at load. Rules are evaluated in file order; every matching rule contributes its use, so a substance can be fertilizer + explosive at once. For one use_id the first matching rule supplies the params.",
+  "oxygen_balance": {
+    "formula": "OB% = (O - 2C - 0.5H) / M * 1600",
+    "note": "O, C and H are atom counts from the formula; M is the formula molar mass in g/mol; the factor is 16 g/mol per oxygen atom times 100 percent. Nitrogen is in M but not in the numerator (it leaves as N2). The formula is only defined for C/H/O/N formulas; any other element yields UNKNOWN.",
+    "elements": ["C", "H", "O", "N"]
+  },
+  "explosive_eligibility": {
+    "energy_gate": "|OB%| <= 80 AND estimated heat of combustion >= 50 kJ/mol AND the composition has an oxidisable fuel element",
+    "component_gate": "oxidizer flag (or oxidiser group) AND nitrate/chlorate/perchlorate/permanganate/dichromate formula; the substance is the oxygen carrier of a fuel and its own heat of combustion is not applicable"
+  },
+  "domains": [
+    "fertilizer",
+    "explosive",
+    "dye",
+    "drug",
+    "fuel",
+    "disinfectant",
+    "building",
+    "solvent"
+  ],
+  "rules": [
+    {
+      "id": "fertilizer_npk",
+      "use_id": "fertilizer",
+      "confidence": "ESTIMATED",
+      "match": {
+        "nutrient_any": true
+      },
+      "params": {
+        "role": "plant nutrient source",
+        "limit": "elemental wt%, not N/P2O5/K2O grade; not agronomic advice"
+      }
+    },
+    {
+      "id": "explosive_energy",
+      "use_id": "explosive",
+      "confidence": "ESTIMATED",
+      "match": {
+        "oxygen_balance": {
+          "max_abs_percent": 80.0
+        },
+        "combustion_heat_min_kj_per_mol": 50.0
+      },
+      "params": {
+        "role": "energetic material",
+        "gate": "strict |OB| <= 80% and dHc >= 50 kJ/mol and combustible"
+      }
+    },
+    {
+      "id": "explosive_oxidizer_component",
+      "use_id": "explosive",
+      "confidence": "ESTIMATED",
+      "match": {
+        "oxidizing": true,
+        "formula_regex": "NO3|MnO4|ClO3|ClO4|Cr2O7"
+      },
+      "params": {
+        "role": "oxidizer_component",
+        "note": "oxygen carrier for a fuel; not a stand-alone explosive (no heat of combustion of its own)"
+      }
+    },
+    {
+      "id": "dye_chromophore",
+      "use_id": "dye",
+      "confidence": "ESTIMATED",
+      "match": {
+        "chromophore": {
+          "groups_any": ["nitro", "azo", "diazo", "quinone"],
+          "min_color_saturation": 0.1
+        }
+      },
+      "params": {
+        "role": "chromophore",
+        "note": "declared chromophore/auxochrome tag plus a visibly saturated colour; wool colour is the nearest vanilla dye colour"
+      }
+    },
+    {
+      "id": "drug_sar",
+      "use_id": "drug",
+      "confidence": "ESTIMATED",
+      "match": {
+        "sar_min_level": 1
+      },
+      "params": {
+        "role": "pharmacological scaffold",
+        "note": "SAR dimension levels are game-balance estimates, not pharmacological claims"
+      }
+    },
+    {
+      "id": "fuel_flammable",
+      "use_id": "fuel",
+      "confidence": "ESTIMATED",
+      "match": {
+        "flags": {
+          "any": ["flammable"]
+        },
+        "combustion_heat_min_kj_per_mol": 200.0
+      },
+      "params": {
+        "role": "combustible fuel",
+        "note": "flammable flag plus an ESTIMATED heat of combustion of at least 200 kJ/mol"
+      }
+    },
+    {
+      "id": "disinfectant_flagged",
+      "use_id": "disinfectant",
+      "confidence": "ESTIMATED",
+      "match": {
+        "flags": {
+          "any": ["disinfectant"]
+        }
+      },
+      "params": {
+        "role": "antimicrobial agent",
+        "note": "authored disinfectant flag; dose and contact time are not modelled"
+      }
+    },
+    {
+      "id": "building_inert_or_polymer",
+      "use_id": "building",
+      "confidence": "ESTIMATED",
+      "match": {
+        "state": "solid",
+        "inert_or_polymer": true
+      },
+      "params": {
+        "role": "structural material",
+        "note": "solid inert material or authored polymer; no mechanical strength model"
+      }
+    },
+    {
+      "id": "solvent_liquid",
+      "use_id": "solvent",
+      "confidence": "ESTIMATED",
+      "match": {
+        "flags": {
+          "any": ["solvent"]
+        },
+        "state": "liquid"
+      },
+      "params": {
+        "role": "liquid medium",
+        "note": "authored solvent flag; selectivity is not modelled"
+      }
+    },
+    {
+      "id": "solvent_solubility",
+      "use_id": "solvent",
+      "confidence": "ESTIMATED",
+      "match": {
+        "state": "liquid",
+        "solubility": {
+          "require_known": true,
+          "min_at_20_g_per_100ml": 1.0
+        }
+      },
+      "params": {
+        "role": "dissolving medium",
+        "note": "a liquid with authored water solubility >= 1 g/100 mL (data-pack hook; the shipped solubility table currently lists solids only)"
+      }
+    }
+  ]
+}

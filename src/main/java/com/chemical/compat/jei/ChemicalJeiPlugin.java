@@ -158,6 +158,17 @@ public class ChemicalJeiPlugin implements IModPlugin
         {
             return substance.state().name().toLowerCase(Locale.ROOT);
         }
+
+        /**
+         * V7.2b inferred-use line, e.g.
+         * {@code "fertilizer (estimated), explosive (estimated)"}. Pure
+         * {@link com.chemical.core.usecase.UseInference} data; the page shows
+         * no recipe or acquisition information.
+         */
+        public String usesLine()
+        {
+            return com.chemical.core.usecase.UseInference.infer(substance).summaryLine();
+        }
     }
 
     /** Wrapper so JEI can show a reaction. */
@@ -270,8 +281,16 @@ public class ChemicalJeiPlugin implements IModPlugin
                     4, y, 0xFF404040, false);
             y += LINE;
             if (!substance.flags().isEmpty())
+            {
                 graphics.drawString(font, clipped(font, "flags: " + String.join(", ", substance.flags())),
                         4, y, 0xFF606060, false);
+                y += LINE;
+            }
+            // V7.2b inferred uses (multi-use: e.g. fertilizer + explosive). This
+            // line only reports the use estimate; the page still shows no
+            // recipe, production or acquisition information.
+            graphics.drawString(font, clipped(font, "uses: " + recipe.usesLine()), 4, y,
+                    0xFF606060, false);
         }
 
         /** Draws one label, truncating it at the page width instead of overflowing. */

@@ -109,6 +109,12 @@ public final class ChemicalCommands
                         .then(Commands.argument("substance", StringArgumentType.word())
                                 .executes(ctx -> fertilizer(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "substance")))))
+                // V7.2b: read-only multi-use inference (fertilizer + explosive can
+                // both be reported at once); no synthesis/acquisition guidance.
+                .then(Commands.literal("uses")
+                        .then(Commands.argument("substance", StringArgumentType.word())
+                                .executes(ctx -> uses(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "substance")))))
                 .then(SearchCommands.searchNode())
                 .then(SearchCommands.knowledgeNode())
                 .then(Commands.literal("dump")
@@ -161,7 +167,14 @@ public final class ChemicalCommands
                                                         .executes(ctx -> giveSubstance(ctx.getSource(),
                                                                 StringArgumentType.getString(ctx, "id"),
                                                                 com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "grams"),
-                                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "purity"))))))))
+                                                                com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "purity")))))))
+                        // V7.2b: the inferred fertiliser behaviour path. The stack
+                        // carries the substance id in item NBT; any substance the
+                        // use layer lists as fertilizer is accepted.
+                        .then(Commands.literal("fertilizer")
+                                .then(Commands.argument("substance", StringArgumentType.word())
+                                        .executes(ctx -> giveFertilizer(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "substance"))))))
                 .then(Commands.literal("vessel")
                         .then(Commands.literal("export").executes(ctx -> vesselExport(ctx.getSource())))
                         .then(Commands.literal("clear").executes(ctx -> vesselClear(ctx.getSource())))
@@ -377,6 +390,125 @@ public final class ChemicalCommands
             text.append(use.label());
         }
         return text.toString();
+    }
+
+    /**
+     * V7.2b {@code /chemical uses <substance>}: prints every inferred use with
+     * its confidence and parameters. Read-only; the output deliberately
+     * contains no synthesis or acquisition guidance.
+     */
+    private static int uses(CommandSourceStack source, String id)
+    {
+        var found = SubstanceManager.get(id);
+        if (found.isEmpty())
+        {
+            source.sendFailure(Component.literal("unknown substance: " + id));
+            return 0;
+        }
+        for (String line : usesLines(found.get()))
+            source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    /** Pure text builder of {@code /chemical uses}; tested headlessly. */
+    static List<String> usesLines(Substance substance)
+    {
+        com.chemical.core.usecase.UseInference.Uses result =
+                com.chemical.core.usecase.UseInference.infer(substance);
+        List<String> lines = new ArrayList<>();
+        lines.add("uses " + result.substanceId() + " formula="
+                + (result.formula().isBlank() ? "?" : result.formula()));
+        if (!result.known())
+        {
+            lines.add("  uses=0 confidence=" + result.confidence());
+            lines.add("  oxygen_balance=" + oxygenBalanceText(result));
+            lines.add("  heat_of_combustion=" + heatOfCombustionText(result));
+            lines.add("  note=" + result.note());
+            return lines;
+        }
+        lines.add("  uses=" + result.uses().size() + " confidence=" + result.confidence());
+        for (com.chemical.core.usecase.UseInference.InferredUse use : result.uses())
+        {
+            lines.add("  - " + use.useId() + " (" + use.confidence() + ") rule=" + use.ruleId());
+            lines.add("      params=" + paramsText(use.params()));
+            if (!use.evidence().isBlank()) lines.add("      evidence=" + use.evidence());
+        }
+        lines.add("  oxygen_balance=" + oxygenBalanceText(result));
+        lines.add("  heat_of_combustion=" + heatOfCombustionText(result));
+        com.chemical.core.usecase.UseInference.ExplosiveEligibility eligibility =
+                result.explosive();
+        lines.add("  explosive_eligibility=" + (eligibility.eligible()
+                ? "yes (" + eligibility.role() + ": " + eligibility.reason() + ")"
+                : "no (" + eligibility.reason() + ")"));
+        lines.add("  note=" + result.note());
+        return lines;
+    }
+
+    private static String oxygenBalanceText(
+            com.chemical.core.usecase.UseInference.Uses result)
+    {
+        com.chemical.core.usecase.UseInference.OxygenBalance balance = result.oxygenBalance();
+        if (balance.known())
+            return String.format(Locale.ROOT, "%+.2f%%", balance.percent())
+                    + " (OB% = (O - 2C - 0.5H)/M*1600; " + balance.note() + ")";
+        return "UNKNOWN (" + balance.note() + ")";
+    }
+
+    private static String heatOfCombustionText(
+            com.chemical.core.usecase.UseInference.Uses result)
+    {
+        if (result.deltaHcKnown())
+            return String.format(Locale.ROOT, "%.1f kJ/mol (%s)",
+                    result.deltaHcKjPerMol(), result.deltaHcSource());
+        String reason = result.deltaHcReason().isBlank() ? "" : ": " + result.deltaHcReason();
+        return "UNKNOWN (" + result.deltaHcSource() + reason + ")";
+    }
+
+    private static String paramsText(java.util.Map<String, String> params)
+    {
+        if (params.isEmpty()) return "none";
+        StringBuilder text = new StringBuilder();
+        for (java.util.Map.Entry<String, String> entry : params.entrySet())
+        {
+            if (text.length() > 0) text.append(' ');
+            text.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        return text.toString();
+    }
+
+    /**
+     * V7.2b {@code /chemical give fertilizer <substance>}: hands out the normal
+     * ammonium nitrate fertiliser item tagged with the substance id in NBT, so
+     * the inferred fertiliser behaviour can be used without a new item.
+     */
+    private static int giveFertilizer(CommandSourceStack source, String id)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        ServerPlayer player = source.getPlayerOrException();
+        var found = SubstanceManager.get(id);
+        if (found.isEmpty())
+        {
+            source.sendFailure(Component.literal("unknown substance: " + id));
+            return 0;
+        }
+        var uses = com.chemical.core.usecase.UseInference.infer(found.get());
+        if (!uses.hasUse("fertilizer"))
+        {
+            source.sendFailure(Component.literal("not a fertiliser (no N/P/K): " + id));
+            return 0;
+        }
+        var registered = com.chemical.ChemicalRegistries.AMMONIUM_NITRATE_FERTILIZER_ITEM;
+        if (registered == null || registered.get() == null)
+        {
+            source.sendFailure(Component.literal("fertiliser item is not registered"));
+            return 0;
+        }
+        net.minecraft.world.item.ItemStack stack =
+                new net.minecraft.world.item.ItemStack(registered.get());
+        com.chemical.item.FertilizerItem.withSubstance(stack, id);
+        player.getInventory().add(stack);
+        source.sendSuccess(() -> Component.literal("gave fertiliser tagged " + id), false);
+        return 1;
     }
 
     private static int dumpReaction(CommandSourceStack source, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException

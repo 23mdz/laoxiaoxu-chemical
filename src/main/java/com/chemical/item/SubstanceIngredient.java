@@ -1,5 +1,6 @@
 package com.chemical.item;
 
+import com.chemical.chemistry.SubstanceManager;
 import com.chemical.util.ContainerItemBehavior;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
@@ -44,17 +45,20 @@ public final class SubstanceIngredient extends AbstractIngredient
     private static final int REPRESENTATIVE_CAPACITY_ML = 1000;
 
     private final String substance;
+    /** V7.2b: when set, any substance the use layer lists under this use id matches. */
+    private final String use;
     private final double grams;
     /** Lazy JEI display stack: building an ItemStack needs the game registry. */
     private volatile ItemStack[] displayItems;
 
-    private SubstanceIngredient(String substance, double grams)
+    private SubstanceIngredient(String substance, String use, double grams)
     {
         // The representative display stack is built lazily in getItems(): a
         // custom ingredient must also be constructible while recipe JSON is
         // parsed before the item registry is available (unit tests).
         super();
-        this.substance = substance;
+        this.substance = substance == null ? "" : substance.trim();
+        this.use = use == null ? "" : use.trim().toLowerCase(Locale.ROOT);
         this.grams = grams;
     }
 
@@ -69,6 +73,12 @@ public final class SubstanceIngredient extends AbstractIngredient
         return substance;
     }
 
+    /** V7.2b use id filter ({@code "explosive"}), empty when matching one substance. */
+    public String use()
+    {
+        return use;
+    }
+
     public double grams()
     {
         return grams;
@@ -81,10 +91,24 @@ public final class SubstanceIngredient extends AbstractIngredient
         ItemStack[] cached = displayItems;
         if (cached == null)
         {
-            cached = new ItemStack[] { filledBottle(substance, grams) };
+            String representative = use.isEmpty() ? substance : firstSubstanceWithUse(use);
+            cached = representative.isEmpty()
+                    ? new ItemStack[0]
+                    : new ItemStack[] { filledBottle(representative, grams) };
             displayItems = cached;
         }
         return cached.clone();
+    }
+
+    /** First loaded substance (sorted id) whose inferred uses contain {@code useId}. */
+    private static String firstSubstanceWithUse(String useId)
+    {
+        for (com.chemical.api.Substance candidate : SubstanceManager.sorted())
+        {
+            if (com.chemical.core.usecase.UseInference.infer(candidate).hasUse(useId))
+                return candidate.id();
+        }
+        return "";
     }
 
     /** A reagent bottle whose NBT holds the requested substance, for JEI. */
@@ -127,17 +151,51 @@ public final class SubstanceIngredient extends AbstractIngredient
         return total;
     }
 
+    /**
+     * Total mass (g) of every substance whose V7.2b inferred uses contain
+     * {@code useId}. This is the "any explosive component" side of the
+     * ingredient: the container can hold one or more qualifying substances and
+     * their masses are summed.
+     */
+    public static double heldUseGrams(@Nullable CompoundTag container, String useId)
+    {
+        if (container == null || useId == null || useId.isBlank()) return 0.0;
+        ListTag contents = container.getList(CONTENTS_TAG, CompoundTag.TAG_COMPOUND);
+        double total = 0.0;
+        for (int index = 0; index < contents.size(); index++)
+        {
+            CompoundTag entry = contents.getCompound(index);
+            String id = entry.getString("id");
+            if (id == null || id.isBlank()) continue;
+            double mass = entry.getDouble("mass");
+            if (!Double.isFinite(mass) || mass <= 0.0) continue;
+            var found = SubstanceManager.get(id);
+            if (found.isEmpty()) continue;
+            if (com.chemical.core.usecase.UseInference.infer(found.get()).hasUse(useId))
+                total += mass;
+        }
+        return total;
+    }
+
     /** True when a parsed {@code container} tag holds at least {@code grams}. */
     public static boolean matches(@Nullable CompoundTag container, String substance, double grams)
     {
         return heldGrams(container, substance) + 1.0e-9 >= grams;
     }
 
+    /** True when the container holds at least {@code grams} of a use-matching substance. */
+    public static boolean matchesUse(@Nullable CompoundTag container, String useId, double grams)
+    {
+        return heldUseGrams(container, useId) + 1.0e-9 >= grams;
+    }
+
     @Override
     public boolean test(@Nullable ItemStack input)
     {
-        return input != null && !input.isEmpty()
-                && matches(input.getTagElement(CONTAINER_TAG), substance, grams);
+        if (input == null || input.isEmpty()) return false;
+        CompoundTag container = input.getTagElement(CONTAINER_TAG);
+        return use.isEmpty() ? matches(container, substance, grams)
+                : matchesUse(container, use, grams);
     }
 
     @Override
@@ -157,7 +215,8 @@ public final class SubstanceIngredient extends AbstractIngredient
     {
         JsonObject json = new JsonObject();
         json.addProperty("type", ID.toString());
-        json.addProperty("substance", substance);
+        if (use.isEmpty()) json.addProperty("substance", substance);
+        else json.addProperty("use", use);
         json.addProperty("grams", grams);
         return json;
     }
@@ -165,7 +224,8 @@ public final class SubstanceIngredient extends AbstractIngredient
     @Override
     public String toString()
     {
-        return "SubstanceIngredient[" + substance + " >= "
+        String requirement = use.isEmpty() ? substance : "use=" + use;
+        return "SubstanceIngredient[" + requirement + " >= "
                 + String.format(Locale.ROOT, "%.3f", grams) + " g]";
     }
 
@@ -178,26 +238,33 @@ public final class SubstanceIngredient extends AbstractIngredient
         public SubstanceIngredient parse(JsonObject json)
         {
             String substance = GsonHelper.getAsString(json, "substance", "").trim();
-            if (substance.isEmpty())
-                throw new JsonSyntaxException("chemical:substance ingredient needs a 'substance' id");
+            String use = GsonHelper.getAsString(json, "use", "").trim();
+            if (substance.isEmpty() && use.isEmpty())
+                throw new JsonSyntaxException(
+                        "chemical:substance ingredient needs a 'substance' id or a 'use' filter");
+            if (!substance.isEmpty() && !use.isEmpty())
+                throw new JsonSyntaxException(
+                        "chemical:substance ingredient must use either 'substance' or 'use', not both");
             double grams = GsonHelper.getAsDouble(json, "grams", 1.0);
             if (!Double.isFinite(grams) || grams <= 0.0)
                 throw new JsonSyntaxException("chemical:substance 'grams' must be a positive number");
-            return new SubstanceIngredient(substance, grams);
+            return new SubstanceIngredient(substance, use, grams);
         }
 
         @Override
         public SubstanceIngredient parse(FriendlyByteBuf buffer)
         {
             String substance = buffer.readUtf(128);
+            String use = buffer.readUtf(128);
             double grams = buffer.readDouble();
-            return new SubstanceIngredient(substance, grams);
+            return new SubstanceIngredient(substance, use, grams);
         }
 
         @Override
         public void write(FriendlyByteBuf buffer, SubstanceIngredient ingredient)
         {
             buffer.writeUtf(ingredient.substance, 128);
+            buffer.writeUtf(ingredient.use, 128);
             buffer.writeDouble(ingredient.grams);
         }
     }

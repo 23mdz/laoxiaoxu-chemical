@@ -1,5 +1,7 @@
 package com.chemical.item;
 
+import com.chemical.chemistry.FertilizerInference;
+import com.chemical.chemistry.SubstanceManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +34,14 @@ import java.util.List;
  * <p>The product is crafted from ammonium nitrate made by the P5.1 ammonia
  * chain ({@code data/chemical/recipes/ammonium_nitrate_fertilizer.json}) and is
  * exposed to packs through the {@code forge:fertilizer} item tag.</p>
+ *
+ * <p><strong>V7.2b inferred-fertiliser path.</strong> A stack may carry a
+ * substance id in item NBT ({@value #NBT_SUBSTANCE}). The growth passes are
+ * then scaled by {@link FertilizerInference#infer(com.chemical.api.Substance)}
+ * strength (1 + strength, capped at 6), so any substance the use layer lists as
+ * a fertiliser acts through the same item instead of a new item per nutrient.
+ * An untagged stack keeps the historical one-pass behaviour. The command
+ * {@code /chemical give fertilizer <substance>} builds such a stack.</p>
  */
 public class FertilizerItem extends Item
 {
@@ -51,13 +61,64 @@ public class FertilizerItem extends Item
         Level level = context.getLevel();
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.PASS;
-        int grown = grow(serverLevel, context.getClickedPos(), context.getItemInHand(),
-                context.getPlayer());
+        ItemStack stack = context.getItemInHand();
+        int attempts = attemptsPerUse(stack);
+        int grown = 0;
+        for (int attempt = 0; attempt < attempts; attempt++)
+            grown += grow(serverLevel, context.getClickedPos(), stack, context.getPlayer());
         if (grown <= 0) return InteractionResult.PASS;
         // Bone meal consumes one item per successful use, even if the random
         // growth roll inside a valid target did not fire.
-        context.getItemInHand().shrink(1);
+        stack.shrink(1);
         return InteractionResult.CONSUME;
+    }
+
+    /**
+     * V7.2b: how many 3x3 growth passes one use performs. A plain (untagged)
+     * fertiliser keeps the historical single pass; a stack tagged with a
+     * substance id scales the passes by the inferred
+     * {@link FertilizerInference.Profile#strength()} (0..5), so any N/P/K
+     * substance can be used as a fertiliser item.
+     */
+    public static int attemptsPerUse(ItemStack stack)
+    {
+        String id = substanceId(stack).orElse("");
+        if (id.isEmpty()) return 1;
+        var found = SubstanceManager.get(id);
+        return found.map(FertilizerItem::attemptsFor).orElse(1);
+    }
+
+    /** Growth passes for one substance: 1 + inferred strength, capped at 6. */
+    public static int attemptsFor(com.chemical.api.Substance substance)
+    {
+        if (substance == null) return 1;
+        FertilizerInference.Profile profile = FertilizerInference.infer(substance);
+        if (!profile.known()) return 1;
+        return Math.max(1, Math.min(1 + profile.strength(), 6));
+    }
+
+    /** Item-NBT key carrying the substance id used for the strength inference. */
+    public static final String NBT_SUBSTANCE = "chemical_substance";
+
+    /** Tags a fertiliser stack with a substance id (the inferred N/P/K source). */
+    public static void withSubstance(ItemStack stack, String substanceId)
+    {
+        if (stack == null) return;
+        if (substanceId == null || substanceId.isBlank())
+        {
+            if (stack.hasTag()) stack.getTag().remove(NBT_SUBSTANCE);
+            return;
+        }
+        stack.getOrCreateTag().putString(NBT_SUBSTANCE, substanceId.trim());
+    }
+
+    /** The substance id carried by a fertiliser stack, if any. */
+    public static java.util.Optional<String> substanceId(ItemStack stack)
+    {
+        if (stack == null || !stack.hasTag() || stack.getTag() == null) return java.util.Optional.empty();
+        if (!stack.getTag().contains(NBT_SUBSTANCE)) return java.util.Optional.empty();
+        String id = stack.getTag().getString(NBT_SUBSTANCE);
+        return id == null || id.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(id);
     }
 
     /**
