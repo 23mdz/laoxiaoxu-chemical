@@ -1,11 +1,32 @@
 {
   "schema": 1,
   "kind": "sar",
-  "source": "design-docs/design-drug-effects.md §3.5. Structural rule matching only (not QSAR prediction). Every level is a game-balance ESTIMATED/approximation unless the rule carries a literature anchor for the named drug scaffold.",
+  "source": "design-docs/design-drug-effects.md §3.5. Structural rule matching only (not QSAR prediction). Every level is a game-balance ESTIMATED/approximation except the four named literature anchors (aspirin, paracetamol, benzocaine, caffeine). V7.4 expands the table from 6 to 18 rules and from the eight dose dimensions to eighteen inference categories: ten additional categories are declared under 'dimensions' as SAR-only effect classes (no dose rows in drugs.json, no new synthesis data).",
   "match_semantics": "A rule matches either a molecular graph ('match') or, when the species has no authored graph, functional-group tags ('tags'). With a graph present, 'match' wins and tags are ignored; a tag-only rule still matches a graph-less input. 'match.aromatic_rings' is a minimum Kekule-aromatic ring count (6-membered with 3 double bonds, or 5-membered with 2 double bonds and a heteroatom), 'match.min_atoms' is the heavy-atom count, 'match.elements' maps element symbol -> minimum heavy-atom count, and 'match.subgraphs' lists ids from 'patterns' that must all match (subgraph isomorphism, reusing core.sandbox). Values inside 'tags.all' must all be present, 'tags.any' needs at least one, 'tags.none' must be absent; tags are case-insensitive. A rule with neither condition is rejected (no catch-all).",
-  "confidence_semantics": "LITERATURE = the rule matches a named drug scaffold with a textbook anchor (aspirin, paracetamol, benzocaine, caffeine). ESTIMATED = a scaffold approximation (antihistamine / amphetamine-like); the game effect is a balance guess, not a pharmacological claim. A molecule matching no rule gets all levels 0 with UNKNOWN confidence - the engine refuses to guess.",
+  "dimension_semantics": "The first eight ids are the built-in dose dimensions of data/chemical/effects/drugs.json (design order preserved); the remaining ten are V7.4 SAR-only inference categories. A rule effect dimension must be declared here (or be one of the eight built-ins when a replacing document omits 'dimensions'). A data pack may append categories with its own 'dimensions' entries; the dose registry stays at eight dimensions and new categories are inference labels only.",
+  "confidence_semantics": "LITERATURE = the rule matches a named drug scaffold with a textbook anchor (aspirin, paracetamol, benzocaine, caffeine). ESTIMATED = a scaffold approximation; the game effect is a balance guess, not a pharmacological claim. All twelve V7.4 additions are ESTIMATED, including the antitussive, anticholinergic, diuretic, beta-blocker, antidepressant, anticonvulsant, anticoagulant and hypoglycemic classes that have no named literature anchor here. A molecule matching no rule gets all levels 0 with UNKNOWN confidence - the engine refuses to guess.",
   "level_semantics": "Game severity 0..5 per dimension, matching data/chemical/effects/drugs.json level rows. 0 means 'no effect' and is never authored in a rule; rules author level 1..5.",
-  "fallback": "No rule matched -> Assessment.unknown(): all eight dimensions at level 0 and confidence UNKNOWN. Hand-written drug entries in data/chemical/effects/drugs.json always win: SarEngine returns a handwritten assessment (handwritten drug id, no inferred levels) for a covered species id, so inference never overwrites the authored entry. 'handwritten' maps a species id to the drug id that covers it.",
+  "fallback": "No rule matched -> Assessment.unknown(): every declared dimension at level 0 and confidence UNKNOWN. Hand-written drug entries in data/chemical/effects/drugs.json always win: SarEngine returns a handwritten assessment (handwritten drug id, no inferred levels) for a covered species id, so inference never overwrites the authored entry. 'handwritten' maps a species id to the drug id that covers it.",
+  "dimensions": [
+    {"id": "analgesic", "label": "Analgesic"},
+    {"id": "antipyretic", "label": "Antipyretic"},
+    {"id": "antibiotic", "label": "Antibiotic"},
+    {"id": "antihistamine", "label": "Antihistamine"},
+    {"id": "anesthetic", "label": "Anesthetic"},
+    {"id": "stimulant", "label": "Stimulant"},
+    {"id": "sedative", "label": "Sedative"},
+    {"id": "hallucinogen", "label": "Hallucinogen"},
+    {"id": "anti_inflammatory", "label": "Anti-inflammatory"},
+    {"id": "antitussive", "label": "Antitussive"},
+    {"id": "anticholinergic", "label": "Anticholinergic"},
+    {"id": "diuretic", "label": "Diuretic"},
+    {"id": "beta_blocker", "label": "Beta blocker"},
+    {"id": "antidepressant", "label": "Antidepressant"},
+    {"id": "anticonvulsant", "label": "Anticonvulsant"},
+    {"id": "anticoagulant", "label": "Anticoagulant"},
+    {"id": "hypoglycemic", "label": "Hypoglycemic"},
+    {"id": "local_anesthetic", "label": "Local anesthetic"}
+  ],
   "patterns": {
     "ester": {
       "description": "Carboxylate ester R-C(=O)-O-R' in either authoring direction; the bridging oxygen must carry no H, which excludes the carboxylic-acid O-H.",
@@ -34,7 +55,7 @@
       ]
     },
     "phenol": {
-      "description": "Aromatic ring carbon bearing a hydroxyl group (C-OH).",
+      "description": "Ring carbon bearing a hydroxyl group (C-OH); the single-atom 'hydroxyl' pattern is the acyclic counterpart.",
       "atoms": [
         {"label": "c", "element": "C", "degree": 3},
         {"label": "o", "element": "O", "implicit_h": 1, "degree": 1}
@@ -66,7 +87,7 @@
       ]
     },
     "tertiary_amine": {
-      "description": "Tertiary amine N(C)(C)(C) with no N-H, the basic centre of the antihistamine scaffold approximation.",
+      "description": "Tertiary amine N(C)(C)(C) with no N-H, the basic centre of several scaffold approximations.",
       "atoms": [
         {"label": "n", "element": "N", "implicit_h": 0, "degree": 3},
         {"label": "c1", "element": "C", "degree": {"min": 1, "max": 4}},
@@ -122,6 +143,162 @@
         {"first": "c2", "second": "c3", "order": 1},
         {"first": "c3", "second": "n", "order": 1}
       ]
+    },
+    "beta_lactam": {
+      "description": "Four-membered beta-lactam ring C(=O)-N-C-C; the carbonyl carbon is degree 3 and the ring nitrogen may carry a substituent.",
+      "atoms": [
+        {"label": "c1", "element": "C", "degree": 3},
+        {"label": "o", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n", "element": "N", "degree": {"min": 2, "max": 3}},
+        {"label": "c2", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "c3", "element": "C", "degree": {"min": 2, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "c1", "second": "o", "orders": [2]},
+        {"first": "c1", "second": "n", "order": 1},
+        {"first": "n", "second": "c2", "order": 1},
+        {"first": "c2", "second": "c3", "order": 1},
+        {"first": "c3", "second": "c1", "order": 1}
+      ]
+    },
+    "tertiary_amide": {
+      "description": "Tertiary amide C(=O)-N(C)(C): the nitrogen has no N-H and degree 3; the lactam nitrogen of benzodiazepines and ergolines matches this, while the secondary amide 'amide' pattern does not.",
+      "atoms": [
+        {"label": "c", "element": "C", "degree": 3},
+        {"label": "o", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n", "element": "N", "implicit_h": 0, "degree": 3}
+      ],
+      "bonds": [
+        {"first": "c", "second": "o", "orders": [2]},
+        {"first": "c", "second": "n", "order": 1}
+      ]
+    },
+    "aryl_ethylamine": {
+      "description": "Aryl-CH2-CH2-N (tryptamine-like) with a primary or secondary amine; no alpha methyl, so the amphetamine pattern stays separate.",
+      "atoms": [
+        {"label": "c1", "element": "C", "degree": 3, "implicit_h": 0},
+        {"label": "c2", "element": "C", "degree": 2, "implicit_h": 2},
+        {"label": "c3", "element": "C", "degree": 2, "implicit_h": 2},
+        {"label": "n", "element": "N", "degree": {"min": 1, "max": 2}, "implicit_h": {"min": 1, "max": 2}}
+      ],
+      "bonds": [
+        {"first": "c1", "second": "c2", "order": 1},
+        {"first": "c2", "second": "c3", "order": 1},
+        {"first": "c3", "second": "n", "order": 1}
+      ]
+    },
+    "ether": {
+      "description": "Ether C-O-C with a hydrogen-free bridging oxygen (excludes the alcoholic O-H).",
+      "atoms": [
+        {"label": "c1", "element": "C", "degree": {"min": 1, "max": 4}},
+        {"label": "o", "element": "O", "implicit_h": 0, "degree": 2},
+        {"label": "c2", "element": "C", "degree": {"min": 1, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "c1", "second": "o", "order": 1},
+        {"first": "o", "second": "c2", "order": 1}
+      ]
+    },
+    "hydroxyl": {
+      "description": "Any O-H whose oxygen has degree 1; the acyclic complement to the 'phenol' pattern.",
+      "atoms": [
+        {"label": "o", "element": "O", "implicit_h": 1, "degree": 1}
+      ],
+      "bonds": []
+    },
+    "secondary_amine": {
+      "description": "Secondary amine N(H)(C)(C), the beta-blocker / aryloxypropanolamine basic centre.",
+      "atoms": [
+        {"label": "n", "element": "N", "implicit_h": 1, "degree": 2},
+        {"label": "c1", "element": "C", "degree": {"min": 1, "max": 4}},
+        {"label": "c2", "element": "C", "degree": {"min": 1, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "n", "second": "c1", "order": 1},
+        {"first": "n", "second": "c2", "order": 1}
+      ]
+    },
+    "piperidine_ring": {
+      "description": "Six-membered saturated piperidine ring N-C-C-C-C-C with an N-methyl/tertiary ring nitrogen; the tropane/lactam anticholinergic approximation.",
+      "atoms": [
+        {"label": "n", "element": "N", "implicit_h": 0, "degree": 3},
+        {"label": "c1", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "c2", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "c3", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "c4", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "c5", "element": "C", "degree": {"min": 2, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "n", "second": "c1", "order": 1},
+        {"first": "c1", "second": "c2", "order": 1},
+        {"first": "c2", "second": "c3", "order": 1},
+        {"first": "c3", "second": "c4", "order": 1},
+        {"first": "c4", "second": "c5", "order": 1},
+        {"first": "c5", "second": "n", "order": 1}
+      ]
+    },
+    "sulfonamide_primary": {
+      "description": "Primary sulfonamide S(=O)2-NH2 (the sulfanilamide diuretic scaffold); the sulfonylurea nitrogen is substituted and does not match.",
+      "atoms": [
+        {"label": "s", "element": "S", "degree": 4},
+        {"label": "o1", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "o2", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n", "element": "N", "implicit_h": 2, "degree": 1},
+        {"label": "c", "element": "C", "degree": {"min": 1, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "s", "second": "o1", "orders": [2]},
+        {"first": "s", "second": "o2", "orders": [2]},
+        {"first": "s", "second": "n", "order": 1},
+        {"first": "s", "second": "c", "order": 1}
+      ]
+    },
+    "sulfonylurea": {
+      "description": "Sulfonylurea S(=O)2-NH-C(=O)-NH- alkyl/aryl, the sulfonylurea hypoglycemic scaffold.",
+      "atoms": [
+        {"label": "s", "element": "S", "degree": 4},
+        {"label": "o1", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "o2", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n1", "element": "N", "implicit_h": 1, "degree": 2},
+        {"label": "c", "element": "C", "degree": 3},
+        {"label": "o3", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n2", "element": "N", "implicit_h": 1, "degree": 2},
+        {"label": "aryl", "element": "C", "degree": {"min": 1, "max": 4}}
+      ],
+      "bonds": [
+        {"first": "s", "second": "o1", "orders": [2]},
+        {"first": "s", "second": "o2", "orders": [2]},
+        {"first": "s", "second": "n1", "order": 1},
+        {"first": "s", "second": "aryl", "order": 1},
+        {"first": "n1", "second": "c", "order": 1},
+        {"first": "c", "second": "o3", "orders": [2]},
+        {"first": "c", "second": "n2", "order": 1}
+      ]
+    },
+    "barbiturate_ring": {
+      "description": "Six-membered barbiturate ring N-C(=O)-N-C(=O)-C-C(=O): two N-H imide nitrogens and three ring carbonyls.",
+      "atoms": [
+        {"label": "n1", "element": "N", "implicit_h": 1, "degree": 2},
+        {"label": "c2", "element": "C", "degree": 3},
+        {"label": "o2", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "n3", "element": "N", "implicit_h": 1, "degree": 2},
+        {"label": "c4", "element": "C", "degree": 3},
+        {"label": "o4", "element": "O", "implicit_h": 0, "degree": 1},
+        {"label": "c5", "element": "C", "degree": {"min": 2, "max": 4}},
+        {"label": "c6", "element": "C", "degree": 3},
+        {"label": "o6", "element": "O", "implicit_h": 0, "degree": 1}
+      ],
+      "bonds": [
+        {"first": "n1", "second": "c2", "order": 1},
+        {"first": "c2", "second": "o2", "orders": [2]},
+        {"first": "c2", "second": "n3", "order": 1},
+        {"first": "n3", "second": "c4", "order": 1},
+        {"first": "c4", "second": "o4", "orders": [2]},
+        {"first": "c4", "second": "c5", "order": 1},
+        {"first": "c5", "second": "c6", "order": 1},
+        {"first": "c6", "second": "o6", "orders": [2]},
+        {"first": "c6", "second": "n1", "order": 1}
+      ]
     }
   },
   "handwritten": {
@@ -131,7 +308,7 @@
   "rules": [
     {
       "id": "salicylate_ester",
-      "comment": "Acetylated salicylic acid skeleton: aromatic ring + carboxylate ester + carboxylic acid. Literature anchor: aspirin (acetylsalicylic acid).",
+      "comment": "Acetylated salicylic acid skeleton: aromatic ring + carboxylate ester + carboxylic acid. Literature anchor: aspirin (acetylsalicylic acid), which is analgesic, antipyretic and anti-inflammatory.",
       "reference": "aspirin",
       "confidence": "LITERATURE",
       "match": {
@@ -141,7 +318,7 @@
         "subgraphs": ["ester", "carboxyl"]
       },
       "tags": {"all": ["aromatic", "ester", "carboxyl"]},
-      "effects": {"analgesic": 3, "antipyretic": 3}
+      "effects": {"analgesic": 3, "antipyretic": 3, "anti_inflammatory": 3}
     },
     {
       "id": "paracetamol_skeleton",
@@ -159,7 +336,7 @@
     },
     {
       "id": "benzocaine_ester_amine",
-      "comment": "Aromatic ester with a ring-bound primary amine (benzocaine skeleton). Literature anchor: benzocaine (local anaesthetic).",
+      "comment": "Aromatic ester with a ring-bound primary amine (benzocaine skeleton). Literature anchor: benzocaine (local anaesthetic); local anaesthesia is reported on both the general 'anesthetic' dimension and the V7.4 'local_anesthetic' category.",
       "reference": "benzocaine",
       "confidence": "LITERATURE",
       "match": {
@@ -169,7 +346,7 @@
         "subgraphs": ["ester", "primary_amine_on_ring"]
       },
       "tags": {"all": ["aromatic", "ester", "amine"]},
-      "effects": {"anesthetic": 3}
+      "effects": {"anesthetic": 3, "local_anesthetic": 3}
     },
     {
       "id": "xanthine_purine",
@@ -212,6 +389,173 @@
       },
       "tags": {"all": ["aromatic", "amine"], "any": ["halo", "ether"]},
       "effects": {"antihistamine": 2}
+    },
+    {
+      "id": "beta_lactam_antibiotic",
+      "comment": "Beta-lactam ring + carboxylic acid (penicillin/cephalosporin-type antibacterial scaffold approximation). ESTIMATED game balance; no literature anchor is claimed for a specific drug.",
+      "reference": "beta-lactam antibiotic scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "min_atoms": 10,
+        "elements": {"C": 6, "N": 1, "O": 3, "S": 1},
+        "subgraphs": ["beta_lactam", "carboxyl"]
+      },
+      "tags": {"all": ["beta_lactam", "carboxyl"]},
+      "effects": {"antibiotic": 3}
+    },
+    {
+      "id": "benzodiazepine_sedative",
+      "comment": "Two aromatic rings + a tertiary lactam nitrogen + a ring chlorine: coarse benzodiazepine sedative/hypnotic scaffold approximation. ESTIMATED; the tag fallback is intentionally narrow.",
+      "reference": "benzodiazepine scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 2,
+        "min_atoms": 18,
+        "elements": {"C": 16, "N": 1, "O": 1, "Cl": 1},
+        "subgraphs": ["tertiary_amide"]
+      },
+      "tags": {"all": ["aromatic", "amide"], "any": ["benzodiazepine", "diazepine"]},
+      "effects": {"sedative": 3}
+    },
+    {
+      "id": "tryptamine_hallucinogen",
+      "comment": "Indole-like two-ring aromatic system with an aryl-CH2-CH2-N side chain: tryptamine hallucinogen scaffold approximation. EFFECT CATEGORY ONLY - the rule encodes no synthesis route.",
+      "reference": "tryptamine scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 2,
+        "min_atoms": 12,
+        "elements": {"C": 10, "N": 2},
+        "subgraphs": ["aryl_ethylamine"]
+      },
+      "tags": {"all": ["aromatic", "amine"], "any": ["indole", "tryptamine"]},
+      "effects": {"hallucinogen": 2}
+    },
+    {
+      "id": "ergoline_hallucinogen",
+      "comment": "Indole-like aromatic system + tertiary amine + tertiary amide: ergoline hallucinogen scaffold approximation (LSD/ergot-type). EFFECT CATEGORY ONLY - no synthesis route is encoded.",
+      "reference": "ergoline scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 2,
+        "min_atoms": 16,
+        "elements": {"C": 15, "N": 3, "O": 1},
+        "subgraphs": ["tertiary_amine", "tertiary_amide"]
+      },
+      "tags": {"all": ["aromatic", "amine", "amide"], "any": ["ergoline", "ergot"]},
+      "effects": {"hallucinogen": 3}
+    },
+    {
+      "id": "morphinan_antitussive",
+      "comment": "Aromatic ring + ether bridge + tertiary amine + hydroxyl: morphinan/codeine antitussive scaffold approximation. Sedative level 1 reflects the shared depressant component. ESTIMATED.",
+      "reference": "morphinan antitussive scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 12,
+        "elements": {"C": 11, "N": 1, "O": 2},
+        "subgraphs": ["ether", "tertiary_amine", "hydroxyl"]
+      },
+      "tags": {"all": ["aromatic", "ether", "amine", "hydroxyl"]},
+      "effects": {"antitussive": 3, "sedative": 1}
+    },
+    {
+      "id": "tropane_anticholinergic",
+      "comment": "Piperidine ring + ester + aromatic ring: tropane/atropine-type anticholinergic scaffold approximation (muscarinic blockade, ESTIMATED).",
+      "reference": "tropane anticholinergic scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 14,
+        "elements": {"C": 13, "N": 1, "O": 2},
+        "subgraphs": ["piperidine_ring", "ester"]
+      },
+      "tags": {"all": ["amine", "ester"], "any": ["tropane", "piperidine"]},
+      "effects": {"anticholinergic": 3}
+    },
+    {
+      "id": "sulfonamide_diuretic",
+      "comment": "Primary aromatic sulfonamide (sulfanilamide-type) diuretic scaffold approximation. ESTIMATED; the primary sulfonamide is deliberately distinguished from the substituted sulfonylurea.",
+      "reference": "sulfonamide diuretic scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 10,
+        "elements": {"C": 6, "N": 1, "O": 2, "S": 1},
+        "subgraphs": ["sulfonamide_primary"]
+      },
+      "tags": {"all": ["aromatic", "sulfonamide"]},
+      "effects": {"diuretic": 2}
+    },
+    {
+      "id": "aryloxypropanolamine_beta_blocker",
+      "comment": "Aryl-O-CH2-CH(OH)-CH2-NH-C (aryloxypropanolamine) beta-adrenergic blocker scaffold approximation. ESTIMATED.",
+      "reference": "aryloxypropanolamine beta-blocker scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 13,
+        "elements": {"C": 13, "N": 1, "O": 2},
+        "subgraphs": ["ether", "secondary_amine", "hydroxyl"]
+      },
+      "tags": {"all": ["aromatic", "ether", "amine", "hydroxyl"], "any": ["propanolamine", "aryloxypropanolamine"]},
+      "effects": {"beta_blocker": 2}
+    },
+    {
+      "id": "tricyclic_antidepressant",
+      "comment": "Two aromatic rings bridged by an amine-containing ring: tricyclic antidepressant scaffold approximation (dibenzazepine-like). ESTIMATED.",
+      "reference": "tricyclic antidepressant scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 2,
+        "min_atoms": 15,
+        "elements": {"C": 15, "N": 1},
+        "subgraphs": ["tertiary_amine"]
+      },
+      "tags": {"all": ["aromatic", "amine"], "any": ["tricyclic", "dibenzazepine"]},
+      "effects": {"antidepressant": 2}
+    },
+    {
+      "id": "barbiturate_anticonvulsant",
+      "comment": "Barbiturate ring (N-C(=O)-N-C(=O)-C-C(=O)) with an aromatic substituent: phenobarbital-type anticonvulsant scaffold approximation, with the shared sedative component at level 1. ESTIMATED.",
+      "reference": "barbiturate anticonvulsant scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 14,
+        "elements": {"C": 12, "N": 2, "O": 3},
+        "subgraphs": ["barbiturate_ring"]
+      },
+      "tags": {"all": ["amide"], "any": ["barbiturate", "pyrimidinetrione"]},
+      "effects": {"anticonvulsant": 3, "sedative": 1}
+    },
+    {
+      "id": "coumarin_anticoagulant",
+      "comment": "Lactone (cyclic ester) + phenolic hydroxyl on an aromatic ring: coumarin/warfarin-type anticoagulant scaffold approximation. ESTIMATED.",
+      "reference": "coumarin anticoagulant scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 11,
+        "elements": {"C": 9, "O": 3},
+        "subgraphs": ["ester", "phenol"]
+      },
+      "tags": {"all": ["aromatic", "ester", "hydroxyl"], "any": ["coumarin", "lactone"]},
+      "effects": {"anticoagulant": 2}
+    },
+    {
+      "id": "sulfonylurea_hypoglycemic",
+      "comment": "Sulfonylurea S(=O)2-NH-C(=O)-NH-aryl/alkyl: oral hypoglycemic scaffold approximation (tolbutamide-type). ESTIMATED.",
+      "reference": "sulfonylurea hypoglycemic scaffold approximation",
+      "confidence": "ESTIMATED",
+      "match": {
+        "aromatic_rings": 1,
+        "min_atoms": 14,
+        "elements": {"C": 12, "N": 2, "O": 3, "S": 1},
+        "subgraphs": ["sulfonylurea"]
+      },
+      "tags": {"all": ["aromatic", "sulfonylurea"]},
+      "effects": {"hypoglycemic": 2}
     }
   ]
 }

@@ -147,18 +147,19 @@
 ## 3. `sar_rules.json`（结构 → 药物维度推断）
 
 **路径**：`data/chemical/effects/sar_rules.json`。
-**语义**：结构匹配优先（分子图存在时用 `match`）；没有图时退回官能团标签（`tags`）。手写 `drugs.json` 条目永远胜出。无规则命中 = 全部等级 0 + `UNKNOWN`，不猜。
+**语义**：V7.4 起 **18 条规则 / 18 个效果维度**：前 8 个是 `drugs.json` 的剂量维度（保持原设计顺序），后 10 个是仅用于推断的类别（抗炎/止咳/抗胆碱/利尿/β 阻断/抗抑郁/抗癫痫/抗凝/降糖/局麻），**不写剂量行、不进 `drugs.json`**。结构匹配优先（分子图存在时用 `match`）；没有图时退回官能团标签（`tags`）。手写 `drugs.json` 条目永远胜出。无规则命中 = 全部等级 0 + `UNKNOWN`，不猜。除 aspirin / paracetamol / benzocaine / caffeine 四个教科书锚点外，V7.4 新增规则一律 `ESTIMATED`。
 
 | 字段 | 一行说明 |
 | --- | --- |
 | `schema` / `kind` | 版本 / 类型（`sar`）。 |
+| `dimensions[]` | 效果维度声明：`id`（必填）+ 可选 `label`。文档声明时定义完整维度集（替换）或追加缺失 id（数据包合并）；省略时保留 8 个剂量维度。`rules[].effects` 里的维度必须在此声明。 |
 | `patterns` | 可复用子图定义（原子 `element`/`degree`/`implicit_h`、键 `order`/`orders`）。 |
-| `rules[]` | 规则数组，按文件顺序匹配。 |
+| `rules[]` | 规则数组，按文件顺序匹配；V7.4 内置 18 条。 |
 | `rules[].id` / `comment` / `reference` | 规则 id / 备注 / 文献锚点（如 `aspirin`），可为空。 |
-| `rules[].confidence` | `LITERATURE` 或 `ESTIMATED`。 |
+| `rules[].confidence` | `LITERATURE` 或 `ESTIMATED`；新增类别全部 `ESTIMATED`，禁止把脚手架近似写成文献结论。 |
 | `rules[].match` | 结构条件：`aromatic_rings` 最少芳环数、`min_atoms` 最少重原子数、`elements` 元素最少个数、`subgraphs` 必须全部命中的 `patterns` id。 |
 | `rules[].tags` | 无图回退：`all` 全要、`any` 至少一个、`none` 都不能有（大小写不敏感）。 |
-| `rules[].effects` | 维度 id → 等级 1–5；0 不写。 |
+| `rules[].effects` | 维度 id → 等级 1–5；0 不写。18 个内置类别 id：`analgesic` `antipyretic` `anti_inflammatory` `antibiotic` `antihistamine` `anesthetic` `stimulant` `sedative` `hallucinogen` `antitussive` `anticholinergic` `diuretic` `beta_blocker` `antidepressant` `anticonvulsant` `anticoagulant` `hypoglycemic` `local_anesthetic`。 |
 | `rules[].handwritten` | 物种 id → 手写药物 id 的映射；命中后该物种直接用手写条目，不再推断。 |
 
 ### 可运行示例：一条纯标签规则
@@ -174,6 +175,26 @@
 ```
 
 （放进 `rules` 数组即可；`tags.all` 里的名字必须真的出现在物质官能团数据里。）
+
+### 可运行示例：数据包追加一个维度 + 一条规则
+
+`SarEngine.addRulesJson` 会把文档里的 `dimensions` 追加到当前维度集、把规则追加到当前规则表；`applyRulesJson` 则是整表替换（声明了 `dimensions` 就只保留声明的维度，因此替换文档必须声明它用到的所有维度）。
+
+```json
+{
+  "dimensions": [{"id": "radiation", "label": "Radiation"}],
+  "rules": [
+    {
+      "id": "example_radiation_probe",
+      "confidence": "ESTIMATED",
+      "tags": {"all": ["radioactive"]},
+      "effects": {"radiation": 2}
+    }
+  ]
+}
+```
+
+（内置表仍是 18 维；追加后 `dimensionCount()` 变成 19，`reload()` 恢复 18。SAR 维度只用于推断/展示，不在 `drugs.json` 里产生剂量行。）
 
 ---
 

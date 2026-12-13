@@ -28,20 +28,27 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * V1.4 structure-activity (SAR) inference: molecular structure or functional
- * group tags in, the eight drug effect dimensions out.
+ * Structure-activity (SAR) inference: molecular structure or functional group
+ * tags in, per-dimension effect levels out. V7.4 ships eighteen rules and
+ * eighteen effect categories: the eight dose dimensions of
+ * {@link EffectRegistry} (design order preserved) plus ten SAR-only inference
+ * categories declared by the rule document (anti-inflammatory, antitussive,
+ * anticholinergic, diuretic, beta-blocker, antidepressant, anticonvulsant,
+ * anticoagulant, hypoglycemic, local anaesthetic). The dose registry stays at
+ * eight dimensions; the ten extra categories are inference labels and carry no
+ * {@code drugs.json} dose rows.
  *
  * <p>This is a <em>rule-matching</em> engine, not a QSAR predictor. The shipped
  * table {@code data/chemical/effects/sar_rules.json} declares substructure
  * patterns (reusing {@link FunctionalGroupMatcher} on
  * {@link MolecularGraph}), aromatic-ring and element-count features, and a
  * functional-group tag fallback for species that have no authored graph. Each
- * matching rule contributes a level 1..5 on one or more of the eight built-in
- * dimensions (design-drug-effects §3/§3.5) together with the three-state
- * provenance {@link Confidence}: {@link Confidence#LITERATURE} for a rule with
- * a literature anchor (aspirin, paracetamol, benzocaine, caffeine), {@link
- * Confidence#ESTIMATED} for a scaffold approximation, and no effect at all when
- * nothing matches.</p>
+ * matching rule contributes a level 1..5 on one or more declared dimensions
+ * (design-drug-effects §3/§3.5) together with the three-state provenance
+ * {@link Confidence}: {@link Confidence#LITERATURE} only for a rule with a
+ * literature anchor (aspirin, paracetamol, benzocaine, caffeine), {@link
+ * Confidence#ESTIMATED} for a scaffold approximation (every V7.4 addition), and
+ * no effect at all when nothing matches.</p>
  *
  * <p>Honest boundary: the coverage of the rule table is the ceiling. An
  * unmatched molecule yields {@link Assessment#unknown()} — every dimension is
@@ -55,15 +62,15 @@ import java.util.Set;
  * <p>Pure Java (Gson + the sandbox package), no Minecraft imports. The table is
  * loaded lazily and swapped atomically; {@link #applyRulesJson} replaces it and
  * {@link #addRulesJson} merges one data-pack document so a content pack can add
- * a pattern/rule without touching Java.</p>
+ * a dimension, pattern or rule without touching Java.</p>
  */
 public final class SarEngine
 {
     /** Classpath location of the shipped SAR rule data. */
     public static final String RULES_RESOURCE = "data/chemical/effects/sar_rules.json";
-    /** Shipped rule-count contract from the long-term plan (at least five rules). */
-    public static final int MIN_SHIPPED_RULES = 5;
-    public static final int MAX_SHIPPED_RULES = 8;
+    /** Shipped rule-count contract for V7.4 (exactly eighteen effect-category rules). */
+    public static final int MIN_SHIPPED_RULES = 18;
+    public static final int MAX_SHIPPED_RULES = 18;
 
     /** Lowest inferred effect level (0 = no effect, not authored in a rule). */
     public static final int MIN_LEVEL = 1;
@@ -76,6 +83,7 @@ public final class SarEngine
             Set.of("aromatic_rings", "min_atoms", "elements", "subgraphs");
     private static final Set<String> TAG_MATCH_FIELDS = Set.of("all", "any", "none");
     private static final Set<String> PATTERN_FIELDS = Set.of("id", "name", "description", "atoms", "bonds");
+    private static final Set<String> DIMENSION_FIELDS = Set.of("id", "label");
 
     /** Shared matcher: its bounded LRU is the only cache the engine needs. */
     private static final FunctionalGroupMatcher MATCHER = new FunctionalGroupMatcher(256);
@@ -133,7 +141,7 @@ public final class SarEngine
             if (dimension == null || dimension.isBlank())
                 throw new IllegalArgumentException("effect dimension must not be blank");
             dimension = dimension.trim().toLowerCase(Locale.ROOT);
-            if (!EffectRegistry.BUILTIN_DIMENSIONS.contains(dimension))
+            if (!isKnownDimension(dimension))
                 throw new IllegalArgumentException("unknown drug dimension '" + dimension + "'");
             if (level < MIN_LEVEL || level > MAX_LEVEL)
                 throw new IllegalArgumentException("effect level must be " + MIN_LEVEL + ".." + MAX_LEVEL
@@ -197,11 +205,11 @@ public final class SarEngine
             return Confidence.UNKNOWN;
         }
 
-        /** All eight dimensions in the registry's design order, missing ones at 0. */
+        /** All declared dimensions in design order, missing ones at 0. */
         public Map<String, Integer> levels()
         {
             Map<String, Integer> levels = new LinkedHashMap<>();
-            for (String dimension : EffectRegistry.BUILTIN_DIMENSIONS) levels.put(dimension, level(dimension));
+            for (String dimension : SarEngine.dimensionIds()) levels.put(dimension, level(dimension));
             return Collections.unmodifiableMap(levels);
         }
 
@@ -282,7 +290,7 @@ public final class SarEngine
         return handwrittenAssessment(speciesOrDrugId, table()) != null;
     }
 
-    /** Number of loaded rules (the shipped file must stay in 5..8). */
+    /** Number of loaded rules (the shipped file ships exactly eighteen). */
     public static int ruleCount()
     {
         return table().rules().size();
@@ -302,6 +310,29 @@ public final class SarEngine
         return List.copyOf(table().patterns().keySet());
     }
 
+    /**
+     * Ids of the declared effect dimensions in design order: the eight dose
+     * dimensions first (when the document does not replace them), then the
+     * SAR-only inference categories. Every rule effect dimension must be in this
+     * list.
+     */
+    public static List<String> dimensionIds()
+    {
+        List<String> dimensions = table().dimensions();
+        return dimensions.isEmpty() ? EffectRegistry.BUILTIN_DIMENSIONS : dimensions;
+    }
+
+    /** Number of declared inference dimensions (eighteen in V7.4). */
+    public static int dimensionCount()
+    {
+        return dimensionIds().size();
+    }
+
+    private static boolean isKnownDimension(String dimension)
+    {
+        return dimensionIds().contains(dimension);
+    }
+
     public static synchronized void loadBuiltin()
     {
         if (loaded) return;
@@ -314,8 +345,8 @@ public final class SarEngine
         }
         try
         {
-            Parsed parsed = parse(json, RULES_RESOURCE, Map.of());
-            snapshot = new Snapshot(parsed.patterns(), parsed.handwritten(), parsed.rules());
+            Parsed parsed = parse(json, RULES_RESOURCE, Map.of(), EffectRegistry.BUILTIN_DIMENSIONS, false);
+            snapshot = new Snapshot(parsed.dimensions(), parsed.patterns(), parsed.handwritten(), parsed.rules());
         }
         catch (RuntimeException e)
         {
@@ -333,22 +364,25 @@ public final class SarEngine
     /** Replaces the in-memory table from a JSON document (tests / data packs). */
     public static synchronized void applyRulesJson(String json, String where)
     {
-        Parsed parsed = parse(json, where == null ? "sar-rules" : where, Map.of());
-        snapshot = new Snapshot(parsed.patterns(), parsed.handwritten(), parsed.rules());
+        Parsed parsed = parse(json, where == null ? "sar-rules" : where, Map.of(),
+                EffectRegistry.BUILTIN_DIMENSIONS, false);
+        snapshot = new Snapshot(parsed.dimensions(), parsed.patterns(), parsed.handwritten(), parsed.rules());
         loaded = true;
     }
 
     /**
      * Merges one JSON document into the current table (a content pack adding
-     * rules): new patterns are added, new rules appended, duplicate pattern ids
-     * and duplicate rule ids are ignored with a warning. Rules may reference
-     * built-in patterns.
+     * dimensions/rules): new dimensions append, new patterns are added, new rules
+     * appended, duplicate dimension/pattern/rule ids are ignored with a warning.
+     * Rules may reference built-in dimensions and patterns.
      */
     public static synchronized void addRulesJson(String json, String where)
     {
         String origin = where == null ? "sar-rules" : where;
         Snapshot current = table();
-        Parsed parsed = parse(json, origin, current.patterns());
+        List<String> baseDimensions = current.dimensions().isEmpty()
+                ? EffectRegistry.BUILTIN_DIMENSIONS : current.dimensions();
+        Parsed parsed = parse(json, origin, current.patterns(), baseDimensions, true);
 
         Map<String, String> handwritten = new LinkedHashMap<>(current.handwritten());
         for (Map.Entry<String, String> entry : parsed.handwritten().entrySet())
@@ -364,7 +398,7 @@ public final class SarEngine
             else
                 rules.add(rule);
 
-        snapshot = new Snapshot(parsed.patterns(), handwritten, List.copyOf(rules));
+        snapshot = new Snapshot(parsed.dimensions(), parsed.patterns(), handwritten, List.copyOf(rules));
         loaded = true;
     }
 
@@ -395,9 +429,10 @@ public final class SarEngine
         }
         if (merged.isEmpty()) return Assessment.unknown();
 
-        // Stable output order: the eight registry dimensions, not rule file order.
+        // Stable output order: the declared dimensions, not rule file order.
         List<Effect> effects = new ArrayList<>(merged.size());
-        for (String dimension : EffectRegistry.BUILTIN_DIMENSIONS)
+        for (String dimension : rules.dimensions().isEmpty()
+                ? EffectRegistry.BUILTIN_DIMENSIONS : rules.dimensions())
         {
             Effect effect = merged.get(dimension);
             if (effect != null) effects.add(effect);
@@ -442,7 +477,8 @@ public final class SarEngine
 
     // ------------------------------------------------------------- parsing ----
 
-    private static Parsed parse(String json, String where, Map<String, FunctionalGroupPattern> basePatterns)
+    private static Parsed parse(String json, String where, Map<String, FunctionalGroupPattern> basePatterns,
+                                List<String> baseDimensions, boolean appendDimensions)
     {
         JsonElement rootElement;
         try
@@ -456,6 +492,9 @@ public final class SarEngine
         if (!rootElement.isJsonObject())
             throw new IllegalArgumentException(where + ": root must be an object");
         JsonObject root = rootElement.getAsJsonObject();
+
+        List<String> dimensions = parseDimensions(root.get("dimensions"), baseDimensions,
+                appendDimensions, where);
 
         Map<String, FunctionalGroupPattern> patterns = new LinkedHashMap<>(basePatterns);
         JsonElement patternsElement = root.get("patterns");
@@ -502,7 +541,7 @@ public final class SarEngine
             }
             try
             {
-                Rule rule = parseRule(element.getAsJsonObject(), patterns, where);
+                Rule rule = parseRule(element.getAsJsonObject(), patterns, dimensions, where);
                 if (!ids.add(rule.id()))
                 {
                     warn("{}: ignoring duplicate SAR rule id '{}'", where, rule.id());
@@ -515,8 +554,52 @@ public final class SarEngine
                 warn("{}: ignoring SAR rule: {}", where, e.getMessage());
             }
         }
-        return new Parsed(Collections.unmodifiableMap(patterns), Collections.unmodifiableMap(handwritten),
+        return new Parsed(dimensions, Collections.unmodifiableMap(patterns), Collections.unmodifiableMap(handwritten),
                 List.copyOf(rules));
+    }
+
+    /**
+     * Parses the optional {@code dimensions} array. A document that declares the
+     * array defines the full dimension set (replace mode) or appends the missing
+     * ids (data-pack merge mode); a document without it keeps the base set, so a
+     * pre-V7.4 rule document still loads against the eight built-in dose
+     * dimensions.
+     */
+    private static List<String> parseDimensions(JsonElement element, List<String> base,
+                                                boolean append, String where)
+    {
+        if (element == null) return List.copyOf(base);
+        if (!element.isJsonArray())
+            throw new IllegalArgumentException(where + ": 'dimensions' must be an array");
+        List<String> dimensions = append ? new ArrayList<>(base) : new ArrayList<>();
+        for (JsonElement entry : element.getAsJsonArray())
+        {
+            if (entry == null || !entry.isJsonObject())
+            {
+                warn("{}: ignoring a non-object dimension entry", where);
+                continue;
+            }
+            JsonObject object = entry.getAsJsonObject();
+            try
+            {
+                rejectUnknown(object, DIMENSION_FIELDS, where + ".dimensions");
+                String id = requiredString(object, "id", where + ".dimensions")
+                        .trim().toLowerCase(Locale.ROOT);
+                if (object.has("label")) requiredString(object, "label", where + ".dimensions");
+                if (!dimensions.contains(id)) dimensions.add(id);
+            }
+            catch (RuntimeException e)
+            {
+                warn("{}: ignoring dimension entry: {}", where, e.getMessage());
+            }
+        }
+        if (dimensions.isEmpty())
+        {
+            if (base.isEmpty()) throw new IllegalArgumentException(where + ": no dimensions declared");
+            warn("{}: no valid dimension entries, keeping the base set", where);
+            return List.copyOf(base);
+        }
+        return List.copyOf(dimensions);
     }
 
     private static FunctionalGroupPattern parsePattern(String id, JsonObject object)
@@ -552,7 +635,8 @@ public final class SarEngine
         return aliases;
     }
 
-    private static Rule parseRule(JsonObject object, Map<String, FunctionalGroupPattern> patterns, String where)
+    private static Rule parseRule(JsonObject object, Map<String, FunctionalGroupPattern> patterns,
+                                  List<String> dimensions, String where)
     {
         rejectUnknown(object, RULE_FIELDS, where);
         String id = requiredString(object, "id", where);
@@ -562,7 +646,7 @@ public final class SarEngine
         Confidence confidence = Confidence.byKey(confidenceKey)
                 .orElseThrow(() -> new IllegalArgumentException(ruleWhere + ": unknown confidence '" + confidenceKey + "'"));
 
-        Map<String, Integer> effects = parseEffects(object.get("effects"), ruleWhere);
+        Map<String, Integer> effects = parseEffects(object.get("effects"), dimensions, ruleWhere);
         GraphMatch graphMatch = parseGraphMatch(object.get("match"), patterns, ruleWhere);
         TagMatch tagMatch = parseTagMatch(object.get("tags"), ruleWhere);
         if (graphMatch == null && tagMatch == null)
@@ -571,7 +655,7 @@ public final class SarEngine
         return new Rule(id, confidence, effects, graphMatch, tagMatch);
     }
 
-    private static Map<String, Integer> parseEffects(JsonElement element, String where)
+    private static Map<String, Integer> parseEffects(JsonElement element, List<String> dimensions, String where)
     {
         if (element == null || !element.isJsonObject())
             throw new IllegalArgumentException(where + ".effects must be an object");
@@ -579,7 +663,7 @@ public final class SarEngine
         for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet())
         {
             String dimension = entry.getKey() == null ? "" : entry.getKey().trim().toLowerCase(Locale.ROOT);
-            if (!EffectRegistry.BUILTIN_DIMENSIONS.contains(dimension))
+            if (!dimensions.contains(dimension))
                 throw new IllegalArgumentException(where + ": unknown effect dimension '" + entry.getKey() + "'");
             JsonElement levelElement = entry.getValue();
             if (levelElement == null || !levelElement.isJsonPrimitive() || !levelElement.getAsJsonPrimitive().isNumber())
@@ -800,17 +884,17 @@ public final class SarEngine
     }
 
     /** Immutable rule table swapped as a whole by the loaders. */
-    private record Snapshot(Map<String, FunctionalGroupPattern> patterns, Map<String, String> handwritten,
-                            List<Rule> rules)
+    private record Snapshot(List<String> dimensions, Map<String, FunctionalGroupPattern> patterns,
+                            Map<String, String> handwritten, List<Rule> rules)
     {
         static Snapshot empty()
         {
-            return new Snapshot(Map.of(), Map.of(), List.of());
+            return new Snapshot(List.of(), Map.of(), Map.of(), List.of());
         }
     }
 
-    private record Parsed(Map<String, FunctionalGroupPattern> patterns, Map<String, String> handwritten,
-                          List<Rule> rules)
+    private record Parsed(List<String> dimensions, Map<String, FunctionalGroupPattern> patterns,
+                          Map<String, String> handwritten, List<Rule> rules)
     {
     }
 
