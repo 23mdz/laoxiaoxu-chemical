@@ -1,5 +1,7 @@
 # Chemical
 
+### !目前处于ALPHA阶段，玩法和bug尚未完善
+
 > 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 
 **当前版本：`chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
