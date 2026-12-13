@@ -34,3 +34,8 @@ art/__pycache__/
 *.log
 .agents/
 release/*.jar
+
+# evidence screenshots stay local; OS metadata
+design-docs/progress/shots/
+Thumbs.db
+.DS_Store

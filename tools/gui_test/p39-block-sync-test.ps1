@@ -21,7 +21,7 @@ function Log([string]$s) {
     Write-Output $line
 }
 function RC([string]$cmd) {
-    $c = Connect-Rcon -Server 127.0.0.1 -Port 25591 -Password p3guittest -TimeoutMs 6000
+    $c = Connect-Rcon -Server 127.0.0.1 -Port 25591 -Password $env:CHEM_RCON_PASSWORD -TimeoutMs 6000
     $r = Send-RconCommand $c $cmd
     Disconnect-Rcon $c
     return $r

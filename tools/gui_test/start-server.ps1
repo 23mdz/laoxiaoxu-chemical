@@ -3,14 +3,14 @@
 # waits until it is ready and RCON answers.
 #
 # Usage:
-#   pwsh -File tools/gui_test/start-server.ps1 [-RconPassword p3guittest] [-TimeoutSeconds 240]
+#   pwsh -File tools/gui_test/start-server.ps1 [-RconPassword $env:CHEM_RCON_PASSWORD] [-TimeoutSeconds 240]
 #
 # Returns the gradle process object; the server can then be driven by
 # tools/gui_test/rcon.ps1. Stop it with `stop` over RCON (run-server-test.ps1
 # does that for you).
 
 param(
-    [string]$RconPassword = "p3guittest",
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD,
     [int]$RconPort = 25575,
     [int]$Port = 25565,
     [int]$TimeoutSeconds = 240,

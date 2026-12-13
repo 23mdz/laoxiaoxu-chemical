@@ -39,7 +39,7 @@ param(
     [string]$LevelName = "p3_gui_line_server",
     [int]$GamePort = 25566,
     [int]$RconPort = 25576,
-    [string]$RconPassword = "p3guittest",
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD,
     [int]$HoldSeconds = 120,
     [int]$BootTimeoutSeconds = 600,
     [switch]$SkipSelfTest

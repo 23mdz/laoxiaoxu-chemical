@@ -3,7 +3,7 @@
 #
 # Dot-source to use the functions:
 #     . tools/gui_test/rcon.ps1
-#     $c = Connect-Rcon -Password "p3guittest"
+#     $c = Connect-Rcon -Password $env:CHEM_RCON_PASSWORD
 #     Send-RconCommand $c "list"
 #     Disconnect-Rcon $c
 #
@@ -13,7 +13,7 @@
 param(
     [string]$Server = "127.0.0.1",
     [int]$Port = 25575,
-    [string]$Password = "p3guittest",
+    [string]$Password = $env:CHEM_RCON_PASSWORD,
     [string[]]$Command,
     [int]$TimeoutMs = 5000
 )
@@ -24,7 +24,7 @@ function Connect-Rcon {
     param(
         [string]$Server = "127.0.0.1",
         [int]$Port = 25575,
-        [string]$Password = "p3guittest",
+        [string]$Password = $env:CHEM_RCON_PASSWORD,
         [int]$TimeoutMs = 5000
     )
     $client = New-Object System.Net.Sockets.TcpClient
@@ -123,7 +123,7 @@ function Send-RconCommand {
 # CLI mode when the script is executed (not dot-sourced)
 if ($MyInvocation.InvocationName -ne ".") {
     if (-not $Command -or $Command.Count -eq 0) {
-        Write-Host "usage: rcon.ps1 -Command 'list' [-Server 127.0.0.1] [-Port 25575] [-Password p3guittest]"
+        Write-Host "usage: rcon.ps1 -Command 'list' [-Server 127.0.0.1] [-Port 25575] [-Password $env:CHEM_RCON_PASSWORD]"
         exit 2
     }
     try {

@@ -6,7 +6,7 @@ param(
     [string]$LevelName = "p37_server_world",
     [int]$GamePort = 25572,
     [int]$RconPort = 25582,
-    [string]$RconPassword = "p3guittest",
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD,
     [int]$BootTimeoutSeconds = 600
 )
 $ErrorActionPreference = "Stop"

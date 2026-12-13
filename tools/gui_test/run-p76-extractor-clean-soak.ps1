@@ -22,7 +22,7 @@ param(
     [string]$LevelName = "p76_clean_soak",
     [int]$GamePort = 25576,
     [int]$RconPort = 25586,
-    [string]$RconPassword = "p3guittest"
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD
 )
 
 $ErrorActionPreference = "Stop"

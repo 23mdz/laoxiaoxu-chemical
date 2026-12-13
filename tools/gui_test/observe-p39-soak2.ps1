@@ -3,7 +3,7 @@ param(
     [int]$IntervalSeconds = 600,
     [int]$RconPort = 25584,
     [int]$GamePort = 25574,
-    [string]$RconPassword = "p3guittest"
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)

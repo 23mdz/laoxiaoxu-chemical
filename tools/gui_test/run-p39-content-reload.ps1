@@ -16,7 +16,7 @@
 param(
     [int]$Port = 25612,
     [int]$RconPort = 25622,
-    [string]$RconPassword = "p3guittest",
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD,
     [string]$Evidence = "tools/gui_test/evidence/p76/p39-10min-6net",
     [string]$LevelName = "p39_soak10"
 )

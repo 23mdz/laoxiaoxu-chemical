@@ -19,7 +19,7 @@
 # Output: tools/gui_test/evidence/server/{console.log,rcon-transcript.txt,results.json}
 
 param(
-    [string]$RconPassword = "p3guittest",
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD,
     [int]$RconPort = 25575,
     [int]$Port = 25565
 )

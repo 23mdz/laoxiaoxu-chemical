@@ -17,7 +17,7 @@ param(
     [string]$LevelName = "p3_gui_server",
     [int]$Port = 25565,
     [int]$RconPort = 25575,
-    [string]$RconPassword = "p3guittest"
+    [string]$RconPassword = $env:CHEM_RCON_PASSWORD
 )
 
 $ErrorActionPreference = "Stop"
