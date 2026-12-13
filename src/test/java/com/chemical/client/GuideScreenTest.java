@@ -23,7 +23,7 @@ class GuideScreenTest
     {
         GuideScreen guide = new GuideScreen();
         int controls = guide.buildControlsForTest();
-        assertEquals(11, controls, "10 controls before V1-V6 reference chapter + chapter button");
+        assertEquals(12, controls, "11 controls before P7-ANIM + the Ponder entry");
         assertEquals(5, guide.chapterCount());
         assertEquals(18, guide.totalPages(), "4 + 3 + 3 + 5 + 3 pages");
     }
@@ -37,7 +37,7 @@ class GuideScreenTest
     void chapterFiveButtonIsNotCoveredByTheGlossaryHint()
     {
         GuideScreen guide = new GuideScreen();
-        assertEquals(11, guide.buildControlsForTest());
+        assertEquals(12, guide.buildControlsForTest());
 
         GuideScreen.Rect panel = guide.panelRectForTest();
         GuideScreen.Rect hint = guide.glossaryHintRectForTest();
@@ -75,5 +75,37 @@ class GuideScreenTest
                 "the glossary strip must still be its own click target");
         assertFalse(guide.chapterButtonForTest(4).isMouseOver(hint.x() + 2, hint.y() + 2),
                 "the glossary strip must not overlap the chapter 5 button");
+    }
+
+    /**
+     * P7-ANIM: the Ponder entry is one new left-column row after chapter 5, so
+     * the footer moves down by one row while chapters and pages stay unchanged.
+     */
+    @Test
+    void ponderEntryFollowsChapterFiveWithoutChangingPages()
+    {
+        GuideScreen guide = new GuideScreen();
+        assertEquals(12, guide.buildControlsForTest());
+        assertEquals(5, guide.chapterCount());
+        assertEquals(18, guide.totalPages());
+
+        GuideScreen.Rect panel = guide.panelRectForTest();
+        GuideScreen.Rect chapterFive = guide.chapterButtonRectForTest(4);
+        GuideScreen.Rect ponder = guide.ponderButtonRectForTest();
+        GuideScreen.Rect footer = guide.footerButtonRectForTest();
+        GuideScreen.Rect hint = guide.glossaryHintRectForTest();
+
+        assertTrue(ponder.y() >= chapterFive.bottom(),
+                "the Ponder entry must start at or below the chapter 5 button");
+        assertTrue(ponder.bottom() <= footer.y(),
+                "the Ponder entry must sit above the footer buttons");
+        assertTrue(ponder.bottom() <= hint.y(),
+                "the Ponder entry must not reach the glossary strip");
+        assertTrue(ponder.x() >= panel.x() && ponder.right() <= panel.right(),
+                "the Ponder entry must stay inside the panel width");
+        assertTrue(ponder.y() >= panel.y() && ponder.bottom() <= panel.bottom(),
+                "the Ponder entry must stay inside the panel");
+        assertTrue(hint.bottom() <= panel.bottom(),
+                "the glossary strip must still fit after the added row");
     }
 }

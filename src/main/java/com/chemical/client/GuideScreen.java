@@ -26,6 +26,10 @@ import java.util.List;
  * structure in front of the player (block offsets rotated by the player's
  * facing) and closes the book for 5 seconds so the hologram is visible. The
  * guide is deliberately dependency-free: no Create/Ponder classes.</p>
+ *
+ * <p>P7-ANIM: a sixth left-column button under chapter 5 opens
+ * {@link PonderScreen}, the client-only 2D step animation. That entry adds one
+ * control (11 -> 12) without changing the five chapters or 18 text pages.</p>
  */
 public final class GuideScreen extends Screen
 {
@@ -34,8 +38,14 @@ public final class GuideScreen extends Screen
     private static final int CONTENT_TOP = 26;
     /** Height of the two content panels (kept at the old 156 px). */
     private static final int CONTENT_HEIGHT = 156;
+    /**
+     * P7-ANIM: the Ponder animation entry is the sixth row of the left column,
+     * directly under the chapter 5 button (182..200), so the footer moves one
+     * row down. Controls grow 11 -> 12; chapters/pages stay 5/18.
+     */
+    private static final int PONDER_TOP = CONTENT_TOP + CONTENT_HEIGHT + 18; // 200
     /** Top of the footer button row, relative to the panel. */
-    private static final int FOOTER_TOP = CONTENT_TOP + CONTENT_HEIGHT + 18; // 200
+    private static final int FOOTER_TOP = PONDER_TOP + 22; // 222
     private static final int GLOSSARY_HINT_HEIGHT = 14;
     /**
      * V5.2c: the glossary strip starts under the footer row (2 px gap). V3.3
@@ -43,8 +53,8 @@ public final class GuideScreen extends Screen
      * where V5.2b added the chapter 5 button (182..200), so 14 of the button's
      * 18 rows were covered by the strip.
      */
-    private static final int GLOSSARY_HINT_TOP = FOOTER_TOP + 18 + 2; // 220
-    /** 240 = strip bottom 234 + a 6 px bottom margin. */
+    private static final int GLOSSARY_HINT_TOP = FOOTER_TOP + 18 + 2; // 242
+    /** 262 = strip bottom 256 + a 6 px bottom margin. */
     private static final int PANEL_HEIGHT = GLOSSARY_HINT_TOP + GLOSSARY_HINT_HEIGHT + 6;
     private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5, 3};
     /**
@@ -298,6 +308,7 @@ public final class GuideScreen extends Screen
     private Button previewButton;
     private Button closeButton;
     private Button routesButton;
+    private Button ponderButton;
 
     private static Hologram activeHologram;
     private static boolean tickerInstalled;
@@ -407,6 +418,13 @@ public final class GuideScreen extends Screen
                 .bounds(panelX + 10, panelY + CONTENT_TOP + CONTENT_HEIGHT, 84, 18).build());
         controlsBuilt++;
 
+        // P7-ANIM: the animated three-chapter tour is an additive entry after
+        // the five text lessons; it opens a separate client-only screen.
+        ponderButton = addRenderableWidget(Button.builder(
+                        Component.translatable("chemical.guide.ponder"), b -> PonderScreen.open())
+                .bounds(panelX + 10, panelY + PONDER_TOP, 84, 18).build());
+        controlsBuilt++;
+
         int footerY = panelY + FOOTER_TOP;
         previousButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.prev"), b -> turnPage(-1))
@@ -489,6 +507,11 @@ public final class GuideScreen extends Screen
     Rect footerButtonRectForTest()
     {
         return rectForTest(nextButton);
+    }
+
+    Rect ponderButtonRectForTest()
+    {
+        return rectForTest(ponderButton);
     }
 
     boolean isGlossaryHintForTest(double mouseX, double mouseY)

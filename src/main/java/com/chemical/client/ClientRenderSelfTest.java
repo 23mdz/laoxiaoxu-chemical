@@ -201,9 +201,9 @@ public final class ClientRenderSelfTest
             guidePages = guide.totalPages();
             // P3.8-2: the third chapter (distillation / PID / diagnostics) adds
             // the chapter button and the advanced toggle; P1.10 adds the
-            // apparatus family appendix; V1-V6 adds the reference chapter:
-            // 5 chapters, 18 pages, 11 controls.
-            boolean ok = guideControls == 11 && guidePages == 18 && guide.chapterCount() == 5;
+            // apparatus family appendix; V1-V6 adds the reference chapter;
+            // P7-ANIM adds the Ponder entry: 5 chapters, 18 pages, 12 controls.
+            boolean ok = guideControls == 12 && guidePages == 18 && guide.chapterCount() == 5;
             if (ok)
                 ChemicalMod.LOGGER.info("[CLIENT-PASS] guide screen built - {} control(s), {} chapter(s), {} page(s)",
                         guideControls, guide.chapterCount(), guidePages);
@@ -218,6 +218,36 @@ public final class ClientRenderSelfTest
         {
             failures++;
             ChemicalMod.LOGGER.error("[CLIENT-FAIL] guide screen threw while building controls", e);
+        }
+        // P7-ANIM: the 2D Ponder animation screen must build its chapter tabs and
+        // footer without a running level; the three chapters / 17 steps are pure
+        // data in PonderScript.
+        int ponderControls = 0;
+        int ponderChapters = 0;
+        int ponderSteps = 0;
+        try
+        {
+            PonderScreen ponder = new PonderScreen();
+            ponderControls = ponder.buildControlsForTest();
+            ponderChapters = PonderScript.chapterCount();
+            ponderSteps = ponder.totalStepsForTest();
+            boolean ok = ponderControls == 8 && ponderChapters == 3 && ponderSteps == 17;
+            if (ok)
+                ChemicalMod.LOGGER.info("[CLIENT-PASS] ponder screen built - {} control(s), "
+                                + "{} chapter(s), {} step(s)",
+                        ponderControls, ponderChapters, ponderSteps);
+            else
+            {
+                failures++;
+                ChemicalMod.LOGGER.error("[CLIENT-FAIL] ponder screen - {} control(s), "
+                                + "{} chapter(s), {} step(s)",
+                        ponderControls, ponderChapters, ponderSteps);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failures++;
+            ChemicalMod.LOGGER.error("[CLIENT-FAIL] ponder screen threw while building controls", e);
         }
         // P3.6-4: the route browser must build its controls and compute real
         // routes from the loaded reaction network on a client.
@@ -343,8 +373,9 @@ public final class ClientRenderSelfTest
             failures++;
             ChemicalMod.LOGGER.error("[CLIENT-FAIL] stream table / overlay threw while building", e);
         }
-        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} variant check(s), {} redstone control(s), {} guide control(s), {} route control(s), {} route target(s), {} condition check(s), {} stream control(s), {} stream line(s), {} overlay row(s), {} cache check(s)",
+        ChemicalMod.LOGGER.info("[CLIENT-RENDER] {} attachable apparatus, {} model families, {} vertices, {} failure(s), {} variant check(s), {} redstone control(s), {} guide control(s), {} ponder control(s), {} ponder chapter(s), {} ponder step(s), {} route control(s), {} route target(s), {} condition check(s), {} stream control(s), {} stream line(s), {} overlay row(s), {} cache check(s)",
                 attachable, representatives.size(), vertices, failures, variantChecks, redstoneControls, guideControls,
+                ponderControls, ponderChapters, ponderSteps,
                 routeControls, routeTargets, conditionPass, streamControls, streamRows, overlayRows,
                 cachePass);
     }
