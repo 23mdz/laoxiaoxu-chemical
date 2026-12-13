@@ -5,6 +5,7 @@ import com.chemical.api.Substance;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.chemistry.ChallengeBook;
 import com.chemical.chemistry.ChallengeMode;
 import com.chemical.chemistry.FertilizerInference;
 import com.chemical.chemistry.SubstanceManager;
@@ -231,6 +232,12 @@ public final class ChemicalCommands
                                 .then(Commands.argument("target", StringArgumentType.word())
                                         .executes(ctx -> flowsheetPlan(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "target"))))))
+                // V10.6: bill of materials of the same dry-run plan compared
+                // with the caller's inventory; read-only, nothing is bought.
+                .then(Commands.literal("bom")
+                        .then(Commands.argument("target", StringArgumentType.word())
+                                .executes(ctx -> bom(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "target")))))
                 .then(Commands.literal("stream")
                         .executes(ctx -> streamSummary(ctx.getSource())))
                 // P3.8-2: material/energy balance of one network, printed from the
@@ -285,6 +292,9 @@ public final class ChemicalCommands
                         .then(Commands.argument("enabled", BoolArgumentType.bool())
                                 .executes(ctx -> challenge(ctx.getSource(),
                                         BoolArgumentType.getBool(ctx, "enabled")))))
+                // V10.4: the three challenge-book achievements of this dimension
+                // (read-only; console/RCON friendly - no player required).
+                .then(Commands.literal("challenges").executes(ctx -> challenges(ctx.getSource())))
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())));
         dispatcher.register(chemical);
@@ -1206,6 +1216,37 @@ public final class ChemicalCommands
         return 1;
     }
 
+    /**
+     * V10.4 {@code /chemical challenges}: the three dimension-wide readings
+     * achievements, one line each (name + running progress or completed), in
+     * the order declared by {@link ChallengeBook.Challenge}. Read-only and
+     * executable from console/RCON: the source's level selects the book, with
+     * {@link ChallengeBook#DEFAULT_DIMENSION} as the level-less fallback.
+     */
+    private static int challenges(CommandSourceStack source)
+    {
+        ServerLevel level = source.getLevel();
+        String dimension = level == null
+                ? ChallengeBook.DEFAULT_DIMENSION
+                : level.dimension().location().toString();
+        ChallengeBook book = ChallengeBook.forDimension(dimension);
+        for (ChallengeBook.Challenge challenge : ChallengeBook.Challenge.values())
+        {
+            ChallengeBook.State state = book.state(challenge);
+            String percentage = String.format(Locale.ROOT, "%.1f", state.progress() * 100.0);
+            Component status = state.completed()
+                    ? Component.translatable(challenge.completedKey(),
+                            state.heldTicks(), state.requiredTicks())
+                    : Component.translatable(challenge.progressKey(),
+                            percentage, state.heldTicks(), state.requiredTicks());
+            source.sendSuccess(() -> Component.empty()
+                    .append(Component.translatable(challenge.nameKey()))
+                    .append(" ")
+                    .append(status), false);
+        }
+        return 1;
+    }
+
     private static int giveApparatus(CommandSourceStack source, String id)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException
     {
@@ -1590,9 +1631,7 @@ public final class ChemicalCommands
      */
     private static int flowsheetPlan(CommandSourceStack source, String target)
     {
-        RouteResult result = RouteBrowser.fromRegistry().routes(RouteQuery.of(target)
-                .withMaxSteps(RouteQuery.DEFAULT_MAX_STEPS)
-                .withMaxRoutes(1));
+        RouteResult result = routeFor(target);
         List<String> lines = FlowsheetPlan.lines(result);
         if (FlowsheetPlan.first(result) == null)
         {
@@ -1606,6 +1645,65 @@ public final class ChemicalCommands
         }
         for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
         return 1;
+    }
+
+    /**
+     * V10.6 {@code /chemical bom <target>}: the bill of materials of the same
+     * dry-run plan, compared with the apparatus families in the caller's
+     * inventory. Read-only: nothing is bought, crafted or placed. A target
+     * without a route reports the {@value FlowsheetPlan#NO_ROUTE} token.
+     */
+    private static int bom(CommandSourceStack source, String target)
+    {
+        RouteResult result = routeFor(target);
+        FlowsheetPlan.Plan plan = FlowsheetPlan.first(result);
+        if (plan == null)
+        {
+            source.sendFailure(Component.literal(FlowsheetPlan.NO_ROUTE + ": " + result.message()));
+            return 0;
+        }
+        Map<String, Integer> owned = ownedApparatus(source);
+        List<String> lines = BomPlan.lines(plan, owned);
+        source.sendSuccess(() -> Component.literal("BOM for " + plan.target()
+                + " (" + plan.equipment().size() + " kind(s) required, "
+                + owned.size() + " kind(s) owned, read-only)"), false);
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    /**
+     * The single route query behind {@code flowsheet plan} and {@code bom}, so
+     * the plan and its bill of materials can never disagree.
+     */
+    private static RouteResult routeFor(String target)
+    {
+        return RouteBrowser.fromRegistry().routes(RouteQuery.of(target)
+                .withMaxSteps(RouteQuery.DEFAULT_MAX_STEPS)
+                .withMaxRoutes(1));
+    }
+
+    /**
+     * Apparatus family id -> count in the caller's inventory (main inventory
+     * and offhand). A console/RCON source owns nothing, so the BOM reports the
+     * whole requirement as missing.
+     */
+    private static Map<String, Integer> ownedApparatus(CommandSourceStack source)
+    {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) return Map.of();
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (net.minecraft.world.item.ItemStack stack : player.getInventory().items)
+            countApparatus(stack, counts);
+        for (net.minecraft.world.item.ItemStack stack : player.getInventory().offhand)
+            countApparatus(stack, counts);
+        return counts;
+    }
+
+    private static void countApparatus(net.minecraft.world.item.ItemStack stack,
+                                       Map<String, Integer> counts)
+    {
+        com.chemical.item.ApparatusVariants.familyIdOf(stack)
+                .ifPresent(id -> counts.merge(id, stack.getCount(), Integer::sum));
     }
 
     private static VesselBlockEntity lookedAtVessel(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException

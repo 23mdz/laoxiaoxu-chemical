@@ -314,7 +314,8 @@ public final class ReactionRegistry
                     ChemicalMod.LOGGER.debug("Skipping reaction template document {}", path);
                     return 0;
                 }
-                ChemicalMod.LOGGER.error("Bad reaction file {}: missing 'reactions' array", path);
+                ChemicalMod.LOGGER.error("Bad reaction file {}: missing 'reactions' array. {}",
+                        path, com.chemical.chemistry.DataErrorNotice.REPORT_HINT);
                 return 0;
             }
             int n = 0;
@@ -330,7 +331,8 @@ public final class ReactionRegistry
         }
         catch (Exception e)
         {
-            ChemicalMod.LOGGER.error("Bad reaction file {}", path, e);
+            ChemicalMod.LOGGER.error("Bad reaction file {}. {}",
+                    path, com.chemical.chemistry.DataErrorNotice.REPORT_HINT, e);
             return 0;
         }
     }

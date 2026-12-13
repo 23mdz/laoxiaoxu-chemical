@@ -1095,7 +1095,16 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         // P2.6: the alarm is network-wide and must show even while this vessel
         // is idle, so it is sampled before the idle early-return below (1/20
         // ticks; NetworkScheduler.networkAt reuses the cached network).
-        if (level.getGameTime() % 20 == 0) be.updateNetworkAlarm(level, pos);
+        if (level.getGameTime() % 20 == 0)
+        {
+            be.updateNetworkAlarm(level, pos);
+            // V10.4: the pressure reading feeds NO_OVERPRESSURE_1H even for an
+            // idle vessel (an unsealed empty vessel reads 0 kPa = no overpressure)
+            com.chemical.chemistry.ChallengeBook
+                    .forDimension(level.dimension().location().toString())
+                    .observePressure(com.chemical.chemistry.PressureModel.pressureKpa(be.container),
+                            level.getGameTime());
+        }
 
         // P4.3b: an emptied vessel starts a fresh titration, however it was
         // emptied (scooped, exploded by ReactionEngine, replaced by a command)
@@ -1116,6 +1125,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         // loss and jacket coolant are kernel boundary conditions); running the
         // block-side thermal model on top of it doubled the energy
         if (!be.engine.isOdeActive()) be.updateTemperature();
+        // V10.7: audible boiling cadence (5 s) at or above 95 C
+        if (be.tickCounter % 100 == 0 && be.container.getTemperature() >= 95.0)
+            level.playSound(null, pos, ChemicalRegistries.BOILING.get(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 1.0f);
         if (be.tickCounter % 5 == 0) be.conductHeat();
         be.updatePressureBoost();
         be.updatePortSeal();

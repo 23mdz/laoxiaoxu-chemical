@@ -107,7 +107,7 @@ public final class ThermoRegistry
         }
         catch (Exception e)
         {
-            ChemicalMod.LOGGER.error("Bad thermo file {}", path, e);
+            ChemicalMod.LOGGER.error("Bad thermo file {}. {}", path, DataErrorNotice.REPORT_HINT, e);
         }
     }
     /**

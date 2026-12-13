@@ -1,0 +1,29 @@
+{
+  "pump_running": {
+    "subtitle": "chemical.subtitle.pump_running",
+    "sounds": [
+      {
+        "name": "minecraft:block.brewing_stand.brew",
+        "type": "event"
+      }
+    ]
+  },
+  "boiling": {
+    "subtitle": "chemical.subtitle.boiling",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "leak_hiss": {
+    "subtitle": "chemical.subtitle.leak_hiss",
+    "sounds": [
+      {
+        "name": "minecraft:block.lava.pop",
+        "type": "event"
+      }
+    ]
+  }
+}

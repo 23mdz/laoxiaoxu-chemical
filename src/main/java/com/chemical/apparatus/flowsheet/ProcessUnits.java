@@ -2,6 +2,7 @@ package com.chemical.apparatus.flowsheet;
 
 import com.chemical.api.Substance;
 import com.chemical.blockentity.ContinuousProcessBlockEntity;
+import com.chemical.chemistry.ChallengeBook;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceContext;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceException;
@@ -581,7 +582,10 @@ final class ProcessUnits
             {
                 // reported through the heat_capacity metric being zero
             }
-            owner.publish("running", panel(
+            // V10.4: single-pass conversion of the limiting reactant; 0 when
+            // the plant has no limiting reactant (or no feed).
+            double conversion = conversion(limiting, in, out);
+            LinkedHashMap<String, String> metrics = new LinkedHashMap<>(panel(
                     "temperature_k", format(holdup.temperatureK(), 2),
                     "target_k", format(owner.targetTemperatureK(), 2),
                     "pressure_kpa", format(holdup.pressurePa() / 1000.0, 1),
@@ -595,7 +599,36 @@ final class ProcessUnits
                     "reactions", model.lastEligibleReactions().size(),
                     "catalyst_g", format(catalyst, 2),
                     "heat_capacity_j_k", format(heatCapacity, 1),
-                    "duty_w", format(controllerDutyW(holdup, in), 1)), List.of());
+                    "duty_w", format(controllerDutyW(holdup, in), 1)));
+            metrics.put("conversion_sp", format(conversion, 4));
+            owner.publish("running", metrics, List.of());
+            observeConversion(conversion);
+        }
+
+        /**
+         * V10.4 single-pass conversion: {@code 1 - outlet limiting moles /
+         * feed limiting moles}, clamped to 0..1. 0 when there is no limiting
+         * reactant (no feed, no target reaction or a limiting species absent
+         * from the feed), so a partially configured unit can never fake a
+         * completed challenge.
+         */
+        private static double conversion(String limiting, MaterialStream in, MaterialStream out)
+        {
+            if (limiting == null || limiting.isBlank()) return 0.0;
+            double feed = in.molarFlow(new SpeciesId(limiting));
+            if (!(feed > 0.0) || !Double.isFinite(feed)) return 0.0;
+            double outlet = out.molarFlow(new SpeciesId(limiting));
+            if (!Double.isFinite(outlet)) return 0.0;
+            return Math.max(0.0, Math.min(1.0, 1.0 - outlet / feed));
+        }
+
+        /** V10.4: the reading feeds the dimension's challenge book. */
+        private void observeConversion(double conversion)
+        {
+            net.minecraft.world.level.Level level = owner.getLevel();
+            if (level == null) return;
+            ChallengeBook.forDimension(level.dimension().location().toString())
+                    .observeConversion(conversion, level.getGameTime());
         }
 
         /** Total mass of the catalysts declared by the observed reaction. */
@@ -2570,7 +2603,13 @@ final class ProcessUnits
             values.put("pressure_kpa", format(owner.pressurePa() / 1000.0, 2));
             values.put("condenser_c", format(condenserSetpointC, 2));
             values.put("condenser_actual_c", format(actualCondenserC, 2));
+            double subcoolingK = Math.abs(actualCondenserC - condenserSetpointC);
             values.put("subcooling_k", format(actualCondenserC - condenserSetpointC, 2));
+            // V10.4: |condenser - top| temperature delta feeds COLUMN_DT_2K
+            net.minecraft.world.level.Level level = owner.getLevel();
+            if (level != null)
+                ChallengeBook.forDimension(level.dimension().location().toString())
+                        .observeColumnDelta(subcoolingK, level.getGameTime());
             values.put("iterations", String.valueOf(result.iterations()));
             values.put("fallbacks", String.valueOf(result.fallbackCount()));
             values.put("temperature_residual", format(result.temperatureResidual(), 3));

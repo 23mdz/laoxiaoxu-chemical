@@ -2,14 +2,20 @@ package com.chemical.client;
 
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.PressureModel;
+import com.chemical.chemistry.diagnostics.DeviceDiagnostics;
+import com.chemical.chemistry.diagnostics.DeviceKind;
+import com.chemical.chemistry.diagnostics.DeviceObservation;
+import com.chemical.chemistry.diagnostics.DeviceStatus;
 import com.chemical.container.IChemicalContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.common.MinecraftForge;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -21,6 +27,12 @@ import java.util.List;
  * {@link GaugeFormat}: temperature, pressure and the mass-weighted purity of
  * the contents. P2.9b anchors the panel to the bottom-left corner (see
  * {@link #panelY(int)}), clear of the top-left {@link TopologyOverlay}.</p>
+ *
+ * <p>V10.2: the same snapshot is also run through
+ * {@link DeviceDiagnostics}. Always-visible safety rows (overpressure, poisoning,
+ * any critical status) are rendered above the three readings, translated from
+ * the {@link DeviceStatus#messageKey()} and clipped to the panel, and grow the
+ * panel upwards so the reading block stays anchored above the hotbar.</p>
  *
  * <p>Client-only and strictly read-only: it reads the block entity snapshot the
  * server already syncs (attachments and container NBT) plus
@@ -36,10 +48,10 @@ public final class GaugeOverlay
     public static final double REACH = 8.0;
 
     private static final int PANEL_X = 6;
-    private static final int PANEL_WIDTH = 84;
+    private static final int PANEL_WIDTH = 96;
     private static final int LINE_HEIGHT = 10;
     private static final int PADDING = 4;
-    /** Height of the HUD panel in pixels (also used by the placement test). */
+    /** Height of the base (three reading) HUD panel in pixels (also used by the placement test). */
     static final int PANEL_HEIGHT = PADDING + 3 * LINE_HEIGHT + PADDING - 2;
     /** Distance kept from the top edge when the window is too short. */
     private static final int MARGIN = 6;
@@ -51,6 +63,7 @@ public final class GaugeOverlay
     private static final int COLOR_TEMPERATURE = 0xFFFFD080;
     private static final int COLOR_PRESSURE = 0xFF80D0FF;
     private static final int COLOR_PURITY = 0xFFA0E0A0;
+    private static final int COLOR_SAFETY = 0xFFFF7070;
     private static final int[] LINE_COLORS = {COLOR_TEMPERATURE, COLOR_PRESSURE, COLOR_PURITY};
 
     private static boolean installed;
@@ -82,7 +95,37 @@ public final class GaugeOverlay
         if (vessel == null || !GaugeFormat.hasTemperatureGauge(vessel.getAttachments())) return;
         IChemicalContainer container = vessel.getContainer();
         if (container == null) return;
-        render(graphics, minecraft, GaugeFormat.lines(container, PressureModel.pressureKpa(container)));
+        double pressure = PressureModel.pressureKpa(container);
+        List<DeviceStatus> statuses = DeviceDiagnostics.inspect(observation(container));
+        List<String> lines = new ArrayList<>(GaugeFormat.safetyLines(statuses, status ->
+                Component.translatable(status.messageKey()).getString()));
+        int safetyCount = lines.size();
+        lines.addAll(GaugeFormat.lines(container, pressure));
+        render(graphics, minecraft, lines, safetyCount);
+    }
+
+    /**
+     * V10.2: the pure observation of a looked-at vessel. Temperature, pressure,
+     * sealed state and the mass/capacity fill come from the synced container
+     * snapshot; flow/power/toxicity are not inferred here yet and stay at their
+     * safe defaults (the client never guesses server faults it cannot see).
+     */
+    static DeviceObservation observation(IChemicalContainer container)
+    {
+        double capacity = container.getCapacity();
+        double mass = container.getTotalMass();
+        double fill = capacity > 0.0 && Double.isFinite(mass)
+                ? Math.max(0.0, Math.min(1.0, mass / capacity)) : Double.NaN;
+        return new DeviceObservation(DeviceKind.REACTOR,
+                PressureModel.pressureKpa(container),
+                container.getTemperature(),
+                container.isSealed(),
+                fill,
+                false,
+                true,
+                false,
+                false,
+                false);
     }
 
     /**
@@ -99,18 +142,37 @@ public final class GaugeOverlay
         return null;
     }
 
-    private static void render(GuiGraphics graphics, Minecraft minecraft, List<String> lines)
+    private static void render(GuiGraphics graphics, Minecraft minecraft, List<String> lines,
+                               int safetyCount)
     {
-        int top = panelY(minecraft.getWindow().getGuiScaledHeight());
-        graphics.fill(PANEL_X, top, PANEL_X + PANEL_WIDTH, top + PANEL_HEIGHT, COLOR_BACKGROUND);
-        graphics.fill(PANEL_X, top, PANEL_X + 1, top + PANEL_HEIGHT, COLOR_BORDER);
+        int top = panelY(minecraft.getWindow().getGuiScaledHeight(), lines.size());
+        graphics.fill(PANEL_X, top, PANEL_X + PANEL_WIDTH, top + panelHeight(lines.size()),
+                COLOR_BACKGROUND);
+        graphics.fill(PANEL_X, top, PANEL_X + 1, top + panelHeight(lines.size()), COLOR_BORDER);
         int y = top + PADDING;
         for (int index = 0; index < lines.size(); index++)
         {
-            graphics.drawString(minecraft.font, lines.get(index), PANEL_X + PADDING, y,
-                    LINE_COLORS[index % LINE_COLORS.length], false);
+            int color = index < safetyCount
+                    ? COLOR_SAFETY
+                    : LINE_COLORS[(index - safetyCount) % LINE_COLORS.length];
+            graphics.drawString(minecraft.font, clipped(minecraft, lines.get(index)), PANEL_X + PADDING,
+                    y, color, false);
             y += LINE_HEIGHT;
         }
+    }
+
+    /** Clips one HUD line to the panel width; the readings themselves are short. */
+    private static String clipped(Minecraft minecraft, String line)
+    {
+        int maxWidth = PANEL_WIDTH - 2 * PADDING;
+        if (line == null || minecraft.font.width(line) <= maxWidth) return line;
+        return minecraft.font.plainSubstrByWidth(line, maxWidth);
+    }
+
+    /** Panel height for a line count, growing upwards for safety rows. */
+    static int panelHeight(int lineCount)
+    {
+        return PADDING + Math.max(0, lineCount) * LINE_HEIGHT + PADDING - 2;
     }
 
     /**
@@ -122,6 +184,12 @@ public final class GaugeOverlay
      */
     static int panelY(int screenHeight)
     {
-        return Math.max(MARGIN, screenHeight - BOTTOM_MARGIN - PANEL_HEIGHT);
+        return panelY(screenHeight, 3);
+    }
+
+    /** V10.2: bottom-anchored top edge for {@code lineCount} rendered lines. */
+    static int panelY(int screenHeight, int lineCount)
+    {
+        return Math.max(MARGIN, screenHeight - BOTTOM_MARGIN - panelHeight(lineCount));
     }
 }

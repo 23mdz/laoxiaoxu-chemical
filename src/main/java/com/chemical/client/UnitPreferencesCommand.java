@@ -13,6 +13,8 @@ import net.minecraft.network.chat.Component;
  * /chemical units                              show the current units
  * /chemical units temperature &lt;c|k|f&gt;          switch the temperature scale
  * /chemical units pressure &lt;kpa|bar|atm&gt;       switch the pressure unit
+ * /chemical units human                        plain-language readouts (V10.2)
+ * /chemical units nerd                         SI numeric readouts (V10.2)
  * </pre>
  *
  * <p>The preference is purely visual and per client, so the command is a
@@ -49,13 +51,19 @@ public final class UnitPreferencesCommand
                                 .executes(context -> current(context.getSource()))
                                 .then(Commands.argument(UNIT_ARGUMENT, StringArgumentType.word())
                                         .executes(context -> setPressure(context.getSource(),
-                                                StringArgumentType.getString(context, UNIT_ARGUMENT)))))));
+                                                StringArgumentType.getString(context, UNIT_ARGUMENT)))))
+                        .then(Commands.literal("human")
+                                .executes(context -> setDisplay(context.getSource(), DisplayMode.HUMAN)))
+                        .then(Commands.literal("nerd")
+                                .executes(context -> setDisplay(context.getSource(), DisplayMode.NERD)))));
     }
 
     private static int current(CommandSourceStack source)
     {
         source.sendSuccess(() -> Component.translatable("chemical.units.current",
                 UnitPreferences.temperatureLabel(), UnitPreferences.pressureLabel()), false);
+        source.sendSuccess(() -> Component.translatable("chemical.units.display",
+                Component.translatable(UnitPreferences.displayMode().labelKey())), false);
         return 1;
     }
 
@@ -82,6 +90,15 @@ public final class UnitPreferencesCommand
         }
         source.sendSuccess(() -> Component.translatable("chemical.units.pressure",
                 UnitPreferences.pressureLabel()), false);
+        return 1;
+    }
+
+    /** V10.2: switches the disclosure layer of every readout. */
+    private static int setDisplay(CommandSourceStack source, DisplayMode mode)
+    {
+        UnitPreferences.setDisplayMode(mode);
+        source.sendSuccess(() -> Component.translatable("chemical.units.display",
+                Component.translatable(mode.labelKey())), false);
         return 1;
     }
 }

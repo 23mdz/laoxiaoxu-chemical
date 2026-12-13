@@ -348,8 +348,19 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
         {
             graphics.drawString(font, fitted(reactionName(reactionId), "", 10),
                     leftPos + 10, y, 0xA0E0A0, false);
+            // V10.3/17.3: one-line kinetics summary under the active reaction row.
+            // A reaction id the client registry does not know is skipped, never
+            // rendered as a half-empty line.
+            var reaction = com.chemical.reaction.ReactionRegistry.get(reactionId);
+            if (reaction.isPresent())
+            {
+                Component kinetics = Component.translatable("chemical.reactor.kinetics",
+                        KineticsSummary.line(reaction.get()));
+                graphics.drawString(font, fitted(kinetics, "", 10), leftPos + 10,
+                        y + 9, 0x8C94A4, false);
+            }
             int barX = leftPos + 10;
-            int barY = y + 10;
+            int barY = y + (reaction.isPresent() ? 19 : 10);
             int barW = 156;
             graphics.fill(barX, barY, barX + barW, barY + 8, 0xFF202028);
             graphics.fill(barX, barY, barX + (int) (barW * Math.min(1f, progress)), barY + 8, 0xFF40A050);

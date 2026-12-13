@@ -25,12 +25,18 @@ import java.util.Locale;
  * UnitPreferences.formatPressure(101.325)    ->  "101 kPa" (default)
  * </pre>
  *
+ * <p>V10.2 adds the disclosure layer ({@link DisplayMode}): the default
+ * {@link DisplayMode#HUMAN} keeps the familiar units, while
+ * {@link DisplayMode#NERD} switches the readouts to the SI base values with
+ * more digits. The layer is stored under the {@code display=human|nerd} key of
+ * the same options file.</p>
+ *
  * <p>The preference is persisted in {@code config/chemical-units.properties}
  * under the client game directory, so it survives a restart without touching
  * the vanilla options file (which has no extension point). The file is read
  * once in {@link #install()} and written after every successful switch; a
  * missing or malformed file falls back to the documented defaults
- * ({@code °C} / {@code kPa}) and never throws.</p>
+ * ({@code °C} / {@code kPa} / {@code human}) and never throws.</p>
  *
  * <p>Persistence and the {@code /chemical units ...} client command are
  * installed from {@link GaugeOverlay#install()}, which the existing client
@@ -47,17 +53,23 @@ public final class UnitPreferences
     public static final TemperatureUnit DEFAULT_TEMPERATURE = TemperatureUnit.CELSIUS;
     /** Unit used until the player switches (the historical readout). */
     public static final PressureUnit DEFAULT_PRESSURE = PressureUnit.KPA;
+    /** V10.2: disclosure layer used until the player switches. */
+    public static final DisplayMode DEFAULT_DISPLAY = DisplayMode.HUMAN;
 
     private static final String TEMPERATURE_KEY = "temperature";
     private static final String PRESSURE_KEY = "pressure";
-    private static final String HEADER = "# Chemical client unit preferences (V3.2)";
+    private static final String DISPLAY_KEY = "display";
+    private static final String HEADER = "# Chemical client unit preferences (V3.2, V10.2 display)";
     /** Units offered by the client command and the options file. */
     public static final List<String> TEMPERATURE_CHOICES = List.of("c", "k", "f");
     /** Units offered by the client command and the options file. */
     public static final List<String> PRESSURE_CHOICES = List.of("kpa", "bar", "atm");
+    /** Disclosure layers offered by the client command and the options file. */
+    public static final List<String> DISPLAY_CHOICES = List.of("human", "nerd");
 
     private static volatile TemperatureUnit temperature = DEFAULT_TEMPERATURE;
     private static volatile PressureUnit pressure = DEFAULT_PRESSURE;
+    private static volatile DisplayMode display = DEFAULT_DISPLAY;
     private static volatile Path configFile;
     private static boolean installed;
 
@@ -75,6 +87,12 @@ public final class UnitPreferences
     public static PressureUnit pressureUnit()
     {
         return pressure;
+    }
+
+    /** V10.2: disclosure layer every readout is rendered in. */
+    public static DisplayMode displayMode()
+    {
+        return display;
     }
 
     /** Suffix of every temperature readout ({@code K}, {@code °C}, {@code °F}). */
@@ -107,6 +125,15 @@ public final class UnitPreferences
         return true;
     }
 
+    /** V10.2: switches the disclosure layer; {@code null} is rejected. */
+    public static boolean setDisplayMode(DisplayMode mode)
+    {
+        if (mode == null) return false;
+        display = mode;
+        persist();
+        return true;
+    }
+
     /**
      * Switches the temperature unit from user input ({@code c}/{@code k}/{@code f}).
      * An unrecognised value is rejected and leaves the current unit untouched.
@@ -125,11 +152,22 @@ public final class UnitPreferences
         return PressureUnit.parse(text).map(UnitPreferences::setPressureUnit).orElse(false);
     }
 
+    /**
+     * V10.2: switches the disclosure layer from user input
+     * ({@code human}/{@code nerd}). An unrecognised value is rejected and leaves
+     * the current layer untouched.
+     */
+    public static boolean setDisplayMode(String text)
+    {
+        return DisplayMode.parse(text).map(UnitPreferences::setDisplayMode).orElse(false);
+    }
+
     /** Restores the defaults without touching the options file (test hook). */
     public static void reset()
     {
         temperature = DEFAULT_TEMPERATURE;
         pressure = DEFAULT_PRESSURE;
+        display = DEFAULT_DISPLAY;
     }
 
     // ------------------------------------------------------------- formatting
@@ -236,9 +274,9 @@ public final class UnitPreferences
     // ----------------------------------------------------------- persistence
 
     /**
-     * Applies the temperature/pressure settings found in the options file.
-     * Missing files, blank/comment lines, unknown keys and unparsable values
-     * are ignored; returns how many settings were applied.
+     * Applies the temperature/pressure/display settings found in the options
+     * file. Missing files, blank/comment lines, unknown keys and unparsable
+     * values are ignored; returns how many settings were applied.
      */
     public static int load(Path path)
     {
@@ -258,6 +296,7 @@ public final class UnitPreferences
                 {
                     case TEMPERATURE_KEY -> applied += setTemperature(value) ? 1 : 0;
                     case PRESSURE_KEY -> applied += setPressure(value) ? 1 : 0;
+                    case DISPLAY_KEY -> applied += setDisplayMode(value) ? 1 : 0;
                     default -> { }
                 }
             }
@@ -270,7 +309,7 @@ public final class UnitPreferences
         return applied;
     }
 
-    /** Writes both units to the options file; returns false on I/O failure. */
+    /** Writes both units and the display layer; returns false on I/O failure. */
     public static boolean save(Path path)
     {
         if (path == null) return false;
@@ -280,7 +319,8 @@ public final class UnitPreferences
             if (parent != null) Files.createDirectories(parent);
             String text = HEADER + "\n"
                     + TEMPERATURE_KEY + "=" + temperature.id() + "\n"
-                    + PRESSURE_KEY + "=" + pressure.id() + "\n";
+                    + PRESSURE_KEY + "=" + pressure.id() + "\n"
+                    + DISPLAY_KEY + "=" + display.id() + "\n";
             Files.writeString(path, text, StandardCharsets.UTF_8);
             return true;
         }

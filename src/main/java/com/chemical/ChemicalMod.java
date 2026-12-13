@@ -207,6 +207,7 @@ public class ChemicalMod
         ChemicalRegistries.MENUS.register(bus);
         ChemicalRegistries.TABS.register(bus);
         ChemicalRegistries.PLACEMENT_MODIFIER_TYPES.register(bus);
+        ChemicalRegistries.SOUND_EVENTS.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ChemicalMod::onMissingMappings);
 
         LOGGER.info("Chemical ready: {} substances, {} apparatus pieces, {} reactions",

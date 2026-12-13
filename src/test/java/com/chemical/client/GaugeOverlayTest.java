@@ -43,4 +43,17 @@ class GaugeOverlayTest
         assertEquals(6, GaugeOverlay.panelY(70));
         assertEquals(6, GaugeOverlay.panelY(0));
     }
+
+    @Test
+    void safetyRowsGrowThePanelUpwards()
+    {
+        // V10.2: four rendered lines (one safety row + three readings) make a
+        // 46 px panel, still anchored above the hotbar.
+        assertEquals(36, GaugeOverlay.panelHeight(3));
+        assertEquals(46, GaugeOverlay.panelHeight(4));
+        assertEquals(1080 - 40 - 46, GaugeOverlay.panelY(1080, 4));
+        assertEquals(1080 - 76, GaugeOverlay.panelY(1080, 3));
+        int top = GaugeOverlay.panelY(1080, 4);
+        assertTrue(top + GaugeOverlay.panelHeight(4) <= 1080 - 40);
+    }
 }

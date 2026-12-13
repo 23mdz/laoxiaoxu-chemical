@@ -239,6 +239,10 @@ public class PumpBlockEntity extends BlockEntity implements NetworkNode,
         pump.tickCounter++;
         // redstone control: sample once, the flow pass reads effectiveSpeedRpm()
         pump.setRedstoneSignal(level.getBestNeighborSignal(pos));
+        // V10.7: audible pump cadence (5 s) while the effective speed is non-zero
+        if (pump.tickCounter % 100 == 0 && pump.effectiveSpeedRpm() > 0)
+            level.playSound(null, pos, ChemicalRegistries.PUMP_RUNNING.get(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.0f);
         if (!pump.flowsheetCommit)
         {
             pump.selfPrime(level);

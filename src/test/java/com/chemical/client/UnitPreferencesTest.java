@@ -169,16 +169,58 @@ class UnitPreferencesTest
     {
         UnitPreferences.setTemperature("f");
         UnitPreferences.setPressure("atm");
+        UnitPreferences.setDisplayMode("nerd");
         Path file = directory.resolve("config").resolve(UnitPreferences.FILE_NAME);
         assertTrue(UnitPreferences.save(file));
         String text = Files.readString(file, StandardCharsets.UTF_8);
         assertTrue(text.contains("temperature=f"), text);
         assertTrue(text.contains("pressure=atm"), text);
+        assertTrue(text.contains("display=nerd"), text);
 
         UnitPreferences.reset();
-        assertEquals(2, UnitPreferences.load(file));
+        assertEquals(3, UnitPreferences.load(file));
         assertEquals(TemperatureUnit.FAHRENHEIT, UnitPreferences.temperatureUnit());
         assertEquals(PressureUnit.ATM, UnitPreferences.pressureUnit());
+        assertEquals(DisplayMode.NERD, UnitPreferences.displayMode());
+    }
+
+    @Test
+    void displayModeDefaultsToHumanAndParsesHumanNerd()
+    {
+        assertEquals(DisplayMode.HUMAN, UnitPreferences.displayMode());
+        assertEquals(DisplayMode.HUMAN, DisplayMode.fromId(null));
+        assertEquals(DisplayMode.HUMAN, DisplayMode.fromId("warp"));
+        assertEquals(Optional.of(DisplayMode.NERD), DisplayMode.parse(" NERD "));
+        assertEquals(Optional.of(DisplayMode.HUMAN), DisplayMode.parse("Human"));
+        assertTrue(UnitPreferences.setDisplayMode("nerd"));
+        assertEquals(DisplayMode.NERD, UnitPreferences.displayMode());
+        assertEquals("chemical.units.nerd", DisplayMode.NERD.labelKey());
+        assertTrue(UnitPreferences.setDisplayMode("human"));
+        assertEquals(DisplayMode.HUMAN, UnitPreferences.displayMode());
+    }
+
+    @Test
+    void rejectsInvalidDisplayModeAndKeepsTheCurrentOne()
+    {
+        assertTrue(UnitPreferences.setDisplayMode("nerd"));
+        String[] invalid = {"", "   ", "x", "si", null};
+        for (String value : invalid)
+        {
+            assertTrue(DisplayMode.parse(value).isEmpty(), "must reject [" + value + "]");
+            assertFalse(UnitPreferences.setDisplayMode(value), "must reject [" + value + "]");
+            assertEquals(DisplayMode.NERD, UnitPreferences.displayMode(),
+                    "rejected value must not change the display mode");
+        }
+        assertFalse(UnitPreferences.setDisplayMode((DisplayMode) null));
+    }
+
+    @Test
+    void malformedDisplayValueFallsBackToHuman(@TempDir Path directory) throws Exception
+    {
+        Path file = directory.resolve("malformed.properties");
+        Files.writeString(file, "display=warp\n", StandardCharsets.UTF_8);
+        assertEquals(0, UnitPreferences.load(file));
+        assertEquals(DisplayMode.HUMAN, UnitPreferences.displayMode());
     }
 
     @Test

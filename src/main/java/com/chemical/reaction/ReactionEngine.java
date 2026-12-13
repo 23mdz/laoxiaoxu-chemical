@@ -5,6 +5,7 @@ import com.chemical.api.SubstanceState;
 import com.chemical.container.IChemicalContainer;
 import com.chemical.chemistry.ChemicalDamage;
 import com.chemical.chemistry.GasHazards;
+import com.chemical.chemistry.LossLedger;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.hazard.ToxicClass;
 import com.chemical.chemistry.hazard.ToxicityEffects;
@@ -178,6 +179,10 @@ public class ReactionEngine
     private final java.util.List<GasEffects.Delayed> pendingToxicity = new java.util.ArrayList<>();
     /** Hard cap so a long leak cannot grow the pending list without bound. */
     private static final int MAX_PENDING_TOXICITY = 256;
+    /** V10.7: minimum gap between two leak hisses of this engine, game ticks. */
+    public static final int LEAK_SOUND_INTERVAL_TICKS = 40;
+    /** V10.7: game tick of the last leak hiss; starts one interval in the past. */
+    private long lastLeakSoundTick = -LEAK_SOUND_INTERVAL_TICKS;
 
     /**
      * One channel that was compiled into the last ODE network.
@@ -1079,13 +1084,26 @@ public class ReactionEngine
         }
         double leftover = target.insert(output.id(), grams);
         double added = grams - leftover;
+        double returned = 0.0;
         if (leftover > 1e-6)
         {
             // a full vessel must not delete the product: put what does not fit
             // back into the reactor and only report the true loss
             double back = container.insert(output.id(), leftover);
+            returned = back;
             reportOverflow(output.id(), leftover - back);
         }
+        // V10.5: book the reaction output, the receiver, the material returned
+        // to the reactor and the visible spill. A gap is reported, never
+        // dropped; the ledger cannot change the chemistry, only its accounting.
+        LossLedger ledger = new LossLedger()
+                .addInput("reaction:" + output.id(), grams)
+                .addOutput("receiver:" + output.id(), added)
+                .addInventory("reactor_return:" + output.id(), returned)
+                .addVisibleSink("overflow:" + output.id(), leftover - returned);
+        if (!ledger.balanced(LossLedger.DEFAULT_TOLERANCE))
+            com.chemical.ChemicalMod.LOGGER.warn("Mass ledger not balanced: {}",
+                    ledger.describe());
         // products are not automatically pure
         if (output.purity() < 0.999 && added > 1e-9)
         {
@@ -1126,6 +1144,16 @@ public class ReactionEngine
 
         if (level == null || level.isClientSide) return; // nowhere to show the leak
         if (remaining <= 1e-6) return;
+
+        // V10.7: an unsealed vessel can leak every tick and one tick can leak
+        // several species; the hiss is throttled per engine to one per 40 ticks
+        long now = level.getGameTime();
+        if (now - lastLeakSoundTick >= LEAK_SOUND_INTERVAL_TICKS)
+        {
+            lastLeakSoundTick = now;
+            level.playSound(null, pos, com.chemical.ChemicalRegistries.LEAK_HISS.get(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, 0.45f, 1.0f);
+        }
 
         for (Direction dir : Direction.values())
         {

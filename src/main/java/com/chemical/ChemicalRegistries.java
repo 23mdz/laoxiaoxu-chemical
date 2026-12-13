@@ -5,6 +5,8 @@ import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.item.GlasswareItem;
 import com.chemical.item.VesselItem;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -42,6 +44,28 @@ public final class ChemicalRegistries
     public static final DeferredRegister<net.minecraft.world.level.levelgen.placement.PlacementModifierType<?>>
             PLACEMENT_MODIFIER_TYPES = DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE,
                     ChemicalMod.MODID);
+    /**
+     * V10.7 audible feedback: the three sound events the block entities and the
+     * leak path play. Variable-range events use the vanilla fallback range, so
+     * no attenuation distance has to be declared in sounds.json.
+     */
+    public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
+            DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ChemicalMod.MODID);
+
+    /** V10.7: a running pump (5 s cadence). */
+    public static final RegistryObject<SoundEvent> PUMP_RUNNING =
+            SOUND_EVENTS.register("pump_running", () -> variableRangeSound("pump_running"));
+    /** V10.7: a vessel at or above the boiling point (5 s cadence). */
+    public static final RegistryObject<SoundEvent> BOILING =
+            SOUND_EVENTS.register("boiling", () -> variableRangeSound("boiling"));
+    /** V10.7: gas escaping into the world (throttled leak path). */
+    public static final RegistryObject<SoundEvent> LEAK_HISS =
+            SOUND_EVENTS.register("leak_hiss", () -> variableRangeSound("leak_hiss"));
+
+    private static SoundEvent variableRangeSound(String id)
+    {
+        return SoundEvent.createVariableRangeEvent(new ResourceLocation(ChemicalMod.MODID, id));
+    }
 
 
     /** Apparatus id -> handheld glassware item (non-placeable). */

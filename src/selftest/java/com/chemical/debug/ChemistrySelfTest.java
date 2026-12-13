@@ -93,6 +93,8 @@ public final class ChemistrySelfTest
         tooltipTolerance();
         equipmentDisplay();
         attachmentModelCoverage();
+        lossLedgerNoSilentLoss();
+        challengeBookAndCommand(level);
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
@@ -2720,6 +2722,150 @@ public final class ChemistrySelfTest
         com.chemical.core.effect.SarEngine.reload();
         check("V7.4 reload restores the shipped eighteen dimensions",
                 com.chemical.core.effect.SarEngine.dimensionCount() == 18);
+    }
+
+    /**
+     * V10.5 no silent loss: a real {@code FluidTransport} transfer and a full
+     * receiver are booked in a {@code LossLedger}; the total mass must not move
+     * and the unexplained remainder must be reported instead of zeroed.
+     */
+    private static void lossLedgerNoSilentLoss()
+    {
+        // (1) a real liquid transfer into a partly free receiver
+        SimpleChemicalContainer source = new SimpleChemicalContainer(200);
+        SimpleChemicalContainer receiver = new SimpleChemicalContainer(60);
+        source.insert("water", 120.0);
+        double before = ledgerMass(source) + ledgerMass(receiver);
+        double movedMl = com.chemical.chemistry.FluidTransport.transferLiquid(source, receiver, 200.0);
+        double after = ledgerMass(source) + ledgerMass(receiver);
+        check("V10.5 FluidTransport moves part of the feed (" + String.format("%.1f", movedMl) + " mL)",
+                movedMl > 0.0 && movedMl < 120.0);
+        check("V10.5 the transfer conserves the total mass", Math.abs(after - before) <= 1e-6);
+        com.chemical.chemistry.LossLedger transfer = new com.chemical.chemistry.LossLedger()
+                .addInput("pipe feed", 120.0)
+                .addOutput("receiver", receiver.getMass("water"))
+                .addInventory("pipe holdup", source.getMass("water"));
+        check("V10.5 output plus holdup covers the feed", transfer.balanced(1e-6));
+        check("V10.5 a balanced ledger has no unaccounted gap",
+                Math.abs(transfer.unaccounted()) <= 1e-6);
+
+        // (2) blocked pipe / full receiver: everything stays in the pipe
+        SimpleChemicalContainer blockedSource = new SimpleChemicalContainer(200);
+        SimpleChemicalContainer fullReceiver = new SimpleChemicalContainer(100);
+        fullReceiver.insert("water", 100.0);
+        blockedSource.insert("water", 50.0);
+        double blockedBefore = ledgerMass(blockedSource) + ledgerMass(fullReceiver);
+        double blockedMoved = com.chemical.chemistry.FluidTransport.transferLiquid(
+                blockedSource, fullReceiver, 50.0);
+        check("V10.5 a full receiver accepts nothing", Math.abs(blockedMoved) <= 1e-9);
+        check("V10.5 the blocked transfer conserves the total mass",
+                Math.abs(ledgerMass(blockedSource) + ledgerMass(fullReceiver) - blockedBefore) <= 1e-6);
+        com.chemical.chemistry.LossLedger blocked = new com.chemical.chemistry.LossLedger()
+                .addInput("pipe feed", 50.0)
+                .addOutput("receiver", blockedMoved)
+                .addInventory("pipe holdup", blockedSource.getMass("water"));
+        check("V10.5 the blocked pipe is balanced with the holdup booked",
+                blocked.balanced(1e-6));
+        check("V10.5 the blocked pipe books the whole input as holdup",
+                Math.abs(blockedSource.getMass("water") - 50.0) <= 1e-6);
+
+        // (3) overflow is a visible sink; an unexplained gap is never zeroed
+        com.chemical.chemistry.LossLedger overflow = new com.chemical.chemistry.LossLedger()
+                .addInput("reaction output", 120.0)
+                .addOutput("receiver", 100.0)
+                .addVisibleSink("overflow spill", 20.0);
+        check("V10.5 overflow booked as a visible sink balances", overflow.balanced(1e-6));
+        check("V10.5 the visible sink keeps its mass",
+                Math.abs(overflow.totalVisibleSink() - 20.0) <= 1e-6);
+        com.chemical.chemistry.LossLedger unexplained = new com.chemical.chemistry.LossLedger()
+                .addInput("reaction output", 120.0)
+                .addOutput("receiver", 100.0);
+        check("V10.5 an unexplained gap is not balanced", !unexplained.balanced(1e-6));
+        check("V10.5 the unexplained gap is reported, never zeroed",
+                Math.abs(unexplained.unaccounted() - 20.0) <= 1e-6
+                        && unexplained.describe().contains("unaccounted=20.000000"));
+    }
+
+    /** Sum of every stored substance in one container. */
+    private static double ledgerMass(IChemicalContainer container)
+    {
+        double grams = 0.0;
+        for (String id : container.getContents().keySet()) grams += container.getMass(id);
+        return grams;
+    }
+
+    /**
+     * V10.4: the challenge-book timer rules and the server-side
+     * {@code /chemical challenges} command (console source, no player).
+     */
+    private static void challengeBookAndCommand(ServerLevel level)
+    {
+        com.chemical.chemistry.ChallengeBook book = new com.chemical.chemistry.ChallengeBook();
+        check("V10.4 the challenge book declares three challenges",
+                com.chemical.chemistry.ChallengeBook.Challenge.values().length == 3);
+        for (long tick = 0;
+             tick <= com.chemical.chemistry.ChallengeBook.CONVERSION_HOLD_TICKS; tick += 20)
+            book.observeConversion(0.99, tick);
+        check("V10.4 a continuous 0.99 conversion completes CONVERSION_98_10MIN",
+                book.completed(com.chemical.chemistry.ChallengeBook.Challenge.CONVERSION_98_10MIN));
+        check("V10.4 describe() reports one line per challenge",
+                book.describe().split("\n").length == 3);
+
+        com.chemical.chemistry.ChallengeBook pressure = new com.chemical.chemistry.ChallengeBook();
+        pressure.observePressure(150.0, 0L);
+        pressure.observePressure(220.0, 20L);
+        pressure.observePressure(150.0, 40L);
+        check("V10.4 an overpressure reading restarts NO_OVERPRESSURE_1H",
+                pressure.heldTicks(com.chemical.chemistry.ChallengeBook.Challenge.NO_OVERPRESSURE_1H) == 0
+                        && !pressure.completed(
+                                com.chemical.chemistry.ChallengeBook.Challenge.NO_OVERPRESSURE_1H));
+
+        com.chemical.chemistry.ChallengeBook column = new com.chemical.chemistry.ChallengeBook();
+        for (long tick = 0;
+             tick <= com.chemical.chemistry.ChallengeBook.COLUMN_DELTA_HOLD_TICKS; tick += 20)
+            column.observeColumnDelta(-1.9, tick);
+        check("V10.4 |subcooling| = 1.9 K completes COLUMN_DT_2K",
+                column.completed(com.chemical.chemistry.ChallengeBook.Challenge.COLUMN_DT_2K));
+
+        // the command: console-style source bound to a real level, no player
+        java.util.List<String> messages = new java.util.ArrayList<>();
+        net.minecraft.commands.CommandSource sink = new net.minecraft.commands.CommandSource()
+        {
+            @Override
+            public void sendSystemMessage(net.minecraft.network.chat.Component message)
+            {
+                if (message != null) messages.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess()
+            {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure()
+            {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins()
+            {
+                return false;
+            }
+        };
+        net.minecraft.commands.CommandSourceStack source = new net.minecraft.commands.CommandSourceStack(
+                sink, net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec2.ZERO,
+                level, 2, "selftest",
+                net.minecraft.network.chat.Component.literal("selftest"), level.getServer(), null);
+        int result = level.getServer().getCommands()
+                .performPrefixedCommand(source, "chemical challenges");
+        check("V10.4 /chemical challenges runs from a console source without a player",
+                result == 1 && messages.size() == 3);
+        check("V10.4 the three challenge lines are distinct and non-blank",
+                messages.size() == 3 && messages.stream().allMatch(line -> !line.isBlank())
+                        && new java.util.LinkedHashSet<>(messages).size() == 3);
     }
 
     private static int level(java.util.List<String> groups, String dimension)
