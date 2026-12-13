@@ -56,6 +56,12 @@ public final class IncidentReport
      * ... or {@code unknown}). Always written, including {@code unknown}.
      */
     public static final String TOXIC_CLASS_KEY = "toxic_class";
+    /**
+     * String: V7.1 provenance of the combustion factor that armed the blast
+     * ({@code LITERATURE}, {@code ESTIMATED}, {@code MIXED}). Empty on old
+     * reports and when no combustion data was used.
+     */
+    public static final String COMBUSTION_SOURCE_KEY = "combustion_source";
     /** Compound holding the two compressed curve lists. */
     public static final String TREND_KEY = "trend";
     /** Short list: deciseconds relative to the incident (0 = the detonation). */
@@ -87,6 +93,7 @@ public final class IncidentReport
     private final double limitKpa;
     private final String cause;
     private final ToxicClass toxicClass;
+    private final String combustionSource;
     private final List<Point> trend;
 
     /**
@@ -124,6 +131,24 @@ public final class IncidentReport
                           String dominantSubstance, double limitKpa, String cause,
                           ToxicClass toxicClass, List<Point> trend)
     {
+        this(time, x, y, z, peakPressureKpa, overpressureTick, containerApparatus, temperatureC,
+                dominantSubstance, limitKpa, cause, toxicClass, "", trend);
+    }
+
+    /**
+     * V7.1 full constructor: {@code combustionSource} records whether the TNT
+     * factor came from the literature table, the combustion-heat estimator or a
+     * mixture. The previous overloads stay source-compatible and default it to
+     * the empty string (reports written before V7.1 read the same way).
+     *
+     * @param combustionSource {@code LITERATURE}, {@code ESTIMATED},
+     *                         {@code MIXED}, or empty when unknown
+     */
+    public IncidentReport(long time, double x, double y, double z, double peakPressureKpa,
+                          int overpressureTick, String containerApparatus, double temperatureC,
+                          String dominantSubstance, double limitKpa, String cause,
+                          ToxicClass toxicClass, String combustionSource, List<Point> trend)
+    {
         this.time = time;
         this.x = finiteOrZero(x);
         this.y = finiteOrZero(y);
@@ -136,6 +161,7 @@ public final class IncidentReport
         this.limitKpa = Math.max(0.0, finiteOrZero(limitKpa));
         this.cause = cause == null || cause.isEmpty() ? "unknown" : cause;
         this.toxicClass = toxicClass == null ? ToxicClass.UNKNOWN : toxicClass;
+        this.combustionSource = combustionSource == null ? "" : combustionSource.trim();
         this.trend = normalize(trend);
     }
 
@@ -223,6 +249,16 @@ public final class IncidentReport
         return toxicClass;
     }
 
+    /**
+     * V7.1 provenance of the combustion factor: {@code LITERATURE},
+     * {@code ESTIMATED}, {@code MIXED}, or empty when the report predates the
+     * field or no factor was recorded.
+     */
+    public String combustionSource()
+    {
+        return combustionSource;
+    }
+
     /** Immutable pressure curve, oldest sample first. */
     public List<Point> trend()
     {
@@ -259,6 +295,7 @@ public final class IncidentReport
         incident.putDouble(LIMIT_KEY, limitKpa);
         incident.putString(CAUSE_KEY, cause);
         incident.putString(TOXIC_CLASS_KEY, toxicClass.key());
+        incident.putString(COMBUSTION_SOURCE_KEY, combustionSource);
         incident.put(TREND_KEY, encodeTrend());
         parent.put(NBT_KEY, incident);
         return parent;
@@ -324,6 +361,7 @@ public final class IncidentReport
                 incident.getDouble(LIMIT_KEY),
                 incident.getString(CAUSE_KEY),
                 ToxicClass.byKey(incident.getString(TOXIC_CLASS_KEY)).orElse(ToxicClass.UNKNOWN),
+                incident.getString(COMBUSTION_SOURCE_KEY),
                 points);
     }
 
@@ -351,6 +389,8 @@ public final class IncidentReport
         lines.add("  contents: " + (dominantSubstance.isEmpty() ? "empty" : dominantSubstance)
                 + ", " + format("%.1f", temperatureC) + " C");
         lines.add("  toxic class: " + toxicClass.key());
+        if (!combustionSource.isEmpty())
+            lines.add("  combustion data: " + combustionSource);
         lines.add("  peak pressure: " + format("%.1f", peakPressureKpa) + " kPa (limit "
                 + format("%.1f", limitKpa) + " kPa)");
         lines.add(overpressured()

@@ -75,6 +75,7 @@ public final class ChemistrySelfTest
         compatMapping();
         pressureSafety();
         overpressureExplosion();
+        combustionEstimates();
         ignitionChain(level);
         titrationEndpoint();
         dataReload();
@@ -1011,6 +1012,76 @@ public final class ChemistrySelfTest
         open.setPressureBoostKpa(threshold + 50.0);
         check("unsealed vessel never arms the over-pressure blast",
                 com.chemical.chemistry.Safety.overpressureExplosionKg(open) == 0.0);
+    }
+
+    /**
+     * V7.1: the combustion-heat estimator, its TNT equivalent fallback and the
+     * provenance labels written into the incident report.
+     */
+    private static void combustionEstimates()
+    {
+        var propane = com.chemical.chemistry.SubstanceManager.get("propane");
+        check("propane is registered for the combustion estimate", propane.isPresent());
+        if (propane.isPresent())
+        {
+            var estimate = com.chemical.chemistry.CombustionHeatEstimator
+                    .estimateComposition(propane.get());
+            check("propane formula estimate is ESTIMATED ("
+                            + String.format("%.1f", estimate.deltaHcKjPerMol()) + " kJ/mol)",
+                    estimate.known()
+                            && com.chemical.chemistry.CombustionHeatEstimator.ESTIMATED
+                            .equals(estimate.label()));
+            double literature = 2221.5;
+            check("propane estimate stays inside the 30% literature window",
+                    estimate.known()
+                            && Math.abs(estimate.deltaHcKjPerMol() - literature) / literature <= 0.30);
+            var resolved = com.chemical.chemistry.ExplosiveGroups.resolve("propane");
+            check("estimated propane gets a positive TNT equivalent",
+                    resolved.estimated() && resolved.tntKgPerMol() > 0.0);
+            check("estimated propane equivalent is Hc/4184",
+                    Math.abs(resolved.tntKgPerMol()
+                            - estimate.deltaHcKjPerMol()
+                            / com.chemical.chemistry.ExplosiveGroups.TNT_KJ_PER_KG) < 1e-12);
+
+            var vessel = new SimpleChemicalContainer(1000);
+            vessel.insert("propane", 0.441);
+            var equivalent = com.chemical.chemistry.Safety.flammableGasEquivalent(vessel);
+            check("estimated gas contributes to the ignition equivalent ("
+                            + String.format("%.5f", equivalent.kg()) + " kg)",
+                    equivalent.kg() > 0.0
+                            && com.chemical.chemistry.CombustionHeatEstimator.ESTIMATED
+                            .equals(equivalent.source()));
+        }
+
+        var methane = com.chemical.chemistry.SubstanceManager.get("methane");
+        check("methane is registered for the literature tier", methane.isPresent());
+        if (methane.isPresent())
+        {
+            var authored = com.chemical.chemistry.CombustionHeatEstimator.estimate(methane.get());
+            check("authored methane combustion property is LITERATURE",
+                    authored.known() && authored.confidence()
+                            == com.chemical.chemistry.hazard.Confidence.LITERATURE);
+            var resolved = com.chemical.chemistry.ExplosiveGroups.resolve("methane");
+            check("the literature table wins over the methane estimate",
+                    resolved.literature()
+                            && Math.abs(resolved.deltaHcKjPerMol() - 890.0) < 1e-9);
+        }
+
+        var oxygen = com.chemical.chemistry.SubstanceManager.get("oxygen");
+        check("oxygen is registered", oxygen.isPresent());
+        if (oxygen.isPresent())
+            check("oxygen has no combustion estimate",
+                    !com.chemical.chemistry.CombustionHeatEstimator
+                            .estimateComposition(oxygen.get()).known());
+        check("oxygen resolves to no TNT equivalent",
+                !com.chemical.chemistry.ExplosiveGroups.resolve("oxygen").known());
+
+        var water = com.chemical.chemistry.SubstanceManager.get("water");
+        check("water is registered", water.isPresent());
+        if (water.isPresent())
+            check("water has no combustion estimate",
+                    !com.chemical.chemistry.CombustionHeatEstimator
+                            .estimateComposition(water.get()).known());
     }
 
     /**

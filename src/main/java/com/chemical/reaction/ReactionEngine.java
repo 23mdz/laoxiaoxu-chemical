@@ -602,10 +602,13 @@ public class ReactionEngine
         boolean exploded = false;
         if (level instanceof net.minecraft.server.level.ServerLevel serverLevel)
         {
-            double flammableKg = com.chemical.chemistry.Safety.flammableGasKg(container);
+            com.chemical.chemistry.Safety.GasEquivalent flammable =
+                    com.chemical.chemistry.Safety.flammableGasEquivalent(container);
+            double flammableKg = flammable.kg();
             if (flammableKg >= com.chemical.chemistry.Safety.MIN_IGNITION_TNT_KG
                     && com.chemical.chemistry.ExplosionSafety.hasIgnitionSource(serverLevel, pos))
-                exploded = detonate(serverLevel, pos, container, flammableKg, "ignition", apparatusId);
+                exploded = detonate(serverLevel, pos, container, flammableKg, "ignition",
+                        apparatusId, flammable.source());
 
             // A sealed vessel far above its pressure limit also detonates on
             // the server; the blast consumes the contents, so the ordinary
@@ -613,7 +616,9 @@ public class ReactionEngine
             // combustion data the equivalent is 0 and the vent stays in charge.
             if (!exploded)
             {
-                double equivalentKg = com.chemical.chemistry.Safety.overpressureExplosionKg(container);
+                com.chemical.chemistry.Safety.GasEquivalent overpressure =
+                        com.chemical.chemistry.Safety.overpressureExplosionEquivalent(container);
+                double equivalentKg = overpressure.kg();
                 // V2.1: the shell material has to fail before the gas equivalent
                 // becomes a blast. Glass (100 kPa) and ceramic (150) shatter,
                 // while a steel (1000) or teflon (500) hull holds under the same
@@ -622,7 +627,8 @@ public class ReactionEngine
                         && com.chemical.chemistry.MaterialRegistry.failsUnderPressure(
                                 apparatusId, com.chemical.chemistry.PressureModel.pressureKpa(container));
                 if (shellFails)
-                    exploded = detonate(serverLevel, pos, container, equivalentKg, "overpressure", apparatusId);
+                    exploded = detonate(serverLevel, pos, container, equivalentKg, "overpressure",
+                            apparatusId, overpressure.source());
             }
             if (exploded) container.clear();
         }
@@ -649,10 +655,11 @@ public class ReactionEngine
      */
     private boolean detonate(net.minecraft.server.level.ServerLevel level, BlockPos pos,
                              IChemicalContainer container, double equivalentKg, String cause,
-                             String apparatusId)
+                             String apparatusId, String combustionSource)
     {
         net.minecraft.world.item.ItemStack report =
-                com.chemical.chemistry.ExplosionSafety.createIncidentReport(level, pos, container, cause);
+                com.chemical.chemistry.ExplosionSafety.createIncidentReport(
+                        level, pos, container, cause, combustionSource);
         if (!com.chemical.chemistry.ExplosionSafety.explode(level, pos, equivalentKg, apparatusId))
             return false;
         com.chemical.chemistry.ExplosionSafety.dropIncidentReport(level, pos, report);

@@ -333,6 +333,7 @@ public final class SubstanceManager
         BY_FORMULA.clear();
         EXTRAS.clear();
         FALLBACKS.clear();
+        CombustionHeatEstimator.clearCache();
         builtinLoaded = false;
         loadBuiltin();
     }

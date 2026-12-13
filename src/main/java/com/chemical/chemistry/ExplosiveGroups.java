@@ -1,6 +1,8 @@
 package com.chemical.chemistry;
 
 import com.chemical.ChemicalMod;
+import com.chemical.api.Substance;
+import com.chemical.api.SubstanceState;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -27,6 +29,14 @@ import java.util.Optional;
  * "tnt_kg_per_mol":0.2127,"source":"NIST/CRC (approximate)",
  * "confidence":"ESTIMATED"}]}</p>
  *
+ * <p>V7.1: the table is the literature tier and always wins. A gas without an
+ * authored entry falls back to {@link CombustionHeatEstimator} when the
+ * composition is combustible; that estimate is labelled
+ * {@link #PROVENANCE_ESTIMATED} and is never presented as literature. The
+ * fallback is limited to {@link SubstanceState#GAS}, so a solid/liquid estimate
+ * can never arm a gas blast. {@link #resolve(String)} exposes which tier was
+ * used for the incident report and diagnostics.</p>
+ *
  * <p>The table is loaded lazily from the mod resources and is deliberately
  * tolerant: a missing or corrupt file leaves the table empty and every lookup
  * falls back to 0 kg (no blast), so a broken data pack can never crash the
@@ -36,10 +46,56 @@ public final class ExplosiveGroups
 {
     /** TNT detonation energy, kJ per kg (4.184 MJ/kg). */
     public static final double TNT_KJ_PER_KG = 4184.0;
+    /** Provenance of an authored table entry. */
+    public static final String PROVENANCE_LITERATURE = "LITERATURE";
+    /** Provenance of a {@link CombustionHeatEstimator} fallback. */
+    public static final String PROVENANCE_ESTIMATED = "ESTIMATED";
+    /** Provenance of an id with neither table data nor a usable estimate. */
+    public static final String PROVENANCE_UNKNOWN = "UNKNOWN";
 
     public record Group(String substance, double combustionEnthalpyKjPerMol,
                         double tntKgPerMol, String source, String confidence)
     {
+    }
+
+    /**
+     * One resolved TNT equivalent.
+     *
+     * @param substance        substance id
+     * @param deltaHcKjPerMol  combustion enthalpy magnitude, 0 when unknown
+     * @param tntKgPerMol      TNT-equivalent kilograms per mole, 0 when unknown
+     * @param source           provenance text (table source or {@code ESTIMATED})
+     * @param provenance       {@link #PROVENANCE_LITERATURE}, {@link #PROVENANCE_ESTIMATED}
+     *                         or {@link #PROVENANCE_UNKNOWN}
+     */
+    public record Resolved(String substance, double deltaHcKjPerMol, double tntKgPerMol,
+                           String source, String provenance)
+    {
+        public Resolved
+        {
+            substance = substance == null ? "" : substance;
+            source = source == null ? "" : source;
+            provenance = provenance == null ? PROVENANCE_UNKNOWN : provenance;
+            if (!Double.isFinite(deltaHcKjPerMol) || deltaHcKjPerMol <= 0.0)
+                deltaHcKjPerMol = 0.0;
+            if (!Double.isFinite(tntKgPerMol) || tntKgPerMol <= 0.0)
+                tntKgPerMol = 0.0;
+        }
+
+        public boolean known()
+        {
+            return tntKgPerMol > 0.0 && deltaHcKjPerMol > 0.0;
+        }
+
+        public boolean literature()
+        {
+            return PROVENANCE_LITERATURE.equals(provenance);
+        }
+
+        public boolean estimated()
+        {
+            return PROVENANCE_ESTIMATED.equals(provenance);
+        }
     }
 
     private static final Map<String, Group> GROUPS = new HashMap<>();
@@ -52,10 +108,46 @@ public final class ExplosiveGroups
     /** TNT-equivalent kilograms per mole of {@code substanceId}; 0 when unknown. */
     public static double tntKgPerMol(String substanceId)
     {
-        if (substanceId == null) return 0.0;
+        return resolve(substanceId).tntKgPerMol();
+    }
+
+    /**
+     * Resolves one molar TNT equivalent with its provenance.
+     *
+     * <p>Precedence: authored table entry ({@link #PROVENANCE_LITERATURE}),
+     * then an authored/estimated species property, then the
+     * {@link CombustionHeatEstimator} composition estimate
+     * ({@link #PROVENANCE_ESTIMATED}). Only gases are eligible for the estimate
+     * fallback. Unknown ids, non-gases, non-combustible compositions and
+     * UNKNOWN estimates resolve to 0 kg and
+     * {@link #PROVENANCE_UNKNOWN} - never to a guess.</p>
+     */
+    public static Resolved resolve(String substanceId)
+    {
+        if (substanceId == null || substanceId.isBlank()) return unknown(null);
         ensureLoaded();
         Group group = GROUPS.get(substanceId);
-        return group == null ? 0.0 : group.tntKgPerMol();
+        if (group != null)
+            return new Resolved(substanceId, group.combustionEnthalpyKjPerMol(),
+                    group.tntKgPerMol(), group.source(), PROVENANCE_LITERATURE);
+
+        Optional<Substance> found = SubstanceManager.get(substanceId);
+        if (found.isEmpty()) return unknown(substanceId);
+        Substance substance = found.get();
+        if (substance.state() != SubstanceState.GAS) return unknown(substanceId);
+        CombustionHeatEstimator.Estimate estimate = CombustionHeatEstimator.estimate(substance);
+        if (!estimate.known() || !estimate.combustible()) return unknown(substanceId);
+        if (estimate.estimated())
+            return new Resolved(substanceId, estimate.deltaHcKjPerMol(),
+                    estimate.tntKgPerMol(), CombustionHeatEstimator.ESTIMATED,
+                    PROVENANCE_ESTIMATED);
+        return new Resolved(substanceId, estimate.deltaHcKjPerMol(), estimate.tntKgPerMol(),
+                estimate.source(), PROVENANCE_LITERATURE);
+    }
+
+    private static Resolved unknown(String substanceId)
+    {
+        return new Resolved(substanceId, 0.0, 0.0, "", PROVENANCE_UNKNOWN);
     }
 
     public static Optional<Group> get(String substanceId)
@@ -197,6 +289,7 @@ public final class ExplosiveGroups
     {
         GROUPS.clear();
         loaded = false;
+        CombustionHeatEstimator.clearCache();
         loadBuiltin();
     }
 }

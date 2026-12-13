@@ -16,9 +16,45 @@ public final class Safety
     public static final double MIN_OVERPRESSURE_TNT_KG = 0.05;
     /** Smallest flammable-gas equivalent (kg TNT) an ignition source can set off. */
     public static final double MIN_IGNITION_TNT_KG = 0.01;
+    /** Provenance of a mixture that used both table data and an estimate. */
+    public static final String MIXED = "MIXED";
 
     private Safety()
     {
+    }
+
+    /**
+     * Provenance-carrying TNT equivalent of the gases in one container.
+     *
+     * @param kg              equivalent mass, kg TNT
+     * @param literatureGases gases whose factor came from the literature table
+     * @param estimatedGases  gases whose factor came from
+     *                        {@link CombustionHeatEstimator} (V7.1)
+     */
+    public record GasEquivalent(double kg, int literatureGases, int estimatedGases)
+    {
+        public static final GasEquivalent EMPTY = new GasEquivalent(0.0, 0, 0);
+
+        public GasEquivalent
+        {
+            if (!Double.isFinite(kg) || kg < 0.0) kg = 0.0;
+            literatureGases = Math.max(0, literatureGases);
+            estimatedGases = Math.max(0, estimatedGases);
+        }
+
+        public boolean known()
+        {
+            return kg > 0.0;
+        }
+
+        /** {@code LITERATURE}, {@code ESTIMATED}, {@code MIXED} or {@code UNKNOWN}. */
+        public String source()
+        {
+            if (estimatedGases > 0 && literatureGases > 0) return MIXED;
+            if (estimatedGases > 0) return ExplosiveGroups.PROVENANCE_ESTIMATED;
+            if (literatureGases > 0) return ExplosiveGroups.PROVENANCE_LITERATURE;
+            return ExplosiveGroups.PROVENANCE_UNKNOWN;
+        }
     }
 
     /**
@@ -36,9 +72,22 @@ public final class Safety
      */
     public static double overpressureExplosionKg(IChemicalContainer container)
     {
-        if (!SafetyRegistry.enableOverpressure() || !container.isSealed()) return 0.0;
+        return overpressureExplosionEquivalent(container).kg();
+    }
+
+    /**
+     * V7.1 provenance-carrying form of {@link #overpressureExplosionKg}: the
+     * same pressure gate and mole-fraction weighting, plus the number of gases
+     * whose factor came from literature and from the estimator. The caller
+     * writes {@link GasEquivalent#source()} into the incident report.
+     */
+    public static GasEquivalent overpressureExplosionEquivalent(IChemicalContainer container)
+    {
+        if (container == null) return GasEquivalent.EMPTY;
+        if (!SafetyRegistry.enableOverpressure() || !container.isSealed()) return GasEquivalent.EMPTY;
         double pressure = PressureModel.pressureKpa(container);
-        if (pressure <= SafetyRegistry.pressureLimitKpa() * OVERPRESSURE_EXPLOSION_FACTOR) return 0.0;
+        if (pressure <= SafetyRegistry.pressureLimitKpa() * OVERPRESSURE_EXPLOSION_FACTOR)
+            return GasEquivalent.EMPTY;
 
         double totalGasMoles = 0.0;
         for (var entry : container.getContents().entrySet())
@@ -48,20 +97,27 @@ public final class Safety
                     && substance.get().molarMass() > 0)
                 totalGasMoles += entry.getValue() / substance.get().molarMass();
         }
-        if (!(totalGasMoles > 0.0) || !Double.isFinite(totalGasMoles)) return 0.0;
+        if (!(totalGasMoles > 0.0) || !Double.isFinite(totalGasMoles)) return GasEquivalent.EMPTY;
 
         double equivalentKg = 0.0;
+        int literature = 0;
+        int estimated = 0;
         for (var entry : container.getContents().entrySet())
         {
             var substance = SubstanceManager.get(entry.getKey());
             if (substance.isEmpty() || substance.get().state() != SubstanceState.GAS) continue;
             double molarMass = substance.get().molarMass();
             if (molarMass <= 0) continue;
+            ExplosiveGroups.Resolved resolved = ExplosiveGroups.resolve(entry.getKey());
+            if (!resolved.known()) continue;
             double moleFraction = (entry.getValue() / molarMass) / totalGasMoles;
-            equivalentKg += ExplosiveGroups.tntKgPerMol(entry.getKey()) * moleFraction;
+            equivalentKg += resolved.tntKgPerMol() * moleFraction;
+            if (resolved.estimated()) estimated++;
+            else if (resolved.literature()) literature++;
         }
-        if (!(equivalentKg > 0.0) || !Double.isFinite(equivalentKg)) return 0.0;
-        return Math.max(MIN_OVERPRESSURE_TNT_KG, equivalentKg);
+        if (!(equivalentKg > 0.0) || !Double.isFinite(equivalentKg)) return GasEquivalent.EMPTY;
+        return new GasEquivalent(Math.max(MIN_OVERPRESSURE_TNT_KG, equivalentKg),
+                literature, estimated);
     }
 
     /**
@@ -79,7 +135,22 @@ public final class Safety
      */
     public static double flammableGasKg(IChemicalContainer container)
     {
+        return flammableGasEquivalent(container).kg();
+    }
+
+    /**
+     * V7.1 provenance-carrying form of {@link #flammableGasKg}. Each gas adds
+     * {@code (mass / molarMass) * ExplosiveGroups.resolve(id).tntKgPerMol()};
+     * {@link ExplosiveGroups.Resolved} keeps the literature tier ahead of the
+     * estimator. The report writes {@link GasEquivalent#source()} so a blast
+     * armed by an estimate is never mistaken for one armed by literature.
+     */
+    public static GasEquivalent flammableGasEquivalent(IChemicalContainer container)
+    {
+        if (container == null) return GasEquivalent.EMPTY;
         double equivalentKg = 0.0;
+        int literature = 0;
+        int estimated = 0;
         for (var entry : container.getContents().entrySet())
         {
             if (!(entry.getValue() > 0.0)) continue;
@@ -87,12 +158,14 @@ public final class Safety
             if (substance.isEmpty() || substance.get().state() != SubstanceState.GAS) continue;
             double molarMass = substance.get().molarMass();
             if (!(molarMass > 0.0)) continue;
-            double tntKgPerMol = ExplosiveGroups.tntKgPerMol(entry.getKey());
-            if (!(tntKgPerMol > 0.0)) continue;
-            equivalentKg += (entry.getValue() / molarMass) * tntKgPerMol;
+            ExplosiveGroups.Resolved resolved = ExplosiveGroups.resolve(entry.getKey());
+            if (!resolved.known()) continue;
+            equivalentKg += (entry.getValue() / molarMass) * resolved.tntKgPerMol();
+            if (resolved.estimated()) estimated++;
+            else if (resolved.literature()) literature++;
         }
-        if (!(equivalentKg > 0.0) || !Double.isFinite(equivalentKg)) return 0.0;
-        return equivalentKg;
+        if (!(equivalentKg > 0.0) || !Double.isFinite(equivalentKg)) return GasEquivalent.EMPTY;
+        return new GasEquivalent(equivalentKg, literature, estimated);
     }
 
     /**

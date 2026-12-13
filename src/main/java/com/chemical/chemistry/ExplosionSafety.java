@@ -338,6 +338,18 @@ public final class ExplosionSafety
     public static ItemStack createIncidentReport(ServerLevel level, BlockPos pos,
                                                  IChemicalContainer container, String cause)
     {
+        return createIncidentReport(level, pos, container, cause, "");
+    }
+
+    /**
+     * V7.1 overload: {@code combustionSource} ({@code LITERATURE},
+     * {@code ESTIMATED}, {@code MIXED}) records which tier armed the blast, so
+     * an estimate is never mistaken for literature after the vessel is gone.
+     */
+    public static ItemStack createIncidentReport(ServerLevel level, BlockPos pos,
+                                                 IChemicalContainer container, String cause,
+                                                 String combustionSource)
+    {
         if (level == null || pos == null || container == null) return ItemStack.EMPTY;
         if (ChemicalRegistries.INCIDENT_REPORT_ITEM == null
                 || !ChemicalRegistries.INCIDENT_REPORT_ITEM.isPresent()) return ItemStack.EMPTY;
@@ -385,12 +397,13 @@ public final class ExplosionSafety
         IncidentReport report = new IncidentReport(gameTime,
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 peak, overpressureTick, apparatusName(level, pos), container.getTemperature(),
-                dominant, limit, cause, toxicClass, points);
+                dominant, limit, cause, toxicClass, combustionSource, points);
         ChemicalMod.LOGGER.info("Incident report ({}): {} peak {} kPa, {} curve point(s), "
-                        + "overpressure tick {}, toxic class {}",
+                        + "overpressure tick {}, toxic class {}, combustion source {}",
                 cause, pos,
                 String.format(java.util.Locale.ROOT, "%.1f", peak),
-                report.trendPointCount(), overpressureTick, toxicClass.key());
+                report.trendPointCount(), overpressureTick, toxicClass.key(),
+                combustionSource == null || combustionSource.isBlank() ? "unknown" : combustionSource);
         return item.createStack(report);
     }
 
