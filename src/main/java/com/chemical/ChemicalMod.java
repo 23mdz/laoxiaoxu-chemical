@@ -260,6 +260,16 @@ public class ChemicalMod
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.PUMP_BLOCK_ENTITY.get(),
                     com.chemical.client.PumpBlockEntityRenderer::new);
+            // V11.1: the pipe wall is transparent, so its block entity renderer
+            // paints the liquid column and bubbles behind it.
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+                    ChemicalRegistries.PIPE_BLOCK_ENTITY.get(),
+                    com.chemical.client.PipeBlockEntityRenderer::new);
+            // V11.1: both pipe-family blocks (connecting_tube, connector) share
+            // the glass models; they must render in the translucent pass.
+            for (var pipeBlock : ChemicalRegistries.PIPE_BLOCKS)
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                        pipeBlock.get(), net.minecraft.client.renderer.RenderType.translucent());
             // P3.4: the thrown reagent bottle renderer is registered from the
             // client-only ThrowableVesselRenderers subscriber (dist-safe).
             // P1.4b: item-model predicate that swaps a family item to its variant model

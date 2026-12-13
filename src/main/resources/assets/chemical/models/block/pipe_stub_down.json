@@ -3,7 +3,8 @@
   "textures": {
     "particle": "chemical:block/copper",
     "copper": "chemical:block/copper",
-    "brass": "chemical:block/brass"
+    "brass": "chemical:block/brass",
+    "pipe_glass": "chemical:block/pipe_glass"
   },
   "elements": [
     {
@@ -25,7 +26,7 @@
             16,
             16
           ],
-          "texture": "#copper"
+          "texture": "#pipe_glass"
         },
         "up": {
           "uv": [
@@ -34,7 +35,7 @@
             16,
             16
           ],
-          "texture": "#copper"
+          "texture": "#pipe_glass"
         },
         "north": {
           "uv": [
@@ -43,7 +44,7 @@
             16,
             16
           ],
-          "texture": "#copper"
+          "texture": "#pipe_glass"
         },
         "south": {
           "uv": [
@@ -52,7 +53,7 @@
             16,
             16
           ],
-          "texture": "#copper"
+          "texture": "#pipe_glass"
         },
         "west": {
           "uv": [
@@ -61,7 +62,7 @@
             16,
             16
           ],
-          "texture": "#copper"
+          "texture": "#pipe_glass"
         },
         "east": {
           "uv": [
@@ -70,7 +71,7 @@
             16,
             16
           ],
-          "texture": "#copper"
+          "texture": "#pipe_glass"
         }
       }
     },

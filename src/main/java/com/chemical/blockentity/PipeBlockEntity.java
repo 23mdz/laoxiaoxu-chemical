@@ -163,7 +163,15 @@ public class PipeBlockEntity extends BlockEntity implements NetworkNode
         }
         if (substance != null && substance.state() == com.chemical.api.SubstanceState.LIQUID)
             return ParticleTypes.DRIPPING_WATER;
-        int rgb = substance == null ? FLOW_FALLBACK_COLOR : substance.color() & 0xFFFFFF;
+        // V11.1: share the colour estimator with the pipe renderer, so an
+        // estimated salt/gas puffs in its tint instead of black (colour 0).
+        int rgb = FLOW_FALLBACK_COLOR;
+        if (substance != null)
+        {
+            com.chemical.chemistry.FluidColorEstimator.ColorEstimate estimate =
+                    com.chemical.chemistry.FluidColorEstimator.estimate(substance);
+            if (estimate.visible()) rgb = estimate.rgb();
+        }
         return new DustParticleOptions(new Vector3f(
                 ((rgb >> 16) & 0xFF) / 255.0F,
                 ((rgb >> 8) & 0xFF) / 255.0F,
