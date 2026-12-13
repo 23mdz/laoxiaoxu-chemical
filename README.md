@@ -2,7 +2,9 @@
 
 > 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 
-**当前版本：`chemical-1.53.0`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+**当前版本：`chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+
+> 说明：`0.0.1-alpha` 是对外发布版本号；文档中的 V1–V7/V9 是内部里程碑编号，**内部里程碑编号 ≠ 对外版本号**。
 
 ## 这是什么
 
@@ -32,9 +34,9 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 1. 准备 **Minecraft 1.20.1 Java 版** 和 **Forge 47.4.28**。
 2. 用 HMCL：安装 1.20.1 → 安装 Forge 47.4.28 → 打开游戏目录。
-3. 把 **`chemical-1.53.0.jar`** 放进 `.minecraft/mods`。
+3. 把 **`chemical-0.0.1-alpha.jar`** 放进 `.minecraft/mods`。
 4. 启动器选择 **Forge 1.20.1** 启动。
-5. 主菜单 → Mods 里看到 `Chemical 1.53.0` 就装好了。
+5. 主菜单 → Mods 里看到 `Chemical 0.0.1-alpha` 就装好了。
 
 Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**。
 
@@ -136,9 +138,9 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
-- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**1544 tests in 197 suites**, 1.53.0); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
-- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a five-chapter guide (5 chapters / 18 pages, 12 controls) with 5 s particle hologram previews; 1.53.0 adds a Ponder animation player (3 chapters / 17 steps, 1220 ticks, pure-Java script + 2D screen); fully client-side
-- Self-test suites are a separate `selftest` source set in 1.53.0: the 30 `com.chemical.debug` files moved to `src/selftest/java` and build only with `-Pselftest`; the production jar carries just the `com.chemical.selftest.SelfTestHooks` gate (0 `com/chemical/debug` entries)
+- Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**1544 tests in 197 suites**, 0.0.1-alpha); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
+- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a five-chapter guide (5 chapters / 18 pages, 12 controls) with 5 s particle hologram previews; 0.0.1-alpha adds a Ponder animation player (3 chapters / 17 steps, 1220 ticks, pure-Java script + 2D screen); fully client-side
+- Self-test suites are a separate `selftest` source set in 0.0.1-alpha: the 30 `com.chemical.debug` files moved to `src/selftest/java` and build only with `-Pselftest`; the production jar carries just the `com.chemical.selftest.SelfTestHooks` gate (0 `com/chemical/debug` entries)
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
 - Pump flow driven by (effective) RPM, cooling jacket through-flow, bounded snapshot sync; optional JEI information categories and a Create compat skeleton
@@ -300,7 +302,7 @@ com.chemical
   menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu / ProcessMenu / ControllerMenu, GuideScreen, ProcessScreen, StreamTableScreen, TopologyOverlay, PourScreen
   command       /chemical (alias /chemistry) diagnostics + /chemical flowsheet|stream|balance|routes|vessel channels
   network       ChemicalNetwork (C2S settings/redstone/stream snapshot + S2C trend/stream snapshot packets)
-  selftest      separate self-test source set (30 files, moved out of production in 1.53.0; only the SelfTestHooks gate stays in main)
+  selftest      separate self-test source set (30 files, moved out of production in 0.0.1-alpha; only the SelfTestHooks gate stays in main)
 ```
 
 ## License

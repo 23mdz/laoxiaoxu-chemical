@@ -1,8 +1,10 @@
 # Chemical
 
-> **历史版本说明（2026-12-13）**：本文件为历史版本，内容以仓库根 `README.md` 为准；文中 JUnit **895 tests / 119 suites** 为旧数字，当前最终口径为 **1403 tests / 184 suites**。旧内容保留不改。
+> **历史版本说明（2026-12-13）**：本文件为历史版本，内容以仓库根 `README.md` 为准；文中 JUnit **895 tests / 119 suites** 为旧数字，当前最终口径为 **1544 tests / 197 suites**。旧内容保留不改。
+>
+> 说明：`0.0.1-alpha` 是对外发布版本号；V1–V7/V9 是内部里程碑编号，**内部里程碑编号 ≠ 对外版本号**。
 
-> **当前口径（2026-12-13，1.53.0 最终文档）**：版本 **1.53.0**；JUnit **1544 tests / 197 suites**、SELFTEST **2488 + 29 walkthroughs / 0**；Ponder 3 章 17 步动画（Guide 第 12 个控件入口）+ self-test 源集分离（`com.chemical.debug` → `src/selftest/java`，生产 jar 0 entry）。下方 1.46.0 正文按上方历史警示保留不改；当前内容以仓库根 `README.md` 为准。
+> **当前口径（2026-12-13，0.0.1-alpha 最终文档）**：版本 **0.0.1-alpha**；JUnit **1544 tests / 197 suites**、SELFTEST **2488 + 29 walkthroughs / 0**；Ponder 3 章 17 步动画（Guide 第 12 个控件入口）+ self-test 源集分离（`com.chemical.debug` → `src/selftest/java`，生产 jar 0 entry）。下方 1.46.0 正文按上方历史警示保留不改；当前内容以仓库根 `README.md` 为准。
 
 > 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 

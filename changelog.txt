@@ -3,6 +3,65 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 14 visualisation);
   data schema in 05, testing in 07, extending in 08
 
+## 0.0.1-alpha (first public alpha: V7 inference + P7 teaching/debug split)
+
+> **Release note:** first public alpha. The code and data are identical to the internal 1.53.0
+> build (the two jars differ only in `META-INF/mods.toml` and `META-INF/MANIFEST.MF`); only the
+> external version string changed. Internal milestones V1-V9 are development labels, **not**
+> public version numbers (`内部里程碑 V1–V7/V9 ≠ 对外版本号`); the V7/P7 and 1.x names below are
+> milestone labels, not release numbers.
+
+### Artifact
+
+| Item | Value |
+| --- | --- |
+| jar | `chemical-0.0.1-alpha.jar` |
+| size | **3,019,662 bytes** (2.88 MiB) |
+| SHA-256 | `73F0DCADD8C0C418AA46E83BD6A1E854667BFFD599E9629A66CE0D1A82871ADC` |
+| jar entries | 2182 (`com/chemical/debug`: 0) |
+| mod version | `mods.toml version="0.0.1-alpha"` |
+
+### Verification (2026-12-13)
+
+- JUnit `gradlew test`: **1544 tests / 197 suites / 0 failures**.
+- SELFTEST (`runServer -Pselftest`): **2488 checks + 29 walkthroughs / 0 failures**; the
+  production jar carries 0 `com/chemical/debug` entries (self-tests moved to `src/selftest/java`).
+- `tools/verify.ps1 -SkipClient`: **exit 0**.
+
+### V7: inference for missing data (V7.1-V7.6b + use)
+
+- V7.1 combustion heat: `CombustionHeatEstimator` (element basis + group/bond increments) marks
+  every value `ESTIMATED`, or `UNKNOWN` without a formula / not C-H-O-N-S / ionic / non-flammable;
+  accident reports gain `combustion_source` (`LITERATURE / ESTIMATED / MIXED / UNKNOWN`).
+- V7.2 fertilizer: `FertilizerInference` computes N/P/K element wt% (not oxide grade), grade,
+  strength 0..5 and crop hints; `/chemical fertilizer <substance>` is read-only and `ESTIMATED`.
+- V7.3 hazards: `hazards/rules.json` **18 -> 27** rules (schema 2) with functional-group matching
+  and an append-only extension API.
+- V7.4 SAR: `sar_rules.json` **6 -> 18 rules / 18 dimensions** (8 dose + 10 SAR-only classes),
+  document `dimensions[]` replace/append, `MIN/MAX_SHIPPED_RULES = 18`.
+- V7.5 compactor: `CompactorBlock` / `CompressedBlock` (6000 kPa, 400 mL, ratio 0.65, 30 explicit
+  rules + 1 reject rule, mass-conserving rollback, comparator 0..15, rule-table fuel values).
+- V7.6b gas tank: placeable 5000 mL / 2000 kPa sealed tank, fill/drain with a gas container,
+  bare-hand status, per-case rejection, `BlockEntityTag` drop, comparator by fill ratio.
+- V7 use inference: 10 rules / 8 domains, all `ESTIMATED`, multiple uses coexist; wired into
+  `/chemical uses`, the JEI substance page `uses:` line, the `SubstanceIngredient` `"use"` filter
+  and fertilizer item strength.
+
+### P7: teaching and debug split
+
+- Ponder player: `PonderScript` + `PonderScreen`, 3 chapters / 17 steps / 1220 ticks, pure-Java
+  script plus a 2D screen (8 controls, chapter tabs, timeline, highlights/arrows, keyboard),
+  opened from the guide's 12th control.
+- Self-test split: the 30 `com.chemical.debug` files moved to `src/selftest/java`, built only with
+  `-Pselftest`; the production jar keeps just the `com.chemical.selftest.SelfTestHooks` gate.
+
+### Known limits (first alpha)
+
+- No 2-hour soak on this build (the 1.52.0 soak does not cover it).
+- Client smoke: PASS 5 / FAIL 0 / 5 checklist items not verified; several V7 interactions were not
+  exercised in game (compactor right-click/comparator, gas-tank fill/drain, `/chemical uses`, JEI
+  `uses:` line, 18-dimension SAR panel, Ponder chapters 2-3).
+
 ## 1.46.0 (P4.0-P4.4: inorganic chemistry, generic sandbox, five process devices, ContentPack v3)
 
 > **Release note:** 1.46.0 is a **release candidate**, not `RELEASE_VERIFIED`. The 2-hour soak and the
