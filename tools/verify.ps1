@@ -90,6 +90,24 @@ if ($LASTEXITCODE -eq 0) {
     }
 }
 
+# P7-DEBUG release hygiene gate: the production jar must not contain a single
+# com/chemical/debug entry (the 30 self-test classes now live in src/selftest).
+$prodJar = Get-ChildItem (Join-Path $root "build\\libs") -Filter "chemical-*.jar" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notmatch '-sources' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($prodJar) {
+    $debugCount = & $py -c "import sys,zipfile;print(sum(1 for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.startswith('com/chemical/debug/')))" $prodJar.FullName
+    $debugExit = $LASTEXITCODE
+    $debugCount = "$debugCount".Trim()
+    Log "  $($prodJar.Name): com/chemical/debug entries = $debugCount (expected 0)"
+    if ($debugExit -eq 0 -and $debugCount -eq '0') {
+        $summary += "JAR-SELFTEST: OK (0 self-test entries in production jar)"
+    } else {
+        $summary += "JAR-SELFTEST: FAIL ($debugCount com/chemical/debug entry/entries in $($prodJar.Name), exit=$debugExit)"
+    }
+} else {
+    $summary += "JAR-SELFTEST: FAIL (no production jar in build/libs)"
+}
+
 # ------------------------------------------------------- 4. headless selftest
 Log "[4/5] headless server self-test"
 # A clean checkout/CI has no run/ directory and Minecraft refuses to boot
@@ -125,7 +143,9 @@ if ([string]::IsNullOrEmpty($javaToolOptionsPrev)) {
     $env:JAVA_TOOL_OPTIONS = "$javaToolOptionsPrev $selfTestOption"
 }
 $selfLog = Join-Path $logDir "selftest.log"
-$proc = Start-Process -FilePath ".\\gradlew.bat" -ArgumentList "runServer --console=plain" `
+# P7-DEBUG: the self-test classes live in the src/selftest source set, which is only
+# attached to development runs with -Pselftest; the production jar never contains them.
+$proc = Start-Process -FilePath ".\\gradlew.bat" -ArgumentList "runServer -Pselftest --console=plain" `
     -RedirectStandardOutput $selfLog -RedirectStandardError "$selfLog.err" -PassThru -WindowStyle Hidden
 $deadline = (Get-Date).AddMinutes(6)
 while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
@@ -144,10 +164,14 @@ $fail = (Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyC
 $done = (Select-String -Path $selfLog -Pattern 'chemistry self-test done' -ErrorAction SilentlyContinue | Measure-Object).Count
 $wfPass = (Select-String -Path $selfLog -Pattern 'WF-PASS' -ErrorAction SilentlyContinue | Measure-Object).Count
 $wfFail = (Select-String -Path $selfLog -Pattern 'WF-FAIL' -ErrorAction SilentlyContinue | Measure-Object).Count
-Log "  PASS=$pass FAIL=$fail walkthroughs=$wfPass/$wfFail suites_completed=$done"
-if ($fail -eq 0 -and $wfFail -eq 0 -and $done -ge 1 -and $pass -gt 20) { $summary += "SELFTEST: OK ($pass checks + $wfPass walkthroughs)" }
+# P7-DEBUG: SelfTestHooks logs this marker once the reflective entry point resolved;
+# without it the selftest source set is not on the runServer classpath (-Pselftest).
+$hook = (Select-String -Path $selfLog -Pattern '\[SELFTEST-HOOK\] loaded' -ErrorAction SilentlyContinue | Measure-Object).Count
+Log "  PASS=$pass FAIL=$fail walkthroughs=$wfPass/$wfFail suites_completed=$done hook=$hook"
+if ($fail -eq 0 -and $wfFail -eq 0 -and $done -ge 1 -and $pass -gt 20 -and $hook -ge 1) { $summary += "SELFTEST: OK ($pass checks + $wfPass walkthroughs)" }
 else {
-    $summary += "SELFTEST: FAIL (PASS=$pass FAIL=$fail WF=$wfPass/$wfFail suites=$done)"
+    $summary += "SELFTEST: FAIL (PASS=$pass FAIL=$fail WF=$wfPass/$wfFail suites=$done hook=$hook)"
+    if ($hook -lt 1) { $summary += "SELFTEST-HOOK: FAIL (no [SELFTEST-HOOK] loaded; selftest source set not on the runServer classpath, check -Pselftest)" }
     Select-String -Path $selfLog -Pattern '\[FAIL\]' -ErrorAction SilentlyContinue |
         Select-Object -First 8 | ForEach-Object { Log ("  " + $_.Line.Substring(0, [Math]::Min(200, $_.Line.Length))) }
 }

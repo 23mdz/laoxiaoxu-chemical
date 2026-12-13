@@ -338,8 +338,9 @@ public class ChemicalMod
 
     private void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event)
     {
-        if (Boolean.getBoolean("chemical.selfTestEnabled"))
-            com.chemical.debug.ContainerSelfTest.run(event.getServer());
+        // The self-test lives in the optional selftest source set (P7-DEBUG);
+        // this hook is the only production reference to it.
+        com.chemical.selftest.SelfTestHooks.runIfEnabled(event.getServer());
     }
 
     /** Drops the removed formula generator from old saves instead of leaving missing registry ids. */

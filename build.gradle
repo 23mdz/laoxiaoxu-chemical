@@ -16,6 +16,21 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
+
+// P7-DEBUG: the headless self-tests live in their own source set, compiled against
+// production output and Minecraft but never packaged into the mod jar. `gradlew test`
+// compiles it (StubHost is used by 5 JUnit classes); `-Pselftest` attaches it to dev
+// runs. Entry point: com.chemical.selftest.SelfTestHooks (src/main) loads
+// com.chemical.debug.ContainerSelfTest reflectively when the JVM is started with
+// -Dchemical.selfTestEnabled=true.
+sourceSets {
+    selftest {
+        java.srcDir 'src/selftest/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
 minecraft {
     // The mappings can be changed at any time and must be in the following format.
     // Channel:   Version:
@@ -77,6 +92,12 @@ minecraft {
             mods {
                 "${mod_id}" {
                     source sourceSets.main
+                    // P7-DEBUG: self-test classes are attached to development runs
+                    // only when requested with -Pselftest; the jar never contains them.
+                    if (project.hasProperty('selftest'))
+                    {
+                        source project.sourceSets.selftest
+                    }
                 }
             }
         }
@@ -163,6 +184,11 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+    // P7-DEBUG: StubHost (and the self-test suites) live in the selftest source set;
+    // 5 JUnit classes import it. Wiring the output here also means every `gradlew test`
+    // compiles the self-test sources, so they cannot rot outside the release jar.
+    testImplementation sourceSets.selftest.output
+
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
     // The group id is ignored when searching -- in this case, it is "blank"
@@ -231,6 +257,14 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+// P7-DEBUG: -Pselftest attaches the self-test source set to the development runs
+// (see the mods block above); compile its classes before the run task starts.
+if (project.hasProperty('selftest')) {
+    tasks.withType(JavaExec).configureEach {
+        dependsOn tasks.named(sourceSets.selftest.classesTaskName)
+    }
 }
 
 
