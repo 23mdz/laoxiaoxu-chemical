@@ -55,12 +55,28 @@
 - Self-test split: the 30 `com.chemical.debug` files moved to `src/selftest/java`, built only with
   `-Pselftest`; the production jar keeps just the `com.chemical.selftest.SelfTestHooks` gate.
 
+### V10: diagnostics as a first-class citizen
+
+- 17.1 device status rows: 8 core devices x 4 fault families (overpressure / blocked / starved /
+  poisoned), safety rows sorted first; HUD line plus action key ("what to do next").
+- 17.2 two disclosure levels: `/chemical units human` (plain language) and `nerd` (SI/numeric);
+  pressure / toxicity / over-temperature safety rows are always shown in both.
+- 17.3 kinetics summary in the reactor panel: Ea, orders, enthalpy and E° (E° is `n/a` when the
+  data has no electrode potential).
+- 17.4 three reading achievements: 98% single-pass conversion for 10 min, zero overpressure for
+  1 h, column top/condenser delta <= 2 K; `/chemical challenges` shows progress.
+- 17.5 no silent loss: `LossLedger` (input / output / inventory / visible sink / unaccounted) and
+  a no-silent-loss self-test; reaction overflow is recorded as a visible sink.
+- 17.6 BOM: `/chemical bom <target>` prints the missing apparatus list (never auto-purchases).
+- 17.7 three cues: pump running, boiling, leak hiss (vanilla event references; no new ogg).
+- 17.8 data errors addressed to the player: "data error ... please report", parse behaviour unchanged.
+
 ### Known limits (first alpha)
 
 - No 2-hour soak on this build (the 1.52.0 soak does not cover it).
-- Client smoke: PASS 5 / FAIL 0 / 5 checklist items not verified; several V7 interactions were not
-  exercised in game (compactor right-click/comparator, gas-tank fill/drain, `/chemical uses`, JEI
-  `uses:` line, 18-dimension SAR panel, Ponder chapters 2-3).
+- Client smoke for the first alpha build: PASS 5 / FAIL 0 / 5 checklist items not verified; the V10
+  follow-up smoke passed 6/6 with 3 not-verified sub-items (pump-side gauge, HUD POISONED row, full
+  four-field kinetics row; see `design-docs/progress/V10-client-report.md`).
 
 ## 1.46.0 (P4.0-P4.4: inorganic chemistry, generic sandbox, five process devices, ContentPack v3)
 
