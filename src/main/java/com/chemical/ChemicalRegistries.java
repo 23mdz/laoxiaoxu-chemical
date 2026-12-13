@@ -99,6 +99,21 @@ public final class ChemicalRegistries
     public static RegistryObject<Item> PROTECTIVE_COATING_ITEM;
     /** Compressor blocks. */
     public static final java.util.List<RegistryObject<Block>> COMPRESSOR_BLOCKS = new java.util.ArrayList<>();
+    /** V7.5 solid compactor machine block / item / block entity. */
+    public static RegistryObject<Block> COMPACTOR_BLOCK;
+    public static RegistryObject<Item> COMPACTOR_ITEM;
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.CompactorBlockEntity>>
+            COMPACTOR_BLOCK_ENTITY;
+    /** V7.5 compressed block produced by the compactor. */
+    public static RegistryObject<Block> COMPRESSED_BLOCK;
+    public static RegistryObject<Item> COMPRESSED_BLOCK_ITEM;
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.CompressedBlockEntity>>
+            COMPRESSED_BLOCK_ENTITY;
+    /** V7.6b placeable gas tank block / item / block entity. */
+    public static RegistryObject<Block> GAS_TANK_BLOCK;
+    public static RegistryObject<Item> GAS_TANK_ITEM;
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.GasTankBlockEntity>>
+            GAS_TANK_BLOCK_ENTITY;
     /** P3.4 continuous process blocks (CSTR / flash / HX / tank / heater). */
     public static final java.util.List<RegistryObject<Block>> PROCESS_BLOCKS = new java.util.ArrayList<>();
     /** Continuous process items by block id. */
@@ -303,6 +318,42 @@ public final class ChemicalRegistries
         INCIDENT_REPORT_ITEM = ITEMS.register("incident_report",
                 () -> new com.chemical.item.IncidentReportItem(
                         new net.minecraft.world.item.Item.Properties().stacksTo(1)));
+        // V7.5: solid compactor and the compressed block it produces. Both block
+        // entities have no ticker; a press is one right-click and the product is
+        // an ordinary building block with its batch stored in NBT.
+        COMPACTOR_BLOCK = BLOCKS.register(com.chemical.block.CompactorBlock.ID,
+                () -> new com.chemical.block.CompactorBlock(Block.Properties.of()
+                        .strength(2.0f).sound(net.minecraft.world.level.block.SoundType.METAL)
+                        .noOcclusion()));
+        COMPACTOR_ITEM = ITEMS.register(com.chemical.block.CompactorBlock.ID,
+                () -> new BlockItem(COMPACTOR_BLOCK.get(), new Item.Properties()));
+        COMPACTOR_BLOCK_ENTITY = BLOCK_ENTITIES.register(com.chemical.block.CompactorBlock.ID,
+                () -> BlockEntityType.Builder.of(
+                        com.chemical.blockentity.CompactorBlockEntity::new,
+                        COMPACTOR_BLOCK.get()).build(null));
+        COMPRESSED_BLOCK = BLOCKS.register(com.chemical.block.CompressedBlock.ID,
+                () -> new com.chemical.block.CompressedBlock(Block.Properties.of()
+                        .strength(1.5f).sound(net.minecraft.world.level.block.SoundType.STONE)));
+        COMPRESSED_BLOCK_ITEM = ITEMS.register(com.chemical.block.CompressedBlock.ID,
+                () -> new com.chemical.block.CompressedBlock.Item(COMPRESSED_BLOCK.get(),
+                        new Item.Properties()));
+        COMPRESSED_BLOCK_ENTITY = BLOCK_ENTITIES.register(com.chemical.block.CompressedBlock.ID,
+                () -> BlockEntityType.Builder.of(
+                        com.chemical.blockentity.CompressedBlockEntity::new,
+                        COMPRESSED_BLOCK.get()).build(null));
+        // V7.6b: the placeable gas tank is a sealed pressure vessel. Like the
+        // compactor it has no ticker; gas moves only when a player right-clicks
+        // it with a gas container, and the whole payload stays in NBT.
+        GAS_TANK_BLOCK = BLOCKS.register(com.chemical.block.GasTankBlock.ID,
+                () -> new com.chemical.block.GasTankBlock(Block.Properties.of()
+                        .strength(2.0f).sound(net.minecraft.world.level.block.SoundType.METAL)
+                        .noOcclusion()));
+        GAS_TANK_ITEM = ITEMS.register(com.chemical.block.GasTankBlock.ID,
+                () -> new BlockItem(GAS_TANK_BLOCK.get(), new Item.Properties()));
+        GAS_TANK_BLOCK_ENTITY = BLOCK_ENTITIES.register(com.chemical.block.GasTankBlock.ID,
+                () -> BlockEntityType.Builder.of(
+                        com.chemical.blockentity.GasTankBlockEntity::new,
+                        GAS_TANK_BLOCK.get()).build(null));
         com.chemical.item.SubstanceIngredient.registerSerializer();
     }
 

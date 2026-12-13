@@ -8,6 +8,7 @@ import com.chemical.container.SimpleChemicalContainer;
 import com.chemical.reaction.ReactionEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -77,6 +78,8 @@ public final class ChemistrySelfTest
         overpressureExplosion();
         combustionEstimates();
         fertilizerAndHazardInference();
+        sarEffectCoverage();
+        compactorRules();
         ignitionChain(level);
         titrationEndpoint();
         dataReload();
@@ -1248,6 +1251,150 @@ public final class ChemistrySelfTest
         check("V7.3 reload restores the shipped rule table ("
                         + com.chemical.chemistry.hazard.HazardClassifier.ruleCount() + ")",
                 com.chemical.chemistry.hazard.HazardClassifier.ruleCount() >= 25);
+    }
+
+    /**
+     * V7.5: data-driven solid compactor. The rules are pure Java and are also
+     * covered by JUnit; this run additionally checks the live registry handles,
+     * the item NBT product and the container -> powder selection path.
+     */
+    private static void compactorRules()
+    {
+        com.chemical.block.compactor.CompactorRules.reload();
+        var press = com.chemical.block.compactor.CompactorRules.press();
+        check("V7.5 compactor rules loaded (" + com.chemical.block.compactor.CompactorRules.ruleCount()
+                        + " explicit rules)",
+                com.chemical.block.compactor.CompactorRules.ruleCount() >= 30);
+        check("V7.5 press pressure is 6000 kPa (" + press.pressureKpa() + ")",
+                Math.abs(press.pressureKpa() - 6000.0) < 1e-9);
+        check("V7.5 die capacity is 400 mL (" + press.dieVolumeMl() + ")",
+                Math.abs(press.dieVolumeMl() - 400.0) < 1e-9);
+        check("V7.5 compaction ratio is 0.65 (" + press.compactionRatio() + ")",
+                Math.abs(press.compactionRatio() - 0.65) < 1e-9);
+
+        var sulfurRule = com.chemical.block.compactor.CompactorRules.ruleFor("sulfur");
+        check("V7.5 sulfur is an allowed explosion-precursor powder",
+                sulfurRule.allowed() && sulfurRule.explosivePrecursor());
+        check("V7.5 silver nitrate is denied by the rules",
+                !com.chemical.block.compactor.CompactorRules.ruleFor("silver_nitrate").allowed());
+
+        var batch = com.chemical.block.compactor.CompactorRules.evaluate("sulfur", 2.07, 200.0);
+        check("V7.5 200 g of sulfur is accepted", batch.ok());
+        if (batch.ok())
+        {
+            check("V7.5 block mass equals the charge (" + batch.batch().massG() + " g)",
+                    Math.abs(batch.batch().massG() - 200.0) < 1e-9);
+            check("V7.5 loose volume is mass/density ("
+                            + String.format(java.util.Locale.ROOT, "%.1f", batch.batch().looseVolumeMl())
+                            + " mL)",
+                    Math.abs(batch.batch().looseVolumeMl() - 200.0 / 2.07) < 1e-6);
+            check("V7.5 block volume is loose x ratio ("
+                            + String.format(java.util.Locale.ROOT, "%.1f", batch.batch().blockVolumeMl())
+                            + " mL)",
+                    Math.abs(batch.batch().blockVolumeMl() - 200.0 / 2.07 * 0.65) < 1e-6);
+            check("V7.5 required/applied pressure is 3000/6000 kPa",
+                    Math.abs(batch.batch().requiredPressureKpa() - 3000.0) < 1e-9
+                            && Math.abs(batch.batch().appliedPressureKpa() - 6000.0) < 1e-9);
+        }
+
+        check("V7.5 carbon carries a data-driven fuel value ("
+                        + com.chemical.block.compactor.CompactorRules.fuelTicks("carbon", 100.0)
+                        + " ticks for 100 g)",
+                Math.abs(com.chemical.block.compactor.CompactorRules.fuelTicks("carbon", 100.0)
+                        - 1200.0) < 1e-9);
+        check("V7.5 polyethylene is die-capacity limited to 376 g ("
+                        + com.chemical.block.compactor.CompactorRules.maxBlockMassG("polyethylene", 0.94)
+                        + ")",
+                Math.abs(com.chemical.block.compactor.CompactorRules.maxBlockMassG("polyethylene", 0.94)
+                        - 376.0) < 1e-6);
+        check("V7.5 400 g of polyethylene overfills the die",
+                com.chemical.block.compactor.CompactorRules.evaluate("polyethylene", 0.94, 400.0).reason()
+                        == com.chemical.block.compactor.CompactorRules.Reason.DIE_OVER_CAPACITY);
+        check("V7.5 below-minimum charge is rejected",
+                com.chemical.block.compactor.CompactorRules.evaluate("sulfur", 2.07, 4.9).reason()
+                        == com.chemical.block.compactor.CompactorRules.Reason.BELOW_MIN_MASS);
+        check("V7.5 above-maximum charge is rejected",
+                com.chemical.block.compactor.CompactorRules.evaluate("sulfur", 2.07, 601.0).reason()
+                        == com.chemical.block.compactor.CompactorRules.Reason.ABOVE_MAX_BLOCK_MASS);
+        check("V7.5 an unknown id is rejected, not guessed",
+                com.chemical.block.compactor.CompactorRules.evaluate("", 2.0, 100.0).reason()
+                        == com.chemical.block.compactor.CompactorRules.Reason.UNKNOWN_SUBSTANCE);
+        check("V7.5 a missing density is rejected, not guessed",
+                com.chemical.block.compactor.CompactorRules.evaluate("sulfur", 0.0, 100.0).reason()
+                        == com.chemical.block.compactor.CompactorRules.Reason.UNKNOWN_SUBSTANCE);
+
+        // container -> single powder selection (the right-click path's first half)
+        var empty = new SimpleChemicalContainer(1000);
+        check("V7.5 an empty container is diagnosed as empty",
+                com.chemical.block.CompactorBlock.inspect(empty).problem()
+                        == com.chemical.block.compactor.CompactorRules.Reason.EMPTY);
+        empty.insert("water", 100.0);
+        check("V7.5 a liquid-only container has no powder",
+                com.chemical.block.CompactorBlock.inspect(empty).problem()
+                        == com.chemical.block.compactor.CompactorRules.Reason.NO_SOLID);
+        var powder = new SimpleChemicalContainer(1000);
+        powder.insert("sulfur", 200.0);
+        var selection = com.chemical.block.CompactorBlock.inspect(powder);
+        check("V7.5 one sulfur powder is selected (" + selection.substanceId() + ", "
+                        + selection.massG() + " g)",
+                selection.ok() && "sulfur".equals(selection.substanceId())
+                        && Math.abs(selection.massG() - 200.0) < 1e-9);
+        check("V7.5 the selected density comes from the substance ("
+                        + selection.density() + ")",
+                Math.abs(selection.density() - 2.07) < 1e-9);
+        var mixed = new SimpleChemicalContainer(1000);
+        mixed.insert("sulfur", 100.0);
+        mixed.insert("carbon", 100.0);
+        check("V7.5 a mixed powder is rejected",
+                com.chemical.block.CompactorBlock.inspect(mixed).problem()
+                        == com.chemical.block.compactor.CompactorRules.Reason.MIXED_SOLIDS);
+        var unknown = new SimpleChemicalContainer(1000);
+        unknown.insert("v75_not_a_substance", 10.0);
+        check("V7.5 an unknown container substance is rejected",
+                com.chemical.block.CompactorBlock.inspect(unknown).problem()
+                        == com.chemical.block.compactor.CompactorRules.Reason.UNKNOWN_SUBSTANCE);
+
+        // live registry handles and the item payload
+        check("V7.5 compactor block is registered",
+                com.chemical.ChemicalRegistries.COMPACTOR_BLOCK != null
+                        && com.chemical.ChemicalRegistries.COMPACTOR_BLOCK.isPresent());
+        check("V7.5 compactor item is registered",
+                com.chemical.ChemicalRegistries.COMPACTOR_ITEM != null
+                        && com.chemical.ChemicalRegistries.COMPACTOR_ITEM.isPresent());
+        check("V7.5 compactor block entity type is registered",
+                com.chemical.ChemicalRegistries.COMPACTOR_BLOCK_ENTITY != null
+                        && com.chemical.ChemicalRegistries.COMPACTOR_BLOCK_ENTITY.isPresent());
+        check("V7.5 compressed block is registered",
+                com.chemical.ChemicalRegistries.COMPRESSED_BLOCK != null
+                        && com.chemical.ChemicalRegistries.COMPRESSED_BLOCK.isPresent());
+        check("V7.5 compressed block item is registered",
+                com.chemical.ChemicalRegistries.COMPRESSED_BLOCK_ITEM != null
+                        && com.chemical.ChemicalRegistries.COMPRESSED_BLOCK_ITEM.isPresent());
+        check("V7.5 compressed block entity type is registered",
+                com.chemical.ChemicalRegistries.COMPRESSED_BLOCK_ENTITY != null
+                        && com.chemical.ChemicalRegistries.COMPRESSED_BLOCK_ENTITY.isPresent());
+
+        ItemStack product = com.chemical.block.CompressedBlock.createStack("sulfur", 200.0, 2.07);
+        net.minecraft.nbt.CompoundTag tag = product.getTag();
+        check("V7.5 product carries substance/mass_g/density NBT",
+                tag != null && "sulfur".equals(tag.getString("substance"))
+                        && Math.abs(tag.getDouble("mass_g") - 200.0) < 1e-9
+                        && Math.abs(tag.getDouble("density") - 2.07) < 1e-9);
+        var loaded = com.chemical.block.CompressedBlock.Data.fromTag(tag);
+        check("V7.5 product NBT round-trips ("
+                        + String.format(java.util.Locale.ROOT, "%.1f", loaded.blockVolumeMl()) + " mL)",
+                !loaded.isEmpty() && Math.abs(loaded.massG() - 200.0) < 1e-9);
+        check("V7.5 malformed product NBT becomes empty instead of guessed",
+                com.chemical.block.CompressedBlock.Data.fromTag(new net.minecraft.nbt.CompoundTag())
+                        .isEmpty());
+
+        ItemStack fuel = com.chemical.block.CompressedBlock.createStack("carbon", 100.0, 2.26);
+        if (com.chemical.ChemicalRegistries.COMPRESSED_BLOCK_ITEM.get()
+                instanceof com.chemical.block.CompressedBlock.Item item)
+            check("V7.5 compressed carbon block burns for 1200 ticks ("
+                            + item.getBurnTime(fuel, null) + ")",
+                    item.getBurnTime(fuel, null) == 1200);
+        else check("V7.5 compressed block item uses the custom fuel item", false);
     }
 
     /**
@@ -2497,5 +2644,86 @@ public final class ChemistrySelfTest
         for (int i = 0; i < 300; i++) engine.tick();
         check("silver chloride precipitate formed", c.getMass("silver_chloride") > 100);
         check("sodium nitrate co-product formed", c.getMass("sodium_nitrate") > 50);
+    }
+
+    /**
+     * V7.4 SAR coverage: eighteen rules over eighteen effect categories, every
+     * category reachable through the tag fallback, the new categories ESTIMATED
+     * (never dressed up as literature), no match UNKNOWN, hand-written drugs win,
+     * and a data pack can append a dimension and its rule.
+     */
+    private static void sarEffectCoverage()
+    {
+        com.chemical.core.effect.SarEngine.reload();
+        java.util.List<String> dimensions = com.chemical.core.effect.SarEngine.dimensionIds();
+        check("V7.4 the SAR table ships eighteen rules ("
+                        + com.chemical.core.effect.SarEngine.ruleCount() + ")",
+                com.chemical.core.effect.SarEngine.ruleCount() == 18);
+        check("V7.4 the SAR table declares eighteen dimensions (" + dimensions.size() + ")",
+                dimensions.size() == 18);
+        check("V7.4 the eight dose dimensions keep their design order",
+                dimensions.subList(0, 8).equals(com.chemical.core.effect.EffectRegistry.BUILTIN_DIMENSIONS));
+        check("V7.4 all ten SAR-only categories are declared",
+                dimensions.containsAll(java.util.List.of("anti_inflammatory", "antitussive", "anticholinergic",
+                        "diuretic", "beta_blocker", "antidepressant", "anticonvulsant", "anticoagulant",
+                        "hypoglycemic", "local_anesthetic")));
+
+        check("V7.4 beta-lactam tags infer antibiotic level 3",
+                level(java.util.List.of("beta_lactam", "carboxyl"), "antibiotic") == 3);
+        check("V7.4 benzodiazepine tags infer sedative level 3",
+                level(java.util.List.of("aromatic", "amide", "benzodiazepine"), "sedative") == 3);
+        check("V7.4 tryptamine tags infer hallucinogen level 2",
+                level(java.util.List.of("aromatic", "amine", "tryptamine"), "hallucinogen") == 2);
+        check("V7.4 ergoline tags infer hallucinogen level 3",
+                level(java.util.List.of("aromatic", "amine", "amide", "ergoline"), "hallucinogen") == 3);
+        check("V7.4 morphinan tags infer antitussive level 3",
+                level(java.util.List.of("aromatic", "ether", "amine", "hydroxyl"), "antitussive") == 3);
+        check("V7.4 tropane tags infer anticholinergic level 3",
+                level(java.util.List.of("amine", "ester", "tropane"), "anticholinergic") == 3);
+        check("V7.4 primary sulfonamide tags infer diuretic level 2",
+                level(java.util.List.of("aromatic", "sulfonamide"), "diuretic") == 2);
+        check("V7.4 aryloxypropanolamine tags infer beta-blocker level 2",
+                level(java.util.List.of("aromatic", "ether", "amine", "hydroxyl", "propanolamine"),
+                        "beta_blocker") == 2);
+        check("V7.4 tricyclic tags infer antidepressant level 2",
+                level(java.util.List.of("aromatic", "amine", "tricyclic"), "antidepressant") == 2);
+        check("V7.4 barbiturate tags infer anticonvulsant level 3",
+                level(java.util.List.of("amide", "barbiturate"), "anticonvulsant") == 3);
+        check("V7.4 coumarin tags infer anticoagulant level 2",
+                level(java.util.List.of("aromatic", "ester", "hydroxyl", "coumarin"), "anticoagulant") == 2);
+        check("V7.4 sulfonylurea tags infer hypoglycemic level 2",
+                level(java.util.List.of("aromatic", "sulfonylurea"), "hypoglycemic") == 2);
+        check("V7.4 aspirin tags also report anti-inflammatory level 3",
+                level(java.util.List.of("aromatic", "ester", "carboxyl"), "anti_inflammatory") == 3);
+        check("V7.4 benzocaine tags also report local-anaesthetic level 3",
+                level(java.util.List.of("aromatic", "ester", "amine"), "local_anesthetic") == 3);
+        check("V7.4 a new category is ESTIMATED, never literature",
+                com.chemical.core.effect.SarEngine.infer(java.util.List.of("aromatic", "sulfonamide"))
+                        .confidence("diuretic") == com.chemical.core.effect.SarEngine.Confidence.ESTIMATED);
+        check("V7.4 an unmatched tag set stays UNKNOWN",
+                com.chemical.core.effect.SarEngine.infer(java.util.List.of("no_such_group")).isUnknown());
+        check("V7.4 a hand-written drug id wins over the SAR tags",
+                com.chemical.core.effect.SarEngine.infer("aspirin",
+                        java.util.List.of("aromatic", "ester", "carboxyl")).handwritten());
+
+        com.chemical.core.effect.SarEngine.addRulesJson("""
+                {
+                  "dimensions": [{"id": "radiation"}],
+                  "rules": [{"id": "selftest_radiation_probe", "confidence": "ESTIMATED",
+                             "tags": {"all": ["selftest_radiation"]}, "effects": {"radiation": 1}}]
+                }
+                """, "selftest:v74");
+        check("V7.4 a data pack appends one dimension (18 -> 19)",
+                com.chemical.core.effect.SarEngine.dimensionCount() == 19);
+        check("V7.4 the appended dimension participates in inference",
+                level(java.util.List.of("selftest_radiation"), "radiation") == 1);
+        com.chemical.core.effect.SarEngine.reload();
+        check("V7.4 reload restores the shipped eighteen dimensions",
+                com.chemical.core.effect.SarEngine.dimensionCount() == 18);
+    }
+
+    private static int level(java.util.List<String> groups, String dimension)
+    {
+        return com.chemical.core.effect.SarEngine.infer(groups).level(dimension);
     }
 }

@@ -421,6 +421,17 @@ public class ChemicalMod
             if (ChemicalRegistries.SCORCHED_STONE_ITEM != null
                     && ChemicalRegistries.SCORCHED_STONE_ITEM.isPresent())
                 output.accept(new ItemStack(ChemicalRegistries.SCORCHED_STONE_ITEM.get()));
+            // V7.5: solid compactor machine and its compressed block product
+            if (ChemicalRegistries.COMPACTOR_ITEM != null
+                    && ChemicalRegistries.COMPACTOR_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.COMPACTOR_ITEM.get()));
+            if (ChemicalRegistries.COMPRESSED_BLOCK_ITEM != null
+                    && ChemicalRegistries.COMPRESSED_BLOCK_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.COMPRESSED_BLOCK_ITEM.get()));
+            // V7.6b: the placeable gas tank
+            if (ChemicalRegistries.GAS_TANK_ITEM != null
+                    && ChemicalRegistries.GAS_TANK_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.GAS_TANK_ITEM.get()));
                 })
                 .build());
     }
