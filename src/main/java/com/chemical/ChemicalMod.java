@@ -132,6 +132,10 @@ public class ChemicalMod
                 () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
                         com.chemical.menu.ControllerMenu::fromBuffer));
 
+        ChemicalRegistries.MULTIBLOCK_MENU = ChemicalRegistries.MENUS.register("multiblock",
+                () -> net.minecraftforge.common.extensions.IForgeMenuType.create(
+                        com.chemical.menu.MultiblockMenu::fromBuffer));
+
         com.chemical.network.ChemicalNetwork.init();
 
         // BE types resolve their block arrays lazily, at registration time
@@ -273,6 +277,9 @@ public class ChemicalMod
             net.minecraft.client.gui.screens.MenuScreens.register(
                     ChemicalRegistries.CONTROLLER_MENU.get(),
                     com.chemical.client.ControllerScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(
+                    ChemicalRegistries.MULTIBLOCK_MENU.get(),
+                    com.chemical.client.MultiblockScreen::new);
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.VESSEL_BLOCK_ENTITY.get(),
                     com.chemical.client.VesselBlockEntityRenderer::new);

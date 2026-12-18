@@ -30,7 +30,8 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 - **连续设备**：15 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔，以及 P4 的压缩机、吸收塔、气体分离、焙烧炉、电解槽。
 - **自动控制**：泵、管道、红石、温度计开关、PID 过程控制器。
 - **生存内容**：盐/石灰/硫、生物质、塑料三条链；聚合物产品可做设备、建材、回收。
-- **教学**：实验手册（Guide 5 章 18 页 + Ponder 3 章 17 步动画）、反应路线浏览器、流股表、拓扑叠加。
+- **多方块**：`chemical:multiblock_controller` 控制器 + 数据驱动图案（`data/<namespace>/multiblocks/*.json`）：大型反应器（5×5×6，17,500 mL）与多级精馏塔（3×7×3，8,500 mL / 22 板）；菜单可组装/拆解/切换图案/只读检查，并显示成熟度、端口与诊断；拆块保留内容物、补块自动恢复；JEI 图案页与手册 5.4/5.5 页提供引导。
+- **教学**：实验手册（Guide 5 章 20 页 + Ponder 3 章 17 步动画）、反应路线浏览器、流股表、拓扑叠加。
 
 ## 安装
 
@@ -65,6 +66,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 | 安装附件 | 手持温度计/冷凝管/漏斗右击容器 |
 | 密封/拆附件 | **Shift + 空手** 右击容器 |
 | 机器设置 | 空手或配置手杖右击加热套/搅拌器 |
+| 多方块控制器 | 空手右击未成型控制器打开组装菜单；成型后空手右击打开过程菜单；潜行右击或配置手杖打开多方块菜单 |
 | 流程拓扑叠加 | 按 **B** |
 | 流股表 | 反应器 **S** 按钮 / 连续设备 **Streams** 按钮 / `/chemical balance ui` |
 | 查配方 | 装 JEI 后按 `R` / `U`；不装也能玩 |
@@ -81,7 +83,8 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 | 流股表 `StreamTableScreen` | 反应器 **S** / 设备 **Streams** / `/chemical balance ui` | Streams/Devices/Balance 三页；`R/A/B/Esc` |
 | 拓扑叠加 `TopologyOverlay` | 按 **B** | 设备状态、关键流股、诊断数；上限 12 设备/6 流股 |
 | 过程控制器 `ControllerScreen` | 右击 `chemical:controller` | PV/SP/OUT、Kp/Ki/Kd、AUTO/MANUAL、趋势、故障确认 |
-| 实验手册 `GuideScreen` | 右击 `chemical:lab_manual` | 3 章 10 页；方向键翻页；粒子预览；Routes |
+| 多方块 `MultiblockScreen` | 空手右击未成型控制器 / 成型后潜行右击或配置手杖 | 状态、成熟度、尺寸、端口、容量/板数、诊断（最多 32 条，带世界坐标）；组装/拆解/下一个图案/只读检查；滚轮翻诊断 |
+| 实验手册 `GuideScreen` | 右击 `chemical:lab_manual` | 5 章 20 页；方向键翻页；粒子预览；Routes |
 
 截图：[PID 控制器](tools/gui_test/evidence/p39/ui-fix/controller-fixed-real.png)、
 [拓扑叠加](tools/gui_test/evidence/p39/ui-fix/overlay-fixed-real.png)、
@@ -141,8 +144,9 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
 - Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**1544 tests in 197 suites**, 0.0.1-alpha); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
-- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a five-chapter guide (5 chapters / 18 pages, 12 controls) with 5 s particle hologram previews; 0.0.1-alpha adds a Ponder animation player (3 chapters / 17 steps, 1220 ticks, pure-Java script + 2D screen); fully client-side
-- Self-test suites are a separate `selftest` source set in 0.0.1-alpha: the 30 `com.chemical.debug` files moved to `src/selftest/java` and build only with `-Pselftest`; the production jar carries just the `com.chemical.selftest.SelfTestHooks` gate (0 `com/chemical/debug` entries)
+- Ponder-style lab manual item (`chemical:lab_manual`): right-click opens a five-chapter guide (5 chapters / 20 pages, 12 controls) with 5 s particle hologram previews; 0.0.1-alpha adds a Ponder animation player (3 chapters / 17 steps, 1220 ticks, pure-Java script + 2D screen); fully client-side
+- Self-test suites are a separate `selftest` source set in 0.0.1-alpha: the 31 `com.chemical.debug` files moved to `src/selftest/java` and build only with `-Pselftest`; the production jar carries just the `com.chemical.selftest.SelfTestHooks` gate (0 `com/chemical/debug` entries)
+- **V9-a.1 multiblocks**: `chemical:multiblock_controller` plus `data/<namespace>/multiblocks/*.json` (schema 1; `chemical:large_reactor` 5×5×6 CSTR at 17,500 mL from `per_interior` scaling, `chemical:distillation_tower` 3×7×3 at 8,500 mL / 22 stages). The controller syncs a transient view (state, maturity, ports, up to 32 diagnostics, load report) through its update tag; `MultiblockMenu`/`MultiblockScreen` use the vanilla menu-button channel and a 64-block server gate; JEI shows one `chemical:multiblock` page per built-in pattern (the controller and material blocks are catalysts/inputs); the guide adds pages 5.4/5.5; `/reload` with a world data pack overrides patterns atomically (last-known-good on parse failure). Author guide: [docs/multiblock-datapacks.md](docs/multiblock-datapacks.md)
 - Settable bench machines: heating mantle temperature (20-400 C) and magnetic hotplate temperature + stirring speed (0-1200 RPM) via a settings screen
 - Reaction kinetics: rate constant / activation energy / ordered rate law / catalyst rate order; reversible reactions reach their Keq equilibrium (Van't Hoff anchored at 298.15 K) and also run from the product side
 - Pump flow driven by (effective) RPM, cooling jacket through-flow, bounded snapshot sync; optional JEI information categories and a Create compat skeleton
@@ -252,8 +256,14 @@ The script kills stale game servers, runs the headless chemistry self-test
 (the server halts itself), replays every documented experiment through the
 reaction engine, and for the client smoke test it waits for the main menu and
 then kills the game - no human supervision required. Logs land in `tools\logs\`.
-A green run currently reports `SELFTEST: OK (2488 checks + 29 walkthroughs)`;
-`./gradlew test` runs 1544 JUnit tests in 197 suites, and the client smoke test reports 22 render checks.
+A green run currently reports `SELFTEST: OK (2571 checks + 29 walkthroughs)`;
+`./gradlew test` runs 2268 JUnit tests in 288 suites, and the client smoke test reports 22 render checks.
+V9-a.1 evidence (`verify.ps1 -SkipClient`): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python
+audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break ->
+BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data-pack override);
+the 4-minute 3-reactor dedicated-server MSPT/TPS run is recorded in
+[design-docs/归档/阶段报告/V9-a1-report.md](design-docs/归档/阶段报告/V9-a1-report.md). Client
+smoke, JEI rendering and menu click-through were not run in this headless round.
 Verified with caveats: two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table)
 with block-level sync PASS (placements visible on both windows within 1.06-1.43 s), and a true
 2-hour clean 6/33 soak (7326.7 s, 6/6 CONVERGED every sample, TPS 20.000, MSPT 0.652 ms, no NaN).
@@ -293,6 +303,7 @@ See [docs/p4/release-1.46.0.md](docs/p4/release-1.46.0.md).
 | worldgen resources | `data/chemical/worldgen/{configured_feature,placed_feature}/*.json` + `data/chemical/forge/biome_modifier/*.json` + loot tables/tags; density in `config/chemical-common.toml` |
 | thermodynamics | `data/chemical/properties/*.json` (tier-1 Cp / Antoine / vaporisation / formation enthalpy), `properties/binary/*.json` (P3.5 NRTL/ideal pairs), `properties/solubility/*.json` (P3.5 solubility tables) |
 | textures / models | generated by `art/mcgen.py apparatus` + `art/gen_block_models.py` |
+| multiblock patterns | `data/<namespace>/multiblocks/*.json` (schema `schema/multiblock_pattern.schema.json`; author guide: [docs/multiblock-datapacks.md](docs/multiblock-datapacks.md)) |
 
 ## Project layout
 
@@ -313,10 +324,10 @@ com.chemical
   blockentity   VesselBlockEntity, PumpBlockEntity, CoolingJacketBlockEntity, MachineSettingsBlockEntity, ContinuousProcessBlockEntity, ControllerBlockEntity
   apparatus/network  NetworkScheduler, TopologyScanner, NetworkPorts, BalanceSnapshot, nodes
   item          GlasswareItem, VesselItem, ConfigWandItem, LabManualItem, protective coating, raw materials, polymer products
-  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu / ProcessMenu / ControllerMenu, GuideScreen, ProcessScreen, StreamTableScreen, TopologyOverlay, PourScreen
+  menu/client   ReactorMenu / MachineSettingsMenu / StatusMenu / ProcessMenu / ControllerMenu / MultiblockMenu, GuideScreen, ProcessScreen, MultiblockScreen, StreamTableScreen, TopologyOverlay, PourScreen
   command       /chemical (alias /chemistry) diagnostics + /chemical flowsheet|stream|balance|routes|vessel channels
   network       ChemicalNetwork (C2S settings/redstone/stream snapshot + S2C trend/stream snapshot packets)
-  selftest      separate self-test source set (30 files, moved out of production in 0.0.1-alpha; only the SelfTestHooks gate stays in main)
+  selftest      separate self-test source set (31 files, moved out of production in 0.0.1-alpha; only the SelfTestHooks gate stays in main)
 ```
 
 ## Translations welcome / 欢迎翻译

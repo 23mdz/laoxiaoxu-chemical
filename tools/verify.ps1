@@ -104,6 +104,27 @@ $v19PathsTestsTail = Get-Content $v19PathsTests -Tail 2 | Out-String
 Log $v19PathsTestsTail.Trim()
 if ($v19PathsTestsExit -ne 0) { $summary += "V19-PATHS-TESTS: FAIL"; } else { $summary += "V19-PATHS-TESTS: OK" }
 
+# V9-a.1 multiblock gate: every data/<ns>/multiblocks/*.json follows schema 1
+# (id/path, bounds/layers, one controller cell, legend, ports, scaling), every
+# chemical material is a registered block, and the controller block has its
+# blockstate/model/recipe/language keys. Bad files fail hard; an unknown
+# non-chemical material is only a warning.
+$multiblockLog = Join-Path $logDir "multiblock-audit.log"
+& $py (Join-Path $PSScriptRoot "audit_multiblocks.py") *> $multiblockLog
+$multiblockExit = $LASTEXITCODE
+$multiblockTail = Get-Content $multiblockLog -Tail 2 -ErrorAction SilentlyContinue | Out-String
+Log $multiblockTail.Trim()
+if ($multiblockExit -ne 0) { $summary += "MULTIBLOCK: FAIL" } else { $summary += "MULTIBLOCK: OK" }
+
+# V9-a.1 audit regressions: malformed patterns, unregistered chemical blocks
+# and missing controller assets must keep failing loudly.
+$multiblockTests = Join-Path $logDir "multiblock-audit-tests.log"
+& $py (Join-Path $PSScriptRoot "test_audit_multiblocks.py") *> $multiblockTests
+$multiblockTestsExit = $LASTEXITCODE
+$multiblockTestsTail = Get-Content $multiblockTests -Tail 2 -ErrorAction SilentlyContinue | Out-String
+Log $multiblockTestsTail.Trim()
+if ($multiblockTestsExit -ne 0) { $summary += "MULTIBLOCK-TESTS: FAIL"; } else { $summary += "MULTIBLOCK-TESTS: OK" }
+
 # V13 language gate: en_us/zh_cn are the shipped languages and must stay 100%
 # complete with zero placeholder errors; any other language present in the
 # lang directory is checked at --min 0.95. Missing keys fall back to en_us at

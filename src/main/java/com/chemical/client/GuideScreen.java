@@ -56,7 +56,9 @@ public final class GuideScreen extends Screen
     private static final int GLOSSARY_HINT_TOP = FOOTER_TOP + 18 + 2; // 242
     /** 262 = strip bottom 256 + a 6 px bottom margin. */
     private static final int PANEL_HEIGHT = GLOSSARY_HINT_TOP + GLOSSARY_HINT_HEIGHT + 6;
-    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5, 3};
+    // V9-a.1: the reference chapter gains two multiblock pages (5.4, 5.5);
+    // chapters and controls stay unchanged (5 chapters, 12 controls).
+    private static final int[] PAGES_PER_CHAPTER = {4, 3, 3, 5, 5};
     /**
      * V1-V6 lesson 5 (drugs/infection, the six toxic classes, units/glossary/
      * search): three paragraph pages without a diagram, appended after the
@@ -105,7 +107,10 @@ public final class GuideScreen extends Screen
             {
                     "chemical.guide.page.5.1.title",
                     "chemical.guide.page.5.2.title",
-                    "chemical.guide.page.5.3.title"
+                    "chemical.guide.page.5.3.title",
+                    // V9-a.1: multiblock reactor guide.
+                    "chemical.guide.page.5.4.title",
+                    "chemical.guide.page.5.5.title"
             }
     };
 
@@ -136,7 +141,9 @@ public final class GuideScreen extends Screen
             {
                     "chemical.guide.short.5.1",
                     "chemical.guide.short.5.2",
-                    "chemical.guide.short.5.3"
+                    "chemical.guide.short.5.3",
+                    "chemical.guide.short.5.4",
+                    "chemical.guide.short.5.5"
             }
     };
 
@@ -255,6 +262,14 @@ public final class GuideScreen extends Screen
                     {
                             "chemical.guide.page.5.3.line.1",
                             "chemical.guide.page.5.3.line.2"
+                    },
+                    {
+                            "chemical.guide.page.5.4.line.1",
+                            "chemical.guide.page.5.4.line.2"
+                    },
+                    {
+                            "chemical.guide.page.5.5.line.1",
+                            "chemical.guide.page.5.5.line.2"
                     }
             }
     };
@@ -552,6 +567,13 @@ public final class GuideScreen extends Screen
         int total = 0;
         for (int pages : PAGES_PER_CHAPTER) total += pages;
         return total;
+    }
+
+    /** Headless probe: page count of one chapter (V9-a.1). */
+    int pagesInChapterForTest(int chapterIndex)
+    {
+        return chapterIndex < 0 || chapterIndex >= PAGES_PER_CHAPTER.length
+                ? 0 : PAGES_PER_CHAPTER[chapterIndex];
     }
 
     private int pagesInChapter()

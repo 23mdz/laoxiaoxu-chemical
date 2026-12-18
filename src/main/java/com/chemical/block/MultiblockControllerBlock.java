@@ -2,8 +2,8 @@ package com.chemical.block;
 
 import com.chemical.apparatus.multiblock.MultiblockService;
 import com.chemical.blockentity.MultiblockControllerBlockEntity;
-import com.chemical.core.multiblock.MultiblockDiagnostic;
 import com.chemical.core.multiblock.MultiblockState;
+import com.chemical.menu.MultiblockMenu;
 import com.chemical.menu.ProcessMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,10 +45,12 @@ import java.util.List;
  * Forming only changes the controller's logical state and this blockstate; the
  * shell blocks are never placed, replaced or dropped.</p>
  *
- * <p>Interaction (9-a, no MultiblockMenu yet): an empty-hand click on an
- * unformed/broken controller attempts assembly and prints the result; an
- * empty-hand click on a formed controller opens the existing
- * {@link ProcessMenu}; sneak + empty hand prints the status/diagnostic code.</p>
+ * <p>Interaction (V9-a.1): an empty-hand click on an unformed/broken/unloaded
+ * controller opens the {@link MultiblockMenu} (assemble, pattern selection,
+ * diagnostics). A formed controller opens the existing {@link ProcessMenu}
+ * with an empty hand; sneak + empty hand (or the config wand) opens the
+ * {@link MultiblockMenu} instead. A held block item always passes through so
+ * building is never interrupted.</p>
  */
 public class MultiblockControllerBlock extends BaseEntityBlock
 {
@@ -162,7 +164,7 @@ public class MultiblockControllerBlock extends BaseEntityBlock
         if (!held.isEmpty()) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
 
-        if (be.multiblockState() == MultiblockState.FORMED)
+        if (be.multiblockState() == MultiblockState.FORMED && !player.isShiftKeyDown())
         {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
                 NetworkHooks.openScreen(serverPlayer, new net.minecraft.world.SimpleMenuProvider(
@@ -171,29 +173,8 @@ public class MultiblockControllerBlock extends BaseEntityBlock
                         buf -> buf.writeBlockPos(pos));
             return InteractionResult.CONSUME;
         }
-        if (player.isShiftKeyDown())
-        {
-            MultiblockDiagnostic first = be.multiblockDiagnostics().stream().findFirst().orElse(null);
-            player.displayClientMessage(Component.translatable("chemical.multiblock.msg.status",
-                    be.multiblockState().persistedName(),
-                    be.selectedPatternId() == null ? "none" : be.selectedPatternId().toString(),
-                    first == null ? "OK" : first.code()), false);
-            return InteractionResult.CONSUME;
-        }
-        boolean formed = be.assemble();
-        if (formed)
-        {
-            player.displayClientMessage(Component.translatable("chemical.multiblock.msg.assembled"), true);
-        }
-        else
-        {
-            MultiblockDiagnostic first = be.multiblockDiagnostics().stream().findFirst().orElse(null);
-            player.displayClientMessage(first == null
-                            ? Component.translatable("chemical.multiblock.msg.assemble_failed")
-                            : Component.translatable("chemical.multiblock.msg.assemble_failed_reason",
-                                    first.code(), first.message()),
-                    true);
-        }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+            MultiblockMenu.open(serverPlayer, pos);
         return InteractionResult.CONSUME;
     }
 }

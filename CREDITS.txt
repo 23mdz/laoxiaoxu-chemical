@@ -13,6 +13,12 @@ mod is built on. Chemical bundles no third-party code, textures, models,
 sounds or other assets from other projects; the assets it ships are its own
 (see ASSET_NOTICE.txt).
 
+V9-a.1 JEI integration: the optional multiblock pattern pages are compiled
+against the public JEI 15.20.0.129 API (Just Enough Items by mezz and
+contributors, https://github.com/mezz/JustEnoughItems). JEI is a compile-time
+optional dependency only; no JEI code, textures or other assets are bundled or
+redistributed with Chemical.
+
 The Forge/FML/MCP notices below are kept verbatim for attribution.
 
 =========================================================================
@@ -81,4 +87,3 @@ with credit to it's authors.
 
 Forge Mod Loader downloads components from the Minecraft Coder Pack
 (http://mcp.ocean-labs.de/index.php/Main_Page) with kind permission from the MCP team.
-

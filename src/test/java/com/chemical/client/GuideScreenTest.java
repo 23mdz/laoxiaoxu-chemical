@@ -25,7 +25,22 @@ class GuideScreenTest
         int controls = guide.buildControlsForTest();
         assertEquals(12, controls, "11 controls before P7-ANIM + the Ponder entry");
         assertEquals(5, guide.chapterCount());
-        assertEquals(18, guide.totalPages(), "4 + 3 + 3 + 5 + 3 pages");
+        assertEquals(20, guide.totalPages(), "4 + 3 + 3 + 5 + 5 pages (V9-a.1 adds pages 5.4/5.5)");
+    }
+
+    /**
+     * V9-a.1: the multiblock guide is two additional pages in the reference
+     * chapter, so the page list (at most five rows before the lower chapter
+     * buttons) keeps its layout and no control is added.
+     */
+    @Test
+    void multiblockPagesExtendReferenceChapterWithoutNewControls()
+    {
+        GuideScreen guide = new GuideScreen();
+        assertEquals(12, guide.buildControlsForTest());
+        assertEquals(5, guide.chapterCount());
+        assertEquals(5, guide.pagesInChapterForTest(4), "chapter 5 keeps five pages");
+        assertEquals(20, guide.totalPages());
     }
 
     /**
@@ -79,15 +94,16 @@ class GuideScreenTest
 
     /**
      * P7-ANIM: the Ponder entry is one new left-column row after chapter 5, so
-     * the footer moves down by one row while chapters and pages stay unchanged.
+     * the footer moves down by one row while the chapters and controls stay
+     * unchanged. V9-a.1 adds two multiblock pages to chapter 5 (total 20).
      */
     @Test
-    void ponderEntryFollowsChapterFiveWithoutChangingPages()
+    void ponderEntryFollowsChapterFiveWithoutChangingControls()
     {
         GuideScreen guide = new GuideScreen();
         assertEquals(12, guide.buildControlsForTest());
         assertEquals(5, guide.chapterCount());
-        assertEquals(18, guide.totalPages());
+        assertEquals(20, guide.totalPages(), "V9-a.1 adds multiblock pages 5.4/5.5");
 
         GuideScreen.Rect panel = guide.panelRectForTest();
         GuideScreen.Rect chapterFive = guide.chapterButtonRectForTest(4);

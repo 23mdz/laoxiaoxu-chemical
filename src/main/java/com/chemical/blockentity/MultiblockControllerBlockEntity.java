@@ -2,6 +2,7 @@ package com.chemical.blockentity;
 
 import com.chemical.ChemicalMod;
 import com.chemical.ChemicalRegistries;
+import com.chemical.apparatus.IApparatusConfigurable;
 import com.chemical.apparatus.PortType;
 import com.chemical.apparatus.SealState;
 import com.chemical.apparatus.flowsheet.FlowsheetPortNaming;
@@ -9,10 +10,12 @@ import com.chemical.apparatus.multiblock.LevelStructureView;
 import com.chemical.apparatus.multiblock.MultiblockNbt;
 import com.chemical.apparatus.multiblock.MultiblockPatterns;
 import com.chemical.apparatus.multiblock.MultiblockService;
+import com.chemical.apparatus.multiblock.MultiblockUiPayload;
 import com.chemical.apparatus.network.NetworkCompat;
 import com.chemical.apparatus.network.NetworkPort;
 import com.chemical.apparatus.network.NetworkScheduler;
 import com.chemical.block.MultiblockControllerBlock;
+import com.chemical.menu.MultiblockMenu;
 import com.chemical.core.flowsheet.FlowsheetApi;
 import com.chemical.core.multiblock.Dir;
 import com.chemical.core.multiblock.LocalPos;
@@ -27,7 +30,11 @@ import com.chemical.core.save.SaveCategory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -53,7 +60,8 @@ import java.util.Map;
  * idle/formed/broken are persisted; {@code UNLOADED} keeps the persisted
  * intent and closes the ports.</p>
  */
-public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntity implements FlowsheetPortNaming
+public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntity
+        implements FlowsheetPortNaming, IApparatusConfigurable
 {
     /** Item NBT key carrying the process payload + pattern/base_kind. */
     public static final String ITEM_DATA = "multiblock";
@@ -69,6 +77,12 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
     @Nullable
     private MultiblockMatch lastMatch;
     private List<MultiblockDiagnostic> diagnostics = List.of();
+    /**
+     * V9-a.1 client-only transient UI payload (decoded by the menu screen).
+     * Written into the update tag by {@link #getUpdateTag()} and never saved.
+     */
+    @Nullable
+    private CompoundTag clientUi;
     private long lastSeenRevision = -1;
     private int validationTimer;
     private boolean needsValidation = true;
@@ -362,6 +376,22 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
     }
 
     /**
+     * V9-a.1 menu "validate" action: runs the read-only check and refreshes the
+     * transient diagnostics shown by the menu screen. It never changes the
+     * structure state, the persisted selection or any container contents.
+     */
+    public MultiblockMatch validateForUi()
+    {
+        MultiblockMatch match = validateReadOnly();
+        if (level != null && !level.isClientSide)
+        {
+            lastMatch = match;
+            setDiagnostics(match.diagnostics());
+        }
+        return match;
+    }
+
+    /**
      * Selects the pattern a later {@link #assemble()} should use. Refused while
      * formed/unloaded (disassemble first) and for patterns of another controller.
      */
@@ -467,6 +497,9 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
         rebindKind(kindForBaseKind(structure.baseKind()));
         needsValidation = true;
         structureDirty = false;
+        // V9-a.1: the update tag carries a transient UI compound; disk saves never do.
+        if (tag.contains(MultiblockUiPayload.KEY, Tag.TAG_COMPOUND))
+            clientUi = tag.getCompound(MultiblockUiPayload.KEY).copy();
     }
 
     @Override
@@ -483,7 +516,15 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
         CompoundTag tag = super.getUpdateTag();
         MultiblockNbt.write(tag, patternId == null ? null : patternId.toString(), persistedState,
                 deviceKind().blockId());
+        tag.put(MultiblockUiPayload.KEY, MultiblockUiPayload.write(this));
         return tag;
+    }
+
+    /** Client-side transient UI payload received with the update tag; {@code null} on the server. */
+    @Nullable
+    public CompoundTag clientUi()
+    {
+        return clientUi;
     }
 
     @Override
@@ -524,6 +565,19 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
     }
 
     // --------------------------------------------------------------- network --
+
+    /**
+     * V9-a.1: the config wand opens the multiblock screen (assemble / select /
+     * diagnostics). Empty-hand interaction lives in {@code MultiblockControllerBlock}.
+     */
+    @Override
+    public InteractionResult configure(Level level, BlockPos pos, Player player, InteractionHand hand)
+    {
+        if (level == null || level.isClientSide) return InteractionResult.SUCCESS;
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)
+            MultiblockMenu.open(serverPlayer, pos);
+        return InteractionResult.CONSUME;
+    }
 
     @Override
     public void onLoad()

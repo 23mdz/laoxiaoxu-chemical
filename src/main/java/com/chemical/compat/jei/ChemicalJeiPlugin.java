@@ -30,11 +30,13 @@ import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -66,6 +68,9 @@ public class ChemicalJeiPlugin implements IModPlugin
     /** P3.6-4: open reaction routes computed from the network (never a fixed recipe table). */
     public static final RecipeType<RouteInfo> ROUTE_TYPE =
             new RecipeType<>(new ResourceLocation("chemical", "route"), RouteInfo.class);
+    /** V9-a.1: one information page per built-in multiblock pattern (jar/resources side). */
+    public static final RecipeType<MultiblockJeiModel.Model> MULTIBLOCK_TYPE =
+            new RecipeType<>(new ResourceLocation("chemical", "multiblock"), MultiblockJeiModel.Model.class);
 
     @Override
     public ResourceLocation getPluginUid()
@@ -106,7 +111,15 @@ public class ChemicalJeiPlugin implements IModPlugin
     {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(new SubstanceCategory(gui), new ReactionCategory(gui),
-                new RouteCategory(gui));
+                new RouteCategory(gui), new MultiblockCategory(gui));
+    }
+
+    /** V9-a.1: pressing U on the multiblock controller opens the pattern pages. */
+    @Override
+    public void registerRecipeCatalysts(IRecipeCatalystRegistration registration)
+    {
+        registration.addRecipeCatalyst(new ItemStack(ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.get()),
+                MULTIBLOCK_TYPE);
     }
 
     @Override
@@ -147,6 +160,11 @@ public class ChemicalJeiPlugin implements IModPlugin
         for (Substance substance : SubstanceManager.all())
             substances.add(new SubstanceInfo(substance, routeEntries.get(substance.id())));
         registration.addRecipes(SUBSTANCE_TYPE, substances);
+
+        // V9-a.1: multiblock patterns are read from the client's own resources
+        // (jar + enabled resource packs); server data packs are a documented
+        // v1 limitation of the JEI page.
+        registration.addRecipes(MULTIBLOCK_TYPE, MultiblockJeiPatterns.loadModels());
     }
 
     /**
@@ -548,6 +566,118 @@ public class ChemicalJeiPlugin implements IModPlugin
      * remaining alternatives are summarised so a player sees the open network
      * instead of one recipe.
      */
+    /**
+     * V9-a.1 multiblock pattern information page: summary, per-layer text grid,
+     * symbol legend, ports and the material/controller ingredients. No recipe
+     * is invented here; the page is built from the pattern JSON only.
+     */
+    public static class MultiblockCategory implements IRecipeCategory<MultiblockJeiModel.Model>
+    {
+        private static final int WIDTH = 320;
+        private static final int HEIGHT = 300;
+        private static final int LINE = 9;
+        private static final int COLUMNS = 3;
+        private final IDrawable background;
+        private final IDrawable icon;
+
+        public MultiblockCategory(IGuiHelper gui)
+        {
+            this.background = gui.createBlankDrawable(WIDTH, HEIGHT);
+            this.icon = gui.createDrawableItemStack(new ItemStack(
+                    ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.get()));
+        }
+
+        @Override
+        public IDrawable getIcon()
+        {
+            return icon;
+        }
+
+        @Override
+        public RecipeType<MultiblockJeiModel.Model> getRecipeType()
+        {
+            return MULTIBLOCK_TYPE;
+        }
+
+        @Override
+        public Component getTitle()
+        {
+            return Component.translatable("chemical.jei.multiblocks");
+        }
+
+        @Override
+        public IDrawable getBackground()
+        {
+            return background;
+        }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, MultiblockJeiModel.Model recipe, IFocusGroup focuses)
+        {
+            builder.addSlot(RecipeIngredientRole.CATALYST, 4, 4)
+                    .addItemStack(new ItemStack(ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.get()));
+            int index = 0;
+            for (String blockId : recipe.materials())
+            {
+                ResourceLocation id = ResourceLocation.tryParse(blockId);
+                if (id == null) continue;
+                Item item = BuiltInRegistries.ITEM.get(id);
+                if (item == net.minecraft.world.item.Items.AIR) continue;
+                int x = 4 + (index % 16) * 18;
+                int y = HEIGHT - 22 - (index / 16) * 18;
+                if (y < 4) break;
+                // INPUT so the block ids are also listed as "uses" (U) of the materials.
+                builder.addSlot(RecipeIngredientRole.INPUT, x, y).addItemStack(new ItemStack(item));
+                index++;
+            }
+        }
+
+        @Override
+        public void draw(MultiblockJeiModel.Model recipe, IRecipeSlotsView slots, GuiGraphics graphics,
+                         double mouseX, double mouseY)
+        {
+            var font = Minecraft.getInstance().font;
+            int y = 4;
+            for (String line : recipe.summaryLines())
+            {
+                graphics.drawString(font, font.plainSubstrByWidth(line, WIDTH - 28), 24, y, 0xFF202020, false);
+                y += LINE;
+            }
+            y += 4;
+            int perColumn = Math.max(1, (recipe.layers().size() + COLUMNS - 1) / COLUMNS);
+            int rowsPerLayer = 0;
+            for (MultiblockJeiModel.Layer layer : recipe.layers())
+                rowsPerLayer = Math.max(rowsPerLayer, layer.rows().size());
+            int blockHeight = (rowsPerLayer + 1) * LINE + 3;
+            int legendTop = y + perColumn * blockHeight + 2;
+            for (int i = 0; i < recipe.layers().size(); i++)
+            {
+                MultiblockJeiModel.Layer layer = recipe.layers().get(i);
+                int col = i / perColumn;
+                int row = i % perColumn;
+                int x = 4 + col * (WIDTH - 8) / COLUMNS;
+                int ly = y + row * blockHeight;
+                graphics.drawString(font, "y=" + layer.y(), x, ly, 0xFF404040, false);
+                ly += LINE;
+                for (String rowText : layer.rows())
+                {
+                    graphics.drawString(font, rowText, x, ly, 0xFF303030, false);
+                    ly += LINE;
+                }
+            }
+            int legendY = legendTop;
+            for (MultiblockJeiModel.Legend entry : recipe.legend())
+            {
+                String text = entry.symbol() + " = " + String.join(" | ", entry.blocks())
+                        + (entry.optional() ? " (optional)" : "");
+                graphics.drawString(font, font.plainSubstrByWidth(text, WIDTH - 8), 4, legendY,
+                        0xFF505050, false);
+                legendY += LINE;
+                if (legendY > HEIGHT - 26) break;
+            }
+        }
+    }
+
     public static class RouteCategory implements IRecipeCategory<RouteInfo>
     {
         private static final int WIDTH = 256;

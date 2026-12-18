@@ -178,6 +178,7 @@ public final class ContainerSelfTest
             SaveMigrationSelfTest.run(server.overworld());
             ScorchedBlockSelfTest.run(server.overworld());
             GasTankSelfTest.run(server.overworld());
+            MultiblockSelfTest.run(server.overworld());
             BudgetSelfTest.run();
             server.halt(false);
         }

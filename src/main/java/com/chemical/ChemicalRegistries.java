@@ -213,6 +213,9 @@ public final class ChemicalRegistries
     /** Multiblock controller block entity type (its own type, not the continuous-process type). */
     public static RegistryObject<BlockEntityType<com.chemical.blockentity.MultiblockControllerBlockEntity>>
             MULTIBLOCK_CONTROLLER_BLOCK_ENTITY;
+    /** V9-a.1 multiblock controller menu (assemble / pattern select / diagnostics). */
+    public static RegistryObject<net.minecraft.world.inventory.MenuType<
+            com.chemical.menu.MultiblockMenu>> MULTIBLOCK_MENU;
 
     // ------------------------------------------------------- P2.5 blast residue ----
     /** Breakable scorched stone left by an accident blast. */
