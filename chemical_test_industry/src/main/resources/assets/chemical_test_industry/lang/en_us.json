@@ -1,0 +1,11 @@
+{
+  "block.chemical_test_industry.retort": "Retort",
+  "item.chemical_test_industry.retort": "Retort",
+  "container.chemical_test_industry.retort": "Retort",
+  "gui.chemical_test_industry.retort.mode": "Mode",
+  "gui.chemical_test_industry.retort.charge": "Charge",
+  "gui.chemical_test_industry.retort.batches": "Completed batches",
+  "gui.chemical_test_industry.retort.temperature": "Temperature",
+  "gui.chemical_test_industry.retort.research": "Research",
+  "gui.chemical_test_industry.retort.cycle_mode": "Cycle mode"
+}

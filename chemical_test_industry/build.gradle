@@ -1,0 +1,100 @@
+// V17-03: independent addon test mod `chemical_test_industry`.
+//
+// This is a real Gradle subproject with its own source tree, resources and
+// jar, but it deliberately does NOT apply ForgeGradle a second time. The root
+// build already owns the 1.20.1 named mappings and the reobf pipeline; applying
+// ForgeGradle again would download/remap a second Minecraft workspace and give
+// the subproject its own reobf variant, which then conflicts with the root
+// test runtime (which runs against the named-mapping classes). Instead the
+// subproject compiles against:
+//   * the root compile product (rootProject.sourceSets.main.output), and
+//   * the root compile classpath (the same Minecraft/Forge named jars).
+// It never puts a dependency on Chemical's internals beyond that compile
+// product; an automated import-boundary test in the root test suite enforces
+// that the addon only imports the public API surface.
+plugins {
+    id 'java'
+}
+
+description = 'Independent V17 test addon for the Chemical public API'
+version = '0.1.0'
+group = 'com.chemical.testindustry'
+
+base {
+    archivesName = 'chemical_test_industry'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+def rootRef = rootProject
+
+dependencies {
+    compileOnly files(rootRef.sourceSets.main.output)
+    compileOnly files(rootRef.configurations.compileClasspath)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// The addon compiles against the root compile product, so make that ordering explicit.
+tasks.named('compileJava', JavaCompile).configure {
+    dependsOn rootRef.tasks.named('classes')
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') {
+        expand 'mod_version': project.version,
+                'mod_id': 'chemical_test_industry',
+                'mod_name': 'Chemical Test Industry'
+    }
+}
+
+// Standalone addon jar. The artifact is written next to the root jars so the
+// V17 verification can find it in build/libs; it is not part of the root jar.
+tasks.register('testIndustryJar', Jar) {
+    group = 'build'
+    description = 'Assembles the standalone chemical_test_industry addon jar.'
+    archiveBaseName.set('chemical_test_industry')
+    archiveVersion.set(project.version)
+    destinationDirectory.set(rootRef.layout.buildDirectory.dir('libs'))
+    from sourceSets.main.output
+    manifest {
+        attributes(
+                'Specification-Title'     : 'chemical_test_industry',
+                'Specification-Vendor'    : 'chemical-test-industry',
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : 'chemical-test-industry',
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        )
+    }
+}
+
+// The default jar is not meaningful here: testIndustryJar is the deliverable.
+tasks.named('jar') {
+    enabled = false
+}
+
+// Expose testIndustryJar to the root test source set so the JUnit tests live in
+// `gradlew test` (>= 2046 tests) without a circular project dependency.
+configurations {
+    testIndustryArtifacts {
+        canBeConsumed = true
+        canBeResolved = false
+    }
+}
+
+artifacts {
+    testIndustryArtifacts tasks.named('testIndustryJar')
+}
+
+// The addon's own tests live in the root test source set (see root build.gradle);
+// do not run an empty subproject test task.
+tasks.named('test', Test) {
+    enabled = false
+}

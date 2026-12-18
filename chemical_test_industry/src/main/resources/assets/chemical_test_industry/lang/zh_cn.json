@@ -1,0 +1,11 @@
+{
+  "block.chemical_test_industry.retort": "蒸馏釜",
+  "item.chemical_test_industry.retort": "蒸馏釜",
+  "container.chemical_test_industry.retort": "蒸馏釜",
+  "gui.chemical_test_industry.retort.mode": "模式",
+  "gui.chemical_test_industry.retort.charge": "蓄能",
+  "gui.chemical_test_industry.retort.batches": "完成批次",
+  "gui.chemical_test_industry.retort.temperature": "温度",
+  "gui.chemical_test_industry.retort.research": "研究",
+  "gui.chemical_test_industry.retort.cycle_mode": "切换模式"
+}

@@ -22,3 +22,4 @@ plugins {
 }
 
 rootProject.name = 'Chemical'
+include 'chemical_test_industry'

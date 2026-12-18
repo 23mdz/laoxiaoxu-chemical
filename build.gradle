@@ -189,6 +189,12 @@ dependencies {
     // compiles the self-test sources, so they cannot rot outside the release jar.
     testImplementation sourceSets.selftest.output
 
+    // V17-03: the independent addon test mod lives in the chemical_test_industry
+    // subproject. Its classes + resources are exposed through a dedicated
+    // artifact configuration so the root `test` task runs its JUnit suite while
+    // `gradlew test` keeps counting every test in one place.
+    testImplementation project(path: ':chemical_test_industry', configuration: 'testIndustryArtifacts')
+
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
     // The group id is ignored when searching -- in this case, it is "blank"
@@ -280,4 +286,13 @@ test {
         if (!stress128) excludeTestsMatching 'com.chemical.performance.Stress128Test'
         if (!stress1000) excludeTestsMatching 'com.chemical.performance.Stress1000Test'
     }
+}
+
+// V17-03: convenience entry point from the root build. The real task lives in
+// the chemical_test_industry subproject and writes the standalone jar to
+// build/libs/chemical_test_industry-<version>.jar.
+tasks.register('testIndustryJar') {
+    group = 'build'
+    description = 'Builds the standalone chemical_test_industry addon jar.'
+    dependsOn ':chemical_test_industry:testIndustryJar'
 }

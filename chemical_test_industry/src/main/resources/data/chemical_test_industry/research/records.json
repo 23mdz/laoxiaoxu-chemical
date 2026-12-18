@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "owner": "chemical_test_industry",
+  "records": [
+    {
+      "id": "chemical_test_industry:retort_basics",
+      "title": "Retort basics",
+      "requires": [],
+      "unlocks": ["chemical_test_industry:retort"],
+      "notes": "Place a retort and open its own panel."
+    },
+    {
+      "id": "chemical_test_industry:retort_feed",
+      "title": "Feeding the retort",
+      "requires": ["chemical_test_industry:retort_basics"],
+      "unlocks": ["chemical:water"],
+      "notes": "Feed Chemical's water into the retort; no Chemical research entry is required."
+    },
+    {
+      "id": "chemical_test_industry:retort_distillate",
+      "title": "Retort distillate",
+      "requires": ["chemical_test_industry:retort_feed"],
+      "unlocks": ["chemical_test_industry:retort_distillate"],
+      "notes": "Collect the purified distillate from the liquid outlet."
+    }
+  ]
+}

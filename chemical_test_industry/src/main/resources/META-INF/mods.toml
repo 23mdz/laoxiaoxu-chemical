@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="chemical-test-industry"
+description='''Independent V17 test addon for the Chemical public API.
+Registers a new substance, a custom device with LIQUID/GAS ports, a custom
+solver, a cross-mod substance extension and independent data-driven research.'''
+
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="chemical"
+    mandatory=true
+    versionRange="[0.0.1-alpha,)"
+    ordering="AFTER"
+    side="BOTH"

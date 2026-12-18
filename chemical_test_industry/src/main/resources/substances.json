@@ -1,0 +1,17 @@
+[
+  {
+    "id": "chemical_test_industry:retort_distillate",
+    "formula": "H2O",
+    "name_en": "Retort Distillate",
+    "name_zh": "蒸馏液",
+    "state": "liquid",
+    "color": "#8FD3FF",
+    "density": 1.0,
+    "molar_mass": 18.02,
+    "melting_c": 0,
+    "boiling_c": 100,
+    "flags": [
+      "solvent"
+    ]
+  }
+]
