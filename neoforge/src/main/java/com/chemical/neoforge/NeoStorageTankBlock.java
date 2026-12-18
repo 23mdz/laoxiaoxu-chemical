@@ -21,7 +21,7 @@ import java.util.Locale;
 
 /**
  * V20 P2b storage tank: right-click adds 100 mol water, sneak-right-click
- * prints the stored water status. No GUI yet (P2c adds screens).
+ * opens the read-only P2c screen.
  */
 public class NeoStorageTankBlock extends BaseEntityBlock
 {
@@ -59,7 +59,7 @@ public class NeoStorageTankBlock extends BaseEntityBlock
         {
             if (player.isShiftKeyDown())
             {
-                player.displayClientMessage(Component.literal(tank.status()), false);
+                player.openMenu(tank, pos);
             }
             else
             {

@@ -22,7 +22,7 @@ import javax.annotation.Nullable;
 
 /**
  * V20 P1 reactor block. Right-click adds 100 mol of the first loaded substance;
- * sneak-right-click prints status. No GUI yet (P2 adds the menu/screen).
+ * sneak-right-click opens the read-only P2c screen.
  */
 public class NeoReactorBlock extends BaseEntityBlock
 {
@@ -73,7 +73,7 @@ public class NeoReactorBlock extends BaseEntityBlock
         {
             if (player.isShiftKeyDown())
             {
-                player.displayClientMessage(Component.literal(reactor.status()), false);
+                player.openMenu(reactor, pos);
             }
             else
             {

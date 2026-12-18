@@ -3,7 +3,13 @@ package com.chemical.neoforge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,13 +19,40 @@ import net.minecraft.world.level.block.state.BlockState;
  * first loaded reaction, NBT persistence and a small status readout. The full
  * Vessel engine is ported in P2.
  */
-public class NeoReactorBlockEntity extends BlockEntity
+public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 {
     private double inputMoles;
     private double outputMoles;
     private double temperatureK = 298.15;
     private long ticks;
     private static volatile String lastStatus = "no reactor ticked yet";
+    private final ContainerData dataAccess = new ContainerData()
+    {
+        @Override
+        public int get(int index)
+        {
+            return switch (index)
+            {
+                case 0 -> milli(inputMoles);
+                case 1 -> milli(outputMoles);
+                case 2 -> centi(temperatureK);
+                case 3 -> (int) Math.min(Integer.MAX_VALUE, Math.max(0L, ticks));
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value)
+        {
+            // Data-slot writes only happen on the client menu copy.
+        }
+
+        @Override
+        public int getCount()
+        {
+            return NeoReactorMenu.DATA_COUNT;
+        }
+    };
 
     public NeoReactorBlockEntity(BlockPos pos, BlockState state)
     {
@@ -91,6 +124,36 @@ public class NeoReactorBlockEntity extends BlockEntity
     public static String lastStatus()
     {
         return lastStatus;
+    }
+
+    @Override
+    public Component getDisplayName()
+    {
+        return Component.translatable("block.chemical.reactor");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player)
+    {
+        return new NeoReactorMenu(containerId, playerInventory, worldPosition, dataAccess);
+    }
+
+    private static int milli(double moles)
+    {
+        return scaled(moles, 1000.0);
+    }
+
+    private static int centi(double kelvin)
+    {
+        return scaled(kelvin, 100.0);
+    }
+
+    private static int scaled(double value, double factor)
+    {
+        if (!Double.isFinite(value) || value <= 0.0) return 0;
+        double scaled = value * factor;
+        if (scaled >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
+        return (int) Math.round(scaled);
     }
 
     @Override

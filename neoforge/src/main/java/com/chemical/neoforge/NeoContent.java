@@ -5,12 +5,14 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.core.registries.Registries;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 
 /**
  * Minimal P0 content for the NeoForge 1.21.1 base port.
@@ -27,6 +29,8 @@ public final class NeoContent
             DeferredRegister.createItems(ChemicalNeo.MOD_ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ChemicalNeo.MOD_ID);
+    private static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, ChemicalNeo.MOD_ID);
 
     public static final DeferredBlock<Block> TEST_BLOCK = BLOCKS.register("test_block",
             () -> new Block(BlockBehaviour.Properties.of()
@@ -51,6 +55,11 @@ public final class NeoContent
             BLOCK_ENTITIES.register("reactor",
                     () -> BlockEntityType.Builder.of(NeoReactorBlockEntity::new, REACTOR.get()).build(null));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<NeoReactorMenu>> REACTOR_MENU =
+            MENUS.register("reactor",
+                    () -> IMenuTypeExtension.create((containerId, inventory, data) ->
+                            new NeoReactorMenu(containerId, inventory, data)));
+
     public static final DeferredBlock<NeoStorageTankBlock> STORAGE_TANK = BLOCKS.register("storage_tank",
             () -> new NeoStorageTankBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -62,6 +71,11 @@ public final class NeoContent
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoStorageTankBlockEntity>> STORAGE_TANK_BE =
             BLOCK_ENTITIES.register("storage_tank",
                     () -> BlockEntityType.Builder.of(NeoStorageTankBlockEntity::new, STORAGE_TANK.get()).build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<NeoStorageTankMenu>> STORAGE_TANK_MENU =
+            MENUS.register("storage_tank",
+                    () -> IMenuTypeExtension.create((containerId, inventory, data) ->
+                            new NeoStorageTankMenu(containerId, inventory, data)));
 
     public static final DeferredBlock<NeoPumpBlock> PUMP = BLOCKS.register("pump",
             () -> new NeoPumpBlock(BlockBehaviour.Properties.of()
@@ -96,5 +110,6 @@ public final class NeoContent
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
+        MENUS.register(modEventBus);
     }
 }
