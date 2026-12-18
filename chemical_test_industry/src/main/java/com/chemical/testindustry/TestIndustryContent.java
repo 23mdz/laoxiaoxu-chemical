@@ -76,7 +76,7 @@ public final class TestIndustryContent
     /** Registers (or verifies) every addon contribution. Idempotent. */
     public static Registration ensureRegistered()
     {
-        ChemicalApi.requireVersion("1.0.0");
+        ChemicalApi.requireVersion("1.1.0");
         List<String> warnings = new ArrayList<>();
 
         NamespacedId substanceId = NamespacedId.parse(TestIndustryIds.SUBSTANCE_DISTILLATE);

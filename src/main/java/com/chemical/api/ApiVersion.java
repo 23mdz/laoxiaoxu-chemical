@@ -80,7 +80,7 @@ public final class ApiVersion
     public static final int MAJOR = 1;
 
     /** Minor version: backward-compatible additions only. */
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     /** Patch version: documentation/diagnostic fixes only. */
     public static final int PATCH = 0;

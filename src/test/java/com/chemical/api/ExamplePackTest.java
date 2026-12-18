@@ -45,7 +45,7 @@ class ExamplePackTest
         assertEquals("chemical_examplepack", pack.packId());
         assertEquals("examplepack", pack.owner());
         assertEquals(SchemaVersion.contentPack(3), pack.contentPackSchema());
-        assertEquals(ApiVersion.parse("1.0.0"), pack.apiVersion());
+        assertEquals(ApiVersion.parse("1.1.0"), pack.apiVersion());
         assertEquals(List.of("examplepack:demo_coolant", "examplepack:demo_coolant_vapor"),
                 pack.substanceIds());
         assertEquals(List.of("examplepack:demo_heater"), pack.deviceIds());

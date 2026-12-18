@@ -48,8 +48,9 @@ class TestIndustryRegistrationTest
         assertTrue(registration.chemicalBaseExtended(),
                 "V17.1 pre-registers the built-in substances, including chemical:water");
         assertTrue(registration.warnings().isEmpty(), registration.warnings().toString());
-        assertEquals("1.0.0", ChemicalApi.requireVersion("1.0.0").toString());
-        assertEquals("1.0.0", ChemicalApi.versionString());
+        assertEquals("1.1.0", ChemicalApi.requireVersion("1.1.0").toString());
+        assertEquals("1.1.0", ChemicalApi.requireVersion("1.0.0").toString());
+        assertEquals("1.1.0", ChemicalApi.versionString());
 
         SubstanceOwnership.Definition definition = ChemicalApi.substances()
                 .require(NamespacedId.parse(TestIndustryIds.SUBSTANCE_DISTILLATE));

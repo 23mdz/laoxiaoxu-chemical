@@ -42,7 +42,7 @@ class SchemaVersionTest
         assertEquals(ApiVersion.MAJOR, api.major());
         assertEquals(ApiVersion.MINOR, api.minor());
         assertEquals(ApiVersion.PATCH, api.patch());
-        assertEquals("api 1.0.0", api.toString());
+        assertEquals("api 1.1.0", api.toString());
         assertTrue(api.isCompatibleWith(api));
         assertFalse(api.isCompatibleWith(SchemaVersion.contentPack(3)),
                 "different tracks must not be compatible");

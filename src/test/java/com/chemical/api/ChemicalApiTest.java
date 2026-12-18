@@ -37,7 +37,7 @@ class ChemicalApiTest
         assertSame(ChemicalApi.substances(), ChemicalApi.substances());
         assertSame(ChemicalApi.devices(), ChemicalApi.devices());
         assertSame(ChemicalApi.solvers(), ChemicalApi.solvers());
-        assertEquals("1.0.0", ChemicalApi.versionString());
+        assertEquals("1.1.0", ChemicalApi.versionString());
         assertEquals(ApiVersion.current(), ChemicalApi.version());
         assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size(),
                 "the 208 built-in substances are pre-registered");
@@ -91,6 +91,7 @@ class ChemicalApiTest
     @Test
     void requireVersionDelegatesToTheApiCompatibilityRule()
     {
+        assertEquals(ApiVersion.current(), ChemicalApi.requireVersion("1.1.0"));
         assertEquals(ApiVersion.current(), ChemicalApi.requireVersion("1.0.0"));
         ApiContractException error = assertThrows(ApiContractException.class,
                 () -> ChemicalApi.requireVersion("2.0.0"));

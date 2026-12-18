@@ -12,9 +12,9 @@ class ApiVersionTest
     @Test
     void currentVersionIsSemanticAndMatchesConstants()
     {
-        assertEquals("1.0.0", ApiVersion.VERSION);
-        assertEquals(new ApiVersion.SemVer(1, 0, 0), ApiVersion.current());
-        assertEquals("1.0.0", ApiVersion.current().toString());
+        assertEquals("1.1.0", ApiVersion.VERSION);
+        assertEquals(new ApiVersion.SemVer(1, 1, 0), ApiVersion.current());
+        assertEquals("1.1.0", ApiVersion.current().toString());
         assertEquals(1, ApiVersion.DEPRECATION_GRACE_MINOR_RELEASES);
         assertEquals("1.0.0", ApiVersion.parse("1.0.0").toString());
     }
@@ -52,12 +52,14 @@ class ApiVersionTest
     @Test
     void requireCompatibleAcceptsCurrentAndRejectsMissingMinorOrNewMajor()
     {
+        // 1.0.0 remains a compatible requirement after the additive 1.1.0 bump.
         assertEquals(ApiVersion.current(), ApiVersion.requireCompatible("1.0.0"));
+        assertEquals(ApiVersion.current(), ApiVersion.requireCompatible("1.1.0"));
         ApiContractException missingMinor = assertThrows(ApiContractException.class,
-                () -> ApiVersion.requireCompatible("1.1.0"));
+                () -> ApiVersion.requireCompatible("1.2.0"));
         assertEquals(ApiContractException.Code.UNSUPPORTED_API_VERSION, missingMinor.code());
         assertEquals("api_version", missingMinor.field());
-        assertEquals("1.1.0", missingMinor.identifier());
+        assertEquals("1.2.0", missingMinor.identifier());
         assertTrue(missingMinor.getMessage().contains("fix:"), missingMinor.getMessage());
 
         ApiContractException newMajor = assertThrows(ApiContractException.class,
@@ -70,8 +72,10 @@ class ApiVersionTest
     void isCompatibleDelegatesAndRejectsInvalidRequirement()
     {
         assertTrue(ApiVersion.isCompatible("1.0.0"));
+        assertTrue(ApiVersion.isCompatible("1.0.1"));
         assertFalse(ApiVersion.isCompatible("2.0.0"));
-        assertFalse(ApiVersion.isCompatible("1.0.1"));
+        assertFalse(ApiVersion.isCompatible("1.1.1"));
+        assertFalse(ApiVersion.isCompatible("1.2.0"));
         ApiContractException invalid = assertThrows(ApiContractException.class,
                 () -> ApiVersion.isCompatible("one"));
         assertEquals(ApiContractException.Code.INVALID_VERSION, invalid.code());
