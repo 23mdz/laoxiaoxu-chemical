@@ -40,8 +40,7 @@ public class NeoReactorBlockEntity extends BlockEntity
         }
         lastStatus = "reactor[" + pos.toShortString() + "] in=" + String.format("%.3f", be.inputMoles)
                 + "mol out=" + String.format("%.3f", be.outputMoles)
-                + "mol T=" + String.format("%.1f", be.temperatureK) + "K ticks=" + be.ticks
-                + " data=" + NeoData.substances().size() + "sub/" + NeoData.reactions().size() + "rxn";
+                + "mol T=" + String.format("%.1f", be.temperatureK) + "K ticks=" + be.ticks;
         if ((be.ticks & 20L) == 0L) be.setChanged();
     }
 

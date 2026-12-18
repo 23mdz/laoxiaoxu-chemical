@@ -1,5 +1,6200 @@
 {
+  "schema": 1,
   "substances": [
-    { "id": "water", "formula": "H2O" }
+    {
+      "id": "water",
+      "formula": "H2O",
+      "name_en": "Water",
+      "name_zh": "水",
+      "common_name": "水 (water)",
+      "state": "liquid",
+      "color": "#3F76E4",
+      "density": 1.0,
+      "molar_mass": 18.02,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "solvent"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 2,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "density",
+          "value": 997.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 373.15,
+          "estimate": false
+        },
+        {
+          "name": "melting_point",
+          "value": 273.15,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "boiling_point",
+          "value": 373.15,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "heat_capacity_liquid",
+          "value": 75.3,
+          "unit": "J/(mol*K)",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 373.15,
+          "estimate": false
+        },
+        {
+          "name": "enthalpy_vaporization",
+          "value": 40.65,
+          "unit": "kJ/mol",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 373.15,
+          "estimate": false
+        }
+      ]
+    },
+    {
+      "id": "hydrogen",
+      "formula": "H2",
+      "name_en": "Hydrogen",
+      "name_zh": "氢气",
+      "state": "gas",
+      "color": "#B8D8F0",
+      "density": 9e-05,
+      "molar_mass": 2.016,
+      "melting_c": -259,
+      "boiling_c": -253,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "oxygen",
+      "formula": "O2",
+      "name_en": "Oxygen",
+      "name_zh": "氧气",
+      "state": "gas",
+      "color": "#C8E8FF",
+      "density": 0.00143,
+      "molar_mass": 32.0,
+      "melting_c": -219,
+      "boiling_c": -183,
+      "flags": []
+    },
+    {
+      "id": "nitrogen",
+      "formula": "N2",
+      "name_en": "Nitrogen",
+      "name_zh": "氮气",
+      "state": "gas",
+      "color": "#D8E0F0",
+      "density": 0.00125,
+      "molar_mass": 28.0,
+      "melting_c": -210,
+      "boiling_c": -196,
+      "flags": []
+    },
+    {
+      "id": "carbon_dioxide",
+      "formula": "CO2",
+      "name_en": "Carbon Dioxide",
+      "name_zh": "二氧化碳",
+      "common_name": "二氧化碳 (carbonic anhydride)",
+      "state": "gas",
+      "color": "#E0E4E8",
+      "density": 0.00198,
+      "molar_mass": 44.0,
+      "melting_c": -78,
+      "boiling_c": -57,
+      "flags": []
+    },
+    {
+      "id": "ammonia",
+      "formula": "NH3",
+      "name_en": "Ammonia",
+      "name_zh": "氨气",
+      "common_name": "氨 (ammonia)",
+      "state": "gas",
+      "color": "#E8F0E8",
+      "density": 0.00073,
+      "molar_mass": 17.03,
+      "melting_c": -78,
+      "boiling_c": -33,
+      "flags": [
+        "toxic",
+        "base"
+      ]
+    },
+    {
+      "id": "chlorine",
+      "formula": "Cl2",
+      "name_en": "Chlorine",
+      "name_zh": "氯气",
+      "common_name": "氯气 (chlorine)",
+      "state": "gas",
+      "color": "#C8E858",
+      "density": 0.00321,
+      "molar_mass": 70.9,
+      "melting_c": -101,
+      "boiling_c": -34,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "hydrogen_chloride",
+      "formula": "HCl",
+      "name_en": "Hydrogen Chloride",
+      "name_zh": "氯化氢",
+      "state": "gas",
+      "color": "#E0F0E0",
+      "density": 0.00149,
+      "molar_mass": 36.46,
+      "melting_c": -114,
+      "boiling_c": -85,
+      "flags": [
+        "toxic",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "hydrochloric_acid",
+      "formula": "HCl(aq)",
+      "name_en": "Hydrochloric Acid",
+      "name_zh": "盐酸",
+      "common_name": "盐酸 (muriatic acid)",
+      "state": "liquid",
+      "color": "#D8E8D8",
+      "density": 1.18,
+      "molar_mass": 36.46,
+      "melting_c": -26,
+      "boiling_c": 110,
+      "flags": [
+        "corrosive",
+        "acid"
+      ]
+    },
+    {
+      "id": "sulfuric_acid",
+      "formula": "H2SO4",
+      "name_en": "Sulfuric Acid",
+      "name_zh": "硫酸",
+      "common_name": "硫酸 (oil of vitriol)",
+      "state": "liquid",
+      "color": "#E8E0C8",
+      "density": 1.84,
+      "molar_mass": 98.08,
+      "melting_c": 10,
+      "boiling_c": 337,
+      "flags": [
+        "corrosive",
+        "acid"
+      ],
+      "functional_groups": [
+        "acid"
+      ]
+    },
+    {
+      "id": "nitric_acid",
+      "formula": "HNO3",
+      "name_en": "Nitric Acid",
+      "name_zh": "硝酸",
+      "common_name": "硝酸 (aqua fortis)",
+      "state": "liquid",
+      "color": "#F0E8D0",
+      "density": 1.51,
+      "molar_mass": 63.01,
+      "melting_c": -42,
+      "boiling_c": 83,
+      "flags": [
+        "corrosive",
+        "acid"
+      ]
+    },
+    {
+      "id": "phosphoric_acid",
+      "formula": "H3PO4",
+      "name_en": "Phosphoric Acid",
+      "name_zh": "磷酸",
+      "state": "liquid",
+      "color": "#F0EFE0",
+      "density": 1.88,
+      "molar_mass": 98.0,
+      "melting_c": 42,
+      "boiling_c": 158,
+      "flags": [
+        "corrosive",
+        "acid"
+      ]
+    },
+    {
+      "id": "acetic_acid",
+      "formula": "CH3COOH",
+      "name_en": "Acetic Acid",
+      "name_zh": "乙酸",
+      "common_name": "醋酸 (vinegar acid)",
+      "state": "liquid",
+      "color": "#E8E8E0",
+      "density": 1.05,
+      "molar_mass": 60.05,
+      "melting_c": 17,
+      "boiling_c": 118,
+      "flags": [
+        "corrosive",
+        "acid"
+      ],
+      "functional_groups": [
+        "carboxyl",
+        "methyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "melting_point",
+          "value": 289.8,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "boiling_point",
+          "value": 391.0,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density",
+          "value": 1049.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 289.8,
+          "temperature_max_k": 391.0,
+          "estimate": false
+        },
+        {
+          "name": "heat_capacity_liquid",
+          "value": 123.4,
+          "unit": "J/(mol*K)",
+          "source": "group-contribution estimate",
+          "confidence": 0.6,
+          "temperature_min_k": 289.8,
+          "temperature_max_k": 391.0,
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "id": "sodium_hydroxide",
+      "formula": "NaOH",
+      "name_en": "Sodium Hydroxide",
+      "name_zh": "氢氧化钠",
+      "common_name": "烧碱 (caustic soda)",
+      "state": "solid",
+      "color": "#F0F0F0",
+      "density": 2.13,
+      "molar_mass": 40.0,
+      "melting_c": 318,
+      "boiling_c": 1388,
+      "flags": [
+        "corrosive",
+        "base"
+      ],
+      "functional_groups": [
+        "hydroxide",
+        "base"
+      ]
+    },
+    {
+      "id": "sodium_bicarbonate",
+      "formula": "NaHCO3",
+      "name_en": "Sodium Bicarbonate",
+      "name_zh": "碳酸氢钠",
+      "state": "solid",
+      "color": "#F8F8F8",
+      "density": 2.2,
+      "molar_mass": 84.0,
+      "melting_c": 50,
+      "boiling_c": 851,
+      "flags": [
+        "base"
+      ]
+    },
+    {
+      "id": "sodium_carbonate",
+      "formula": "Na2CO3",
+      "name_en": "Sodium Carbonate",
+      "name_zh": "碳酸钠",
+      "state": "solid",
+      "color": "#F4F4F4",
+      "density": 2.54,
+      "molar_mass": 106.0,
+      "melting_c": 851,
+      "boiling_c": 1600,
+      "flags": [
+        "base"
+      ]
+    },
+    {
+      "id": "sodium_chloride",
+      "formula": "NaCl",
+      "name_en": "Sodium Chloride",
+      "name_zh": "氯化钠",
+      "common_name": "食盐 (table salt)",
+      "state": "solid",
+      "color": "#FFFFFF",
+      "density": 2.16,
+      "molar_mass": 58.44,
+      "melting_c": 801,
+      "boiling_c": 1465,
+      "flags": []
+    },
+    {
+      "id": "calcium_carbonate",
+      "formula": "CaCO3",
+      "name_en": "Calcium Carbonate",
+      "name_zh": "碳酸钙",
+      "common_name": "石灰石 (limestone)",
+      "state": "solid",
+      "color": "#EFEFEF",
+      "density": 2.71,
+      "molar_mass": 100.09,
+      "melting_c": 825,
+      "boiling_c": 1339,
+      "flags": []
+    },
+    {
+      "id": "calcium_hydroxide",
+      "formula": "Ca(OH)2",
+      "name_en": "Calcium Hydroxide",
+      "name_zh": "氢氧化钙",
+      "state": "solid",
+      "color": "#FAFAFA",
+      "density": 2.21,
+      "molar_mass": 74.09,
+      "melting_c": 580,
+      "boiling_c": 2850,
+      "flags": [
+        "base"
+      ]
+    },
+    {
+      "id": "calcium_oxide",
+      "formula": "CaO",
+      "name_en": "Calcium Oxide",
+      "name_zh": "氧化钙",
+      "state": "solid",
+      "color": "#F0F0F0",
+      "density": 3.34,
+      "molar_mass": 56.08,
+      "melting_c": 2572,
+      "boiling_c": 2850,
+      "flags": [
+        "corrosive",
+        "base"
+      ]
+    },
+    {
+      "id": "copper_sulfate",
+      "formula": "CuSO4",
+      "name_en": "Copper Sulfate",
+      "name_zh": "硫酸铜",
+      "state": "solid",
+      "color": "#3F8FE8",
+      "density": 3.6,
+      "molar_mass": 159.6,
+      "melting_c": 110,
+      "boiling_c": 650,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "copper_sulfate_hydrate",
+      "formula": "CuSO4·5H2O",
+      "name_en": "Copper Sulfate Pentahydrate",
+      "name_zh": "五水合硫酸铜",
+      "state": "solid",
+      "color": "#4FA0F0",
+      "density": 2.286,
+      "molar_mass": 249.68,
+      "melting_c": 110,
+      "boiling_c": 150,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "iodine",
+      "formula": "I2",
+      "name_en": "Iodine",
+      "name_zh": "碘",
+      "state": "solid",
+      "color": "#6B4FA0",
+      "density": 4.93,
+      "molar_mass": 253.8,
+      "melting_c": 114,
+      "boiling_c": 184,
+      "flags": [
+        "sublimes",
+        "toxic",
+        "disinfectant"
+      ]
+    },
+    {
+      "id": "sulfur",
+      "formula": "S",
+      "name_en": "Sulfur",
+      "name_zh": "硫",
+      "state": "solid",
+      "color": "#E8D858",
+      "density": 2.07,
+      "molar_mass": 32.06,
+      "melting_c": 115,
+      "boiling_c": 445,
+      "flags": []
+    },
+    {
+      "id": "carbon",
+      "formula": "C",
+      "name_en": "Carbon",
+      "name_zh": "碳",
+      "state": "solid",
+      "color": "#3A3A3A",
+      "density": 2.26,
+      "molar_mass": 12.01,
+      "melting_c": 3550,
+      "boiling_c": 4027,
+      "flags": []
+    },
+    {
+      "id": "iron",
+      "formula": "Fe",
+      "name_en": "Iron",
+      "name_zh": "铁",
+      "state": "solid",
+      "color": "#C8C8C8",
+      "density": 7.87,
+      "molar_mass": 55.85,
+      "melting_c": 1538,
+      "boiling_c": 2861,
+      "flags": []
+    },
+    {
+      "id": "zinc",
+      "formula": "Zn",
+      "name_en": "Zinc",
+      "name_zh": "锌",
+      "state": "solid",
+      "color": "#A8B8C8",
+      "density": 7.14,
+      "molar_mass": 65.38,
+      "melting_c": 420,
+      "boiling_c": 907,
+      "flags": []
+    },
+    {
+      "id": "copper",
+      "formula": "Cu",
+      "name_en": "Copper",
+      "name_zh": "铜",
+      "state": "solid",
+      "color": "#C87848",
+      "density": 8.96,
+      "molar_mass": 63.55,
+      "melting_c": 1085,
+      "boiling_c": 2562,
+      "flags": []
+    },
+    {
+      "id": "ethanol",
+      "formula": "C2H5OH",
+      "name_en": "Ethanol",
+      "name_zh": "乙醇",
+      "common_name": "酒精 (alcohol)",
+      "state": "liquid",
+      "color": "#E8E8F0",
+      "density": 0.789,
+      "molar_mass": 46.07,
+      "melting_c": -114,
+      "boiling_c": 78,
+      "flags": [
+        "flammable",
+        "solvent"
+      ],
+      "functional_groups": [
+        "hydroxyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "boiling_point",
+          "value": 351.5,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density",
+          "value": 789.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 351.5,
+          "estimate": false
+        },
+        {
+          "name": "enthalpy_vaporization",
+          "value": 38.56,
+          "unit": "kJ/mol",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 351.5,
+          "estimate": false
+        },
+        {
+          "name": "heat_capacity_liquid",
+          "value": 112.1,
+          "unit": "J/(mol*K)",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 351.5,
+          "estimate": false
+        }
+      ]
+    },
+    {
+      "id": "methanol",
+      "formula": "CH3OH",
+      "name_en": "Methanol",
+      "name_zh": "甲醇",
+      "common_name": "木醇 (wood alcohol)",
+      "state": "liquid",
+      "color": "#F0F0F8",
+      "density": 0.792,
+      "molar_mass": 32.04,
+      "melting_c": -98,
+      "boiling_c": 65,
+      "flags": [
+        "toxic",
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "benzene",
+      "formula": "C6H6",
+      "name_en": "Benzene",
+      "name_zh": "苯",
+      "common_name": "苯 (benzol)",
+      "state": "liquid",
+      "color": "#F0E8D8",
+      "density": 0.879,
+      "molar_mass": 78.11,
+      "melting_c": 6,
+      "boiling_c": 80,
+      "flags": [
+        "toxic",
+        "flammable"
+      ],
+      "functional_groups": [
+        "aromatic"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "melting_point",
+          "value": 278.7,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "boiling_point",
+          "value": 353.2,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density",
+          "value": 876.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 278.7,
+          "temperature_max_k": 353.2,
+          "estimate": false
+        },
+        {
+          "name": "heat_capacity_liquid",
+          "value": 136.1,
+          "unit": "J/(mol*K)",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 278.7,
+          "temperature_max_k": 353.2,
+          "estimate": false
+        }
+      ]
+    },
+    {
+      "id": "toluene",
+      "formula": "C7H8",
+      "name_en": "Toluene",
+      "name_zh": "甲苯",
+      "common_name": "甲苯 (toluol)",
+      "state": "liquid",
+      "color": "#F0E8D0",
+      "density": 0.867,
+      "molar_mass": 92.14,
+      "melting_c": -95,
+      "boiling_c": 111,
+      "flags": [
+        "flammable"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "methyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 14,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "acetone",
+      "formula": "C3H6O",
+      "name_en": "Acetone",
+      "name_zh": "丙酮",
+      "common_name": "丙酮 (propanone)",
+      "state": "liquid",
+      "color": "#F0F0F0",
+      "density": 0.791,
+      "molar_mass": 58.08,
+      "melting_c": -95,
+      "boiling_c": 56,
+      "flags": [
+        "flammable",
+        "solvent"
+      ],
+      "functional_groups": [
+        "ketone",
+        "methyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 0,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 9,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "boiling_point",
+          "value": 329.2,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density",
+          "value": 784.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 329.2,
+          "estimate": false
+        },
+        {
+          "name": "enthalpy_vaporization",
+          "value": 31.3,
+          "unit": "kJ/mol",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.9,
+          "estimate": false
+        },
+        {
+          "name": "heat_capacity_liquid",
+          "value": 125.0,
+          "unit": "J/(mol*K)",
+          "source": "group-contribution estimate",
+          "confidence": 0.6,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 329.2,
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "id": "diethyl_ether",
+      "formula": "C4H10O",
+      "name_en": "Diethyl Ether",
+      "name_zh": "乙醚",
+      "state": "liquid",
+      "color": "#E8F0F0",
+      "density": 0.713,
+      "molar_mass": 74.12,
+      "melting_c": -116,
+      "boiling_c": 35,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "glycerin",
+      "formula": "C3H8O3",
+      "name_en": "Glycerin",
+      "name_zh": "甘油",
+      "common_name": "甘油 (glycerol)",
+      "state": "liquid",
+      "color": "#F8F8F0",
+      "density": 1.261,
+      "molar_mass": 92.09,
+      "melting_c": 18,
+      "boiling_c": 290,
+      "flags": [],
+      "functional_groups": [
+        "hydroxyl"
+      ]
+    },
+    {
+      "id": "glucose",
+      "formula": "C6H12O6",
+      "name_en": "Glucose",
+      "name_zh": "葡萄糖",
+      "common_name": "葡萄糖 (grape sugar)",
+      "state": "solid",
+      "color": "#F8F8F8",
+      "density": 1.54,
+      "molar_mass": 180.16,
+      "melting_c": 146,
+      "boiling_c": 290,
+      "flags": [],
+      "functional_groups": [
+        "hydroxyl",
+        "carbonyl",
+        "aldehyde"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 15,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 16,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 17,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 18,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 19,
+            "order": 1
+          },
+          {
+            "first": 8,
+            "second": 20,
+            "order": 1
+          },
+          {
+            "first": 9,
+            "second": 21,
+            "order": 1
+          },
+          {
+            "first": 10,
+            "second": 22,
+            "order": 1
+          },
+          {
+            "first": 11,
+            "second": 23,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "sucrose",
+      "formula": "C12H22O11",
+      "name_en": "Sucrose",
+      "name_zh": "蔗糖",
+      "common_name": "蔗糖 (table sugar)",
+      "state": "solid",
+      "color": "#FFFFFF",
+      "density": 1.59,
+      "molar_mass": 342.3,
+      "melting_c": 186,
+      "boiling_c": 400,
+      "flags": []
+    },
+    {
+      "id": "urea",
+      "formula": "CH4N2O",
+      "name_en": "Urea",
+      "name_zh": "尿素",
+      "common_name": "尿素 (carbamide)",
+      "state": "solid",
+      "color": "#F4F4F4",
+      "density": 1.32,
+      "molar_mass": 60.06,
+      "melting_c": 133,
+      "boiling_c": 335,
+      "flags": []
+    },
+    {
+      "id": "methane",
+      "formula": "CH4",
+      "name_en": "Methane",
+      "name_zh": "甲烷",
+      "common_name": "沼气 (marsh gas)",
+      "state": "gas",
+      "color": "#E0E4E8",
+      "density": 0.00066,
+      "molar_mass": 16.04,
+      "melting_c": -182,
+      "boiling_c": -161,
+      "flags": [
+        "flammable"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 4,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "boiling_point",
+          "value": 111.66,
+          "unit": "K",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density_gas",
+          "value": 0.657,
+          "unit": "kg/m3",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 323.15,
+          "estimate": false
+        },
+        {
+          "name": "enthalpy_combustion",
+          "value": -890.3,
+          "unit": "kJ/mol",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.9,
+          "estimate": false
+        }
+      ]
+    },
+    {
+      "id": "ethene",
+      "formula": "C2H4",
+      "name_en": "Ethene",
+      "name_zh": "乙烯",
+      "state": "gas",
+      "color": "#E4E8E4",
+      "density": 0.00118,
+      "molar_mass": 28.05,
+      "melting_c": -169,
+      "boiling_c": -104,
+      "flags": [
+        "flammable"
+      ],
+      "functional_groups": [
+        "alkene"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 0,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 5,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ethyne",
+      "formula": "C2H2",
+      "name_en": "Ethyne",
+      "name_zh": "乙炔",
+      "state": "gas",
+      "color": "#E8E4E0",
+      "density": 0.0011,
+      "molar_mass": 26.04,
+      "melting_c": -81,
+      "boiling_c": -84,
+      "flags": [
+        "flammable"
+      ],
+      "functional_groups": [
+        "alkyne"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 3
+          },
+          {
+            "first": 0,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 3,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "formaldehyde",
+      "formula": "CH2O",
+      "name_en": "Formaldehyde",
+      "name_zh": "甲醛",
+      "common_name": "甲醛 (methanal)",
+      "state": "gas",
+      "color": "#F0E8E8",
+      "density": 0.815,
+      "molar_mass": 30.03,
+      "melting_c": -92,
+      "boiling_c": -19,
+      "flags": [
+        "toxic",
+        "flammable"
+      ],
+      "functional_groups": [
+        "aldehyde"
+      ]
+    },
+    {
+      "id": "acetaldehyde",
+      "formula": "C2H4O",
+      "name_en": "Acetaldehyde",
+      "name_zh": "乙醛",
+      "state": "liquid",
+      "color": "#F8F0E8",
+      "density": 0.784,
+      "molar_mass": 44.05,
+      "melting_c": -123,
+      "boiling_c": 20,
+      "flags": [
+        "toxic",
+        "flammable"
+      ],
+      "functional_groups": [
+        "carbonyl",
+        "aldehyde"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 2
+          },
+          {
+            "first": 0,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 6,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ethyl_acetate",
+      "formula": "C4H8O2",
+      "name_en": "Ethyl Acetate",
+      "name_zh": "乙酸乙酯",
+      "state": "liquid",
+      "color": "#F4F4EC",
+      "density": 0.902,
+      "molar_mass": 88.11,
+      "melting_c": -84,
+      "boiling_c": 77,
+      "flags": [
+        "flammable"
+      ],
+      "functional_groups": [
+        "ester",
+        "methyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 13,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "boiling_point",
+          "value": 350.2,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density",
+          "value": 902.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 350.2,
+          "estimate": false
+        },
+        {
+          "name": "enthalpy_vaporization",
+          "value": 35.6,
+          "unit": "kJ/mol",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.85,
+          "estimate": false
+        },
+        {
+          "name": "heat_capacity_liquid",
+          "value": 170.0,
+          "unit": "J/(mol*K)",
+          "source": "group-contribution estimate",
+          "confidence": 0.6,
+          "temperature_min_k": 273.15,
+          "temperature_max_k": 350.2,
+          "estimate": true
+        }
+      ]
+    },
+    {
+      "id": "hexane",
+      "formula": "C6H14",
+      "name_en": "Hexane",
+      "name_zh": "己烷",
+      "state": "liquid",
+      "color": "#F0F0F0",
+      "density": 0.655,
+      "molar_mass": 86.18,
+      "melting_c": -95,
+      "boiling_c": 69,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "hydrogen_peroxide",
+      "formula": "H2O2",
+      "name_en": "Hydrogen Peroxide",
+      "name_zh": "过氧化氢",
+      "common_name": "双氧水 (peroxide)",
+      "state": "liquid",
+      "color": "#E8F4F4",
+      "density": 1.45,
+      "molar_mass": 34.01,
+      "melting_c": -0.4,
+      "boiling_c": 150,
+      "flags": [
+        "oxidizer",
+        "disinfectant"
+      ]
+    },
+    {
+      "id": "silver_nitrate",
+      "formula": "AgNO3",
+      "name_en": "Silver Nitrate",
+      "name_zh": "硝酸银",
+      "state": "solid",
+      "color": "#F4F4F4",
+      "density": 4.35,
+      "molar_mass": 169.87,
+      "melting_c": 212,
+      "boiling_c": 444,
+      "flags": [
+        "oxidizer",
+        "toxic"
+      ]
+    },
+    {
+      "id": "potassium_permanganate",
+      "formula": "KMnO4",
+      "name_en": "Potassium Permanganate",
+      "name_zh": "高锰酸钾",
+      "state": "solid",
+      "color": "#8A3FA0",
+      "density": 2.7,
+      "molar_mass": 158.03,
+      "melting_c": 240,
+      "boiling_c": 240,
+      "flags": [
+        "oxidizer",
+        "toxic"
+      ]
+    },
+    {
+      "id": "phenol",
+      "formula": "C6H6O",
+      "name_en": "Phenol",
+      "name_zh": "苯酚",
+      "common_name": "石炭酸 (carbolic acid)",
+      "state": "solid",
+      "color": "#F8E8E8",
+      "density": 1.07,
+      "molar_mass": 94.11,
+      "melting_c": 41,
+      "boiling_c": 182,
+      "flags": [
+        "toxic"
+      ],
+      "functional_groups": [
+        "hydroxyl",
+        "aromatic"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "melting_point",
+          "value": 314.0,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "boiling_point",
+          "value": 454.9,
+          "unit": "K",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.95,
+          "estimate": false
+        },
+        {
+          "name": "density",
+          "value": 1070.0,
+          "unit": "kg/m3",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "temperature_min_k": 314.0,
+          "temperature_max_k": 455.0,
+          "estimate": false
+        },
+        {
+          "name": "pKa",
+          "value": 9.95,
+          "unit": "1",
+          "source": "CRC Handbook of Chemistry and Physics (typical value)",
+          "confidence": 0.9,
+          "estimate": false
+        },
+        {
+          "name": "enthalpy_vaporization",
+          "value": 57.2,
+          "unit": "kJ/mol",
+          "source": "NIST Chemistry WebBook (typical value)",
+          "confidence": 0.85,
+          "estimate": false
+        }
+      ]
+    },
+    {
+      "id": "mercury",
+      "formula": "Hg",
+      "name_en": "Mercury",
+      "name_zh": "汞",
+      "state": "liquid",
+      "color": "#C8C8C8",
+      "density": 13.53,
+      "molar_mass": 200.59,
+      "melting_c": -39,
+      "boiling_c": 357,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "bromine",
+      "formula": "Br2",
+      "name_en": "Bromine",
+      "name_zh": "溴",
+      "state": "liquid",
+      "color": "#8A3F2A",
+      "density": 3.12,
+      "molar_mass": 159.81,
+      "melting_c": -7,
+      "boiling_c": 59,
+      "flags": [
+        "toxic",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "carbonic_acid",
+      "formula": "H2CO3",
+      "name_en": "Carbonic Acid",
+      "name_zh": "碳酸",
+      "state": "liquid",
+      "color": "#E0F0F0",
+      "density": 1.67,
+      "molar_mass": 62.02,
+      "melting_c": 20,
+      "boiling_c": 20,
+      "flags": [
+        "acid"
+      ]
+    },
+    {
+      "id": "sodium_sulfate",
+      "formula": "Na2SO4",
+      "name_en": "Sodium Sulfate",
+      "name_zh": "硫酸钠",
+      "state": "solid",
+      "color": "#F8F8F8",
+      "density": 2.66,
+      "molar_mass": 142.04,
+      "melting_c": 884,
+      "boiling_c": 1429,
+      "flags": []
+    },
+    {
+      "id": "calcium_chloride",
+      "formula": "CaCl2",
+      "name_en": "Calcium Chloride",
+      "name_zh": "氯化钙",
+      "state": "solid",
+      "color": "#F4F4F4",
+      "density": 2.15,
+      "molar_mass": 110.98,
+      "melting_c": 772,
+      "boiling_c": 1935,
+      "flags": []
+    },
+    {
+      "id": "sodium_acetate",
+      "formula": "CH3COONa",
+      "name_en": "Sodium Acetate",
+      "name_zh": "乙酸钠",
+      "state": "solid",
+      "color": "#F8F8F8",
+      "density": 1.53,
+      "molar_mass": 82.03,
+      "melting_c": 324,
+      "boiling_c": 881,
+      "flags": []
+    },
+    {
+      "id": "ammonium_chloride",
+      "formula": "NH4Cl",
+      "name_en": "Ammonium Chloride",
+      "name_zh": "氯化铵",
+      "state": "solid",
+      "color": "#F8F8F8",
+      "density": 1.53,
+      "molar_mass": 53.49,
+      "melting_c": 338,
+      "boiling_c": 520,
+      "flags": []
+    },
+    {
+      "id": "nitrobenzene",
+      "formula": "C6H5NO2",
+      "name_en": "Nitrobenzene",
+      "name_zh": "硝基苯",
+      "state": "liquid",
+      "color": "#F0E8B8",
+      "density": 1.2,
+      "molar_mass": 123.11,
+      "melting_c": 6,
+      "boiling_c": 211,
+      "flags": [
+        "toxic"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "nitro"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "N",
+            "formal_charge": 1
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O",
+            "formal_charge": -1
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 2
+          },
+          {
+            "first": 6,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 13,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "zinc_sulfate",
+      "formula": "ZnSO4",
+      "name_en": "Zinc Sulfate",
+      "name_zh": "硫酸锌",
+      "state": "solid",
+      "color": "#F0F0F0",
+      "density": 3.54,
+      "molar_mass": 161.47,
+      "melting_c": 680,
+      "boiling_c": 740,
+      "flags": []
+    },
+    {
+      "id": "propane",
+      "formula": "C3H8",
+      "name_en": "Propane",
+      "name_zh": "丙烷",
+      "state": "gas",
+      "color": "#d8e0e8",
+      "density": 0.0019,
+      "molar_mass": 44.1,
+      "melting_c": -188,
+      "boiling_c": -42,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "butane",
+      "formula": "C4H10",
+      "name_en": "Butane",
+      "name_zh": "丁烷",
+      "state": "gas",
+      "color": "#d8e0e8",
+      "density": 0.0025,
+      "molar_mass": 58.12,
+      "melting_c": -138,
+      "boiling_c": -0.5,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "pentane",
+      "formula": "C5H12",
+      "name_en": "Pentane",
+      "name_zh": "戊烷",
+      "state": "liquid",
+      "color": "#e8e8e0",
+      "density": 0.626,
+      "molar_mass": 72.15,
+      "melting_c": -130,
+      "boiling_c": 36,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "heptane",
+      "formula": "C7H16",
+      "name_en": "Heptane",
+      "name_zh": "庚烷",
+      "state": "liquid",
+      "color": "#e8e8e0",
+      "density": 0.684,
+      "molar_mass": 100.2,
+      "melting_c": -90,
+      "boiling_c": 98,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "octane",
+      "formula": "C8H18",
+      "name_en": "Octane",
+      "name_zh": "辛烷",
+      "state": "liquid",
+      "color": "#e8e8e0",
+      "density": 0.703,
+      "molar_mass": 114.23,
+      "melting_c": -57,
+      "boiling_c": 126,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "cyclohexane",
+      "formula": "C6H12",
+      "name_en": "Cyclohexane",
+      "name_zh": "环己烷",
+      "state": "liquid",
+      "color": "#e8e8f0",
+      "density": 0.779,
+      "molar_mass": 84.16,
+      "melting_c": 6,
+      "boiling_c": 81,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "propene",
+      "formula": "C3H6",
+      "name_en": "Propene",
+      "name_zh": "丙烯",
+      "state": "gas",
+      "color": "#d8e4e0",
+      "density": 0.0019,
+      "molar_mass": 42.08,
+      "melting_c": -185,
+      "boiling_c": -48,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "propyne",
+      "formula": "C3H4",
+      "name_en": "Propyne",
+      "name_zh": "丙炔",
+      "state": "gas",
+      "color": "#d8e0e4",
+      "density": 0.0017,
+      "molar_mass": 40.06,
+      "melting_c": -103,
+      "boiling_c": -23,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "xylene",
+      "formula": "C8H10",
+      "name_en": "Xylene",
+      "name_zh": "二甲苯",
+      "state": "liquid",
+      "color": "#e8e0d0",
+      "density": 0.864,
+      "molar_mass": 106.17,
+      "melting_c": -25,
+      "boiling_c": 138,
+      "flags": [
+        "flammable",
+        "toxic"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "methyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 15,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 16,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 17,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "styrene",
+      "formula": "C8H8",
+      "name_en": "Styrene",
+      "name_zh": "苯乙烯",
+      "state": "liquid",
+      "color": "#e8e4d8",
+      "density": 0.909,
+      "molar_mass": 104.15,
+      "melting_c": -30,
+      "boiling_c": 145,
+      "flags": [
+        "flammable"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "alkene"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 15,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "aniline",
+      "formula": "C6H7N",
+      "name_en": "Aniline",
+      "name_zh": "苯胺",
+      "state": "liquid",
+      "color": "#e0d0c0",
+      "density": 1.022,
+      "molar_mass": 93.13,
+      "melting_c": -6,
+      "boiling_c": 184,
+      "flags": [
+        "toxic",
+        "base"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "amine"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "N"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 13,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "benzoic_acid",
+      "formula": "C7H6O2",
+      "name_en": "Benzoic Acid",
+      "name_zh": "苯甲酸",
+      "state": "solid",
+      "color": "#f4f0e8",
+      "density": 1.27,
+      "molar_mass": 122.12,
+      "melting_c": 122,
+      "boiling_c": 249,
+      "flags": [
+        "acid"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "carboxyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 2
+          },
+          {
+            "first": 6,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 8,
+            "second": 14,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "naphthalene",
+      "formula": "C10H8",
+      "name_en": "Naphthalene",
+      "name_zh": "萘",
+      "state": "solid",
+      "color": "#f0ece0",
+      "density": 1.14,
+      "molar_mass": 128.17,
+      "melting_c": 80,
+      "boiling_c": 218,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "isopropanol",
+      "formula": "C3H8O",
+      "name_en": "Isopropanol",
+      "name_zh": "异丙醇",
+      "state": "liquid",
+      "color": "#e8e8f0",
+      "density": 0.786,
+      "molar_mass": 60.1,
+      "melting_c": -89,
+      "boiling_c": 82,
+      "flags": [
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "butanol",
+      "formula": "C4H10O",
+      "name_en": "Butanol",
+      "name_zh": "正丁醇",
+      "state": "liquid",
+      "color": "#e8e8f0",
+      "density": 0.81,
+      "molar_mass": 74.12,
+      "melting_c": -90,
+      "boiling_c": 117,
+      "flags": [
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "ethylene_glycol",
+      "formula": "C2H6O2",
+      "name_en": "Ethylene Glycol",
+      "name_zh": "乙二醇",
+      "state": "liquid",
+      "color": "#e0f0e8",
+      "density": 1.113,
+      "molar_mass": 62.07,
+      "melting_c": -13,
+      "boiling_c": 197,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "thf",
+      "formula": "C4H8O",
+      "name_en": "Tetrahydrofuran",
+      "name_zh": "四氢呋喃",
+      "state": "liquid",
+      "color": "#e8e8e0",
+      "density": 0.889,
+      "molar_mass": 72.11,
+      "melting_c": -108,
+      "boiling_c": 66,
+      "flags": [
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "benzaldehyde",
+      "formula": "C7H6O",
+      "name_en": "Benzaldehyde",
+      "name_zh": "苯甲醛",
+      "state": "liquid",
+      "color": "#f0e8d0",
+      "density": 1.044,
+      "molar_mass": 106.12,
+      "melting_c": -26,
+      "boiling_c": 179,
+      "flags": [],
+      "functional_groups": [
+        "aromatic",
+        "carbonyl",
+        "aldehyde"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 13,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "cyclohexanone",
+      "formula": "C6H10O",
+      "name_en": "Cyclohexanone",
+      "name_zh": "环己酮",
+      "state": "liquid",
+      "color": "#e8e8e0",
+      "density": 0.947,
+      "molar_mass": 98.15,
+      "melting_c": -31,
+      "boiling_c": 155,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "formic_acid",
+      "formula": "CH2O2",
+      "name_en": "Formic Acid",
+      "name_zh": "甲酸",
+      "state": "liquid",
+      "color": "#e8f0e8",
+      "density": 1.22,
+      "molar_mass": 46.03,
+      "melting_c": 8,
+      "boiling_c": 101,
+      "flags": [
+        "acid",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "oxalic_acid",
+      "formula": "C2H2O4",
+      "name_en": "Oxalic Acid",
+      "name_zh": "草酸",
+      "state": "solid",
+      "color": "#f4f4f4",
+      "density": 1.9,
+      "molar_mass": 90.03,
+      "melting_c": 189,
+      "boiling_c": 365,
+      "flags": [
+        "acid",
+        "toxic"
+      ]
+    },
+    {
+      "id": "citric_acid",
+      "formula": "C6H8O7",
+      "name_en": "Citric Acid",
+      "name_zh": "柠檬酸",
+      "common_name": "柠檬酸 (citric acid)",
+      "state": "solid",
+      "color": "#f8f8f0",
+      "density": 1.665,
+      "molar_mass": 192.12,
+      "melting_c": 153,
+      "boiling_c": 175,
+      "flags": [
+        "acid"
+      ]
+    },
+    {
+      "id": "lactic_acid",
+      "formula": "C3H6O3",
+      "name_en": "Lactic Acid",
+      "name_zh": "乳酸",
+      "state": "liquid",
+      "color": "#f0f0e8",
+      "density": 1.209,
+      "molar_mass": 90.08,
+      "melting_c": 17,
+      "boiling_c": 122,
+      "flags": [
+        "acid"
+      ]
+    },
+    {
+      "id": "methyl_acetate",
+      "formula": "C3H6O2",
+      "name_en": "Methyl Acetate",
+      "name_zh": "乙酸甲酯",
+      "state": "liquid",
+      "color": "#f0f0e8",
+      "density": 0.932,
+      "molar_mass": 74.08,
+      "melting_c": -98,
+      "boiling_c": 57,
+      "flags": [
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "butyl_acetate",
+      "formula": "C6H12O2",
+      "name_en": "Butyl Acetate",
+      "name_zh": "乙酸丁酯",
+      "state": "liquid",
+      "color": "#f0f0e8",
+      "density": 0.882,
+      "molar_mass": 116.16,
+      "melting_c": -78,
+      "boiling_c": 126,
+      "flags": [
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "methylamine",
+      "formula": "CH5N",
+      "name_en": "Methylamine",
+      "name_zh": "甲胺",
+      "state": "gas",
+      "color": "#e0f0e0",
+      "density": 0.0009,
+      "molar_mass": 31.06,
+      "melting_c": -93,
+      "boiling_c": -6,
+      "flags": [
+        "toxic",
+        "base"
+      ]
+    },
+    {
+      "id": "acetamide",
+      "formula": "C2H5NO",
+      "name_en": "Acetamide",
+      "name_zh": "乙酰胺",
+      "state": "solid",
+      "color": "#f4f4f4",
+      "density": 1.16,
+      "molar_mass": 59.07,
+      "melting_c": 82,
+      "boiling_c": 222,
+      "flags": []
+    },
+    {
+      "id": "glycine",
+      "formula": "C2H5NO2",
+      "name_en": "Glycine",
+      "name_zh": "甘氨酸",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.607,
+      "molar_mass": 75.07,
+      "melting_c": 233,
+      "boiling_c": 233,
+      "flags": [
+        "acid"
+      ],
+      "functional_groups": [
+        "amine",
+        "carboxyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "N"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 9,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "alanine",
+      "formula": "C3H7NO2",
+      "name_en": "Alanine",
+      "name_zh": "丙氨酸",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.42,
+      "molar_mass": 89.09,
+      "melting_c": 297,
+      "boiling_c": 297,
+      "flags": []
+    },
+    {
+      "id": "chloroform",
+      "formula": "CHCl3",
+      "name_en": "Chloroform",
+      "name_zh": "三氯甲烷",
+      "state": "liquid",
+      "color": "#e0e8e0",
+      "density": 1.489,
+      "molar_mass": 119.38,
+      "melting_c": -64,
+      "boiling_c": 61,
+      "flags": [
+        "toxic",
+        "solvent"
+      ]
+    },
+    {
+      "id": "dichloromethane",
+      "formula": "CH2Cl2",
+      "name_en": "Dichloromethane",
+      "name_zh": "二氯甲烷",
+      "state": "liquid",
+      "color": "#e0e8e0",
+      "density": 1.325,
+      "molar_mass": 84.93,
+      "melting_c": -97,
+      "boiling_c": 40,
+      "flags": [
+        "toxic",
+        "solvent"
+      ]
+    },
+    {
+      "id": "carbon_tetrachloride",
+      "formula": "CCl4",
+      "name_en": "Carbon Tetrachloride",
+      "name_zh": "四氯化碳",
+      "state": "liquid",
+      "color": "#e0e8e0",
+      "density": 1.594,
+      "molar_mass": 153.82,
+      "melting_c": -23,
+      "boiling_c": 77,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "acetonitrile",
+      "formula": "C2H3N",
+      "name_en": "Acetonitrile",
+      "name_zh": "乙腈",
+      "state": "liquid",
+      "color": "#e0e8f0",
+      "density": 0.786,
+      "molar_mass": 41.05,
+      "melting_c": -45,
+      "boiling_c": 82,
+      "flags": [
+        "toxic",
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "pyridine",
+      "formula": "C5H5N",
+      "name_en": "Pyridine",
+      "name_zh": "吡啶",
+      "state": "liquid",
+      "color": "#f0e8d8",
+      "density": 0.982,
+      "molar_mass": 79.1,
+      "melting_c": -42,
+      "boiling_c": 115,
+      "flags": [
+        "toxic",
+        "base"
+      ]
+    },
+    {
+      "id": "carbon_disulfide",
+      "formula": "CS2",
+      "name_en": "Carbon Disulfide",
+      "name_zh": "二硫化碳",
+      "state": "liquid",
+      "color": "#f0f0d8",
+      "density": 1.263,
+      "molar_mass": 76.14,
+      "melting_c": -112,
+      "boiling_c": 46,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "ammonium_nitrate",
+      "formula": "NH4NO3",
+      "name_en": "Ammonium Nitrate",
+      "name_zh": "硝酸铵",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.72,
+      "molar_mass": 80.04,
+      "melting_c": 169,
+      "boiling_c": 210,
+      "flags": [
+        "oxidizer"
+      ]
+    },
+    {
+      "id": "potassium_nitrate",
+      "formula": "KNO3",
+      "name_en": "Potassium Nitrate",
+      "name_zh": "硝酸钾",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 2.11,
+      "molar_mass": 101.1,
+      "melting_c": 334,
+      "boiling_c": 400,
+      "flags": [
+        "oxidizer"
+      ]
+    },
+    {
+      "id": "hydrogen_sulfide",
+      "formula": "H2S",
+      "name_en": "Hydrogen Sulfide",
+      "name_zh": "硫化氢",
+      "state": "gas",
+      "color": "#e8f0e0",
+      "density": 0.0015,
+      "molar_mass": 34.08,
+      "melting_c": -82,
+      "boiling_c": -60,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "sulfur_dioxide",
+      "formula": "SO2",
+      "name_en": "Sulfur Dioxide",
+      "name_zh": "二氧化硫",
+      "common_name": "二氧化硫 (sulfurous anhydride)",
+      "state": "gas",
+      "color": "#f0f0d8",
+      "density": 0.0026,
+      "molar_mass": 64.07,
+      "melting_c": -72,
+      "boiling_c": -10,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "carbon_monoxide",
+      "formula": "CO",
+      "name_en": "Carbon Monoxide",
+      "name_zh": "一氧化碳",
+      "common_name": "煤气 (coal gas)",
+      "state": "gas",
+      "color": "#e8e8e8",
+      "density": 0.00125,
+      "molar_mass": 28.01,
+      "melting_c": -205,
+      "boiling_c": -191,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "acetic_anhydride",
+      "formula": "C4H6O3",
+      "name_en": "Acetic Anhydride",
+      "name_zh": "乙酸酐",
+      "state": "liquid",
+      "color": "#f0f0e8",
+      "density": 1.082,
+      "molar_mass": 102.09,
+      "melting_c": -73,
+      "boiling_c": 140,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "sodium_benzoate",
+      "formula": "C7H5NaO2",
+      "name_en": "Sodium Benzoate",
+      "name_zh": "苯甲酸钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.44,
+      "molar_mass": 144.1,
+      "melting_c": 410,
+      "boiling_c": 410,
+      "flags": []
+    },
+    {
+      "id": "magnesium",
+      "formula": "Mg",
+      "name_en": "Magnesium",
+      "name_zh": "镁",
+      "state": "solid",
+      "color": "#d0d0d0",
+      "density": 1.738,
+      "molar_mass": 24.305,
+      "melting_c": 650,
+      "boiling_c": 1090,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "aluminium",
+      "formula": "Al",
+      "name_en": "Aluminium",
+      "name_zh": "铝",
+      "state": "solid",
+      "color": "#c8c8d0",
+      "density": 2.7,
+      "molar_mass": 26.982,
+      "melting_c": 660,
+      "boiling_c": 2470,
+      "flags": []
+    },
+    {
+      "id": "silver",
+      "formula": "Ag",
+      "name_en": "Silver",
+      "name_zh": "银",
+      "state": "solid",
+      "color": "#e0e0e8",
+      "density": 10.49,
+      "molar_mass": 107.87,
+      "melting_c": 962,
+      "boiling_c": 2162,
+      "flags": []
+    },
+    {
+      "id": "sodium",
+      "formula": "Na",
+      "name_en": "Sodium",
+      "name_zh": "钠",
+      "state": "solid",
+      "color": "#e0e0e0",
+      "density": 0.968,
+      "molar_mass": 22.99,
+      "melting_c": 98,
+      "boiling_c": 883,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "potassium",
+      "formula": "K",
+      "name_en": "Potassium",
+      "name_zh": "钾",
+      "state": "solid",
+      "color": "#e0e0e0",
+      "density": 0.862,
+      "molar_mass": 39.098,
+      "melting_c": 63,
+      "boiling_c": 759,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "calcium",
+      "formula": "Ca",
+      "name_en": "Calcium",
+      "name_zh": "钙",
+      "state": "solid",
+      "color": "#d8d8d8",
+      "density": 1.55,
+      "molar_mass": 40.078,
+      "melting_c": 842,
+      "boiling_c": 1484,
+      "flags": []
+    },
+    {
+      "id": "hydrogen_bromide",
+      "formula": "HBr",
+      "name_en": "Hydrogen Bromide",
+      "name_zh": "溴化氢",
+      "state": "gas",
+      "color": "#f0e8e0",
+      "density": 0.0035,
+      "molar_mass": 80.91,
+      "melting_c": -87,
+      "boiling_c": -67,
+      "flags": [
+        "toxic",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "hydrogen_cyanide",
+      "formula": "HCN",
+      "name_en": "Hydrogen Cyanide",
+      "name_zh": "氰化氢",
+      "common_name": "氢氰酸 (prussic acid)",
+      "state": "liquid",
+      "color": "#e8e8e8",
+      "density": 0.687,
+      "molar_mass": 27.03,
+      "melting_c": -13,
+      "boiling_c": 26,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "nitric_oxide",
+      "formula": "NO",
+      "name_en": "Nitric Oxide",
+      "name_zh": "一氧化氮",
+      "state": "gas",
+      "color": "#e0e4e8",
+      "density": 0.00134,
+      "molar_mass": 30.01,
+      "melting_c": -164,
+      "boiling_c": -152,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "nitrogen_dioxide",
+      "formula": "NO2",
+      "name_en": "Nitrogen Dioxide",
+      "name_zh": "二氧化氮",
+      "state": "gas",
+      "color": "#c87840",
+      "density": 0.00205,
+      "molar_mass": 46.01,
+      "melting_c": -9,
+      "boiling_c": 21,
+      "flags": [
+        "toxic",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "chloromethane",
+      "formula": "CH3Cl",
+      "name_en": "Chloromethane",
+      "name_zh": "氯甲烷",
+      "state": "gas",
+      "color": "#e0e8e0",
+      "density": 0.0023,
+      "molar_mass": 50.49,
+      "melting_c": -97,
+      "boiling_c": -24,
+      "flags": [
+        "flammable",
+        "toxic"
+      ]
+    },
+    {
+      "id": "bromoethane",
+      "formula": "C2H5Br",
+      "name_en": "Bromoethane",
+      "name_zh": "溴乙烷",
+      "state": "liquid",
+      "color": "#e8e0d8",
+      "density": 1.46,
+      "molar_mass": 108.97,
+      "melting_c": -119,
+      "boiling_c": 38,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "dibromoethane",
+      "formula": "C2H4Br2",
+      "name_en": "1,2-Dibromoethane",
+      "name_zh": "1,2-二溴乙烷",
+      "state": "liquid",
+      "color": "#e8d8d0",
+      "density": 2.17,
+      "molar_mass": 187.86,
+      "melting_c": 9,
+      "boiling_c": 132,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "chlorobenzene",
+      "formula": "C6H5Cl",
+      "name_en": "Chlorobenzene",
+      "name_zh": "氯苯",
+      "state": "liquid",
+      "color": "#e8e8e0",
+      "density": 1.106,
+      "molar_mass": 112.56,
+      "melting_c": -45,
+      "boiling_c": 132,
+      "flags": [
+        "toxic",
+        "flammable"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "halo"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "Cl"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ethylbenzene",
+      "formula": "C8H10",
+      "name_en": "Ethylbenzene",
+      "name_zh": "乙苯",
+      "state": "liquid",
+      "color": "#e8e0d0",
+      "density": 0.867,
+      "molar_mass": 106.17,
+      "melting_c": -95,
+      "boiling_c": 136,
+      "flags": [
+        "flammable"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "alkyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 15,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 16,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 17,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "benzenesulfonic_acid",
+      "formula": "C6H6O3S",
+      "name_en": "Benzenesulfonic Acid",
+      "name_zh": "苯磺酸",
+      "state": "solid",
+      "color": "#f0ece0",
+      "density": 1.32,
+      "molar_mass": 158.17,
+      "melting_c": 44,
+      "boiling_c": 190,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "tribromophenol",
+      "formula": "C6H3Br3O",
+      "name_en": "2,4,6-Tribromophenol",
+      "name_zh": "2,4,6-三溴苯酚",
+      "state": "solid",
+      "color": "#f0f0f0",
+      "density": 2.55,
+      "molar_mass": 330.8,
+      "melting_c": 95,
+      "boiling_c": 244,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "sodium_phenoxide",
+      "formula": "C6H5NaO",
+      "name_en": "Sodium Phenoxide",
+      "name_zh": "苯酚钠",
+      "state": "solid",
+      "color": "#f4f0e8",
+      "density": 1.22,
+      "molar_mass": 116.09,
+      "melting_c": 80,
+      "boiling_c": 80,
+      "flags": [
+        "base"
+      ]
+    },
+    {
+      "id": "ethylamine",
+      "formula": "C2H7N",
+      "name_en": "Ethylamine",
+      "name_zh": "乙胺",
+      "state": "gas",
+      "color": "#e8f0e8",
+      "density": 0.0016,
+      "molar_mass": 45.08,
+      "melting_c": -81,
+      "boiling_c": 17,
+      "flags": [
+        "toxic",
+        "base",
+        "flammable"
+      ]
+    },
+    {
+      "id": "ethylammonium_chloride",
+      "formula": "C2H8ClN",
+      "name_en": "Ethylammonium Chloride",
+      "name_zh": "氯化乙铵",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.11,
+      "molar_mass": 81.55,
+      "melting_c": 140,
+      "boiling_c": 140,
+      "flags": []
+    },
+    {
+      "id": "ethyl_benzoate",
+      "formula": "C9H10O2",
+      "name_en": "Ethyl Benzoate",
+      "name_zh": "苯甲酸乙酯",
+      "state": "liquid",
+      "color": "#f0ece0",
+      "density": 1.045,
+      "molar_mass": 150.17,
+      "melting_c": -34,
+      "boiling_c": 213,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "aluminium_chloride",
+      "formula": "AlCl3",
+      "name_en": "Aluminium Chloride",
+      "name_zh": "氯化铝",
+      "state": "solid",
+      "color": "#e8e8e8",
+      "density": 2.48,
+      "molar_mass": 133.34,
+      "melting_c": 190,
+      "boiling_c": 180,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "aluminium_nitrate",
+      "formula": "Al(NO3)3",
+      "name_en": "Aluminium Nitrate",
+      "name_zh": "硝酸铝",
+      "state": "solid",
+      "color": "#f0f0f0",
+      "density": 1.72,
+      "molar_mass": 212.99,
+      "melting_c": 73,
+      "boiling_c": 135,
+      "flags": [
+        "oxidizer",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "iron_dichloride",
+      "formula": "FeCl2",
+      "name_en": "Iron(II) Chloride",
+      "name_zh": "氯化亚铁",
+      "state": "solid",
+      "color": "#c8d0c8",
+      "density": 3.16,
+      "molar_mass": 126.75,
+      "melting_c": 677,
+      "boiling_c": 1023,
+      "flags": []
+    },
+    {
+      "id": "iron_trichloride",
+      "formula": "FeCl3",
+      "name_en": "Iron(III) Chloride",
+      "name_zh": "氯化铁",
+      "state": "solid",
+      "color": "#a07840",
+      "density": 2.9,
+      "molar_mass": 162.2,
+      "melting_c": 306,
+      "boiling_c": 315,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "magnesium_chloride",
+      "formula": "MgCl2",
+      "name_en": "Magnesium Chloride",
+      "name_zh": "氯化镁",
+      "state": "solid",
+      "color": "#f0f0f0",
+      "density": 2.32,
+      "molar_mass": 95.21,
+      "melting_c": 714,
+      "boiling_c": 1412,
+      "flags": []
+    },
+    {
+      "id": "copper_nitrate",
+      "formula": "Cu(NO3)2",
+      "name_en": "Copper(II) Nitrate",
+      "name_zh": "硝酸铜",
+      "state": "solid",
+      "color": "#3878c8",
+      "density": 3.05,
+      "molar_mass": 187.56,
+      "melting_c": 114,
+      "boiling_c": 170,
+      "flags": [
+        "oxidizer",
+        "toxic"
+      ]
+    },
+    {
+      "id": "zinc_chloride",
+      "formula": "ZnCl2",
+      "name_en": "Zinc Chloride",
+      "name_zh": "氯化锌",
+      "state": "solid",
+      "color": "#f0f0f0",
+      "density": 2.91,
+      "molar_mass": 136.29,
+      "melting_c": 290,
+      "boiling_c": 732,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "barium_chloride",
+      "formula": "BaCl2",
+      "name_en": "Barium Chloride",
+      "name_zh": "氯化钡",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 3.86,
+      "molar_mass": 208.23,
+      "melting_c": 962,
+      "boiling_c": 1560,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "barium_sulfate",
+      "formula": "BaSO4",
+      "name_en": "Barium Sulfate",
+      "name_zh": "硫酸钡",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 4.49,
+      "molar_mass": 233.39,
+      "melting_c": 1580,
+      "boiling_c": 1600,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "silver_chloride",
+      "formula": "AgCl",
+      "name_en": "Silver Chloride",
+      "name_zh": "氯化银",
+      "state": "solid",
+      "color": "#f0f0ee",
+      "density": 5.56,
+      "molar_mass": 143.32,
+      "melting_c": 455,
+      "boiling_c": 1547,
+      "flags": []
+    },
+    {
+      "id": "sodium_nitrate",
+      "formula": "NaNO3",
+      "name_en": "Sodium Nitrate",
+      "name_zh": "硝酸钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 2.26,
+      "molar_mass": 84.99,
+      "melting_c": 308,
+      "boiling_c": 380,
+      "flags": [
+        "oxidizer"
+      ]
+    },
+    {
+      "id": "chloroauric_acid",
+      "formula": "HAuCl4",
+      "name_en": "Chloroauric Acid",
+      "name_zh": "氯金酸",
+      "state": "solid",
+      "color": "#e8c848",
+      "density": 3.9,
+      "molar_mass": 339.79,
+      "melting_c": 30,
+      "boiling_c": 30,
+      "flags": [
+        "corrosive",
+        "toxic"
+      ]
+    },
+    {
+      "id": "manganese_dioxide",
+      "formula": "MnO2",
+      "name_en": "Manganese Dioxide",
+      "name_zh": "二氧化锰",
+      "state": "solid",
+      "color": "#383838",
+      "density": 5.03,
+      "molar_mass": 86.94,
+      "melting_c": 535,
+      "boiling_c": 535,
+      "flags": [
+        "oxidizer"
+      ]
+    },
+    {
+      "id": "gold",
+      "formula": "Au",
+      "name_en": "Gold",
+      "name_zh": "金",
+      "state": "solid",
+      "color": "#e8c848",
+      "density": 19.32,
+      "molar_mass": 196.97,
+      "melting_c": 1064,
+      "boiling_c": 2856,
+      "flags": []
+    },
+    {
+      "id": "potassium_hydrogen_sulfate",
+      "formula": "KHSO4",
+      "name_en": "Potassium Hydrogen Sulfate",
+      "name_zh": "硫酸氢钾",
+      "state": "solid",
+      "color": "#f0f0f0",
+      "density": 2.24,
+      "molar_mass": 136.17,
+      "melting_c": 197,
+      "boiling_c": 197,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "nitrotoluene",
+      "formula": "C7H7NO2",
+      "name_en": "Nitrotoluene",
+      "name_zh": "硝基甲苯",
+      "state": "liquid",
+      "color": "#f0e8c8",
+      "density": 1.16,
+      "molar_mass": 137.14,
+      "melting_c": -9,
+      "boiling_c": 238,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "glyceryl_tristearate",
+      "formula": "C57H110O6",
+      "name_en": "Glyceryl Tristearate",
+      "name_zh": "硬脂酸甘油酯（油脂）",
+      "state": "solid",
+      "color": "#f8f4e8",
+      "density": 0.9,
+      "molar_mass": 891.48,
+      "melting_c": 60,
+      "boiling_c": 60,
+      "flags": []
+    },
+    {
+      "id": "sodium_stearate",
+      "formula": "C18H35NaO2",
+      "name_en": "Sodium Stearate",
+      "name_zh": "硬脂酸钠（肥皂）",
+      "state": "solid",
+      "color": "#f8f8f4",
+      "density": 0.96,
+      "molar_mass": 306.46,
+      "melting_c": 245,
+      "boiling_c": 245,
+      "flags": []
+    },
+    {
+      "id": "glycine_hydrochloride",
+      "formula": "C2H6ClNO2",
+      "name_en": "Glycine Hydrochloride",
+      "name_zh": "甘氨酸盐酸盐",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.32,
+      "molar_mass": 111.53,
+      "melting_c": 180,
+      "boiling_c": 180,
+      "flags": []
+    },
+    {
+      "id": "benzyl_alcohol",
+      "formula": "C7H8O",
+      "name_en": "Benzyl Alcohol",
+      "name_zh": "苯甲醇",
+      "state": "liquid",
+      "color": "#f0ece0",
+      "density": 1.045,
+      "molar_mass": 108.14,
+      "melting_c": -15,
+      "boiling_c": 205,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "sodium_salicylate",
+      "formula": "C7H5NaO3",
+      "name_en": "Sodium Salicylate",
+      "name_zh": "水杨酸钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.55,
+      "molar_mass": 160.1,
+      "melting_c": 200,
+      "boiling_c": 200,
+      "flags": []
+    },
+    {
+      "id": "salicylic_acid",
+      "formula": "C7H6O3",
+      "name_en": "Salicylic Acid",
+      "name_zh": "水杨酸",
+      "state": "solid",
+      "color": "#f8f8f0",
+      "density": 1.44,
+      "molar_mass": 138.12,
+      "melting_c": 159,
+      "boiling_c": 211,
+      "flags": [
+        "acid"
+      ],
+      "functional_groups": [
+        "aromatic",
+        "hydroxyl",
+        "carboxyl"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 2
+          },
+          {
+            "first": 6,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 8,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 9,
+            "second": 15,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "sodium_thiosulfate",
+      "formula": "Na2S2O3",
+      "name_en": "Sodium Thiosulfate",
+      "name_zh": "硫代硫酸钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.67,
+      "molar_mass": 158.11,
+      "melting_c": 48,
+      "boiling_c": 100,
+      "flags": []
+    },
+    {
+      "id": "sodium_iodide",
+      "formula": "NaI",
+      "name_en": "Sodium Iodide",
+      "name_zh": "碘化钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 3.67,
+      "molar_mass": 149.89,
+      "melting_c": 661,
+      "boiling_c": 1304,
+      "flags": []
+    },
+    {
+      "id": "sodium_tetrathionate",
+      "formula": "Na2S4O6",
+      "name_en": "Sodium Tetrathionate",
+      "name_zh": "连四硫酸钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 2.17,
+      "molar_mass": 270.24,
+      "melting_c": 100,
+      "boiling_c": 100,
+      "flags": []
+    },
+    {
+      "id": "sodium_ethoxide",
+      "formula": "C2H5NaO",
+      "name_en": "Sodium Ethoxide",
+      "name_zh": "乙醇钠",
+      "state": "solid",
+      "color": "#f8f8f0",
+      "density": 0.868,
+      "molar_mass": 68.05,
+      "melting_c": 260,
+      "boiling_c": 260,
+      "flags": [
+        "corrosive",
+        "base"
+      ]
+    },
+    {
+      "id": "polystyrene",
+      "formula": "C8H8",
+      "name_en": "Polystyrene",
+      "name_zh": "聚苯乙烯",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.05,
+      "molar_mass": 104.15,
+      "melting_c": 100,
+      "boiling_c": 100,
+      "flags": []
+    },
+    {
+      "id": "fructose",
+      "formula": "C6H12O6",
+      "name_en": "Fructose",
+      "name_zh": "果糖",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.69,
+      "molar_mass": 180.16,
+      "melting_c": 103,
+      "boiling_c": 103,
+      "flags": [],
+      "functional_groups": [
+        "hydroxyl",
+        "carbonyl",
+        "ketone"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 6,
+            "order": 2
+          },
+          {
+            "first": 0,
+            "second": 7,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 12,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 15,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 16,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 17,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 18,
+            "order": 1
+          },
+          {
+            "first": 7,
+            "second": 19,
+            "order": 1
+          },
+          {
+            "first": 8,
+            "second": 20,
+            "order": 1
+          },
+          {
+            "first": 9,
+            "second": 21,
+            "order": 1
+          },
+          {
+            "first": 10,
+            "second": 22,
+            "order": 1
+          },
+          {
+            "first": 11,
+            "second": 23,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ethane",
+      "formula": "C2H6",
+      "name_en": "Ethane",
+      "name_zh": "乙烷",
+      "state": "gas",
+      "color": "#d8e0e8",
+      "density": 0.00136,
+      "molar_mass": 30.07,
+      "melting_c": -182,
+      "boiling_c": -89,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "chloroethane",
+      "formula": "C2H5Cl",
+      "name_en": "Chloroethane",
+      "name_zh": "氯乙烷",
+      "state": "gas",
+      "color": "#e0e8e0",
+      "density": 0.0029,
+      "molar_mass": 64.51,
+      "melting_c": -139,
+      "boiling_c": 12,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "propanol",
+      "formula": "C3H8O",
+      "name_en": "Propan-1-ol",
+      "name_zh": "正丙醇",
+      "state": "liquid",
+      "color": "#e8e8f0",
+      "density": 0.803,
+      "molar_mass": 60.1,
+      "melting_c": -126,
+      "boiling_c": 97,
+      "flags": [
+        "flammable",
+        "solvent"
+      ]
+    },
+    {
+      "id": "sulfur_trioxide",
+      "formula": "SO3",
+      "name_en": "Sulfur Trioxide",
+      "name_zh": "三氧化硫",
+      "state": "liquid",
+      "color": "#f0f0e8",
+      "density": 1.92,
+      "molar_mass": 80.06,
+      "melting_c": 17,
+      "boiling_c": 45,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "sulfurous_acid",
+      "formula": "H2SO3",
+      "name_en": "Sulfurous Acid",
+      "name_zh": "亚硫酸",
+      "state": "liquid",
+      "color": "#e8f0e8",
+      "density": 1.41,
+      "molar_mass": 82.08,
+      "melting_c": -5,
+      "boiling_c": 104,
+      "flags": [
+        "acid"
+      ]
+    },
+    {
+      "id": "ethyl_acetoacetate",
+      "formula": "C6H10O3",
+      "name_en": "Ethyl Acetoacetate",
+      "name_zh": "乙酰乙酸乙酯",
+      "state": "liquid",
+      "color": "#f0ece0",
+      "density": 1.02,
+      "molar_mass": 130.14,
+      "melting_c": -45,
+      "boiling_c": 181,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "glycylglycine",
+      "formula": "C4H8N2O3",
+      "name_en": "Glycylglycine",
+      "name_zh": "甘氨酰甘氨酸（二肽）",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 1.34,
+      "molar_mass": 132.12,
+      "melting_c": 260,
+      "boiling_c": 260,
+      "flags": []
+    },
+    {
+      "id": "acetyl_chloride",
+      "formula": "C2H3ClO",
+      "name_en": "Acetyl Chloride",
+      "name_zh": "乙酰氯",
+      "state": "liquid",
+      "color": "#e8f0e8",
+      "density": 1.1,
+      "molar_mass": 78.5,
+      "melting_c": -112,
+      "boiling_c": 52,
+      "flags": [
+        "corrosive",
+        "flammable"
+      ]
+    },
+    {
+      "id": "acetophenone",
+      "formula": "C8H8O",
+      "name_en": "Acetophenone",
+      "name_zh": "苯乙酮",
+      "state": "liquid",
+      "color": "#f0ece0",
+      "density": 1.03,
+      "molar_mass": 120.15,
+      "melting_c": 20,
+      "boiling_c": 202,
+      "flags": []
+    },
+    {
+      "id": "aluminium_sulfate",
+      "formula": "Al2(SO4)3",
+      "name_en": "Aluminium Sulfate",
+      "name_zh": "硫酸铝",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 2.67,
+      "molar_mass": 342.15,
+      "melting_c": 770,
+      "boiling_c": 770,
+      "flags": []
+    },
+    {
+      "id": "iron_nitrate",
+      "formula": "Fe(NO3)3",
+      "name_en": "Iron(III) Nitrate",
+      "name_zh": "硝酸铁",
+      "state": "solid",
+      "color": "#e8d8c8",
+      "density": 1.68,
+      "molar_mass": 241.86,
+      "melting_c": 47,
+      "boiling_c": 47,
+      "flags": [
+        "corrosive"
+      ]
+    },
+    {
+      "id": "iron_sulfate",
+      "formula": "FeSO4",
+      "name_en": "Iron(II) Sulfate",
+      "name_zh": "硫酸亚铁",
+      "state": "solid",
+      "color": "#a8c8b8",
+      "density": 2.84,
+      "molar_mass": 151.91,
+      "melting_c": 64,
+      "boiling_c": 64,
+      "flags": []
+    },
+    {
+      "id": "caesium",
+      "formula": "Cs",
+      "name_en": "Caesium",
+      "name_zh": "铯",
+      "state": "solid",
+      "color": "#f0e8d8",
+      "density": 1.87,
+      "molar_mass": 132.91,
+      "melting_c": 28,
+      "boiling_c": 671,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "nickel",
+      "formula": "Ni",
+      "name_en": "Nickel",
+      "name_zh": "镍",
+      "state": "solid",
+      "color": "#e8e8e8",
+      "density": 8.91,
+      "molar_mass": 58.69,
+      "melting_c": 1455,
+      "boiling_c": 2913,
+      "flags": []
+    },
+    {
+      "id": "lead",
+      "formula": "Pb",
+      "name_en": "Lead",
+      "name_zh": "铅",
+      "state": "solid",
+      "color": "#b8b8c8",
+      "density": 11.34,
+      "molar_mass": 207.2,
+      "melting_c": 327,
+      "boiling_c": 1749,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "sodium_hypochlorite",
+      "formula": "NaClO",
+      "name_en": "Sodium Hypochlorite",
+      "name_zh": "次氯酸钠",
+      "common_name": "漂白水 (bleach)",
+      "state": "liquid",
+      "color": "#e8f4c8",
+      "density": 1.11,
+      "molar_mass": 74.44,
+      "melting_c": -6,
+      "boiling_c": 111,
+      "flags": [
+        "corrosive",
+        "disinfectant"
+      ]
+    },
+    {
+      "id": "nitrous_oxide",
+      "formula": "N2O",
+      "name_en": "Nitrous Oxide",
+      "name_zh": "一氧化二氮",
+      "state": "gas",
+      "color": "#e8e8f0",
+      "density": 0.00198,
+      "molar_mass": 44.01,
+      "melting_c": -91,
+      "boiling_c": -88,
+      "flags": []
+    },
+    {
+      "id": "lead_nitrate",
+      "formula": "Pb(NO3)2",
+      "name_en": "Lead(II) Nitrate",
+      "name_zh": "硝酸铅",
+      "state": "solid",
+      "color": "#f0f0f8",
+      "density": 4.53,
+      "molar_mass": 331.21,
+      "melting_c": 470,
+      "boiling_c": 470,
+      "flags": [
+        "toxic"
+      ]
+    },
+    {
+      "id": "potassium_iodide",
+      "formula": "KI",
+      "name_en": "Potassium Iodide",
+      "name_zh": "碘化钾",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 3.13,
+      "molar_mass": 166.0,
+      "melting_c": 681,
+      "boiling_c": 1330,
+      "flags": []
+    },
+    {
+      "id": "sodium_bromide",
+      "formula": "NaBr",
+      "name_en": "Sodium Bromide",
+      "name_zh": "溴化钠",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 3.21,
+      "molar_mass": 102.89,
+      "melting_c": 755,
+      "boiling_c": 1390,
+      "flags": []
+    },
+    {
+      "id": "silver_bromide",
+      "formula": "AgBr",
+      "name_en": "Silver Bromide",
+      "name_zh": "溴化银",
+      "state": "solid",
+      "color": "#f0f0c0",
+      "density": 6.47,
+      "molar_mass": 187.77,
+      "melting_c": 432,
+      "boiling_c": 1502,
+      "flags": [
+        "precipitate"
+      ]
+    },
+    {
+      "id": "lead_iodide",
+      "formula": "PbI2",
+      "name_en": "Lead(II) Iodide",
+      "name_zh": "碘化铅",
+      "state": "solid",
+      "color": "#f0d040",
+      "density": 6.16,
+      "molar_mass": 461.01,
+      "melting_c": 402,
+      "boiling_c": 953,
+      "flags": [
+        "precipitate",
+        "toxic"
+      ]
+    },
+    {
+      "id": "iron_hydroxide",
+      "formula": "Fe(OH)3",
+      "name_en": "Iron(III) Hydroxide",
+      "name_zh": "氢氧化铁",
+      "state": "solid",
+      "color": "#b05838",
+      "density": 3.4,
+      "molar_mass": 106.87,
+      "melting_c": 500,
+      "boiling_c": 500,
+      "flags": [
+        "precipitate"
+      ]
+    },
+    {
+      "id": "copper_hydroxide",
+      "formula": "Cu(OH)2",
+      "name_en": "Copper(II) Hydroxide",
+      "name_zh": "氢氧化铜",
+      "state": "solid",
+      "color": "#48a0c0",
+      "density": 3.37,
+      "molar_mass": 97.56,
+      "melting_c": 80,
+      "boiling_c": 80,
+      "flags": [
+        "precipitate"
+      ]
+    },
+    {
+      "id": "polyethylene",
+      "formula": "C2H4",
+      "name_en": "Polyethylene",
+      "name_zh": "聚乙烯",
+      "state": "solid",
+      "color": "#f8f8f8",
+      "density": 0.94,
+      "molar_mass": 28.05,
+      "melting_c": 115,
+      "boiling_c": 115,
+      "flags": [],
+      "functional_groups": [
+        "polymer"
+      ]
+    },
+    {
+      "id": "aluminium_hydroxide",
+      "formula": "Al(OH)3",
+      "name_en": "Aluminium Hydroxide",
+      "name_zh": "氢氧化铝",
+      "state": "solid",
+      "color": "#f0f0f4",
+      "density": 2.42,
+      "molar_mass": 78.0,
+      "melting_c": 300,
+      "boiling_c": 300,
+      "flags": [
+        "precipitate"
+      ]
+    },
+    {
+      "id": "crotonaldehyde",
+      "formula": "C4H6O",
+      "name_en": "Crotonaldehyde",
+      "name_zh": "巴豆醛",
+      "state": "liquid",
+      "color": "#f0e8d0",
+      "density": 0.85,
+      "molar_mass": 70.09,
+      "melting_c": -76,
+      "boiling_c": 104,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "phenyl_acetate",
+      "formula": "C8H8O2",
+      "name_en": "Phenyl Acetate",
+      "name_zh": "乙酸苯酯",
+      "state": "liquid",
+      "color": "#f0ecd8",
+      "density": 1.08,
+      "molar_mass": 136.15,
+      "melting_c": -30,
+      "boiling_c": 196,
+      "flags": []
+    },
+    {
+      "id": "acetylsalicylic_acid",
+      "formula": "C9H8O4",
+      "name_en": "Acetylsalicylic Acid (Aspirin)",
+      "name_zh": "乙酰水杨酸（阿司匹林）",
+      "common_name": "阿司匹林 (aspirin)",
+      "state": "solid",
+      "color": "#f8f8f4",
+      "density": 1.4,
+      "molar_mass": 180.16,
+      "melting_c": 136,
+      "boiling_c": 140,
+      "flags": [],
+      "functional_groups": [
+        "aromatic",
+        "carboxyl",
+        "ester"
+      ],
+      "structure": {
+        "atoms": [
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "C"
+          },
+          {
+            "element": "O"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          },
+          {
+            "element": "H"
+          }
+        ],
+        "bonds": [
+          {
+            "first": 0,
+            "second": 1,
+            "order": 2
+          },
+          {
+            "first": 1,
+            "second": 2,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 3,
+            "order": 2
+          },
+          {
+            "first": 3,
+            "second": 4,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 5,
+            "order": 2
+          },
+          {
+            "first": 5,
+            "second": 0,
+            "order": 1
+          },
+          {
+            "first": 0,
+            "second": 6,
+            "order": 1
+          },
+          {
+            "first": 6,
+            "second": 7,
+            "order": 2
+          },
+          {
+            "first": 6,
+            "second": 8,
+            "order": 1
+          },
+          {
+            "first": 1,
+            "second": 9,
+            "order": 1
+          },
+          {
+            "first": 9,
+            "second": 10,
+            "order": 1
+          },
+          {
+            "first": 10,
+            "second": 12,
+            "order": 2
+          },
+          {
+            "first": 10,
+            "second": 11,
+            "order": 1
+          },
+          {
+            "first": 2,
+            "second": 13,
+            "order": 1
+          },
+          {
+            "first": 3,
+            "second": 14,
+            "order": 1
+          },
+          {
+            "first": 4,
+            "second": 15,
+            "order": 1
+          },
+          {
+            "first": 5,
+            "second": 16,
+            "order": 1
+          },
+          {
+            "first": 8,
+            "second": 17,
+            "order": 1
+          },
+          {
+            "first": 11,
+            "second": 18,
+            "order": 1
+          },
+          {
+            "first": 11,
+            "second": 19,
+            "order": 1
+          },
+          {
+            "first": 11,
+            "second": 20,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "acetate",
+      "formula": "C2H3O2",
+      "name_en": "Acetate",
+      "name_zh": "乙酸根",
+      "state": "liquid",
+      "color": "#E8E0C8",
+      "density": 1.0,
+      "molar_mass": 59.04,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "aluminium3",
+      "formula": "Al",
+      "name_en": "Aluminium Ion",
+      "name_zh": "铝离子",
+      "state": "liquid",
+      "color": "#D0D8E0",
+      "density": 1.0,
+      "molar_mass": 26.98,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "ammonium",
+      "formula": "NH4",
+      "name_en": "Ammonium",
+      "name_zh": "铵根",
+      "state": "liquid",
+      "color": "#DCEBE6",
+      "density": 1.0,
+      "molar_mass": 18.04,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "barium_ion",
+      "formula": "Ba",
+      "name_en": "Barium Ion",
+      "name_zh": "钡离子",
+      "state": "liquid",
+      "color": "#C8D8C0",
+      "density": 1.0,
+      "molar_mass": 137.33,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "bicarbonate",
+      "formula": "HCO3",
+      "name_en": "Bicarbonate",
+      "name_zh": "碳酸氢根",
+      "state": "liquid",
+      "color": "#E8F0E8",
+      "density": 1.0,
+      "molar_mass": 61.02,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "bromide",
+      "formula": "Br",
+      "name_en": "Bromide",
+      "name_zh": "溴离子",
+      "state": "liquid",
+      "color": "#C89A6B",
+      "density": 1.0,
+      "molar_mass": 79.9,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "calcium_ion",
+      "formula": "Ca",
+      "name_en": "Calcium Ion",
+      "name_zh": "钙离子",
+      "state": "liquid",
+      "color": "#D8D8C8",
+      "density": 1.0,
+      "molar_mass": 40.08,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "carbonate",
+      "formula": "CO3",
+      "name_en": "Carbonate",
+      "name_zh": "碳酸根",
+      "state": "liquid",
+      "color": "#E0E8E0",
+      "density": 1.0,
+      "molar_mass": 60.01,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "chloride",
+      "formula": "Cl",
+      "name_en": "Chloride",
+      "name_zh": "氯离子",
+      "state": "liquid",
+      "color": "#B8E8C8",
+      "density": 1.0,
+      "molar_mass": 35.45,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "copper2",
+      "formula": "Cu",
+      "name_en": "Copper(II) Ion",
+      "name_zh": "铜离子",
+      "state": "liquid",
+      "color": "#3B7FD4",
+      "density": 1.0,
+      "molar_mass": 63.55,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "hydrogen_ion",
+      "formula": "H",
+      "name_en": "Hydrogen Ion",
+      "name_zh": "氢离子",
+      "state": "liquid",
+      "color": "#E8F0FF",
+      "density": 1.0,
+      "molar_mass": 1.01,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "hydroxide",
+      "formula": "OH",
+      "name_en": "Hydroxide",
+      "name_zh": "氢氧根",
+      "state": "liquid",
+      "color": "#E0F0F0",
+      "density": 1.0,
+      "molar_mass": 17.01,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "hypochlorite",
+      "formula": "ClO",
+      "name_en": "Hypochlorite",
+      "name_zh": "次氯酸根",
+      "state": "liquid",
+      "color": "#E8F4C8",
+      "density": 1.0,
+      "molar_mass": 51.45,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "iodide",
+      "formula": "I",
+      "name_en": "Iodide",
+      "name_zh": "碘离子",
+      "state": "liquid",
+      "color": "#A89060",
+      "density": 1.0,
+      "molar_mass": 126.9,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "iron2",
+      "formula": "Fe",
+      "name_en": "Iron(II) Ion",
+      "name_zh": "亚铁离子",
+      "state": "liquid",
+      "color": "#7FBF7F",
+      "density": 1.0,
+      "molar_mass": 55.85,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "iron3",
+      "formula": "Fe",
+      "name_en": "Iron(III) Ion",
+      "name_zh": "三价铁离子",
+      "state": "liquid",
+      "color": "#C08A3E",
+      "density": 1.0,
+      "molar_mass": 55.85,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "magnesium_ion",
+      "formula": "Mg",
+      "name_en": "Magnesium Ion",
+      "name_zh": "镁离子",
+      "state": "liquid",
+      "color": "#D0E0E0",
+      "density": 1.0,
+      "molar_mass": 24.31,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "nitrate",
+      "formula": "NO3",
+      "name_en": "Nitrate",
+      "name_zh": "硝酸根",
+      "state": "liquid",
+      "color": "#D0E8F0",
+      "density": 1.0,
+      "molar_mass": 62.0,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "phosphate",
+      "formula": "PO4",
+      "name_en": "Phosphate",
+      "name_zh": "磷酸根",
+      "state": "liquid",
+      "color": "#D8E0D0",
+      "density": 1.0,
+      "molar_mass": 94.97,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "potassium_ion",
+      "formula": "K",
+      "name_en": "Potassium Ion",
+      "name_zh": "钾离子",
+      "state": "liquid",
+      "color": "#C8B8E8",
+      "density": 1.0,
+      "molar_mass": 39.1,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "silver_ion",
+      "formula": "Ag",
+      "name_en": "Silver Ion",
+      "name_zh": "银离子",
+      "state": "liquid",
+      "color": "#C0C8D0",
+      "density": 1.0,
+      "molar_mass": 107.87,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "sodium_ion",
+      "formula": "Na",
+      "name_en": "Sodium Ion",
+      "name_zh": "钠离子",
+      "state": "liquid",
+      "color": "#D8D8F0",
+      "density": 1.0,
+      "molar_mass": 22.99,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "sulfate",
+      "formula": "SO4",
+      "name_en": "Sulfate",
+      "name_zh": "硫酸根",
+      "state": "liquid",
+      "color": "#E8E8D8",
+      "density": 1.0,
+      "molar_mass": 96.06,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "zinc2",
+      "formula": "Zn",
+      "name_en": "Zinc Ion",
+      "name_zh": "锌离子",
+      "state": "liquid",
+      "color": "#C8C8D8",
+      "density": 1.0,
+      "molar_mass": 65.38,
+      "melting_c": 0,
+      "boiling_c": 100,
+      "flags": [
+        "ion"
+      ]
+    },
+    {
+      "id": "vegetable_oil",
+      "formula": "C57H104O6",
+      "name_en": "Vegetable Oil",
+      "name_zh": "植物油",
+      "state": "liquid",
+      "color": "#C9A227",
+      "density": 0.92,
+      "molar_mass": 885.4,
+      "melting_c": -10,
+      "boiling_c": 300,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "sodium_oleate",
+      "formula": "C18H33NaO2",
+      "name_en": "Sodium Oleate",
+      "name_zh": "油酸钠",
+      "state": "solid",
+      "color": "#F4F4E8",
+      "density": 0.95,
+      "molar_mass": 304.45,
+      "melting_c": 232,
+      "boiling_c": 360,
+      "flags": []
+    },
+    {
+      "id": "urotropine",
+      "formula": "C6H12N4",
+      "name_en": "Urotropine",
+      "name_zh": "乌洛托品",
+      "state": "solid",
+      "color": "#EDEDE6",
+      "density": 1.33,
+      "molar_mass": 140.19,
+      "melting_c": 280,
+      "boiling_c": 280,
+      "flags": [
+        "flammable"
+      ]
+    },
+    {
+      "id": "ammonium_hydroxide",
+      "formula": "NH5O",
+      "name_en": "Ammonium Hydroxide",
+      "name_zh": "氨水",
+      "state": "liquid",
+      "color": "#DCEBE6",
+      "density": 0.9,
+      "molar_mass": 35.05,
+      "melting_c": -58,
+      "boiling_c": 38,
+      "flags": [
+        "toxic",
+        "base",
+        "corrosive"
+      ]
+    },
+    {
+      "id": "paraformaldehyde",
+      "formula": "CH2O",
+      "name_en": "Paraformaldehyde",
+      "name_zh": "多聚甲醛",
+      "state": "solid",
+      "color": "#F2EEE9",
+      "density": 1.4,
+      "molar_mass": 30.03,
+      "melting_c": 120,
+      "boiling_c": 165,
+      "flags": [
+        "toxic",
+        "flammable"
+      ]
+    },
+    {
+      "id": "hexamine_oligomer",
+      "formula": "C12H24N8",
+      "name_en": "Hexamine Oligomer",
+      "name_zh": "乌洛托品低聚物",
+      "state": "liquid",
+      "color": "#8A6A3A",
+      "density": 1.1,
+      "molar_mass": 280.38,
+      "melting_c": 15,
+      "boiling_c": 320,
+      "flags": [
+        "toxic"
+      ]
+    }
   ]
 }

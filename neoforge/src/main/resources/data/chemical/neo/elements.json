@@ -1,0 +1,545 @@
+{
+  "schema": 1,
+  "elements": [
+    {
+      "atomic_number": 47,
+      "symbol": "Ag",
+      "name": "Silver",
+      "name_zh": "银",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 11
+    },
+    {
+      "atomic_number": 13,
+      "symbol": "Al",
+      "name": "Aluminium",
+      "name_zh": "铝",
+      "category": "post_transition_metal",
+      "period": 3,
+      "group": 13
+    },
+    {
+      "atomic_number": 18,
+      "symbol": "Ar",
+      "name": "Argon",
+      "name_zh": "氩",
+      "category": "noble_gas",
+      "period": 3,
+      "group": 18
+    },
+    {
+      "atomic_number": 33,
+      "symbol": "As",
+      "name": "Arsenic",
+      "name_zh": "砷",
+      "category": "metalloid",
+      "period": 4,
+      "group": 15
+    },
+    {
+      "atomic_number": 79,
+      "symbol": "Au",
+      "name": "Gold",
+      "name_zh": "金",
+      "category": "transition_metal",
+      "period": 6,
+      "group": 11
+    },
+    {
+      "atomic_number": 5,
+      "symbol": "B",
+      "name": "Boron",
+      "name_zh": "硼",
+      "category": "metalloid",
+      "period": 2,
+      "group": 13
+    },
+    {
+      "atomic_number": 56,
+      "symbol": "Ba",
+      "name": "Barium",
+      "name_zh": "钡",
+      "category": "alkaline_earth_metal",
+      "period": 6,
+      "group": 2
+    },
+    {
+      "atomic_number": 4,
+      "symbol": "Be",
+      "name": "Beryllium",
+      "name_zh": "铍",
+      "category": "alkaline_earth_metal",
+      "period": 2,
+      "group": 2
+    },
+    {
+      "atomic_number": 83,
+      "symbol": "Bi",
+      "name": "Bismuth",
+      "name_zh": "铋",
+      "category": "post_transition_metal",
+      "period": 6,
+      "group": 15
+    },
+    {
+      "atomic_number": 35,
+      "symbol": "Br",
+      "name": "Bromine",
+      "name_zh": "溴",
+      "category": "halogen",
+      "period": 4,
+      "group": 17
+    },
+    {
+      "atomic_number": 6,
+      "symbol": "C",
+      "name": "Carbon",
+      "name_zh": "碳",
+      "category": "nonmetal",
+      "period": 2,
+      "group": 14
+    },
+    {
+      "atomic_number": 20,
+      "symbol": "Ca",
+      "name": "Calcium",
+      "name_zh": "钙",
+      "category": "alkaline_earth_metal",
+      "period": 4,
+      "group": 2
+    },
+    {
+      "atomic_number": 48,
+      "symbol": "Cd",
+      "name": "Cadmium",
+      "name_zh": "镉",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 12
+    },
+    {
+      "atomic_number": 17,
+      "symbol": "Cl",
+      "name": "Chlorine",
+      "name_zh": "氯",
+      "category": "halogen",
+      "period": 3,
+      "group": 17
+    },
+    {
+      "atomic_number": 27,
+      "symbol": "Co",
+      "name": "Cobalt",
+      "name_zh": "钴",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 9
+    },
+    {
+      "atomic_number": 24,
+      "symbol": "Cr",
+      "name": "Chromium",
+      "name_zh": "铬",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 6
+    },
+    {
+      "atomic_number": 55,
+      "symbol": "Cs",
+      "name": "Caesium",
+      "name_zh": "铯",
+      "category": "alkali_metal",
+      "period": 6,
+      "group": 1
+    },
+    {
+      "atomic_number": 29,
+      "symbol": "Cu",
+      "name": "Copper",
+      "name_zh": "铜",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 11
+    },
+    {
+      "atomic_number": 9,
+      "symbol": "F",
+      "name": "Fluorine",
+      "name_zh": "氟",
+      "category": "halogen",
+      "period": 2,
+      "group": 17
+    },
+    {
+      "atomic_number": 26,
+      "symbol": "Fe",
+      "name": "Iron",
+      "name_zh": "铁",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 8
+    },
+    {
+      "atomic_number": 31,
+      "symbol": "Ga",
+      "name": "Gallium",
+      "name_zh": "镓",
+      "category": "post_transition_metal",
+      "period": 4,
+      "group": 13
+    },
+    {
+      "atomic_number": 32,
+      "symbol": "Ge",
+      "name": "Germanium",
+      "name_zh": "锗",
+      "category": "metalloid",
+      "period": 4,
+      "group": 14
+    },
+    {
+      "atomic_number": 1,
+      "symbol": "H",
+      "name": "Hydrogen",
+      "name_zh": "氢",
+      "category": "nonmetal",
+      "period": 1,
+      "group": 1
+    },
+    {
+      "atomic_number": 2,
+      "symbol": "He",
+      "name": "Helium",
+      "name_zh": "氦",
+      "category": "noble_gas",
+      "period": 1,
+      "group": 18
+    },
+    {
+      "atomic_number": 80,
+      "symbol": "Hg",
+      "name": "Mercury",
+      "name_zh": "汞",
+      "category": "transition_metal",
+      "period": 6,
+      "group": 12
+    },
+    {
+      "atomic_number": 53,
+      "symbol": "I",
+      "name": "Iodine",
+      "name_zh": "碘",
+      "category": "halogen",
+      "period": 5,
+      "group": 17
+    },
+    {
+      "atomic_number": 49,
+      "symbol": "In",
+      "name": "Indium",
+      "name_zh": "铟",
+      "category": "post_transition_metal",
+      "period": 5,
+      "group": 13
+    },
+    {
+      "atomic_number": 19,
+      "symbol": "K",
+      "name": "Potassium",
+      "name_zh": "钾",
+      "category": "alkali_metal",
+      "period": 4,
+      "group": 1
+    },
+    {
+      "atomic_number": 57,
+      "symbol": "La",
+      "name": "Lanthanum",
+      "name_zh": "镧",
+      "category": "lanthanide",
+      "period": 6,
+      "group": 3
+    },
+    {
+      "atomic_number": 3,
+      "symbol": "Li",
+      "name": "Lithium",
+      "name_zh": "锂",
+      "category": "alkali_metal",
+      "period": 2,
+      "group": 1
+    },
+    {
+      "atomic_number": 12,
+      "symbol": "Mg",
+      "name": "Magnesium",
+      "name_zh": "镁",
+      "category": "alkaline_earth_metal",
+      "period": 3,
+      "group": 2
+    },
+    {
+      "atomic_number": 25,
+      "symbol": "Mn",
+      "name": "Manganese",
+      "name_zh": "锰",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 7
+    },
+    {
+      "atomic_number": 42,
+      "symbol": "Mo",
+      "name": "Molybdenum",
+      "name_zh": "钼",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 6
+    },
+    {
+      "atomic_number": 7,
+      "symbol": "N",
+      "name": "Nitrogen",
+      "name_zh": "氮",
+      "category": "nonmetal",
+      "period": 2,
+      "group": 15
+    },
+    {
+      "atomic_number": 11,
+      "symbol": "Na",
+      "name": "Sodium",
+      "name_zh": "钠",
+      "category": "alkali_metal",
+      "period": 3,
+      "group": 1
+    },
+    {
+      "atomic_number": 41,
+      "symbol": "Nb",
+      "name": "Niobium",
+      "name_zh": "铌",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 5
+    },
+    {
+      "atomic_number": 10,
+      "symbol": "Ne",
+      "name": "Neon",
+      "name_zh": "氖",
+      "category": "noble_gas",
+      "period": 2,
+      "group": 18
+    },
+    {
+      "atomic_number": 28,
+      "symbol": "Ni",
+      "name": "Nickel",
+      "name_zh": "镍",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 10
+    },
+    {
+      "atomic_number": 8,
+      "symbol": "O",
+      "name": "Oxygen",
+      "name_zh": "氧",
+      "category": "nonmetal",
+      "period": 2,
+      "group": 16
+    },
+    {
+      "atomic_number": 15,
+      "symbol": "P",
+      "name": "Phosphorus",
+      "name_zh": "磷",
+      "category": "nonmetal",
+      "period": 3,
+      "group": 15
+    },
+    {
+      "atomic_number": 82,
+      "symbol": "Pb",
+      "name": "Lead",
+      "name_zh": "铅",
+      "category": "post_transition_metal",
+      "period": 6,
+      "group": 14
+    },
+    {
+      "atomic_number": 46,
+      "symbol": "Pd",
+      "name": "Palladium",
+      "name_zh": "钯",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 10
+    },
+    {
+      "atomic_number": 78,
+      "symbol": "Pt",
+      "name": "Platinum",
+      "name_zh": "铂",
+      "category": "transition_metal",
+      "period": 6,
+      "group": 10
+    },
+    {
+      "atomic_number": 45,
+      "symbol": "Rh",
+      "name": "Rhodium",
+      "name_zh": "铑",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 9
+    },
+    {
+      "atomic_number": 44,
+      "symbol": "Ru",
+      "name": "Ruthenium",
+      "name_zh": "钌",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 8
+    },
+    {
+      "atomic_number": 16,
+      "symbol": "S",
+      "name": "Sulfur",
+      "name_zh": "硫",
+      "category": "nonmetal",
+      "period": 3,
+      "group": 16
+    },
+    {
+      "atomic_number": 51,
+      "symbol": "Sb",
+      "name": "Antimony",
+      "name_zh": "锑",
+      "category": "metalloid",
+      "period": 5,
+      "group": 15
+    },
+    {
+      "atomic_number": 34,
+      "symbol": "Se",
+      "name": "Selenium",
+      "name_zh": "硒",
+      "category": "nonmetal",
+      "period": 4,
+      "group": 16
+    },
+    {
+      "atomic_number": 14,
+      "symbol": "Si",
+      "name": "Silicon",
+      "name_zh": "硅",
+      "category": "metalloid",
+      "period": 3,
+      "group": 14
+    },
+    {
+      "atomic_number": 50,
+      "symbol": "Sn",
+      "name": "Tin",
+      "name_zh": "锡",
+      "category": "post_transition_metal",
+      "period": 5,
+      "group": 14
+    },
+    {
+      "atomic_number": 38,
+      "symbol": "Sr",
+      "name": "Strontium",
+      "name_zh": "锶",
+      "category": "alkaline_earth_metal",
+      "period": 5,
+      "group": 2
+    },
+    {
+      "atomic_number": 52,
+      "symbol": "Te",
+      "name": "Tellurium",
+      "name_zh": "碲",
+      "category": "metalloid",
+      "period": 5,
+      "group": 16
+    },
+    {
+      "atomic_number": 22,
+      "symbol": "Ti",
+      "name": "Titanium",
+      "name_zh": "钛",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 4
+    },
+    {
+      "atomic_number": 92,
+      "symbol": "U",
+      "name": "Uranium",
+      "name_zh": "铀",
+      "category": "actinide",
+      "period": 7,
+      "group": 3
+    },
+    {
+      "atomic_number": 23,
+      "symbol": "V",
+      "name": "Vanadium",
+      "name_zh": "钒",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 5
+    },
+    {
+      "atomic_number": 74,
+      "symbol": "W",
+      "name": "Tungsten",
+      "name_zh": "钨",
+      "category": "transition_metal",
+      "period": 6,
+      "group": 6
+    },
+    {
+      "atomic_number": 54,
+      "symbol": "Xe",
+      "name": "Xenon",
+      "name_zh": "氙",
+      "category": "noble_gas",
+      "period": 5,
+      "group": 18
+    },
+    {
+      "atomic_number": 39,
+      "symbol": "Y",
+      "name": "Yttrium",
+      "name_zh": "钇",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 3
+    },
+    {
+      "atomic_number": 30,
+      "symbol": "Zn",
+      "name": "Zinc",
+      "name_zh": "锌",
+      "category": "transition_metal",
+      "period": 4,
+      "group": 12
+    },
+    {
+      "atomic_number": 40,
+      "symbol": "Zr",
+      "name": "Zirconium",
+      "name_zh": "锆",
+      "category": "transition_metal",
+      "period": 5,
+      "group": 4
+    }
+  ]
+}

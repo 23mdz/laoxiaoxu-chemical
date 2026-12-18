@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "minerals": [
+    {
+      "id": "limestone",
+      "display_key": "block.chemical.limestone",
+      "ore_block": "chemical:limestone",
+      "raw_item": "chemical:limestone",
+      "product": "chemical:limestone",
+      "drop": {
+        "item": "chemical:limestone",
+        "count": 1
+      },
+      "rarity": "common",
+      "density": 5
+    },
+    {
+      "id": "peat",
+      "display_key": "item.chemical.peat",
+      "raw_item": "chemical:peat",
+      "product": "chemical:biomass",
+      "rarity": "uncommon"
+    },
+    {
+      "id": "peat_block",
+      "display_key": "block.chemical.peat_block",
+      "ore_block": "chemical:peat_block",
+      "raw_item": "chemical:peat",
+      "product": "chemical:biomass",
+      "drop": {
+        "item": "chemical:peat",
+        "count": 2
+      },
+      "rarity": "uncommon",
+      "density": 4
+    },
+    {
+      "id": "rock_salt",
+      "display_key": "item.chemical.rock_salt",
+      "raw_item": "chemical:rock_salt",
+      "product": "chemical:salt",
+      "rarity": "common"
+    },
+    {
+      "id": "salt",
+      "display_key": "item.chemical.salt",
+      "raw_item": "chemical:salt",
+      "product": "chemical:salt",
+      "rarity": "common"
+    },
+    {
+      "id": "salt_ore",
+      "display_key": "block.chemical.salt_ore",
+      "ore_block": "chemical:salt_ore",
+      "raw_item": "chemical:rock_salt",
+      "product": "chemical:salt",
+      "drop": {
+        "item": "chemical:rock_salt",
+        "count": 2
+      },
+      "rarity": "common",
+      "density": 8
+    },
+    {
+      "id": "sulfur",
+      "display_key": "item.chemical.sulfur",
+      "raw_item": "chemical:sulfur",
+      "product": "chemical:sulfur",
+      "rarity": "uncommon"
+    },
+    {
+      "id": "sulfur_ore",
+      "display_key": "block.chemical.sulfur_ore",
+      "ore_block": "chemical:sulfur_ore",
+      "raw_item": "chemical:sulfur",
+      "product": "chemical:sulfur",
+      "drop": {
+        "item": "chemical:sulfur",
+        "count": 2
+      },
+      "rarity": "uncommon",
+      "density": 4
+    }
+  ]
+}
