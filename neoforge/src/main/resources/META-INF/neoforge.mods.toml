@@ -1,0 +1,24 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "chemical"
+version = "0.0.1-alpha-neoforge"
+displayName = "Chemical (NeoForge 1.21.1 base)"
+authors = "Chemical contributors"
+description = "NeoForge 1.21.1 base port of the Chemical chemistry simulation mod (V20)."
+
+[[dependencies.chemical]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.268,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.chemical]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
