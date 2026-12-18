@@ -19,23 +19,27 @@ import java.util.Map;
  * duplicate rule ids are rejected.</p>
  *
  * @param id         stable rule id, unique in the table
- * @param domain     the use domain named by {@code use_id}
+ * @param useId      data-driven category id named by {@code use_id}; declared
+ *                   in the document's {@code domains} array and validated there
  * @param confidence provenance; every shipped V7.2b rule is {@code ESTIMATED}
  * @param match      the conditions the substance must satisfy
  * @param params     free-form display parameters (strings) attached to a match
+ * @param source     document location that supplied the rule, e.g.
+ *                   {@code data/chemical/usecase/uses.json:rules[0]}
  */
-public record UseRule(String id, UseDomain domain, Confidence confidence, UseMatch match,
-                      Map<String, String> params)
+public record UseRule(String id, String useId, Confidence confidence, UseMatch match,
+                      Map<String, String> params, String source)
 {
     public UseRule
     {
         id = id == null ? "" : id.trim();
         if (id.isEmpty()) throw new IllegalArgumentException("use rule id must not be blank");
-        if (domain == null) throw new IllegalArgumentException("use rule " + id + " has no domain");
+        useId = UseDomain.normalizeId(useId);
         confidence = confidence == null ? Confidence.UNKNOWN : confidence;
         if (match == null)
             throw new IllegalArgumentException("use rule " + id + " has no match block");
         params = params == null ? Map.of() : Map.copyOf(params);
+        source = source == null ? "" : source.trim();
     }
 
     /** Parses one rule object. */
@@ -49,9 +53,15 @@ public record UseRule(String id, UseDomain domain, Confidence confidence, UseMat
 
         if (!json.has("use_id") || json.get("use_id").getAsString().isBlank())
             throw new IllegalArgumentException(ruleWhere + ": use rule needs a 'use_id'");
-        UseDomain domain = UseDomain.byId(json.get("use_id").getAsString()).orElseThrow(() ->
-                new IllegalArgumentException(ruleWhere + ": unknown use_id '"
-                        + json.get("use_id").getAsString() + "' (known: " + UseDomain.ids() + ")"));
+        String useId;
+        try
+        {
+            useId = UseDomain.normalizeId(json.get("use_id").getAsString());
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new IllegalArgumentException(ruleWhere + ": " + e.getMessage());
+        }
 
         String confidenceText = json.has("confidence")
                 ? json.get("confidence").getAsString() : "";
@@ -80,18 +90,12 @@ public record UseRule(String id, UseDomain domain, Confidence confidence, UseMat
                         + "' must be a string/number/boolean");
             }
         }
-        return new UseRule(id, domain, confidence, match, params);
-    }
-
-    /** Lower-case domain id, used by the command and the JEI line. */
-    public String useId()
-    {
-        return domain.id();
+        return new UseRule(id, useId, confidence, match, params, where);
     }
 
     /** True when this rule's {@code use_id} is the requested domain id. */
     public boolean matchesUse(String useId)
     {
-        return useId != null && domain.id().equals(useId.trim().toLowerCase(Locale.ROOT));
+        return useId != null && this.useId.equals(useId.trim().toLowerCase(Locale.ROOT));
     }
 }

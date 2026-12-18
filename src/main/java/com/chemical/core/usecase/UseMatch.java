@@ -36,6 +36,9 @@ import java.util.regex.PatternSyntaxException;
  *   <li>solubility: {@code solubility} with {@code require_known} and
  *       {@code min_at_20_g_per_100ml};</li>
  *   <li>structure tags: {@code functional_groups} with any/all/none;</li>
+ *   <li>element composition: {@code elements_all} and {@code elements_any}
+ *       (element symbols from the parsed formula, e.g. {@code F} matches
+ *       fluoride salts and {@code HF} but never iron {@code Fe});</li>
  *   <li>state/flags/formula: {@code state}, {@code flags}, {@code formula_regex}.</li>
  * </ul>
  *
@@ -56,6 +59,8 @@ public record UseMatch(
         Set<String> functionalGroupsAny,
         Set<String> functionalGroupsAll,
         Set<String> functionalGroupsNone,
+        Set<String> elementsAll,
+        Set<String> elementsAny,
         Set<String> chromophoreGroupsAny,
         Double chromophoreMinSaturation,
         Integer sarMinLevel,
@@ -77,6 +82,8 @@ public record UseMatch(
         functionalGroupsAny = functionalGroupsAny == null ? Set.of() : Set.copyOf(functionalGroupsAny);
         functionalGroupsAll = functionalGroupsAll == null ? Set.of() : Set.copyOf(functionalGroupsAll);
         functionalGroupsNone = functionalGroupsNone == null ? Set.of() : Set.copyOf(functionalGroupsNone);
+        elementsAll = elementsAll == null ? Set.of() : Set.copyOf(elementsAll);
+        elementsAny = elementsAny == null ? Set.of() : Set.copyOf(elementsAny);
         chromophoreGroupsAny = chromophoreGroupsAny == null ? Set.of() : Set.copyOf(chromophoreGroupsAny);
         flagsAny = flagsAny == null ? Set.of() : Set.copyOf(flagsAny);
         flagsAll = flagsAll == null ? Set.of() : Set.copyOf(flagsAll);
@@ -157,6 +164,20 @@ public record UseMatch(
             if (filter.size() == 0)
                 throw new IllegalArgumentException(where
                         + ": functional_groups must declare any/all/none");
+        }
+        if (json.has("elements_all"))
+        {
+            builder.count++;
+            builder.elementsAll = elements(json, "elements_all", where);
+            if (builder.elementsAll.isEmpty())
+                throw new IllegalArgumentException(where + ": elements_all is empty");
+        }
+        if (json.has("elements_any"))
+        {
+            builder.count++;
+            builder.elementsAny = elements(json, "elements_any", where);
+            if (builder.elementsAny.isEmpty())
+                throw new IllegalArgumentException(where + ": elements_any is empty");
         }
         if (json.has("chromophore"))
         {
@@ -290,6 +311,15 @@ public record UseMatch(
         if (!groupMatch(context.groups, functionalGroupsAny, functionalGroupsAll,
                 functionalGroupsNone)) return false;
 
+        if (!elementsAll.isEmpty() || !elementsAny.isEmpty())
+        {
+            if (context.composition == null) return false;
+            Set<String> present = context.composition.elements().keySet();
+            if (!present.containsAll(elementsAll)) return false;
+            if (!elementsAny.isEmpty()
+                    && java.util.Collections.disjoint(present, elementsAny)) return false;
+        }
+
         if (!chromophoreGroupsAny.isEmpty() || chromophoreMinSaturation != null)
         {
             if (!chromophoreGroupsAny.isEmpty()
@@ -410,6 +440,27 @@ public record UseMatch(
         return result;
     }
 
+    /** Element symbols from the parsed formula: canonical case, e.g. "F", "Na". */
+    private static Set<String> elements(JsonObject json, String key, String where)
+    {
+        JsonElement value = json.get(key);
+        if (value == null || !value.isJsonArray())
+            throw new IllegalArgumentException(where + ": '" + key + "' must be an array");
+        Set<String> result = new LinkedHashSet<>();
+        for (JsonElement element : value.getAsJsonArray())
+        {
+            String raw = element.getAsString().trim();
+            if (raw.isEmpty())
+                throw new IllegalArgumentException(where + ": '" + key + "' has a blank entry");
+            String symbol = raw.substring(0, 1).toUpperCase(Locale.ROOT)
+                    + raw.substring(1).toLowerCase(Locale.ROOT);
+            if (!symbol.matches("[A-Z][a-z]?"))
+                throw new IllegalArgumentException(where + ": invalid element symbol '" + raw + "'");
+            result.add(symbol);
+        }
+        return result;
+    }
+
     private static final class Builder
     {
         final String where;
@@ -423,6 +474,8 @@ public record UseMatch(
         Set<String> functionalGroupsAny = Set.of();
         Set<String> functionalGroupsAll = Set.of();
         Set<String> functionalGroupsNone = Set.of();
+        Set<String> elementsAll = Set.of();
+        Set<String> elementsAny = Set.of();
         Set<String> chromophoreGroupsAny = Set.of();
         Double chromophoreMinSaturation;
         Integer sarMinLevel;
@@ -446,6 +499,7 @@ public record UseMatch(
             return new UseMatch(nutrientAny, nutrientMinWtPercent, maxAbsOxygenBalancePercent,
                     minOxygenBalancePercent, maxOxygenBalancePercent, minDeltaHcKjPerMol,
                     functionalGroupsAny, functionalGroupsAll, functionalGroupsNone,
+                    elementsAll, elementsAny,
                     chromophoreGroupsAny, chromophoreMinSaturation, sarMinLevel, oxidizing,
                     inertOrPolymer, polymerOnly, state, flagsAny, flagsAll,
                     minWaterSolubilityGPer100ml, requireSolubilityKnown, formulaRegex, count);
@@ -465,6 +519,8 @@ public record UseMatch(
         if (!functionalGroupsAny.isEmpty()) parts.add("groups_any=" + functionalGroupsAny);
         if (!functionalGroupsAll.isEmpty()) parts.add("groups_all=" + functionalGroupsAll);
         if (!functionalGroupsNone.isEmpty()) parts.add("groups_none=" + functionalGroupsNone);
+        if (!elementsAll.isEmpty()) parts.add("elements_all=" + elementsAll);
+        if (!elementsAny.isEmpty()) parts.add("elements_any=" + elementsAny);
         if (!chromophoreGroupsAny.isEmpty()) parts.add("chromophore=" + chromophoreGroupsAny);
         if (chromophoreMinSaturation != null) parts.add("saturation>=" + chromophoreMinSaturation);
         if (sarMinLevel != null) parts.add("sar_level>=" + sarMinLevel);

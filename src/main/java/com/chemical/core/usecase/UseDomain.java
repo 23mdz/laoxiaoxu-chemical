@@ -1,55 +1,48 @@
 package com.chemical.core.usecase;
 
 import java.util.Locale;
-import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
- * The eight use domains of the V7.2b use-inference layer.
+ * One use category declared in the rule document's {@code domains} array.
  *
- * <p>Every shipped rule names one of these domains in {@code use_id}. The
- * command, the JEI line and the behaviour hooks all render the lower-case
- * {@link #id()} and never a translated marketing title, so a data pack can add
- * rules (not domains) without changing the display code.</p>
+ * <p>V14-04 makes the category list data-driven: ids, display labels,
+ * descriptions, optional icons and provenance come from
+ * {@code data/chemical/usecase/uses.json} (or a data-pack extension), not
+ * from a Java enum. A pack adds a category by declaring it in {@code domains}
+ * and attaching at least one rule with the same {@code use_id}.</p>
+ *
+ * @param id          lower-case category id, matching {@code [a-z][a-z0-9_]*}
+ * @param label       display label; defaults to the id when blank
+ * @param description one-line description of the abstract use
+ * @param icon        optional display icon reference; empty when not authored
+ * @param source      provenance note from the rule document
  */
-public enum UseDomain
+public record UseDomain(String id, String label, String description, String icon, String source)
 {
-    /** Plant nutrient source (elemental N/P/K content). */
-    FERTILIZER,
-    /** Energetic material or oxygen carrier for a blast. */
-    EXPLOSIVE,
-    /** Chromophore that can colour wool. */
-    DYE,
-    /** Pharmacological scaffold inferred from the SAR rules. */
-    DRUG,
-    /** Combustible fuel (heat of combustion). */
-    FUEL,
-    /** Antimicrobial oxidiser. */
-    DISINFECTANT,
-    /** Structural / inert or polymeric material. */
-    BUILDING,
-    /** Liquid medium for dissolving other substances. */
-    SOLVENT;
+    private static final Pattern ID_PATTERN = Pattern.compile("[a-z][a-z0-9_]*");
 
-    /** Lower-case id used by the JSON rules, the command and the JEI line. */
-    public String id()
+    public UseDomain
     {
-        return name().toLowerCase(Locale.ROOT);
+        id = normalizeId(id);
+        label = label == null || label.isBlank() ? id : label.trim();
+        description = description == null ? "" : description.trim();
+        icon = icon == null ? "" : icon.trim();
+        source = source == null ? "" : source.trim();
     }
 
-    public static Optional<UseDomain> byId(String id)
+    /**
+     * Normalises and validates a category id.
+     *
+     * @throws IllegalArgumentException when the id does not match
+     *                                  {@code [a-z][a-z0-9_]*}
+     */
+    public static String normalizeId(String raw)
     {
-        if (id == null || id.isBlank()) return Optional.empty();
-        String normalised = id.trim().toLowerCase(Locale.ROOT);
-        for (UseDomain domain : values())
-            if (domain.id().equals(normalised)) return Optional.of(domain);
-        return Optional.empty();
-    }
-
-    /** The eight shipped domain ids, in declaration order. */
-    public static java.util.List<String> ids()
-    {
-        java.util.List<String> ids = new java.util.ArrayList<>(values().length);
-        for (UseDomain domain : values()) ids.add(domain.id());
-        return java.util.List.copyOf(ids);
+        String id = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (!ID_PATTERN.matcher(id).matches())
+            throw new IllegalArgumentException("use id '" + (raw == null ? "" : raw)
+                    + "' must match " + ID_PATTERN.pattern());
+        return id;
     }
 }

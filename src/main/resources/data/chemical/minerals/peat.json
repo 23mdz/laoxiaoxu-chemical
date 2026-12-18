@@ -1,0 +1,7 @@
+{
+  "id": "peat",
+  "display_key": "item.chemical.peat",
+  "raw_item": "chemical:peat",
+  "product": "chemical:biomass",
+  "rarity": "uncommon"
+}

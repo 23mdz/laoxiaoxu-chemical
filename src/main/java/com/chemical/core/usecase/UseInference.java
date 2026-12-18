@@ -74,12 +74,20 @@ import java.util.regex.Pattern;
  * matching rule supplies the params (file order is meaningful) and further
  * matches of the same domain are ignored.</p>
  *
+ * <p><strong>Data-driven categories.</strong> Categories are declared in the
+ * rule document's {@code domains} array as {@code {id, label, description,
+ * icon, source}} objects (plain id strings remain accepted). Every rule
+ * {@code use_id} must be declared there, so a pack can add a category by
+ * declaring it and attaching rules without a code change. Each inferred use
+ * reports its {@code ruleId} and {@code source}. The eight V7.2b ids still
+ * receive computed params; a new category gets the rule params plus the
+ * match-condition summary as evidence.</p>
+ *
  * <p><strong>Extensibility.</strong> The shipped table is
  * {@value #RULES_RESOURCE}. A data pack may add a classpath
- * {@value #RULES_EXTRA_RESOURCE} document (rules appended after the shipped
- * ones, duplicate ids rejected) or call {@link #extendRulesJson(String, String)}
- * at runtime. The eight domains are fixed by {@link UseDomain}; a pack adds
- * rules inside those domains.</p>
+ * {@value #RULES_EXTRA_RESOURCE} document (domains and rules appended after
+ * the shipped ones, duplicate ids rejected) or call
+ * {@link #extendRulesJson(String, String)} at runtime.</p>
  *
  * <p><strong>Cost.</strong> Results are memoised by substance id, formula,
  * flags, colour and species-extras hash, so the JEI page and the command only
@@ -180,14 +188,16 @@ public final class UseInference
     /**
      * One inferred use.
      *
-     * @param useId      one of {@link UseDomain#ids()}
+     * @param useId      one of the declared domain ids
      * @param confidence always {@link Confidence#ESTIMATED} for a rule match
      * @param ruleId     the rule that produced it
      * @param params     rule params plus computed values (grade, OB, dHc, SAR dims, ...)
      * @param evidence   short human-readable reason
+     * @param source     rule-document location, e.g.
+     *                   {@code data/chemical/usecase/uses.json:rules[5]}
      */
     public record InferredUse(String useId, Confidence confidence, String ruleId,
-                              Map<String, String> params, String evidence)
+                              Map<String, String> params, String evidence, String source)
     {
         public InferredUse
         {
@@ -196,6 +206,7 @@ public final class UseInference
             ruleId = ruleId == null ? "" : ruleId;
             params = params == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(params));
             evidence = evidence == null ? "" : evidence;
+            source = source == null ? "" : source;
         }
     }
 
@@ -282,11 +293,17 @@ public final class UseInference
 
     // -------------------------------------------------------------- state ----
 
-    private record Snapshot(List<UseRule> rules)
+    private record Snapshot(Map<String, UseDomain> domains, List<UseRule> rules)
     {
+        Snapshot
+        {
+            domains = domains == null ? Map.of()
+                    : Collections.unmodifiableMap(new LinkedHashMap<>(domains));
+            rules = rules == null ? List.of() : List.copyOf(rules);
+        }
     }
 
-    private static volatile Snapshot snapshot = new Snapshot(List.of());
+    private static volatile Snapshot snapshot = new Snapshot(Map.of(), List.of());
     private static volatile boolean loaded = false;
     private static final Map<String, Uses> CACHE = new ConcurrentHashMap<>();
 
@@ -310,6 +327,25 @@ public final class UseInference
         Set<String> ids = new LinkedHashSet<>();
         for (UseRule rule : table().rules()) ids.add(rule.useId());
         return List.copyOf(ids);
+    }
+
+    /** Every declared category id, in document order. */
+    public static List<String> declaredDomains()
+    {
+        return List.copyOf(table().domains().keySet());
+    }
+
+    /** Declared category definitions, in document order. */
+    public static List<UseDomain> domainDefinitions()
+    {
+        return List.copyOf(table().domains().values());
+    }
+
+    /** The declared definition for one category id, when loaded. */
+    public static Optional<UseDomain> domain(String useId)
+    {
+        if (useId == null || useId.isBlank()) return Optional.empty();
+        return Optional.ofNullable(table().domains().get(useId.trim().toLowerCase(Locale.ROOT)));
     }
 
     /** The loaded rules (immutable). */
@@ -592,9 +628,9 @@ public final class UseInference
             if (matched.containsKey(rule.useId())) continue;
             if (!rule.match().matches(context)) continue;
             Map<String, String> params = new LinkedHashMap<>(rule.params());
-            params.putAll(computedParams(rule.domain(), context));
+            params.putAll(computedParams(rule.useId(), context));
             matched.put(rule.useId(), new InferredUse(rule.useId(), rule.confidence(), rule.id(),
-                    params, evidence(rule.domain(), context)));
+                    params, evidence(rule.useId(), context, rule.match()), rule.source()));
         }
 
         ExplosiveEligibility eligibility = explosionEligibility(substance, extras);
@@ -608,12 +644,12 @@ public final class UseInference
     }
 
     /** Computed params appended after the rule params; deterministic order. */
-    private static Map<String, String> computedParams(UseDomain domain, UseContext context)
+    private static Map<String, String> computedParams(String useId, UseContext context)
     {
         Map<String, String> params = new LinkedHashMap<>();
-        switch (domain)
+        switch (useId)
         {
-            case FERTILIZER ->
+            case "fertilizer" ->
             {
                 FertilizerInference.Profile profile = context.fertiliser;
                 if (profile != null)
@@ -631,7 +667,7 @@ public final class UseInference
                     params.put("crops", cropLabels(profile));
                 }
             }
-            case EXPLOSIVE ->
+            case "explosive" ->
             {
                 if (context.oxygenBalanceKnown)
                     params.put("ob_percent", String.format(Locale.ROOT, "%+.2f",
@@ -641,62 +677,71 @@ public final class UseInference
                     params.put("delta_hc_kj_per_mol", String.format(Locale.ROOT, "%.1f",
                             context.deltaHcKjPerMol));
             }
-            case DYE ->
+            case "dye" ->
             {
                 params.put("color", String.format(Locale.ROOT, "#%06X",
                         context.substance.color() & 0xFFFFFF));
                 params.put("wool", WoolColors.nearest(context.substance.color()).id());
             }
-            case DRUG -> params.put("dimensions", sarDimensions(context));
-            case FUEL ->
+            case "drug" -> params.put("dimensions", sarDimensions(context));
+            case "fuel" ->
             {
                 if (context.deltaHcKnown)
                     params.put("delta_hc_kj_per_mol", String.format(Locale.ROOT, "%.1f",
                             context.deltaHcKjPerMol));
             }
-            case DISINFECTANT -> params.put("oxidizing", Boolean.toString(context.oxidizing));
-            case BUILDING -> params.put("material", context.polymer ? "polymer" : "inert");
-            case SOLVENT ->
+            case "disinfectant" -> params.put("oxidizing", Boolean.toString(context.oxidizing));
+            case "building" -> params.put("material", context.polymer ? "polymer" : "inert");
+            case "solvent" ->
             {
                 params.put("state", context.substance.state().name().toLowerCase(Locale.ROOT));
                 if (context.solubilityKnown)
                     params.put("water_solubility_g_per_100ml", String.format(Locale.ROOT, "%.2f",
                             context.solubilityAt20));
             }
+            default ->
+            {
+                // Data-driven category: the rule params and match summary are the whole payload.
+            }
         }
         return params;
     }
 
     /** One-line evidence string for the command/JEI. */
-    private static String evidence(UseDomain domain, UseContext context)
+    private static String evidence(String useId, UseContext context, UseMatch match)
     {
-        return switch (domain)
+        return switch (useId)
         {
-            case FERTILIZER -> context.fertiliser == null ? "N/P/K"
+            case "fertilizer" -> context.fertiliser == null ? "N/P/K"
                     : "N+P+K=" + String.format(Locale.ROOT, "%.2f wt%%",
                     context.totalNutrientPercent);
-            case EXPLOSIVE -> context.oxygenBalanceKnown
+            case "explosive" -> context.oxygenBalanceKnown
                     ? "OB=" + String.format(Locale.ROOT, "%+.2f%%", context.oxygenBalancePercent)
                     + (context.deltaHcKnown
                     ? " dHc=" + String.format(Locale.ROOT, "%.1f kJ/mol",
                     context.deltaHcKjPerMol)
                     : " dHc=UNKNOWN")
                     : "oxidiser salt (component)";
-            case DYE -> "chromophore=" + chromophoreTags(context)
+            case "dye" -> "chromophore=" + chromophoreTags(context)
                     + " saturation=" + String.format(Locale.ROOT, "%.2f",
                     context.colorSaturation);
-            case DRUG -> context.sarHandwritten ? "authored drug entry"
+            case "drug" -> context.sarHandwritten ? "authored drug entry"
                     : "SAR " + sarDimensions(context);
-            case FUEL -> context.deltaHcKnown
+            case "fuel" -> context.deltaHcKnown
                     ? "dHc=" + String.format(Locale.ROOT, "%.1f kJ/mol",
                     context.deltaHcKjPerMol)
                     : "dHc=UNKNOWN";
-            case DISINFECTANT -> "oxidiser flag/group";
-            case BUILDING -> context.polymer ? "polymer" : "inert solid";
-            case SOLVENT -> context.solubilityKnown
+            case "disinfectant" -> "oxidiser flag/group";
+            case "building" -> context.polymer ? "polymer" : "inert solid";
+            case "solvent" -> context.solubilityKnown
                     ? "liquid, water solubility "
                     + String.format(Locale.ROOT, "%.2f g/100 mL", context.solubilityAt20)
                     : "liquid solvent flag";
+            default ->
+            {
+                List<String> parts = match == null ? List.of() : match.describe();
+                yield parts.isEmpty() ? "rule matched" : String.join("; ", parts);
+            }
         };
     }
 
@@ -818,6 +863,7 @@ public final class UseInference
         }
         if (!object.has("rules") || !object.get("rules").isJsonArray())
             throw new IllegalArgumentException(where + ": document needs a 'rules' array");
+        Map<String, UseDomain> declared = parseDomains(object, where);
         List<UseRule> rules = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();
         JsonArray array = object.getAsJsonArray("rules");
@@ -838,11 +884,100 @@ public final class UseInference
         }
         if (rules.isEmpty())
             throw new IllegalArgumentException(where + ": document has no use rules");
-        return new Snapshot(List.copyOf(rules));
+        Map<String, UseDomain> domains;
+        if (declared == null)
+        {
+            // Legacy rule-only document: derive bare category definitions from
+            // the rules so old data packs keep loading.
+            domains = new LinkedHashMap<>();
+            for (UseRule rule : rules)
+                domains.putIfAbsent(rule.useId(),
+                        new UseDomain(rule.useId(), rule.useId(), "", "", where));
+        }
+        else
+        {
+            domains = declared;
+            for (UseRule rule : rules)
+                if (!domains.containsKey(rule.useId()))
+                    throw new IllegalArgumentException(where + ": rule '" + rule.id()
+                            + "' uses use_id '" + rule.useId()
+                            + "' that is not declared in domains");
+        }
+        return new Snapshot(domains, rules);
+    }
+
+    /**
+     * Parses the optional {@code domains} array. Returns {@code null} when the
+     * document omits it. Entries may be plain id strings or objects with
+     * {@code id}, {@code label} ({@code name} accepted), {@code description},
+     * {@code icon} and {@code source}.
+     */
+    private static Map<String, UseDomain> parseDomains(JsonObject object, String where)
+    {
+        if (!object.has("domains")) return null;
+        JsonElement value = object.get("domains");
+        if (!value.isJsonArray())
+            throw new IllegalArgumentException(where + ": 'domains' must be an array");
+        Map<String, UseDomain> domains = new LinkedHashMap<>();
+        JsonArray array = value.getAsJsonArray();
+        for (int i = 0; i < array.size(); i++)
+        {
+            JsonElement element = array.get(i);
+            UseDomain domain;
+            if (element.isJsonPrimitive())
+            {
+                if (!element.getAsJsonPrimitive().isString())
+                    throw new IllegalArgumentException(where + ": domains[" + i
+                            + "] must be a string id or an object");
+                domain = new UseDomain(element.getAsString(), null, "", "", where);
+            }
+            else if (element.isJsonObject())
+            {
+                JsonObject entry = element.getAsJsonObject();
+                if (!entry.has("id") || !entry.get("id").isJsonPrimitive())
+                    throw new IllegalArgumentException(where + ": domains[" + i
+                            + "] needs a string 'id'");
+                String id = entry.get("id").getAsString();
+                String label = text(entry, "label", text(entry, "name", null, where), where);
+                domain = new UseDomain(id, label,
+                        text(entry, "description", "", where),
+                        text(entry, "icon", "", where),
+                        text(entry, "source", where, where));
+            }
+            else
+            {
+                throw new IllegalArgumentException(where + ": domains[" + i
+                        + "] must be a string id or an object");
+            }
+            if (domains.putIfAbsent(domain.id(), domain) != null)
+                throw new IllegalArgumentException(where + ": domains declares '" + domain.id()
+                        + "' more than once");
+        }
+        if (domains.isEmpty())
+            throw new IllegalArgumentException(where + ": 'domains' array is empty");
+        return domains;
+    }
+
+    private static String text(JsonObject object, String key, String fallback, String where)
+    {
+        if (!object.has(key)) return fallback;
+        JsonElement value = object.get(key);
+        if (!value.isJsonPrimitive())
+            throw new IllegalArgumentException(where + ": domains field '" + key
+                    + "' must be a string");
+        return value.getAsString();
     }
 
     private static Snapshot append(Snapshot base, Snapshot extra, String where)
     {
+        Map<String, UseDomain> domains = new LinkedHashMap<>(base.domains());
+        for (Map.Entry<String, UseDomain> entry : extra.domains().entrySet())
+        {
+            UseDomain existing = domains.putIfAbsent(entry.getKey(), entry.getValue());
+            if (existing != null && !existing.equals(entry.getValue()))
+                warn("Use rule extension " + where + " redefines domain '" + entry.getKey()
+                        + "'; keeping the first definition");
+        }
         List<UseRule> merged = new ArrayList<>(base.rules());
         Set<String> seen = new LinkedHashSet<>();
         for (UseRule rule : base.rules()) seen.add(rule.id());
@@ -856,7 +991,7 @@ public final class UseInference
             }
             merged.add(rule);
         }
-        return new Snapshot(List.copyOf(merged));
+        return new Snapshot(domains, merged);
     }
 
     // ---------------------------------------------------------------- io/log ----

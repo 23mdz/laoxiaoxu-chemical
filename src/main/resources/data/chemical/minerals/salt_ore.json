@@ -1,0 +1,13 @@
+{
+  "id": "salt_ore",
+  "display_key": "block.chemical.salt_ore",
+  "ore_block": "chemical:salt_ore",
+  "raw_item": "chemical:rock_salt",
+  "product": "chemical:salt",
+  "drop": {
+    "item": "chemical:rock_salt",
+    "count": 2
+  },
+  "rarity": "common",
+  "density": 8
+}

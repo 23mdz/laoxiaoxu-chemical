@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "kind": "use_inference",
-  "source": "V7.2b use inference; every rule value is an ESTIMATED engineering/chemistry approximation, not an agronomic, pharmacological or safety recommendation. Rules are matched against already-derived substance data only; no rule hard-codes a substance id and no rule produces synthesis or acquisition guidance.",
-  "match_semantics": "Every condition inside one rule's match block must hold (AND); values inside one list are OR-ed. Unknown inputs (unparseable formula, unknown oxygen balance, unknown heat of combustion, missing solubility) fail their condition instead of being treated as satisfied. A rule with no conditions is rejected at load. Rules are evaluated in file order; every matching rule contributes its use, so a substance can be fertilizer + explosive at once. For one use_id the first matching rule supplies the params.",
+  "source": "V7.2b use inference plus V14-04 data-driven use categories: every rule value is an ESTIMATED engineering/chemistry approximation, not an agronomic, pharmacological or safety recommendation. Rules are matched against already-derived substance data only; no rule hard-codes a substance id and no rule produces synthesis or acquisition guidance. V14-05 adds an abstract fluoride use that points at the existing fluoride hazard class; it gives no synthesis conditions, steps, yields or CFC preparation.",
+  "match_semantics": "Every condition inside one rule's match block must hold (AND); values inside one list are OR-ed. Unknown inputs (unparseable formula, unknown oxygen balance, unknown heat of combustion, missing solubility) fail their condition instead of being treated as satisfied. elements_all/elements_any match element symbols from the parsed formula (F matches HF/NaF but never Fe). A rule with no conditions is rejected at load. Every rule's use_id must be declared in domains; rules are evaluated in file order and every matching rule contributes its use, so a substance can be fertilizer + explosive at once. For one use_id the first matching rule supplies the params.",
   "oxygen_balance": {
     "formula": "OB% = (O - 2C - 0.5H) / M * 1600",
     "note": "O, C and H are atom counts from the formula; M is the formula molar mass in g/mol; the factor is 16 g/mol per oxygen atom times 100 percent. Nitrogen is in M but not in the numerator (it leaves as N2). The formula is only defined for C/H/O/N formulas; any other element yields UNKNOWN.",
@@ -13,14 +13,90 @@
     "component_gate": "oxidizer flag (or oxidiser group) AND nitrate/chlorate/perchlorate/permanganate/dichromate formula; the substance is the oxygen carrier of a fuel and its own heat of combustion is not applicable"
   },
   "domains": [
-    "fertilizer",
-    "explosive",
-    "dye",
-    "drug",
-    "fuel",
-    "disinfectant",
-    "building",
-    "solvent"
+    {
+      "id": "fertilizer",
+      "label": "fertilizer",
+      "description": "Plant nutrient source inferred from elemental N/P/K content; not an agronomic recommendation.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "explosive",
+      "label": "explosive",
+      "description": "Energetic material or oxidiser component inferred from oxygen balance, heat of combustion and oxidiser data.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "dye",
+      "label": "dye",
+      "description": "Chromophore that can colour wool, inferred from authored chromophore tags and colour saturation.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "drug",
+      "label": "drug",
+      "description": "Pharmacological scaffold inferred from SAR dimension levels; game-balance estimate only.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "fuel",
+      "label": "fuel",
+      "description": "Combustible fuel inferred from a flammable flag plus estimated heat of combustion.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "disinfectant",
+      "label": "disinfectant",
+      "description": "Antimicrobial oxidiser inferred from the authored disinfectant flag.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "building",
+      "label": "building",
+      "description": "Structural material inferred from inert or polymer solids.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "solvent",
+      "label": "solvent",
+      "description": "Liquid dissolving medium inferred from the authored solvent flag or water solubility.",
+      "source": "V7.2b use inference"
+    },
+    {
+      "id": "oxidizer",
+      "label": "oxidizing agent",
+      "description": "Oxidising-agent role inferred from the oxidiser flag, oxidiser group tags or an oxidiser anion formula; abstract redox role only.",
+      "source": "V14-04 data-driven use category"
+    },
+    {
+      "id": "electrolyte",
+      "label": "electrolyte",
+      "description": "Dissolved ion / charge-carrier role inferred from the authored ion flag on a liquid; no conductivity model.",
+      "source": "V14-04 data-driven use category"
+    },
+    {
+      "id": "reagent",
+      "label": "reagent",
+      "description": "Reactive chemical reagent / intermediate concept inferred from authored functional-group tags or acid/base flags; no synthesis route.",
+      "source": "V14-04 data-driven use category"
+    },
+    {
+      "id": "material",
+      "label": "material",
+      "description": "Solid engineering material (inert or polymer) inferred from state and inert/polymer data; no mechanical model.",
+      "source": "V14-04 data-driven use category"
+    },
+    {
+      "id": "surfactant",
+      "label": "surfactant",
+      "description": "Surface-active carboxylate salt inferred from a soap-like formula pattern; abstract role only.",
+      "source": "V14-04 data-driven use category"
+    },
+    {
+      "id": "fluoride",
+      "label": "fluoride compound",
+      "description": "Fluoride-bearing substance (HF or a fluoride salt) with an abstract use only; references the existing fluoride hazard class and provides no synthesis route.",
+      "source": "V14-05 fluoride example (abstract, no CFC)"
+    }
   ],
   "rules": [
     {
@@ -161,6 +237,119 @@
       "params": {
         "role": "dissolving medium",
         "note": "a liquid with authored water solubility >= 1 g/100 mL (data-pack hook; the shipped solubility table currently lists solids only)"
+      }
+    },
+    {
+      "id": "oxidizer_oxidizing",
+      "use_id": "oxidizer",
+      "confidence": "ESTIMATED",
+      "match": {
+        "oxidizing": true
+      },
+      "params": {
+        "role": "oxidising agent (electron acceptor in an abstract redox pair)",
+        "note": "ESTIMATED and abstract; no reaction partner, conditions, stoichiometry or hazard advice is provided"
+      }
+    },
+    {
+      "id": "electrolyte_ion",
+      "use_id": "electrolyte",
+      "confidence": "ESTIMATED",
+      "match": {
+        "flags": {
+          "any": ["ion"]
+        },
+        "state": "liquid"
+      },
+      "params": {
+        "role": "dissolved ion / charge carrier",
+        "note": "ESTIMATED and abstract; no conductivity or transport model is provided"
+      }
+    },
+    {
+      "id": "reagent_reactive_group",
+      "use_id": "reagent",
+      "confidence": "ESTIMATED",
+      "match": {
+        "functional_groups": {
+          "any": ["acid", "base", "aldehyde", "ketone", "carboxyl", "amine",
+                  "hydroxyl", "ester", "carbonyl", "nitro", "hydroxide", "halo",
+                  "alkene", "alkyne"]
+        }
+      },
+      "params": {
+        "role": "reactive reagent / intermediate concept",
+        "note": "ESTIMATED and abstract; inferred from an authored functional-group tag; no route, conditions or yield"
+      }
+    },
+    {
+      "id": "reagent_acid_base_flag",
+      "use_id": "reagent",
+      "confidence": "ESTIMATED",
+      "match": {
+        "flags": {
+          "any": ["acid", "base"]
+        }
+      },
+      "params": {
+        "role": "reactive reagent / intermediate concept",
+        "note": "ESTIMATED and abstract; inferred from an authored acid/base flag; no route, conditions or yield"
+      }
+    },
+    {
+      "id": "material_solid",
+      "use_id": "material",
+      "confidence": "ESTIMATED",
+      "match": {
+        "state": "solid",
+        "inert_or_polymer": true
+      },
+      "params": {
+        "role": "solid engineering material (inert or polymer)",
+        "note": "ESTIMATED and abstract; bulk-material role only, with no mechanical or thermal strength model"
+      }
+    },
+    {
+      "id": "surfactant_soap",
+      "use_id": "surfactant",
+      "confidence": "ESTIMATED",
+      "match": {
+        "formula_regex": "^C(1[2-9]|[2-9][0-9])H[0-9]+(Na|K)O2$"
+      },
+      "params": {
+        "role": "surface-active carboxylate salt (soap-like)",
+        "note": "ESTIMATED and abstract; inferred from the formula pattern only, with no formulation or performance model"
+      }
+    },
+    {
+      "id": "fluoride_hydrogen_fluoride",
+      "use_id": "fluoride",
+      "confidence": "ESTIMATED",
+      "match": {
+        "elements_all": ["F"],
+        "formula_regex": "^HF$"
+      },
+      "params": {
+        "role": "hydrogen fluoride source (abstract use only)",
+        "hazard_ref": "data/chemical/hazards/rules.json#hydrofluoric_acid; damage_type chemical.fluoride",
+        "effects": "existing fluoride class: corrosive plus systemic poison; gameplay weakness and mining fatigue",
+        "note": "ESTIMATED; non-operational guide; no synthesis conditions, steps, yields or CFC preparation"
+      }
+    },
+    {
+      "id": "fluoride_compound",
+      "use_id": "fluoride",
+      "confidence": "ESTIMATED",
+      "match": {
+        "elements_all": ["F"],
+        "formula_regex": "^(?!F2?$)"
+      },
+      "params": {
+        "role": "fluoride-bearing compound (abstract use only)",
+        "abstract_uses": "fluoride source; fluorinating-agent concept; fluoropolymer feedstock concept, all non-operational",
+        "hazard_ref": "data/chemical/hazards/rules.json#fluoride_salt; damage_type chemical.fluoride",
+        "effects": "existing fluoride class: systemic poison; gameplay weakness and mining fatigue",
+        "note": "ESTIMATED; non-operational guide; no synthesis conditions, steps, yields or CFC preparation"
       }
     }
   ]

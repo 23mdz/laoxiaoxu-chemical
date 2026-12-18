@@ -1,0 +1,13 @@
+{
+  "id": "sulfur_ore",
+  "display_key": "block.chemical.sulfur_ore",
+  "ore_block": "chemical:sulfur_ore",
+  "raw_item": "chemical:sulfur",
+  "product": "chemical:sulfur",
+  "drop": {
+    "item": "chemical:sulfur",
+    "count": 2
+  },
+  "rarity": "uncommon",
+  "density": 4
+}
