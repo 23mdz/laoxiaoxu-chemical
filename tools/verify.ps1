@@ -2,7 +2,8 @@
 #
 # Runs, without any human supervision:
 #   1. cleans up stale game/server processes (and anything holding port 25565)
-#   2. audits the data files (missing substance references, broken JSON)
+#   2. audits the data files (missing substance references, broken JSON) and
+#      checks translation key completeness / placeholders (LANG gate)
 #   3. headless server self-test (container + chemistry suites), auto-halts
 #   4. optional client boot smoke test with a watchdog that kills the game
 #   5. prints a compact PASS/FAIL summary and the log paths
@@ -50,6 +51,17 @@ $auditScript = Join-Path $PSScriptRoot "audit_data.py"
 $auditTail = Get-Content $audit -Tail 3 | Out-String
 Log $auditTail.Trim()
 if ($LASTEXITCODE -ne 0) { $summary += "AUDIT: FAIL"; } else { $summary += "AUDIT: OK" }
+
+# V13 language gate: en_us/zh_cn are the shipped languages and must stay 100%
+# complete with zero placeholder errors; any other language present in the
+# lang directory is checked at --min 0.95. Missing keys fall back to en_us at
+# runtime, so the gate reports them instead of silently leaving English UI.
+$langLog = Join-Path $logDir "lang.log"
+& $py (Join-Path $PSScriptRoot "check_lang.py") --min 0.95 --strict-placeholders --require-complete "en_us,zh_cn" *> $langLog
+$langExit = $LASTEXITCODE
+$langTail = Get-Content $langLog -Tail 1 -ErrorAction SilentlyContinue | Out-String
+Log $langTail.Trim()
+if ($langExit -ne 0) { $summary += "LANG: FAIL" } else { $summary += "LANG: OK" }
 
 # jar asset audit: models / blockstates / textures / lang / recipes / advancements
 $jarAudit = Join-Path $logDir "jar-audit.log"

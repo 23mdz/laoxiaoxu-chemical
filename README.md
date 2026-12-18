@@ -232,6 +232,8 @@ powershell -NoProfile -File tools\verify.ps1            :: audit + build + headl
 powershell -NoProfile -File tools\verify.ps1 -SkipClient :: without launching the client
 python tools\audit_data.py                              :: data audit only
 python tools\jar_audit.py                               :: models / textures / lang / recipes inside the jar
+python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
+                                                        :: lang key completeness + Java placeholder parity
 python tools\migrate_legacy_ode.py --check              :: P2-era ODE migration check (see note below)
 python tools\tune_catalyst_deactivation.py --check      :: catalyst deactivation tiers
 ```
@@ -306,6 +308,26 @@ com.chemical
   network       ChemicalNetwork (C2S settings/redstone/stream snapshot + S2C trend/stream snapshot packets)
   selftest      separate self-test source set (30 files, moved out of production in 0.0.1-alpha; only the SelfTestHooks gate stays in main)
 ```
+
+## Translations welcome / 欢迎翻译
+
+`en_us` is the base language and the runtime fallback: **missing keys fall back to `en_us`（缺键回退 en_us）**, so a partial
+translation never crashes the game - but untranslated entries will show English UI until they are filled in.
+
+`en_us` and `zh_cn` are kept 100% complete. Other languages are welcome
+(`ja_jp`, `ko_kr`, `ru_ru`, `de_de`, `fr_fr`, `es_es`, `pt_br`, `zh_tw`; check the lang directory for what is currently shipped).
+Copy `src/main/resources/assets/chemical/lang/en_us.json` to `<locale>.json` (lowercase `language_region`, e.g. `ja_jp.json`),
+translate values only, and keep every key and every placeholder (`%s`, `%1$s`, `%d`, `%.1f`, `%%`).
+New languages need at least 95% key coverage and zero placeholder errors.
+
+```powershell
+python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
+pwsh -File tools\check_lang.ps1   # same check through the PowerShell wrapper
+```
+
+Terms follow [LANG-GLOSSARY.md](design-docs/归档/阶段报告/LANG-GLOSSARY.md) (**community review in progress / 社区校对中**).
+No machine translation, placeholder text or empty values; name the translator and reviewer in the PR.
+The full guide is in [CONTRIBUTING.md](CONTRIBUTING.md) (section “翻译指南（Translations）”).
 
 ## License
 

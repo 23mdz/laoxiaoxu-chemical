@@ -31,6 +31,7 @@
 | `.\gradlew.bat build --console=plain` | 例如 `BUILD SUCCESSFUL` |
 | `pwsh -File tools/verify.ps1 -SkipClient` | 例如 `PASS=2322 FAIL=0 walkthroughs=29/0` |
 | `python tools/jar_audit.py` | 例如 `problems=0 warnings=0` |
+| `python tools/check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn` | 例如 `RESULT: OK (2 language(s) checked; ...)`，`en_us`/`zh_cn` 100% 且 0 占位符错误 |
 
 <!-- 只粘贴真实输出；没跑就写“未运行/未验证”，不要编造。 -->
 
@@ -62,6 +63,17 @@
 - [ ] 存档迁移有测试（改 schema 时）
 - [ ] 文档已同步（`docs/`、README 数字、语言键）
 - [ ] 新 UI 文案 en_us/zh_cn 键一一对应，无机器翻译
+
+## 翻译 / 多语言（如适用）
+
+- [ ] 语言文件名 `xx_xx.json`（小写 `语言_地区`），键集与 `en_us.json` 一致；未改键名、未删键
+- [ ] `en_us`/`zh_cn` 保持 100% 完整；其他语言 ≥95%，0 空值、0 占位符错误
+- [ ] `python tools/check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn` 通过
+- [ ] 已运行 `python tools/test_check_lang.py`（如改动检查器）
+- [ ] 占位符 `%s` / `%1$s` / `%d` / `%.1f` / `%n` / `%%` 原样保留；重排语序使用定位索引；字面 `%`（如 `20%,`）未被误改
+- [ ] 术语遵循 `design-docs/归档/阶段报告/LANG-GLOSSARY.md`（社区校对中）；未使用机器翻译/占位翻译/空值
+- [ ] 新语言注明译者与审校者；缺键回退 `en_us` 的现有行为未被改动
+- [ ] `verify.ps1 -SkipClient` 的 `LANG: OK`；新语言已切目标语言做关键界面抽查（未做请写在“未验证”）
 
 ## 截图 / 证据（UI 改动必填）
 
