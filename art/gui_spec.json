@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "palette_version": 1,
+  "namespace": "chemical",
+  "texture": "textures/gui/atlas.png",
+  "size": [256, 256],
+  "source": "ART-STYLE-GUIDE.md sections 2.6 / 5.2; mirrored by com.chemical.client.GuiAtlas",
+  "colors": {
+    "bg": "#10151D",
+    "panel": "#181E28",
+    "row": "#121821",
+    "border": "#5577AA",
+    "title": "#E8E8F8",
+    "body": "#D4DAE4",
+    "secondary": "#A0B0C8",
+    "dim": "#8890A0",
+    "highlight": "#F5D04E",
+    "warn": "#FFB060",
+    "error": "#E88080",
+    "success": "#5AC882",
+    "run": "#46D06A",
+    "alarm": "#FFD23F",
+    "fault": "#FF4B4B",
+    "gui_run": "#5AC882",
+    "gui_alarm": "#E8C860",
+    "gui_fault": "#FF6A5A"
+  },
+  "regions": {
+    "reactor_panel": { "x": 0, "y": 0, "w": 176, "h": 166 },
+    "panel": { "x": 176, "y": 0, "w": 32, "h": 32, "nine_slice": { "margin": 8 } },
+    "slot": { "x": 208, "y": 0, "w": 18, "h": 18 },
+    "button": { "x": 176, "y": 32, "w": 16, "h": 16, "nine_slice": { "margin": 4 } },
+    "well": { "x": 0, "y": 166, "w": 163, "h": 24 },
+    "icon_run": { "x": 0, "y": 190, "w": 16, "h": 16 },
+    "icon_alarm": { "x": 16, "y": 190, "w": 16, "h": 16 },
+    "icon_fault": { "x": 32, "y": 190, "w": 16, "h": 16 }
+  },
+  "legacy": {
+    "reactor": "textures/gui/reactor.png",
+    "machine": "textures/gui/machine.png",
+    "note": "legacy paths stay frozen and are not deleted; new screens draw from the atlas"
+  }
+}

@@ -12,6 +12,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import artlib
+
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "src" / "main" / "resources" / "assets" / "chemical"
 
@@ -21,10 +23,17 @@ def write_json(path: Path, data) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def cube_element(x0, y0, z0, x1, y1, z1, tex, uv_all=None):
+def cube_element(x0, y0, z0, x1, y1, z1, tex, uv_all=None, sub_uv=False):
     faces = {}
     for face in ("down", "up", "north", "south", "west", "east"):
-        uv = uv_all if uv_all else [0, 0, 16, 16]
+        if uv_all is not None:
+            uv = uv_all
+        elif sub_uv:
+            # V12 1:1 rule: the face window is the face size, never full-face on
+            # a small face (artlib.centered_uv matches auto-UV position mapping)
+            uv = artlib.face_uv((x0, y0, z0), (x1, y1, z1), face)
+        else:
+            uv = [0, 0, 16, 16]
         faces[face] = {"uv": uv, "texture": f"#{tex}"}
     return {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": faces}
 
@@ -240,16 +249,16 @@ def pump_models(aid: str) -> None:
                 "nozzle": f"chemical:block/pump_nozzle_{mode}",
             },
             "elements": [
-                cube_element(2, 2, 2, 14, 14, 14, "casing"),
+                cube_element(2, 2, 2, 14, 14, 14, "casing", sub_uv=True),
                 # front nozzle (FACE-oriented): brass plate + mode-coloured tip
-                cube_element(3, 3, 0, 13, 13, 2, "brass"),
-                cube_element(6, 6, 0, 10, 10, 3, "nozzle"),
+                cube_element(3, 3, 0, 13, 13, 2, "brass", sub_uv=True),
+                cube_element(6, 6, 0, 10, 10, 3, "nozzle", sub_uv=True),
                 # pipe sockets on every other casing face (pump_socket)
-                cube_element(3, 3, 14, 13, 13, 16, "brass"),
-                cube_element(0, 3, 3, 2, 13, 13, "brass"),
-                cube_element(14, 3, 3, 16, 13, 13, "brass"),
-                cube_element(3, 0, 3, 13, 2, 13, "brass"),
-                cube_element(6, 14, 6, 10, 16, 10, "brass"),
+                cube_element(3, 3, 14, 13, 13, 16, "brass", sub_uv=True),
+                cube_element(0, 3, 3, 2, 13, 13, "brass", sub_uv=True),
+                cube_element(14, 3, 3, 16, 13, 13, "brass", sub_uv=True),
+                cube_element(3, 0, 3, 13, 2, 13, "brass", sub_uv=True),
+                cube_element(6, 14, 6, 10, 16, 10, "brass", sub_uv=True),
             ],
         }
         write_json(RES / "models" / "block" / f"{aid}_{mode}.json", model)
@@ -265,79 +274,14 @@ def pump_models(aid: str) -> None:
 
 
 def make_textures() -> None:
-    """Create-style palette: andesite casing, brass, copper."""
-    d = RES / "textures" / "block"
-    d.mkdir(parents=True, exist_ok=True)
+    """V12: every flat block texture comes from artlib (5-slot HSL palette).
 
-    def save(img: Image.Image, name: str) -> None:
-        img.save(d / name)
-
-    # andesite casing: grey stone plate with a dark frame and corner rivets
-    a = Image.new("RGBA", (16, 16), (138, 138, 138, 255))
-    da = ImageDraw.Draw(a)
-    da.rectangle((0, 0, 15, 15), outline=(58, 58, 58, 255))
-    da.rectangle((1, 1, 14, 14), outline=(104, 104, 104, 255))
-    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        da.point((x, y), fill=(196, 196, 196, 255))
-        da.point((x, y + 1), fill=(74, 74, 74, 255))
-    for y in range(4, 13, 3):
-        da.line((4, y, 11, y), fill=(120, 120, 120, 255))
-    save(a, "andesite_casing.png")
-
-    # brass: golden plate, darker frame, highlight on the upper edge
-    b = Image.new("RGBA", (16, 16), (198, 158, 78, 255))
-    db = ImageDraw.Draw(b)
-    db.rectangle((0, 0, 15, 15), outline=(112, 84, 34, 255))
-    db.line((1, 1, 14, 1), fill=(232, 200, 128, 255))
-    db.line((1, 14, 14, 14), fill=(150, 112, 44, 255))
-    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        db.point((x, y), fill=(246, 222, 160, 255))
-    save(b, "brass.png")
-
-    # copper: orange-brown plate with a dull sheen
-    c = Image.new("RGBA", (16, 16), (184, 115, 51, 255))
-    dc = ImageDraw.Draw(c)
-    dc.rectangle((0, 0, 15, 15), outline=(104, 60, 24, 255))
-    dc.line((1, 1, 14, 1), fill=(216, 146, 78, 255))
-    dc.line((1, 14, 14, 14), fill=(140, 82, 34, 255))
-    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        dc.point((x, y), fill=(228, 168, 104, 255))
-    save(c, "copper.png")
-
-    # heating mantle top: brass ring with a glowing coil
-    m = Image.new("RGBA", (16, 16), (138, 138, 138, 255))
-    dm = ImageDraw.Draw(m)
-    dm.rectangle((0, 0, 15, 15), outline=(58, 58, 58, 255))
-    dm.ellipse((2, 2, 13, 13), fill=(198, 158, 78, 255), outline=(112, 84, 34, 255))
-    dm.ellipse((5, 5, 10, 10), fill=(226, 122, 52, 255))
-    dm.point((7, 7), fill=(255, 196, 120, 255))
-    save(m, "heating_mantle_top.png")
-
-    # stirrer top: andesite casing with a steel plate and a dark boss
-    s = Image.new("RGBA", (16, 16), (138, 138, 138, 255))
-    ds = ImageDraw.Draw(s)
-    ds.rectangle((0, 0, 15, 15), outline=(58, 58, 58, 255))
-    ds.rectangle((2, 2, 13, 13), fill=(176, 180, 186, 255), outline=(96, 100, 106, 255))
-    ds.ellipse((6, 6, 9, 9), fill=(40, 44, 48, 255))
-    save(s, "magnetic_stirrer_top.png")
-
-    # compressor top: brass plate with a pressure port
-    comp = Image.new("RGBA", (16, 16), (176, 154, 106, 255))
-    cd = ImageDraw.Draw(comp)
-    cd.rectangle((2, 2, 13, 13), outline=(80, 64, 40, 255))
-    cd.rectangle((5, 5, 10, 10), fill=(200, 178, 130, 255))
-    cd.ellipse((6, 6, 9, 9), fill=(70, 55, 35, 255))
-    save(comp, "compressor_top.png")
-
-    # thin laboratory glass: transparent body, light rim + highlight (cutout layer)
-    g = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    dg = ImageDraw.Draw(g)
-    dg.rectangle((0, 0, 15, 15), outline=(206, 232, 244, 210))
-    dg.line((2, 2, 13, 2), fill=(255, 255, 255, 150))
-    dg.line((2, 2, 2, 13), fill=(255, 255, 255, 110))
-    dg.point((13, 13), fill=(255, 255, 255, 90))
-    dg.line((4, 12, 8, 8), fill=(255, 255, 255, 60))
-    save(g, "glass.png")
+    artlib.generate_block_textures() backs the old PNGs up to
+    art/backup/2026-12-18/ on the first run and writes the same bytes as
+    art/gen_v12_art.py.
+    """
+    artlib.generate_block_textures()
+    print("textures: artlib V12 flat palette ->", RES / "textures" / "block")
 
 
 def fill_texture() -> None:
@@ -522,16 +466,10 @@ def merge_lang() -> None:
 
 
 def pump_textures() -> None:
-    """Green/blue direction nozzles for the pump front plate."""
-    d = RES / "textures" / "block"
-    d.mkdir(parents=True, exist_ok=True)
-    for name, color in (("extract", (72, 196, 128, 255)), ("insert", (88, 148, 224, 255))):
-        nozzle = Image.new("RGBA", (16, 16), (198, 158, 78, 255))
-        dn = ImageDraw.Draw(nozzle)
-        dn.rectangle((0, 0, 15, 15), outline=(112, 84, 34, 255))
-        dn.rectangle((4, 4, 11, 11), fill=(44, 36, 24, 255))
-        dn.polygon([(7, 2), (9, 2), (11, 8), (7, 14), (5, 8)], fill=color)
-        nozzle.save(d / f"pump_nozzle_{name}.png")
+    """Pump nozzles are part of artlib's V12 flat palette (no old colours)."""
+    for name in ("pump_nozzle_extract", "pump_nozzle_insert"):
+        artlib.save_png(f"textures/block/{name}.png", artlib.BLOCK_PAINTERS[name]())
+
 
 def main() -> None:
     apparatus = json.loads((ROOT / "src" / "main" / "resources" / "assets" / "chemical" / "apparatus" / "builtin.json").read_text(encoding="utf-8"))

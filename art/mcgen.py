@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import png_to_texture as p2t
+import artlib
 
 PROJECT = Path(__file__).resolve().parents[1]
 RES = PROJECT / "src" / "main" / "resources"
@@ -55,14 +56,20 @@ def mix(a: str | tuple, b: str | tuple, t: float) -> tuple[int, int, int]:
 
 
 def lighten(color, t=0.25):
-    return mix(color, (255, 255, 255), t)
+    """V12: HSL lift (hue kept) instead of mixing toward white."""
+    return artlib.lighten(color, t)
 
 
 def darken(color, t=0.25):
-    return mix(color, (0, 0, 0), t)
+    """V12: HSL drop (hue kept) instead of mixing toward black."""
+    return artlib.darken(color, t)
 
 
-OUTLINE = (26, 30, 34)
+# Legacy drawing sentinel: shapes still paint this value, then
+# ``artlib.restyle_item`` replaces every sentinel pixel with the same-hue dark
+# outline of the item's material (ART-STYLE-GUIDE section 3.3). The committed
+# output therefore never contains the old global (26, 30, 34) outline.
+OUTLINE = tuple(artlib.STYLE["forbidden_outline"])
 
 
 def rgba(color, alpha=255) -> tuple[int, int, int, int]:
@@ -769,6 +776,8 @@ def render_proc(spec: dict, size: int = 16) -> Image.Image:
         raise SystemExit(f"unknown shape '{shape}' (have: {', '.join(SHAPES)})")
     img, d = blank(size)
     SHAPES[shape](d, size, spec)
+    # V12 item rule: 1 px same-hue outline, shape untouched.
+    img, _outline = artlib.restyle_item(img, spec)
     return img
 
 
@@ -909,7 +918,7 @@ def cmd_build(args) -> None:
         img = render_proc(item, args.size)
         out = ASSETS / ns / "textures" / "item" / f"{item['id']}.png"
         out.parent.mkdir(parents=True, exist_ok=True)
-        img.save(out)
+        img.save(out, format="PNG", optimize=True)
         emit_item(ns, item, out)
         made.append(out)
 
@@ -917,7 +926,7 @@ def cmd_build(args) -> None:
         img = render_proc(block, args.size)
         out = ASSETS / ns / "textures" / "block" / f"{block['id']}.png"
         out.parent.mkdir(parents=True, exist_ok=True)
-        img.save(out)
+        img.save(out, format="PNG", optimize=True)
         emit_block(ns, block)
         made.append(out)
 
@@ -1006,7 +1015,11 @@ def apparatus_sheet(rows: list, out: Path) -> Path:
 
 
 def cmd_apparatus(args) -> None:
-    """Generate textures + item models for every entry in apparatus/builtin.json."""
+    """Generate V12 item textures for every entry in apparatus/builtin.json.
+
+    Existing item models are kept (they carry the block-model parents and the
+    ``chemical:variant`` overrides); a model is only created when missing.
+    """
     ns = "chemical"
     builtin = RES / "assets" / ns / "apparatus" / "builtin.json"
     data = json.loads(builtin.read_text(encoding="utf-8"))
@@ -1015,13 +1028,14 @@ def cmd_apparatus(args) -> None:
         img = render_proc(entry, 16)
         out = ASSETS / ns / "textures" / "item" / f"{entry['id']}.png"
         out.parent.mkdir(parents=True, exist_ok=True)
-        img.save(out)
-        write_json(ASSETS / ns / "models" / "item" / f"{entry['id']}.json",
-                   {"parent": "item/generated",
-                    "textures": {"layer0": f"{ns}:item/{entry['id']}"}})
+        img.save(out, format="PNG", optimize=True)
+        model = ASSETS / ns / "models" / "item" / f"{entry['id']}.json"
+        if not model.exists():
+            write_json(model, {"parent": "item/generated",
+                               "textures": {"layer0": f"{ns}:item/{entry['id']}"}})
         made.append((entry, out))
     sheet = apparatus_sheet(made, PREVIEWS / "apparatus_sheet.png")
-    print(f"apparatus: {len(made)} textures + item models -> {sheet}")
+    print(f"apparatus: {len(made)} textures -> {sheet}")
 
 
 
@@ -1064,6 +1078,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
 

@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
@@ -17,9 +16,6 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettingsMenu>
 {
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("chemical", "textures/gui/machine.png");
-
     private double temperature = 250.0;
     private int rpm = 0;
     private int powerWatts = 0;
@@ -138,7 +134,8 @@ public class MachineSettingsScreen extends AbstractContainerScreen<MachineSettin
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)
     {
         if (minecraft == null) return;
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, 176, 120);
+        // V12: 9-slice panel + the two 163x24 slider wells from the GUI atlas.
+        GuiAtlas.blitMachinePanel(graphics, leftPos, topPos, imageWidth, imageHeight);
     }
 
     @Override

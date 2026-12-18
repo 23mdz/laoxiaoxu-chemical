@@ -76,6 +76,15 @@ $gibbsTail = Get-Content $gibbsAudit -Tail 2 | Out-String
 Log $gibbsTail.Trim()
 if ($LASTEXITCODE -ne 0) { $summary += "GIBBS: FAIL"; } else { $summary += "GIBBS: OK" }
 
+# V12 art style lint (ART-STYLE-GUIDE section 8.2 T10): batch palette, outline,
+# glass alpha, GUI atlas and 1:1 model face UV. Legacy full-face UVs are only
+# reported (the guide defers them to 19.3), batch violations are a hard gate.
+$artLint = Join-Path $logDir "art-lint.log"
+& $py (Join-Path $PSScriptRoot "art_lint.py") *> $artLint
+$artTail = Get-Content $artLint -Tail 1 | Out-String
+Log $artTail.Trim()
+if ($LASTEXITCODE -ne 0) { $summary += "ART-LINT: FAIL"; } else { $summary += "ART-LINT: OK" }
+
 # ------------------------------------------------------------------ 3. build
 Log "[3/5] building"
 $buildLog = Join-Path $logDir "build.log"

@@ -1,0 +1,89 @@
+{
+  "palette_version": 1,
+  "source": "design-docs/progress/ART-STYLE-GUIDE.md sections 2.1-2.7",
+  "resolution": {
+    "block": 16,
+    "item": 16,
+    "gui_atlas": 256,
+    "particle": 16
+  },
+  "ramp_order": ["hi", "lit", "base", "shade", "outline"],
+  "ramp": {
+    "andesite": ["#C4C4C4", "#A8A8A8", "#8A8A8A", "#686868", "#3A3A3A"],
+    "steel": ["#BEC4CC", "#A6B0B8", "#8C929A", "#4A525A", "#24282C"],
+    "brass": ["#F6DEA0", "#E8C880", "#C69E4E", "#96702C", "#3A2A12"],
+    "copper": ["#E4A868", "#D8924E", "#B87333", "#8C5222", "#38200C"],
+    "rubber": ["#C86A5A", "#B04A3C", "#8C3A30", "#62261F", "#2E1410"],
+    "ceramic": ["#F0EFE0", "#E4E0CC", "#D8D2BC", "#B0A88E", "#4A4436"]
+  },
+  "formula": {
+    "hi": "HSL(h+2, min(95, s*1.35), min(92, l*1.42))",
+    "lit": "HSL(h+2, min(90, s*1.20), min(86, l*1.25))",
+    "shade": "HSL(h-2, max(8, s*0.98), l*0.62)",
+    "outline": "HSL(h-2, max(6, s*0.82), max(8, l*0.24))"
+  },
+  "glass": {
+    "spec": {"hex": "#FFFFFF", "alpha": 130},
+    "lit": {"hex": "#EAF6FF", "alpha": 200},
+    "base": {"hex": "#D8ECF8", "alpha": 200},
+    "shade": {"hex": "#A8C8D8", "alpha": 200},
+    "rim": {"hex": "#FFFFFF", "alpha": 200},
+    "face_alpha_range": [190, 210],
+    "note": "glass never uses a dark outline; rim is a 1 px alpha-200 bright edge"
+  },
+  "status": {
+    "run": "#46D06A",
+    "alarm": "#FFD23F",
+    "fault": "#FF4B4B",
+    "gui_run": "#5AC882",
+    "gui_alarm": "#E8C860",
+    "gui_fault": "#FF6A5A"
+  },
+  "accent": {
+    "energy": "#3EA55A",
+    "energy_lit": "#6EE284",
+    "heat": "#E0864A",
+    "coolant": "#4A78E0",
+    "coolant_lit": "#80D0FF",
+    "electric": "#F5D04E"
+  },
+  "danger": {
+    "acid": ["#A8D660", "#4E8C2A"],
+    "flammable": ["#F5BE5F", "#A45C16"],
+    "toxic": ["#B278D0", "#5E2D7A"],
+    "pressure": ["#FF4B4B", "#4D0F0F"]
+  },
+  "gui": {
+    "bg": "#10151D",
+    "panel": "#181E28",
+    "row": "#121821",
+    "border": "#5577AA",
+    "title": "#E8E8F8",
+    "body": "#D4DAE4",
+    "secondary": "#A0B0C8",
+    "dim": "#8890A0",
+    "highlight": "#F5D04E",
+    "warn": "#FFB060",
+    "error": "#E88080",
+    "success": "#5AC882",
+    "pv": "#FF6A5A",
+    "sp": "#E8C860"
+  },
+  "forbidden_outline": [26, 30, 34],
+  "uv": {
+    "rule": "face UV size equals the model face size in texels (1:1); full [0,0,16,16] only for true 16x16 faces",
+    "default_windows": {
+      "front_board": [0, 0, 8, 8],
+      "top_plate": [8, 0, 16, 8],
+      "side_strip": [0, 8, 16, 12],
+      "bottom_border": [0, 12, 16, 16]
+    },
+    "frame_exception": ["pipe_glass"]
+  },
+  "limits": {
+    "block_colors": 14,
+    "item_colors": 12,
+    "glass_colors": 6,
+    "framed_glass_colors": 10
+  }
+}

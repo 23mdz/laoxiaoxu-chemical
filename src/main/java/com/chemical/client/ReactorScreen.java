@@ -10,7 +10,6 @@ import com.chemical.menu.ReactorMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
@@ -20,9 +19,6 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
 {
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("chemical", "textures/gui/reactor.png");
-
     public ReactorScreen(ReactorMenu menu, Inventory inventory, Component title)
     {
         super(menu, inventory, title);
@@ -650,8 +646,9 @@ public class ReactorScreen extends AbstractContainerScreen<ReactorMenu>
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)
     {
         if (minecraft == null) return;
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, 166, 176, 166);
-        graphics.fill(leftPos, topPos + 166, leftPos + imageWidth, topPos + imageHeight, 0xFF101018);
+        // V12: the 176x166 reactor panel comes from the 256x256 GUI atlas.
+        GuiAtlas.blitReactorPanel(graphics, leftPos, topPos);
+        graphics.fill(leftPos, topPos + 166, leftPos + imageWidth, topPos + imageHeight, GuiAtlas.COLOR_BG);
     }
 
     @Override
