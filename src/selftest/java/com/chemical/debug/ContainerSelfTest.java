@@ -132,6 +132,7 @@ public final class ContainerSelfTest
             indicatorDroppersTestPh(level);
             variantCraftResultsInteract(level);
             p53bIndicatorDyeRecipes(level);
+            v19CoolingJacketRecipe(level);
             droppingFunnelChargedThroughBottle(level);
             pourAmounts(level);
             scoopAmounts(level);
@@ -907,6 +908,42 @@ public final class ContainerSelfTest
                 phResult == net.minecraft.world.InteractionResult.SUCCESS);
         check("P1.5d: the crafted litmus paper moves no liquid",
                 Math.abs(totalMass(litmusVessel.getContainer()) - before) < 1e-9);
+    }
+
+    /**
+     * V19-01: the cooling jacket was previously creative-only. The recipe must
+     * load as a 3x3 shaped recipe using the documented six copper ingots and
+     * three iron ingots, and its result must be the registered block item.
+     */
+    private static void v19CoolingJacketRecipe(ServerLevel level)
+    {
+        var recipe = level.getRecipeManager().byKey(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("chemical", "cooling_jacket"));
+        ItemStack result = recipe
+                .map(r -> r.getResultItem(level.registryAccess()))
+                .orElse(ItemStack.EMPTY);
+        check("V19-01: cooling_jacket recipe loads and yields chemical:cooling_jacket",
+                recipe.isPresent() && !result.isEmpty()
+                        && result.is(com.chemical.ChemicalRegistries.COOLING_JACKET_ITEM.get()));
+        check("V19-01: cooling_jacket recipe is a 6 copper + 3 iron shaped grid",
+                recipe.filter(r -> r instanceof net.minecraft.world.item.crafting.ShapedRecipe)
+                        .map(r -> {
+                            var shaped = (net.minecraft.world.item.crafting.ShapedRecipe) r;
+                            int copper = 0;
+                            int iron = 0;
+                            for (var ingredient : shaped.getIngredients())
+                            {
+                                for (var stack : ingredient.getItems())
+                                {
+                                    var key = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                                            .getKey(stack.getItem());
+                                    if (key == null || !"minecraft".equals(key.getNamespace())) continue;
+                                    if ("copper_ingot".equals(key.getPath())) copper++;
+                                    if ("iron_ingot".equals(key.getPath())) iron++;
+                                }
+                            }
+                            return copper == 6 && iron == 3;
+                        }).orElse(false));
     }
 
     /**
