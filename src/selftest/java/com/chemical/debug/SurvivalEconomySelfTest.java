@@ -393,6 +393,21 @@ public final class SurvivalEconomySelfTest
         return ContainerItemBehavior.makeStack(apparatusId, capacity);
     }
 
+    /**
+     * V19: the ore-powder recipes consume the family bottle with the
+     * {@code reagent_bottle} variant NBT (the legacy variant item is hidden
+     * from survival), so their crafted inputs must use the family stack. The
+     * recipe ingredient is a strict {@code forge:nbt} match, so the stack
+     * carries exactly the variant tag (no {@code container}/{@code apparatus}
+     * tags from {@code makeStack}).
+     */
+    private static ItemStack powderBottle()
+    {
+        ItemStack stack = new ItemStack(ChemicalRegistries.apparatusItem("bottle"));
+        stack.getOrCreateTag().putString("apparatus_variant", "reagent_bottle");
+        return stack;
+    }
+
     private static ItemStack filledBottle(String substance, double grams)
     {
         return filledBottle(substance, grams, 1000);
@@ -729,7 +744,7 @@ public final class SurvivalEconomySelfTest
 
             Crafted powderRound = craft("salt_powder", round == 0,
                     counted(ChemicalRegistries.SALT_ITEM.get(), 1),
-                    counted(ChemicalRegistries.SALT_ITEM.get(), 1), emptyBottle("reagent_bottle", 500));
+                    counted(ChemicalRegistries.SALT_ITEM.get(), 1), powderBottle());
             if (powderRound == null) return false;
             if (round == 0)
             {
@@ -741,7 +756,7 @@ public final class SurvivalEconomySelfTest
                 conserveCraft("refined salt -> salt powder",
                         new ItemStack[]{counted(ChemicalRegistries.SALT_ITEM.get(), 1),
                                 counted(ChemicalRegistries.SALT_ITEM.get(), 1),
-                                emptyBottle("reagent_bottle", 500)}, powderRound.result());
+                                powderBottle()}, powderRound.result());
             }
             saltPowderBottles.add(powderRound.result().copy());
         }
@@ -825,14 +840,14 @@ public final class SurvivalEconomySelfTest
 
         // ------------------------------------------------- limestone -> lime
         Crafted limestonePowder = craft("limestone_powder", limestoneDrop.copy(),
-                emptyBottle("reagent_bottle", 500));
+                powderBottle());
         if (limestonePowder == null) return false;
         IChemicalContainer limestoneContents = containerOf(limestonePowder.result());
         check("limestone powder bottle holds 100 g calcium carbonate",
                 limestoneContents != null
                         && close(limestoneContents.getMass("calcium_carbonate"), 100.0));
         conserveCraft("limestone -> calcium carbonate powder",
-                new ItemStack[]{limestoneDrop.copy(), emptyBottle("reagent_bottle", 500)},
+                new ItemStack[]{limestoneDrop.copy(), powderBottle()},
                 limestonePowder.result());
 
         Rig kiln = vessel("beaker", 5000, true, 20.0);
@@ -871,7 +886,7 @@ public final class SurvivalEconomySelfTest
 
         // -------------------------------------------- sulfur -> SO2 -> SO3 -> H2SO4
         Crafted sulfurPowder = craft("sulfur_powder",
-                counted(ChemicalRegistries.SULFUR_ITEM.get(), 1), emptyBottle("reagent_bottle", 500));
+                counted(ChemicalRegistries.SULFUR_ITEM.get(), 1), powderBottle());
         if (sulfurPowder == null) return false;
         IChemicalContainer sulfurContents = containerOf(sulfurPowder.result());
         check("sulfur powder bottle holds 32 g ground sulfur",
@@ -879,7 +894,7 @@ public final class SurvivalEconomySelfTest
                         && sulfurContents.isGround("sulfur"));
         conserveCraft("sulfur -> sulfur powder",
                 new ItemStack[]{counted(ChemicalRegistries.SULFUR_ITEM.get(), 1),
-                        emptyBottle("reagent_bottle", 500)}, sulfurPowder.result());
+                        powderBottle()}, sulfurPowder.result());
 
         Rig contact = vessel("beaker", 5000, true, 20.0);
         machine(contact, "heating_mantle", 300.0, 0, 0);

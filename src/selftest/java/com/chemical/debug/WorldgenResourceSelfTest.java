@@ -687,7 +687,12 @@ public final class WorldgenResourceSelfTest
 
     private static ItemStack emptyContainer()
     {
-        return com.chemical.util.ContainerItemBehavior.makeStack("reagent_bottle", 500);
+        // V19: the ore-powder recipes consume the family bottle with the
+        // reagent_bottle variant NBT through a strict forge:nbt ingredient,
+        // so the stack carries exactly the variant tag.
+        ItemStack stack = new ItemStack(com.chemical.ChemicalRegistries.apparatusItem("bottle"));
+        stack.getOrCreateTag().putString("apparatus_variant", "reagent_bottle");
+        return stack;
     }
 
     private static ItemStack filledContainer(String substance, double grams)

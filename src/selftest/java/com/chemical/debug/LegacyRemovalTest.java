@@ -19,7 +19,7 @@ import java.util.Set;
  *
  * <p>Checks:
  * <ul>
- *   <li>the shipped data set is 138 reactions: 131 stoichiometric + 7 unit
+ *   <li>the shipped data set is 147 reactions: 140 stoichiometric + 7 unit
  *       operations, and every stoichiometric one runs on {@code solver = "ode"}
  *       (a channel reaction may carry the kinetics on its 28 channels);</li>
  *   <li>every stoichiometric reaction and every channel can be loaded into a
@@ -36,8 +36,8 @@ import java.util.Set;
  */
 public final class LegacyRemovalTest
 {
-    private static final int EXPECTED_TOTAL = 138;
-    private static final int EXPECTED_OP_NONE = 131;
+    private static final int EXPECTED_TOTAL = 147;
+    private static final int EXPECTED_OP_NONE = 140;
     private static final int EXPECTED_OP = 7;
     private static final int EXPECTED_CHANNELS = 28;
     private static final int SMOKE_TICKS = 100;
