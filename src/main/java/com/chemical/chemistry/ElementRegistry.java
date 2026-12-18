@@ -1,8 +1,10 @@
 package com.chemical.chemistry;
 
+import com.chemical.ChemicalMod;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraftforge.fml.ModList;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -52,10 +54,16 @@ import java.util.stream.Stream;
  * wins and the duplicate is reported. A blank symbol/atomic number is validated
  * the same way. Unknown symbols are never guessed by this registry.</p>
  *
- * <p>The class is plain Java (Gson plus the JDK only) so the bundled table can
- * be loaded in a headless JUnit JVM. It is a separate layer from the legacy
- * {@code core.sandbox.ElementTable} (which owns valence rules and atomic
- * masses); this registry only defines the element table itself.</p>
+ * <p>The class uses Gson and the JDK plus one guarded Forge mod-file lookup,
+ * so the bundled table can still be loaded in a headless JUnit JVM. It is a
+ * separate layer from the legacy {@code core.sandbox.ElementTable} (which owns
+ * valence rules and atomic masses); this registry only defines the element
+ * table itself.</p>
+ *
+ * <p>Resource lookup tries the Forge mod file first when FML is running (the
+ * production client mounts mod jars on a {@code union:} filesystem, where a
+ * classpath lookup is not enough), then falls back to the classpath so
+ * headless tests and tools keep loading the same bundled files.</p>
  */
 public final class ElementRegistry
 {
@@ -457,11 +465,20 @@ public final class ElementRegistry
      */
     static List<JsonDocument> readClasspathDocuments(String directory, List<String> errors) throws IOException
     {
+        Path forgeDirectory = forgeResourceDirectory(directory);
+        if (forgeDirectory != null)
+        {
+            ChemicalMod.LOGGER.debug("Element data '{}' resolved through the Forge mod file: {}",
+                    directory, forgeDirectory);
+            return readDirectoryDocuments(forgeDirectory, errors);
+        }
+
         ClassLoader loader = ElementRegistry.class.getClassLoader();
         URL url = loader == null
                 ? ClassLoader.getSystemResource(directory)
                 : loader.getResource(directory);
         if (url == null) throw new FileNotFoundException("classpath directory not found: " + directory);
+        ChemicalMod.LOGGER.debug("Element data '{}' resolved through the classpath: {}", directory, url);
 
         if ("file".equals(url.getProtocol()))
         {
@@ -480,7 +497,49 @@ public final class ElementRegistry
         {
             return readJarDocuments(url, directory, errors);
         }
+        if ("union".equals(url.getProtocol()))
+        {
+            // Forge's SecureJarHandler serves mod resources through a union:
+            // URL. Paths.get resolves it against the union filesystem that
+            // Forge already registered for the mod jar.
+            Path root;
+            try
+            {
+                root = Paths.get(url.toURI());
+            }
+            catch (Exception e)
+            {
+                throw new IOException("invalid union URL " + url, e);
+            }
+            return readDirectoryDocuments(root, errors);
+        }
         throw new IOException("unsupported classpath protocol '" + url.getProtocol() + "' for " + directory);
+    }
+
+    /**
+     * Locates a bundled data directory through Forge's mod file when FML is
+     * running. In a production client the mod jar is mounted on a union
+     * filesystem and its classloader exposes {@code union:} URLs; the mod file
+     * lookup returns a real {@link Path} on that filesystem. Returns
+     * {@code null} outside Forge (headless JUnit/tools) or when the directory
+     * is missing, so the classpath fallback handles it.
+     */
+    private static Path forgeResourceDirectory(String directory)
+    {
+        try
+        {
+            ModList modList = ModList.get();
+            if (modList == null) return null;
+            var info = modList.getModFileById(ChemicalMod.MODID);
+            if (info == null || info.getFile() == null) return null;
+            Path path = info.getFile().findResource(directory.split("/"));
+            return path != null && Files.isDirectory(path) ? path : null;
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            // FML is not initialised (JUnit): let the classpath reader try.
+            return null;
+        }
     }
 
     /** Lists the top-level JSON files of a directory, sorted by file name. */

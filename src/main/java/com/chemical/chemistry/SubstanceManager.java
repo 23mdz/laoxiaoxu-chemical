@@ -233,22 +233,58 @@ public final class SubstanceManager
 
     private static void loadFromModResources()
     {
+        Path dir = null;
         try
         {
-            Path dir = ModList.get().getModFileById(ChemicalMod.MODID).getFile()
-                    .findResource("data", "chemical", "substances");
-            if (dir != null && Files.isDirectory(dir))
+            ModList modList = ModList.get();
+            if (modList != null)
             {
-                try (Stream<Path> files = Files.walk(dir))
-                {
-                    files.filter(Files::isRegularFile)
-                            .filter(p -> p.toString().endsWith(".json"))
-                            .sorted()
-                            .forEach(p -> loadFile(p, "mod data"));
-                }
+                var info = modList.getModFileById(ChemicalMod.MODID);
+                if (info != null && info.getFile() != null)
+                    dir = info.getFile().findResource("data", "chemical", "substances");
             }
         }
-        catch (Exception e)
+        catch (RuntimeException | LinkageError e)
+        {
+            dir = null; // FML not initialised (headless tests/tools)
+        }
+        if (dir != null && Files.isDirectory(dir))
+        {
+            try (Stream<Path> files = Files.walk(dir))
+            {
+                files.filter(Files::isRegularFile)
+                        .filter(p -> p.toString().endsWith(".json"))
+                        .sorted()
+                        .forEach(p -> loadFile(p, "mod data"));
+            }
+            catch (IOException e)
+            {
+                ChemicalMod.LOGGER.error("Failed to load built-in substances", e);
+            }
+            return;
+        }
+        loadClasspathSubstances();
+    }
+
+    /**
+     * Headless fallback: when FML's {@link ModList} is not available (JUnit,
+     * tools), read the same bundled files through the classpath. Forge's
+     * {@code union:} URLs are handled by
+     * {@link ElementRegistry#readClasspathDocuments(String, List)}.
+     */
+    private static void loadClasspathSubstances()
+    {
+        List<String> errors = new ArrayList<>();
+        try
+        {
+            List<ElementRegistry.JsonDocument> documents =
+                    ElementRegistry.readClasspathDocuments("data/chemical/substances", errors);
+            for (String error : errors)
+                ChemicalMod.LOGGER.error("Built-in substance data: {}", error);
+            for (ElementRegistry.JsonDocument document : documents)
+                loadText(document.json(), document.source(), "mod data");
+        }
+        catch (IOException e)
         {
             ChemicalMod.LOGGER.error("Failed to load built-in substances", e);
         }
@@ -256,7 +292,17 @@ public final class SubstanceManager
 
     private static void loadFromConfig()
     {
-        Path dir = FMLPaths.CONFIGDIR.get().resolve("chemical").resolve("substances");
+        Path config;
+        try
+        {
+            config = FMLPaths.CONFIGDIR.get();
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            return; // FML not initialised (headless tests/tools): no config dir
+        }
+        if (config == null) return;
+        Path dir = config.resolve("chemical").resolve("substances");
         if (!Files.isDirectory(dir)) return;
         try (Stream<Path> files = Files.walk(dir))
         {
@@ -273,9 +319,23 @@ public final class SubstanceManager
 
     private static void loadFile(Path path, String source)
     {
+        String text;
         try
         {
-            String text = Files.readString(path);
+            text = Files.readString(path);
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.error("Bad substance file {} ({})", path, source, e);
+            return;
+        }
+        loadText(text, path.toString(), source);
+    }
+
+    private static void loadText(String text, String label, String source)
+    {
+        try
+        {
             JsonElement root = JsonParser.parseString(text);
             JsonArray arr = root.isJsonArray() ? root.getAsJsonArray()
                     : root.getAsJsonObject().getAsJsonArray("substances");
@@ -294,14 +354,14 @@ public final class SubstanceManager
                 catch (RuntimeException e)
                 {
                     // one bad entry must not take the rest of the file down
-                    ChemicalMod.LOGGER.error("Skipping bad substance entry in {}: {}", path, e.getMessage());
+                    ChemicalMod.LOGGER.error("Skipping bad substance entry in {}: {}", label, e.getMessage());
                 }
             }
-            ChemicalMod.LOGGER.info("Loaded {} substances from {}", arr.size(), path);
+            ChemicalMod.LOGGER.info("Loaded {} substances from {}", arr.size(), label);
         }
         catch (Exception e)
         {
-            ChemicalMod.LOGGER.error("Bad substance file {} ({})", path, source, e);
+            ChemicalMod.LOGGER.error("Bad substance file {} ({})", label, source, e);
         }
     }
 

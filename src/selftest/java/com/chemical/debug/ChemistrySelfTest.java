@@ -42,6 +42,7 @@ public final class ChemistrySelfTest
     public static int run(ServerLevel level)
     {
         ChemicalMod.LOGGER.info("=== Chemical chemistry self-test ===");
+        elementData();
         reactorBasics();
         passivation();
         azeotropeDistillation();
@@ -99,6 +100,69 @@ public final class ChemistrySelfTest
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
         return FAILURES;
+    }
+
+    /**
+     * V14 client fix: in the headless Forge server the element table must load
+     * through FML's mod file (the same route a production client uses), and
+     * the startup path must end at 208 authored + 62 element substances = 270.
+     */
+    private static void elementData()
+    {
+        var elements = com.chemical.chemistry.ElementRegistry.lastLoadReport();
+        check("element data loads 60 elements (got " + elements.elements()
+                        + ", errors=" + elements.errors().size() + ")",
+                elements.elements() == 60 && elements.ok());
+        var layers = com.chemical.chemistry.SubstanceLayersRegistry.lastLoadReport();
+        check("element substances load 62 records (got " + layers.substances()
+                        + ", errors=" + layers.errors().size() + ")",
+                layers.substances() == 62 && layers.ok());
+        var substances = com.chemical.chemistry.ElementSubstances.lastLoadReport();
+        check("element adapter registers 62 substances (registered=" + substances.registered()
+                        + ", skipped=" + substances.skipped() + ")",
+                substances.registered() == 62 && substances.skipped() == 0 && substances.ok());
+        int total = com.chemical.chemistry.SubstanceManager.all().size();
+        // The persistent config directory may carry guessed substances from
+        // earlier self-test runs (generated.json); subtract those entries so
+        // the shipped 208 + 62 element records are what is asserted here.
+        int configEntries = configSubstanceEntries();
+        check("substance manager holds 270 shipped+element substances (total=" + total
+                        + ", config=" + configEntries + ")",
+                total - configEntries == 270 && total >= 270);
+        check("element_fe resolves through the real startup load path",
+                com.chemical.chemistry.SubstanceManager.get("element_fe").isPresent()
+                        && com.chemical.chemistry.SubstanceManager.get("oxygen_dioxygen").isPresent());
+    }
+
+    private static int configSubstanceEntries()
+    {
+        try
+        {
+            java.nio.file.Path dir = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get()
+                    .resolve("chemical").resolve("substances");
+            if (!java.nio.file.Files.isDirectory(dir)) return 0;
+            int count = 0;
+            try (var files = java.nio.file.Files.list(dir))
+            {
+                for (java.nio.file.Path file : files
+                        .filter(java.nio.file.Files::isRegularFile)
+                        .filter(path -> path.toString().endsWith(".json"))
+                        .sorted().toList())
+                {
+                    var root = com.google.gson.JsonParser.parseString(
+                            java.nio.file.Files.readString(file));
+                    var arr = root.isJsonArray() ? root.getAsJsonArray()
+                            : root.getAsJsonObject().getAsJsonArray("substances");
+                    if (arr != null) count += arr.size();
+                }
+            }
+            return count;
+        }
+        catch (Exception e)
+        {
+            ChemicalMod.LOGGER.debug("config substance count unavailable: {}", e.toString());
+            return 0;
+        }
     }
 
     /**

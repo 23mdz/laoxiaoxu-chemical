@@ -39,6 +39,7 @@ public class ChemicalMod
         com.chemical.reaction.OdeReactionAdapter.clearCache();
         com.chemical.apparatus.flowsheet.ThermoAdapters.clearCache();
         com.chemical.chemistry.SubstanceManager.reload();
+        logElementProblems("content/data reload");
         com.chemical.reaction.ReactionRegistry.reload();
         com.chemical.chemistry.AzeotropeRegistry.reload();
         com.chemical.chemistry.PassivationRegistry.reload();
@@ -69,6 +70,7 @@ public class ChemicalMod
                 com.chemical.block.WorldgenResourceConfig.SPEC);
 
         SubstanceManager.loadBuiltin();
+        logElementProblems("startup");
         com.chemical.core.polymer.PolymerCatalog.loadBuiltin();
         ApparatusRegistry.loadBuiltin();
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
@@ -388,6 +390,42 @@ public class ChemicalMod
         LOGGER.info("Mineral catalogue ({}): {} row(s), {} ore(s), {} error(s), {} warning(s)",
                 reason, result.minerals().size(), ores,
                 result.errors().size(), result.warnings().size());
+    }
+
+    /**
+     * V14 element fix: the adapter's load report used to be discarded, so a
+     * missing element table (Forge {@code union:} resources) silently left the
+     * substance count at 208. Log every error once and always print one line
+     * with the counts so startup evidence is visible in the client log.
+     */
+    private static void logElementProblems(String reason)
+    {
+        com.chemical.chemistry.ElementRegistry.LoadReport elements =
+                com.chemical.chemistry.ElementRegistry.lastLoadReport();
+        com.chemical.chemistry.SubstanceLayersRegistry.LoadReport layers =
+                com.chemical.chemistry.SubstanceLayersRegistry.lastLoadReport();
+        com.chemical.chemistry.ElementSubstances.LoadReport substances =
+                com.chemical.chemistry.ElementSubstances.lastLoadReport();
+
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        for (java.util.List<String> report : java.util.List.of(
+                elements.errors(), layers.errors(), substances.errors()))
+            for (String error : report)
+                if (!errors.contains(error)) errors.add(error);
+
+        if (!errors.isEmpty())
+        {
+            LOGGER.error("Element data ({}) reported {} error(s)", reason, errors.size());
+            for (String error : errors)
+                LOGGER.error("  element: {}", error);
+        }
+        if (substances.skipped() > 0)
+            LOGGER.warn("Element data ({}): {} record(s) skipped because an authored substance owns the id",
+                    reason, substances.skipped());
+        LOGGER.info("Element data ({}): {} elements, {} elemental substances ({} explicit, {} generated), {} registered, {} skipped, {} error(s)",
+                reason, elements.elements(), substances.substances(), substances.explicitSubstances(),
+                substances.generatedSubstances(), substances.registered(), substances.skipped(),
+                errors.size());
     }
 
     private void onAddReloadListener(net.minecraftforge.event.AddReloadListenerEvent event)
