@@ -29,6 +29,16 @@ sourceSets {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
+    // V17-03 follow-up: dev-runtime attachment of the independent addon source
+    // tree. The same sources are compiled by the chemical_test_industry
+    // subproject into the standalone jar; this source set exists only so a real
+    // Forge dev server can load the addon as a mod with -Ptestindustry.
+    testindustry {
+        java.srcDir 'chemical_test_industry/src/main/java'
+        resources.srcDir 'chemical_test_industry/src/main/resources'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
 }
 
 minecraft {
@@ -74,7 +84,7 @@ minecraft {
     // These can be tweaked, removed, or duplicated as needed.
     runs {
         // applies to all the run configs below
-        configureEach {
+        configureEach { run ->
             workingDirectory project.file('run')
 
             // Recommended logging data for a userdev environment
@@ -97,6 +107,18 @@ minecraft {
                     if (project.hasProperty('selftest'))
                     {
                         source project.sourceSets.selftest
+                    }
+                }
+            }
+
+            // V17-03 follow-up: only when explicitly requested, attach the
+            // addon as a second mod so a dev server/client really loads it.
+            // The default verify run (runServer -Pselftest) is untouched.
+            if (project.hasProperty('testindustry') && (run.name == 'server' || run.name == 'client'))
+            {
+                mods {
+                    "chemical_test_industry" {
+                        source sourceSets.testindustry
                     }
                 }
             }

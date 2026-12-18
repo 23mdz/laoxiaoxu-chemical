@@ -41,6 +41,11 @@ class TestIndustryPackagingTest
             assertTrue(names.contains("assets/chemical_test_industry/blockstates/retort.json"));
             assertTrue(names.contains("assets/chemical_test_industry/models/block/retort.json"));
             assertTrue(names.contains("assets/chemical_test_industry/models/item/retort.json"));
+            assertTrue(names.contains("data/chemical/content_pack.json"),
+                    "content pack manifest must sit where Chemical's mod scan looks");
+            assertTrue(names.contains("data/chemical/substances.json"));
+            assertFalse(names.contains("content_pack.json"),
+                    "a manifest at the jar root is silently ignored by ContentPackLoader");
             assertTrue(names.contains("com/chemical/testindustry/TestIndustryMod.class"));
             assertTrue(names.contains("com/chemical/testindustry/block/RetortBlockEntity.class"));
             assertTrue(names.contains("com/chemical/testindustry/client/RetortScreen.class"));

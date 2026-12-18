@@ -35,6 +35,7 @@ public final class TestIndustryMod
                 registration.substanceId(), registration.deviceId(), registration.solverId(),
                 registration.modelIds().size(), registration.chemicalBaseExtended(),
                 registration.propertyProviderPresent());
+        TestIndustrySmoke.afterRegistration(registration);
     }
 
     /** Logger of the addon. */

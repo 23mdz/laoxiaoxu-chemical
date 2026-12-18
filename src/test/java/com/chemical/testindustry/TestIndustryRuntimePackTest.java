@@ -44,7 +44,7 @@ class TestIndustryRuntimePackTest
         {
             for (String name : new String[]{"content_pack.json", "substances.json"})
             {
-                var entry = jar.getJarEntry(name);
+                var entry = jar.getJarEntry("data/chemical/" + name);
                 assertNotNull(entry, "addon jar must ship " + name);
                 try (InputStream stream = jar.getInputStream(entry))
                 {
