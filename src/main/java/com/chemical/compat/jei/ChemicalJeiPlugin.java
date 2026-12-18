@@ -161,13 +161,15 @@ public class ChemicalJeiPlugin implements IModPlugin
 
         /**
          * V7.2b inferred-use line, e.g.
-         * {@code "fertilizer (estimated), explosive (estimated)"}. Pure
-         * {@link com.chemical.core.usecase.UseInference} data; the page shows
-         * no recipe or acquisition information.
+         * {@code "fertilizer (estimated), explosive (estimated)"}. V14-04
+         * data-driven categories append their declared label when it differs
+         * from the id, e.g. {@code "oxidizer/oxidizing agent (estimated)"}.
+         * Pure {@link com.chemical.core.usecase.UseInference} data; the page
+         * shows no recipe or acquisition information.
          */
         public String usesLine()
         {
-            return com.chemical.core.usecase.UseInference.infer(substance).summaryLine();
+            return com.chemical.core.usecase.UseInference.infer(substance).labelSummaryLine();
         }
     }
 

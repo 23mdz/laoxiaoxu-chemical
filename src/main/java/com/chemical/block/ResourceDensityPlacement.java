@@ -10,11 +10,12 @@ import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 import net.minecraft.world.level.levelgen.placement.RepeatingPlacement;
 
 /**
- * Repeat placement whose count is read from the Forge common config
- * ({@code chemical-common.toml}) instead of being baked into the placed-feature
- * JSON. One instance is read per (resource, chunk) at generation time, so
- * changing the config and reloading the world changes the ore density without
- * touching the data pack.
+ * Repeat placement whose count is resolved at generation time from the mineral
+ * catalogue ({@code data/chemical/minerals}, field {@code density}) with the
+ * Forge common config ({@code chemical-common.toml}) as an override, instead of
+ * being baked into the placed-feature JSON. One instance is read per
+ * (resource, chunk) at generation time, so changing the mineral row or the
+ * config and reloading changes the ore density without touching the data pack.
  *
  * <pre>
  * { "type": "chemical:resource_density", "resource": "salt_ore" }

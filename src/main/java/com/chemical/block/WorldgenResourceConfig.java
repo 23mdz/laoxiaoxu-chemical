@@ -1,8 +1,10 @@
 package com.chemical.block;
 
+import com.chemical.chemistry.Minerals;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Common config of the P3.7 survival resources. The numbers are vein counts
@@ -19,10 +21,16 @@ import java.util.Locale;
  *     peat_veins_per_chunk = 4
  * </pre>
  *
+ * <p>Since V14-01 the base count comes from the mineral row's {@code density}
+ * in {@code data/chemical/minerals}. A per-resource config value that differs
+ * from the old P3.7 default is still honoured as an explicit override, so
+ * existing configs keep working while editing the data file changes worldgen;
+ * the four shipped values match the old defaults (8 / 5 / 4 / 4).</p>
+ *
  * <p>{@link ResourceDensityPlacement} reads {@link #veinCount(String)} at
  * generation time. When the config has not been loaded yet (data generation,
- * early resource reload) the built-in defaults are used so the placed features
- * still resolve.</p>
+ * early resource reload) the mineral density (or the old defaults when a row
+ * is missing) is returned so the placed features still resolve.</p>
  */
 public final class WorldgenResourceConfig
 {
@@ -75,33 +83,83 @@ public final class WorldgenResourceConfig
     /** Vein count to place for one resource in one chunk (0 disables it). */
     public static int veinCount(String resource)
     {
-        if (!SPEC.isLoaded())
-        {
-            // Before the config is attached (data gen) keep the defaults: the
-            // placed feature must still resolve, and a value of 0 would make
-            // the registries look broken in previews.
-            return defaultVeins(resource);
-        }
-        if (!ENABLED.get()) return 0;
-        int base = switch (normalise(resource))
-        {
-            case "salt_ore" -> SALT_ORE_VEINS.get();
-            case "limestone" -> LIMESTONE_VEINS.get();
-            case "sulfur_ore" -> SULFUR_ORE_VEINS.get();
-            case "peat_block" -> PEAT_VEINS.get();
-            default -> 0;
-        };
+        String id = normalise(resource);
+        if (id.isEmpty()) return 0;
+        boolean configLoaded = SPEC.isLoaded();
+        if (configLoaded && !ENABLED.get()) return 0;
+        int base = baseVeins(id);
         if (base <= 0) return 0;
+        // Before the config is attached (data gen) keep the base untouched: the
+        // placed feature must still resolve, and a value of 0 would make the
+        // registries look broken in previews.
+        if (!configLoaded) return base;
         double multiplier = DENSITY_MULTIPLIER.get();
         if (!Double.isFinite(multiplier) || multiplier <= 0.0) return 0;
         long scaled = Math.round(base * multiplier);
         return (int) Math.max(0L, Math.min(MAX_VEINS, scaled));
     }
 
-    /** True when the resource id is one of the four P3.7 resources. */
+    /** True when the resource id is a known mineral ore (or a legacy P3.7 id). */
     public static boolean isKnownResource(String resource)
     {
-        return defaultVeins(resource) > 0;
+        String id = normalise(resource);
+        return Minerals.byId(id).filter(Minerals.Mineral::isOre).isPresent()
+                || legacyDefault(id) > 0;
+    }
+
+    /**
+     * Base veins before the multiplier: an explicit non-default config value
+     * wins, otherwise the mineral row's density is used, and a missing row
+     * falls back to the old P3.7 default.
+     */
+    private static int baseVeins(String id)
+    {
+        Integer override = configuredOverride(id);
+        if (override != null) return override;
+        Optional<Minerals.Mineral> mineral = Minerals.byId(id)
+                .filter(Minerals.Mineral::isOre);
+        if (mineral.isPresent()) return mineral.get().density();
+        return legacyDefault(id);
+    }
+
+    /**
+     * Per-resource config override. The old config keys only cover the four
+     * P3.7 resources; a value equal to the old default is indistinguishable
+     * from an untouched config, so the mineral data remains the base and only
+     * a changed value overrides it.
+     */
+    private static Integer configuredOverride(String id)
+    {
+        if (!SPEC.isLoaded()) return null;
+        int value;
+        int legacy;
+        switch (id)
+        {
+            case "salt_ore" ->
+            {
+                value = SALT_ORE_VEINS.get();
+                legacy = SALT_ORE_DEFAULT;
+            }
+            case "limestone" ->
+            {
+                value = LIMESTONE_VEINS.get();
+                legacy = LIMESTONE_DEFAULT;
+            }
+            case "sulfur_ore" ->
+            {
+                value = SULFUR_ORE_VEINS.get();
+                legacy = SULFUR_ORE_DEFAULT;
+            }
+            case "peat_block" ->
+            {
+                value = PEAT_VEINS.get();
+                legacy = PEAT_DEFAULT;
+            }
+            default -> {
+                return null;
+            }
+        }
+        return value == legacy ? null : value;
     }
 
     private static String normalise(String resource)
@@ -111,7 +169,7 @@ public final class WorldgenResourceConfig
         return trimmed.startsWith("chemical:") ? trimmed.substring("chemical:".length()) : trimmed;
     }
 
-    private static int defaultVeins(String resource)
+    private static int legacyDefault(String resource)
     {
         return switch (normalise(resource))
         {

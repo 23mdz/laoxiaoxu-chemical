@@ -39,8 +39,10 @@ import java.util.Set;
  * <p><b>Automatic generation is only a default.</b> Every element without an
  * explicit profile gets exactly one {@link Origin#GENERATED} placeholder with
  * formula = symbol, unknown structure, no properties and UNKNOWN evidence.
- * It is never installed into {@code SubstanceManager} and it never claims a
- * molecular/crystal model. Explicit data for an element suppresses its
+ * It never claims a molecular/crystal model. {@link ElementSubstances} installs
+ * the placeholders as default {@code SubstanceManager} entries at startup and
+ * reload; authored substance data loaded afterwards can override them. Explicit
+ * data for an element suppresses its
  * placeholder completely; two explicit C records (graphite, diamond) and two
  * explicit O records (O2, O3) demonstrate this. {@link #applyProfile(String,
  * String)} can add/override explicit records at runtime; overriding the

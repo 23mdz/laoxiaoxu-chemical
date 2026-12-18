@@ -50,6 +50,7 @@ public class ChemicalMod
         com.chemical.chemistry.ThermoRegistry.reload();
         com.chemical.chemistry.ionic.IonicRegistry.loadBuiltin();
         com.chemical.chemistry.SafetyRegistry.reload();
+        reloadMinerals("content/data reload");
         com.chemical.content.ContentPackLoader.loadAndApply();
         com.chemical.apparatus.ApparatusRegistry.reload();
         com.chemical.content.ContentPackLoader.loadAndApply();
@@ -84,6 +85,7 @@ public class ChemicalMod
         com.chemical.chemistry.ThermoRegistry.loadBuiltin();
         com.chemical.chemistry.ionic.IonicRegistry.loadBuiltin();
         com.chemical.chemistry.SafetyRegistry.loadBuiltin();
+        logMineralProblems("startup", com.chemical.chemistry.Minerals.loadBuiltin());
         com.chemical.content.ContentPackLoader.loadAndApply();
         logContentProblems();
 
@@ -199,6 +201,7 @@ public class ChemicalMod
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelUnload);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onPlayerLogout);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListener);
 
         ChemicalRegistries.ITEMS.register(bus);
         ChemicalRegistries.BLOCKS.register(bus);
@@ -355,6 +358,41 @@ public class ChemicalMod
     private void registerCommands(net.minecraftforge.event.RegisterCommandsEvent event)
     {
         com.chemical.command.ChemicalCommands.register(event.getDispatcher());
+    }
+
+    /**
+     * Reloads the mineral catalogue and logs its diagnostics. Called by the
+     * server resource reload and by {@link #reloadData()} (content-pack reload).
+     * The block/item ids are taken from the live registries so unknown
+     * references in the mineral data are reported instead of being silent.
+     */
+    public static void reloadMinerals(String reason)
+    {
+        logMineralProblems(reason, com.chemical.chemistry.Minerals.reload(
+                com.chemical.chemistry.MineralReloadListener.knownReferences()));
+    }
+
+    private static void logMineralProblems(String reason,
+                                           com.chemical.chemistry.Minerals.LoadResult result)
+    {
+        if (!result.errors().isEmpty())
+        {
+            LOGGER.error("Mineral data ({}) reported {} error(s)", reason, result.errors().size());
+            for (String error : result.errors())
+                LOGGER.error("  mineral: {}", error);
+        }
+        for (String warning : result.warnings())
+            LOGGER.warn("  mineral: {}", warning);
+        long ores = result.minerals().values().stream()
+                .filter(com.chemical.chemistry.Minerals.Mineral::isOre).count();
+        LOGGER.info("Mineral catalogue ({}): {} row(s), {} ore(s), {} error(s), {} warning(s)",
+                reason, result.minerals().size(), ores,
+                result.errors().size(), result.warnings().size());
+    }
+
+    private void onAddReloadListener(net.minecraftforge.event.AddReloadListenerEvent event)
+    {
+        event.addListener(new com.chemical.chemistry.MineralReloadListener());
     }
 
     private void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event)

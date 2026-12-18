@@ -382,62 +382,54 @@ public final class ChemicalRegistries
     }
 
     /**
-     * P3.7 survivable world resources: four generator blocks (salt ore,
-     * limestone, sulfur ore, peat), the material items they drop / process into,
-     * and the config-driven {@code chemical:resource_density} placement
-     * modifier. Every block ships a loot table under
-     * {@code data/chemical/loot_tables/blocks/} and a configured/placed feature +
-     * Forge biome modifier under {@code data/chemical/worldgen} /
-     * {@code data/chemical/forge/biome_modifier}.
+     * P3.7 survivable world resources: the ore blocks derived from the mineral
+     * catalogue ({@code data/chemical/minerals}), the material items they drop
+     * / process into, and the data/config-driven {@code chemical:resource_density}
+     * placement modifier.
+     *
+     * <p>V14-01: ore rows with a {@code chemical:} {@code ore_block} register
+     * their block and block item here (the four shipped ids keep their old
+     * properties and order; extra rows get stone-like defaults). Their drops
+     * come from the same row through {@link com.chemical.block.MineralOreBlock}.
+     * The old loot tables and configured/placed features + Forge biome
+     * modifiers under {@code data/chemical/loot_tables/blocks},
+     * {@code data/chemical/worldgen} and {@code data/chemical/forge/biome_modifier}
+     * remain as fallback and shipped-data references.</p>
      */
     public static void registerResources()
     {
-        net.minecraft.world.level.block.Block.Properties saltProps =
-                net.minecraft.world.level.block.Block.Properties.of()
-                        .mapColor(net.minecraft.world.level.material.MapColor.STONE)
-                        .strength(3.0f, 3.0f)
-                        .requiresCorrectToolForDrops()
-                        .sound(net.minecraft.world.level.block.SoundType.STONE);
-        net.minecraft.world.level.block.Block.Properties limestoneProps =
-                net.minecraft.world.level.block.Block.Properties.of()
-                        .mapColor(net.minecraft.world.level.material.MapColor.SAND)
-                        .strength(1.8f, 4.0f)
-                        .requiresCorrectToolForDrops()
-                        .sound(net.minecraft.world.level.block.SoundType.STONE);
-        net.minecraft.world.level.block.Block.Properties sulfurProps =
-                net.minecraft.world.level.block.Block.Properties.of()
-                        .mapColor(net.minecraft.world.level.material.MapColor.STONE)
-                        .strength(2.8f, 3.0f)
-                        .requiresCorrectToolForDrops()
-                        .sound(net.minecraft.world.level.block.SoundType.STONE);
-        net.minecraft.world.level.block.Block.Properties peatProps =
-                net.minecraft.world.level.block.Block.Properties.of()
-                        .mapColor(net.minecraft.world.level.material.MapColor.DIRT)
-                        .strength(0.7f, 0.8f)
-                        .requiresCorrectToolForDrops()
-                        .sound(net.minecraft.world.level.block.SoundType.GRASS);
-
-        SALT_ORE_BLOCK = BLOCKS.register("salt_ore",
-                () -> new Block(saltProps));
-        LIMESTONE_BLOCK = BLOCKS.register("limestone",
-                () -> new Block(limestoneProps));
-        SULFUR_ORE_BLOCK = BLOCKS.register("sulfur_ore",
-                () -> new Block(sulfurProps));
-        PEAT_BLOCK = BLOCKS.register("peat_block",
-                () -> new Block(peatProps));
-
-        RESOURCE_ITEMS.add(ITEMS.register("salt_ore",
-                () -> new com.chemical.item.ResourceBlockItem(SALT_ORE_BLOCK.get(),
-                        new Item.Properties())));
-        RESOURCE_ITEMS.add(ITEMS.register("limestone",
-                () -> new com.chemical.item.ResourceBlockItem(LIMESTONE_BLOCK.get(),
-                        new Item.Properties())));
-        RESOURCE_ITEMS.add(ITEMS.register("sulfur_ore",
-                () -> new com.chemical.item.ResourceBlockItem(SULFUR_ORE_BLOCK.get(),
-                        new Item.Properties())));
-        RESOURCE_ITEMS.add(ITEMS.register("peat_block",
-                () -> new com.chemical.item.ResourceBlockItem(PEAT_BLOCK.get(),
-                        new Item.Properties())));
+        com.chemical.chemistry.Minerals.loadBuiltin();
+        for (com.chemical.chemistry.Minerals.Mineral mineral
+                : com.chemical.chemistry.Minerals.ores())
+        {
+            if (!mineral.oreBlock().startsWith("chemical:"))
+                ChemicalMod.LOGGER.warn(
+                        "Mineral '{}' targets '{}' outside the chemical namespace; ore block registration skipped",
+                        mineral.id(), mineral.oreBlock());
+        }
+        for (com.chemical.chemistry.Minerals.Mineral mineral
+                : com.chemical.chemistry.Minerals.chemicalOres())
+        {
+            String path = mineral.oreBlock().substring("chemical:".length());
+            net.minecraft.world.level.block.Block.Properties properties = mineralOreProperties(path);
+            RegistryObject<Block> block = BLOCKS.register(path,
+                    () -> new com.chemical.block.MineralOreBlock(properties));
+            RESOURCE_ITEMS.add(ITEMS.register(path,
+                    () -> new com.chemical.item.ResourceBlockItem(block.get(),
+                            new Item.Properties())));
+            switch (path)
+            {
+                case "salt_ore" -> SALT_ORE_BLOCK = block;
+                case "limestone" -> LIMESTONE_BLOCK = block;
+                case "sulfur_ore" -> SULFUR_ORE_BLOCK = block;
+                case "peat_block" -> PEAT_BLOCK = block;
+                default -> { }
+            }
+        }
+        if (SALT_ORE_BLOCK == null || LIMESTONE_BLOCK == null
+                || SULFUR_ORE_BLOCK == null || PEAT_BLOCK == null)
+            ChemicalMod.LOGGER.error("Mineral data did not register all four P3.7 ore blocks "
+                    + "(salt_ore / limestone / sulfur_ore / peat_block)");
 
         ROCK_SALT_ITEM = ITEMS.register("rock_salt",
                 () -> new com.chemical.item.ResourceMaterialItem(new Item.Properties()));
@@ -468,6 +460,43 @@ public final class ChemicalRegistries
                         return com.chemical.block.ResourceDensityPlacement.CODEC.codec();
                     }
                 });
+    }
+
+    /**
+     * Properties of a data-registered ore block. The four shipped ids keep the
+     * exact P3.7 properties; any extra mineral row gets the salt-ore stone
+     * defaults so it is solid, mineable and tool-gated without code changes.
+     */
+    private static net.minecraft.world.level.block.Block.Properties mineralOreProperties(String path)
+    {
+        return switch (path)
+        {
+            case "salt_ore" -> net.minecraft.world.level.block.Block.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.STONE)
+                    .strength(3.0f, 3.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.STONE);
+            case "limestone" -> net.minecraft.world.level.block.Block.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.SAND)
+                    .strength(1.8f, 4.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.STONE);
+            case "sulfur_ore" -> net.minecraft.world.level.block.Block.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.STONE)
+                    .strength(2.8f, 3.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.STONE);
+            case "peat_block" -> net.minecraft.world.level.block.Block.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.DIRT)
+                    .strength(0.7f, 0.8f)
+                    .requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.GRASS);
+            default -> net.minecraft.world.level.block.Block.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.STONE)
+                    .strength(3.0f, 3.0f)
+                    .requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.STONE);
+        };
     }
 
     /**

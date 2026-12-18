@@ -4,10 +4,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -21,8 +23,12 @@ import java.util.Set;
  * ({@code item} + {@code count}), a rarity tier and an optional per-chunk
  * density. The four ore rows reproduce the shipped loot tables (2 rock salt /
  * 1 limestone / 2 sulfur / 2 peat) and the old vein defaults (8 / 5 / 4 / 4).
- * Nothing in worldgen reads this table yet, so the existing world generation
- * and drops are unchanged.</p>
+ * V14 runtime wiring reads the loaded table from production code:
+ * {@code ChemicalRegistries} registers the ore blocks from
+ * {@link #chemicalOres()}, {@link #densityOf} feeds
+ * {@code WorldgenResourceConfig.veinCount}, and {@link #dropForOreBlock} feeds
+ * the ore block drop override. The shipped loot tables and worldgen JSON stay
+ * in place as fallback/consistency references.</p>
  *
  * <p><strong>Problem:</strong> the P3.7 minerals lived only in block code,
  * loot tables and the Forge config; there was no reviewable data row to
@@ -39,9 +45,9 @@ import java.util.Set;
  * and lazy-load flag. The class touches no Minecraft class, so the catalogue
  * and its validation run in a plain JUnit JVM.</p>
  *
- * <p><strong>Callers:</strong> presently JUnit only (V14-01); the V14 worldgen
- * and content-pack wiring can resolve rows through {@link #byId} and
- * {@link #byOreBlock} once that layer exists.</p>
+ * <p><strong>Callers:</strong> production ({@code ChemicalRegistries},
+ * {@code WorldgenResourceConfig}, {@code MineralOreBlock}, {@code ChemicalMod}
+ * and {@code MineralReloadListener}) plus JUnit.</p>
  */
 public final class Minerals
 {
@@ -196,10 +202,20 @@ public final class Minerals
      */
     public static synchronized LoadResult loadBuiltin()
     {
+        return loadBuiltin(KnownReferences.NONE);
+    }
+
+    /**
+     * Like {@link #loadBuiltin()} but checks references against the supplied
+     * known ids. The first load decides which diagnostics are kept; use
+     * {@link #reload(KnownReferences)} to re-read the resources.
+     */
+    public static synchronized LoadResult loadBuiltin(KnownReferences known)
+    {
         if (!loaded)
         {
             loaded = true;
-            snapshot = MineralsLoader.loadBundled();
+            snapshot = MineralsLoader.loadBundled(known == null ? KnownReferences.NONE : known);
         }
         return snapshot;
     }
@@ -207,8 +223,32 @@ public final class Minerals
     /** Clears the cached table and loads the bundled resources again. */
     public static synchronized LoadResult reload()
     {
+        return reload(KnownReferences.NONE);
+    }
+
+    /**
+     * Clears the cached table and loads the bundled resources again, checking
+     * references against the supplied known ids (runtime reload uses the live
+     * block/item registries).
+     */
+    public static synchronized LoadResult reload(KnownReferences known)
+    {
         loaded = false;
-        return loadBuiltin();
+        return loadBuiltin(known);
+    }
+
+    /**
+     * Installs an already loaded table as the active snapshot. Used by tests
+     * and by content-pack style overlays that have already run
+     * {@link MineralsLoader}; the snapshot is immutable and replaces the
+     * previous one atomically.
+     */
+    public static synchronized LoadResult install(LoadResult result)
+    {
+        Objects.requireNonNull(result, "result");
+        snapshot = result;
+        loaded = true;
+        return snapshot;
     }
 
     private static LoadResult table()
@@ -253,6 +293,36 @@ public final class Minerals
         for (Mineral mineral : table().minerals().values())
             if (mineral.isOre()) ores.add(mineral);
         return List.copyOf(ores);
+    }
+
+    /**
+     * Ore rows whose block lives in the {@code chemical:} namespace, in index
+     * order and unique by block id. This is the list the ore block/item
+     * registration is built from; foreign-namespace rows cannot be registered
+     * by this mod and are left out.
+     */
+    public static List<Mineral> chemicalOres()
+    {
+        List<Mineral> result = new ArrayList<>();
+        Set<String> seenBlocks = new HashSet<>();
+        for (Mineral mineral : ores())
+        {
+            if (!mineral.oreBlock().startsWith("chemical:")) continue;
+            if (seenBlocks.add(mineral.oreBlock())) result.add(mineral);
+        }
+        return List.copyOf(result);
+    }
+
+    /** Veins-per-chunk of an ore row; 0 for unknown ids and non-ore rows. */
+    public static int densityOf(@Nullable String id)
+    {
+        return byId(id).filter(Mineral::isOre).map(Mineral::density).orElse(0);
+    }
+
+    /** Drop of the mineral owning an ore block; bare ids default to {@code chemical:}. */
+    public static Optional<Drop> dropForOreBlock(@Nullable String blockId)
+    {
+        return byOreBlock(blockId).map(Mineral::drop);
     }
 
     /** Structural errors from the last bundled load (empty when all rows were accepted). */

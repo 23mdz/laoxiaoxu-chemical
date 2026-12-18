@@ -289,6 +289,29 @@ public final class UseInference
             }
             return text.toString();
         }
+
+        /**
+         * Like {@link #summaryLine()} but appends a declared category's display
+         * label when it differs from its id, e.g.
+         * {@code "oxidizer/oxidizing agent (estimated)"}. The labels come from
+         * the rule document's {@code domains} definitions, so no language key
+         * is required.
+         */
+        public String labelSummaryLine()
+        {
+            if (uses.isEmpty()) return "UNKNOWN";
+            StringBuilder text = new StringBuilder();
+            for (InferredUse use : uses)
+            {
+                if (text.length() > 0) text.append(", ");
+                text.append(use.useId());
+                UseDomain domain = UseInference.domain(use.useId()).orElse(null);
+                if (domain != null && !domain.label().equals(use.useId()))
+                    text.append('/').append(domain.label());
+                text.append(" (").append(use.confidence().key()).append(')');
+            }
+            return text.toString();
+        }
     }
 
     // -------------------------------------------------------------- state ----

@@ -465,6 +465,13 @@ public final class ChemicalCommands
         for (com.chemical.core.usecase.UseInference.InferredUse use : result.uses())
         {
             lines.add("  - " + use.useId() + " (" + use.confidence() + ") rule=" + use.ruleId());
+            com.chemical.core.usecase.UseInference.domain(use.useId()).ifPresent(domain ->
+            {
+                lines.add("      label=" + domain.label());
+                if (!domain.description().isBlank())
+                    lines.add("      description=" + domain.description());
+            });
+            if (!use.source().isBlank()) lines.add("      source=" + use.source());
             lines.add("      params=" + paramsText(use.params()));
             if (!use.evidence().isBlank()) lines.add("      evidence=" + use.evidence());
         }

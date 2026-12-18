@@ -223,6 +223,10 @@ public final class SubstanceManager
     {
         if (builtinLoaded) return;
         builtinLoaded = true;
+        // V14-02/03 wiring: install the elemental substances for the 60 elements
+        // first; the hand-written substance JSON below then wins any id/formula
+        // collision.
+        ElementSubstances.registerBuiltin();
         loadFromModResources();
         loadFromConfig();
     }

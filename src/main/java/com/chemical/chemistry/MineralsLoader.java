@@ -10,8 +10,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -108,6 +112,62 @@ public final class MineralsLoader
                     List.of());
         }
         return load(index, MineralsLoader::readResource, known);
+    }
+
+    /**
+     * Loads a mineral table from a directory laid out like
+     * {@code data/chemical/minerals}: {@code index.json} plus the files it
+     * lists. This is the file-system entry point for content packs and tests;
+     * missing files and malformed JSON become diagnostics and never throw.
+     */
+    public static LoadResult loadDirectory(Path directory, KnownReferences known)
+    {
+        if (directory == null)
+            return new LoadResult(Map.of(), List.of("mineral directory is missing"), List.of());
+        Path indexFile = directory.resolve(INDEX_FILE);
+        if (!Files.isRegularFile(indexFile))
+            return new LoadResult(Map.of(),
+                    List.of("missing mineral index " + indexFile), List.of());
+        String indexText;
+        try
+        {
+            indexText = Files.readString(indexFile, StandardCharsets.UTF_8);
+        }
+        catch (IOException e)
+        {
+            return new LoadResult(Map.of(),
+                    List.of(indexFile + ": could not be read (" + e.getMessage() + ")"), List.of());
+        }
+        JsonObject index;
+        try
+        {
+            JsonElement parsed = JsonParser.parseString(indexText);
+            if (parsed == null || !parsed.isJsonObject())
+            {
+                return new LoadResult(Map.of(),
+                        List.of(indexFile + ": root must be a JSON object"), List.of());
+            }
+            index = parsed.getAsJsonObject();
+        }
+        catch (RuntimeException e)
+        {
+            return new LoadResult(Map.of(),
+                    List.of(indexFile + ": invalid JSON (" + e.getMessage() + ")"), List.of());
+        }
+        return load(index, fileName ->
+        {
+            Path file = directory.resolve(fileName);
+            try
+            {
+                return Files.isRegularFile(file)
+                        ? Files.readString(file, StandardCharsets.UTF_8)
+                        : null;
+            }
+            catch (IOException e)
+            {
+                throw new UncheckedIOException(e);
+            }
+        }, known);
     }
 
     /**
