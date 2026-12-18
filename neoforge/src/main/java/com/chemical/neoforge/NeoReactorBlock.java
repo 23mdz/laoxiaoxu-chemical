@@ -21,8 +21,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import javax.annotation.Nullable;
 
 /**
- * V20 P1 reactor block. Right-click adds 100 mol of the first loaded substance;
- * sneak-right-click opens the read-only P2c screen.
+ * V20 P3 reactor block. A normal right-click opens the read-only reactor
+ * screen; sneak-right-click adds one data batch of reactants (about 1 mol
+ * ethanol + 1 mol acetic acid) so the real ODE reaction can be fed by hand.
  */
 public class NeoReactorBlock extends BaseEntityBlock
 {
@@ -73,12 +74,13 @@ public class NeoReactorBlock extends BaseEntityBlock
         {
             if (player.isShiftKeyDown())
             {
-                player.openMenu(reactor, pos);
+                reactor.addFeed(1.0);
+                player.displayClientMessage(Component.literal(
+                        "+1 batch feed (ethanol + acetic_acid) -> " + reactor.status()), false);
             }
             else
             {
-                reactor.addInput(100.0);
-                player.displayClientMessage(Component.literal("+100 mol water -> " + reactor.status()), false);
+                player.openMenu(reactor, pos);
             }
         }
         return InteractionResult.SUCCESS;

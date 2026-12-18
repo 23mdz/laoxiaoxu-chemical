@@ -8,8 +8,9 @@ import net.minecraft.world.entity.player.Inventory;
 import java.util.Locale;
 
 /**
- * V20 P2c minimal read-only reactor screen. It draws a plain filled panel
- * (no texture asset) and the values carried by the menu data slots.
+ * V20 P3 minimal read-only reactor screen. It draws a plain filled panel (no
+ * texture asset) and the values carried by the menu data slots: input/output,
+ * temperature, ticks and the four real-ODE species inventories.
  */
 public class NeoReactorScreen extends AbstractContainerScreen<NeoReactorMenu>
 {
@@ -20,7 +21,7 @@ public class NeoReactorScreen extends AbstractContainerScreen<NeoReactorMenu>
     {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 92;
+        this.imageHeight = 124;
     }
 
     @Override
@@ -39,14 +40,27 @@ public class NeoReactorScreen extends AbstractContainerScreen<NeoReactorMenu>
     {
         guiGraphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TITLE_COLOR, false);
         int x = this.titleLabelX;
-        int y = 28;
-        guiGraphics.drawString(this.font, Component.literal(String.format(Locale.ROOT,
-                "Input: %.3f mol", this.menu.getInputMoles())), x, y, TEXT_COLOR, false);
-        guiGraphics.drawString(this.font, Component.literal(String.format(Locale.ROOT,
-                "Output: %.3f mol", this.menu.getOutputMoles())), x, y + 12, TEXT_COLOR, false);
-        guiGraphics.drawString(this.font, Component.literal(String.format(Locale.ROOT,
-                "Temperature: %.2f K", this.menu.getTemperatureK())), x, y + 24, TEXT_COLOR, false);
+        int y = 26;
+        guiGraphics.drawString(this.font, line("Input: %.3f mol", this.menu.getInputMoles()),
+                x, y, TEXT_COLOR, false);
+        guiGraphics.drawString(this.font, line("Output: %.3f mol", this.menu.getOutputMoles()),
+                x, y + 12, TEXT_COLOR, false);
+        guiGraphics.drawString(this.font, line("Temperature: %.2f K", this.menu.getTemperatureK()),
+                x, y + 24, TEXT_COLOR, false);
         guiGraphics.drawString(this.font, Component.literal("Ticks: " + this.menu.getTicks()),
                 x, y + 36, TEXT_COLOR, false);
+        guiGraphics.drawString(this.font, line("Ethanol: %.3f mol", this.menu.getEthanolMoles()),
+                x, y + 48, TEXT_COLOR, false);
+        guiGraphics.drawString(this.font, line("Acetic acid: %.3f mol", this.menu.getAceticAcidMoles()),
+                x, y + 60, TEXT_COLOR, false);
+        guiGraphics.drawString(this.font, line("Ethyl acetate: %.3f mol", this.menu.getEthylAcetateMoles()),
+                x, y + 72, TEXT_COLOR, false);
+        guiGraphics.drawString(this.font, line("Water: %.3f mol", this.menu.getWaterMoles()),
+                x, y + 84, TEXT_COLOR, false);
+    }
+
+    private static Component line(String format, double value)
+    {
+        return Component.literal(String.format(Locale.ROOT, format, value));
     }
 }

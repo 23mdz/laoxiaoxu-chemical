@@ -10,14 +10,16 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * V20 P2c minimal reactor menu. It has no slots; the only payload is the
- * read-only data slots rendered by {@link NeoReactorScreen}. The server-side
- * instance is backed by the block entity's live {@link ContainerData}, while
- * the client-side instance is filled by the vanilla data-slot packets.
+ * V20 P3 minimal reactor menu. It has no slots; the payload is eight read-only
+ * data slots rendered by {@link NeoReactorScreen}: input/output totals,
+ * temperature, ticks and the four species inventories of the real ODE state.
+ * The server-side instance is backed by the block entity's live
+ * {@link ContainerData}, while the client-side instance is filled by the
+ * vanilla data-slot packets.
  */
 public class NeoReactorMenu extends AbstractContainerMenu
 {
-    public static final int DATA_COUNT = 4;
+    public static final int DATA_COUNT = 8;
 
     private final BlockPos pos;
     private final ContainerData data;
@@ -58,6 +60,26 @@ public class NeoReactorMenu extends AbstractContainerMenu
     public int getTicks()
     {
         return data.get(3);
+    }
+
+    public double getEthanolMoles()
+    {
+        return data.get(4) / 1000.0;
+    }
+
+    public double getAceticAcidMoles()
+    {
+        return data.get(5) / 1000.0;
+    }
+
+    public double getEthylAcetateMoles()
+    {
+        return data.get(6) / 1000.0;
+    }
+
+    public double getWaterMoles()
+    {
+        return data.get(7) / 1000.0;
     }
 
     @Override

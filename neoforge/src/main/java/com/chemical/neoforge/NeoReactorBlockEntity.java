@@ -1,5 +1,6 @@
 package com.chemical.neoforge;
 
+import com.chemical.ChemConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -14,18 +15,31 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Locale;
+
 /**
- * V20 P1 reactor block entity: one input pool, first-order conversion from the
- * first loaded reaction, NBT persistence and a small status readout. The full
- * Vessel engine is ported in P2.
+ * V20 P3 reactor block entity. The P1 first-order surrogate is replaced by the
+ * ported simulation kernel: the migrated {@code esterification} data is mapped
+ * to a {@link NeoReactorEngine} (forward + reverse ODE steps) and advanced with
+ * the ported {@link com.chemical.sim.Rk4Solver} once per server tick.
+ *
+ * <p>Species inventory: ethanol, acetic acid, ethyl acetate and water. NBT
+ * fields are {@code ethanolMoles}, {@code aceticAcidMoles},
+ * {@code ethylAcetateMoles}, {@code waterMoles}, {@code temperatureK} and
+ * {@code ticks}. Older P1/P2 saves ({@code inputMoles} only) migrate that water
+ * pool into {@code waterMoles}; the old surrogate {@code outputMoles} has no
+ * species meaning and is dropped.</p>
  */
 public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 {
-    private double inputMoles;
-    private double outputMoles;
+    private NeoReactorEngine engine;
+    private boolean engineFailed;
+    private final double[] pendingMoles = new double[NeoReactorEngine.SPECIES_IDS.size()];
+    private boolean hasPending;
     private double temperatureK = 298.15;
     private long ticks;
     private static volatile String lastStatus = "no reactor ticked yet";
+
     private final ContainerData dataAccess = new ContainerData()
     {
         @Override
@@ -33,10 +47,14 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         {
             return switch (index)
             {
-                case 0 -> milli(inputMoles);
-                case 1 -> milli(outputMoles);
+                case 0 -> milli(getInputMoles());
+                case 1 -> milli(getOutputMoles());
                 case 2 -> centi(temperatureK);
                 case 3 -> (int) Math.min(Integer.MAX_VALUE, Math.max(0L, ticks));
+                case 4 -> milli(getEthanolMoles());
+                case 5 -> milli(getAceticAcidMoles());
+                case 6 -> milli(getEthylAcetateMoles());
+                case 7 -> milli(getWaterMoles());
                 default -> 0;
             };
         }
@@ -64,35 +82,135 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         if (level.isClientSide) return;
         be.temperatureK = NeoDeviceLogic.coolReactor(be.temperatureK);
         be.ticks++;
-        NeoData.ReactionDef reaction = NeoData.firstReaction();
-        if (reaction != null && be.inputMoles > 0.0)
+        NeoReactorEngine eng = be.ensureEngine();
+        if (eng != null)
         {
-            double converted = NeoReaction.advance(be.inputMoles, reaction.kPerSecond(), 0.05);
-            be.inputMoles -= converted;
-            be.outputMoles += converted;
+            eng.setTemperatureK(be.temperatureK);
+            eng.tick(ChemConstants.TICK_SECONDS);
+            // The kernel's reaction enthalpy feeds back into the stored
+            // temperature; external cooling/mantle heat still act next tick.
+            be.temperatureK = eng.temperatureK();
         }
-        lastStatus = "reactor[" + pos.toShortString() + "] in=" + String.format("%.3f", be.inputMoles)
-                + "mol out=" + String.format("%.3f", be.outputMoles)
-                + "mol T=" + String.format("%.1f", be.temperatureK) + "K ticks=" + be.ticks;
+        lastStatus = "reactor[" + pos.toShortString() + "] in=" + f3(be.getInputMoles())
+                + "mol out=" + f3(be.getOutputMoles())
+                + "mol T=" + f1(be.temperatureK) + "K ticks=" + be.ticks
+                + " ethanol=" + f3(be.getEthanolMoles())
+                + " acetic_acid=" + f3(be.getAceticAcidMoles())
+                + " ethyl_acetate=" + f3(be.getEthylAcetateMoles())
+                + " water=" + f3(be.getWaterMoles());
         if ((be.ticks & 20L) == 0L) be.setChanged();
     }
 
-    public void addInput(double moles)
+    private NeoReactorEngine ensureEngine()
     {
-        inputMoles += Math.max(0.0, moles);
+        if (engine != null) return engine;
+        if (engineFailed) return null;
+        if (NeoData.loadCount() == 0) return null;
+        NeoReactorEngine created = NeoData.newReactorEngine();
+        if (created == null)
+        {
+            engineFailed = true;
+            return null;
+        }
+        engine = created;
+        if (hasPending)
+        {
+            for (int i = 0; i < pendingMoles.length; i++)
+                engine.setMoles(NeoReactorEngine.SPECIES_IDS.get(i), pendingMoles[i]);
+            hasPending = false;
+        }
+        return engine;
+    }
+
+    /** Adds one or more data batches (about 1 mol ethanol + 1 mol acetic acid each). */
+    public void addInput(double batches)
+    {
+        if (!(batches > 0.0) || !Double.isFinite(batches)) return;
+        NeoReactorEngine eng = ensureEngine();
+        if (eng != null)
+        {
+            eng.chargeFeed(batches);
+        }
+        else
+        {
+            pendingMoles[speciesIndex(NeoReactorEngine.ETHANOL)] += batches;
+            pendingMoles[speciesIndex(NeoReactorEngine.ACETIC_ACID)] += batches;
+            hasPending = true;
+        }
         setChanged();
     }
 
-    /** Pump-to-reactor water input entry point. */
-    public void addWaterInput(double moles)
+    public void addFeed(double batches)
     {
-        addInput(moles);
+        addInput(batches);
     }
 
-    /** Read-only water input pool used by the P2b device line and tests. */
+    /** Pump-to-reactor water input entry point (water is solved as a species). */
+    public void addWaterInput(double moles)
+    {
+        if (!(moles > 0.0) || !Double.isFinite(moles)) return;
+        NeoReactorEngine eng = ensureEngine();
+        if (eng != null)
+        {
+            eng.addWater(moles);
+        }
+        else
+        {
+            pendingMoles[speciesIndex(NeoReactorEngine.WATER)] += moles;
+            hasPending = true;
+        }
+        setChanged();
+    }
+
+    /** Read-only water inventory used by the P2b pump line and tests. */
     public double getWaterInput()
     {
-        return inputMoles;
+        return getWaterMoles();
+    }
+
+    public double getWaterMoles()
+    {
+        return storedMoles(NeoReactorEngine.WATER);
+    }
+
+    public double getEthanolMoles()
+    {
+        return storedMoles(NeoReactorEngine.ETHANOL);
+    }
+
+    public double getAceticAcidMoles()
+    {
+        return storedMoles(NeoReactorEngine.ACETIC_ACID);
+    }
+
+    public double getEthylAcetateMoles()
+    {
+        return storedMoles(NeoReactorEngine.ETHYL_ACETATE);
+    }
+
+    /** Total reactant inventory (ethanol + acetic acid). */
+    public double getInputMoles()
+    {
+        return getEthanolMoles() + getAceticAcidMoles();
+    }
+
+    /** Product output (ethyl acetate). */
+    public double getOutputMoles()
+    {
+        return getEthylAcetateMoles();
+    }
+
+    private double storedMoles(String id)
+    {
+        if (engine != null) return engine.moles(id);
+        return hasPending ? pendingMoles[speciesIndex(id)] : 0.0;
+    }
+
+    private static int speciesIndex(String id)
+    {
+        int index = NeoReactorEngine.SPECIES_IDS.indexOf(id);
+        if (index < 0) throw new IllegalArgumentException("unknown reactor species " + id);
+        return index;
     }
 
     public double getTemperatureK()
@@ -104,6 +222,7 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
     {
         if (!Double.isFinite(kelvin)) return;
         temperatureK = Math.max(0.0, kelvin);
+        if (engine != null) engine.setTemperatureK(temperatureK);
         setChanged();
     }
 
@@ -116,9 +235,13 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 
     public String status()
     {
-        return "reactor[" + worldPosition.toShortString() + "] in=" + String.format("%.3f", inputMoles)
-                + "mol out=" + String.format("%.3f", outputMoles) + "mol T="
-                + String.format("%.1f", temperatureK) + "K ticks=" + ticks;
+        return "reactor[" + worldPosition.toShortString() + "] in=" + f3(getInputMoles())
+                + "mol out=" + f3(getOutputMoles()) + "mol T=" + f1(temperatureK)
+                + "K ticks=" + ticks
+                + " ethanol=" + f3(getEthanolMoles())
+                + " acetic_acid=" + f3(getAceticAcidMoles())
+                + " ethyl_acetate=" + f3(getEthylAcetateMoles())
+                + " water=" + f3(getWaterMoles());
     }
 
     public static String lastStatus()
@@ -156,12 +279,45 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         return (int) Math.round(scaled);
     }
 
+    private static String f1(double value)
+    {
+        return String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static String f3(double value)
+    {
+        return String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private void loadMoles(double ethanol, double aceticAcid, double ethylAcetate, double water)
+    {
+        double[] values = {safe(ethanol), safe(aceticAcid), safe(ethylAcetate), safe(water)};
+        if (engine != null)
+        {
+            for (int i = 0; i < values.length; i++)
+                engine.setMoles(NeoReactorEngine.SPECIES_IDS.get(i), values[i]);
+            hasPending = false;
+        }
+        else
+        {
+            System.arraycopy(values, 0, pendingMoles, 0, values.length);
+            hasPending = true;
+        }
+    }
+
+    private static double safe(double value)
+    {
+        return Double.isFinite(value) && value > 0.0 ? value : 0.0;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries)
     {
         super.saveAdditional(tag, registries);
-        tag.putDouble("inputMoles", inputMoles);
-        tag.putDouble("outputMoles", outputMoles);
+        tag.putDouble("ethanolMoles", storedMoles(NeoReactorEngine.ETHANOL));
+        tag.putDouble("aceticAcidMoles", storedMoles(NeoReactorEngine.ACETIC_ACID));
+        tag.putDouble("ethylAcetateMoles", storedMoles(NeoReactorEngine.ETHYL_ACETATE));
+        tag.putDouble("waterMoles", storedMoles(NeoReactorEngine.WATER));
         tag.putDouble("temperatureK", temperatureK);
         tag.putLong("ticks", ticks);
     }
@@ -170,10 +326,27 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries)
     {
         super.loadAdditional(tag, registries);
-        inputMoles = tag.getDouble("inputMoles");
-        outputMoles = tag.getDouble("outputMoles");
-        temperatureK = tag.contains("temperatureK") ? tag.getDouble("temperatureK") : 298.15;
-        ticks = tag.getLong("ticks");
+        double loadedTemperature = tag.getDouble("temperatureK");
+        temperatureK = Double.isFinite(loadedTemperature) && loadedTemperature > 0.0
+                ? loadedTemperature : 298.15;
+        ticks = Math.max(0L, tag.getLong("ticks"));
+        boolean hasSpecies = tag.contains("ethanolMoles") || tag.contains("aceticAcidMoles")
+                || tag.contains("ethylAcetateMoles") || tag.contains("waterMoles");
+        if (hasSpecies)
+        {
+            loadMoles(tag.getDouble("ethanolMoles"), tag.getDouble("aceticAcidMoles"),
+                    tag.getDouble("ethylAcetateMoles"), tag.getDouble("waterMoles"));
+        }
+        else if (tag.contains("inputMoles"))
+        {
+            // P1/P2 saves stored the pump water feed in inputMoles; keep it as
+            // water. The old surrogate outputMoles has no species meaning.
+            loadMoles(0.0, 0.0, 0.0, tag.getDouble("inputMoles"));
+        }
+        else
+        {
+            loadMoles(0.0, 0.0, 0.0, 0.0);
+        }
     }
 
     @Override

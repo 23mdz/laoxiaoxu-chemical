@@ -26,6 +26,10 @@ neoForge {
     runs {
         client {
             client()
+            if (project.hasProperty('chemicalQuickPlayWorld')) {
+                programArgument '--quickPlaySingleplayer'
+                programArgument project.property('chemicalQuickPlayWorld').toString()
+            }
         }
         server {
             server()
