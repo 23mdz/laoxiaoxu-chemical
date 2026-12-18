@@ -239,6 +239,12 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private double titrationEndpointMl = Double.NaN;
     private double titrationEndpointPh = Double.NaN;
     private final ReactionEngine engine = new ReactionEngine(new VesselReactionHost(this));
+    /** V10-04: finished batches, persisted in NBT and synced to clients. */
+    private final com.chemical.chemistry.BatchLedger batchLedger =
+            new com.chemical.chemistry.BatchLedger();
+    private String batchReaction = "";
+    private long batchStartTick;
+    private double batchInputMass;
     /** Snapshot fields for the reactor panel (synced from the server). */
     private double simDTdt;
     private String simMain = "";
@@ -1828,6 +1834,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
             setChanged();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
+        recordBatch(level, finished.isPresent());
         if (engine.getActiveReaction() != null) markForSync();
         if (container.getTemperature() > 60 && !container.isEmpty() && tickCounter % 30 == 0)
         {
@@ -1838,6 +1845,55 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
                     worldPosition.getZ() + 0.3 + level.random.nextDouble() * 0.4,
                     0, 0.05, 0);
         }
+    }
+
+    /**
+     * V10-04: close or open a batch whenever the active reaction changes.
+     * A finished reaction is recorded immediately; a reaction that simply
+     * stops (no active id) is also closed. Mass is read from the container at
+     * the two boundaries, so the ledger can be audited without re-running.
+     */
+    private void recordBatch(Level level, boolean finished)
+    {
+        String active = engine.getActiveReaction() == null ? "" : engine.getActiveReaction();
+        long now = level.getGameTime();
+        if (!activeBatchOpen())
+        {
+            if (!active.isEmpty()) startBatch(active, now);
+            return;
+        }
+        if (finished || !active.equals(batchReaction))
+        {
+            closeBatch(now);
+            if (!finished && !active.isEmpty()) startBatch(active, now);
+        }
+    }
+
+    private boolean activeBatchOpen()
+    {
+        return batchReaction != null && !batchReaction.isEmpty();
+    }
+
+    private void startBatch(String reactionId, long gameTime)
+    {
+        batchReaction = reactionId;
+        batchStartTick = gameTime;
+        batchInputMass = container.getTotalMass();
+    }
+
+    private void closeBatch(long gameTime)
+    {
+        batchLedger.add(batchReaction, batchStartTick, gameTime, batchInputMass,
+                container.getTotalMass(), 0.0);
+        batchReaction = "";
+        batchStartTick = 0L;
+        batchInputMass = 0.0;
+    }
+
+    /** V10-04: read-only access for HUDs, commands and tests. */
+    public com.chemical.chemistry.BatchLedger getBatchLedger()
+    {
+        return batchLedger;
     }
 
     // ----------------------------------------------------------- placement ----
@@ -1915,6 +1971,17 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         if (tag.contains("valveOpen")) valveOpen = tag.getBoolean("valveOpen");
         if (tag.contains("sandboxEnabled")) sandboxEnabled = tag.getBoolean("sandboxEnabled");
         if (tag.contains("engine")) engine.load(tag.getCompound("engine"));
+        if (tag.contains("batchLedger")) batchLedger.clear();
+        if (tag.contains("batchLedger"))
+        {
+            com.chemical.chemistry.BatchLedger loaded =
+                    com.chemical.chemistry.BatchLedger.fromNbt(tag.getCompound("batchLedger"));
+            for (com.chemical.chemistry.BatchLedger.Batch batch : loaded.entries())
+                batchLedger.add(batch);
+        }
+        batchReaction = tag.getString("batchReaction");
+        batchStartTick = tag.getLong("batchStart");
+        batchInputMass = tag.getDouble("batchInput");
         if (tag.contains("dosing")) dosingBuffer.deserializeNBT(tag.getCompound("dosing"));
         if (tag.contains("dose"))
             manualDoseMlPerTick = finiteClamped(tag.getDouble("dose"), 0.0, 50.0, 0.0,
@@ -2093,6 +2160,10 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         tag.putBoolean("valveOpen", valveOpen);
         tag.putBoolean("sandboxEnabled", sandboxEnabled);
         tag.put("engine", engine.save());
+        tag.put("batchLedger", batchLedger.serialize());
+        tag.putString("batchReaction", batchReaction);
+        tag.putLong("batchStart", batchStartTick);
+        tag.putDouble("batchInput", batchInputMass);
         tag.put("dosing", dosingBuffer.serializeNBT());
         saveTitration(tag, titrationMl, titrationEndpointMl, titrationEndpointPh);
         tag.putDouble("dose", manualDoseMlPerTick);
@@ -2125,6 +2196,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
         tag.putFloat("reactionProgress", engine.getProgress());
         tag.putString("activeReaction", engine.getActiveReaction() == null ? "" : engine.getActiveReaction());
         tag.putString("reactionPhase", engine.getPhase());
+        tag.put("batchLedger", batchLedger.serialize());
+        tag.putString("batchReaction", batchReaction);
         tag.putInt("stirRpm", getStirRpm());
         double dTdtSnapshot = engine.getLastOdeDtPerTickK();
         tag.putDouble("simDTdt", Double.isFinite(dTdtSnapshot)
