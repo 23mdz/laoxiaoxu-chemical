@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "palette_version": 1,
+  "palette_version": 2,
   "namespace": "chemical",
   "texture": "textures/gui/atlas.png",
   "size": [256, 256],
@@ -9,7 +9,8 @@
     "bg": "#10151D",
     "panel": "#181E28",
     "row": "#121821",
-    "border": "#5577AA",
+    "border": "#2F4157",
+    "border_hi": "#5C7797",
     "title": "#E8E8F8",
     "body": "#D4DAE4",
     "secondary": "#A0B0C8",

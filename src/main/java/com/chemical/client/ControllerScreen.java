@@ -187,7 +187,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu>
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY)
     {
         // V12: same 340x240 window, background now composed from the atlas
-        // 9-slice panel (border #5577AA, body #10151D) instead of two fills.
+        // 9-slice panel (border #2F4157, body #10151D) instead of two fills.
         GuiAtlas.blitPanel(graphics, leftPos, topPos, imageWidth, imageHeight);
     }
 

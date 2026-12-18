@@ -29,7 +29,8 @@ class GuiAtlasTest
     private static final int BG = 0xFF10151D;
     private static final int PANEL = 0xFF181E28;
     private static final int ROW = 0xFF121821;
-    private static final int BORDER = 0xFF5577AA;
+    private static final int BORDER = 0xFF2F4157;
+    private static final int BORDER_HI = 0xFF5C7797;
 
     @Test
     void guiSpecMatchesJavaConstants() throws IOException
@@ -61,6 +62,8 @@ class GuiAtlasTest
         assertEquals(GuiAtlas.COLOR_PANEL, argb(colors.get("panel").getAsString()), "panel token");
         assertEquals(GuiAtlas.COLOR_ROW, argb(colors.get("row").getAsString()), "row token");
         assertEquals(GuiAtlas.COLOR_BORDER, argb(colors.get("border").getAsString()), "border token");
+        assertEquals(GuiAtlas.COLOR_BORDER_HI, argb(colors.get("border_hi").getAsString()),
+                "border highlight token");
     }
 
     @Test
@@ -86,21 +89,29 @@ class GuiAtlasTest
         BufferedImage atlas = image(gui("atlas.png"));
         // reactor panel: same 176x166 geometry as the old reactor.png
         assertEquals(BORDER, atlas.getRGB(0, 0), "reactor outer border");
+        assertEquals(BORDER_HI, atlas.getRGB(1, 1), "reactor inner highlight");
         assertEquals(BG, atlas.getRGB(10, 10), "reactor body");
         assertEquals(PANEL, atlas.getRGB(3, 3), "reactor inner line");
         assertEquals(BORDER, atlas.getRGB(7, 70), "reactor well border");
         assertEquals(ROW, atlas.getRGB(8, 71), "reactor well fill");
         // 9-slice panel: border / inner line / flat centre
         assertEquals(BORDER, atlas.getRGB(GuiAtlas.PANEL_X, GuiAtlas.PANEL_Y), "panel border");
+        assertEquals(BORDER_HI, atlas.getRGB(GuiAtlas.PANEL_X + 1, GuiAtlas.PANEL_Y + 1),
+                "panel inner highlight");
         assertEquals(PANEL, atlas.getRGB(GuiAtlas.PANEL_X + 3, GuiAtlas.PANEL_Y + 3), "panel inner line");
         assertEquals(BG, atlas.getRGB(GuiAtlas.PANEL_X + 16, GuiAtlas.PANEL_Y + 16), "panel centre");
         // slot, well and button
         assertEquals(BORDER, atlas.getRGB(GuiAtlas.SLOT_X, GuiAtlas.SLOT_Y), "slot border");
-        assertEquals(PANEL, atlas.getRGB(GuiAtlas.SLOT_X + 1, GuiAtlas.SLOT_Y + 1), "slot inner line");
+        assertEquals(BORDER_HI, atlas.getRGB(GuiAtlas.SLOT_X + 1, GuiAtlas.SLOT_Y + 1),
+                "slot inner highlight");
         assertEquals(ROW, atlas.getRGB(GuiAtlas.SLOT_X + 2, GuiAtlas.SLOT_Y + 2), "slot fill");
         assertEquals(BORDER, atlas.getRGB(GuiAtlas.WELL_X, GuiAtlas.WELL_Y), "well border");
+        assertEquals(BORDER_HI, atlas.getRGB(GuiAtlas.WELL_X + 1, GuiAtlas.WELL_Y + 1),
+                "well inner highlight");
         assertEquals(ROW, atlas.getRGB(GuiAtlas.WELL_X + 2, GuiAtlas.WELL_Y + 2), "well fill");
         assertEquals(BORDER, atlas.getRGB(GuiAtlas.BUTTON_X, GuiAtlas.BUTTON_Y), "button border");
+        assertEquals(BORDER_HI, atlas.getRGB(GuiAtlas.BUTTON_X + 1, GuiAtlas.BUTTON_Y + 1),
+                "button inner highlight");
         assertEquals(PANEL, atlas.getRGB(GuiAtlas.BUTTON_X + 8, GuiAtlas.BUTTON_Y + 8), "button centre");
     }
 
@@ -117,6 +128,8 @@ class GuiAtlasTest
         for (int x = 0; x < inner; x++)
         {
             assertEquals(BORDER, atlas.getRGB(cx + x, GuiAtlas.PANEL_Y), "top border tile");
+            assertEquals(BORDER_HI, atlas.getRGB(cx + x, GuiAtlas.PANEL_Y + 1),
+                    "top highlight tile");
             assertEquals(BORDER, atlas.getRGB(cx + x, GuiAtlas.PANEL_Y + GuiAtlas.PANEL_H - 1),
                     "bottom border tile");
             assertEquals(PANEL, atlas.getRGB(cx + x, GuiAtlas.PANEL_Y + 3), "top inner line tile");
@@ -127,6 +140,19 @@ class GuiAtlasTest
             assertEquals(BORDER, atlas.getRGB(GuiAtlas.PANEL_X + GuiAtlas.PANEL_W - 1, cy + y),
                     "right border tile");
         }
+    }
+
+    @Test
+    void createCalibratedBorderIsDarkAndTheInnerHighlightIsLight() throws IOException
+    {
+        BufferedImage atlas = image(gui("atlas.png"));
+        assertEquals(0xFF2F4157, GuiAtlas.COLOR_BORDER, "Create-calibrated dark border");
+        assertEquals(0xFF5C7797, GuiAtlas.COLOR_BORDER_HI, "Create-calibrated inner highlight");
+        assertEquals(0xFF2F4157, atlas.getRGB(0, 0), "reactor frame border");
+        assertEquals(0xFF5C7797, atlas.getRGB(1, 1), "reactor frame inner highlight");
+        assertTrue(brightness(GuiAtlas.COLOR_BORDER) < brightness(GuiAtlas.COLOR_BORDER_HI),
+                "dark border must sit below the light inner highlight");
+        assertTrue(((GuiAtlas.COLOR_BORDER >> 16) & 0xFF) > 0, "border is not pure black");
     }
 
     @Test
@@ -183,6 +209,11 @@ class GuiAtlasTest
     private static int argb(String hex)
     {
         return 0xFF000000 | Integer.parseInt(hex.substring(1), 16);
+    }
+
+    private static int brightness(int argb)
+    {
+        return ((argb >> 16) & 0xFF) + ((argb >> 8) & 0xFF) + (argb & 0xFF);
     }
 
     private static BufferedImage image(Path file) throws IOException

@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,10 +58,10 @@ class V12ArtAssetsTest
         JsonObject style = json(root().resolve("art/style.json"));
         JsonObject ramp = style.getAsJsonObject("ramp");
         Map<String, List<String>> expected = Map.of(
-                "andesite", List.of("#C4C4C4", "#A8A8A8", "#8A8A8A", "#686868", "#3A3A3A"),
-                "steel", List.of("#BEC4CC", "#A6B0B8", "#8C929A", "#4A525A", "#24282C"),
-                "brass", List.of("#F6DEA0", "#E8C880", "#C69E4E", "#96702C", "#3A2A12"),
-                "copper", List.of("#E4A868", "#D8924E", "#B87333", "#8C5222", "#38200C"),
+                "andesite", List.of("#858A87", "#747772", "#60635F", "#3F433F", "#1F221F"),
+                "steel", List.of("#97979C", "#78787C", "#646468", "#4B4948", "#222227"),
+                "brass", List.of("#E0B070", "#C2875C", "#9E6947", "#724731", "#3A2411"),
+                "copper", List.of("#E08A62", "#B26247", "#9A5038", "#5E3326", "#2E1710"),
                 "rubber", List.of("#C86A5A", "#B04A3C", "#8C3A30", "#62261F", "#2E1410"),
                 "ceramic", List.of("#F0EFE0", "#E4E0CC", "#D8D2BC", "#B0A88E", "#4A4436"));
         for (Map.Entry<String, List<String>> entry : expected.entrySet())
@@ -124,8 +125,9 @@ class V12ArtAssetsTest
         BufferedImage glass = image(block("glass.png"));
         assertEquals(0, alpha(glass, 8, 8), "glassware centre must stay transparent");
         assertEquals(200, alpha(glass, 0, 8), "glassware rim alpha");
-        assertEquals(0xFFFFFF, glass.getRGB(0, 8) & 0xFFFFFF, "glassware rim is the white glass_rim token");
+        assertEquals(0xE6F7F7, glass.getRGB(0, 8) & 0xFFFFFF, "glassware rim is the cold-cyan glass_rim token");
         assertEquals(130, alpha(glass, 2, 2), "glass specular alpha");
+        assertEquals(0x44284F, glass.getRGB(14, 14) & 0xFFFFFF, "glassware sparse purple dark edge");
         BufferedImage sight = image(block("distillation_glass.png"));
         for (int y = 2; y < 14; y++)
             for (int x = 2; x < 14; x++)
@@ -136,10 +138,10 @@ class V12ArtAssetsTest
         assertEquals(0, alpha(pipe, 8, 8), "pipe centre transparent");
         assertEquals(255, alpha(pipe, 0, 8), "pipe rim opaque");
         assertEquals(255, alpha(pipe, 0, 0), "pipe corner opaque");
-        assertEquals(0xE4A868, pipe.getRGB(8, 0) & 0xFFFFFF, "pipe top rim = copper hi token");
-        assertEquals(0xB87333, pipe.getRGB(0, 8) & 0xFFFFFF, "pipe left rim = copper base token");
-        assertEquals(0x8C5222, pipe.getRGB(8, 15) & 0xFFFFFF, "pipe bottom rim = copper shade token");
-        assertEquals(0xF6DEA0, pipe.getRGB(0, 0) & 0xFFFFFF, "pipe corner rivet = brass hi token");
+        assertEquals(0xE08A62, pipe.getRGB(8, 0) & 0xFFFFFF, "pipe top rim = copper hi token");
+        assertEquals(0x9A5038, pipe.getRGB(0, 8) & 0xFFFFFF, "pipe left rim = copper base token");
+        assertEquals(0x5E3326, pipe.getRGB(8, 15) & 0xFFFFFF, "pipe bottom rim = copper shade token");
+        assertEquals(0xE0B070, pipe.getRGB(0, 0) & 0xFFFFFF, "pipe corner rivet = brass hi token");
     }
 
     @Test
@@ -295,13 +297,68 @@ class V12ArtAssetsTest
         assertTrue(Files.isRegularFile(assets().resolve("textures/gui/machine.png")));
         assertEquals(176, image(assets().resolve("textures/gui/reactor.png")).getWidth());
         assertEquals(120, image(assets().resolve("textures/gui/machine.png")).getHeight());
+        // Create calibration keeps a second layer with the V12 first batch
+        Path firstBatch = createBackup();
+        for (String name : SHELLS)
+            assertTrue(Files.isRegularFile(firstBatch.resolve("textures/block/" + name + ".png")),
+                    name + " first-batch backup");
+        for (String name : GLASS)
+            assertTrue(Files.isRegularFile(firstBatch.resolve("textures/block/" + name + ".png")),
+                    name + " first-batch backup");
+        for (Path item : listPng(root().resolve("src/main/resources/assets/chemical/textures/item")))
+            assertTrue(Files.isRegularFile(firstBatch.resolve("textures/item/" + item.getFileName())),
+                    item.getFileName() + " first-batch backup");
+        assertTrue(Files.isRegularFile(firstBatch.resolve("textures/gui/atlas.png")),
+                "atlas.png first-batch backup");
+    }
+
+    @Test
+    void createCalibrationDarkensShellsAndKeepsOutlinesSameHue() throws IOException
+    {
+        JsonObject style = json(root().resolve("art/style.json"));
+        JsonObject ramp = style.getAsJsonObject("ramp");
+        for (String name : List.of("andesite", "steel", "brass", "copper"))
+        {
+            int base = Integer.parseInt(ramp.getAsJsonArray(name).get(2).getAsString().substring(1), 16);
+            int outline = Integer.parseInt(ramp.getAsJsonArray(name).get(4).getAsString().substring(1), 16);
+            float[] baseHsb = Color.RGBtoHSB((base >> 16) & 0xFF, (base >> 8) & 0xFF, base & 0xFF, null);
+            float[] outHsb = Color.RGBtoHSB((outline >> 16) & 0xFF, (outline >> 8) & 0xFF,
+                    outline & 0xFF, null);
+            assertTrue(outHsb[2] < baseHsb[2] * 0.55f,
+                    name + " outline must be a dark version of the base");
+            if (baseHsb[1] >= 0.08f && outHsb[1] >= 0.08f)
+            {
+                float delta = Math.abs(baseHsb[0] - outHsb[0]);
+                delta = Math.min(delta, 1f - delta);
+                assertTrue(delta < 15f / 360f, name + " outline keeps the base hue, delta=" + delta);
+            }
+            else
+            {
+                assertTrue(outHsb[1] <= 0.15f, name + " neutral base needs a neutral dark outline");
+            }
+        }
+        JsonObject glass = style.getAsJsonObject("glass");
+        assertEquals("#D0EAE9", glass.getAsJsonObject("lit").get("hex").getAsString(), "glass lit");
+        assertEquals("#A8D0D9", glass.getAsJsonObject("base").get("hex").getAsString(), "glass base");
+        assertEquals("#8BC1CD", glass.getAsJsonObject("shade").get("hex").getAsString(), "glass shade");
+        assertEquals("#44284F", glass.getAsJsonObject("edge").get("hex").getAsString(), "glass edge");
+        double before = meanBrightness(createBackup().resolve("textures/block"), SHELLS);
+        double after = meanBrightness(assets().resolve("textures/block"), SHELLS);
+        assertTrue(after < before, "calibrated shells must be darker: " + before + " -> " + after);
+        assertTrue(containsRgb(image(block("brass.png")), 0x3A2411),
+                "brass shell must carry the measured (58,36,17) dark");
+        assertTrue(containsRgb(image(block("pump_body.png")), 0x4B4948),
+                "steel shell must carry the measured (75,73,72) dark");
     }
 
     @Test
     void previewSheetsAreCommitted() throws IOException
     {
         for (String name : List.of("v12-shells-before-after.png", "v12-glass-before-after.png",
-                "v12-items-before-after.png", "v12-gui-before-after.png", "v12-gui-atlas-preview.png"))
+                "v12-items-before-after.png", "v12-gui-before-after.png", "v12-gui-atlas-preview.png",
+                "v12-create-shells-before-after.png", "v12-create-glass-before-after.png",
+                "v12-create-items-before-after.png", "v12-create-gui-before-after.png",
+                "v12-create-palette.png"))
         {
             Path file = root().resolve("art/previews/" + name);
             assertTrue(Files.isRegularFile(file), "missing preview " + name);
@@ -417,6 +474,33 @@ class V12ArtAssetsTest
     private static Path backup()
     {
         return root().resolve("art/backup/2026-12-18");
+    }
+
+    private static Path createBackup()
+    {
+        return root().resolve("art/backup/2026-12-18-create");
+    }
+
+    private static double meanBrightness(Path dir, List<String> names) throws IOException
+    {
+        double total = 0;
+        int seen = 0;
+        for (String name : names)
+        {
+            Path file = dir.resolve(name + ".png");
+            assertTrue(Files.isRegularFile(file), "missing " + file);
+            BufferedImage image = image(file);
+            for (int y = 0; y < image.getHeight(); y++)
+                for (int x = 0; x < image.getWidth(); x++)
+                {
+                    int argb = image.getRGB(x, y);
+                    if (((argb >>> 24) & 0xFF) == 0) continue;
+                    total += Color.RGBtoHSB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF,
+                            argb & 0xFF, null)[2];
+                    seen++;
+                }
+        }
+        return total / seen;
     }
 
     private static Path root()

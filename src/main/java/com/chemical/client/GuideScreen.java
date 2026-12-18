@@ -659,10 +659,10 @@ public final class GuideScreen extends Screen
         int x = panelX;
         int y = panelY;
         graphics.fill(x, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xF0181E28);
-        graphics.fill(x, y, x + PANEL_WIDTH, y + 1, 0xFF5577AA);
-        graphics.fill(x, y + PANEL_HEIGHT - 1, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF5577AA);
-        graphics.fill(x, y, x + 1, y + PANEL_HEIGHT, 0xFF5577AA);
-        graphics.fill(x + PANEL_WIDTH - 1, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF5577AA);
+        graphics.fill(x, y, x + PANEL_WIDTH, y + 1, 0xFF2F4157);
+        graphics.fill(x, y + PANEL_HEIGHT - 1, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF2F4157);
+        graphics.fill(x, y, x + 1, y + PANEL_HEIGHT, 0xFF2F4157);
+        graphics.fill(x + PANEL_WIDTH - 1, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF2F4157);
         graphics.drawString(font, Component.translatable("chemical.lab_manual.title"),
                 x + 10, y + 8, 0xFFF0F4FF, false);
         graphics.fill(x + 8, y + 20, x + PANEL_WIDTH - 8, y + 21, 0xFF334155);

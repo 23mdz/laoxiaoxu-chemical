@@ -34,6 +34,17 @@ STYLE_PATH = PROJECT / "art" / "style.json"
 GUI_SPEC_PATH = PROJECT / "art" / "gui_spec.json"
 BACKUP_DATE = "2026-12-18"
 BACKUP_ROOT = PROJECT / "art" / "backup" / BACKUP_DATE
+# Second backup layer: the V12 first batch, captured right before the Create
+# calibration pass overwrites it. ``BACKUP_ROOT`` keeps the pre-V12 originals.
+CALIBRATION_BACKUP_ROOT = PROJECT / "art" / "backup" / f"{BACKUP_DATE}-create"
+
+# V12 first-batch ramps, kept only for the calibration comparison preview.
+FIRST_BATCH_RAMPS = {
+    "andesite": ["#C4C4C4", "#A8A8A8", "#8A8A8A", "#686868", "#3A3A3A"],
+    "steel": ["#BEC4CC", "#A6B0B8", "#8C929A", "#4A525A", "#24282C"],
+    "brass": ["#F6DEA0", "#E8C880", "#C69E4E", "#96702C", "#3A2A12"],
+    "copper": ["#E4A868", "#D8924E", "#B87333", "#8C5222", "#38200C"],
+}
 
 SLOTS = ("hi", "lit", "base", "shade", "outline")
 
@@ -140,11 +151,22 @@ def glass_color(key: str) -> tuple[int, int, int, int]:
 
 # ------------------------------------------------------------------ files ----
 
-def backup(rel: str) -> None:
-    """Copy the current asset to art/backup/<date>/ (first copy wins)."""
+def backup(rel: str, *, pre_v12: bool = True) -> None:
+    """Copy the current asset to the rollback backups (first copy wins).
+
+    ``art/backup/2026-12-18/`` keeps the pre-V12 originals;
+    ``art/backup/2026-12-18-create/`` keeps the V12 first batch that the Create
+    calibration pass replaces. ``pre_v12=False`` is used for files that did not
+    exist before V12 (the GUI atlas).
+    """
     src = ASSETS / rel
-    dst = BACKUP_ROOT / rel
-    if src.is_file() and not dst.exists():
+    if not src.is_file():
+        return
+    roots = (BACKUP_ROOT, CALIBRATION_BACKUP_ROOT) if pre_v12 else (CALIBRATION_BACKUP_ROOT,)
+    for root in roots:
+        dst = root / rel
+        if dst.exists():
+            continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
 
@@ -160,6 +182,10 @@ def save_png(rel: str, img: Image.Image, *, keep_backup: bool = True) -> Path:
 
 def is_backed_up(rel: str) -> bool:
     return (BACKUP_ROOT / rel).is_file()
+
+
+def is_calibration_backed_up(rel: str) -> bool:
+    return (CALIBRATION_BACKUP_ROOT / rel).is_file()
 
 
 # ------------------------------------------------------------ block paints ----
@@ -464,6 +490,7 @@ def paint_glass() -> Image.Image:
     lit = glass_color("lit")
     shade = glass_color("shade")
     spec = glass_color("spec")
+    edge = glass_color("edge")
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     px = img.load()
     for i in range(16):
@@ -478,6 +505,10 @@ def paint_glass() -> Image.Image:
         px[14, i] = shade
     px[2, 2] = spec
     px[3, 3] = spec
+    # Create-calibrated sparse purple dark edge (appendix E.2)
+    px[14, 14] = edge
+    px[13, 14] = edge
+    px[14, 13] = edge
     return img
 
 
@@ -488,6 +519,7 @@ def paint_distillation_glass() -> Image.Image:
     lit = glass_color("lit")
     shade = glass_color("shade")
     spec = glass_color("spec")
+    edge = glass_color("edge")
     img = Image.new("RGBA", (16, 16), face)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, 15, 15], outline=rim)
@@ -498,6 +530,9 @@ def paint_distillation_glass() -> Image.Image:
     px = img.load()
     px[2, 2] = spec
     px[3, 3] = spec
+    px[13, 13] = edge
+    px[14, 13] = edge
+    px[13, 14] = edge
     return img
 
 
@@ -605,9 +640,14 @@ def _dominant_item_color(img: Image.Image) -> tuple[int, int, int]:
 def restyle_item(img: Image.Image, spec: dict | None = None) -> tuple[Image.Image, tuple[int, int, int]]:
     """Replace the legacy ``(26, 30, 34)`` outline with a same-hue dark line.
 
-    The shape is not touched: only pixels equal to the old global outline are
-    recoloured. ``spec['color']`` (when present) selects the hue, otherwise the
-    dominant opaque colour of the icon does.
+    The shape is not touched. Two pixel rules are applied (appendix E.6):
+
+    * the old global outline becomes the same-hue dark outline;
+    * fixed pure-white highlight dots become a material-tinted
+      ``lighten(base, 0.55)`` so no icon carries a detached white speck.
+
+    ``spec['color']`` (when present) selects the hue, otherwise the dominant
+    opaque colour of the icon does.
     """
     base = None
     if spec and spec.get("color"):
@@ -618,15 +658,20 @@ def restyle_item(img: Image.Image, spec: dict | None = None) -> tuple[Image.Imag
     if base is None:
         base = _dominant_item_color(img)
     new = outline_of(base)
+    highlight = lighten(base, float(STYLE.get("item", {}).get("lighten_t", 0.55)))
     old = tuple(STYLE["forbidden_outline"])
     px = img.load()
     changed = 0
+    highlights = 0
     for y in range(img.height):
         for x in range(img.width):
             r, g, b, a = px[x, y]
             if a > 0 and (r, g, b) == old:
                 px[x, y] = (new[0], new[1], new[2], a)
                 changed += 1
+            elif a > 0 and (r, g, b) == (255, 255, 255):
+                px[x, y] = (highlight[0], highlight[1], highlight[2], a)
+                highlights += 1
     return img, new
 
 
@@ -726,6 +771,7 @@ def build_gui_atlas(spec: dict | None = None) -> Image.Image:
     panel = hex_rgb(colors["panel"])
     row = hex_rgb(colors["row"])
     border = hex_rgb(colors["border"])
+    border_hi = hex_rgb(colors["border_hi"])
     img = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
@@ -734,6 +780,7 @@ def build_gui_atlas(spec: dict | None = None) -> Image.Image:
     x0, y0, w, h = r["x"], r["y"], r["w"], r["h"]
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=rgba(bg))
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], outline=rgba(border))
+    d.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=rgba(border_hi))
     d.rectangle([x0 + 3, y0 + 3, x0 + w - 4, y0 + h - 4], outline=rgba(panel))
     # the old reactor.png carried a 163 x 21 well at (7, 70); keep its geometry
     d.rectangle([x0 + 7, y0 + 70, x0 + 169, y0 + 90], fill=rgba(row), outline=rgba(border))
@@ -743,6 +790,7 @@ def build_gui_atlas(spec: dict | None = None) -> Image.Image:
     x0, y0, w, h = r["x"], r["y"], r["w"], r["h"]
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=rgba(bg))
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], outline=rgba(border))
+    d.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=rgba(border_hi))
     d.rectangle([x0 + 3, y0 + 3, x0 + w - 4, y0 + h - 4], outline=rgba(panel))
 
     # 18x18 inventory slot: 1 px border, 16x16 inner area
@@ -750,13 +798,15 @@ def build_gui_atlas(spec: dict | None = None) -> Image.Image:
     x0, y0, w, h = r["x"], r["y"], r["w"], r["h"]
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=rgba(row))
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], outline=rgba(border))
-    d.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=rgba(panel))
+    d.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=rgba(border_hi))
 
     # 16x16 button 9-slice (margin 4)
     r = regions["button"]
     x0, y0, w, h = r["x"], r["y"], r["w"], r["h"]
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=rgba(panel))
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], outline=rgba(border))
+    d.line([x0 + 1, y0 + 1, x0 + w - 2, y0 + 1], fill=rgba(border_hi))
+    d.line([x0 + 1, y0 + 1, x0 + 1, y0 + h - 2], fill=rgba(border_hi))
     d.line([x0 + 1, y0 + h - 2, x0 + w - 2, y0 + h - 2], fill=rgba(row))
     d.line([x0 + w - 2, y0 + 1, x0 + w - 2, y0 + h - 2], fill=rgba(row))
 
@@ -765,7 +815,7 @@ def build_gui_atlas(spec: dict | None = None) -> Image.Image:
     x0, y0, w, h = r["x"], r["y"], r["w"], r["h"]
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=rgba(row))
     d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], outline=rgba(border))
-    d.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=rgba(panel))
+    d.rectangle([x0 + 1, y0 + 1, x0 + w - 2, y0 + h - 2], outline=rgba(border_hi))
 
     for kind in ("run", "alarm", "fault"):
         r = regions[f"icon_{kind}"]
@@ -864,15 +914,23 @@ def _sheet(pairs: list[tuple[str, Path, Path]], out: Path, *,
     return out
 
 
-def preview_pairs(names) -> list[tuple[str, Path, Path]]:
+def preview_pairs(names, *, before_root: Path | None = None,
+                  after_root: Path | None = None) -> list[tuple[str, Path, Path]]:
+    """Pairs for a sheet; the first-batch backup is the default "after"."""
+    before_root = before_root or BACKUP_ROOT
+    after_root = after_root or CALIBRATION_BACKUP_ROOT
     pairs = []
     for name in names:
         rel = f"textures/block/{name}.png"
-        pairs.append((name, BACKUP_ROOT / rel, ASSETS / rel))
+        after = after_root / rel
+        if not after.is_file():
+            after = ASSETS / rel
+        pairs.append((name, before_root / rel, after))
     return pairs
 
 
 def build_shell_preview() -> Path:
+    """Pre-V12 originals (left) vs the V12 first batch (right)."""
     return _sheet(preview_pairs(SHELL_NAMES), PREVIEWS / "v12-shells-before-after.png",
                   title="V12 machine shells: before (left) / after (right)")
 
@@ -882,10 +940,78 @@ def build_glass_preview() -> Path:
                   title="V12 glass: before (left) / after (right)")
 
 
+def build_create_shell_preview() -> Path:
+    """V12 first batch (left) vs the Create-calibrated shells (right)."""
+    return _sheet(preview_pairs(SHELL_NAMES, before_root=CALIBRATION_BACKUP_ROOT,
+                                after_root=ASSETS),
+                  PREVIEWS / "v12-create-shells-before-after.png",
+                  title="Create calibration shells: V12 first batch (left) / calibrated (right)")
+
+
+def build_create_glass_preview() -> Path:
+    return _sheet(preview_pairs(GLASS_NAMES, before_root=CALIBRATION_BACKUP_ROOT,
+                                after_root=ASSETS),
+                  PREVIEWS / "v12-create-glass-before-after.png",
+                  title="Create calibration glass: V12 first batch (left) / calibrated (right)")
+
+
+def _item_pairs(before_root: Path, after_root: Path) -> list[tuple[str, Path, Path]]:
+    pairs = []
+    for path in sorted(TEX_ITEM.glob("*.png")):
+        rel = f"textures/item/{path.name}"
+        after = after_root / rel
+        if not after.is_file():
+            after = path
+        pairs.append((path.stem, before_root / rel, after))
+    return pairs
+
+
+def _item_sheet(before_root: Path, after_root: Path, out: Path, title: str) -> Path:
+    pairs = _item_pairs(before_root, after_root)
+    scale, cols = 3, 6
+    cell_w = 16 * scale * 2 + 14
+    cell_h = 16 * scale + 20
+    rows = max(1, (len(pairs) + cols - 1) // cols)
+    sheet = Image.new("RGBA", (cols * cell_w + 12, rows * cell_h + 26), (36, 36, 42, 255))
+    d = ImageDraw.Draw(sheet)
+    font = _label_font(10)
+    d.text((8, 5), title, fill=(232, 232, 240, 255), font=font)
+    for idx, (name, before, after) in enumerate(pairs):
+        cx = 6 + (idx % cols) * cell_w
+        cy = 24 + (idx // cols) * cell_h
+        for col, path in enumerate((before, after)):
+            if path.exists():
+                im = Image.open(path).convert("RGBA")
+                size = 16 * scale
+                if im.size != (size, size):
+                    im = im.resize((size, size), Image.NEAREST)
+                sheet.alpha_composite(im, (cx + col * (16 * scale + 4), cy))
+        d.text((cx, cy + 16 * scale + 3), name, fill=(220, 220, 228, 255), font=font)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    return out
+
+
+def build_item_preview() -> Path:
+    """Pre-V12 item icons (left) vs the V12 first batch (right)."""
+    return _item_sheet(BACKUP_ROOT, CALIBRATION_BACKUP_ROOT,
+                       PREVIEWS / "v12-items-before-after.png",
+                       "V12 item icons: before (left) / after (right) - outline rule only")
+
+
+def build_create_item_preview() -> Path:
+    return _item_sheet(CALIBRATION_BACKUP_ROOT, ASSETS,
+                       PREVIEWS / "v12-create-items-before-after.png",
+                       "Create calibration item icons: V12 first batch (left) / calibrated (right)")
+
+
 def build_gui_preview() -> tuple[Path, Path]:
-    """Compose the atlas panels and compare them with the legacy GUI PNGs."""
+    """Compose the first-batch atlas and compare it with the legacy GUI PNGs."""
     spec = load_gui_spec()
-    atlas = Image.open(TEX_GUI / "atlas.png").convert("RGBA")
+    first_batch = CALIBRATION_BACKUP_ROOT / "textures/gui/atlas.png"
+    compose_path = first_batch if first_batch.is_file() else TEX_GUI / "atlas.png"
+    atlas = Image.open(compose_path).convert("RGBA")
+    current = Image.open(TEX_GUI / "atlas.png").convert("RGBA")
     regions = spec["regions"]
 
     # compose the new screens from the atlas
@@ -929,16 +1055,16 @@ def build_gui_preview() -> tuple[Path, Path]:
 
     # annotated atlas preview (2x, checkerboard for transparency)
     cell = 8
-    bg = Image.new("RGBA", atlas.size, (30, 30, 36, 255))
+    bg = Image.new("RGBA", current.size, (30, 30, 36, 255))
     bp = bg.load()
-    for y in range(0, atlas.height, cell):
-        for x in range(0, atlas.width, cell):
+    for y in range(0, current.height, cell):
+        for x in range(0, current.width, cell):
             if ((x // cell) + (y // cell)) % 2 == 0:
-                for yy in range(y, min(y + cell, atlas.height)):
-                    for xx in range(x, min(x + cell, atlas.width)):
+                for yy in range(y, min(y + cell, current.height)):
+                    for xx in range(x, min(x + cell, current.width)):
                         bp[xx, yy] = (48, 48, 56, 255)
-    bg.alpha_composite(atlas)
-    annotated = bg.resize((atlas.width * 2, atlas.height * 2), Image.NEAREST)
+    bg.alpha_composite(current)
+    annotated = bg.resize((current.width * 2, current.height * 2), Image.NEAREST)
     ad = ImageDraw.Draw(annotated)
     for name, r in regions.items():
         ad.rectangle([r["x"] * 2, r["y"] * 2,
@@ -948,3 +1074,120 @@ def build_gui_preview() -> tuple[Path, Path]:
     out2 = PREVIEWS / "v12-gui-atlas-preview.png"
     annotated.save(out2)
     return out, out2
+
+
+def build_create_gui_preview() -> Path:
+    """V12 first-batch atlas (left) vs the calibrated atlas (right), 2x."""
+    old_path = CALIBRATION_BACKUP_ROOT / "textures/gui/atlas.png"
+    if not old_path.is_file():
+        old_path = TEX_GUI / "atlas.png"
+    old = Image.open(old_path).convert("RGBA")
+    new = Image.open(TEX_GUI / "atlas.png").convert("RGBA")
+    scale = 2
+    pad = 12
+    label_h = 22
+    inside = old.width * scale
+    sheet = Image.new("RGBA", (2 * inside + 3 * pad, inside + label_h + 2 * pad),
+                      (36, 36, 42, 255))
+    d = ImageDraw.Draw(sheet)
+    font = _label_font(11)
+    d.text((pad, 6), "V12 first batch atlas 256x256 (left) / Create-calibrated atlas (right)",
+           fill=(232, 232, 240, 255), font=font)
+    for col, image in enumerate((old, new)):
+        big = image.resize((inside, inside), Image.NEAREST)
+        sheet.alpha_composite(big, (pad + col * (inside + pad), pad + label_h))
+    out = PREVIEWS / "v12-create-gui-before-after.png"
+    sheet.save(out)
+    return out
+
+
+def _mean_lightness(paths) -> float:
+    total = 0.0
+    count = 0
+    for path in paths:
+        if not path.is_file():
+            continue
+        img = Image.open(path).convert("RGBA")
+        for r, g, b, a in img.getdata():
+            if a == 0:
+                continue
+            total += rgb_to_hsl((r, g, b))[2]
+            count += 1
+    return (total / count * 100.0) if count else 0.0
+
+
+def calibration_stats() -> dict:
+    """Measured evidence for the Create calibration pass (see report 4.1)."""
+    anchors = STYLE["calibration"]["anchors"]
+    dark_brass = tuple(anchors["brass_dark"])
+    dark_grey = tuple(anchors["grey_dark"])
+    before_paths = []
+    after_paths = []
+    shells = {}
+    counts = {"brass_dark": 0, "grey_dark": 0}
+    for name in SHELL_NAMES:
+        before_path = CALIBRATION_BACKUP_ROOT / f"textures/block/{name}.png"
+        after_path = TEX_BLOCK / f"{name}.png"
+        before_paths.append(before_path)
+        after_paths.append(after_path)
+        shells[name] = {
+            "before": round(_mean_lightness([before_path]), 2),
+            "after": round(_mean_lightness([after_path]), 2),
+        }
+        if after_path.is_file():
+            img = Image.open(after_path).convert("RGBA")
+            for r, g, b, a in img.getdata():
+                if a == 0:
+                    continue
+                if (r, g, b) == dark_brass:
+                    counts["brass_dark"] += 1
+                if (r, g, b) == dark_grey:
+                    counts["grey_dark"] += 1
+    return {
+        "shell_lightness_before": round(_mean_lightness(before_paths), 2),
+        "shell_lightness_after": round(_mean_lightness(after_paths), 2),
+        "shells": shells,
+        "anchor_pixels": counts,
+    }
+
+
+def build_calibration_palette_preview() -> Path:
+    """Swatch comparison: V12 first batch vs Create-calibrated ramps."""
+    names = ("andesite", "steel", "brass", "copper")
+    sw, gap = 44, 6
+    label_w = 118
+    row_h = 30
+    top = 34
+    anchors = STYLE["calibration"]["anchors"]
+    width = max(12 + label_w + 5 * (sw + gap) + 12,
+                12 + 8 * (sw + gap) + 12)
+    sheet = Image.new("RGBA", (width,
+                               top + len(names) * 2 * row_h + 132),
+                      (36, 36, 42, 255))
+    d = ImageDraw.Draw(sheet)
+    font = _label_font(10)
+    d.text((10, 7), "Create calibration palette: first batch (top) / calibrated (bottom), hi->outline",
+           fill=(232, 232, 240, 255), font=font)
+    y = top
+    for name in names:
+        old = FIRST_BATCH_RAMPS[name]
+        new = STYLE["ramp"][name]
+        for label, values in (("first batch", old), ("Create calib", new)):
+            d.text((10, y + 5), f"{name} {label}", fill=(220, 220, 228, 255), font=font)
+            for idx, value in enumerate(values):
+                x = 12 + label_w + idx * (sw + gap)
+                d.rectangle([x, y, x + sw - 1, y + 19], fill=rgba(value))
+            y += row_h
+    d.text((10, y + 5), "Create measured anchors", fill=(245, 208, 78, 255), font=font)
+    y += 26
+    anchor_font = _label_font(9)
+    for idx, key in enumerate(("brass_dark", "brass_base", "grey_dark", "basin_dark",
+                               "glass_lit", "glass_base", "glass_shade", "glass_edge")):
+        x = 12 + (idx % 4) * (sw + gap)
+        yy = y + (idx // 4) * 40
+        rgb = anchors[key]
+        d.rectangle([x, yy, x + sw - 1, yy + 19], fill=(rgb[0], rgb[1], rgb[2], 255))
+        d.text((x, yy + 22), key, fill=(220, 220, 228, 255), font=anchor_font)
+    out = PREVIEWS / "v12-create-palette.png"
+    sheet.save(out)
+    return out

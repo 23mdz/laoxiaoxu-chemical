@@ -1,6 +1,42 @@
 {
-  "palette_version": 1,
-  "source": "design-docs/progress/ART-STYLE-GUIDE.md sections 2.1-2.7",
+  "palette_version": 2,
+  "source": "design-docs/归档/阶段报告/ART-STYLE-GUIDE.md sections 2.1-2.7 + appendix E (Create 原版实测校准)",
+  "calibration": {
+    "date": "2026-12-18",
+    "reference": "Create 6.0.8 assets sampled outside the repository (appendix E.2); no Create PNG/JSON copied",
+    "anchors": {
+      "brass_dark": [58, 36, 17],
+      "brass_base": [158, 105, 71],
+      "brass_shade": [114, 71, 49],
+      "copper_base": [154, 80, 56],
+      "copper_lit": [178, 98, 71],
+      "grey_dark": [75, 73, 72],
+      "basin_dark": [34, 34, 39],
+      "andesite_base": [96, 99, 95],
+      "glass_lit": [208, 234, 233],
+      "glass_base": [168, 208, 217],
+      "glass_shade": [139, 193, 205],
+      "glass_edge": [68, 40, 79]
+    },
+    "anchor_map": {
+      "brass.outline": "brass_dark",
+      "brass.base": "brass_base",
+      "brass.shade": "brass_shade",
+      "copper.base": "copper_base",
+      "copper.lit": "copper_lit",
+      "steel.shade": "grey_dark",
+      "steel.outline": "basin_dark",
+      "andesite.base": "andesite_base"
+    },
+    "glass_anchor_map": {
+      "lit": "glass_lit",
+      "base": "glass_base",
+      "shade": "glass_shade",
+      "edge": "glass_edge"
+    },
+    "outline_rule": "outline is the same-hue dark slot HSL(h-2, max(6%, s*0.82), max(8%, l*0.24)); neutral bases use a neutral dark",
+    "shell_lightness": "shell mean lightness must stay below the V12 first batch; dark pixels anchored on brass_dark / grey_dark"
+  },
   "resolution": {
     "block": 16,
     "item": 16,
@@ -9,10 +45,10 @@
   },
   "ramp_order": ["hi", "lit", "base", "shade", "outline"],
   "ramp": {
-    "andesite": ["#C4C4C4", "#A8A8A8", "#8A8A8A", "#686868", "#3A3A3A"],
-    "steel": ["#BEC4CC", "#A6B0B8", "#8C929A", "#4A525A", "#24282C"],
-    "brass": ["#F6DEA0", "#E8C880", "#C69E4E", "#96702C", "#3A2A12"],
-    "copper": ["#E4A868", "#D8924E", "#B87333", "#8C5222", "#38200C"],
+    "andesite": ["#858A87", "#747772", "#60635F", "#3F433F", "#1F221F"],
+    "steel": ["#97979C", "#78787C", "#646468", "#4B4948", "#222227"],
+    "brass": ["#E0B070", "#C2875C", "#9E6947", "#724731", "#3A2411"],
+    "copper": ["#E08A62", "#B26247", "#9A5038", "#5E3326", "#2E1710"],
     "rubber": ["#C86A5A", "#B04A3C", "#8C3A30", "#62261F", "#2E1410"],
     "ceramic": ["#F0EFE0", "#E4E0CC", "#D8D2BC", "#B0A88E", "#4A4436"]
   },
@@ -24,12 +60,19 @@
   },
   "glass": {
     "spec": {"hex": "#FFFFFF", "alpha": 130},
-    "lit": {"hex": "#EAF6FF", "alpha": 200},
-    "base": {"hex": "#D8ECF8", "alpha": 200},
-    "shade": {"hex": "#A8C8D8", "alpha": 200},
-    "rim": {"hex": "#FFFFFF", "alpha": 200},
+    "lit": {"hex": "#D0EAE9", "alpha": 200},
+    "base": {"hex": "#A8D0D9", "alpha": 200},
+    "shade": {"hex": "#8BC1CD", "alpha": 200},
+    "rim": {"hex": "#E6F7F7", "alpha": 200},
+    "edge": {"hex": "#44284F", "alpha": 200},
     "face_alpha_range": [190, 210],
-    "note": "glass never uses a dark outline; rim is a 1 px alpha-200 bright edge"
+    "note": "Create-calibrated cold cyan near-white (lit/base) + sparse purple dark edge (edge); glass never uses a dark outline; rim is a 1 px alpha-200 bright edge"
+  },
+  "item": {
+    "outline": "same-hue dark (HSL h-2, s*0.82, l*0.24) via outline_of(); no global outline",
+    "highlight": "material-tinted lighten(base, 0.55); fixed pure-white dots are removed",
+    "lighten_t": 0.55,
+    "max_colours": 12
   },
   "status": {
     "run": "#46D06A",
@@ -57,7 +100,8 @@
     "bg": "#10151D",
     "panel": "#181E28",
     "row": "#121821",
-    "border": "#5577AA",
+    "border": "#2F4157",
+    "border_hi": "#5C7797",
     "title": "#E8E8F8",
     "body": "#D4DAE4",
     "secondary": "#A0B0C8",

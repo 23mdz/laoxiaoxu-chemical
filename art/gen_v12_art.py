@@ -1,4 +1,4 @@
-"""gen_v12_art.py - V12 art first batch.
+"""gen_v12_art.py - V12 art batches (first batch + Create calibration).
 
 Run from the repository root:
 
@@ -9,9 +9,11 @@ Run from the repository root:
     python art/gen_v12_art.py gui        # 256x256 atlas + before/after preview
     python art/gen_v12_art.py uv         # pump model 1:1 sub-UV windows
     python art/gen_v12_art.py previews   # regenerated contact sheets
+    python art/gen_v12_art.py stats      # shell lightness / measured anchor counts
 
-Old PNGs/models are copied once to ``art/backup/2026-12-18/`` before they are
-overwritten, so the batch can be rolled back 1:1. Nothing is deleted and no
+Old PNGs/models are copied once to ``art/backup/2026-12-18/`` (pre-V12) and
+``art/backup/2026-12-18-create/`` (V12 first batch, before the Create
+calibration) so both batches can be rolled back 1:1. Nothing is deleted and no
 texture/model/blockstate path is renamed.
 """
 from __future__ import annotations
@@ -20,7 +22,7 @@ import argparse
 import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 import artlib
 import mcgen
@@ -73,6 +75,8 @@ def cmd_gui(_args) -> None:
     # legacy GUI paths stay frozen and are backed up before the atlas exists
     for name in ("reactor.png", "machine.png"):
         artlib.backup(f"textures/gui/{name}")
+    # the first-batch atlas is not a pre-V12 file: only the new backup layer
+    artlib.backup(spec["texture"], pre_v12=False)
     atlas = artlib.build_gui_atlas(spec)
     out = artlib.save_png(spec["texture"], atlas, keep_backup=False)
     before, annotated = artlib.build_gui_preview()
@@ -90,37 +94,24 @@ def cmd_uv(_args) -> None:
 def cmd_previews(_args) -> None:
     print("preview:", artlib.build_shell_preview())
     print("preview:", artlib.build_glass_preview())
-    # items: 99 builtin + 21 legacy, before from the backup
-    pairs = []
-    for path in sorted(artlib.TEX_ITEM.glob("*.png")):
-        rel = f"textures/item/{path.name}"
-        pairs.append((path.stem, artlib.BACKUP_ROOT / rel, artlib.ASSETS / rel))
-    scale, cols = 3, 6
-    cell_w = 16 * scale * 2 + 14
-    cell_h = 16 * scale + 20
-    rows = max(1, (len(pairs) + cols - 1) // cols)
-    sheet = Image.new("RGBA", (cols * cell_w + 12, rows * cell_h + 26), (36, 36, 42, 255))
-    d = ImageDraw.Draw(sheet)
-    font = artlib._label_font(10)
-    d.text((8, 5), "V12 item icons: before (left) / after (right) - outline rule only",
-           fill=(232, 232, 240, 255), font=font)
-    for idx, (name, before, after) in enumerate(pairs):
-        cx = 6 + (idx % cols) * cell_w
-        cy = 24 + (idx // cols) * cell_h
-        for col, path in enumerate((before, after)):
-            if path.exists():
-                im = Image.open(path).convert("RGBA")
-                size = 16 * scale
-                if im.size != (size, size):
-                    im = im.resize((size, size), Image.NEAREST)
-                sheet.alpha_composite(im, (cx + col * (16 * scale + 4), cy))
-        d.text((cx, cy + 16 * scale + 3), name, fill=(220, 220, 228, 255), font=font)
-    out = artlib.PREVIEWS / "v12-items-before-after.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(out)
-    print("preview:", out)
+    print("preview:", artlib.build_item_preview())
     before, annotated = artlib.build_gui_preview()
     print("preview:", before, annotated)
+    print("preview:", artlib.build_create_shell_preview())
+    print("preview:", artlib.build_create_glass_preview())
+    print("preview:", artlib.build_create_item_preview())
+    print("preview:", artlib.build_create_gui_preview())
+    print("preview:", artlib.build_calibration_palette_preview())
+    cmd_stats(_args)
+
+
+def cmd_stats(_args) -> None:
+    stats = artlib.calibration_stats()
+    print(f"calibration: shell mean lightness {stats['shell_lightness_before']} -> "
+          f"{stats['shell_lightness_after']}")
+    print(f"calibration: measured anchor pixels {stats['anchor_pixels']}")
+    for name, row in stats["shells"].items():
+        print(f"  shell {name}: {row['before']} -> {row['after']}")
 
 
 def cmd_all(args) -> None:
@@ -135,7 +126,7 @@ def cmd_all(args) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="V12 art first-batch generator")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("blocks", "glass", "items", "gui", "uv", "previews", "all"):
+    for name in ("blocks", "glass", "items", "gui", "uv", "previews", "stats", "all"):
         sub.add_parser(name).set_defaults(fn={
             "blocks": cmd_blocks,
             "glass": cmd_glass,
@@ -143,6 +134,7 @@ def main() -> None:
             "gui": cmd_gui,
             "uv": cmd_uv,
             "previews": cmd_previews,
+            "stats": cmd_stats,
             "all": cmd_all,
         }[name])
     args = ap.parse_args()

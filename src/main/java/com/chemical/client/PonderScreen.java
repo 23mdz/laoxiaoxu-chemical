@@ -54,7 +54,7 @@ public final class PonderScreen extends Screen
     };
 
     private static final int COLOR_PANEL = 0xF0181E28;
-    private static final int COLOR_BORDER = 0xFF5577AA;
+    private static final int COLOR_BORDER = 0xFF2F4157;
     private static final int COLOR_GOLD = 0xFFF5D04E;
     private static final int COLOR_TEXT = 0xFFD4DAE4;
     private static final int COLOR_DIM = 0xFFA0B0C8;

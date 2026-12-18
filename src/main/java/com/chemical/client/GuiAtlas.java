@@ -28,7 +28,7 @@ public final class GuiAtlas
     public static final int REACTOR_W = 176;
     public static final int REACTOR_H = 166;
 
-    /** Generic 9-slice panel: 1 px #5577AA border, 8 px corners, tileable centre. */
+    /** Generic 9-slice panel: 1 px #2F4157 dark border + #5C7797 inner highlight, 8 px corners. */
     public static final int PANEL_X = 176;
     public static final int PANEL_Y = 0;
     public static final int PANEL_W = 32;
@@ -62,11 +62,12 @@ public final class GuiAtlas
     public static final int ICON_W = 16;
     public static final int ICON_H = 16;
 
-    /** GUI colour tokens from ART-STYLE-GUIDE section 2.6 (ARGB). */
+    /** GUI colour tokens from ART-STYLE-GUIDE section 2.6 + appendix E (ARGB). */
     public static final int COLOR_BG = 0xFF10151D;
     public static final int COLOR_PANEL = 0xFF181E28;
     public static final int COLOR_ROW = 0xFF121821;
-    public static final int COLOR_BORDER = 0xFF5577AA;
+    public static final int COLOR_BORDER = 0xFF2F4157;
+    public static final int COLOR_BORDER_HI = 0xFF5C7797;
 
     private GuiAtlas()
     {

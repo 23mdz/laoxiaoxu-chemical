@@ -59,7 +59,7 @@ public final class GaugeOverlay
     private static final int BOTTOM_MARGIN = 40;
 
     private static final int COLOR_BACKGROUND = 0xB010151D;
-    private static final int COLOR_BORDER = 0xFF5577AA;
+    private static final int COLOR_BORDER = 0xFF2F4157;
     private static final int COLOR_TEMPERATURE = 0xFFFFD080;
     private static final int COLOR_PRESSURE = 0xFF80D0FF;
     private static final int COLOR_PURITY = 0xFFA0E0A0;

@@ -154,7 +154,7 @@ public final class TopologyOverlay
         List<Row> rows = rows(snapshot);
         int height = 14 + rows.size() * LINE_HEIGHT;
         graphics.fill(PANEL_X, PANEL_Y, PANEL_X + PANEL_WIDTH, PANEL_Y + height, 0xC010151D);
-        graphics.fill(PANEL_X, PANEL_Y, PANEL_X + PANEL_WIDTH, PANEL_Y + 1, 0xFF5577AA);
+        graphics.fill(PANEL_X, PANEL_Y, PANEL_X + PANEL_WIDTH, PANEL_Y + 1, 0xFF2F4157);
         int y = PANEL_Y + 4;
         for (Row row : rows)
         {
