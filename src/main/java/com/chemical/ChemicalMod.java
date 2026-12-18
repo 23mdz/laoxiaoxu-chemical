@@ -260,6 +260,16 @@ public class ChemicalMod
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
                     ChemicalRegistries.PUMP_BLOCK_ENTITY.get(),
                     com.chemical.client.PumpBlockEntityRenderer::new);
+            // V11-01: working animations + status lamp for the continuous
+            // process line (compressor, absorber, separator, electrolyser,
+            // roaster, distillation column, CSTR, ...).
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+                    ChemicalRegistries.CONTINUOUS_PROCESS_BLOCK_ENTITY.get(),
+                    com.chemical.client.ContinuousProcessBlockEntityRenderer::new);
+            // V11-01: coolant column + status lamp on the cooling jacket.
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+                    ChemicalRegistries.COOLING_JACKET_BLOCK_ENTITY.get(),
+                    com.chemical.client.CoolingJacketBlockEntityRenderer::new);
             // V11.1: the pipe wall is transparent, so its block entity renderer
             // paints the liquid column and bubbles behind it.
             net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(

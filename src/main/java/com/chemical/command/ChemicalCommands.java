@@ -8,6 +8,7 @@ import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.ChallengeBook;
 import com.chemical.chemistry.ChallengeMode;
 import com.chemical.chemistry.FertilizerInference;
+import com.chemical.chemistry.FluidColorCoverage;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.sandbox.CapabilityJsonLoader;
 import com.chemical.chemistry.template.ReactionTemplateRegistry;
@@ -104,6 +105,9 @@ public final class ChemicalCommands
         // otherwise spawn apparatus or inspect every vessel with it
         var chemical = Commands.literal("chemical").requires(src -> src.hasPermission(2))
                 .then(Commands.literal("inspect").executes(ctx -> inspect(ctx.getSource())))
+                // V11-03: read-only coverage report of the render colours
+                // (authored / estimated / transparent) over every substance.
+                .then(Commands.literal("colors").executes(ctx -> colors(ctx.getSource())))
                 // V7.2: read-only N/P/K grade inference for one substance; no
                 // recipe/synthesis output is attached to this node.
                 .then(Commands.literal("fertilizer")
@@ -327,6 +331,21 @@ public final class ChemicalCommands
         if (vessel != null)
             vesselLines(source, vessel);
         return 1;
+    }
+
+    /** V11-03: read-only colour coverage report; never mutates a substance. */
+    private static int colors(CommandSourceStack source)
+    {
+        FluidColorCoverage.Report report = FluidColorCoverage.scanAll();
+        source.sendSuccess(() -> Component.literal(FluidColorCoverage.describe(report)), false);
+        if (report.transparent() > 0)
+        {
+            String ids = report.of(FluidColorCoverage.Source.TRANSPARENT).stream()
+                    .map(FluidColorCoverage.Entry::id)
+                    .reduce((a, b) -> a + ", " + b).orElse("");
+            source.sendSuccess(() -> Component.literal("transparent (not guessed): " + ids), false);
+        }
+        return report.total();
     }
 
     private static int dumpSubstance(CommandSourceStack source, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException

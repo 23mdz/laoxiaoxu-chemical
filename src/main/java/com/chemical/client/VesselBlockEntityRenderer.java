@@ -2,8 +2,11 @@ package com.chemical.client;
 
 import com.chemical.block.VesselBlock;
 import com.chemical.blockentity.VesselBlockEntity;
+import com.chemical.ChemConstants;
 import com.chemical.chemistry.PressureModel;
 import com.chemical.chemistry.SafetyRegistry;
+import com.chemical.chemistry.diagnostics.DeviceDiagnostics;
+import com.chemical.chemistry.diagnostics.DeviceStatus;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -13,6 +16,8 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
 
 /**
  * Renders the contents fill and the mounted equipment of a vessel.
@@ -61,6 +66,7 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
                 renderContents(be, pose, buffer, light, overlay);
             if (!be.getAttachments().isEmpty())
                 renderAttachments(be, pose, buffer, light, overlay, partialTick);
+            renderFeedback(be, pose, buffer, light, overlay, partialTick);
         }
         catch (RuntimeException e)
         {
@@ -142,25 +148,132 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
         // socket ring on the neck
         GlassGeometry.ring(pose, vc, 8f, y - 0.6f, 8f, 2.6f, 0.5f, 10, GLASS_COLOUR, 170, light, overlay);
 
-        float time = be.getLevel() == null ? 0f : be.getLevel().getGameTime() + partialTick;
+        long gameTime = be.getLevel() == null ? 0L : be.getLevel().getGameTime();
         int stirRpm = be.getStirRpm();
-        float spinSpeed = stirRpm > 0 ? 6f + stirRpm * 0.03f : 0f;
+        double temperature = be.getContainer().getTemperature();
+        boolean temperatureOk = Double.isFinite(temperature)
+                && temperature >= 0.0 && temperature <= ChemConstants.MAX_TEMPERATURE_C;
+        boolean stirFault = !temperatureOk || be.isAlarmActive();
+        boolean stirRunning = stirRpm > 0 && !be.getContainer().isEmpty() && !stirFault;
+        // V11-01: the stir rod advances on the shared DeviceAnimation phase; it
+        // parks when the magnetic stirrer is off, the vessel is empty, the
+        // network alarms or the temperature is out of range.
+        float stirPhase = DeviceAnimation.STIRRER.phase(stirRunning, stirFault, gameTime,
+                partialTick, stirRpm);
         for (String apparatusId : be.getAttachments())
         {
             com.chemical.apparatus.AttachmentShape.Kind kind = AttachmentModels.kindOf(apparatusId);
             boolean spinning = kind == com.chemical.apparatus.AttachmentShape.Kind.STIR_ROD
-                    && spinSpeed > 0f;
+                    && stirRunning;
             if (spinning)
             {
                 // the stir rod and its paddle turn around the vessel axis
                 pose.pushPose();
                 pose.translate(0.5f, 0f, 0.5f);
-                pose.mulPose(Axis.YP.rotationDegrees(time * spinSpeed));
+                pose.mulPose(Axis.YP.rotationDegrees(
+                        stirPhase * 360f * DeviceAnimation.STIRRER.direction()));
                 pose.translate(-0.5f, 0f, -0.5f);
             }
             float used = AttachmentModels.render(apparatusId, kind, pose, vc, light, overlay, y);
             if (spinning) pose.popPose();
             y += used + 0.6f;
         }
+    }
+
+    /**
+     * V11-01/V11-02: working feedback on top of the traditional contents and
+     * attachment pass.
+     *
+     * <ul>
+     *   <li>heating mantle below: a red glow at the vessel base, pulsing with
+     *       {@link DeviceAnimation#HEATING_MANTLE};</li>
+     *   <li>distillation glassware: three bubbles drifting up with
+     *       {@link DeviceAnimation#DISTILLATION};</li>
+     *   <li>the 3x3 status lamp on the top face, derived from the V10
+     *       {@link DeviceStatus} rows and the vessel's running/alarm flags.</li>
+     * </ul>
+     *
+     * <p>The heating glow and bubbles require a filled, working vessel (a
+     * reaction, heating or stirring); every animation stops when the network
+     * alarms or the temperature leaves the simulated range
+     * ({@code 0..1500 C}) - a stopped or abnormal device is visually parked.</p>
+     */
+    private void renderFeedback(VesselBlockEntity be, PoseStack pose, MultiBufferSource buffer,
+                                int light, int overlay, float partialTick)
+    {
+        var container = be.getContainer();
+        if (container == null) return;
+        long gameTime = be.getLevel() == null ? 0L : be.getLevel().getGameTime();
+        double temperature = container.getTemperature();
+        boolean temperatureOk = Double.isFinite(temperature)
+                && temperature >= 0.0 && temperature <= ChemConstants.MAX_TEMPERATURE_C;
+        boolean alarm = be.isAlarmActive();
+        boolean fault = !temperatureOk || alarm;
+        boolean filled = !container.isEmpty();
+        boolean heated = be.isHeatedByMachine();
+        boolean reacting = !be.getActiveReaction().isEmpty();
+        int stirRpm = be.getStirRpm();
+        boolean stirring = stirRpm > 0 && filled && !fault;
+
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(FILL_TEXTURE));
+        if (heated && filled && !fault)
+        {
+            float pulse = 0.5f + 0.5f * (float) Math.sin(
+                    DeviceAnimation.HEATING_MANTLE.phase(true, false, gameTime, partialTick)
+                            * Math.PI * 2.0);
+            int alpha = 45 + Math.round(pulse * 95f);
+            GlassGeometry.box(pose, vc, 2.5f, 0.15f, 2.5f, 13.5f, 1.05f, 13.5f,
+                    0xE0452F, alpha, DeviceLampRender.FULL_BRIGHT, overlay);
+        }
+        if (filled && !fault && (reacting || heated || stirring) && isDistillationVessel(be))
+            renderBubbles(be, pose, vc, light, overlay, gameTime, partialTick);
+
+        List<DeviceStatus> statuses = DeviceDiagnostics.inspect(
+                GaugeOverlay.observation(container));
+        boolean working = reacting || heated || stirRpm > 0;
+        DeviceLamp lamp = DeviceLamp.forDevice(working, alarm, !temperatureOk, statuses);
+        DeviceLampRender.draw(pose, vc, lamp, overlay);
+    }
+
+    /** V11-01: rising bubbles while a distillation vessel is working. */
+    private void renderBubbles(VesselBlockEntity be, PoseStack pose, VertexConsumer vc,
+                               int light, int overlay, long gameTime, float partialTick)
+    {
+        double fill = be.renderFillFraction();
+        if (fill <= 0.02) return;
+        BlockState state = be.getBlockState();
+        int size = state.hasProperty(VesselBlock.SIZE) ? state.getValue(VesselBlock.SIZE) : 1;
+        float f = 0.62f + 0.095f * (size - 1);
+        float height = 13f * f;
+        float phase = DeviceAnimation.DISTILLATION.phase(true, false, gameTime, partialTick);
+        float[] xs = {-1.6f, 1.3f, 0.2f};
+        float[] zs = {0.9f, -1.1f, 1.5f};
+        for (int i = 0; i < xs.length; i++)
+        {
+            float local = (phase + i / (float) xs.length) % 1f;
+            float y = GLASS_Y + 0.6f + (float) (fill * height) * local;
+            float x = 8f + xs[i];
+            float z = 8f + zs[i];
+            GlassGeometry.box(pose, vc, x - 0.25f, y, z - 0.25f,
+                    x + 0.25f, y + 0.5f, z + 0.25f,
+                    0xEAF6FA, 150, light, overlay);
+        }
+    }
+
+    /** V11-01: a vessel belongs to the distillation family by type, shape or attachment. */
+    private static boolean isDistillationVessel(VesselBlockEntity be)
+    {
+        var type = be.getTypeOrPlaceholder();
+        if (type != null)
+        {
+            if (DeviceAnimation.forApparatus(type.id()) == DeviceAnimation.DISTILLATION) return true;
+            if (DeviceAnimation.forApparatus(type.shape()) == DeviceAnimation.DISTILLATION) return true;
+        }
+        if (DeviceAnimation.forApparatus(be.getApparatusId()) == DeviceAnimation.DISTILLATION)
+            return true;
+        for (String attachment : be.getAttachments())
+            if (DeviceAnimation.forApparatus(attachment) == DeviceAnimation.DISTILLATION)
+                return true;
+        return false;
     }
 }
