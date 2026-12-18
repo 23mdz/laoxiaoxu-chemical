@@ -344,8 +344,8 @@ this license.
 
 ## 项目链接
 
-- GitHub: <https://github.com/laoxiaoxu/chemical>
-- Issue tracker: <https://github.com/laoxiaoxu/chemical/issues>
+- GitHub: <https://github.com/23mdz/laoxiaoxu-chemical>
+- Issue tracker: <https://github.com/23mdz/laoxiaoxu-chemical/issues>
 - 更新记录：[changelog.txt](changelog.txt)
 
 ## 作者与致谢

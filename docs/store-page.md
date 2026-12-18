@@ -16,8 +16,8 @@
 | Java | 17 |
 | 作者 | laoxiaoxu |
 | 许可证 | MIT（代码/数据/文档；素材见 `ASSET_NOTICE.txt`） |
-| 源码/主页 | <https://github.com/laoxiaoxu/chemical> |
-| 问题追踪 | <https://github.com/laoxiaoxu/chemical/issues> |
+| 源码/主页 | <https://github.com/23mdz/laoxiaoxu-chemical> |
+| 问题追踪 | <https://github.com/23mdz/laoxiaoxu-chemical/issues> |
 | 图标 | `art/logo_128.png`（已入库）/ jar 内 `logo.png` |
 | 建议分类 | Technology、Utility、Automation（以平台可选项为准） |
 
@@ -145,7 +145,7 @@
 - [ ] `gradlew test` + `pwsh -File tools/verify.ps1 -SkipClient` 全绿（1.50.0 本地：JUnit 1366/0，SELFTEST 2322+29/0）
 - [ ] 12 张截图 + 3 条 GIF 已放进 `docs/images/store/`（当前 0 条 GIF）
 - [ ] 页面链接可访问（仓库公开后核对 GitHub/issue 链接）
-- [ ] `update.json` 不存在：如需 Forge 更新检查，先补文件或从 mods.toml 移除 `updateJSONURL`
+- [ ] `update.json` 已补齐（仓库根 `update.json`，版本 `0.0.1-alpha`）
 - [ ] 页面不含占位符 `TODO`/`XXX`；截图标题与实际内容一致
 - [ ] 内容边界声明“无合成指南”保留在页面上
 - [ ] 版本号、测试数字与本文一致（1.50.0 实际数字，不抄旧版本）

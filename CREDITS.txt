@@ -3,8 +3,8 @@ Chemical
 
 Chemical is created and maintained by laoxiaoxu.
 
-- Project: https://github.com/laoxiaoxu/chemical
-- Issue tracker: https://github.com/laoxiaoxu/chemical/issues
+- Project: https://github.com/23mdz/laoxiaoxu-chemical
+- Issue tracker: https://github.com/23mdz/laoxiaoxu-chemical/issues
 - License: MIT (see LICENSE.txt); asset scope: ASSET_NOTICE.txt
 
 Thanks to the Minecraft Forge, Forge Mod Loader and MCP teams and to the wider
