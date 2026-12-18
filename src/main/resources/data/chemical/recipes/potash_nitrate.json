@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:straw"
+    },
+    {
+      "item": "chemical:straw"
+    },
+    {
+      "type": "chemical:substance",
+      "substance": "nitric_acid",
+      "grams": 63.01
+    },
+    {
+      "type": "forge:nbt",
+      "item": "chemical:bottle",
+      "nbt": "{apparatus_variant:\"reagent_bottle\"}"
+    }
+  ],
+  "result": {
+    "item": "chemical:bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"reagent_bottle\",container:{contents:[{id:\"potassium_nitrate\",mass:101.1,purity:0.95,dissolved:false,ground:true}]}}"
+  }
+}

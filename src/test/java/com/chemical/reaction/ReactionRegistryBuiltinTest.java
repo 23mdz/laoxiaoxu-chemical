@@ -89,15 +89,15 @@ class ReactionRegistryBuiltinTest
         Path templates = reactions.resolve("templates");
 
         List<Path> files = ReactionRegistry.reactionFiles(reactions);
-        assertEquals(19, files.size(), "only the root reaction documents are reactions");
+        assertEquals(20, files.size(), "only the root reaction documents are reactions");
         assertTrue(files.stream().noneMatch(path -> path.startsWith(templates)),
                 "no file under templates/ may be treated as a reaction document");
 
         int loaded = ReactionRegistry.loadDirectory(reactions);
-        assertEquals(138, loaded, "reaction count: 125 legacy + 13 P3.6-3 multi-channel reactions");
+        assertEquals(147, loaded, "reaction count: 134 legacy + 13 P3.6-3 multi-channel reactions");
         Set<String> added = registeredIds();
         added.removeAll(before);
-        assertEquals(138, added.size(), "every bundled reaction must be registered exactly once");
+        assertEquals(147, added.size(), "every bundled reaction must be registered exactly once");
 
         Set<String> templateIds = templateIds(templates);
         assertEquals(40, templateIds.size(), "V15 ships exactly forty reaction-family templates");

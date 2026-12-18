@@ -1486,5 +1486,14 @@
   "chemical.challenges.no_overpressure_1h.completed": "terminé (%s/%s ticks)",
   "chemical.challenges.column_dt_2k.name": "Delta de colonne <= 2 K pendant 10 min",
   "chemical.challenges.column_dt_2k.progress": "en cours : %s%% (%s/%s ticks)",
-  "chemical.challenges.column_dt_2k.completed": "terminé (%s/%s ticks)"
+  "chemical.challenges.column_dt_2k.completed": "terminé (%s/%s ticks)",
+  "chemical.reaction.ethanol_acetification": "Acétification de l'éthanol (fermentation acétique)",
+  "chemical.reaction.ammonia_synthesis": "Synthèse de l'ammoniac (Haber-Bosch)",
+  "chemical.reaction.ammonia_oxidation": "Oxydation de l'ammoniac (étape d'Ostwald)",
+  "chemical.reaction.nitric_oxide_oxidation": "Oxydation du monoxyde d'azote en dioxyde d'azote",
+  "chemical.reaction.ammonium_nitrate_neutralization": "Neutralisation du nitrate d'ammonium",
+  "chemical.reaction.fat_hydrogenation": "Hydrogénation de l'huile végétale en tristéarine",
+  "chemical.reaction.glycerin_to_propene": "Hydrodésoxygénation du glycérol en propène",
+  "chemical.reaction.propene_hydration": "Hydratation du propène en isopropanol",
+  "chemical.reaction.benzene_ethylation": "Éthylation du benzène avec l'éthène (Friedel-Crafts)"
 }

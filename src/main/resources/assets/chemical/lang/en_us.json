@@ -1486,5 +1486,14 @@
   "chemical.challenges.no_overpressure_1h.completed": "completed (%s/%s ticks)",
   "chemical.challenges.column_dt_2k.name": "Column delta <= 2 K for 10 min",
   "chemical.challenges.column_dt_2k.progress": "in progress: %s%% (%s/%s ticks)",
-  "chemical.challenges.column_dt_2k.completed": "completed (%s/%s ticks)"
+  "chemical.challenges.column_dt_2k.completed": "completed (%s/%s ticks)",
+  "chemical.reaction.ethanol_acetification": "Ethanol Acetification (Acetic Acid Fermentation)",
+  "chemical.reaction.ammonia_synthesis": "Ammonia Synthesis (Haber-Bosch)",
+  "chemical.reaction.ammonia_oxidation": "Ammonia Oxidation (Ostwald Step)",
+  "chemical.reaction.nitric_oxide_oxidation": "Nitric Oxide Oxidation to Nitrogen Dioxide",
+  "chemical.reaction.ammonium_nitrate_neutralization": "Ammonium Nitrate Neutralization",
+  "chemical.reaction.fat_hydrogenation": "Vegetable Oil Hydrogenation to Tristearin",
+  "chemical.reaction.glycerin_to_propene": "Glycerol Hydrodeoxygenation to Propene",
+  "chemical.reaction.propene_hydration": "Propene Hydration to Isopropanol",
+  "chemical.reaction.benzene_ethylation": "Benzene Ethylation with Ethene (Friedel-Crafts)"
 }

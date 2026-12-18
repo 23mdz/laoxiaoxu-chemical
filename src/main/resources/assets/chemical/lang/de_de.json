@@ -1486,5 +1486,14 @@
   "chemical.challenges.no_overpressure_1h.completed": "abgeschlossen (%s/%s Ticks)",
   "chemical.challenges.column_dt_2k.name": "Kolonnendelta <= 2 K für 10 min",
   "chemical.challenges.column_dt_2k.progress": "läuft: %s%% (%s/%s Ticks)",
-  "chemical.challenges.column_dt_2k.completed": "abgeschlossen (%s/%s Ticks)"
+  "chemical.challenges.column_dt_2k.completed": "abgeschlossen (%s/%s Ticks)",
+  "chemical.reaction.ethanol_acetification": "Ethanol-Acetifizierung (Essigsäuregärung)",
+  "chemical.reaction.ammonia_synthesis": "Ammoniaksynthese (Haber-Bosch)",
+  "chemical.reaction.ammonia_oxidation": "Ammoniakoxidation (Ostwald-Schritt)",
+  "chemical.reaction.nitric_oxide_oxidation": "Oxidation von Stickstoffmonoxid zu Stickstoffdioxid",
+  "chemical.reaction.ammonium_nitrate_neutralization": "Ammoniumnitrat-Neutralisation",
+  "chemical.reaction.fat_hydrogenation": "Hydrierung von Pflanzenöl zu Tristearin",
+  "chemical.reaction.glycerin_to_propene": "Glycerin-Hydrodeoxygenierung zu Propen",
+  "chemical.reaction.propene_hydration": "Hydratisierung von Propen zu Isopropanol",
+  "chemical.reaction.benzene_ethylation": "Benzol-Ethylierung mit Ethen (Friedel-Crafts)"
 }

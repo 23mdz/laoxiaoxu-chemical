@@ -1486,5 +1486,14 @@
   "chemical.challenges.no_overpressure_1h.completed": "завершено (%s/%s тиков)",
   "chemical.challenges.column_dt_2k.name": "Разность температур колонны ≤ 2 K в течение 10 мин",
   "chemical.challenges.column_dt_2k.progress": "выполняется: %s%% (%s/%s тиков)",
-  "chemical.challenges.column_dt_2k.completed": "завершено (%s/%s тиков)"
+  "chemical.challenges.column_dt_2k.completed": "завершено (%s/%s тиков)",
+  "chemical.reaction.ethanol_acetification": "Ацетификация этанола (уксуснокислое брожение)",
+  "chemical.reaction.ammonia_synthesis": "Синтез аммиака (процесс Габера — Боша)",
+  "chemical.reaction.ammonia_oxidation": "Окисление аммиака (стадия Оствальда)",
+  "chemical.reaction.nitric_oxide_oxidation": "Окисление оксида азота(II) до диоксида азота",
+  "chemical.reaction.ammonium_nitrate_neutralization": "Нейтрализация нитрата аммония",
+  "chemical.reaction.fat_hydrogenation": "Гидрирование растительного масла до тристеарина",
+  "chemical.reaction.glycerin_to_propene": "Гидродеоксигенация глицерина до пропена",
+  "chemical.reaction.propene_hydration": "Гидратация пропена до изопропанола",
+  "chemical.reaction.benzene_ethylation": "Этилирование бензола этиленом (Фриделя — Крафтса)"
 }

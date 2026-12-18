@@ -1486,5 +1486,14 @@
   "chemical.challenges.no_overpressure_1h.completed": "완료 (%s/%s ticks)",
   "chemical.challenges.column_dt_2k.name": "10분간 탑 델타 <= 2 K",
   "chemical.challenges.column_dt_2k.progress": "진행 중: %s%% (%s/%s ticks)",
-  "chemical.challenges.column_dt_2k.completed": "완료 (%s/%s ticks)"
+  "chemical.challenges.column_dt_2k.completed": "완료 (%s/%s ticks)",
+  "chemical.reaction.ethanol_acetification": "에탄올 아세트산 발효",
+  "chemical.reaction.ammonia_synthesis": "암모니아 합성(하버-보슈법)",
+  "chemical.reaction.ammonia_oxidation": "암모니아 산화(오스트발트 공정)",
+  "chemical.reaction.nitric_oxide_oxidation": "일산화질소의 이산화질소 산화",
+  "chemical.reaction.ammonium_nitrate_neutralization": "질산암모늄 중화",
+  "chemical.reaction.fat_hydrogenation": "식물성 기름의 수소화에 의한 트리스테아린",
+  "chemical.reaction.glycerin_to_propene": "글리세롤 수소화 탈산소에 의한 프로펜",
+  "chemical.reaction.propene_hydration": "프로펜 수화에 의한 이소프로판올",
+  "chemical.reaction.benzene_ethylation": "벤젠의 에텐에 의한 에틸화(프리델-크래프츠)"
 }

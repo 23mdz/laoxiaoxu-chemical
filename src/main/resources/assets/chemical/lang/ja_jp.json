@@ -1486,5 +1486,14 @@
   "chemical.challenges.no_overpressure_1h.completed": "完了（%s/%s tick）",
   "chemical.challenges.column_dt_2k.name": "塔の温度差 2 K 以下を10分間維持",
   "chemical.challenges.column_dt_2k.progress": "進行中: %s%%（%s/%s tick）",
-  "chemical.challenges.column_dt_2k.completed": "完了（%s/%s tick）"
+  "chemical.challenges.column_dt_2k.completed": "完了（%s/%s tick）",
+  "chemical.reaction.ethanol_acetification": "エタノールの酢酸発酵",
+  "chemical.reaction.ammonia_synthesis": "アンモニア合成（ハーバー・ボッシュ法）",
+  "chemical.reaction.ammonia_oxidation": "アンモニア酸化（オストワルト法）",
+  "chemical.reaction.nitric_oxide_oxidation": "一酸化窒素の二酸化窒素への酸化",
+  "chemical.reaction.ammonium_nitrate_neutralization": "硝酸アンモニウムの中和",
+  "chemical.reaction.fat_hydrogenation": "植物油の水素化によるトリステアリン",
+  "chemical.reaction.glycerin_to_propene": "グリセロールの水素化脱酸素によるプロペン",
+  "chemical.reaction.propene_hydration": "プロペンの水和によるイソプロパノール",
+  "chemical.reaction.benzene_ethylation": "ベンゼンのエチレンによるエチル化（フリーデル・クラフツ）"
 }
