@@ -3,17 +3,15 @@ package com.chemical.testindustry;
 import com.chemical.api.ApiExtensions;
 import com.chemical.api.ChemicalApi;
 import com.chemical.api.NamespacedId;
-import com.chemical.api.SubstanceOwnership;
-
-import java.util.Map;
 
 /**
  * Shared fixtures for the addon suite.
  *
- * <p>{@link #registerChemicalWaterBase()} simulates the Chemical-owned
- * ownership base that API v1 does not publish. It exists only in the test
- * source set and is never shipped in the addon jar; the production addon only
- * performs the explicit {@code extend} call when a real base is registered.</p>
+ * <p>{@link #registerChemicalWaterBase()} used to simulate the Chemical-owned
+ * ownership base before V17.1. Since V17.1 the base mod pre-registers its 208
+ * shipped substances (including {@code chemical:water}); the helper now just
+ * asserts that the real base is present. It exists only in the test source
+ * set and is never shipped in the addon jar.</p>
  */
 final class TestIndustryFixtures
 {
@@ -33,13 +31,11 @@ final class TestIndustryFixtures
         return TestIndustryContent.ensureRegistered();
     }
 
-    /** Registers the ownership-layer projection of Chemical's built-in water. */
+    /** Asserts that the pre-registered ownership base of Chemical's built-in water exists. */
     static void registerChemicalWaterBase()
     {
         NamespacedId id = NamespacedId.parse(TestIndustryIds.CHEMICAL_WATER_OWNERSHIP_ID);
         if (ChemicalApi.substances().find(id).isEmpty())
-            ChemicalApi.substances().register(SubstanceOwnership.Definition.of(
-                    TestIndustryIds.CHEMICAL_WATER_OWNERSHIP_ID, "chemical",
-                    Map.of("formula", "H2O", "name_en", "Water", "state", "liquid")));
+            throw new IllegalStateException("V17.1 must pre-register " + id);
     }
 }

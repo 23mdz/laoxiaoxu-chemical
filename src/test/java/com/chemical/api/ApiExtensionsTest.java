@@ -50,11 +50,13 @@ class ApiExtensionsTest
     void serviceLoaderDiscoversDeviceModelAndPropertyProvider()
     {
         ExtensionReport report = ApiExtensions.report();
-        assertEquals(List.of(ConstantHeaterModel.MODEL_ID), report.loadedDeviceModels(),
-                report::toString);
+        List<String> expectedModels = new java.util.ArrayList<>(ApiExtensions.builtinDeviceModelIds());
+        expectedModels.add(ConstantHeaterModel.MODEL_ID);
+        assertEquals(expectedModels, report.loadedDeviceModels(), report::toString);
         assertEquals(1, report.loadedPropertyProviders(), report::toString);
         assertFalse(report.truncated(), report::toString);
-        assertEquals(2, report.loadedExtensions(), report::toString);
+        assertEquals(ApiExtensions.builtinDeviceModelIds().size() + 2,
+                report.loadedExtensions(), report::toString);
 
         DeviceModelProvider discovered = ApiExtensions.deviceModel(ConstantHeaterModel.MODEL_ID)
                 .orElseThrow(() -> new AssertionError("device model was not discovered"));
@@ -124,7 +126,8 @@ class ApiExtensionsTest
     void manualRegistrationWinsAndDuplicateIsReported()
     {
         ApiExtensions.reset();
-        assertTrue(ApiExtensions.deviceModelIds().isEmpty());
+        assertEquals(ApiExtensions.builtinDeviceModelIds(), ApiExtensions.deviceModelIds());
+        assertTrue(ApiExtensions.deviceModel(ConstantHeaterModel.MODEL_ID).isEmpty());
 
         DeviceModelProvider first = new ConstantHeaterModel();
         assertTrue(ApiExtensions.registerDeviceModel(first));
@@ -230,13 +233,15 @@ class ApiExtensionsTest
         assertEquals(ApiExtensions.deviceModelIds(), first.loadedDeviceModels());
 
         ApiExtensions.reset();
-        assertTrue(ApiExtensions.deviceModelIds().isEmpty());
+        assertEquals(ApiExtensions.builtinDeviceModelIds(), ApiExtensions.deviceModelIds());
+        assertTrue(ApiExtensions.deviceModel(ConstantHeaterModel.MODEL_ID).isEmpty());
         assertTrue(ApiExtensions.propertyProviders().isEmpty());
         assertFalse(ApiExtensions.report().hasFailures());
         assertEquals(0, ApiExtensions.report().loadedPropertyProviders());
 
         ApiExtensions.reset();
-        assertTrue(ApiExtensions.deviceModelIds().isEmpty(), "reset must stay idempotent");
+        assertEquals(ApiExtensions.builtinDeviceModelIds(), ApiExtensions.deviceModelIds(),
+                "reset must stay idempotent and keep the built-in models");
 
         ApiExtensions.reload();
         assertTrue(ApiExtensions.deviceModel(ConstantHeaterModel.MODEL_ID).isPresent(),

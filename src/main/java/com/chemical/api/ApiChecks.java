@@ -23,6 +23,8 @@ final class ApiChecks
     private static final Pattern CAPABILITY = Pattern.compile("[a-z][a-z0-9_.:-]{0,95}");
     /** Attribute key used by base definitions and explicit extensions. */
     private static final Pattern ATTRIBUTE = Pattern.compile("[a-z][a-z0-9_.-]{0,63}");
+    /** Device-model id; same grammar as {@code ApiExtensions#requireModelId}. */
+    private static final Pattern DEVICE_MODEL_ID = Pattern.compile("[a-z][a-z0-9_.-]{0,63}");
 
     private ApiChecks()
     {
@@ -41,6 +43,37 @@ final class ApiChecks
     static boolean isOwner(String owner)
     {
         return owner != null && OWNER.matcher(owner).matches();
+    }
+
+    /**
+     * Validates a device type's optional {@link DeviceSpi#modelId()}.
+     *
+     * <p>The id must match the {@code DeviceModelProvider} grammar and live in
+     * the device owner's namespace ({@code <owner>.<model>}) or in the
+     * reserved built-in {@code chemical} namespace, so one add-on cannot claim
+     * another add-on's model. A {@code null} model id means "no associated
+     * model" and is allowed.</p>
+     *
+     * @return the normalized id, or {@code null} when the device declares none
+     */
+    static String requireDeviceModelId(String modelId, String deviceId, String owner)
+    {
+        if (modelId == null) return null;
+        String normalized = modelId.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!DEVICE_MODEL_ID.matcher(normalized).matches())
+            throw new ApiContractException(ApiContractException.Code.INVALID_DEFINITION,
+                    deviceId, "device.modelId",
+                    "modelId '" + modelId + "' must match [a-z][a-z0-9_.-]{0,63}",
+                    "use a lower-case id such as '" + owner + ".my_model'");
+        if (!normalized.startsWith(owner + ".")
+                && !normalized.startsWith(ChemicalApi.OWNER + "."))
+            throw new ApiContractException(ApiContractException.Code.INVALID_OWNER,
+                    deviceId, "device.modelId",
+                    "modelId '" + normalized + "' is outside owner '" + owner
+                            + "' (or the built-in '" + ChemicalApi.OWNER + "') namespace",
+                    "name the model '" + owner + ".<model>' or reference a built-in '"
+                            + ChemicalApi.OWNER + ".<model>' model");
+        return normalized;
     }
 
     static String requireCapability(String capability, String field)

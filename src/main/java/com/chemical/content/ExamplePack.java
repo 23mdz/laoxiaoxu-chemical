@@ -341,7 +341,9 @@ public final class ExamplePack
                     throw duplicate("device.id", id, owner);
                 List<PortSpec> ports = parsePorts(object, item);
                 Set<String> capabilities = parseCapabilities(object, item);
-                descriptors.add(new DeviceSpi.Descriptor(id.toString(), owner, ports, capabilities));
+                String modelId = optionalText(object, "model_id", item);
+                descriptors.add(new DeviceSpi.Descriptor(id.toString(), owner, ports, capabilities,
+                        modelId));
             }
         }
         return descriptors;

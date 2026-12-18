@@ -36,6 +36,16 @@ import java.util.Optional;
  *   <li><b>Unknown targets.</b> Updating, removing, extending or querying an
  *       unregistered id fails with {@code UNKNOWN_ID} and names the id; no
  *       placeholder definition is fabricated.</li>
+ *   <li><b>Reserved built-ins.</b> The shipped 208 substances are owned by
+ *       the base mod ({@code chemical}) and are pre-registered by
+ *       {@link ChemicalApi}; the public {@link Registry#register(Definition)}
+ *       rejects every {@code chemical:*} definition, because that namespace is
+ *       reserved and owning a string is not proof of being the base mod. Other
+ *       mods add attributes to a built-in only through the explicit
+ *       {@link Registry#extend} path (for example
+ *       {@code SubstanceOwnership.extend("chemical:water", "examplepack", ...)}).
+ *       Built-in definitions are not imported from the JSON catalog by this
+ *       class; the catalog stays the gameplay source of truth.</li>
  * </ul>
  *
  * <p>The registry is a contract layer: it records ownership and attribute
@@ -49,6 +59,33 @@ public final class SubstanceOwnership
 {
     private SubstanceOwnership()
     {
+    }
+
+    /**
+     * Explicitly extends a built-in or add-on definition in the shared
+     * {@link ChemicalApi#substances()} registry.
+     *
+     * <p>This is the documented entry point for adding attributes to a
+     * Chemical-owned id such as {@code chemical:water} without registering a
+     * base definition (which is reserved to the base mod):</p>
+     *
+     * <pre>{@code
+     * SubstanceOwnership.extend("chemical:water", "examplepack",
+     *         Map.of("examplepack_grade", "reagent"));
+     * }</pre>
+     *
+     * @param id         existing base id in {@code namespace:path} form
+     * @param extender   mod id declaring the extension
+     * @param attributes new attribute keys and non-blank values
+     * @return the extension stored for {@code extender}
+     * @throws ApiContractException {@code UNKNOWN_ID} for an absent base,
+     *                              {@code IMMUTABLE_BASE} /
+     *                              {@code EXTENSION_CONFLICT} for a rejected
+     *                              attribute
+     */
+    public static Extension extend(String id, String extender, Map<String, String> attributes)
+    {
+        return ChemicalApi.substances().extend(NamespacedId.parse(id), extender, attributes);
     }
 
     /**
@@ -142,6 +179,33 @@ public final class SubstanceOwnership
                 throw new ApiContractException(ApiContractException.Code.INVALID_DEFINITION,
                         "<null>", "substance.definition", "definition must not be null",
                         "pass a SubstanceOwnership.Definition");
+            if (ChemicalApi.OWNER.equals(definition.owner()))
+                throw new ApiContractException(ApiContractException.Code.NOT_OWNED,
+                        definition.id().toString(), "substance.id",
+                        "namespace '" + ChemicalApi.OWNER + "' is reserved to the base mod;"
+                                + " add-ons cannot register a base definition there",
+                        "use extend(...) to add attributes to a built-in id,"
+                                + " or register under your own namespace");
+            return registerInternal(definition);
+        }
+
+        /**
+         * Registers a built-in base definition. Package-private: only the
+         * base mod's {@link ChemicalApi} bootstrap can call it, which is what
+         * makes the {@code chemical} reservation enforceable from the public
+         * API.
+         */
+        synchronized Definition registerBuiltin(Definition definition)
+        {
+            if (definition == null)
+                throw new ApiContractException(ApiContractException.Code.INVALID_DEFINITION,
+                        "<null>", "substance.definition", "definition must not be null",
+                        "pass a SubstanceOwnership.Definition");
+            return registerInternal(definition);
+        }
+
+        private Definition registerInternal(Definition definition)
+        {
             Definition existing = definitions.get(definition.id());
             if (existing != null)
                 throw new ApiContractException(ApiContractException.Code.DUPLICATE_ID,
@@ -243,6 +307,16 @@ public final class SubstanceOwnership
             Extension extension = new Extension(extender, merged);
             byOwner.put(extender, extension);
             return extension;
+        }
+
+        /**
+         * String-id convenience overload of
+         * {@link #extend(NamespacedId, String, Map)}; handy for extending
+         * pre-registered built-ins from code or scripts.
+         */
+        public Extension extend(String id, String extender, Map<String, String> attributes)
+        {
+            return extend(NamespacedId.parse(id), extender, attributes);
         }
 
         /** Base definition by id, or empty when not registered. */

@@ -51,7 +51,8 @@ class TestIndustryCrossModTest
         assertEquals(Map.of("testindustry_grade", "retort_feed",
                 "testindustry_distillable", "true"), extension.attributes());
         assertTrue(ChemicalApi.substances().extension(WATER, "chemical").isEmpty());
-        assertEquals(2, ChemicalApi.substances().size(), "chemical:water + addon substance");
+        assertEquals(ChemicalApi.BUILTIN_SUBSTANCE_COUNT + 1,
+                ChemicalApi.substances().size(), "built-in catalog + addon substance");
     }
 
     @Test
@@ -108,14 +109,15 @@ class TestIndustryCrossModTest
     void extendingAnAbsentChemicalBaseFailsWithUnknownId()
     {
         TestIndustryFixtures.reset();
+        NamespacedId absent = NamespacedId.parse("chemical:not_a_shipped_substance");
         ApiContractException error = assertThrows(ApiContractException.class,
-                () -> ChemicalApi.substances().extend(WATER, TestIndustryIds.OWNER,
+                () -> ChemicalApi.substances().extend(absent, TestIndustryIds.OWNER,
                         Map.of("testindustry_grade", "retort_feed")));
         assertEquals(ApiContractException.Code.UNKNOWN_ID, error.code());
-        assertEquals(TestIndustryIds.CHEMICAL_WATER_OWNERSHIP_ID, error.identifier());
+        assertEquals(absent.toString(), error.identifier());
         assertTrue(error.getMessage().startsWith("[UNKNOWN_ID]"), error.getMessage());
         assertTrue(error.getMessage().contains("fix:"), error.getMessage());
-        assertEquals(0, ChemicalApi.substances().size(),
+        assertEquals(ChemicalApi.BUILTIN_SUBSTANCE_COUNT, ChemicalApi.substances().size(),
                 "a failed extension must not fabricate a placeholder definition");
     }
 }

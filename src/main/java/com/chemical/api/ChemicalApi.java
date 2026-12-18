@@ -20,12 +20,36 @@ package com.chemical.api;
  *
  * <h2>Lifecycle</h2>
  * The facade initializes its shared registries when the class is first used
- * and pre-registers the built-in default solver
- * {@code chemical:sequential}. {@link #reset()} clears the three registries
- * and re-registers that default; it is intended for tests, reloads and
- * "disable add-ons" mode. It does not touch {@link ApiExtensions}; call
+ * and pre-registers the 208 shipped substances as {@code chemical}-owned
+ * definitions plus the built-in default solver {@code chemical:sequential}.
+ * {@link #reset()} clears the three registries and restores exactly that
+ * built-in state; it is intended for tests, reloads and "disable add-ons"
+ * mode. It does not touch {@link ApiExtensions}; call
  * {@link ApiExtensions#reset()} or {@link ApiExtensions#reload()} separately
  * when the classpath extension registry must be rescanned.
+ *
+ * <h2>Scope of API v1 (decided for V17/V17.1)</h2>
+ * <ul>
+ *   <li><b>Devices are not blocks.</b> {@link DeviceSpi} describes a device
+ *       <em>type</em> and its flowsheet behaviour; it does not create blocks,
+ *       block entities, menus, screens, NBT or world ticks, and Chemical does
+ *       not bind those things for add-ons in v1. A third-party device that
+ *       needs a block or a real world tick supplies its own Forge adapter and
+ *       calls {@link DeviceSpi#tick} itself.</li>
+ *   <li><b>No research API.</b> Research, progression and knowledge trees are
+ *       not part of the v1 public API; an add-on defines and stores its own
+ *       research data instead of extending a Chemical research registry.</li>
+ *   <li><b>The default solver is not replaceable in v1.</b>
+ *       {@code chemical:sequential} stays the pre-registered default; add-ons
+ *       may register additional {@link SolverSpi} implementations and select
+ *       them explicitly by id or capabilities, but they cannot replace or
+ *       unregister the built-in default.</li>
+ *   <li><b>Built-in ownership is reserved.</b> The {@code chemical} namespace
+ *       is owned by the base mod; see {@link SubstanceOwnership}.</li>
+ * </ul>
+ * <p>These decisions are recorded here (and in the Javadoc of
+ * {@link DeviceSpi}, {@link SolverSpi} and the package documentation) so
+ * later documentation can cite the code-level statement.</p>
  *
  * <p>Version checks for a mod's {@code mods.toml} or initializer are done with
  * {@link #requireVersion(String)} (or
@@ -57,6 +81,8 @@ public final class ChemicalApi
 {
     /** Owner namespace of the base mod's built-in content and default solver. */
     public static final String OWNER = "chemical";
+    /** Number of shipped built-in substances pre-registered as {@code chemical:<id>}. */
+    public static final int BUILTIN_SUBSTANCE_COUNT = BuiltinSubstances.COUNT;
 
     private static final Object LOCK = new Object();
     private static final SubstanceOwnership.Registry SUBSTANCES = new SubstanceOwnership.Registry();
@@ -122,13 +148,16 @@ public final class ChemicalApi
 
     /**
      * Clears substance, device and solver registrations and restores the
-     * built-in default solver. Does not change {@link ApiExtensions}.
+     * built-in state: the 208 {@code chemical}-owned substance definitions and
+     * the built-in default solver. Does not change {@link ApiExtensions}.
      */
     public static void reset()
     {
         synchronized (LOCK)
         {
             SUBSTANCES.clear();
+            for (SubstanceOwnership.Definition definition : BuiltinSubstances.definitions())
+                SUBSTANCES.registerBuiltin(definition);
             DEVICES.clear();
             SOLVERS.clear();
             SOLVERS.register(new SolverSpi.BuiltinSequential());

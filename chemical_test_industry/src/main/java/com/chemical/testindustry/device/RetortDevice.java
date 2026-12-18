@@ -38,6 +38,12 @@ public final class RetortDevice implements DeviceSpi
     }
 
     @Override
+    public String modelId()
+    {
+        return TestIndustryIds.MODEL_RETORT;
+    }
+
+    @Override
     public List<PortSpec> ports()
     {
         return RetortPorts.ports();

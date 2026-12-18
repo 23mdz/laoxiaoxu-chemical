@@ -60,7 +60,8 @@ public final class TestIndustryContent
      * @param modelIds               registered device-model ids
      * @param chemicalBaseExtended   true when the Chemical-owned base was extended
      * @param propertyProviderPresent true when the property provider is registered
-     * @param warnings               non-fatal notes (for example the missing Chemical base)
+     * @param warnings               non-fatal notes (for example a skipped extension when the
+     *                               Chemical base is missing on an older API build)
      */
     public record Registration(String substanceId, String deviceId, String solverId,
                                List<String> modelIds, boolean chemicalBaseExtended,
@@ -83,10 +84,6 @@ public final class TestIndustryContent
             ChemicalApi.substances().register(SubstanceOwnership.Definition.of(
                     TestIndustryIds.SUBSTANCE_DISTILLATE, TestIndustryIds.OWNER, SUBSTANCE_ATTRIBUTES));
 
-        NamespacedId deviceId = NamespacedId.parse(TestIndustryIds.DEVICE_RETORT);
-        if (ChemicalApi.devices().find(deviceId).isEmpty())
-            ChemicalApi.devices().register(RETORT_DEVICE);
-
         NamespacedId solverId = NamespacedId.parse(TestIndustryIds.SOLVER_SINGLE_PASS);
         if (ChemicalApi.solvers().find(solverId).isEmpty())
             ChemicalApi.solvers().register(SOLVER);
@@ -101,6 +98,12 @@ public final class TestIndustryContent
                 && !ApiExtensions.registerDeviceModel(SINK_MODEL))
             warnings.add("device model '" + TestIndustryIds.MODEL_SINK + "' was already registered");
 
+        // V17.1: RetortDevice.modelId() binds this device type to
+        // MODEL_RETORT, so the provider must be registered first.
+        NamespacedId deviceId = NamespacedId.parse(TestIndustryIds.DEVICE_RETORT);
+        if (ChemicalApi.devices().find(deviceId).isEmpty())
+            ChemicalApi.devices().register(RETORT_DEVICE);
+
         if (!ApiExtensions.propertyProviders().contains(PROPERTY_PROVIDER))
             ApiExtensions.registerPropertyProvider(PROPERTY_PROVIDER);
 
@@ -113,12 +116,11 @@ public final class TestIndustryContent
     /**
      * Explicit cross-mod extension of the Chemical-owned ownership base.
      *
-     * <p>Chemical API 1.0.0 registers no namespaced base for its built-in
-     * {@code water}, so this call normally finds {@code chemical:water}
-     * missing and records a warning instead of failing mod loading. Tests (and
-     * a future Chemical that publishes the base) register
-     * {@code chemical:water} first; then the extension adds the addon's grade
-     * and tag keys under the addon's owner name.</p>
+     * <p>Since V17.1 the base mod pre-registers its 208 shipped substances,
+     * including {@code chemical:water}, so this call finds the base and adds
+     * the addon's grade and tag keys under the addon's owner name. A missing
+     * base is still reported as a warning rather than failing mod loading, so
+     * the addon also works against an older API build.</p>
      */
     private static boolean extendChemicalWater(List<String> warnings)
     {
@@ -126,8 +128,8 @@ public final class TestIndustryContent
         if (ChemicalApi.substances().find(base).isEmpty())
         {
             warnings.add("cross-mod extension skipped: '" + base
-                    + "' is not registered in ChemicalApi.substances(); Chemical API 1.0.0"
-                    + " publishes no namespaced ownership base for the built-in water substance");
+                    + "' is not registered in ChemicalApi.substances(); this Chemical build"
+                    + " does not publish a namespaced ownership base for the built-in water");
             return false;
         }
         if (ChemicalApi.substances().extension(base, TestIndustryIds.OWNER).isPresent())

@@ -123,5 +123,28 @@
  * player-visible diagnostics; a device model reports its own failure through
  * {@code FlowsheetApi.DeviceException} and must never throw raw exceptions from
  * {@code evaluate}.</p>
+ *
+ * <h2>Scope of API v1 (V17/V17.1 decision, code-level statement)</h2>
+ * <ul>
+ *   <li><b>Device types are not blocks.</b> Chemical does not create or bind
+ *       blocks, block entities, menus, screens, NBT or world ticks for
+ *       add-on device types in v1; the device type's own mod supplies the
+ *       Forge adapter (including when to call
+ *       {@link com.chemical.api.DeviceSpi#tick}).</li>
+ *   <li><b>No research API.</b> Research, progression and knowledge trees
+ *       are not part of the v1 public API; add-ons own and store their own
+ *       research data.</li>
+ *   <li><b>Default solver is fixed in v1.</b> {@code chemical:sequential}
+ *       stays the pre-registered default and cannot be replaced or
+ *       unregistered by an add-on; additional solvers are selected
+ *       explicitly.</li>
+ *   <li><b>Built-in substances are owned by {@code chemical}.</b> The 208
+ *       shipped substances are pre-registered as
+ *       {@code chemical:<id>} definitions; add-ons add attributes only
+ *       through the explicit {@code extend(...)} path.</li>
+ * </ul>
+ * <p>These are the boundaries the V17 phase plans and acceptance reports may
+ * cite; the machine-readable contract remains
+ * {@code design-docs/系统设计/API-CONTRACT-v1.md}.</p>
  */
 package com.chemical.api;

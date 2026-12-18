@@ -47,6 +47,16 @@ import java.util.Set;
  * registers under its own namespace and may be selected explicitly by id or
  * by its capabilities.</p>
  *
+ * <h2>Scope of API v1: the default solver is not replaceable</h2>
+ * <p>{@code chemical:sequential} remains the default for v1. Add-ons may
+ * register additional solvers and select them explicitly by id or
+ * capabilities, but they cannot unregister it (only owner {@code chemical}
+ * may) and cannot make a third-party solver the default in v1. {@link
+ * ChemicalApi#reset()} always restores the built-in default. Research and
+ * progression are likewise not a v1 extension point; an add-on owns its
+ * research data. See {@link ChemicalApi} for the complete V17/V17.1 scope
+ * statement.</p>
+ *
  * @see ChemicalApi
  */
 public interface SolverSpi extends FlowSolver

@@ -53,7 +53,7 @@ class ExamplePackTest
         assertEquals(SolverSpi.BUILTIN_SEQUENTIAL_ID, pack.solverId());
         assertFalse(pack.hasWarnings(), pack.warnings()::toString);
 
-        assertEquals(2, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT + 2, ChemicalApi.substances().size());
         NamespacedId coolant = NamespacedId.parse("examplepack:demo_coolant");
         SubstanceOwnership.Definition definition = ChemicalApi.substances().require(coolant);
         assertEquals("examplepack", definition.owner());
@@ -92,7 +92,7 @@ class ExamplePackTest
         assertEquals(1, devices.size());
         assertEquals(1, solvers.size());
         assertEquals(2, pack.substanceIds().size());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
         assertEquals(1, ChemicalApi.solvers().size());
     }
@@ -106,7 +106,7 @@ class ExamplePackTest
         assertEquals(ApiContractException.Code.DUPLICATE_ID, error.code());
         assertTrue(error.reason().contains("already registered"), error.reason());
         assertTrue(error.getMessage().contains("fix:"), error.getMessage());
-        assertEquals(2, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT + 2, ChemicalApi.substances().size());
         assertEquals(1, ChemicalApi.devices().size());
         assertEquals(1, ChemicalApi.solvers().size());
     }
@@ -122,7 +122,7 @@ class ExamplePackTest
         assertEquals(ApiContractException.Code.UNSUPPORTED_SCHEMA, error.code());
         assertEquals("schema_version", error.field());
         assertTrue(error.getMessage().contains("supported content-pack schemas"), error.getMessage());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
     }
 
@@ -136,7 +136,7 @@ class ExamplePackTest
                 () -> ExamplePack.load(copy));
         assertEquals(ApiContractException.Code.UNSUPPORTED_API_VERSION, error.code());
         assertEquals("api_version", error.field());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
     }
 
@@ -151,7 +151,7 @@ class ExamplePackTest
         assertEquals(ApiContractException.Code.INVALID_OWNER, error.code());
         assertTrue(error.field().endsWith(".id"), error.field());
         assertTrue(error.reason().contains("other"), error.reason());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
     }
 
@@ -165,7 +165,7 @@ class ExamplePackTest
                 () -> ExamplePack.load(copy));
         assertEquals(ApiContractException.Code.DUPLICATE_ID, error.code());
         assertEquals("device.id", error.field());
-        assertEquals(0, ChemicalApi.substances().size(),
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size(),
                 "substances registered before the failing device must be rolled back");
         assertEquals(1, ChemicalApi.devices().size());
         assertEquals(Set.of("preexisting"), ChemicalApi.devices()
@@ -184,7 +184,7 @@ class ExamplePackTest
         assertEquals(ApiContractException.Code.INVALID_PACK, error.code());
         assertTrue(error.field().contains("schema_version"), error.field());
         assertTrue(error.reason().contains("schema"), error.reason());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
     }
 
@@ -198,7 +198,7 @@ class ExamplePackTest
                 () -> ExamplePack.load(copy));
         assertEquals(ApiContractException.Code.INVALID_PACK, error.code());
         assertTrue(error.field().contains("devices.json:devices[0].ports[0].type"), error.field());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
     }
 

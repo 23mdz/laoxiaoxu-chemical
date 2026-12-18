@@ -39,7 +39,10 @@ class ChemicalApiTest
         assertSame(ChemicalApi.solvers(), ChemicalApi.solvers());
         assertEquals("1.0.0", ChemicalApi.versionString());
         assertEquals(ApiVersion.current(), ChemicalApi.version());
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size(),
+                "the 208 built-in substances are pre-registered");
+        assertTrue(ChemicalApi.substances()
+                .find(NamespacedId.parse("chemical:water")).isPresent());
         assertEquals(0, ChemicalApi.devices().size());
         assertEquals(1, ChemicalApi.solvers().size());
         assertEquals(SolverSpi.BUILTIN_SEQUENTIAL_ID,
@@ -73,12 +76,12 @@ class ChemicalApiTest
                 return new SolveReport(SolveStatus.CONVERGED, 1, 0.0, 1L, List.of(), List.of());
             }
         });
-        assertEquals(1, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT + 1, ChemicalApi.substances().size());
         assertEquals(1, ChemicalApi.devices().size());
         assertEquals(2, ChemicalApi.solvers().size());
 
         ChemicalApi.reset();
-        assertEquals(0, ChemicalApi.substances().size());
+        assertEquals(BuiltinSubstances.COUNT, ChemicalApi.substances().size());
         assertEquals(0, ChemicalApi.devices().size());
         assertEquals(1, ChemicalApi.solvers().size());
         assertEquals(SolverSpi.BUILTIN_SEQUENTIAL_ID,

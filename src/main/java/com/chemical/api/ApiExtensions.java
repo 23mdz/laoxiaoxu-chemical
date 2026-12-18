@@ -40,6 +40,14 @@ import java.util.regex.Pattern;
  * intended for tests and for a "disable all extensions" mode. Both operations
  * are idempotent.
  *
+ * <p>Chemical's own service-free device models are separate from the add-on
+ * extension table: they are always registered under {@code chemical.*}
+ * (see {@link #builtinDeviceModelIds()}) and survive {@link #reset()} and
+ * {@link #reload()}. Queries such as {@link #deviceModel(String)} and
+ * {@link #deviceModelIds()} include both built-in and add-on models; the
+ * {@link ExtensionReport} also lists both. Add-on providers may not claim a
+ * built-in model id.</p>
+ *
  * <h2>Failure isolation and bounded reports</h2>
  * Loading and querying never throw because of a broken extension: a provider
  * that has a blank/duplicate id, cannot be instantiated, throws from
@@ -63,6 +71,8 @@ public final class ApiExtensions
     private static final int MAX_FAILURE_MESSAGE_LENGTH = 512;
 
     private static final Object LOCK = new Object();
+    private static final Map<String, DeviceModelProvider> BUILTIN_MODELS =
+            BuiltinDeviceModels.providers();
     private static final Map<String, DeviceModelProvider> DEVICE_MODELS = new LinkedHashMap<>();
     private static final List<PropertyProvider> PROPERTY_PROVIDERS = new ArrayList<>();
     private static final List<ExtensionReport.Failure> FAILURES = new ArrayList<>();
@@ -179,7 +189,8 @@ public final class ApiExtensions
                         "invalid model id: " + describe(error));
                 continue;
             }
-            if (DEVICE_MODELS.putIfAbsent(modelId, provider) != null)
+            if (BUILTIN_MODELS.containsKey(modelId)
+                    || DEVICE_MODELS.putIfAbsent(modelId, provider) != null)
             {
                 recordFailureLocked("device-model", modelId,
                         "duplicate model id ignored; the first registration wins");
@@ -255,6 +266,12 @@ public final class ApiExtensions
         }
         synchronized (LOCK)
         {
+            if (BUILTIN_MODELS.containsKey(modelId))
+            {
+                recordFailureLocked("device-model", modelId,
+                        "model id is reserved to a built-in Chemical device model");
+                return false;
+            }
             if (DEVICE_MODELS.containsKey(modelId))
             {
                 recordFailureLocked("device-model", modelId,
@@ -299,7 +316,7 @@ public final class ApiExtensions
         String normalized = requireModelId(modelId);
         synchronized (LOCK)
         {
-            return Optional.ofNullable(DEVICE_MODELS.get(normalized));
+            return Optional.ofNullable(lookupDeviceModelLocked(normalized));
         }
     }
 
@@ -308,7 +325,7 @@ public final class ApiExtensions
     {
         synchronized (LOCK)
         {
-            return List.copyOf(DEVICE_MODELS.keySet());
+            return List.copyOf(deviceModelIdsLocked());
         }
     }
 
@@ -317,7 +334,94 @@ public final class ApiExtensions
     {
         synchronized (LOCK)
         {
-            return List.copyOf(DEVICE_MODELS.values());
+            List<DeviceModelProvider> providers = new ArrayList<>(BUILTIN_MODELS.values());
+            providers.addAll(DEVICE_MODELS.values());
+            return List.copyOf(providers);
+        }
+    }
+
+    /**
+     * Built-in model ids ({@code chemical.*}) in declared order; immutable.
+     * Built-ins are always available and are not removed by {@link #reset()}.
+     */
+    public static List<String> builtinDeviceModelIds()
+    {
+        return List.copyOf(BUILTIN_MODELS.keySet());
+    }
+
+    /** Built-in model providers in declared order; immutable. */
+    public static List<DeviceModelProvider> builtinDeviceModelProviders()
+    {
+        return List.copyOf(BUILTIN_MODELS.values());
+    }
+
+    /**
+     * Looks up one built-in model by id.
+     *
+     * @param modelId model id, matched after trim/lower-case
+     * @return the built-in provider, or empty when the id is not built in
+     * @throws IllegalArgumentException for a null/blank/malformed id
+     */
+    public static Optional<DeviceModelProvider> builtinDeviceModel(String modelId)
+    {
+        String normalized = requireModelId(modelId);
+        return Optional.ofNullable(BUILTIN_MODELS.get(normalized));
+    }
+
+    /**
+     * Resolves the model declared by a device type through
+     * {@link DeviceSpi#modelId()}.
+     *
+     * <p>This is the query-time half of the device/model association: the id
+     * grammar and the owner/namespace rule are checked here as well as at
+     * device registration time.</p>
+     *
+     * @param device registered or unregistered device type
+     * @return the provider, or empty when the device type declares no model
+     * @throws IllegalArgumentException for an invalid declared model id
+     */
+    public static Optional<DeviceModelProvider> deviceModelFor(DeviceSpi device)
+    {
+        if (device == null)
+            throw new IllegalArgumentException("device must not be null");
+        String modelId = device.modelId();
+        if (modelId == null)
+            return Optional.empty();
+        String normalized = ApiChecks.requireDeviceModelId(modelId, device.id(), device.owner());
+        synchronized (LOCK)
+        {
+            return Optional.ofNullable(lookupDeviceModelLocked(normalized));
+        }
+    }
+
+    /**
+     * Resolves the model declared by a device type or fails with a locatable
+     * contract error. Use this when a device type must be backed by a model
+     * (for example before creating the device's flowsheet node).
+     *
+     * @throws ApiContractException {@code UNKNOWN_ID} when the device declares
+     *                              no model or its model is not registered
+     */
+    public static DeviceModelProvider requireDeviceModel(DeviceSpi device)
+    {
+        if (device == null)
+            throw new IllegalArgumentException("device must not be null");
+        String modelId = device.modelId();
+        if (modelId == null)
+            throw new ApiContractException(ApiContractException.Code.UNKNOWN_ID,
+                    device.id(), "device.modelId",
+                    "device type '" + device.id() + "' declares no device model",
+                    "override modelId() with a registered model or use deviceModelFor(...)");
+        String normalized = ApiChecks.requireDeviceModelId(modelId, device.id(), device.owner());
+        synchronized (LOCK)
+        {
+            DeviceModelProvider provider = lookupDeviceModelLocked(normalized);
+            if (provider == null)
+                throw new ApiContractException(ApiContractException.Code.UNKNOWN_ID,
+                        normalized, "device.modelId",
+                        "no device model provider is registered for '" + normalized + "'",
+                        "register the model provider before using the device type");
+            return provider;
         }
     }
 
@@ -412,8 +516,21 @@ public final class ApiExtensions
 
     private static ExtensionReport reportLocked()
     {
-        return new ExtensionReport(List.copyOf(DEVICE_MODELS.keySet()),
+        return new ExtensionReport(List.copyOf(deviceModelIdsLocked()),
                 PROPERTY_PROVIDERS.size(), List.copyOf(FAILURES), failuresTruncated);
+    }
+
+    private static List<String> deviceModelIdsLocked()
+    {
+        List<String> ids = new ArrayList<>(BUILTIN_MODELS.keySet());
+        ids.addAll(DEVICE_MODELS.keySet());
+        return ids;
+    }
+
+    private static DeviceModelProvider lookupDeviceModelLocked(String modelId)
+    {
+        DeviceModelProvider provider = DEVICE_MODELS.get(modelId);
+        return provider != null ? provider : BUILTIN_MODELS.get(modelId);
     }
 
     private static String requireModelId(String modelId)

@@ -50,6 +50,34 @@ import java.util.Set;
  *       never calls it.</li>
  * </ul>
  *
+ * <h2>Device type model association (V17.1)</h2>
+ * A device type may declare the computation model that backs it through
+ * {@link #modelId()}; the default returns {@code null} (no association). The
+ * id uses the {@code DeviceModelProvider} grammar
+ * ({@code [a-z][a-z0-9_.-]{0,63}}) and is checked when the device type is
+ * constructed/registered and again when it is resolved:
+ * <ul>
+ *   <li>it must be in the owner's namespace ({@code <owner>.<model>}) or in
+ *       the reserved built-in {@code chemical} namespace;</li>
+ *   <li>at {@link Registry#register(DeviceSpi)} (and the {@link Descriptor}
+ *       constructor) the model must already be registered in
+ *       {@link ApiExtensions}, otherwise registration fails with
+ *       {@code UNKNOWN_ID}; register model providers first;</li>
+ *   <li>{@link ApiExtensions#deviceModelFor(DeviceSpi)} and
+ *       {@link ApiExtensions#requireDeviceModel(DeviceSpi)} resolve and
+ *       re-validate the declared id at query time.</li>
+ * </ul>
+ *
+ * <h2>Scope of API v1: devices are not blocks</h2>
+ * <p>{@code DeviceSpi} is a flowsheet/type contract, not a block, block
+ * entity, menu, screen, NBT or world-tick framework. Chemical v1 does not
+ * create or register those things for add-ons, and its own runtime does not
+ * call {@link #tick(TickContext)}; a third-party device that needs a block or
+ * a world tick supplies its own Forge adapter and calls {@code tick}
+ * itself. Likewise, research/progression is not part of the v1 API and an
+ * add-on stores its own research data. See {@link ChemicalApi} for the
+ * complete V17/V17.1 scope statement.</p>
+ *
  * <h2>Registration</h2>
  * Registration is explicit through {@link Registry#register(DeviceSpi)} (or
  * the shared registry in {@link ChemicalApi#devices()}). There is no
@@ -75,6 +103,21 @@ public interface DeviceSpi
      * @return owner mod id, never {@code null}
      */
     String owner();
+
+    /**
+     * Optional id of the {@link DeviceModelProvider} that creates this device
+     * type's flowsheet model. The id must match
+     * {@code [a-z][a-z0-9_.-]{0,63}}, live in the owner's namespace
+     * ({@code <owner>.<model>}) or in the built-in {@code chemical}
+     * namespace, and refer to a model registered before the device type.
+     *
+     * @return the model id, or {@code null} when this device type declares no
+     *         associated model
+     */
+    default String modelId()
+    {
+        return null;
+    }
 
     /**
      * Flow ports of this device type.
@@ -153,27 +196,34 @@ public interface DeviceSpi
     }
 
     /**
-     * Default data-only device type: id, owner, ports and capabilities; its
-     * tick callback is the inherited no-op.
+     * Default data-only device type: id, owner, ports, capabilities and an
+     * optional associated model id; its tick callback is the inherited no-op.
      *
      * <p>The example pack's {@code devices.json} is parsed into descriptors.
      * A mod that needs a tick callback implements {@link DeviceSpi} directly
      * (see the example class in {@code design-docs/example-pack/}).</p>
      */
     record Descriptor(String id, String owner, List<PortSpec> ports,
-                      Set<String> capabilities) implements DeviceSpi
+                      Set<String> capabilities, String modelId) implements DeviceSpi
     {
         public Descriptor
         {
             ApiChecks.requireOwnedId(id, owner, "device");
             ports = ApiChecks.copyPorts(ports, "device.ports");
             capabilities = ApiChecks.copyCapabilities(capabilities, "device.capabilities");
+            modelId = ApiChecks.requireDeviceModelId(modelId, id, owner);
+        }
+
+        /** Descriptor without an associated model. */
+        public Descriptor(String id, String owner, List<PortSpec> ports, Set<String> capabilities)
+        {
+            this(id, owner, ports, capabilities, null);
         }
 
         /** Descriptor without ports or capabilities. */
         public Descriptor(String id, String owner)
         {
-            this(id, owner, List.of(), Set.of());
+            this(id, owner, List.of(), Set.of(), null);
         }
     }
 
@@ -195,7 +245,11 @@ public interface DeviceSpi
          *                              owner, {@code DUPLICATE_ID} for an
          *                              existing id, {@code INVALID_DEFINITION}
          *                              for null/duplicate ports or a null
-         *                              capability
+         *                              capability, {@code INVALID_OWNER}/
+         *                              {@code INVALID_DEFINITION} for a model
+         *                              id outside the owner's namespace, and
+         *                              {@code UNKNOWN_ID} when the declared
+         *                              model is not registered yet
          */
         public synchronized DeviceSpi register(DeviceSpi device)
         {
@@ -206,6 +260,15 @@ public interface DeviceSpi
             NamespacedId id = ApiChecks.requireOwnedId(device.id(), device.owner(), "device");
             ApiChecks.copyPorts(device.ports(), "device.ports");
             ApiChecks.copyCapabilities(device.capabilities(), "device.capabilities");
+            String modelId = ApiChecks.requireDeviceModelId(device.modelId(), id.toString(),
+                    device.owner());
+            if (modelId != null && ApiExtensions.deviceModel(modelId).isEmpty())
+                throw new ApiContractException(ApiContractException.Code.UNKNOWN_ID,
+                        modelId, "device.modelId",
+                        "device type '" + id + "' declares model '" + modelId
+                                + "' but no device model provider is registered",
+                        "register the provider with ApiExtensions.registerDeviceModel(...) or"
+                                + " ServiceLoader before the device type, or omit modelId()");
             DeviceSpi existing = devices.get(id);
             if (existing != null)
                 throw new ApiContractException(ApiContractException.Code.DUPLICATE_ID,

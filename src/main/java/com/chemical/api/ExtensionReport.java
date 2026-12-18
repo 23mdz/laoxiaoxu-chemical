@@ -14,7 +14,9 @@ import java.util.List;
  * {@code true} and further failures are counted but not stored.</p>
  *
  * @param loadedDeviceModels     model ids of the currently registered device
- *                               model providers, in registration order
+ *                               model providers, in registration order:
+ *                               built-in {@code chemical.*} models first, then
+ *                               add-on/discovered models (V17.1)
  * @param loadedPropertyProviders number of registered property providers
  * @param failures               bounded list of rejected/failed extensions
  * @param truncated              {@code true} when more failures occurred than

@@ -1,6 +1,7 @@
 package com.chemical.testindustry;
 
 import com.chemical.api.ApiContractException;
+import com.chemical.api.ApiExtensions;
 import com.chemical.api.ChemicalApi;
 import com.chemical.api.DeviceSpi;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceException;
@@ -40,6 +41,7 @@ class TestIndustryPortsTest
     void deviceDeclaresLiquidAndGasPortsInBothDirections()
     {
         TestIndustryFixtures.reset();
+        ApiExtensions.registerDeviceModel(new RetortModelProvider());
         ChemicalApi.devices().register(new RetortDevice());
         DeviceSpi device = ChemicalApi.devices().require(
                 com.chemical.api.NamespacedId.parse(TestIndustryIds.DEVICE_RETORT));

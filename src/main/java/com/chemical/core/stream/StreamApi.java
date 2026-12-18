@@ -1,5 +1,7 @@
 package com.chemical.core.stream;
 
+import com.chemical.core.stream.impl.ArrayInventory;
+import com.chemical.core.stream.impl.ArrayMaterialStream;
 import com.chemical.core.species.SpeciesApi.Phase;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
 
@@ -100,5 +102,54 @@ public final class StreamApi
         Optional<MaterialStream> stream(String name);
 
         Collection<String> names();
+    }
+
+    // --------------------------------------------------- public defaults --
+
+    /**
+     * Creates a fresh, public, pure-Java mutable stream with default
+     * temperature/pressure/phase (298.15 K, 101325 Pa, LIQUID) and no
+     * components.
+     *
+     * <p>This factory is the stable way for headless code to obtain a
+     * {@link MutableMaterialStream} without importing an implementation
+     * package (V17.1, acceptance report R-I4).</p>
+     */
+    public static MutableMaterialStream newMaterialStream()
+    {
+        return new ArrayMaterialStream();
+    }
+
+    /** Creates a fresh mutable stream with pre-seeded component order. */
+    public static MutableMaterialStream newMaterialStream(Collection<SpeciesId> knownSpecies)
+    {
+        return new ArrayMaterialStream(knownSpecies);
+    }
+
+    /** Creates a fresh mutable stream copying composition and state. */
+    public static MutableMaterialStream copyMaterialStream(MaterialStream source)
+    {
+        return source == null ? new ArrayMaterialStream() : new ArrayMaterialStream(source);
+    }
+
+    /**
+     * Creates a fresh, public, pure-Java {@link Inventory} holdup with default
+     * state and no components.
+     */
+    public static Inventory newInventory()
+    {
+        return new ArrayInventory();
+    }
+
+    /** Creates a fresh inventory with pre-seeded component order. */
+    public static Inventory newInventory(Collection<SpeciesId> knownSpecies)
+    {
+        return new ArrayInventory(knownSpecies);
+    }
+
+    /** Creates a fresh inventory copying amounts and state. */
+    public static Inventory copyInventory(Inventory source)
+    {
+        return source == null ? new ArrayInventory() : new ArrayInventory(source);
     }
 }

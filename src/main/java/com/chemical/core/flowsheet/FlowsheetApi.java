@@ -1,5 +1,6 @@
 package com.chemical.core.flowsheet;
 
+import com.chemical.core.flowsheet.impl.PortGraphBuilder;
 import com.chemical.core.stream.StreamApi.Inventory;
 import com.chemical.core.stream.StreamApi.MaterialStream;
 import com.chemical.core.stream.StreamApi.MutableMaterialStream;
@@ -196,5 +197,51 @@ public final class FlowsheetApi
     public interface FlowSolver
     {
         SolveReport solve(Flowsheet flowsheet, double dtSeconds);
+    }
+
+    /**
+     * Validates a headless device/edge set with the same permissive manifold
+     * policy the built-in sequential solver uses. Empty means the topology is
+     * accepted by {@link #compile(Collection, Collection)}.
+     *
+     * <p>This is the contract-level entry behind
+     * {@code com.chemical.api.FlowsheetBuilder}; callers that only have the
+     * public interfaces can check a graph without implementing a
+     * {@code Flowsheet} themselves.</p>
+     */
+    public static List<Diagnostic> validateTopology(Collection<? extends FlowDevice> devices,
+                                                    Collection<? extends PortEdge> edges)
+    {
+        if (devices == null || edges == null)
+            throw new IllegalArgumentException("devices and edges must not be null");
+        return PortGraphBuilder.validate(devices, edges,
+                PortGraphBuilder.MultiplicityPolicy.ALLOW_MULTI_MANIFOLD, false);
+    }
+
+    /**
+     * Compiles a headless device/edge set into a solver-ready
+     * {@link Flowsheet}.
+     *
+     * <p>Device ids, port names, edge endpoints and manifold usage are
+     * validated first; diagnostics are reported through
+     * {@link IllegalArgumentException} instead of a half-built sheet. The
+     * default built-in solver can solve the returned sheet directly.</p>
+     *
+     * @throws IllegalArgumentException when the graph has validation
+     *                                  diagnostics or a null device/edge
+     */
+    public static Flowsheet compile(Collection<? extends FlowDevice> devices,
+                                    Collection<? extends PortEdge> edges)
+    {
+        if (devices == null || edges == null)
+            throw new IllegalArgumentException("devices and edges must not be null");
+        PortGraphBuilder builder = new PortGraphBuilder()
+                .multiplicityPolicy(PortGraphBuilder.MultiplicityPolicy.ALLOW_MULTI_MANIFOLD);
+        for (FlowDevice device : devices) builder.addDevice(device);
+        for (PortEdge edge : edges) builder.connect(edge);
+        PortGraphBuilder.BuildResult result = builder.build();
+        if (!result.valid())
+            throw new IllegalArgumentException("invalid flowsheet topology: " + result.diagnostics());
+        return result.requireFlowsheet();
     }
 }

@@ -45,10 +45,9 @@ class TestIndustryRegistrationTest
         assertEquals(TestIndustryIds.SOLVER_SINGLE_PASS, registration.solverId());
         assertEquals(3, registration.modelIds().size());
         assertTrue(registration.propertyProviderPresent());
-        assertFalse(registration.chemicalBaseExtended(),
-                "Chemical API 1.0.0 publishes no namespaced water ownership base");
-        assertTrue(registration.warnings().stream().anyMatch(w -> w.contains("chemical:water")),
-                registration.warnings().toString());
+        assertTrue(registration.chemicalBaseExtended(),
+                "V17.1 pre-registers the built-in substances, including chemical:water");
+        assertTrue(registration.warnings().isEmpty(), registration.warnings().toString());
         assertEquals("1.0.0", ChemicalApi.requireVersion("1.0.0").toString());
         assertEquals("1.0.0", ChemicalApi.versionString());
 
@@ -61,6 +60,7 @@ class TestIndustryRegistrationTest
 
         DeviceSpi device = ChemicalApi.devices().require(NamespacedId.parse(TestIndustryIds.DEVICE_RETORT));
         assertEquals(TestIndustryIds.OWNER, device.owner());
+        assertEquals(TestIndustryIds.MODEL_RETORT, device.modelId());
         assertEquals(4, device.ports().size());
         assertEquals(Set.of("tick", "retort", "chemical_test_industry:controlled"), device.capabilities());
 
@@ -75,7 +75,7 @@ class TestIndustryRegistrationTest
         for (String modelId : TestIndustryContent.modelIds())
             assertTrue(ApiExtensions.deviceModel(modelId).isPresent(), "missing model " + modelId);
         assertEquals(1, ApiExtensions.propertyProviders().size());
-        assertEquals(1, ChemicalApi.substances().size());
+        assertEquals(ChemicalApi.BUILTIN_SUBSTANCE_COUNT + 1, ChemicalApi.substances().size());
         assertEquals(1, ChemicalApi.devices().size());
         assertEquals(2, ChemicalApi.solvers().size(), "built-in sequential + addon solver");
     }
@@ -87,10 +87,11 @@ class TestIndustryRegistrationTest
         TestIndustryContent.Registration first = TestIndustryContent.ensureRegistered();
         TestIndustryContent.Registration second = TestIndustryContent.ensureRegistered();
 
-        assertEquals(1, ChemicalApi.substances().size());
+        assertEquals(ChemicalApi.BUILTIN_SUBSTANCE_COUNT + 1, ChemicalApi.substances().size());
         assertEquals(1, ChemicalApi.devices().size());
         assertEquals(2, ChemicalApi.solvers().size());
-        assertEquals(3, ApiExtensions.deviceModelIds().size());
+        assertEquals(ApiExtensions.builtinDeviceModelIds().size() + 3,
+                ApiExtensions.deviceModelIds().size());
         assertEquals(1, ApiExtensions.propertyProviders().size());
         assertEquals(first.warnings(), second.warnings());
         assertTrue(ApiExtensions.report().failures().isEmpty(),
@@ -117,7 +118,8 @@ class TestIndustryRegistrationTest
         assertTrue(deviceError.field().contains("owner"), deviceError.field());
         assertTrue(deviceError.getMessage().contains("fix:"));
 
-        assertTrue(ChemicalApi.substances().definitions().isEmpty());
+        assertEquals(ChemicalApi.BUILTIN_SUBSTANCE_COUNT,
+                ChemicalApi.substances().definitions().size());
         assertEquals(0, ChemicalApi.devices().size());
     }
 }
