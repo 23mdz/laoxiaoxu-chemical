@@ -6,6 +6,7 @@ import com.chemical.chemistry.ChallengeBook;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceContext;
 import com.chemical.core.flowsheet.FlowsheetApi.DeviceException;
+import com.chemical.core.flowsheet.DistillationPortPreferences;
 import com.chemical.core.species.SpeciesApi.Phase;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
 import com.chemical.core.stream.StreamApi.MaterialStream;
@@ -2524,18 +2525,13 @@ final class ProcessUnits
             }
 
             String facing = facingName(owner);
-            String distillatePort = pickPort(context.outputStreams().keySet(), "up", facing,
-                    "east", "west", "north", "south", "down");
-            String bottomsPort = pickPort(context.outputStreams().keySet(), "down",
-                    "east", "west", "north", "south", facing, "up");
-            if (bottomsPort != null && bottomsPort.equals(distillatePort)) bottomsPort = null;
-            if (distillatePort == null && bottomsPort == null)
-            {
-                TreeSet<String> sorted = new TreeSet<>(context.outputStreams().keySet());
-                java.util.Iterator<String> iterator = sorted.iterator();
-                if (iterator.hasNext()) distillatePort = iterator.next();
-                if (iterator.hasNext()) bottomsPort = iterator.next();
-            }
+            // V9-b: semantic multiblock ports ("distillate"/"bottoms") win over
+            // the legacy face names; a single-block column still resolves
+            // up/down exactly as before.
+            DistillationPortPreferences.Ports ports =
+                    DistillationPortPreferences.resolve(context.outputStreams().keySet(), facing);
+            String distillatePort = ports.distillate();
+            String bottomsPort = ports.bottoms();
             LinkedHashMap<String, MaterialStream> routed = new LinkedHashMap<>();
             if (distillatePort != null) routed.put(distillatePort, distillate);
             if (bottomsPort != null) routed.put(bottomsPort, bottoms);

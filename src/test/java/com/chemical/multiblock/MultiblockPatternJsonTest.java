@@ -174,11 +174,15 @@ class MultiblockPatternJsonTest
     }
 
     @Test
-    void scalingAcceptsOnlyFixedAndOnlyTheDistillationStageCount()
+    void scalingAcceptsFixedAndCountDrivenModesAndOnlyTheDistillationStageCount()
     {
         String perInterior = MultiblockTestSupport.SMALL_JSON.replace("\"ports\": [",
                 "\"scaling\": { \"capacity_ml\": { \"mode\": \"per_interior\", \"base\": 4000, \"value\": 500 } },\n  \"ports\": [");
-        assertError(perInterior, "PATTERN_BAD_SCALING");
+        MultiblockPatternJson.ParseResult perInteriorParsed = parse(perInterior, "test:small");
+        assertTrue(perInteriorParsed.ok(), perInteriorParsed.diagnostics().toString());
+        assertTrue(perInteriorParsed.pattern().scaling().isPerInterior());
+        assertEquals(4500, perInteriorParsed.pattern().scaling().capacityFor(4000,
+                perInteriorParsed.pattern().interiorCount()));
         String fixedCapacity = MultiblockTestSupport.SMALL_JSON.replace("\"ports\": [",
                 "\"scaling\": { \"capacity_ml\": { \"mode\": \"fixed\", \"value\": 17500 } },\n  \"ports\": [");
         MultiblockPatternJson.ParseResult parsed = parse(fixedCapacity, "test:small");
@@ -197,6 +201,16 @@ class MultiblockPatternJsonTest
         assertTrue(towerParsed.ok(), towerParsed.diagnostics().toString());
         assertEquals(8500, towerParsed.pattern().scaling().capacityMl());
         assertEquals(22, towerParsed.pattern().scaling().stageCount());
+        String countDrivenTower = MultiblockTestSupport.SMALL_JSON
+                .replace("\"base_kind\": \"cstr_reactor\"", "\"base_kind\": \"distillation_column\"")
+                .replace("\"ports\": [",
+                        "\"scaling\": { \"stage_count\": { \"mode\": \"per_shell_layer\", \"base\": 8, "
+                                + "\"value\": 2, \"min\": 10, \"max\": 40 } },\n  \"ports\": [");
+        MultiblockPatternJson.ParseResult countDrivenParsed = parse(countDrivenTower, "test:small");
+        assertTrue(countDrivenParsed.ok(), countDrivenParsed.diagnostics().toString());
+        assertTrue(countDrivenParsed.pattern().scaling().isPerShellLayer());
+        assertEquals(14, countDrivenParsed.pattern().scaling().stageCountFor(10,
+                countDrivenParsed.pattern().shellLayerCount()), "8 + 2 * 3 shell layers, min 10");
         String outOfRange = MultiblockTestSupport.SMALL_JSON.replace("\"ports\": [",
                 "\"scaling\": { \"capacity_ml\": { \"mode\": \"fixed\", \"value\": 0 } },\n  \"ports\": [");
         assertError(outOfRange, "PATTERN_BAD_SCALING");

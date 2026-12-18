@@ -567,20 +567,49 @@ public final class MultiblockPatternJson
             errors.add(error("PATTERN_BAD_SCALING", "scaling must declare capacity_ml and/or stage_count"));
             return MultiblockScaling.NONE;
         }
-        Integer capacity = scaling.has("capacity_ml")
-                ? fixedValue(scaling.get("capacity_ml"), "capacity_ml",
-                        MultiblockScaling.MIN_CAPACITY_ML, MultiblockScaling.MAX_CAPACITY_ML, errors)
-                : null;
-        Integer stages = scaling.has("stage_count")
-                ? fixedValue(scaling.get("stage_count"), "stage_count",
-                        1, MultiblockScaling.MAX_STAGE_COUNT, errors)
-                : null;
-        if (stages != null && !"distillation_column".equals(baseKind))
+        onlyKeys(scaling, "scaling", java.util.Set.of("capacity_ml", "stage_count"), errors);
+        Integer capacity = null;
+        MultiblockScaling.CapacityRamp capacityRamp = null;
+        if (scaling.has("capacity_ml"))
+        {
+            JsonObject spec = specObject(scaling.get("capacity_ml"), "capacity_ml", errors);
+            if (spec != null)
+            {
+                String mode = stringValue(spec.get("mode"));
+                if ("fixed".equals(mode))
+                    capacity = fixedValue(spec, "capacity_ml", MultiblockScaling.MIN_CAPACITY_ML,
+                            MultiblockScaling.MAX_CAPACITY_ML, errors);
+                else if ("per_interior".equals(mode))
+                    capacityRamp = capacityRamp(spec, baseKind, errors);
+                else
+                    errors.add(error("PATTERN_BAD_SCALING",
+                            "capacity_ml.mode must be \"fixed\" or \"per_interior\", found " + mode));
+            }
+        }
+        Integer stages = null;
+        MultiblockScaling.StageRamp stageRamp = null;
+        if (scaling.has("stage_count"))
+        {
+            JsonObject spec = specObject(scaling.get("stage_count"), "stage_count", errors);
+            if (spec != null)
+            {
+                String mode = stringValue(spec.get("mode"));
+                if ("fixed".equals(mode))
+                    stages = fixedValue(spec, "stage_count", MultiblockScaling.MIN_STAGE_COUNT,
+                            MultiblockScaling.MAX_STAGE_COUNT, errors);
+                else if ("per_shell_layer".equals(mode))
+                    stageRamp = stageRamp(spec, errors);
+                else
+                    errors.add(error("PATTERN_BAD_SCALING",
+                            "stage_count.mode must be \"fixed\" or \"per_shell_layer\", found " + mode));
+            }
+        }
+        if ((stages != null || stageRamp != null) && !"distillation_column".equals(baseKind))
             errors.add(error("PATTERN_BAD_SCALING",
                     "stage_count is only supported for base_kind distillation_column"));
         try
         {
-            return new MultiblockScaling(capacity, stages);
+            return new MultiblockScaling(capacity, capacityRamp, stages, stageRamp);
         }
         catch (RuntimeException exception)
         {
@@ -590,27 +619,117 @@ public final class MultiblockPatternJson
     }
 
     @Nullable
-    private static Integer fixedValue(JsonElement element, String field, int min, int max,
-                                      List<MultiblockDiagnostic> errors)
+    private static JsonObject specObject(JsonElement element, String field, List<MultiblockDiagnostic> errors)
     {
         if (element == null || !element.isJsonObject())
         {
             errors.add(error("PATTERN_BAD_SCALING", field + " must be an object with mode and value"));
             return null;
         }
-        JsonObject spec = element.getAsJsonObject();
-        String mode = stringValue(spec.get("mode"));
-        if (!"fixed".equals(mode))
+        return element.getAsJsonObject();
+    }
+
+    private static boolean onlyKeys(JsonObject object, String field, java.util.Set<String> allowed,
+                                    List<MultiblockDiagnostic> errors)
+    {
+        boolean ok = true;
+        for (String key : object.keySet())
         {
-            errors.add(error("PATTERN_BAD_SCALING", field + ".mode must be \"fixed\" in schema 1, found " + mode
-                    + " (per_interior/per_shell_layer are 9-b)"));
-            return null;
+            if (!allowed.contains(key))
+            {
+                errors.add(error("PATTERN_BAD_SCALING", field + " has an unknown property '" + key + "'"));
+                ok = false;
+            }
         }
+        return ok;
+    }
+
+    @Nullable
+    private static Integer fixedValue(JsonObject spec, String field, int min, int max,
+                                      List<MultiblockDiagnostic> errors)
+    {
+        onlyKeys(spec, field, java.util.Set.of("mode", "value"), errors);
         Integer value = intValue(spec.get("value"));
         if (value == null || value < min || value > max)
         {
             errors.add(error("PATTERN_BAD_SCALING", field + ".value must be an integer in " + min + ".." + max
                     + ", found " + value));
+            return null;
+        }
+        return value;
+    }
+
+    @Nullable
+    private static MultiblockScaling.CapacityRamp capacityRamp(JsonObject spec, @Nullable String baseKind,
+                                                               List<MultiblockDiagnostic> errors)
+    {
+        onlyKeys(spec, "capacity_ml", java.util.Set.of("mode", "base", "value", "min", "max"), errors);
+        Integer base = rampField(spec, "base", false, MultiblockScaling.defaultCapacityBase(baseKind),
+                MultiblockScaling.MIN_CAPACITY_ML, MultiblockScaling.MAX_CAPACITY_ML,
+                "capacity_ml", errors);
+        Integer value = rampField(spec, "value", true, 0,
+                0, MultiblockScaling.MAX_CAPACITY_ML, "capacity_ml", errors);
+        Integer min = rampField(spec, "min", false, MultiblockScaling.MIN_CAPACITY_ML,
+                MultiblockScaling.MIN_CAPACITY_ML, MultiblockScaling.MAX_CAPACITY_ML,
+                "capacity_ml", errors);
+        Integer max = rampField(spec, "max", false, MultiblockScaling.MAX_CAPACITY_ML,
+                MultiblockScaling.MIN_CAPACITY_ML, MultiblockScaling.MAX_CAPACITY_ML,
+                "capacity_ml", errors);
+        if (base == null || value == null || min == null || max == null) return null;
+        try
+        {
+            return new MultiblockScaling.CapacityRamp(base, value, min, max);
+        }
+        catch (RuntimeException exception)
+        {
+            errors.add(error("PATTERN_BAD_SCALING", exception.getMessage()));
+            return null;
+        }
+    }
+
+    @Nullable
+    private static MultiblockScaling.StageRamp stageRamp(JsonObject spec, List<MultiblockDiagnostic> errors)
+    {
+        onlyKeys(spec, "stage_count", java.util.Set.of("mode", "base", "value", "min", "max"), errors);
+        Integer base = rampField(spec, "base", false, MultiblockScaling.DEFAULT_STAGE_COUNT,
+                MultiblockScaling.MIN_STAGE_COUNT, MultiblockScaling.MAX_STAGE_COUNT,
+                "stage_count", errors);
+        Integer value = rampField(spec, "value", true, 0,
+                0, MultiblockScaling.MAX_STAGE_COUNT, "stage_count", errors);
+        Integer min = rampField(spec, "min", false, MultiblockScaling.MIN_STAGE_COUNT,
+                MultiblockScaling.MIN_STAGE_COUNT, MultiblockScaling.MAX_STAGE_COUNT,
+                "stage_count", errors);
+        Integer max = rampField(spec, "max", false, MultiblockScaling.MAX_STAGE_COUNT,
+                MultiblockScaling.MIN_STAGE_COUNT, MultiblockScaling.MAX_STAGE_COUNT,
+                "stage_count", errors);
+        if (base == null || value == null || min == null || max == null) return null;
+        try
+        {
+            return new MultiblockScaling.StageRamp(base, value, min, max);
+        }
+        catch (RuntimeException exception)
+        {
+            errors.add(error("PATTERN_BAD_SCALING", exception.getMessage()));
+            return null;
+        }
+    }
+
+    @Nullable
+    private static Integer rampField(JsonObject spec, String key, boolean required, int defaultValue,
+                                     int min, int max, String field, List<MultiblockDiagnostic> errors)
+    {
+        JsonElement element = spec.get(key);
+        if (element == null)
+        {
+            if (!required) return defaultValue;
+            errors.add(error("PATTERN_BAD_SCALING", field + " must declare an integer " + key));
+            return null;
+        }
+        Integer value = intValue(element);
+        if (value == null || value < min || value > max)
+        {
+            errors.add(error("PATTERN_BAD_SCALING", field + "." + key + " must be an integer in " + min + ".."
+                    + max + ", found " + value));
             return null;
         }
         return value;

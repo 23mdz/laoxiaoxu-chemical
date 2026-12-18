@@ -169,27 +169,23 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
     {
         if (!MultiblockLifecycle.trackStructure(persistedState)
                 && multiblockState != MultiblockState.UNLOADED) return;
-        if (patternId == null)
-        {
-            activePattern = null;
-            lastMatch = null;
-            setDiagnostics(List.of(error("PATTERN_UNKNOWN", "no multiblock pattern is selected")));
-            if (persistedState != MultiblockState.IDLE) transition(level, pos, MultiblockState.BROKEN);
-            return;
-        }
-        MultiblockPattern pattern = MultiblockPatterns.pattern(patternId).orElse(null);
+        Resolution resolution = resolvePattern(true);
+        List<MultiblockDiagnostic> notes = resolution.notes();
+        MultiblockPattern pattern = resolution.pattern();
         if (pattern == null)
         {
             activePattern = null;
             lastMatch = null;
-            setDiagnostics(List.of(error("PATTERN_UNKNOWN",
-                    "pattern " + patternId + " is not loaded; check /chemical multiblock list")));
+            List<MultiblockDiagnostic> unknown = new ArrayList<>(notes);
+            unknown.add(error("PATTERN_UNKNOWN",
+                    "no multiblock pattern is loaded; check /chemical multiblock list"));
+            setDiagnostics(unknown);
             if (persistedState != MultiblockState.IDLE) transition(level, pos, MultiblockState.BROKEN);
             return;
         }
         activePattern = pattern;
-        MultiblockMatch match = MultiblockMatcher.match(pattern, localPos(pos), dir(facing(getBlockState())),
-                new LevelStructureView(level));
+        MultiblockMatch match = resolution.match();
+        if (match == null) match = match(pattern);
         lastMatch = match;
         MultiblockLifecycle.Outcome outcome = match.unloaded()
                 ? MultiblockLifecycle.Outcome.UNLOADED
@@ -198,7 +194,9 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
         if (next == MultiblockState.UNLOADED)
         {
             // transient: close the ports, keep the intent, do not force-load chunks
-            setDiagnostics(match.diagnostics());
+            List<MultiblockDiagnostic> unloadedDiagnostics = new ArrayList<>(notes);
+            unloadedDiagnostics.addAll(match.diagnostics());
+            setDiagnostics(unloadedDiagnostics);
             if (multiblockState != MultiblockState.UNLOADED)
             {
                 multiblockState = MultiblockState.UNLOADED;
@@ -210,13 +208,16 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
         }
         if (next == MultiblockState.FORMED)
         {
-            setDiagnostics(match.diagnostics());
+            List<MultiblockDiagnostic> formedDiagnostics = new ArrayList<>(notes);
+            formedDiagnostics.addAll(match.diagnostics());
+            setDiagnostics(formedDiagnostics);
             if (multiblockState != MultiblockState.FORMED || persistedState != MultiblockState.FORMED)
                 applyFormation(pattern, level, pos);
             return;
         }
         // MISMATCH for a formed/broken intent -> BROKEN (contents kept)
-        List<MultiblockDiagnostic> broken = new ArrayList<>(match.diagnostics());
+        List<MultiblockDiagnostic> broken = new ArrayList<>(notes);
+        broken.addAll(match.diagnostics());
         if (broken.size() < MultiblockMatch.MAX_DIAGNOSTICS)
             broken.add(0, new MultiblockDiagnostic(MultiblockDiagnostic.Severity.WARNING, "STRUCTURE_BROKEN",
                     "structure is broken; contents are kept and ports stay closed until it matches again",
@@ -258,11 +259,14 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
 
     private boolean applyScaling(MultiblockPattern pattern)
     {
-        int desired = pattern.scaling().capacityFor(deviceKind().capacityMl());
+        // V9-b: count-driven scaling. The interior count and shell-layer count
+        // come from the pattern, the base from the selected base_kind.
+        int desired = pattern.scaling().capacityFor(deviceKind().capacityMl(), pattern.interiorCount());
         int capacity = MultiblockScaling.protectContents(desired, getContainer().getTotalVolume());
         getContainer().setCapacity(capacity);
         if (pattern.scaling().hasStageCount())
-            setSetting(STAGE_COUNT, pattern.scaling().stageCount().doubleValue());
+            setSetting(STAGE_COUNT, (double) pattern.scaling().stageCountFor(
+                    MultiblockScaling.DEFAULT_STAGE_COUNT, pattern.shellLayerCount()));
         return capacity > desired;
     }
 
@@ -275,8 +279,8 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
     public boolean assemble()
     {
         if (level == null || level.isClientSide) return false;
-        List<MultiblockDiagnostic> notes = new ArrayList<>();
-        MultiblockPattern pattern = resolvePattern(true, notes);
+        Resolution resolution = resolvePattern(true);
+        MultiblockPattern pattern = resolution.pattern();
         if (pattern == null)
         {
             lastMatch = null;
@@ -284,11 +288,10 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
                     "no multiblock pattern is loaded; check /chemical multiblock list")));
             return false;
         }
-        MultiblockMatch match = MultiblockMatcher.match(pattern, localPos(worldPosition),
-                dir(facing(getBlockState())),
-                new LevelStructureView(level));
+        MultiblockMatch match = resolution.match();
+        if (match == null) match = match(pattern);
         lastMatch = match;
-        List<MultiblockDiagnostic> combined = new ArrayList<>(notes);
+        List<MultiblockDiagnostic> combined = new ArrayList<>(resolution.notes());
         combined.addAll(match.diagnostics());
         setDiagnostics(combined);
         if (match.unloaded())
@@ -339,19 +342,18 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
      */
     public MultiblockMatch validateReadOnly()
     {
-        List<MultiblockDiagnostic> notes = new ArrayList<>();
         if (level == null || level.isClientSide)
             return new MultiblockMatch(false, false, 0, 1, 0,
                     List.of(error("NOT_SERVER", "structure validation needs the server level")));
-        MultiblockPattern pattern = resolvePattern(false, notes);
+        Resolution resolution = resolvePattern(false);
+        MultiblockPattern pattern = resolution.pattern();
         if (pattern == null)
             return new MultiblockMatch(false, false, 0, 1, 0,
                     List.of(error("PATTERN_UNKNOWN", "no multiblock pattern is loaded")));
-        MultiblockMatch match = MultiblockMatcher.match(pattern, localPos(worldPosition),
-                dir(facing(getBlockState())),
-                new LevelStructureView(level));
-        if (notes.isEmpty()) return match;
-        List<MultiblockDiagnostic> combined = new ArrayList<>(notes);
+        MultiblockMatch match = resolution.match();
+        if (match == null) match = match(pattern);
+        if (resolution.notes().isEmpty()) return match;
+        List<MultiblockDiagnostic> combined = new ArrayList<>(resolution.notes());
         combined.addAll(match.diagnostics());
         if (combined.size() > MultiblockMatch.MAX_DIAGNOSTICS)
             combined = new ArrayList<>(combined.subList(0, MultiblockMatch.MAX_DIAGNOSTICS));
@@ -377,24 +379,76 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
         return true;
     }
 
-    @Nullable
-    private MultiblockPattern resolvePattern(boolean persistSelection, List<MultiblockDiagnostic> notes)
+    /**
+     * Resolves the pattern for validation/assembly. An explicit loaded selection
+     * is always used (a mismatch then reflects the player's choice). With no
+     * selection (or a stale one), the first pattern whose structure currently
+     * matches is chosen; when none matches, the first pattern for the
+     * controller is returned so its diagnostics explain the mismatch. Nothing
+     * is persisted unless {@code persistSelection} is true.
+     */
+    private Resolution resolvePattern(boolean persistSelection)
     {
-        MultiblockPattern pattern = patternId == null ? null : MultiblockPatterns.pattern(patternId).orElse(null);
-        if (pattern != null) return pattern;
-        MultiblockPattern fallback = MultiblockPatterns.defaultPattern();
-        if (fallback != null)
+        List<MultiblockDiagnostic> notes = new ArrayList<>();
+        MultiblockPattern chosen = null;
+        MultiblockMatch match = null;
+        if (patternId != null)
         {
-            if (patternId != null && notes != null)
-                notes.add(MultiblockDiagnostic.warning("PATTERN_STALE",
-                        "selected pattern " + patternId + " is no longer loaded; using " + fallback.id()));
-            if (persistSelection)
+            MultiblockPattern selected = MultiblockPatterns.pattern(patternId).orElse(null);
+            if (selected != null)
             {
-                patternId = ResourceLocation.tryParse(fallback.id());
-                setChanged();
+                chosen = selected;
+                match = match(selected);
+            }
+            else
+            {
+                notes.add(MultiblockDiagnostic.warning("PATTERN_STALE",
+                        "selected pattern " + patternId + " is no longer loaded; searching loaded patterns"));
             }
         }
-        return fallback;
+        if (chosen == null)
+        {
+            MultiblockPattern fallback = null;
+            MultiblockMatch fallbackMatch = null;
+            for (MultiblockPattern candidate : MultiblockPatterns.patternsForController())
+            {
+                MultiblockMatch candidateMatch = match(candidate);
+                if (candidateMatch.matched())
+                {
+                    chosen = candidate;
+                    match = candidateMatch;
+                    break;
+                }
+                if (fallback == null)
+                {
+                    fallback = candidate;
+                    fallbackMatch = candidateMatch;
+                }
+            }
+            if (chosen == null && fallback != null)
+            {
+                chosen = fallback;
+                match = fallbackMatch;
+            }
+        }
+        if (chosen != null && persistSelection
+                && (patternId == null || !patternId.toString().equals(chosen.id())))
+        {
+            patternId = ResourceLocation.tryParse(chosen.id());
+            setChanged();
+        }
+        return new Resolution(chosen, match, notes);
+    }
+
+    private MultiblockMatch match(MultiblockPattern pattern)
+    {
+        return MultiblockMatcher.match(pattern, localPos(worldPosition), dir(facing(getBlockState())),
+                new LevelStructureView(level));
+    }
+
+    private record Resolution(@Nullable MultiblockPattern pattern, @Nullable MultiblockMatch match,
+                              List<MultiblockDiagnostic> notes)
+    {
     }
 
     // --------------------------------------------------------- persistence ---
@@ -533,6 +587,15 @@ public class MultiblockControllerBlockEntity extends ContinuousProcessBlockEntit
         state.put("structure", multiblockState == MultiblockState.BROKEN
                 ? "INVALID (" + multiblockState.persistedName() + ")" : multiblockState.persistedName());
         state.put("persisted_state", persistedState.persistedName());
+        if (activePattern != null)
+        {
+            state.put("maturity", activePattern.maturity().name());
+            state.put("capacity_ml", Integer.toString(getContainer().getCapacity()));
+            state.put("interior", Integer.toString(activePattern.interiorCount()));
+            state.put("shell_layers", Integer.toString(activePattern.shellLayerCount()));
+            if (activePattern.scaling().hasStageCount())
+                state.put("stage_count", Integer.toString(columnStageCount()));
+        }
         if (!diagnostics.isEmpty())
         {
             StringBuilder codes = new StringBuilder();

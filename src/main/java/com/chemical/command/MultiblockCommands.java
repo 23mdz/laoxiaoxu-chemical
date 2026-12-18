@@ -6,6 +6,7 @@ import com.chemical.core.multiblock.MultiblockDiagnostic;
 import com.chemical.core.multiblock.MultiblockMatch;
 import com.chemical.core.multiblock.MultiblockPattern;
 import com.chemical.core.multiblock.MultiblockPatternRegistry;
+import com.chemical.core.multiblock.MultiblockScaling;
 import com.chemical.core.multiblock.MultiblockState;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -110,11 +111,7 @@ public final class MultiblockCommands
         if (target == null) return 0;
         MultiblockControllerBlockEntity be = controller(source, target);
         if (be == null) return 0;
-        StatusView view = new StatusView(be.getBlockPos(), be.multiblockState(),
-                be.persistedState().persistedName(),
-                be.selectedPatternId() == null ? null : be.selectedPatternId().toString(),
-                be.baseKindId(), be.getContainer().getCapacity(), be.getContainer().getTotalVolume(),
-                diagnostics(be.multiblockDiagnostics()));
+        StatusView view = statusView(be);
         send(source, formatStatus(view));
         return 1;
     }
@@ -153,11 +150,7 @@ public final class MultiblockCommands
             }
         }
         boolean formed = be.assemble();
-        StatusView view = new StatusView(be.getBlockPos(), be.multiblockState(),
-                be.persistedState().persistedName(),
-                be.selectedPatternId() == null ? null : be.selectedPatternId().toString(),
-                be.baseKindId(), be.getContainer().getCapacity(), be.getContainer().getTotalVolume(),
-                diagnostics(be.multiblockDiagnostics()));
+        StatusView view = statusView(be);
         send(source, formatStatus(view));
         if (!formed)
         {
@@ -233,16 +226,41 @@ public final class MultiblockCommands
             source.sendSuccess(() -> Component.literal(line), false);
     }
 
+    /** Builds the status snapshot, including the pattern maturity and scaled stage count. */
+    private static StatusView statusView(MultiblockControllerBlockEntity be)
+    {
+        MultiblockPattern pattern = be.activePattern();
+        if (pattern == null && be.selectedPatternId() != null)
+            pattern = MultiblockPatterns.pattern(be.selectedPatternId()).orElse(null);
+        Integer stages = pattern != null && pattern.scaling().hasStageCount() ? be.columnStageCount() : null;
+        return new StatusView(be.getBlockPos(), be.multiblockState(),
+                be.persistedState().persistedName(),
+                be.selectedPatternId() == null ? null : be.selectedPatternId().toString(),
+                be.baseKindId(), be.getContainer().getCapacity(), be.getContainer().getTotalVolume(),
+                diagnostics(be.multiblockDiagnostics()),
+                pattern == null ? null : pattern.maturity().name(), stages);
+    }
+
     // ------------------------------------------------------- pure formatting ---
 
     /** Snapshot of the fields shown by {@code status}/{@code inspect}. */
     public record StatusView(BlockPos pos, MultiblockState state, String persistedState,
                              @Nullable String patternId, String baseKind, int capacityMl,
-                             double contentsMl, List<String> diagnostics)
+                             double contentsMl, List<String> diagnostics,
+                             @Nullable String maturity, @Nullable Integer stageCount)
     {
         public StatusView
         {
             diagnostics = diagnostics == null ? List.of() : List.copyOf(diagnostics);
+        }
+
+        /** V9-a snapshot shape: maturity and stage count are resolved from the pattern when present. */
+        public StatusView(BlockPos pos, MultiblockState state, String persistedState,
+                          @Nullable String patternId, String baseKind, int capacityMl,
+                          double contentsMl, List<String> diagnostics)
+        {
+            this(pos, state, persistedState, patternId, baseKind, capacityMl, contentsMl, diagnostics,
+                    null, null);
         }
     }
 
@@ -273,28 +291,47 @@ public final class MultiblockCommands
                 portText.append(port.name()).append('(').append(port.direction()).append(',')
                         .append(port.face().name().toLowerCase(Locale.ROOT)).append(')');
             }
-            String scaling;
-            if (pattern.scaling().capacityMl() != null || pattern.scaling().stageCount() != null)
-            {
-                scaling = " capacity=" + (pattern.scaling().capacityMl() == null
-                        ? "base" : pattern.scaling().capacityMl() + "mL")
-                        + (pattern.scaling().stageCount() == null ? ""
-                        : " stages=" + pattern.scaling().stageCount());
-            }
-            else
-            {
-                scaling = " scaling=base";
-            }
+            String scaling = scalingText(pattern);
             lines.add("  " + pattern.id() + " [" + pattern.maturity() + "] base_kind=" + pattern.baseKind()
                     + " controller=" + pattern.controller()
                     + " bounds=" + pattern.min().toShortString() + ".." + pattern.max().toShortString()
                     + " cells=" + pattern.cellCount() + " interior=" + pattern.interiorCount()
+                    + " shell_layers=" + pattern.shellLayerCount()
                     + " ports=" + portText + scaling);
         }
         for (MultiblockDiagnostic diagnostic : snapshot.diagnostics())
             lines.add("  " + diagnostic.severity().name().toLowerCase(Locale.ROOT) + " " + diagnostic.code()
                     + ": " + diagnostic.message());
         return lines;
+    }
+
+    /**
+     * Human-readable scaling spec of a pattern: the declared mode/inputs plus
+     * the effective value for the pattern's own interior / shell-layer counts.
+     */
+    private static String scalingText(MultiblockPattern pattern)
+    {
+        MultiblockScaling scaling = pattern.scaling();
+        List<String> parts = new ArrayList<>();
+        if (scaling.capacityMl() != null)
+            parts.add("capacity=fixed " + scaling.capacityMl() + "mL");
+        else if (scaling.capacityPerInterior() != null)
+        {
+            MultiblockScaling.CapacityRamp ramp = scaling.capacityPerInterior();
+            parts.add("capacity=per_interior(base=" + ramp.base() + ",value=" + ramp.value()
+                    + ",min=" + ramp.min() + ",max=" + ramp.max() + " -> "
+                    + ramp.apply(pattern.interiorCount()) + "mL for " + pattern.interiorCount() + " interior)");
+        }
+        if (scaling.stageCount() != null)
+            parts.add("stages=fixed " + scaling.stageCount());
+        else if (scaling.stagePerShellLayer() != null)
+        {
+            MultiblockScaling.StageRamp ramp = scaling.stagePerShellLayer();
+            parts.add("stages=per_shell_layer(base=" + ramp.base() + ",value=" + ramp.value()
+                    + ",min=" + ramp.min() + ",max=" + ramp.max() + " -> "
+                    + ramp.apply(pattern.shellLayerCount()) + " for " + pattern.shellLayerCount() + " layers)");
+        }
+        return parts.isEmpty() ? " scaling=base" : " scaling=" + String.join(" ", parts);
     }
 
     /** Pure formatter of {@code status}/{@code inspect}/{@code pos}. */
@@ -306,6 +343,8 @@ public final class MultiblockCommands
                 + (view.state().persistable() ? "" : " (transient; persisted intent " + view.persistedState() + ")"));
         lines.add("  pattern: " + (view.patternId() == null ? "none" : view.patternId()));
         lines.add("  base_kind: " + view.baseKind());
+        if (view.maturity() != null) lines.add("  maturity: " + view.maturity());
+        if (view.stageCount() != null) lines.add("  stages: " + view.stageCount());
         lines.add(String.format(Locale.ROOT, "  capacity: %d mL, contents: %.2f mL",
                 view.capacityMl(), view.contentsMl()));
         if (view.diagnostics().isEmpty()) lines.add("  diagnostics: none");

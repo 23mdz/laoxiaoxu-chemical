@@ -6,10 +6,12 @@ import com.chemical.core.flowsheet.FlowsheetApi.PortType;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Immutable multiblock pattern (V9-a schema 1).
@@ -41,7 +43,7 @@ public final class MultiblockPattern
         BLOCKS,
         /** Air is allowed; a placed block must be one of {@link Cell#blocks()}. */
         OPTIONAL_BLOCKS,
-        /** Must be air and counts towards a future per-interior scaling. */
+        /** Must be air and counts towards the per_interior capacity scaling (V9-b). */
         INTERIOR,
         /** The controller block; exactly one, at {@code (0,0,0)}. */
         CONTROLLER
@@ -138,6 +140,7 @@ public final class MultiblockPattern
     private final MultiblockScaling scaling;
     private final int interiorCount;
     private final int shellCellCount;
+    private final int shellLayerCount;
 
     public MultiblockPattern(String id, String controller, String baseKind,
                              Maturity maturity, LocalPos min, LocalPos max,
@@ -160,13 +163,21 @@ public final class MultiblockPattern
         this.scaling = scaling == null ? MultiblockScaling.NONE : scaling;
         int interior = 0;
         int shell = 0;
+        Set<Integer> shellLayers = new HashSet<>();
         for (Cell cell : this.cells.values())
         {
             if (cell.kind() == CellKind.INTERIOR) interior++;
             if (cell.kind() != CellKind.CONTROLLER) shell++;
         }
+        for (Map.Entry<LocalPos, Cell> entry : this.cells.entrySet())
+        {
+            CellKind kind = entry.getValue().kind();
+            if (kind == CellKind.BLOCKS || kind == CellKind.OPTIONAL_BLOCKS)
+                shellLayers.add(entry.getKey().y());
+        }
         this.interiorCount = interior;
         this.shellCellCount = shell;
+        this.shellLayerCount = shellLayers.size();
     }
 
     public String id()
@@ -229,6 +240,17 @@ public final class MultiblockPattern
     public int shellCellCount()
     {
         return shellCellCount;
+    }
+
+    /**
+     * Number of y layers that contain at least one shell block (a
+     * {@link CellKind#BLOCKS} or {@link CellKind#OPTIONAL_BLOCKS} cell). Air,
+     * interior and controller cells do not make a layer count; this is the
+     * input of {@code stage_count.mode:"per_shell_layer"} (V9-b).
+     */
+    public int shellLayerCount()
+    {
+        return shellLayerCount;
     }
 
     public int cellCount()

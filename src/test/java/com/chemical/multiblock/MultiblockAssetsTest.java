@@ -52,7 +52,11 @@ class MultiblockAssetsTest
         assertEquals(com.chemical.core.flowsheet.FlowsheetApi.PortDirection.IN, pattern.portNamed("feed").direction());
         assertEquals("product", pattern.portNamed("product").name());
         assertEquals(com.chemical.core.flowsheet.FlowsheetApi.PortDirection.OUT, pattern.portNamed("product").direction());
-        assertEquals(17500, pattern.scaling().capacityMl());
+        // V9-b: 4000 + 27 * 500 = 17,500 mL, same effective value as the V9-a fixed sample
+        assertTrue(pattern.scaling().isPerInterior());
+        assertEquals(null, pattern.scaling().capacityMl());
+        assertEquals(17500, pattern.scaling().capacityFor(4000, pattern.interiorCount()));
+        assertEquals(5, pattern.shellLayerCount(), "y=0..4 each carry shell blocks");
         assertTrue(pattern.cellAt(LocalPos.ZERO) != null);
         assertEquals(MultiblockPattern.CellKind.CONTROLLER,
                 pattern.cellAt(LocalPos.ZERO).kind());
@@ -108,6 +112,7 @@ class MultiblockAssetsTest
         assertEquals("chemical:block/controller", itemModel.get("parent").getAsString());
         assertTrue(Files.isRegularFile(MultiblockTestSupport.resource("schema/multiblock_pattern.schema.json")));
         assertTrue(Files.isRegularFile(MultiblockTestSupport.resource("data/chemical/multiblocks/large_reactor.json")));
+        assertTrue(Files.isRegularFile(MultiblockTestSupport.resource("data/chemical/multiblocks/distillation_tower.json")));
     }
 
     @Test
@@ -173,6 +178,9 @@ class MultiblockAssetsTest
                 "chemical.multiblock.maturity.experimental",
                 "chemical.multiblock.maturity.stable",
                 "chemical.multiblock.pattern.chemical:large_reactor",
+                "chemical.multiblock.pattern.chemical:distillation_tower",
+                "chemical.multiblock.process_title",
+                "chemical.multiblock.process_title_stages",
                 "chemical.multiblock.diag.PATTERN_SCHEMA_UNSUPPORTED",
                 "chemical.multiblock.diag.PATTERN_STALE",
                 "chemical.multiblock.diag.UNKNOWN_BLOCK",
@@ -195,6 +203,10 @@ class MultiblockAssetsTest
         assertEquals(countPlaceholders(zh.get("chemical.multiblock.msg.status").getAsString()), 3);
         assertEquals(countPlaceholders(en.get("chemical.multiblock.msg.assemble_failed_reason").getAsString()), 2);
         assertEquals(countPlaceholders(zh.get("chemical.multiblock.msg.assemble_failed_reason").getAsString()), 2);
+        assertEquals(countPlaceholders(en.get("chemical.multiblock.process_title").getAsString()), 2);
+        assertEquals(countPlaceholders(zh.get("chemical.multiblock.process_title").getAsString()), 2);
+        assertEquals(countPlaceholders(en.get("chemical.multiblock.process_title_stages").getAsString()), 3);
+        assertEquals(countPlaceholders(zh.get("chemical.multiblock.process_title_stages").getAsString()), 3);
     }
 
     private static int countPlaceholders(String text)

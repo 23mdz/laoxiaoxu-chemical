@@ -1,6 +1,9 @@
 package com.chemical.client;
 
 import com.chemical.blockentity.ContinuousProcessBlockEntity;
+import com.chemical.blockentity.MultiblockControllerBlockEntity;
+import com.chemical.apparatus.multiblock.MultiblockPatterns;
+import com.chemical.core.multiblock.MultiblockPattern;
 import com.chemical.menu.ProcessMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -11,6 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -53,6 +57,9 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
     /** Advanced tier toggle (client-side only, no server state). */
     private Button advancedToggle;
     private boolean showAdvanced;
+    /** V9-b: pattern name + maturity shown instead of the generic title for a multiblock controller. */
+    private Component multiblockTitle;
+    private String multiblockPatternName;
 
     public ProcessScreen(ProcessMenu menu, Inventory inventory, Component title)
     {
@@ -78,6 +85,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         fittedLabelText.clear();
         parameterColumnBottom = 0;
         ContinuousProcessBlockEntity be = blockEntity();
+        applyMultiblockTitle(be);
         advancedToggle = Button.builder(toggleLabel(), b ->
         {
             showAdvanced = !showAdvanced;
@@ -350,13 +358,49 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                 ? be : null;
     }
 
+    /**
+     * V9-b: a formed multiblock controller's ProcessMenu title names the pattern
+     * and its maturity (the full status/diagnostics live in the multiblock menu).
+     */
+    private void applyMultiblockTitle(ContinuousProcessBlockEntity be)
+    {
+        if (!(be instanceof MultiblockControllerBlockEntity controller)) return;
+        MultiblockPattern pattern = controller.activePattern();
+        // the client block entity has no activePattern after a sync; the
+        // selected id plus the reload-listener snapshot are enough
+        if (pattern == null && controller.selectedPatternId() != null)
+            pattern = MultiblockPatterns.pattern(controller.selectedPatternId()).orElse(null);
+        if (pattern == null) return;
+        multiblockPatternName = Component.translatable("chemical.multiblock.pattern." + pattern.id()).getString();
+        Component maturity = Component.translatable("chemical.multiblock.maturity."
+                + pattern.maturity().name().toLowerCase(Locale.ROOT));
+        multiblockTitle = pattern.scaling().hasStageCount()
+                ? Component.translatable("chemical.multiblock.process_title_stages", multiblockPatternName, maturity,
+                        controller.columnStageCount())
+                : Component.translatable("chemical.multiblock.process_title", multiblockPatternName, maturity);
+    }
+
+    /**
+     * Title text: a multiblock controller's pattern name and maturity, falling
+     * back to the pattern name alone when the maturity suffix does not fit
+     * before the top-right buttons.
+     */
+    private Component heading()
+    {
+        if (multiblockTitle == null) return title;
+        int available = Math.max(10, imageWidth - 160);
+        if (font.width(multiblockTitle) > available && multiblockPatternName != null)
+            return Component.literal(multiblockPatternName);
+        return multiblockTitle;
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
     {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderFittedLabels(graphics);
         ContinuousProcessBlockEntity be = blockEntity();
-        graphics.drawString(font, title, leftPos + 8, topPos + 8, 0xE8E8F8, false);
+        graphics.drawString(font, heading(), leftPos + 8, topPos + 8, 0xE8E8F8, false);
         if (be == null) return;
         if (be.deviceKind() == com.chemical.blockentity.ContinuousProcessBlockEntity.Kind.DISTILLATION)
         {

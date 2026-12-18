@@ -24,6 +24,6 @@
     { "name": "product", "face": "right", "type": "LIQUID", "direction": "OUT" }
   ],
   "scaling": {
-    "capacity_ml": { "mode": "fixed", "value": 17500 }
+    "capacity_ml": { "mode": "per_interior", "base": 4000, "value": 500 }
   }
 }
