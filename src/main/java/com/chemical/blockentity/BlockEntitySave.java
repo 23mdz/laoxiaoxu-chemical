@@ -70,6 +70,14 @@ public final class BlockEntitySave
             ContinuousProcessBlockEntity.REBOILER_PARTIAL);
 
     private static final MigrationRegistry REGISTRY = buildRegistry();
+    /**
+     * V9-a: the multiblock schema lives in its own registry so the five
+     * historical block-entity categories (and the existing contract test that
+     * pins {@link #registry()} to exactly five) stay untouched. The public
+     * migrate/stamp/currentVersion helpers route {@link SaveCategory#MULTIBLOCK}
+     * here.
+     */
+    private static final MigrationRegistry MULTIBLOCK_REGISTRY = buildMultiblockRegistry();
 
     private BlockEntitySave()
     {
@@ -90,7 +98,7 @@ public final class BlockEntitySave
     {
         if (tag == null) throw new IllegalArgumentException("tag must not be null");
         CompoundTag scratch = tag.copy();
-        MigrationReport report = REGISTRY.migrate(category, new NbtSaveData(scratch));
+        MigrationReport report = registryFor(category).migrate(category, new NbtSaveData(scratch));
         if (report.ok())
         {
             commit(tag, scratch);
@@ -135,7 +143,7 @@ public final class BlockEntitySave
     public static void stamp(SaveCategory category, CompoundTag tag)
     {
         if (tag == null) return;
-        int version = REGISTRY.schema(category)
+        int version = registryFor(category).schema(category)
                 .map(SaveSchema::currentVersion)
                 .orElse(SaveSchema.LEGACY_VERSION);
         tag.putInt(SaveSchema.VERSION_KEY, version);
@@ -144,8 +152,19 @@ public final class BlockEntitySave
     /** Current version of a category (1 = legacy/no format yet). */
     public static int currentVersion(SaveCategory category)
     {
-        return REGISTRY.schema(category).map(SaveSchema::currentVersion)
+        return registryFor(category).schema(category).map(SaveSchema::currentVersion)
                 .orElse(SaveSchema.LEGACY_VERSION);
+    }
+
+    /** The multiblock schema registry (V9-a); separate from the five legacy categories. */
+    public static MigrationRegistry multiblockRegistry()
+    {
+        return MULTIBLOCK_REGISTRY;
+    }
+
+    private static MigrationRegistry registryFor(SaveCategory category)
+    {
+        return SaveCategory.MULTIBLOCK.equals(category) ? MULTIBLOCK_REGISTRY : REGISTRY;
     }
 
     // ---------------------------------------------------------------- schemas --
@@ -158,6 +177,13 @@ public final class BlockEntitySave
         registry.register(controllerSchema());
         registry.register(pumpSchema());
         registry.register(machineSettingsSchema());
+        return registry;
+    }
+
+    private static MigrationRegistry buildMultiblockRegistry()
+    {
+        MigrationRegistry registry = new MigrationRegistry();
+        registry.register(multiblockSchema());
         return registry;
     }
 
@@ -227,6 +253,40 @@ public final class BlockEntitySave
                         BlockEntitySave::migrateContinuousProcess)
                 .defaultString("status", "idle", 64)
                 .build();
+    }
+
+    /** V9-a multiblock controller: continuous-device normalisation plus bounded structure fields. */
+    private static SaveSchema multiblockSchema()
+    {
+        return SaveSchema.builder(SaveCategory.MULTIBLOCK, 2)
+                .migration(1, "V9-a multiblock structure fields + numeric clamps",
+                        BlockEntitySave::migrateMultiblock)
+                .defaultString("status", "idle", 64)
+                .build();
+    }
+
+    private static void migrateMultiblock(SaveData data)
+    {
+        // reuse the container/settings/status normalisation of a continuous device
+        migrateContinuousProcess(data);
+        SaveData multiblock = data.getCompound("multiblock");
+        if (multiblock == null) return;
+        String pattern = multiblock.getString("pattern", "");
+        if (!pattern.isEmpty())
+        {
+            String bounded = SaveGuards.bounded(pattern, 128, "");
+            if (!bounded.isEmpty() && net.minecraft.resources.ResourceLocation.tryParse(bounded) != null)
+                multiblock.putString("pattern", bounded);
+            else
+                multiblock.remove("pattern");
+        }
+        String state = multiblock.getString("state", "idle");
+        if (!"idle".equals(state) && !"formed".equals(state) && !"broken".equals(state)) state = "idle";
+        multiblock.putString("state", state);
+        String baseKind = multiblock.getString("base_kind", "cstr_reactor");
+        if (!"cstr_reactor".equals(baseKind) && !"distillation_column".equals(baseKind))
+            baseKind = "cstr_reactor";
+        multiblock.putString("base_kind", baseKind);
     }
 
     private static void migrateContinuousProcess(SaveData data)

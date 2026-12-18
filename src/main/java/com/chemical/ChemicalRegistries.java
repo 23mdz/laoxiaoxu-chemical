@@ -206,6 +206,14 @@ public final class ChemicalRegistries
     public static RegistryObject<net.minecraft.world.inventory.MenuType<
             com.chemical.menu.ControllerMenu>> CONTROLLER_MENU;
 
+    // ------------------------------------------------------- V9-a multiblock ----
+    /** Multiblock controller block + item (not the PID controller above). */
+    public static RegistryObject<Block> MULTIBLOCK_CONTROLLER_BLOCK;
+    public static RegistryObject<Item> MULTIBLOCK_CONTROLLER_ITEM;
+    /** Multiblock controller block entity type (its own type, not the continuous-process type). */
+    public static RegistryObject<BlockEntityType<com.chemical.blockentity.MultiblockControllerBlockEntity>>
+            MULTIBLOCK_CONTROLLER_BLOCK_ENTITY;
+
     // ------------------------------------------------------- P2.5 blast residue ----
     /** Breakable scorched stone left by an accident blast. */
     public static RegistryObject<Block> SCORCHED_STONE_BLOCK;
@@ -572,6 +580,21 @@ public final class ChemicalRegistries
                                 .noOcclusion()));
         CONTROLLER_ITEM = ITEMS.register("controller",
                 () -> new BlockItem(CONTROLLER_BLOCK.get(), new Item.Properties()));
+    }
+
+    /**
+     * V9-a: the multiblock controller block + item. Its block entity type,
+     * reload listener and command subtree are registered in {@code ChemicalMod}.
+     */
+    public static void registerMultiblock()
+    {
+        MULTIBLOCK_CONTROLLER_BLOCK = BLOCKS.register(
+                com.chemical.block.MultiblockControllerBlock.ID,
+                () -> new com.chemical.block.MultiblockControllerBlock(
+                        com.chemical.block.MultiblockControllerBlock.properties()));
+        MULTIBLOCK_CONTROLLER_ITEM = ITEMS.register(
+                com.chemical.block.MultiblockControllerBlock.ID,
+                () -> new BlockItem(MULTIBLOCK_CONTROLLER_BLOCK.get(), new Item.Properties()));
     }
 
     /**

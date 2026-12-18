@@ -225,7 +225,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     /** Bounds of the synced metric rows and diagnostics per update tag. */
     public static final int MAX_SYNCED_METRICS = 64;
 
-    private final Kind kind;
+    private Kind kind;
     private final SimpleChemicalContainer container;
     private final Map<String, Double> settings = new LinkedHashMap<>();
     /** Separation-unit solute override: "" = auto, otherwise a substance id. */
@@ -246,10 +246,22 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
 
     public ContinuousProcessBlockEntity(BlockPos pos, BlockState state, Kind kind)
     {
-        super(ChemicalRegistries.CONTINUOUS_PROCESS_BLOCK_ENTITY.get(), pos, state);
+        this(ChemicalRegistries.CONTINUOUS_PROCESS_BLOCK_ENTITY.get(), pos, state, kind);
+    }
+
+    /**
+     * V9-a: a subclass that owns its own block-entity type (the multiblock
+     * controller) passes it here. The existing constructors keep using the
+     * continuous-process type and behave exactly as before.
+     */
+    protected ContinuousProcessBlockEntity(
+            net.minecraft.world.level.block.entity.BlockEntityType<?> type,
+            BlockPos pos, BlockState state, Kind kind)
+    {
+        super(type, pos, state);
         this.kind = kind;
         this.container = new SimpleChemicalContainer(kind.capacityMl());
-        applyDefaults(kind);
+        settings.putAll(defaultSettings(kind));
     }
 
     /** Block-entity-type supplier: the kind is carried by the block. */
@@ -259,9 +271,10 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
                 ? block.kind() : Kind.TANK);
     }
 
-    private void applyDefaults(Kind kind)
+    private static Map<String, Double> defaultSettings(Kind kind)
     {
-        settings.put(TEMPERATURE_C, switch (kind)
+        Map<String, Double> defaults = new LinkedHashMap<>();
+        defaults.put(TEMPERATURE_C, switch (kind)
         {
             case CSTR, PFR -> 80.0;
             case FLASH -> 70.0;
@@ -270,53 +283,54 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
             case ROASTER -> 900.0;
             default -> 25.0;
         });
-        settings.put(PRESSURE_PA, kind == Kind.FLASH ? 45_000.0 : 101_325.0);
-        settings.put(HEAT_DUTY_W, switch (kind)
+        defaults.put(PRESSURE_PA, kind == Kind.FLASH ? 45_000.0 : 101_325.0);
+        defaults.put(HEAT_DUTY_W, switch (kind)
         {
             case HEATER -> 5_000.0;
             case DRYER -> 50_000.0;
             default -> 0.0;
         });
-        settings.put(UA_W_PER_K, kind == Kind.HEAT_EXCHANGER ? 200.0 : 0.0);
-        settings.put(COOLANT_C, 20.0);
-        settings.put(COOLANT_FLOW_LPS, kind == Kind.HEAT_EXCHANGER ? 0.5 : 0.0);
-        settings.put(CONTROLLER_MAX_W, kind == Kind.CSTR ? 50_000.0 : 0.0);
-        settings.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : kind == Kind.ROASTER ? 4.0 : 0.0);
-        settings.put(STAGES, kind == Kind.EXTRACTOR ? 3.0 : 0.0);
-        settings.put(EXTRACT_K, kind == Kind.EXTRACTOR ? 1.0 : 0.0);
-        settings.put(EVAPORATION_G_PER_S, 0.0);
+        defaults.put(UA_W_PER_K, kind == Kind.HEAT_EXCHANGER ? 200.0 : 0.0);
+        defaults.put(COOLANT_C, 20.0);
+        defaults.put(COOLANT_FLOW_LPS, kind == Kind.HEAT_EXCHANGER ? 0.5 : 0.0);
+        defaults.put(CONTROLLER_MAX_W, kind == Kind.CSTR ? 50_000.0 : 0.0);
+        defaults.put(SEGMENT_COUNT, kind == Kind.PFR ? 20.0 : kind == Kind.ROASTER ? 4.0 : 0.0);
+        defaults.put(STAGES, kind == Kind.EXTRACTOR ? 3.0 : 0.0);
+        defaults.put(EXTRACT_K, kind == Kind.EXTRACTOR ? 1.0 : 0.0);
+        defaults.put(EVAPORATION_G_PER_S, 0.0);
         // the standard case (P3.5-3a): N=10, f=5, R=2, D*=0.154 mol/s, 1 atm
-        settings.put(STAGE_COUNT, kind == Kind.DISTILLATION ? 10.0 : 0.0);
-        settings.put(FEED_STAGE, kind == Kind.DISTILLATION ? 5.0 : 0.0);
-        settings.put(REFLUX_RATIO, kind == Kind.DISTILLATION ? 2.0 : 0.0);
-        settings.put(DISTILLATE_FLOW, kind == Kind.DISTILLATION ? 0.154 : 0.0);
-        settings.put(CONDENSER_C, kind == Kind.DISTILLATION ? 25.0 : 0.0);
-        settings.put(CMO, kind == Kind.DISTILLATION ? 1.0 : 0.0);
-        settings.put(CONDENSER_TOTAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
-        settings.put(REBOILER_PARTIAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
-        settings.put(PRESSURE_RATIO, kind == Kind.COMPRESSOR ? 2.0 : 0.0);
-        settings.put(ISENTROPIC_EFFICIENCY, kind == Kind.COMPRESSOR ? 0.8 : 0.0);
-        settings.put(CP_J_PER_MOL_K, kind == Kind.COMPRESSOR ? 29.1 : 0.0);
-        settings.put(GAMMA, kind == Kind.COMPRESSOR ? 1.4 : 0.0);
-        settings.put(POWER_W, 0.0);
-        settings.put(HENRY_CONSTANT, kind == Kind.ABSORBER ? 1.0e-4 : 0.0);
-        settings.put(KLA_PER_S, kind == Kind.ABSORBER ? 1.0e-2 : 0.0);
-        settings.put(CONTACT_VOLUME_M3, kind == Kind.ABSORBER ? 1.0 : 0.0);
-        settings.put(LIQUID_GAS_RATIO, kind == Kind.ABSORBER ? 1.0 : 0.0);
-        settings.put(ADSORBENT_MASS_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
-        settings.put(QMAX_MOL_PER_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
-        settings.put(AFFINITY_A_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-4 : 0.0);
-        settings.put(AFFINITY_B_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-5 : 0.0);
-        settings.put(REGEN_ENERGY_J_PER_MOL, kind == Kind.GAS_SEPARATION ? 2_500.0 : 0.0);
-        settings.put(RESIDENCE_S, 0.0);
-        settings.put(O2_PARTIAL_PA, 0.0);
-        settings.put(RATE_CONSTANT_PER_S, kind == Kind.ROASTER ? 1.0e6 : 0.0);
-        settings.put(ACTIVATION_ENERGY_J_PER_MOL, kind == Kind.ROASTER ? 120_000.0 : 0.0);
-        settings.put(SOLIDS_HOLDUP_MOL, kind == Kind.ROASTER ? 1.0 : 0.0);
-        settings.put(CURRENT_A, kind == Kind.ELECTROLYZER ? 1_000.0 : 0.0);
-        settings.put(VOLTAGE_V, kind == Kind.ELECTROLYZER ? 3.0 : 0.0);
-        settings.put(FARADAIC_EFFICIENCY, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
-        settings.put(MEMBRANE_NA_FRACTION, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
+        defaults.put(STAGE_COUNT, kind == Kind.DISTILLATION ? 10.0 : 0.0);
+        defaults.put(FEED_STAGE, kind == Kind.DISTILLATION ? 5.0 : 0.0);
+        defaults.put(REFLUX_RATIO, kind == Kind.DISTILLATION ? 2.0 : 0.0);
+        defaults.put(DISTILLATE_FLOW, kind == Kind.DISTILLATION ? 0.154 : 0.0);
+        defaults.put(CONDENSER_C, kind == Kind.DISTILLATION ? 25.0 : 0.0);
+        defaults.put(CMO, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        defaults.put(CONDENSER_TOTAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        defaults.put(REBOILER_PARTIAL, kind == Kind.DISTILLATION ? 1.0 : 0.0);
+        defaults.put(PRESSURE_RATIO, kind == Kind.COMPRESSOR ? 2.0 : 0.0);
+        defaults.put(ISENTROPIC_EFFICIENCY, kind == Kind.COMPRESSOR ? 0.8 : 0.0);
+        defaults.put(CP_J_PER_MOL_K, kind == Kind.COMPRESSOR ? 29.1 : 0.0);
+        defaults.put(GAMMA, kind == Kind.COMPRESSOR ? 1.4 : 0.0);
+        defaults.put(POWER_W, 0.0);
+        defaults.put(HENRY_CONSTANT, kind == Kind.ABSORBER ? 1.0e-4 : 0.0);
+        defaults.put(KLA_PER_S, kind == Kind.ABSORBER ? 1.0e-2 : 0.0);
+        defaults.put(CONTACT_VOLUME_M3, kind == Kind.ABSORBER ? 1.0 : 0.0);
+        defaults.put(LIQUID_GAS_RATIO, kind == Kind.ABSORBER ? 1.0 : 0.0);
+        defaults.put(ADSORBENT_MASS_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
+        defaults.put(QMAX_MOL_PER_KG, kind == Kind.GAS_SEPARATION ? 1.0 : 0.0);
+        defaults.put(AFFINITY_A_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-4 : 0.0);
+        defaults.put(AFFINITY_B_PA_INV, kind == Kind.GAS_SEPARATION ? 1.0e-5 : 0.0);
+        defaults.put(REGEN_ENERGY_J_PER_MOL, kind == Kind.GAS_SEPARATION ? 2_500.0 : 0.0);
+        defaults.put(RESIDENCE_S, 0.0);
+        defaults.put(O2_PARTIAL_PA, 0.0);
+        defaults.put(RATE_CONSTANT_PER_S, kind == Kind.ROASTER ? 1.0e6 : 0.0);
+        defaults.put(ACTIVATION_ENERGY_J_PER_MOL, kind == Kind.ROASTER ? 120_000.0 : 0.0);
+        defaults.put(SOLIDS_HOLDUP_MOL, kind == Kind.ROASTER ? 1.0 : 0.0);
+        defaults.put(CURRENT_A, kind == Kind.ELECTROLYZER ? 1_000.0 : 0.0);
+        defaults.put(VOLTAGE_V, kind == Kind.ELECTROLYZER ? 3.0 : 0.0);
+        defaults.put(FARADAIC_EFFICIENCY, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
+        defaults.put(MEMBRANE_NA_FRACTION, kind == Kind.ELECTROLYZER ? 1.0 : 0.0);
+        return defaults;
     }
 
     // ------------------------------------------------------------- access ----
@@ -324,6 +338,37 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
     public Kind deviceKind()
     {
         return kind;
+    }
+
+    /**
+     * V9-a base hook: switches the device kind and fills only the settings
+     * whose current value is still the old kind's default (or missing). A value
+     * the player changed is kept; capacity is set by the caller
+     * (the multiblock controller applies its pattern scaling).
+     */
+    protected void rebindKind(Kind newKind)
+    {
+        if (newKind == null || newKind == kind) return;
+        Map<String, Double> oldDefaults = defaultSettings(kind);
+        Map<String, Double> newDefaults = defaultSettings(newKind);
+        for (Map.Entry<String, Double> entry : newDefaults.entrySet())
+        {
+            Double current = settings.get(entry.getKey());
+            if (current == null || current.equals(oldDefaults.get(entry.getKey())))
+                settings.put(entry.getKey(), entry.getValue());
+        }
+        kind = newKind;
+        setChanged();
+    }
+
+    /**
+     * V9-a base hook: the save category used by load/save. Continuous devices
+     * keep {@link SaveCategory#CONTINUOUS_PROCESS}; only the multiblock
+     * controller overrides it.
+     */
+    protected SaveCategory saveCategory()
+    {
+        return SaveCategory.CONTINUOUS_PROCESS;
     }
 
     public IChemicalContainer getContainer()
@@ -853,11 +898,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         for (Direction direction : Direction.values())
         {
             BlockState neighbour = level.getBlockState(worldPosition.relative(direction));
-            boolean connects = neighbour.getBlock() instanceof PipeBlock
-                    || neighbour.getBlock() instanceof PumpBlock
-                    || neighbour.getBlock() instanceof VesselBlock
-                    || neighbour.getBlock() instanceof CoolingJacketBlock
-                    || neighbour.getBlock() instanceof ContinuousProcessBlock;
+            boolean connects = com.chemical.apparatus.network.NetworkCompat.isTubeParticipant(neighbour);
             ports.add(NetworkPort.of(direction, PortType.TUBE, SealState.OPEN, connects));
         }
         return ports;
@@ -910,7 +951,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         super.load(tag);
         loadDiagnostics.clear();
         if ((level == null || !level.isClientSide) && !BlockEntitySave.isUpdateTag(tag))
-            BlockEntitySave.migrate(SaveCategory.CONTINUOUS_PROCESS, tag);
+            BlockEntitySave.migrate(saveCategory(), tag);
         if (tag.contains(TAG_CONTAINER)) container.deserializeNBT(tag.getCompound(TAG_CONTAINER));
         if (tag.contains(TAG_SETTINGS))
             readSettings(tag.getCompound(TAG_SETTINGS), settings, loadDiagnostics);
@@ -979,7 +1020,7 @@ public class ContinuousProcessBlockEntity extends BlockEntity implements Network
         tag.put(TAG_SETTINGS, settingTag);
         tag.putString("status", status);
         tag.putString(TAG_SOLUTE, solute);
-        BlockEntitySave.stamp(SaveCategory.CONTINUOUS_PROCESS, tag);
+        BlockEntitySave.stamp(saveCategory(), tag);
     }
 
     @Override

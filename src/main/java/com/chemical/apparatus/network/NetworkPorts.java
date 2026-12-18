@@ -37,13 +37,8 @@ public final class NetworkPorts
         for (Direction dir : Direction.values())
         {
             var next = level.getBlockState(pos.relative(dir));
-            boolean connects = next.getBlock() instanceof PipeBlock
-                    || next.getBlock() instanceof PumpBlock
-                    || next.getBlock() instanceof VesselBlock
-                    || next.getBlock() instanceof CoolingJacketBlock
-                    // P3.4 continuous process blocks participate in the same
-                    // six-face tube topology as the vessels
-                    || next.getBlock() instanceof com.chemical.block.ContinuousProcessBlock;
+            // V9-a: single participant rule shared by pipe shapes and node ports
+            boolean connects = NetworkCompat.isTubeParticipant(next);
             ports.add(NetworkPort.of(dir, PortType.TUBE, seal, connects));
         }
         return ports;

@@ -29,6 +29,11 @@ public record SaveCategory(String id)
     public static final SaveCategory PUMP = new SaveCategory("pump");
     /** Heating mantle / magnetic stirrer settings block entity. */
     public static final SaveCategory MACHINE_SETTINGS = new SaveCategory("machine_settings");
+    /**
+     * V9-a multiblock controller block entity: structure intent (pattern id,
+     * state, base kind) plus the reused process container/settings payload.
+     */
+    public static final SaveCategory MULTIBLOCK = new SaveCategory("multiblock");
 
     public SaveCategory
     {

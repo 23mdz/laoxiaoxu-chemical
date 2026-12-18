@@ -341,6 +341,8 @@ public final class ChemicalCommands
                 // V10.4: the three challenge-book achievements of this dimension
                 // (read-only; console/RCON friendly - no player required).
                 .then(Commands.literal("challenges").executes(ctx -> challenges(ctx.getSource())))
+                // V9-a multiblock query/assembly subtree (list/status/pos/inspect/validate/assemble/disassemble)
+                .then(com.chemical.command.MultiblockCommands.node())
                 .then(Commands.literal("reload").requires(src -> src.hasPermission(2))
                         .executes(ctx -> reload(ctx.getSource())));
         dispatcher.register(chemical);

@@ -100,6 +100,7 @@ public class ChemicalMod
         ChemicalRegistries.registerPolymerProducts();
         ChemicalRegistries.registerProducts();
         ChemicalRegistries.registerController();
+        ChemicalRegistries.registerMultiblock();
         ChemicalRegistries.registerScorchedStone();
         ChemicalRegistries.registerHazards();
 
@@ -182,6 +183,13 @@ public class ChemicalMod
                                 com.chemical.blockentity.ControllerBlockEntity::new,
                                 ChemicalRegistries.CONTROLLER_BLOCK.get()).build(null));
 
+        ChemicalRegistries.MULTIBLOCK_CONTROLLER_BLOCK_ENTITY =
+                ChemicalRegistries.BLOCK_ENTITIES.register(
+                        com.chemical.block.MultiblockControllerBlock.ID,
+                        () -> BlockEntityType.Builder.of(
+                                com.chemical.blockentity.MultiblockControllerBlockEntity::new,
+                                ChemicalRegistries.MULTIBLOCK_CONTROLLER_BLOCK.get()).build(null));
+
         // P4.1: the balance keeps the last weighing in a block entity. The block
         // itself has no ticker (readings are written on right-click only). A
         // content pack may remove the "balance" apparatus id, in which case no
@@ -204,6 +212,12 @@ public class ChemicalMod
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onPlayerLogout);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListener);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                com.chemical.apparatus.multiblock.MultiblockEvents::onBlockBreak);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                com.chemical.apparatus.multiblock.MultiblockEvents::onEntityPlace);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                com.chemical.apparatus.multiblock.MultiblockEvents::onExplosion);
 
         ChemicalRegistries.ITEMS.register(bus);
         ChemicalRegistries.BLOCKS.register(bus);
@@ -431,6 +445,7 @@ public class ChemicalMod
     private void onAddReloadListener(net.minecraftforge.event.AddReloadListenerEvent event)
     {
         event.addListener(new com.chemical.chemistry.MineralReloadListener());
+        event.addListener(new com.chemical.apparatus.multiblock.MultiblockReloadListener());
     }
 
     private void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event)
@@ -515,6 +530,10 @@ public class ChemicalMod
             if (ChemicalRegistries.CONTROLLER_ITEM != null
                     && ChemicalRegistries.CONTROLLER_ITEM.isPresent())
                 output.accept(new ItemStack(ChemicalRegistries.CONTROLLER_ITEM.get()));
+            // V9-a multiblock controller
+            if (ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM != null
+                    && ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.isPresent())
+                output.accept(new ItemStack(ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.get()));
             // P2.5: the breakable block an accident leaves behind
             if (ChemicalRegistries.SCORCHED_STONE_ITEM != null
                     && ChemicalRegistries.SCORCHED_STONE_ITEM.isPresent())

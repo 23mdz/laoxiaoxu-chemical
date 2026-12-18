@@ -133,12 +133,9 @@ public class PipeBlock extends BaseEntityBlock
     /** Pure connection predicate: useful for tests and for other blocks. */
     public static boolean canConnectTo(BlockState neighbour)
     {
-        return neighbour.getBlock() instanceof PipeBlock
-                || neighbour.getBlock() instanceof PumpBlock
-                || neighbour.getBlock() instanceof VesselBlock
-                || neighbour.getBlock() instanceof com.chemical.block.CoolingJacketBlock
-                // P3.4 continuous process blocks use the same tube standard
-                || neighbour.getBlock() instanceof ContinuousProcessBlock;
+        // V9-a: one shared participant rule (pipes, pumps, vessels, jackets,
+        // continuous devices and a formed multiblock controller)
+        return com.chemical.apparatus.network.NetworkCompat.isTubeParticipant(neighbour);
     }
 
     public static boolean isPipe(Level level, BlockPos pos)

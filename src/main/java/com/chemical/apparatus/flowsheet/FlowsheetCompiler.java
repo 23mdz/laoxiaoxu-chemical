@@ -222,10 +222,25 @@ public final class FlowsheetCompiler
             }
             Direction fromFace = faceOf(edge, from);
             Direction toFace = faceOf(edge, to);
-            String fromPort = portName(fromFace);
-            String toPort = portName(toFace);
-            String fromId = deviceId(nodes.get(from).kind(), from);
-            String toId = deviceId(nodes.get(to).kind(), to);
+            NetworkNode fromNode = nodes.get(from);
+            NetworkNode toNode = nodes.get(to);
+            // V9-a: a semantic port may declare its flow direction. The physical
+            // edge direction (pump face first, sorted order otherwise) must
+            // agree: the from endpoint is OUT, the to endpoint is IN.
+            String direction = FlowsheetPortRules.directionViolation(fromNode, fromFace, PortDirection.OUT);
+            if (direction == null)
+                direction = FlowsheetPortRules.directionViolation(toNode, toFace, PortDirection.IN);
+            if (direction != null)
+            {
+                diagnostics.add(new Diagnostic("PORT_DIRECTION_MISMATCH", direction, null));
+                continue;
+            }
+            // V9-a: semantic port name for devices that implement
+            // FlowsheetPortNaming; every other device keeps the face name.
+            String fromPort = FlowsheetPortRules.portName(fromNode, fromFace);
+            String toPort = FlowsheetPortRules.portName(toNode, toFace);
+            String fromId = deviceId(fromNode.kind(), from);
+            String toId = deviceId(toNode.kind(), to);
             PortEdge oriented = new PortEdge(fromId + "->" + toId, fromId, fromPort, toId, toPort);
             edges.add(oriented);
             builds.get(from).out.put(fromPort, oriented);
@@ -367,11 +382,6 @@ public final class FlowsheetCompiler
     private static String deviceId(NodeKind kind, BlockPos pos)
     {
         return kind.label() + "@" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
-    }
-
-    private static String portName(Direction face)
-    {
-        return face.name().toLowerCase(Locale.ROOT);
     }
 
     /** The face of {@code pos} on which {@code edge} attaches. */

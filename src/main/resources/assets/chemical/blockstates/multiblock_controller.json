@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,formed=false": {
+      "model": "chemical:block/controller"
+    },
+    "facing=north,formed=true": {
+      "model": "chemical:block/controller_active"
+    },
+    "facing=east,formed=false": {
+      "model": "chemical:block/controller",
+      "y": 90
+    },
+    "facing=east,formed=true": {
+      "model": "chemical:block/controller_active",
+      "y": 90
+    },
+    "facing=south,formed=false": {
+      "model": "chemical:block/controller",
+      "y": 180
+    },
+    "facing=south,formed=true": {
+      "model": "chemical:block/controller_active",
+      "y": 180
+    },
+    "facing=west,formed=false": {
+      "model": "chemical:block/controller",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "chemical:block/controller_active",
+      "y": 270
+    }
+  }
+}

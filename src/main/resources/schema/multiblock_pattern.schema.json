@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "chemical:multiblock_pattern.schema.json",
+  "title": "Chemical multiblock pattern (schema 1)",
+  "description": "V9-a structure definition loaded from data/<namespace>/multiblocks/<path>.json. The id must equal <namespace>:<path>.",
+  "type": "object",
+  "required": ["schema", "id", "controller", "base_kind", "maturity", "bounds", "layers", "legend", "ports"],
+  "properties": {
+    "schema": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
+      "maxLength": 128
+    },
+    "controller": {
+      "type": "string",
+      "const": "chemical:multiblock_controller"
+    },
+    "base_kind": {
+      "type": "string",
+      "enum": ["cstr_reactor", "distillation_column"]
+    },
+    "maturity": {
+      "type": "string",
+      "enum": ["EXPERIMENTAL", "STABLE"]
+    },
+    "bounds": {
+      "type": "object",
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 },
+        "max": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 }
+      },
+      "additionalProperties": false
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["y", "rows"],
+        "properties": {
+          "y": { "type": "integer" },
+          "rows": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "legend": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 64,
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
+              "not": { "const": "minecraft:air" }
+            }
+          },
+          "air": { "type": "boolean" },
+          "optional": { "type": "boolean" },
+          "interior": { "type": "boolean" },
+          "controller": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "propertyNames": { "minLength": 1, "maxLength": 1 }
+    },
+    "ports": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["name", "face", "type", "direction"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" },
+          "face": { "enum": ["front", "back", "left", "right", "up", "down"] },
+          "type": { "const": "LIQUID" },
+          "direction": { "enum": ["IN", "OUT"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "scaling": {
+      "type": "object",
+      "description": "V9-a supports mode=fixed only; per_interior/per_shell_layer are 9-b.",
+      "properties": {
+        "capacity_ml": {
+          "type": "object",
+          "required": ["mode", "value"],
+          "properties": {
+            "mode": { "const": "fixed" },
+            "value": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+          },
+          "additionalProperties": false
+        },
+        "stage_count": {
+          "type": "object",
+          "required": ["mode", "value"],
+          "properties": {
+            "mode": { "const": "fixed" },
+            "value": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
