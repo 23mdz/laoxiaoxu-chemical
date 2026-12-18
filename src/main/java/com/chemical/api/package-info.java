@@ -10,6 +10,23 @@
  * {@code com.chemical.core.species.SpeciesApi.PropertyProvider} services. Both
  * are discovered and queried through {@link com.chemical.api.ApiExtensions}.
  *
+ * <p>V17 adds owned, explicit registration for the industrial-ecosystem
+ * surface. {@link com.chemical.api.ChemicalApi} is the entry point:
+ * {@link com.chemical.api.SubstanceOwnership} enforces B-type ownership of
+ * {@code namespace:path} substance ids, {@link com.chemical.api.DeviceSpi}
+ * declares device types with ports, capabilities and a tick callback, and
+ * {@link com.chemical.api.SolverSpi} registers flowsheet solvers with
+ * capabilities, implementation versions and one default. These registries
+ * require the registering mod to own the id's namespace and reject duplicate
+ * ids instead of overwriting them; errors carry the stable fields of
+ * {@link com.chemical.api.ApiContractException}. Version checks use
+ * {@link com.chemical.api.ApiVersion}, schema migration uses
+ * {@link com.chemical.api.SchemaVersion}, and the read-only example pack is
+ * loaded through {@code com.chemical.content.ExamplePack} (content layer, so
+ * this package keeps its JDK-plus-core-contract dependency rule). The contract is
+ * written in {@code design-docs/系统设计/API-CONTRACT-v1.md} and the L3 guide
+ * {@code design-docs/系统设计/V17-L3-开发者指南.md}.</p>
+ *
  * <h2>Minimal runnable example</h2>
  *
  * <p>The example has two independent halves: contributing a device model (top)
