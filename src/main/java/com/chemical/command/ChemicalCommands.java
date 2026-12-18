@@ -4,6 +4,8 @@ import com.chemical.ChemicalMod;
 import com.chemical.api.Substance;
 import com.chemical.apparatus.network.ApparatusNetwork;
 import com.chemical.apparatus.network.NetworkScheduler;
+import com.chemical.blockentity.ContinuousProcessBlockEntity;
+import com.chemical.blockentity.GasTankBlockEntity;
 import com.chemical.blockentity.VesselBlockEntity;
 import com.chemical.chemistry.ChallengeBook;
 import com.chemical.chemistry.ChallengeMode;
@@ -24,9 +26,11 @@ import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
 import com.chemical.reaction.generator.GroupContribution;
 import com.chemical.reaction.generator.ProposalEngine;
+import com.chemical.reaction.generator.ProposalEnvironment;
 import com.chemical.reaction.generator.ProposalReport;
 import com.chemical.reaction.generator.ProposalRule;
 import com.chemical.reaction.route.RouteBrowser;
+import com.chemical.reaction.route.RouteChainRegistry;
 import com.chemical.reaction.route.RouteQuery;
 import com.chemical.reaction.route.RouteReport;
 import com.chemical.reaction.route.RouteResult;
@@ -272,13 +276,23 @@ public final class ChemicalCommands
                                         .executes(ctx -> routes(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "target"),
                                                 IntegerArgumentType.getInteger(ctx, "maxSteps"))))))
+                // V15.1: authored >=3-step reaction chains (RouteChainRegistry).
+                .then(Commands.literal("chains")
+                        .executes(ctx -> chains(ctx.getSource(), null))
+                        .then(Commands.argument("target", StringArgumentType.word())
+                                .executes(ctx -> chains(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "target")))))
                 // P6b.6/P6b.8: candidate generator rules for a target category or
                 // substance id. Every candidate is TEMPLATE/UNKNOWN; hand-authored
                 // reactions are listed as a separate verified=true group.
                 .then(Commands.literal("propose")
                         .then(Commands.argument("target", StringArgumentType.word())
                                 .executes(ctx -> propose(ctx.getSource(),
-                                        StringArgumentType.getString(ctx, "target")))))
+                                        StringArgumentType.getString(ctx, "target"), null))
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> propose(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "target"),
+                                                BlockPosArgument.getBlockPos(ctx, "pos"))))))
                 // V1.3a: admin-only drug dose entry point (no acquisition path is
                 // documented here; the effect table is the data surface).
                 .then(Commands.literal("drug").requires(src -> src.hasPermission(2))
@@ -1531,6 +1545,70 @@ public final class ChemicalCommands
     }
 
     /**
+     * {@code /chemical chains [target]}: lists the V15 authored reaction chains
+     * (at least three steps each) from {@link RouteChainRegistry}. With a target
+     * only chains ending at that substance are listed; a substance that is only
+     * an intermediate is reported as such and never promoted to a chain target.
+     * Works from the console/RCON. Returns the number of step lines printed.
+     */
+    private static int chains(CommandSourceStack source, String target)
+    {
+        List<RouteChainRegistry.Chain> chains;
+        try
+        {
+            chains = target == null || target.isBlank()
+                    ? RouteChainRegistry.all() : RouteChainRegistry.forTarget(target);
+        }
+        catch (RuntimeException e)
+        {
+            source.sendFailure(Component.literal("route chains unavailable: " + e.getMessage()));
+            return 0;
+        }
+        String label = target == null || target.isBlank() ? "" : " for " + target;
+        source.sendSuccess(() -> Component.literal("route chains" + label + ": " + chains.size()
+                + " (each >= " + RouteChainRegistry.MIN_STEPS + " steps)"), false);
+        if (chains.isEmpty())
+        {
+            if (target != null && !target.isBlank())
+            {
+                List<RouteChainRegistry.Chain> mentions = RouteChainRegistry.containing(target);
+                if (mentions.isEmpty())
+                {
+                    source.sendSuccess(() -> Component.literal("  none: no authored chain targets or mentions "
+                            + target), false);
+                }
+                else
+                {
+                    String ids = mentions.stream().map(RouteChainRegistry.Chain::id)
+                            .collect(java.util.stream.Collectors.joining(", "));
+                    source.sendSuccess(() -> Component.literal("  note: " + mentions.size()
+                            + " chain(s) mention " + target
+                            + " as an intermediate but do not end at it: " + ids), false);
+                }
+            }
+            return 0;
+        }
+        int steps = 0;
+        for (RouteChainRegistry.Chain chain : chains)
+        {
+            source.sendSuccess(() -> Component.literal("  chain " + chain.id() + " target=" + chain.target()
+                    + " steps=" + chain.steps().size()
+                    + " path=" + String.join(" -> ", chain.path())), false);
+            int index = 1;
+            for (RouteChainRegistry.Step step : chain.steps())
+            {
+                int number = index++;
+                source.sendSuccess(() -> Component.literal("    " + number + ". " + step.id()
+                        + " template=" + step.template() + " substrate=" + step.substrate()
+                        + " inputs=" + step.inputs() + " outputs=" + step.outputs()
+                        + " product=" + step.product()), false);
+                steps++;
+            }
+        }
+        return steps;
+    }
+
+    /**
      * {@code /chemical propose <target>}: lists the authored TEMPLATE candidate
      * rules for a target category (or registered substance id), the V3.1
      * reaction-family templates that produce it, and, separately, the
@@ -1546,18 +1624,24 @@ public final class ChemicalCommands
      * four-class scientific credibility (LITERATURE / DATA_SUPPORTED /
      * ESTIMATED / UNKNOWN) and {@code execution=} is the condition-gate state
      * (EXECUTABLE / CONDITIONAL / UNKNOWN) with an explicit {@code executable=}
-     * boolean. UNKNOWN is never printed as executable. The command passes no
-     * reactor environment, so EXECUTABLE is only reachable through the
-     * {@code ProposalEngine} API; this chat/console output is the V15 command
-     * surface (a dedicated proposal GUI does not exist yet).
+     * boolean. UNKNOWN is never printed as executable. V15.1 reads the live
+     * environment from the looked-at vessel/chemical container (or an optional
+     * block position): temperature, pressure and catalyst presence come from the
+     * live container; UV has no runtime source and is marked unreadable, so a
+     * UV-requiring template stays UNKNOWN. When no environment can be read at
+     * all every authored gate stays UNKNOWN instead of being guessed. The report
+     * prints the environment source and the unknown-axis reasons; this
+     * chat/console output is the V15 command surface (a dedicated proposal GUI
+     * does not exist yet).
      * The command never claims a candidate is feasible or that a reaction
      * exists: templates are data-declared shapes, not a screened route. When
      * the target names a registered substance with functional-group data, its
      * P6b.7 group estimate is printed with the ESTIMATED label; without data it
      * stays UNKNOWN and no number is fabricated.</p>
      */
-    private static int propose(CommandSourceStack source, String target)
+    private static int propose(CommandSourceStack source, String target, BlockPos pos)
     {
+        ProposalEnvironment.Reading reading = readProposalEnvironment(source, pos);
         ProposalEngine engine;
         List<ProposalRule> candidates;
         try
@@ -1580,7 +1664,7 @@ public final class ChemicalCommands
         try
         {
             ReactionTemplateRegistry.loadBuiltin(ChemicalCommands::templateSpeciesFacts);
-            templates = engine.templateCandidates(target);
+            templates = engine.templateCandidates(target, reading.environment());
         }
         catch (RuntimeException e)
         {
@@ -1595,7 +1679,7 @@ public final class ChemicalCommands
             estimateLine = ProposalReport.estimateLine(target, GroupContribution.estimate(substance.get()));
 
         List<String> lines = ProposalReport.lines(target, candidates, templates, authored, estimateLine,
-                templateProblem);
+                templateProblem, reading.describe());
         if (candidates.isEmpty() && templates.isEmpty() && authored.isEmpty())
         {
             source.sendFailure(Component.literal(lines.get(0)));
@@ -1608,6 +1692,54 @@ public final class ChemicalCommands
         }
         for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
         return Math.max(1, candidates.size() + templates.size() + authored.size());
+    }
+
+    /**
+     * V15.1: resolves the live environment for {@code /chemical propose}. A
+     * player's crosshair picks a vessel or chemical container; an explicit
+     * position lets a console/RCON read the same environment. A missing player,
+     * a missing block entity or a non-container block is reported as "no
+     * environment data", so the condition gate stays UNKNOWN instead of being
+     * guessed.
+     */
+    private static ProposalEnvironment.Reading readProposalEnvironment(CommandSourceStack source, BlockPos pos)
+    {
+        if (pos != null)
+        {
+            ServerLevel level = source.getLevel();
+            if (level == null)
+                return ProposalEnvironment.none("no server level for position " + pos.toShortString());
+            return readContainerEnvironment(level.getBlockEntity(pos), pos);
+        }
+        ServerPlayer player = source.getPlayer();
+        if (player == null)
+            return ProposalEnvironment.none("console/RCON has no player; pass a position to read an environment");
+        HitResult hit = player.pick(8.0, 0.0f, false);
+        if (!(hit instanceof BlockHitResult bhr))
+            return ProposalEnvironment.none("player is not looking at a vessel or chemical container");
+        return readContainerEnvironment(player.level().getBlockEntity(bhr.getBlockPos()), bhr.getBlockPos());
+    }
+
+    /**
+     * Maps one looked-at/position block entity to a live environment reading.
+     * Temperature, pressure and catalyst presence are read from its container;
+     * pressure comes from {@code PressureModel} except for a gas tank, whose own
+     * clamped pressure model is used. UV is never readable in this runtime.
+     */
+    private static ProposalEnvironment.Reading readContainerEnvironment(BlockEntity blockEntity, BlockPos pos)
+    {
+        String where = pos.toShortString();
+        if (blockEntity instanceof VesselBlockEntity vessel)
+            return ProposalEnvironment.fromContainer(vessel.getContainer(), vessel.getDosingBuffer(),
+                    "looked-at vessel at " + where);
+        if (blockEntity instanceof ContinuousProcessBlockEntity process)
+            return ProposalEnvironment.fromContainer(process.getContainer(), null,
+                    "looked-at continuous process device at " + where);
+        if (blockEntity instanceof GasTankBlockEntity tank)
+            return ProposalEnvironment.fromContainer(tank.getContainer(), null,
+                    "looked-at gas tank at " + where,
+                    GasTankBlockEntity.pressureKpa(tank.getContainer(), tank.getMaxPressureKpa()));
+        return ProposalEnvironment.none("block at " + where + " is not a vessel or chemical container");
     }
 
     /**

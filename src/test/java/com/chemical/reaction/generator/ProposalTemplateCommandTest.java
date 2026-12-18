@@ -118,12 +118,17 @@ class ProposalTemplateCommandTest
         assertTrue(line.contains("verified=false"), line);
         assertTrue(line.contains("feasibility=ESTIMATED"), line);
         assertTrue(line.contains("evidence=DATA_SUPPORTED"), line);
-        assertTrue(line.contains("execution=CONDITIONAL"), line);
+        // V15.1: a console source reads no environment, so the authored gates
+        // stay UNKNOWN instead of being guessed (previously CONDITIONAL).
+        assertTrue(line.contains("execution=UNKNOWN"), line);
+        assertFalse(line.contains("execution=CONDITIONAL"), line);
         assertTrue(line.contains("executable=false"), line);
         assertTrue(line.contains("ESTIMATED ΔG="), line);
         assertTrue(line.contains("not literature"), line);
         assertFalse(line.contains("feasibility=UNKNOWN"), line);
         assertFalse(all.contains("feasible=true"), "the command must never claim feasibility: " + all);
+        assertTrue(all.contains("environment source: none ("), all);
+        assertTrue(all.contains("execution stays UNKNOWN"), all);
     }
 
     @Test

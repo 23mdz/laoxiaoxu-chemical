@@ -83,6 +83,20 @@ public final class ProposalReport
                                      List<TemplateCandidate> templates, List<Reaction> authored,
                                      String estimateLine, String templateProblem)
     {
+        return lines(target, candidates, templates, authored, estimateLine, templateProblem, List.of());
+    }
+
+    /**
+     * V15.1: renders one proposal query including the environment provenance
+     * lines (source plus unreadable axes). The environment lines are printed
+     * before the candidate groups so the reader sees where each execution state
+     * came from before reading {@code execution=}/{@code executable=}.
+     */
+    public static List<String> lines(String target, List<ProposalRule> candidates,
+                                     List<TemplateCandidate> templates, List<Reaction> authored,
+                                     String estimateLine, String templateProblem,
+                                     List<String> environmentLines)
+    {
         List<String> lines = new ArrayList<>();
         String label = target == null ? "" : target;
         List<ProposalRule> rules = candidates == null ? List.of() : candidates;
@@ -90,6 +104,7 @@ public final class ProposalReport
         List<Reaction> reactions = authored == null ? List.of() : authored;
         lines.add("propose " + label + ": " + rules.size() + " candidate template rule(s), "
                 + reactions.size() + " authored reaction(s) (UNVERIFIED - not a feasibility claim)");
+        if (environmentLines != null) lines.addAll(environmentLines);
 
         lines.add("candidate template rules: " + rules.size());
         for (ProposalRule rule : rules)

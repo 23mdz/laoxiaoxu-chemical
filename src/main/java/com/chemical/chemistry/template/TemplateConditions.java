@@ -132,16 +132,37 @@ public final class TemplateConditions
     }
 
     /**
+     * One condition axis of an environment. V15.1 adds the explicit "not
+     * readable" marker: a gate bound to an axis the runtime cannot observe must
+     * stay UNKNOWN instead of being guessed as failed.
+     */
+    public enum Axis
+    {
+        TEMPERATURE,
+        PRESSURE,
+        CATALYSTS,
+        UV;
+
+        public String token()
+        {
+            return name();
+        }
+    }
+
+    /**
      * Environment supplied to a condition gate. A null temperature or pressure
      * means "not provided" and leaves the corresponding gate unverified, not
-     * satisfied.
+     * satisfied. {@code unknownAxes} marks axes the reader explicitly could not
+     * observe (V15.1); a gate on such an axis is UNKNOWN, never executable.
      *
      * @param tempK         reactor temperature in kelvin, or null when unknown
      * @param pressureKpa   reactor pressure in kPa, or null when unknown
      * @param catalysts     substance ids of catalysts present (empty when none)
      * @param uv            whether UV illumination is present
+     * @param unknownAxes   axes the reader could not observe (empty = all readable)
      */
-    public record Environment(Double tempK, Double pressureKpa, List<String> catalysts, boolean uv)
+    public record Environment(Double tempK, Double pressureKpa, List<String> catalysts, boolean uv,
+                              Set<Axis> unknownAxes)
     {
         public Environment
         {
@@ -150,6 +171,19 @@ public final class TemplateConditions
             if (pressureKpa != null && (!Double.isFinite(pressureKpa) || pressureKpa < 0.0))
                 throw new IllegalArgumentException("environment pressure must be finite and >= 0 kPa: " + pressureKpa);
             catalysts = normalizeIds(catalysts);
+            unknownAxes = unknownAxes == null ? Set.of() : Set.copyOf(unknownAxes);
+        }
+
+        /** V15 compatibility: an environment whose axes are all readable. */
+        public Environment(Double tempK, Double pressureKpa, List<String> catalysts, boolean uv)
+        {
+            this(tempK, pressureKpa, catalysts, uv, Set.of());
+        }
+
+        /** True when the axis is explicitly unreadable. */
+        public boolean unknown(Axis axis)
+        {
+            return unknownAxes.contains(axis);
         }
     }
 
@@ -198,33 +232,48 @@ public final class TemplateConditions
          */
         public List<String> unmet(Environment environment)
         {
-            List<String> reasons = new ArrayList<>();
             if (environment == null)
+                return List.of("environment not provided");
+            List<String> reasons = new ArrayList<>();
+            appendReadableUnmet(environment, reasons);
+            appendUnknown(environment, reasons);
+            return List.copyOf(reasons);
+        }
+
+        /**
+         * Reads only the gates whose axis is readable: a gate fails when its
+         * value is missing (legacy "not provided") or lies outside the window.
+         * Unknown axes are reported separately by {@link #appendUnknown}.
+         */
+        private void appendReadableUnmet(Environment environment, List<String> reasons)
+        {
+            if (!environment.unknown(Axis.TEMPERATURE))
             {
-                reasons.add("environment not provided");
-                return List.copyOf(reasons);
+                if (environment.tempK() == null)
+                {
+                    reasons.add("temperature not provided (required " + decimal(minTempK) + ".." + decimal(maxTempK)
+                            + " K)");
+                }
+                else if (environment.tempK() < minTempK || environment.tempK() > maxTempK)
+                {
+                    reasons.add("temperature " + decimal(environment.tempK()) + " K outside "
+                            + decimal(minTempK) + ".." + decimal(maxTempK) + " K");
+                }
             }
-            if (environment.tempK() == null)
+            if (!environment.unknown(Axis.PRESSURE))
             {
-                reasons.add("temperature not provided (required " + decimal(minTempK) + ".." + decimal(maxTempK)
-                        + " K)");
+                if (environment.pressureKpa() == null)
+                {
+                    reasons.add("pressure not provided (required " + decimal(minPressureKpa) + ".."
+                            + decimal(maxPressureKpa) + " kPa)");
+                }
+                else if (environment.pressureKpa() < minPressureKpa || environment.pressureKpa() > maxPressureKpa)
+                {
+                    reasons.add("pressure " + decimal(environment.pressureKpa()) + " kPa outside "
+                            + decimal(minPressureKpa) + ".." + decimal(maxPressureKpa) + " kPa");
+                }
             }
-            else if (environment.tempK() < minTempK || environment.tempK() > maxTempK)
-            {
-                reasons.add("temperature " + decimal(environment.tempK()) + " K outside "
-                        + decimal(minTempK) + ".." + decimal(maxTempK) + " K");
-            }
-            if (environment.pressureKpa() == null)
-            {
-                reasons.add("pressure not provided (required " + decimal(minPressureKpa) + ".."
-                        + decimal(maxPressureKpa) + " kPa)");
-            }
-            else if (environment.pressureKpa() < minPressureKpa || environment.pressureKpa() > maxPressureKpa)
-            {
-                reasons.add("pressure " + decimal(environment.pressureKpa()) + " kPa outside "
-                        + decimal(minPressureKpa) + ".." + decimal(maxPressureKpa) + " kPa");
-            }
-            if (!catalysts.isEmpty())
+            if (!catalysts.isEmpty() && !environment.unknown(Axis.CATALYSTS))
             {
                 boolean present = false;
                 for (String catalyst : environment.catalysts())
@@ -235,15 +284,40 @@ public final class TemplateConditions
                     }
                 if (!present) reasons.add("catalyst required: one of " + catalysts);
             }
-            if (uv && !environment.uv()) reasons.add("UV illumination required");
-            return List.copyOf(reasons);
+            if (uv && !environment.unknown(Axis.UV) && !environment.uv()) reasons.add("UV illumination required");
         }
 
-        /** CONDITIONAL without an environment, EXECUTABLE only when every gate passes. */
+        /** Reasons for required axes the environment explicitly could not read. */
+        private void appendUnknown(Environment environment, List<String> reasons)
+        {
+            if (environment.unknown(Axis.TEMPERATURE))
+                reasons.add("temperature unknown (required " + decimal(minTempK) + ".." + decimal(maxTempK) + " K)");
+            if (environment.unknown(Axis.PRESSURE))
+                reasons.add("pressure unknown (required " + decimal(minPressureKpa) + ".."
+                        + decimal(maxPressureKpa) + " kPa)");
+            if (!catalysts.isEmpty() && environment.unknown(Axis.CATALYSTS))
+                reasons.add("catalyst presence unknown (required one of " + catalysts + ")");
+            if (uv && environment.unknown(Axis.UV)) reasons.add("UV illumination unknown (required)");
+        }
+
+        /**
+         * Three-valued execution. A readable gate that fails makes the candidate
+         * CONDITIONAL (definitely not executable); when no readable gate fails but
+         * a required axis is unreadable the result is UNKNOWN and is never
+         * guessed; EXECUTABLE only when every required axis was readable and
+         * inside its window. A null environment keeps the V15 contract
+         * (CONDITIONAL, "environment not provided").
+         */
         public Execution execution(Environment environment)
         {
             if (environment == null) return Execution.CONDITIONAL;
-            return unmet(environment).isEmpty() ? Execution.EXECUTABLE : Execution.CONDITIONAL;
+            List<String> readableFailures = new ArrayList<>();
+            appendReadableUnmet(environment, readableFailures);
+            if (!readableFailures.isEmpty()) return Execution.CONDITIONAL;
+            List<String> unknown = new ArrayList<>();
+            appendUnknown(environment, unknown);
+            if (!unknown.isEmpty()) return Execution.UNKNOWN;
+            return Execution.EXECUTABLE;
         }
     }
 
