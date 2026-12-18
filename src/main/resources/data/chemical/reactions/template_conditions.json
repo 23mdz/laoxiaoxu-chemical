@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "conditions": [
+    {
+      "template": "tpl_combustion",
+      "min_temp_k": 850,
+      "max_temp_k": 1500,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_combustion_v1",
+      "min_temp_k": 900,
+      "max_temp_k": 1600,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 250,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_complexation",
+      "min_temp_k": 300,
+      "max_temp_k": 350,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 150,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_cracking",
+      "min_temp_k": 700,
+      "max_temp_k": 1000,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_dehydration",
+      "min_temp_k": 420,
+      "max_temp_k": 500,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_dehydration_v1",
+      "min_temp_k": 430,
+      "max_temp_k": 520,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_esterification",
+      "min_temp_k": 330,
+      "max_temp_k": 400,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 300,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_esterification_v1",
+      "min_temp_k": 340,
+      "max_temp_k": 410,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 300,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_halogenation",
+      "min_temp_k": 300,
+      "max_temp_k": 450,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": [],
+      "uv": true
+    },
+    {
+      "template": "tpl_hydrogenation",
+      "min_temp_k": 350,
+      "max_temp_k": 450,
+      "min_pressure_kpa": 200,
+      "max_pressure_kpa": 600,
+      "catalyst": ["nickel"],
+      "uv": false
+    },
+    {
+      "template": "tpl_hydrogenation_v1",
+      "min_temp_k": 360,
+      "max_temp_k": 460,
+      "min_pressure_kpa": 200,
+      "max_pressure_kpa": 700,
+      "catalyst": ["nickel"],
+      "uv": false
+    },
+    {
+      "template": "tpl_hydrolysis",
+      "min_temp_k": 330,
+      "max_temp_k": 380,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_hydrolysis_v1",
+      "min_temp_k": 330,
+      "max_temp_k": 390,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_neutralization",
+      "min_temp_k": 280,
+      "max_temp_k": 330,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 120,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_neutralization_v1",
+      "min_temp_k": 280,
+      "max_temp_k": 340,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 120,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_nitration",
+      "min_temp_k": 300,
+      "max_temp_k": 330,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 120,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    },
+    {
+      "template": "tpl_oxidation",
+      "min_temp_k": 350,
+      "max_temp_k": 450,
+      "min_pressure_kpa": 100,
+      "max_pressure_kpa": 300,
+      "catalyst": ["copper"],
+      "uv": false
+    },
+    {
+      "template": "tpl_oxidation_v1",
+      "min_temp_k": 350,
+      "max_temp_k": 460,
+      "min_pressure_kpa": 100,
+      "max_pressure_kpa": 300,
+      "catalyst": ["copper"],
+      "uv": false
+    },
+    {
+      "template": "tpl_polymerization",
+      "min_temp_k": 350,
+      "max_temp_k": 450,
+      "min_pressure_kpa": 300,
+      "max_pressure_kpa": 800,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_precipitation",
+      "min_temp_k": 280,
+      "max_temp_k": 330,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 120,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_reduction",
+      "min_temp_k": 400,
+      "max_temp_k": 500,
+      "min_pressure_kpa": 300,
+      "max_pressure_kpa": 1000,
+      "catalyst": ["iron"],
+      "uv": false
+    },
+    {
+      "template": "tpl_reduction_v1",
+      "min_temp_k": 410,
+      "max_temp_k": 500,
+      "min_pressure_kpa": 300,
+      "max_pressure_kpa": 1000,
+      "catalyst": ["iron"],
+      "uv": false
+    },
+    {
+      "template": "tpl_saponification",
+      "min_temp_k": 330,
+      "max_temp_k": 380,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 200,
+      "catalyst": [],
+      "uv": false
+    },
+    {
+      "template": "tpl_sulfonation",
+      "min_temp_k": 330,
+      "max_temp_k": 380,
+      "min_pressure_kpa": 80,
+      "max_pressure_kpa": 150,
+      "catalyst": ["sulfuric_acid"],
+      "uv": false
+    }
+  ]
+}

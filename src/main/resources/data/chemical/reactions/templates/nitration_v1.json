@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_nitration_v1",
+  "name_en": "Aromatic Nitration (variant 1)",
+  "name_zh": "硝化反应变体1",
+  "family": "nitration",
+  "reactants": [
+    {
+      "id": "benzene",
+      "coefficient": 1
+    },
+    {
+      "id": "nitric_acid",
+      "coefficient": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "nitrobenzene",
+      "coefficient": 1
+    },
+    {
+      "id": "water",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -9.6,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_nitration."
+}

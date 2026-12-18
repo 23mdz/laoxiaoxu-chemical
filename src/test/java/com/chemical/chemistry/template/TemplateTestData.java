@@ -24,11 +24,11 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
- * V3.1 test fixture: the real shipped template and substance JSON, read
- * straight from the project resources so the plain JUnit JVM needs no game
- * bootstrap. The helper builds a {@link ReactionTemplateRegistry.SpeciesLookup}
- * without side effects and can register the real data for the species a
- * command test needs.
+ * V3.1/V15 test fixture: the real shipped template, condition and substance
+ * JSON, read straight from the project resources so the plain JUnit JVM needs
+ * no game bootstrap. The helper builds a
+ * {@link ReactionTemplateRegistry.SpeciesLookup} without side effects and can
+ * register the real data for the species a command test needs.
  */
 public final class TemplateTestData
 {
@@ -54,6 +54,24 @@ public final class TemplateTestData
     public static Path templateDirectory()
     {
         return DATA_CHEMICAL.resolve("reactions").resolve("templates");
+    }
+
+    /** The shipped V15 condition gate document. */
+    public static Path conditionsFile()
+    {
+        return DATA_CHEMICAL.resolve("reactions").resolve("template_conditions.json");
+    }
+
+    /** The shipped V15 route-chain document. */
+    public static Path routeChainFile()
+    {
+        return DATA_CHEMICAL.resolve("route_chains").resolve("chains.json");
+    }
+
+    /** Root of the bundled {@code data/chemical} resources. */
+    public static Path dataChemical()
+    {
+        return DATA_CHEMICAL;
     }
 
     /** Every shipped template document, sorted by file name. */
@@ -92,7 +110,7 @@ public final class TemplateTestData
 
     /**
      * Registers the real shipped substance data for every species referenced by
-     * the sixteen bundled templates. Returns which ids this call actually added
+     * the forty bundled templates. Returns which ids this call actually added
      * so the caller can remove them again.
      */
     public static Map<String, Boolean> ensureTemplateSpecies()

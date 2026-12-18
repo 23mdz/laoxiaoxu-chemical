@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_hydrolysis_v1",
+  "name_en": "Ester Hydrolysis (variant 1)",
+  "name_zh": "水解反应变体1",
+  "family": "hydrolysis",
+  "reactants": [
+    {
+      "id": "ethyl_acetate",
+      "coefficient": 1
+    },
+    {
+      "id": "water",
+      "coefficient": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "acetic_acid",
+      "coefficient": 1
+    },
+    {
+      "id": "ethanol",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -3.1,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_hydrolysis."
+}

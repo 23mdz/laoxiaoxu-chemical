@@ -18,7 +18,11 @@ import java.util.Locale;
  * group rendered as {@code confidence=ESTIMATED, verified=false,
  * feasibility=ESTIMATED} plus their authored {@code ESTIMATED ΔG}: an
  * ESTIMATED confidence is a definite estimate, not UNKNOWN, but it is still
- * never a measured or literature value. Hand-authored reactions loaded from
+ * never a measured or literature value. V15 adds the dual axis on every
+ * template line ({@code evidence=LITERATURE|DATA_SUPPORTED|ESTIMATED|UNKNOWN} and
+ * {@code execution=EXECUTABLE|CONDITIONAL|UNKNOWN}); {@code executable=true}
+ * is printed only when the authored condition gate was fully satisfied and
+ * UNKNOWN is never rendered as feasible. Hand-authored reactions loaded from
  * the data tables are rendered as {@code source=DATA, verified=true};
  * "verified" here means author-curated data, not that a thermodynamic screen
  * passed. The groups are never merged and never printed with the same
@@ -101,6 +105,9 @@ public final class ProposalReport
             lines.add("  - " + candidate.id() + " family=" + candidate.family()
                     + " confidence=" + candidate.confidence()
                     + " verified=false feasibility=" + candidate.feasibility()
+                    + " evidence=" + candidate.scientificConfidence()
+                    + " execution=" + candidate.executionState()
+                    + " executable=" + candidate.executable()
                     + " ESTIMATED ΔG=" + decimal(candidate.estimatedDeltaGKjPerMol()) + " kJ/mol"
                     + " (" + TEMPLATE_ESTIMATE_NOTE + ")");
         if (templateProblem != null && !templateProblem.isBlank())

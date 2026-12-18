@@ -23,10 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V3.1 acceptance: the sixteen bundled template files, the classpath
+ * V3.1/V15 acceptance: the forty bundled template files, the classpath
  * {@link ReactionTemplateRegistry}, the conservation gate over the real
- * substance data, the ESTIMATED (non-UNKNOWN) proposal candidates and the data
- * pack extension path.
+ * substance data, the dual-axis proposal candidates and the data pack
+ * extension path.
  */
 class ReactionTemplateRegistryTest
 {
@@ -36,7 +36,7 @@ class ReactionTemplateRegistryTest
     @BeforeEach
     void resetRegistry()
     {
-        assertEquals(ReactionFamilyTemplate.Family.values().length, ReactionTemplateRegistry.reload());
+        assertEquals(40, ReactionTemplateRegistry.reload());
     }
 
     @AfterEach
@@ -46,16 +46,17 @@ class ReactionTemplateRegistryTest
     }
 
     @Test
-    void sixteenBundledFilesCoverEveryFamily()
+    void fortyBundledFilesCoverEveryFamily()
     {
-        assertEquals(16, ReactionTemplateRegistry.all().size(), "V3.1 ships exactly sixteen templates");
-        List<Path> files = TemplateTestData.templateFiles();
-        assertEquals(16, files.size(), "V3.1 ships exactly sixteen template files");
+        assertEquals(40, ReactionTemplateRegistry.all().size(), "V15 ships forty templates");
+        List<Path> files = TemplateTestData.templateFiles().stream()
+                .filter(path -> !path.getFileName().toString().equals("index.json")).toList();
+        assertEquals(40, files.size(), "V15 ships forty template files");
 
         List<String> fileNames = files.stream().map(path -> path.getFileName().toString()).toList();
-        List<String> expectedNames = ReactionFamilyTemplate.Family.tokens().stream()
+        List<String> expectedFamilies = ReactionFamilyTemplate.Family.tokens().stream()
                 .map(token -> token + ".json").sorted().toList();
-        assertEquals(expectedNames, fileNames, "one bundled file per family token");
+        assertTrue(fileNames.containsAll(expectedFamilies), "one base bundled file per family token");
 
         List<ReactionFamilyTemplate> templates = ReactionTemplateRegistry.all();
         List<String> ids = templates.stream().map(ReactionFamilyTemplate::id).toList();
@@ -64,7 +65,7 @@ class ReactionTemplateRegistryTest
         Set<String> families = new TreeSet<>();
         for (ReactionFamilyTemplate template : templates)
         {
-            assertTrue(families.add(template.family().token()), "family appears twice: " + template.id());
+            families.add(template.family().token());
             assertEquals(ReactionFamilyTemplate.SCHEMA_VERSION, template.schema(), template.id());
             assertEquals(ReactionFamilyTemplate.CONFIDENCE_ESTIMATED, template.confidence(), template.id());
             assertEquals(ReactionFamilyTemplate.SOURCE_GROUP_CONTRIBUTION, template.source(), template.id());
@@ -83,7 +84,7 @@ class ReactionTemplateRegistryTest
         assertEquals(new TreeSet<>(ReactionFamilyTemplate.Family.tokens()), families,
                 "the bundled set must cover every authored family");
 
-        assertEquals(16, ReactionTemplateRegistry.loadBuiltin());
+        assertEquals(40, ReactionTemplateRegistry.loadBuiltin());
         assertTrue(ReactionTemplateRegistry.find("tpl_esterification").isPresent());
         assertTrue(ReactionTemplateRegistry.find("  TPL-Esterification ").isPresent(),
                 "find() must accept a case/space-insensitive id");
@@ -97,8 +98,8 @@ class ReactionTemplateRegistryTest
     @Test
     void everyBundledTemplateIsConservedAgainstTheShippedSubstanceData()
     {
-        assertEquals(16, ReactionTemplateRegistry.loadBuiltin(SPECIES),
-                "the validating classpath load must accept the shipped sixteen");
+        assertEquals(40, ReactionTemplateRegistry.loadBuiltin(SPECIES),
+                "the validating classpath load must accept the shipped forty");
 
         for (ReactionFamilyTemplate template : ReactionTemplateRegistry.all())
         {
@@ -141,7 +142,18 @@ class ReactionTemplateRegistryTest
             assertEquals(ReactionFamilyTemplate.CONFIDENCE_ESTIMATED, match.confidence());
             assertEquals(ReactionFamilyTemplate.CONFIDENCE_ESTIMATED, match.feasibility(),
                     "ESTIMATED confidence must not be rendered as UNKNOWN");
+            TemplateConditions.Evidence expectedEvidence = TemplateEvidence.classify(template);
+            assertEquals(expectedEvidence.token(), match.scientificConfidence(),
+                    "the scientific axis must be the four-class evidence of " + template.id());
+            assertFalse(expectedEvidence == TemplateConditions.Evidence.UNKNOWN,
+                    "every shipped template has non-UNKNOWN evidence: " + template.id());
             assertFalse(match.verified(), "a template candidate is never verified");
+            assertFalse(match.executable(),
+                    "without an evaluated environment a candidate must not be executable");
+            assertEquals(TemplateConditions.find(match.id()).isPresent()
+                            ? TemplateConditions.Execution.CONDITIONAL.token()
+                            : TemplateConditions.Execution.UNKNOWN.token(),
+                    match.executionState(), match.id());
 
             List<String> lines = ProposalReport.lines(product, List.of(), candidates, List.of(), null);
             String line = lines.stream().filter(candidateLine -> candidateLine.contains(match.id()))
@@ -150,6 +162,9 @@ class ReactionTemplateRegistryTest
             assertTrue(line.contains("confidence=ESTIMATED"), line);
             assertTrue(line.contains("verified=false"), line);
             assertTrue(line.contains("feasibility=ESTIMATED"), line);
+            assertTrue(line.contains("evidence=" + expectedEvidence.token()), line);
+            assertTrue(line.contains("execution=" + match.executionState()), line);
+            assertTrue(line.contains("executable=false"), line);
             assertTrue(line.contains("ESTIMATED ΔG="), line);
             assertTrue(line.contains(ProposalReport.TEMPLATE_ESTIMATE_NOTE), line);
             assertFalse(line.contains("feasibility=UNKNOWN"), line);
@@ -249,7 +264,7 @@ class ReactionTemplateRegistryTest
                 + "\"source\":\"group-contribution\",\"notes\":\"Game estimate, not literature.\"}";
 
         assertEquals(1, ReactionTemplateRegistry.loadJson(pack, "test data pack", SPECIES));
-        assertEquals(17, ReactionTemplateRegistry.all().size());
+        assertEquals(41, ReactionTemplateRegistry.all().size());
         assertTrue(ReactionTemplateRegistry.find("tpl_pack_neutralization").isPresent());
 
         ProposalEngine engine = ProposalEngine.load();
@@ -260,7 +275,7 @@ class ReactionTemplateRegistryTest
                         ProposalReport.lines("water", List.of(), candidates, List.of(), null))
                         .contains("tpl_pack_neutralization"));
 
-        assertEquals(16, ReactionTemplateRegistry.reload(), "reload() must restore the bundled sixteen");
+        assertEquals(40, ReactionTemplateRegistry.reload(), "reload() must restore the bundled forty");
         assertTrue(ReactionTemplateRegistry.find("tpl_pack_neutralization").isEmpty());
     }
 

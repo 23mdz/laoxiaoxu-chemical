@@ -331,7 +331,9 @@ class SpeciesJsonDataTest
     void allStoichiometricReactionsConserveMassElementsAndCharge()
     {
         DataSpeciesCatalog catalog = catalog();
-        List<Path> reactionFiles = jsonFiles(dataDir().resolve("reactions"));
+        List<Path> reactionFiles = jsonFiles(dataDir().resolve("reactions")).stream()
+                .filter(path -> !path.getFileName().toString().equals("template_conditions.json"))
+                .toList();
         int total = 0;
         int checked = 0;
         List<String> failures = new ArrayList<>();

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_reduction_v1",
+  "name_en": "Reduction (variant 1)",
+  "name_zh": "还原反应变体1",
+  "family": "reduction",
+  "reactants": [
+    {
+      "id": "nitrobenzene",
+      "coefficient": 1
+    },
+    {
+      "id": "hydrogen",
+      "coefficient": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "aniline",
+      "coefficient": 1
+    },
+    {
+      "id": "water",
+      "coefficient": 2
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -34.2,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_reduction."
+}

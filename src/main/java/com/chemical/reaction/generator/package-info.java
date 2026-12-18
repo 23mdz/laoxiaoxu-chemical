@@ -28,6 +28,12 @@
  *       cannot print a fabricated zero.</li>
  *   <li>A proposal is documentation only: nothing in this package injects a
  *       reaction into the simulation or the reaction registry.</li>
+ *   <li>V15 template candidates carry two independent labels: the four-class
+ *       scientific evidence (LITERATURE / DATA_SUPPORTED / ESTIMATED /
+ *       UNKNOWN, from {@link com.chemical.chemistry.template.TemplateEvidence})
+ *       and the execution state (EXECUTABLE / CONDITIONAL / UNKNOWN, from
+ *       {@link com.chemical.chemistry.template.TemplateConditions}). UNKNOWN
+ *       is never reported as executable.</li>
  * </ul>
  *
  * <h2>Dependency direction</h2>
@@ -42,7 +48,7 @@
  * <h2>Callers</h2>
  * <ul>
  *   <li>{@code ChemicalCommands} — {@code /chemical propose} loads the bundled
- *       rules and prints candidates with the UNKNOWN/ESTIMATED labels.</li>
+ *       rules and prints candidates with the evidence/execution labels.</li>
  *   <li>{@link com.chemical.reaction.generator.ProposalReport} — renders the
  *       candidate list for chat/console.</li>
  *   <li>JUnit suites — assert rule parsing, rejection of malformed documents and

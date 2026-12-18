@@ -35,8 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * share {@code data/chemical/reactions}, but only the root documents are
  * reactions. The scan must not feed {@code templates/*.json} to the reaction
  * parser (the V5.2 client boot logged sixteen {@code Bad reaction file}
- * errors), while the template registry must keep loading its sixteen
- * documents.
+ * errors), while the template registry must keep loading its forty
+ * documents. V15's {@code template_conditions.json} is a root catalog document
+ * owned by {@code TemplateConditions} and must be skipped by the same scan.
  */
 class ReactionRegistryBuiltinTest
 {
@@ -99,18 +100,18 @@ class ReactionRegistryBuiltinTest
         assertEquals(138, added.size(), "every bundled reaction must be registered exactly once");
 
         Set<String> templateIds = templateIds(templates);
-        assertEquals(16, templateIds.size(), "V3.1 ships exactly sixteen reaction-family templates");
+        assertEquals(40, templateIds.size(), "V15 ships exactly forty reaction-family templates");
         for (String id : templateIds)
             assertTrue(ReactionRegistry.get(id).isEmpty(),
                     "reaction registry must not contain template id " + id);
 
-        assertEquals(16, ReactionTemplateRegistry.reload(),
-                "the template catalog still loads its sixteen documents");
+        assertEquals(40, ReactionTemplateRegistry.reload(),
+                "the template catalog still loads its forty documents");
         Set<String> registeredTemplates = ReactionTemplateRegistry.all().stream()
                 .map(ReactionFamilyTemplate::id)
                 .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(templateIds, registeredTemplates,
-                "the template registry owns exactly the sixteen template ids");
+                "the template registry owns exactly the forty template ids");
     }
 
     private static Set<String> registeredIds()
@@ -143,6 +144,7 @@ class ReactionRegistryBuiltinTest
         try (Stream<Path> files = Files.list(templates))
         {
             for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".json"))
+                    .filter(path -> !path.getFileName().toString().equals("index.json"))
                     .sorted()
                     .toList())
             {

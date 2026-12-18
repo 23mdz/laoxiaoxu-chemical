@@ -2,6 +2,7 @@ package com.chemical.reaction.generator;
 
 import com.chemical.chemistry.template.ReactionFamilyTemplate;
 import com.chemical.chemistry.template.ReactionTemplateRegistry;
+import com.chemical.chemistry.template.TemplateEvidence;
 import com.chemical.chemistry.template.TemplateTestData;
 import com.chemical.command.ChemicalCommands;
 import com.mojang.brigadier.CommandDispatcher;
@@ -27,11 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * a console-style source. The command must list reaction-family template
  * candidates for a product substance as
  * {@code confidence=ESTIMATED, verified=false, feasibility=ESTIMATED} together
- * with their {@code ESTIMATED ΔG}, and must report UNKNOWN - without inventing
- * a candidate - when no template produces the target.
+ * with their {@code ESTIMATED ΔG}. V15 command output also carries the
+ * four-class {@code evidence=} and condition-gate {@code execution=} labels
+ * (UNKNOWN is never executable). The command must report UNKNOWN - without
+ * inventing a candidate - when no template produces the target.
  *
  * <p>The test registers the real shipped substance data for the species the
- * sixteen templates reference (the plain JUnit JVM does not load
+ * forty templates reference (the plain JUnit JVM does not load
  * {@code SubstanceManager} builtin data) and removes what it added.</p>
  */
 class ProposalTemplateCommandTest
@@ -114,6 +117,9 @@ class ProposalTemplateCommandTest
         assertTrue(line.contains("confidence=ESTIMATED"), line);
         assertTrue(line.contains("verified=false"), line);
         assertTrue(line.contains("feasibility=ESTIMATED"), line);
+        assertTrue(line.contains("evidence=DATA_SUPPORTED"), line);
+        assertTrue(line.contains("execution=CONDITIONAL"), line);
+        assertTrue(line.contains("executable=false"), line);
         assertTrue(line.contains("ESTIMATED ΔG="), line);
         assertTrue(line.contains("not literature"), line);
         assertFalse(line.contains("feasibility=UNKNOWN"), line);
@@ -134,6 +140,8 @@ class ProposalTemplateCommandTest
                             + " not listed for product " + product + ":\n" + all));
             assertTrue(line.contains("confidence=ESTIMATED"), line);
             assertTrue(line.contains("feasibility=ESTIMATED"), line);
+            assertTrue(line.contains("evidence=" + TemplateEvidence.classify(template).token()), line);
+            assertTrue(line.contains("execution="), line);
         }
     }
 

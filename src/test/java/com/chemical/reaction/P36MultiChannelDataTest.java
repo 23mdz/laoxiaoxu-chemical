@@ -153,6 +153,7 @@ class P36MultiChannelDataTest
             if (!preexisting.contains(substance.id())) OWNED_SUBSTANCES.add(substance.id());
         for (Path file : jsonFiles(DATA_DIR.resolve("reactions")))
         {
+            if (file.getFileName().toString().equals("template_conditions.json")) continue;
             for (JsonElement element : entries(file, "reactions"))
             {
                 JsonObject object = element.getAsJsonObject();
@@ -278,6 +279,7 @@ class P36MultiChannelDataTest
         // provenance is required on the reaction and may be repeated per channel
         for (Path file : jsonFiles(DATA_DIR.resolve("reactions")))
         {
+            if (file.getFileName().toString().equals("template_conditions.json")) continue;
             for (JsonElement element : entries(file, "reactions"))
             {
                 JsonObject reaction = element.getAsJsonObject();

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_precipitation_v1",
+  "name_en": "Precipitation (variant 1)",
+  "name_zh": "沉淀反应变体1",
+  "family": "precipitation",
+  "reactants": [
+    {
+      "id": "silver_nitrate",
+      "coefficient": 1
+    },
+    {
+      "id": "sodium_chloride",
+      "coefficient": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "silver_chloride",
+      "coefficient": 1
+    },
+    {
+      "id": "sodium_nitrate",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -16.3,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_precipitation."
+}

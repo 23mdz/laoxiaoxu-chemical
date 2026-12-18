@@ -122,6 +122,7 @@ class RouteBrowserTest
 
         for (Path file : jsonFiles(DATA_DIR.resolve("reactions")))
         {
+            if (file.getFileName().toString().equals("template_conditions.json")) continue;
             for (JsonElement element : entries(file, "reactions"))
             {
                 JsonObject object = element.getAsJsonObject();

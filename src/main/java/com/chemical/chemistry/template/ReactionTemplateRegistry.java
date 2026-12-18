@@ -29,11 +29,11 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * V3.1: the classpath registry of the sixteen reaction-family templates.
+ * V3.1/V15: the classpath registry of the forty reaction-family templates.
  *
  * <p>Bundled templates live in {@code data/chemical/reactions/templates} and
- * are loaded from the classpath, one file per family
- * ({@code <family>.json}). Loading validates every field through
+ * are loaded from the classpath; {@code index.json} lists the forty files
+ * (the base {@code <family>.json} plus authored variants). Loading validates every field through
  * {@link ReactionFamilyTemplate}; the validating overloads additionally run
  * the mass/element/charge gate of
  * {@link ConservationValidator#check(Collection, Collection)} against a caller
@@ -46,7 +46,7 @@ import java.util.TreeMap;
  * (a document may hold one template or a {@code templates} array; later
  * documents win on a duplicate id) or replace the whole snapshot through
  * {@link #reload(Collection)}. {@link #reload()} restores the bundled
- * sixteen.</p>
+ * forty.</p>
  *
  * <p>The class is plain Java: it never reads Minecraft registries itself, so
  * the JUnit tests load the real resources without a game bootstrap.</p>
@@ -103,7 +103,7 @@ public final class ReactionTemplateRegistry
     }
 
     /**
-     * Loads the bundled sixteen once; safe to call on every query.
+     * Loads the bundled forty once; safe to call on every query.
      *
      * @return the number of templates currently registered
      * @throws IllegalStateException when a bundled document is missing or malformed
@@ -135,7 +135,7 @@ public final class ReactionTemplateRegistry
         return templates.size();
     }
 
-    /** Drops the cached table and reloads the bundled sixteen (field validation only). */
+    /** Drops the cached table and reloads the bundled forty (field validation only). */
     public static synchronized int reload()
     {
         loaded = false;
@@ -143,7 +143,7 @@ public final class ReactionTemplateRegistry
         return ensureLoaded();
     }
 
-    /** Drops the cached table, reloads the bundled sixteen and re-runs the conservation gate. */
+    /** Drops the cached table, reloads the bundled forty and re-runs the conservation gate. */
     public static synchronized int reload(SpeciesLookup species)
     {
         loaded = false;
@@ -369,6 +369,32 @@ public final class ReactionTemplateRegistry
 
     private static List<ReactionFamilyTemplate> readBundledTemplates()
     {
+        List<String> files = readBundledIndex();
+        if (files != null)
+        {
+            List<ReactionFamilyTemplate> parsed = new ArrayList<>(files.size());
+            for (String name : files)
+            {
+                String resource = BUILTIN_DIRECTORY + "/" + name;
+                String json;
+                try (InputStream stream = ReactionTemplateRegistry.class.getResourceAsStream(resource))
+                {
+                    if (stream == null)
+                        throw new IllegalStateException("bundled reaction template not found: " + resource);
+                    json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                }
+                catch (IOException e)
+                {
+                    throw new IllegalStateException("failed to read bundled reaction template " + resource, e);
+                }
+                List<ReactionFamilyTemplate> document = parseDocument(json, "bundled " + resource);
+                if (document.size() != 1)
+                    throw new IllegalStateException("bundled " + resource + " must hold exactly one template, found "
+                            + document.size());
+                parsed.add(document.get(0));
+            }
+            return List.copyOf(parsed);
+        }
         List<ReactionFamilyTemplate> parsed = new ArrayList<>(Family.values().length);
         for (Family family : Family.values())
         {
@@ -395,6 +421,39 @@ public final class ReactionTemplateRegistry
             parsed.add(template);
         }
         return List.copyOf(parsed);
+    }
+
+    /** V15: optional {@code index.json} lists every bundled template file (allows >1 per family). */
+    private static List<String> readBundledIndex()
+    {
+        String resource = BUILTIN_DIRECTORY + "/index.json";
+        try (InputStream stream = ReactionTemplateRegistry.class.getResourceAsStream(resource))
+        {
+            if (stream == null) return null;
+            com.google.gson.JsonElement root = JsonParser.parseString(
+                    new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+            if (!root.isJsonObject()) throw new IllegalStateException("bundled " + resource + " must be an object");
+            com.google.gson.JsonElement entries = root.getAsJsonObject().get("files");
+            if (entries == null || !entries.isJsonArray())
+                throw new IllegalStateException("bundled " + resource + ": 'files' must be an array");
+            List<String> names = new ArrayList<>();
+            for (com.google.gson.JsonElement entry : entries.getAsJsonArray())
+            {
+                if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString())
+                    throw new IllegalStateException("bundled " + resource + ": file names must be strings");
+                String name = entry.getAsString();
+                if (name.isBlank() || name.contains("/") || name.contains("\\") || !name.endsWith(".json"))
+                    throw new IllegalStateException("bundled " + resource + ": invalid file name '" + name + "'");
+                names.add(name);
+            }
+            if (names.isEmpty())
+                throw new IllegalStateException("bundled " + resource + ": 'files' must not be empty");
+            return List.copyOf(names);
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException("failed to read bundled " + resource, e);
+        }
     }
 
     // ------------------------------------------------------------- conservation ----

@@ -40,6 +40,8 @@ public final class ReactionRegistry
 {
     /** Directory name of the reaction-family template catalog (V1.6b). */
     static final String TEMPLATE_DIRECTORY = "templates";
+    /** V15 template condition gate document; owned by TemplateConditions, never a reaction file. */
+    static final String TEMPLATE_CONDITIONS_FILE = "template_conditions.json";
 
     private static final Map<String, Reaction> REACTIONS = new HashMap<>();
     /** Deterministic priority: more specific (more inputs/catalysts) first, then hotter. */
@@ -275,7 +277,8 @@ public final class ReactionRegistry
 
     /**
      * Reaction documents under {@code dir}: JSON files outside any
-     * {@code templates/} directory segment (V1.6b).
+     * {@code templates/} directory segment (V1.6b) and outside the V15
+     * {@code template_conditions.json} condition gate.
      */
     static List<Path> reactionFiles(Path dir) throws IOException
     {
@@ -284,6 +287,7 @@ public final class ReactionRegistry
             return files.filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().endsWith(".json"))
                     .filter(path -> !isTemplateCatalogPath(dir, path))
+                    .filter(path -> !TEMPLATE_CONDITIONS_FILE.equals(path.getFileName().toString()))
                     .sorted()
                     .toList();
         }

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_halogenation_v1",
+  "name_en": "Halogenation (variant 1)",
+  "name_zh": "卤代反应变体1",
+  "family": "halogenation",
+  "reactants": [
+    {
+      "id": "methane",
+      "coefficient": 1
+    },
+    {
+      "id": "chlorine",
+      "coefficient": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "chloromethane",
+      "coefficient": 1
+    },
+    {
+      "id": "hydrogen_chloride",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -12.4,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_halogenation."
+}

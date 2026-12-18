@@ -4,6 +4,8 @@ import com.chemical.chemistry.quality.BudgetGovernor;
 import com.chemical.chemistry.quality.BudgetRegistry;
 import com.chemical.chemistry.template.ReactionFamilyTemplate;
 import com.chemical.chemistry.template.ReactionTemplateRegistry;
+import com.chemical.chemistry.template.TemplateConditions;
+import com.chemical.chemistry.template.TemplateEvidence;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -50,19 +52,33 @@ public final class ProposalEngine
     private static volatile ProposalEngine bundled;
 
     /**
-     * V3.1: one reaction-family template candidate for a queried target.
+     * V3.1/V15: one reaction-family template candidate for a queried target.
      *
      * <p>A template is data provenance, not a verified route, so
-     * {@link #verified()} is always false. The candidate carries the authored
-     * confidence: an {@code ESTIMATED} template is a definite (if estimated)
+     * {@link #verified()} is always false. The legacy
+     * {@link #confidence()} / {@link #feasibility()} pair is kept for existing
+     * callers: an {@code ESTIMATED} template is a definite (if estimated)
      * statement and is therefore rendered {@code feasibility=ESTIMATED}, not
      * UNKNOWN; the fallback label is UNKNOWN when no estimate exists.</p>
      *
-     * @param template    matched family template
-     * @param confidence  authored confidence token (ESTIMATED)
-     * @param feasibility report label derived from the confidence
+     * <p>V15 adds the two axes required by the design. The scientific axis is
+     * the four-class evidence of {@link TemplateEvidence}:
+     * {@code LITERATURE} (all participants have Gibbs literature values),
+     * {@code DATA_SUPPORTED} (authored reaction data or substance properties
+     * support the shape), {@code ESTIMATED} (template rule only) or
+     * {@code UNKNOWN} (missing data). The execution axis is
+     * {@code EXECUTABLE / CONDITIONAL / UNKNOWN}, derived from the authored
+     * {@link TemplateConditions} entry. A candidate with UNKNOWN execution is
+     * never {@link #executable()}: a missing condition entry is not guessed.</p>
+     *
+     * @param template              matched family template
+     * @param confidence            authored confidence token (ESTIMATED)
+     * @param feasibility           legacy report label derived from the confidence
+     * @param scientificConfidence  V15 credibility axis: LITERATURE, ESTIMATED or UNKNOWN
+     * @param executionState        V15 execution axis: EXECUTABLE, CONDITIONAL or UNKNOWN
      */
-    public record TemplateCandidate(ReactionFamilyTemplate template, String confidence, String feasibility)
+    public record TemplateCandidate(ReactionFamilyTemplate template, String confidence, String feasibility,
+                                    String scientificConfidence, String executionState)
     {
         public TemplateCandidate
         {
@@ -71,23 +87,66 @@ public final class ProposalEngine
                 throw new IllegalArgumentException("template confidence is required");
             if (feasibility == null || feasibility.isBlank())
                 throw new IllegalArgumentException("template feasibility is required");
+            TemplateConditions.Evidence evidence = TemplateConditions.Evidence.fromToken(scientificConfidence);
+            if (evidence == null)
+                throw new IllegalArgumentException(
+                        "candidate scientific confidence must be LITERATURE, ESTIMATED or UNKNOWN");
+            scientificConfidence = evidence.token();
+            TemplateConditions.Execution execution = TemplateConditions.Execution.fromToken(executionState);
+            if (execution == null)
+                throw new IllegalArgumentException(
+                        "candidate execution state must be EXECUTABLE, CONDITIONAL or UNKNOWN");
+            executionState = execution.token();
         }
 
-        /** Candidate for one template; ESTIMATED confidence stays a definite estimate, not UNKNOWN. */
+        /**
+         * Legacy three-argument constructor. The scientific axis is mapped from
+         * the confidence token and the execution axis from the authored
+         * condition gate (UNKNOWN when no conditions exist).
+         */
+        public TemplateCandidate(ReactionFamilyTemplate template, String confidence, String feasibility)
+        {
+            this(template, confidence, feasibility,
+                    template == null ? TemplateConditions.Evidence.UNKNOWN.token()
+                            : TemplateEvidence.classify(template).token(),
+                    template == null ? TemplateConditions.Execution.UNKNOWN.token()
+                            : TemplateConditions.evaluate(template.id(), null).execution().token());
+        }
+
+        /** Candidate for one template; the execution axis comes from the authored condition gate. */
         public static TemplateCandidate of(ReactionFamilyTemplate template)
+        {
+            return of(template, null);
+        }
+
+        /** Candidate for one template evaluated against an explicit environment. */
+        public static TemplateCandidate of(ReactionFamilyTemplate template, TemplateConditions.Environment environment)
         {
             if (template == null) throw new IllegalArgumentException("template is required");
             String confidence = template.confidence();
             String feasibility = ReactionFamilyTemplate.CONFIDENCE_ESTIMATED.equalsIgnoreCase(confidence)
                     ? ReactionFamilyTemplate.CONFIDENCE_ESTIMATED
                     : "UNKNOWN";
-            return new TemplateCandidate(template, confidence, feasibility);
+            TemplateConditions.Evidence evidence = TemplateEvidence.classify(template);
+            TemplateConditions.Evaluation evaluation = TemplateConditions.evaluate(template.id(), environment);
+            return new TemplateCandidate(template, confidence, feasibility, evidence.token(),
+                    evaluation.execution().token());
         }
 
         /** A template candidate is never verified; only authored reaction data is. */
         public boolean verified()
         {
             return false;
+        }
+
+        /**
+         * True only when every authored condition gate is satisfied. UNKNOWN
+         * (no conditions) and CONDITIONAL (not verified yet) are not feasible
+         * claims and return false.
+         */
+        public boolean executable()
+        {
+            return TemplateConditions.Execution.EXECUTABLE.token().equals(executionState);
         }
 
         public String id()
@@ -226,8 +285,25 @@ public final class ProposalEngine
      * then states UNKNOWN instead of inventing a candidate. The registry is
      * loaded lazily from the classpath; an unreadable/malformed bundle raises
      * rather than silently dropping templates.</p>
+     *
+     * <p>V15: the candidate carries the dual axis. The scientific axis stays
+     * ESTIMATED for the authored templates; the execution axis is evaluated
+     * against the authored condition gate with no environment, so it is
+     * CONDITIONAL when conditions exist and UNKNOWN otherwise. Use
+     * {@link #templateCandidates(String, TemplateConditions.Environment)} to
+     * evaluate a concrete temperature/pressure/catalyst/UV environment.</p>
      */
     public List<TemplateCandidate> templateCandidates(String target)
+    {
+        return templateCandidates(target, null);
+    }
+
+    /**
+     * V15 overload: reaction-family template candidates evaluated against an
+     * explicit environment. A null environment is "not provided" and can never
+     * produce EXECUTABLE.
+     */
+    public List<TemplateCandidate> templateCandidates(String target, TemplateConditions.Environment environment)
     {
         long startNanos = System.nanoTime();
         try
@@ -243,7 +319,7 @@ public final class ProposalEngine
                 limit = Math.max(1, (int) Math.ceil(matched.size() * factor));
             }
             List<TemplateCandidate> out = new ArrayList<>(limit);
-            for (int i = 0; i < limit; i++) out.add(TemplateCandidate.of(matched.get(i)));
+            for (int i = 0; i < limit; i++) out.add(TemplateCandidate.of(matched.get(i), environment));
             return List.copyOf(out);
         }
         finally

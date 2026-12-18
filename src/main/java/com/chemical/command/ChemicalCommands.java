@@ -1542,6 +1542,14 @@ public final class ChemicalCommands
      * {@code confidence=ESTIMATED, verified=false, feasibility=ESTIMATED} with
      * their authored {@code ESTIMATED ΔG}: an ESTIMATED confidence is not
      * UNKNOWN, but it is still a game estimate and never a literature value.
+     * V15 adds the dual axis on that same line: {@code evidence=} is the
+     * four-class scientific credibility (LITERATURE / DATA_SUPPORTED /
+     * ESTIMATED / UNKNOWN) and {@code execution=} is the condition-gate state
+     * (EXECUTABLE / CONDITIONAL / UNKNOWN) with an explicit {@code executable=}
+     * boolean. UNKNOWN is never printed as executable. The command passes no
+     * reactor environment, so EXECUTABLE is only reachable through the
+     * {@code ProposalEngine} API; this chat/console output is the V15 command
+     * surface (a dedicated proposal GUI does not exist yet).
      * The command never claims a candidate is feasible or that a reaction
      * exists: templates are data-declared shapes, not a screened route. When
      * the target names a registered substance with functional-group data, its
