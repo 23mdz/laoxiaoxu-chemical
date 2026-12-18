@@ -128,6 +128,8 @@ public class ReactionEngine
     private String activeReaction;
     /** Set once so a full receiver is reported, not spammed every tick. */
     private boolean overflowLogged;
+    /** V10-05: product mass that was physically spilled since the last batch close. */
+    private double spilledSinceBatch;
     /** Last matched reaction id (ODE limiting-reactant reference reset / diagnostics). */
     private String lastReactionId;
     /** Set once so a persistent sandbox-fallback failure is logged, not spammed every tick. */
@@ -1025,6 +1027,14 @@ public class ReactionEngine
         return got - leftover;
     }
 
+    /** V10-05: take the spilled mass accumulated for the current batch. */
+    public double drainSpilledMass()
+    {
+        double spilled = spilledSinceBatch;
+        spilledSinceBatch = 0.0;
+        return spilled;
+    }
+
     /** Reports a full receiver once, then shows a spill particle on later ticks. */
     private void reportOverflow(String id, double grams)
     {
@@ -1092,6 +1102,7 @@ public class ReactionEngine
             double back = container.insert(output.id(), leftover);
             returned = back;
             reportOverflow(output.id(), leftover - back);
+            if (leftover - back > 0.0) spilledSinceBatch += leftover - back;
         }
         // V10.5: book the reaction output, the receiver, the material returned
         // to the reactor and the visible spill. A gap is reported, never

@@ -94,6 +94,7 @@ public final class ChemistrySelfTest
         equipmentDisplay();
         attachmentModelCoverage();
         lossLedgerNoSilentLoss();
+        batchLedgerTraceability();
         challengeBookAndCommand(level);
         engineBenchmark();
         ChemicalMod.LOGGER.info("=== chemistry self-test done, {} failure(s) ===", FAILURES);
@@ -2792,6 +2793,57 @@ public final class ChemistrySelfTest
         double grams = 0.0;
         for (String id : container.getContents().keySet()) grams += container.getMass(id);
         return grams;
+    }
+
+    /**
+     * V10-05 batch traceability: a finished batch books input, output and the
+     * visible sink, the unaccounted gap is reported rather than clamped,
+     * capacity drops are counted, the ledger survives NBT and clear() resets it.
+     */
+    private static void batchLedgerTraceability()
+    {
+        com.chemical.chemistry.BatchLedger ledger = new com.chemical.chemistry.BatchLedger(3);
+        check("V10-05 a new batch ledger is empty",
+                ledger.size() == 0 && ledger.last() == null
+                        && ledger.droppedCount() == 0 && ledger.allBalanced(1e-6));
+        ledger.add("esterification", 100L, 200L, 100.0, 99.0, 1.0);
+        ledger.add("oxidation", 210L, 300L, 50.0, 49.5, 0.5);
+        check("V10-05 two batches are recorded in order with their visible sink",
+                ledger.size() == 2
+                        && "esterification".equals(ledger.entries().get(0).reactionId())
+                        && "oxidation".equals(ledger.last().reactionId())
+                        && Math.abs(ledger.last().visibleSink() - 0.5) <= 1e-9);
+        check("V10-05 visible sink mass accumulates across batches",
+                Math.abs(ledger.visibleSinkMass() - 1.5) <= 1e-9);
+        check("V10-05 a batch whose output plus visible sink covers the input is balanced",
+                ledger.allBalanced(1e-6) && Math.abs(ledger.last().unaccounted()) <= 1e-9);
+        ledger.add("unexplained", 310L, 400L, 20.0, 18.0, 0.0);
+        check("V10-05 an unexplained gap is reported and never clamped",
+                Math.abs(ledger.last().unaccounted() - 2.0) <= 1e-9
+                        && !ledger.last().balanced(1e-6) && !ledger.allBalanced(1e-6));
+
+        com.chemical.chemistry.BatchLedger bounded = new com.chemical.chemistry.BatchLedger(2);
+        bounded.add("first", 0L, 1L, 1.1, 1.0, 0.1);
+        bounded.add("second", 1L, 2L, 2.2, 2.0, 0.2);
+        bounded.add("third", 2L, 3L, 3.3, 3.0, 0.3);
+        check("V10-05 a full ledger drops the oldest batch and counts it",
+                bounded.size() == 2 && bounded.droppedCount() == 1
+                        && "second".equals(bounded.entries().get(0).reactionId())
+                        && "third".equals(bounded.last().reactionId()));
+
+        com.chemical.chemistry.BatchLedger copy =
+                com.chemical.chemistry.BatchLedger.fromNbt(ledger.serialize());
+        check("V10-05 NBT roundtrip keeps batches, visible sink and unaccounted gap",
+                copy.size() == 3
+                        && "unexplained".equals(copy.last().reactionId())
+                        && Math.abs(copy.visibleSinkMass() - 1.5) <= 1e-9
+                        && Math.abs(copy.last().unaccounted() - 2.0) <= 1e-9
+                        && copy.last().startTick() == 310L && copy.last().endTick() == 400L);
+
+        bounded.clear();
+        check("V10-05 clear resets entries, drops and visible sink",
+                bounded.size() == 0 && bounded.last() == null
+                        && bounded.droppedCount() == 0 && bounded.visibleSinkMass() == 0.0);
     }
 
     /**

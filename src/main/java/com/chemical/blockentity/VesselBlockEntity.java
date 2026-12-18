@@ -1884,7 +1884,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     private void closeBatch(long gameTime)
     {
         batchLedger.add(batchReaction, batchStartTick, gameTime, batchInputMass,
-                container.getTotalMass(), 0.0);
+                container.getTotalMass(), engine.drainSpilledMass());
         batchReaction = "";
         batchStartTick = 0L;
         batchInputMass = 0.0;

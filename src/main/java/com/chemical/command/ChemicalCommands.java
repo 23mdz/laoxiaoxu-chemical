@@ -188,6 +188,12 @@ public final class ChemicalCommands
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .executes(ctx -> vesselChannels(ctx.getSource(),
                                                 BlockPosArgument.getBlockPos(ctx, "pos"))))))
+                // V10-05: read the persisted batch ledger (recent batches + unaccounted mass).
+                .then(Commands.literal("batch")
+                        .executes(ctx -> batchReport(ctx.getSource(), null))
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(ctx -> batchReport(ctx.getSource(),
+                                        BlockPosArgument.getBlockPos(ctx, "pos")))))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("reactor").executes(ctx -> debugReactor(ctx.getSource())))
                         .then(Commands.literal("network").executes(ctx -> debugNetwork(ctx.getSource())))
@@ -2177,6 +2183,54 @@ public final class ChemicalCommands
         vessel.setSandboxEnabled(enabled);
         source.sendSuccess(() -> Component.literal("sandbox automation "
                 + (enabled ? "enabled" : "disabled") + " at " + pos.toShortString()), false);
+        return 1;
+    }
+
+    /**
+     * V10-05 {@code /chemical batch [pos]}: prints the recent batches of a vessel
+     * and the unaccounted mass. A missing argument uses the vessel under the
+     * player's crosshair, the same rule as the sandbox command.
+     */
+    private static int batchReport(CommandSourceStack source, BlockPos pos)
+    {
+        VesselBlockEntity vessel;
+        if (pos == null)
+        {
+            try
+            {
+                vessel = lookedAtVessel(source);
+            }
+            catch (Exception e)
+            {
+                source.sendFailure(Component.literal("look at a vessel or pass a position"));
+                return 0;
+            }
+        }
+        else
+        {
+            vessel = source.getLevel().getBlockEntity(pos) instanceof VesselBlockEntity v ? v : null;
+        }
+        if (vessel == null)
+        {
+            source.sendFailure(Component.literal("no vessel found"));
+            return 0;
+        }
+        com.chemical.chemistry.BatchLedger ledger = vessel.getBatchLedger();
+        if (ledger.size() == 0)
+        {
+            source.sendSuccess(() -> Component.literal("no finished batches at "
+                    + vessel.getBlockPos().toShortString()), false);
+            return 1;
+        }
+        int from = Math.max(0, ledger.size() - 10);
+        for (int i = from; i < ledger.size(); i++)
+        {
+            final com.chemical.chemistry.BatchLedger.Batch batch = ledger.entries().get(i);
+            source.sendSuccess(() -> Component.literal(batch.describe()), false);
+        }
+        source.sendSuccess(() -> Component.literal("batches=" + ledger.size()
+                + " dropped=" + ledger.droppedCount()
+                + " visibleSink=" + ledger.visibleSinkMass() + "g"), false);
         return 1;
     }
 
