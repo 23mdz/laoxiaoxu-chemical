@@ -47,16 +47,18 @@ class ProductEconomyDataTest
             "right-click crop/soil: bone-meal growth over a 3x3 area (P5.1)",
             "dynamite",
             "right-click: 40-tick fuse -> ExplosionSafety blast, radius 4 requested (P5.2)",
+            "medication",
+            "right-click: ingest one 0.2 g caffeine tablet (DrugState dose, V1.3a)",
             "plastic_fuel",
             "furnace fuel: 1600 burn ticks (P3.7)");
 
-    /** The 16 legacy products plus the insulation building product. */
+    /** The 16 legacy products plus insulation and the V19 craftable medication. */
     static final Set<String> EXPECTED_PRODUCTS = Set.of(
             "polymer_sheet", "polymer_pipe", "polymer_adhesive", "polymer_grease",
             "polymer_coating", "synthetic_fiber", "filter_membrane", "plastic_fuel",
             "plastic_waste", "polystyrene_waste", "protective_coating",
             "polymer_insulation_block", "salt", "straw", "biomass",
-            "ammonium_nitrate_fertilizer", "dynamite");
+            "ammonium_nitrate_fertilizer", "dynamite", "medication");
 
     // ------------------------------------------------------------------ helpers
 

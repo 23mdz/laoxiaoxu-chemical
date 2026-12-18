@@ -43,7 +43,7 @@ class ProductEconomyAuditTest(unittest.TestCase):
     def test_shipped_data_passes(self) -> None:
         report = audit.audit()
         self.assertTrue(report["ok"], report["errors"])
-        self.assertEqual(17, report["counts"]["products"])
+        self.assertEqual(18, report["counts"]["products"])
         self.assertEqual(3, report["counts"]["recycling_routes"])
 
     def test_unreadable_json_is_an_error(self) -> None:

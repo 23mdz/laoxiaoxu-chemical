@@ -3,7 +3,7 @@
   "kind": "product_relations",
   "status": "ESTIMATED",
   "source": "V18-04 product-relation table. Every use/demand/recycling entry is an ESTIMATED gameplay and engineering model derived only from the shipped recipes, the legacy WORLD_EFFECTS table in tools/audit_product_uses.py and the existing polymer recycling recipes. No external literature, market data, agronomic recommendation or safety guide is claimed. Demand is counted only where a recipe consumer or an implemented world effect exists; substance-level use inference in data/chemical/usecase/uses.json is deliberately not treated as product demand.",
-  "scope": "The legacy product-use audit set (16 recipe-produced chemical products) plus the polymer_insulation_block building product. Tools, pure building blocks, world-sourced resources (peat, rock_salt, sulfur, limestone) and the uncraftable medication item are outside this table.",
+    "scope": "The legacy product-use audit set (16 recipe-produced chemical products) plus the polymer_insulation_block building product and the V19 craftable medication item (18 products). Tools, pure building blocks and world-sourced resources (peat, rock_salt, sulfur, limestone) are outside this table.",
   "classes": [
     {
       "id": "construction",
@@ -514,6 +514,29 @@
       "recycling": {
         "routes": [],
         "disposition": "引爆后消耗；当前没有回收配方。"
+      }
+    },
+    {
+      "id": "medication",
+      "item": "chemical:medication",
+      "categories": ["consumable"],
+      "classes": ["consumable", "efficiency"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [],
+        "world_effect": "right-click: ingest one 0.2 g caffeine tablet (DrugState dose, V1.3a)"
+      },
+      "demand": {
+        "who": "需要药物效果的玩家（右键服用整片药片）。",
+        "frequency": {
+          "patterns": ["per_use"],
+          "detail": "每次右键服用消耗 1 片；V19 配方产出 0.2 g 咖啡因片，按 0.1 g 剂量精度结算。"
+        },
+        "motivation": "把化学产物转成直接可用的药物效果：药片按 8 个作用方向累积耐受/成瘾，抗生素药片可完成一次感染疗程；它是 V1.3 药物系统的生存入口，不再只靠命令发放。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "服用后整片消耗；不参与回收链。"
       }
     }
   ],

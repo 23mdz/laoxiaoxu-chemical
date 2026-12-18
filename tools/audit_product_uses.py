@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Product-use audit for the Chemical mod (P5.5 gate prototype).
 
 The design plan (``design-docs/design-fun-roadmap.md`` Q3) requires every
@@ -66,6 +66,7 @@ EXTRA_TOOLS = {"config_wand", "lab_manual", "incident_report"}
 WORLD_EFFECTS = {
     "ammonium_nitrate_fertilizer": "right-click crop/soil: bone-meal growth over a 3x3 area (P5.1)",
     "dynamite": "right-click: 40-tick fuse -> ExplosionSafety blast, radius 4 requested (P5.2)",
+    "medication": "right-click: ingest one 0.2 g caffeine tablet (DrugState dose, V1.3a)",
     "plastic_fuel": "furnace fuel: 1600 burn ticks (P3.7)",
 }
 

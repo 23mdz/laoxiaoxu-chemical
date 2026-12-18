@@ -535,6 +535,38 @@ def _validate_path(state: dict, path: dict, seen_ids: set[str], seen_items: set[
                         f"{path_id}: steps[{index}] recipe {recipe_id!r} needs unreachable substance {substance}"
                     )
                     step_ok = False
+        elif kind == "reaction":
+            reaction_id = step.get("reaction")
+            definitions = state["reactions"].get(reaction_id) if isinstance(reaction_id, str) else None
+            if not definitions:
+                errors.append(f"{path_id}: steps[{index}] reaction {reaction_id!r} does not exist")
+                step_ok = False
+                continue
+            wanted_substance = step.get("substance")
+            runnable = False
+            for reaction in definitions:
+                inputs = {entry.get("id") for entry in reaction.get("inputs", []) or []
+                          if isinstance(entry, dict) and entry.get("id")}
+                catalysts = {entry.get("id") for entry in reaction.get("catalysts", []) or []
+                             if isinstance(entry, dict) and entry.get("id")}
+                devices = _reaction_devices(reaction)
+                outputs = {entry.get("id") for entry in reaction.get("outputs", []) or []
+                           if isinstance(entry, dict) and entry.get("id")}
+                missing_inputs = sorted(inputs - state["reachable_substances"])
+                missing_catalysts = sorted(catalysts - state["reachable_substances"])
+                missing_devices = sorted(devices - state["reachable"])
+                if missing_inputs or missing_catalysts or missing_devices:
+                    continue
+                if wanted_substance is not None and wanted_substance not in outputs:
+                    continue
+                runnable = True
+                break
+            if not runnable:
+                errors.append(
+                    f"{path_id}: steps[{index}] reaction {reaction_id!r} is not runnable "
+                    f"or does not produce {wanted_substance!r}"
+                )
+                step_ok = False
         else:
             errors.append(f"{path_id}: steps[{index}] has unknown kind {kind!r}")
             step_ok = False

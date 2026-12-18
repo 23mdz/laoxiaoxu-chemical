@@ -25,6 +25,13 @@ def _path(data: dict, path_id: str) -> dict:
     raise KeyError(path_id)
 
 
+def _path_by_item(data: dict, item: str) -> dict:
+    for path in data["paths"]:
+        if path["item"] == item:
+            return path
+    raise KeyError(item)
+
+
 class V19PathAuditTest(unittest.TestCase):
     def _audit_mutated(self, mutate) -> dict:
         data = copy.deepcopy(BASE)
@@ -75,13 +82,13 @@ class V19PathAuditTest(unittest.TestCase):
 
     def test_unknown_recipe_is_reported(self) -> None:
         def mutate(data: dict) -> None:
-            _path(data, "p05_straw")["steps"][0]["recipe"] = "straw_from_moon"
+            _path_by_item(data, "chemical:straw")["steps"][0]["recipe"] = "straw_from_moon"
 
         self.assertFailure(self._audit_mutated(mutate), "recipe 'straw_from_moon' does not exist")
 
     def test_recipe_that_does_not_yield_the_target_is_reported(self) -> None:
         def mutate(data: dict) -> None:
-            _path(data, "p05_straw")["steps"][0]["recipe"] = "salt_from_brine"
+            _path_by_item(data, "chemical:straw")["steps"][0]["recipe"] = "salt_from_brine"
 
         self.assertFailure(self._audit_mutated(mutate),
                            "final step does not yield the declared item")
@@ -125,7 +132,7 @@ class V19PathAuditTest(unittest.TestCase):
 
     def test_enabled_reaction_must_require_the_item(self) -> None:
         def mutate(data: dict) -> None:
-            _path(data, "p29_medication")["enables"] = ["brine_electrolysis"]
+            _path_by_item(data, "chemical:medication")["enables"] = ["brine_electrolysis"]
 
         self.assertFailure(self._audit_mutated(mutate), "is not a usable requirement for reaction")
 
