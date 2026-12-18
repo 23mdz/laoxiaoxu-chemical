@@ -1,0 +1,1182 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.8/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+Java: 17.0.21.1, JVM: 17.0.21.1+2-LTS (Microsoft), Arch: amd64
+files(...) dependencies are not deobfuscated. Use a flatDir repository instead: https://docs.gradle.org/current/userguide/declaring_repositories.html#sub:flat_dir_resolver
+Cannot deobfuscate dependency of type DefaultFileCollectionDependency_Decorated, using obfuscated version!
+
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :downloadMcpConfig
+> Task :extractSrg UP-TO-DATE
+> Task :createSrgToMcp UP-TO-DATE
+> Task :downloadMCMeta UP-TO-DATE
+> Task :downloadAssets UP-TO-DATE
+> Task :extractNatives UP-TO-DATE
+> Task :makeSrcDirs
+> Task :prepareRuns
+> Task :prepareRunServer
+> Task :prepareRunServerCompile UP-TO-DATE
+
+> Task :runServer
+2026-12-19 04:58:07,247 main WARN Advanced terminal features are not available in this environment
+[04:58:07] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserveruserdev, --gameDir, ., --fml.forgeVersion, 47.4.28, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412, --nogui]
+[04:58:07] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Microsoft; OS Windows 11 arch amd64 version 10.0
+[04:58:07] [main/DEBUG] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Found launch services [fmlclientdev,forgeclient,minecraft,forgegametestserverdev,fmlserveruserdev,fmlclient,fmldatauserdev,forgeserverdev,forgeserveruserdev,forgeclientdev,forgeclientuserdev,forgeserver,forgedatadev,fmlserver,fmlclientuserdev,fmlserverdev,forgedatauserdev,testharness,forgegametestserveruserdev]
+[04:58:07] [main/DEBUG] [cp.mo.mo.NameMappingServiceHandler/MODLAUNCHER]: Found naming services : [srgtomcp]
+[04:58:07] [main/DEBUG] [cp.mo.mo.LaunchPluginHandler/MODLAUNCHER]: Found launch plugins: [mixin,eventbus,slf4jfixer,object_holder_definalize,runtime_enum_extender,capability_token_subclass,accesstransformer,runtimedistcleaner]
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Discovering transformation services
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path GAMEDIR is F:\mod\Chemical\run
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path MODSDIR is F:\mod\Chemical\run\mods
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path CONFIGDIR is F:\mod\Chemical\run\config
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path FMLCONFIG is F:\mod\Chemical\run\config\fml.toml
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Found additional transformation services from discovery services: 
+[04:58:07] [main/INFO] [ne.mi.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserveruserdev
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Found transformer services : [mixin,fml]
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Transformation services loading
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Loading service mixin
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Loaded service mixin
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Loading service fml
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.LauncherVersion/CORE]: Found FMLLauncher version 1.0
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: FML 1.0 loading
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: FML found ModLauncher version : 10.0.9+10.0.9+main.dcd20f30
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: Requesting CoreMods to not apply the fix for ASMAPI.findFirstInstructionBefore by default
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: FML found AccessTransformer version : 8.0.4+66+master.c09db6d7
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: FML found EventBus version : 6.2.33
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: Found Runtime Dist Cleaner
+[04:58:07] [main/DEBUG] [ne.mi.co.CoreModEngine/]: CoreMods will preserve legacy behavior of ASMAPI.findFirstInstructionBefore for backwards-compatibility
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: FML found CoreMod version : 5.2.4
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: Found ForgeSPI package implementation version 7.0.1+7.0.1+master.d2b38bf6
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: Found ForgeSPI package specification 5
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Loaded service fml
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Configuring option handling for services
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Transformation services initializing
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initializing transformation service mixin
+[04:58:07] [main/DEBUG] [mixin/]: MixinService [ModLauncher] was successfully booted in cpw.mods.cl.ModuleClassLoader@21de60b4
+[04:58:07] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/C:/Users/13309/.gradle/caches/modules-2/files-2.1/org.spongepowered/mixin/0.8.5/9d1c0c3a304ae6697ecd477218fa61b850bf57fc/mixin-0.8.5.jar%23132!/ Service=ModLauncher Env=SERVER
+[04:58:07] [main/DEBUG] [mixin/]: Initialising Mixin Platform Manager
+[04:58:07] [main/DEBUG] [mixin/]: Adding mixin platform agents for container ModLauncher Root Container(ModLauncher:4f56a0a2)
+[04:58:07] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentMinecraftForge for ModLauncher Root Container(ModLauncher:4f56a0a2)
+[04:58:07] [main/DEBUG] [mixin/]: MixinPlatformAgentMinecraftForge rejected container ModLauncher Root Container(ModLauncher:4f56a0a2)
+[04:58:07] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentDefault for ModLauncher Root Container(ModLauncher:4f56a0a2)
+[04:58:07] [main/DEBUG] [mixin/]: MixinPlatformAgentDefault accepted container ModLauncher Root Container(ModLauncher:4f56a0a2)
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initialized transformation service mixin
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initializing transformation service fml
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLServiceProvider/CORE]: Setting up basic FML game directories
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path GAMEDIR is F:\mod\Chemical\run
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path MODSDIR is F:\mod\Chemical\run\mods
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path CONFIGDIR is F:\mod\Chemical\run\config
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLPaths/CORE]: Path FMLCONFIG is F:\mod\Chemical\run\config\fml.toml
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLServiceProvider/CORE]: Loading configuration
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLServiceProvider/CORE]: Preparing ModFile
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLServiceProvider/CORE]: Preparing launch handler
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: Using forgeserveruserdev as launch service
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLLoader/CORE]: Received command line version data  : VersionInfo[forgeVersion=47.4.28, mcVersion=1.20.1, mcpVersion=20230612.114412, forgeGroup=net.minecraftforge]
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initialized transformation service fml
+[04:58:07] [main/DEBUG] [cp.mo.mo.NameMappingServiceHandler/MODLAUNCHER]: Current naming domain is 'mcp'
+[04:58:07] [main/DEBUG] [cp.mo.mo.NameMappingServiceHandler/MODLAUNCHER]: Identified name mapping providers {srg=srgtomcp:1234}
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Transformation services begin scanning
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Beginning scan trigger - transformation service mixin
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: End scan trigger - transformation service mixin
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Beginning scan trigger - transformation service fml
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.FMLServiceProvider/CORE]: Initiating mod scan
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModListHandler/CORE]: Found mod coordinates from lists: []
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModDiscoverer/CORE]: Found Mod Locators : (mods folder:null),(maven libs:null),(exploded directory:null),(minecraft:null),(userdev classpath:null)
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModDiscoverer/CORE]: Found Dependency Locators : (JarInJar:null)
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ta.CommonLaunchHandler/CORE]: Got mod coordinates chemical%%F:\mod\Chemical\build\resources\main;chemical%%F:\mod\Chemical\build\classes\java\main from env
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ta.CommonLaunchHandler/CORE]: Found supplied mod coordinates [{chemical=[F:\mod\Chemical\build\resources\main, F:\mod\Chemical\build\classes\java\main]}]
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileInfo/LOADING]: Found valid mod file forge-1.20.1-47.4.28_mapped_official_1.20.1.jar with {minecraft} mods - versions {1.20.1}
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\javafmllanguage\1.20.1-47.4.28\2f0765ea31561e9dfaf8eb8b54ac0548cd857559\javafmllanguage-1.20.1-47.4.28.jar
+[04:58:07] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\javafmllanguage\1.20.1-47.4.28\2f0765ea31561e9dfaf8eb8b54ac0548cd857559\javafmllanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\lowcodelanguage\1.20.1-47.4.28\4e54a5f415a61888bd9c5d61b140ae5f86bf665f\lowcodelanguage-1.20.1-47.4.28.jar
+[04:58:07] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\lowcodelanguage\1.20.1-47.4.28\4e54a5f415a61888bd9c5d61b140ae5f86bf665f\lowcodelanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\mclanguage\1.20.1-47.4.28\4d3efb7da0466927cc5b1e4487c3d3c33ba842d0\mclanguage-1.20.1-47.4.28.jar
+[04:58:07] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\mclanguage\1.20.1-47.4.28\4d3efb7da0466927cc5b1e4487c3d3c33ba842d0\mclanguage-1.20.1-47.4.28.jar is missing mods.toml file
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\fmlcore\1.20.1-47.4.28\99808794b6f9f27ca527ad9db1203409fb8552f8\fmlcore-1.20.1-47.4.28.jar
+[04:58:07] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file C:\Users\13309\.gradle\caches\modules-2\files-2.1\net.minecraftforge\fmlcore\1.20.1-47.4.28\99808794b6f9f27ca527ad9db1203409fb8552f8\fmlcore-1.20.1-47.4.28.jar is missing mods.toml file
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate F:\mod\Chemical\build\resources\main
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileInfo/LOADING]: Found valid mod file main with {chemical} mods - versions {0.0.1-alpha}
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate /
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileInfo/LOADING]: Found valid mod file  with {forge} mods - versions {47.4.28}
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from forge-1.20.1-47.4.28_mapped_official_1.20.1.jar, it does not contain dependency information.
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from main, it does not contain dependency information.
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from , it does not contain dependency information.
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from mclanguage-1.20.1-47.4.28.jar, it does not contain dependency information.
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from javafmllanguage-1.20.1-47.4.28.jar, it does not contain dependency information.
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from fmlcore-1.20.1-47.4.28.jar, it does not contain dependency information.
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.AbstractJarFileDependencyLocator/]: Failed to load resource META-INF\jarjar\metadata.json from lowcodelanguage-1.20.1-47.4.28.jar, it does not contain dependency information.
+[04:58:07] [main/INFO] [ne.mi.fm.lo.mo.JarInJarDependencyLocator/]: No dependencies to load found. Skipping!
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileInfo/LOADING]: Found valid mod file forge-1.20.1-47.4.28_mapped_official_1.20.1.jar with {minecraft} mods - versions {1.20.1}
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Loading mod file C:\Users\13309\.gradle\caches\forge_gradle\minecraft_user_repo\net\minecraftforge\forge\1.20.1-47.4.28_mapped_official_1.20.1\forge-1.20.1-47.4.28_mapped_official_1.20.1.jar with languages [LanguageSpec[languageName=minecraft, acceptedVersions=1]]
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate F:\mod\Chemical\build\resources\main
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileInfo/LOADING]: Found valid mod file main with {chemical} mods - versions {0.0.1-alpha}
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Loading mod file F:\mod\Chemical\build\resources\main with languages [LanguageSpec[languageName=javafml, acceptedVersions=[47,)]]
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Considering mod file candidate /
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileInfo/LOADING]: Found valid mod file  with {forge} mods - versions {47.4.28}
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Loading mod file / with languages [LanguageSpec[languageName=javafml, acceptedVersions=[24,]]]
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Found coremod field_to_method with Javascript path coremods/field_to_method.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Found coremod field_to_instanceof with Javascript path coremods/field_to_instanceof.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Found coremod add_bouncer_method with Javascript path coremods/add_bouncer_method.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Found coremod method_redirector with Javascript path coremods/method_redirector.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Found coremod coremods/field_to_method.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Found coremod coremods/field_to_instanceof.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Found coremod coremods/add_bouncer_method.js
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.mo.ModFile/LOADING]: Found coremod coremods/method_redirector.js
+[04:58:07] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: End scan trigger - transformation service fml
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.LanguageLoadingProvider/CORE]: Found 3 language providers
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.LanguageLoadingProvider/CORE]: Found language provider minecraft, version 1.0
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.LanguageLoadingProvider/CORE]: Found language provider lowcodefml, version 47
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.LanguageLoadingProvider/CORE]: Found language provider javafml, version 47
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ModSorter/]: Configured system mods: [minecraft, forge]
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ModSorter/]: Found system mod: minecraft
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ModSorter/]: Found system mod: forge
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ModSorter/LOADING]: Found 2 mod requirements (2 mandatory, 0 optional)
+[04:58:07] [main/DEBUG] [ne.mi.fm.lo.ModSorter/LOADING]: Found 0 mod requirements missing (0 mandatory, 0 optional)
+[04:58:08] [main/DEBUG] [ne.mi.fm.lo.MCPNamingService/CORE]: Loaded 33222 method mappings from methods.csv
+[04:58:08] [main/DEBUG] [ne.mi.fm.lo.MCPNamingService/CORE]: Loaded 31003 field mappings from fields.csv
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformationServicesHandler/MODLAUNCHER]: Transformation services loading transformers
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initializing transformers for transformation service mixin
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initialized transformers for transformation service mixin
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initializing transformers for transformation service fml
+[04:58:08] [main/DEBUG] [ne.mi.fm.lo.FMLServiceProvider/CORE]: Loading coremod transformers
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: Loading CoreMod from coremods/field_to_method.js
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: CoreMod loaded successfully
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: Loading CoreMod from coremods/field_to_instanceof.js
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: CoreMod loaded successfully
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: Loading CoreMod from coremods/add_bouncer_method.js
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: CoreMod loaded successfully
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: Loading CoreMod from coremods/method_redirector.js
+[04:58:08] [main/DEBUG] [ne.mi.co.CoreModEngine/COREMOD]: CoreMod loaded successfully
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@7c3e4b1a to Target : CLASS {Lnet/minecraft/world/level/biome/Biome;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@69f0b0f4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/structure/Structure;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@66933239 to Target : CLASS {Lnet/minecraft/world/effect/MobEffectInstance;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@2f7efd0b to Target : CLASS {Lnet/minecraft/world/level/block/LiquidBlock;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@41ad373 to Target : CLASS {Lnet/minecraft/world/item/BucketItem;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@6801b414 to Target : CLASS {Lnet/minecraft/world/level/block/StairBlock;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@177c41d7 to Target : CLASS {Lnet/minecraft/world/level/block/FlowerPotBlock;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@4f327096 to Target : CLASS {Lnet/minecraft/world/item/ItemStack;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@1d61a348 to Target : CLASS {Lnet/minecraft/network/play/client/CClientSettingsPacket;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/raid/Raid;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/monster/Evoker$EvokerSummonSpellGoal;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/PatrolSpawner;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/animal/frog/Tadpole;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces$OceanRuinPiece;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/monster/Strider;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/ai/village/VillageSiege;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/EntityType;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/server/commands/RaidCommand;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/monster/Spider;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/npc/CatSpawner;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/monster/ZombieVillager;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/server/commands/SummonCommand;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/monster/Zombie;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/NaturalSpawner;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/npc/Villager;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/PhantomSpawner;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentPiece;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/entity/animal/horse/SkeletonTrapGoal;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/structure/structures/SwampHutPiece;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformStore/MODLAUNCHER]: Adding transformer net.minecraftforge.coremod.transformer.CoreModClassTransformer@78a515e4 to Target : CLASS {Lnet/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$WoodlandMansionPiece;} {} {V}
+[04:58:08] [main/DEBUG] [cp.mo.mo.TransformationServiceDecorator/MODLAUNCHER]: Initialized transformers for transformation service fml
+[04:58:09] [main/DEBUG] [mixin/]: Processing prepare() for PlatformAgent[MixinPlatformAgentDefault:ModLauncher Root Container(ModLauncher:4f56a0a2)]
+[04:58:09] [main/DEBUG] [mixin/]: Processing launch tasks for PlatformAgent[MixinPlatformAgentDefault:ModLauncher Root Container(ModLauncher:4f56a0a2)]
+[04:58:09] [main/DEBUG] [mixin/]: Adding mixin platform agents for container SecureJarResource(minecraft)
+[04:58:09] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentMinecraftForge for SecureJarResource(minecraft)
+[04:58:09] [main/DEBUG] [mixin/]: MixinPlatformAgentMinecraftForge rejected container SecureJarResource(minecraft)
+[04:58:09] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentDefault for SecureJarResource(minecraft)
+[04:58:09] [main/DEBUG] [mixin/]: MixinPlatformAgentDefault accepted container SecureJarResource(minecraft)
+[04:58:09] [main/DEBUG] [mixin/]: Processing prepare() for PlatformAgent[MixinPlatformAgentDefault:SecureJarResource(minecraft)]
+[04:58:09] [main/DEBUG] [mixin/]: Adding mixin platform agents for container SecureJarResource(chemical)
+[04:58:09] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentMinecraftForge for SecureJarResource(chemical)
+[04:58:09] [main/DEBUG] [mixin/]: MixinPlatformAgentMinecraftForge rejected container SecureJarResource(chemical)
+[04:58:09] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentDefault for SecureJarResource(chemical)
+[04:58:09] [main/DEBUG] [mixin/]: MixinPlatformAgentDefault accepted container SecureJarResource(chemical)
+[04:58:09] [main/DEBUG] [mixin/]: Processing prepare() for PlatformAgent[MixinPlatformAgentDefault:SecureJarResource(chemical)]
+[04:58:09] [main/DEBUG] [mixin/]: Adding mixin platform agents for container SecureJarResource(forge)
+[04:58:09] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentMinecraftForge for SecureJarResource(forge)
+[04:58:09] [main/DEBUG] [mixin/]: MixinPlatformAgentMinecraftForge rejected container SecureJarResource(forge)
+[04:58:09] [main/DEBUG] [mixin/]: Instancing new MixinPlatformAgentDefault for SecureJarResource(forge)
+[04:58:09] [main/DEBUG] [mixin/]: MixinPlatformAgentDefault accepted container SecureJarResource(forge)
+[04:58:09] [main/DEBUG] [mixin/]: Processing prepare() for PlatformAgent[MixinPlatformAgentDefault:SecureJarResource(forge)]
+[04:58:09] [main/DEBUG] [mixin/]: inject() running with 4 agents
+[04:58:09] [main/DEBUG] [mixin/]: Processing inject() for PlatformAgent[MixinPlatformAgentDefault:ModLauncher Root Container(ModLauncher:4f56a0a2)]
+[04:58:09] [main/DEBUG] [mixin/]: Processing inject() for PlatformAgent[MixinPlatformAgentDefault:SecureJarResource(minecraft)]
+[04:58:09] [main/DEBUG] [mixin/]: Processing inject() for PlatformAgent[MixinPlatformAgentDefault:SecureJarResource(chemical)]
+[04:58:09] [main/DEBUG] [mixin/]: Processing inject() for PlatformAgent[MixinPlatformAgentDefault:SecureJarResource(forge)]
+[04:58:09] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserveruserdev' with arguments [--gameDir, ., --nogui]
+[04:58:09] [main/DEBUG] [mixin/]: Error cleaning class output directory: .mixin.out
+[04:58:09] [main/DEBUG] [mixin/]: Preparing mixins for MixinEnvironment[DEFAULT]
+[04:58:09] [main/DEBUG] [io.ne.ut.in.lo.InternalLoggerFactory/]: Using SLF4J as the default logging framework
+[04:58:09] [main/DEBUG] [io.ne.ut.ResourceLeakDetector/]: -Dio.netty.leakDetection.level: simple
+[04:58:09] [main/DEBUG] [io.ne.ut.ResourceLeakDetector/]: -Dio.netty.leakDetection.targetRecords: 4
+[04:58:09] [main/DEBUG] [os.ut.FileUtil/]: No oshi.properties file found from ClassLoader cpw.mods.modlauncher.TransformingClassLoader@37854b34
+[04:58:09] [main/DEBUG] [os.ut.FileUtil/]: No oshi.architecture.properties file found from ClassLoader cpw.mods.modlauncher.TransformingClassLoader@37854b34
+[04:58:10] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/EntityType
+[04:58:11] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/block/LiquidBlock
+[04:58:11] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/block/StairBlock
+[04:58:11] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/block/FlowerPotBlock
+[04:58:11] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/item/ItemStack
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/animal/frog/Tadpole
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/item/BucketItem
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/monster/Spider
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/monster/Zombie
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/monster/ZombieVillager
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/monster/Evoker$EvokerSummonSpellGoal
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/animal/horse/SkeletonTrapGoal
+[04:58:12] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/monster/Strider
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/npc/Villager
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/effect/MobEffectInstance
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/structure/Structure
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces$OceanRuinPiece
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/structure/structures/SwampHutPiece
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentPiece
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$WoodlandMansionPiece
+[04:58:13] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/biome/Biome
+[04:58:13] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Creating vanilla freeze snapshot
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:block Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:fluid Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:item Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:mob_effect Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:potion Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:block_entity_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:particle_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:menu Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:painting_variant Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:recipe_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:recipe_serializer Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:attribute Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:stat_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:command_argument_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:villager_profession Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:point_of_interest_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:memory_module_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:sensor_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:schedule Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:activity Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/carver Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/feature Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:chunk_status Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/block_state_provider_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/foliage_placer_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/tree_decorator_type Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/biome Sync: VANILLA -> ACTIVE
+[04:58:13] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Vanilla freeze snapshot created
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: -Dio.netty.noUnsafe: false
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: Java version: 17
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: sun.misc.Unsafe.theUnsafe: available
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: sun.misc.Unsafe.copyMemory: available
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: sun.misc.Unsafe.storeFence: available
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: java.nio.Buffer.address: available
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: direct buffer constructor: unavailable
+java.lang.UnsupportedOperationException: Reflective setAccessible(true) disabled
+	at io.netty.util.internal.ReflectionUtil.trySetAccessible(ReflectionUtil.java:31) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.internal.PlatformDependent0$5.run(PlatformDependent0.java:288) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at java.security.AccessController.doPrivileged(AccessController.java:318) ~[?:?] {}
+	at io.netty.util.internal.PlatformDependent0.<clinit>(PlatformDependent0.java:282) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.internal.PlatformDependent.isAndroid(PlatformDependent.java:333) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.internal.PlatformDependent.<clinit>(PlatformDependent.java:88) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.ConstantPool.<init>(ConstantPool.java:34) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.AttributeKey$1.<init>(AttributeKey.java:27) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.AttributeKey.<clinit>(AttributeKey.java:27) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at net.minecraftforge.network.NetworkConstants.<clinit>(NetworkConstants.java:34) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at net.minecraftforge.network.NetworkHooks.init(NetworkHooks.java:52) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at net.minecraft.server.Bootstrap.bootStrap(Bootstrap.java:62) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at net.minecraft.server.Main.main(Main.java:121) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[?:?] {}
+	at jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[?:?] {}
+	at jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[?:?] {}
+	at java.lang.reflect.Method.invoke(Method.java:569) ~[?:?] {}
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:111) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.serverService(CommonLaunchHandler.java:103) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at net.minecraftforge.fml.loading.targets.ForgeServerUserdevLaunchHandler.devService(ForgeServerUserdevLaunchHandler.java:16) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at net.minecraftforge.fml.loading.targets.CommonDevLaunchHandler.lambda$makeService$7(CommonDevLaunchHandler.java:135) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.Launcher.run(Launcher.java:108) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.Launcher.main(Launcher.java:78) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:141) ~[bootstraplauncher-1.1.2.jar:?] {}
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: java.nio.Bits.unaligned: available, true
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: jdk.internal.misc.Unsafe.allocateUninitializedArray(int): unavailable
+java.lang.IllegalAccessException: class io.netty.util.internal.PlatformDependent0$7 (in module io.netty.common) cannot access class jdk.internal.misc.Unsafe (in module java.base) because module java.base does not export jdk.internal.misc to module io.netty.common
+	at jdk.internal.reflect.Reflection.newIllegalAccessException(Reflection.java:392) ~[?:?] {}
+	at java.lang.reflect.AccessibleObject.checkAccess(AccessibleObject.java:674) ~[?:?] {}
+	at java.lang.reflect.Method.invoke(Method.java:561) ~[?:?] {}
+	at io.netty.util.internal.PlatformDependent0$7.run(PlatformDependent0.java:410) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at java.security.AccessController.doPrivileged(AccessController.java:318) ~[?:?] {}
+	at io.netty.util.internal.PlatformDependent0.<clinit>(PlatformDependent0.java:401) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.internal.PlatformDependent.isAndroid(PlatformDependent.java:333) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.internal.PlatformDependent.<clinit>(PlatformDependent.java:88) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.ConstantPool.<init>(ConstantPool.java:34) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.AttributeKey$1.<init>(AttributeKey.java:27) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at io.netty.util.AttributeKey.<clinit>(AttributeKey.java:27) ~[netty-common-4.1.82.Final.jar:4.1.82.Final] {}
+	at net.minecraftforge.network.NetworkConstants.<clinit>(NetworkConstants.java:34) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at net.minecraftforge.network.NetworkHooks.init(NetworkHooks.java:52) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at net.minecraft.server.Bootstrap.bootStrap(Bootstrap.java:62) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at net.minecraft.server.Main.main(Main.java:121) ~[forge-1.20.1-47.4.28_mapped_official_1.20.1.jar:?] {re:classloading}
+	at jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[?:?] {}
+	at jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[?:?] {}
+	at jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[?:?] {}
+	at java.lang.reflect.Method.invoke(Method.java:569) ~[?:?] {}
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.runTarget(CommonLaunchHandler.java:111) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at net.minecraftforge.fml.loading.targets.CommonLaunchHandler.serverService(CommonLaunchHandler.java:103) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at net.minecraftforge.fml.loading.targets.ForgeServerUserdevLaunchHandler.devService(ForgeServerUserdevLaunchHandler.java:16) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at net.minecraftforge.fml.loading.targets.CommonDevLaunchHandler.lambda$makeService$7(CommonDevLaunchHandler.java:135) ~[fmlloader-1.20.1-47.4.28.jar:?] {}
+	at cpw.mods.modlauncher.LaunchServiceHandlerDecorator.launch(LaunchServiceHandlerDecorator.java:30) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:53) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:71) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.Launcher.run(Launcher.java:108) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.Launcher.main(Launcher.java:78) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:26) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.modlauncher.BootstrapLaunchConsumer.accept(BootstrapLaunchConsumer.java:23) ~[modlauncher-10.0.9.jar:?] {}
+	at cpw.mods.bootstraplauncher.BootstrapLauncher.main(BootstrapLauncher.java:141) ~[bootstraplauncher-1.1.2.jar:?] {}
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent0/]: java.nio.DirectByteBuffer.<init>(long, int): unavailable
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: sun.misc.Unsafe: available
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: maxDirectMemory: 8510242816 bytes (maybe)
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: -Dio.netty.tmpdir: C:\Users\13309\AppData\Local\Temp (java.io.tmpdir)
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: -Dio.netty.bitMode: 64 (sun.arch.data.model)
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: Platform: Windows
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: -Dio.netty.maxDirectMemory: -1 bytes
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: -Dio.netty.uninitializedArrayAllocationThreshold: -1
+[04:58:13] [main/DEBUG] [io.ne.ut.in.CleanerJava9/]: java.nio.ByteBuffer.cleaner(): available
+[04:58:13] [main/DEBUG] [io.ne.ut.in.PlatformDependent/]: -Dio.netty.noPreferDirect: false
+[04:58:13] [main/DEBUG] [ne.mi.ne.NetworkHooks/]: Loading Network data for FML net version: FML3
+[04:58:13] [main/DEBUG] [ne.mi.co.ForgeI18n/CORE]: Loading I18N data entries: 6434
+[04:58:13] [main/DEBUG] [ne.mi.fm.ModWorkManager/LOADING]: Using 32 threads for parallel mod-loading
+[04:58:13] [main/DEBUG] [ne.mi.fm.ja.FMLJavaModLanguageProvider/LOADING]: Loading FMLModContainer from classloader cpw.mods.modlauncher.TransformingClassLoader@37854b34 - got cpw.mods.cl.ModuleClassLoader@247667dd
+[04:58:13] [main/DEBUG] [ne.mi.fm.ja.FMLModContainer/LOADING]: Creating FMLModContainer instance for com.chemical.ChemicalMod
+[04:58:13] [main/DEBUG] [ne.mi.fm.ja.FMLJavaModLanguageProvider/LOADING]: Loading FMLModContainer from classloader cpw.mods.modlauncher.TransformingClassLoader@37854b34 - got cpw.mods.cl.ModuleClassLoader@247667dd
+[04:58:13] [main/DEBUG] [ne.mi.fm.ja.FMLModContainer/LOADING]: Creating FMLModContainer instance for net.minecraftforge.common.ForgeMod
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.fo.ForgeVersion/CORE]: Forge Version package package net.minecraftforge.versions.forge, Forge, version 47.4 from cpw.mods.modlauncher.TransformingClassLoader@37854b34
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.fo.ForgeVersion/CORE]: Found Forge version 47.4.28
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.fo.ForgeVersion/CORE]: Found Forge spec 47.4
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.fo.ForgeVersion/CORE]: Found Forge group net.minecraftforge
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.mc.MCPVersion/CORE]: MCP Version package package net.minecraftforge.versions.mcp, Minecraft, version 1.20.1 from cpw.mods.modlauncher.TransformingClassLoader@37854b34
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.mc.MCPVersion/CORE]: Found MC version information 1.20.1
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.ve.mc.MCPVersion/CORE]: Found MCP version information 20230612.114412
+[04:58:13] [modloading-worker-0/INFO] [ne.mi.co.ForgeMod/FORGEMOD]: Forge mod loading, version 47.4.28, for MC 1.20.1 with MCP 20230612.114412
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.fm.co.ConfigTracker/CONFIG]: Config file chemical-common.toml for chemical tracking
+[04:58:13] [modloading-worker-0/INFO] [ne.mi.co.MinecraftForge/FORGE]: MinecraftForge v47.4.28 Initialized
+[04:58:13] [modloading-worker-0/DEBUG] [co.ch.ChemicalMod/]: Element data 'data/chemical/elements' resolved through the Forge mod file: data/chemical/elements
+[04:58:13] [modloading-worker-0/DEBUG] [co.ch.ChemicalMod/]: Element data 'data/chemical/elements/profiles' resolved through the Forge mod file: data/chemical/elements/profiles
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.fm.co.ConfigTracker/CONFIG]: Config file forge-client.toml for forge tracking
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.fm.co.ConfigTracker/CONFIG]: Config file forge-server.toml for forge tracking
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.fm.ModLoadingContext/]: Attempted to register an empty config for type COMMON on mod forge
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.fm.ja.AutomaticEventSubscriber/LOADING]: Attempting to inject @EventBusSubscriber classes into the eventbus for forge
+[04:58:13] [modloading-worker-0/DEBUG] [ne.mi.fm.ja.AutomaticEventSubscriber/LOADING]: Auto-subscribing net.minecraftforge.common.ForgeSpawnEggItem$CommonHandler to MOD
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 178 substances from data/chemical/substances/builtin.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 24 substances from data/chemical/substances/p4_ions.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 2 substances from data/chemical/substances/p4_soap.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 4 substances from data/chemical/substances/urotropine.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 1 substances from F:\mod\Chemical\run\config\chemical\substances\generated.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Element data (startup): 60 elements, 62 elemental substances (4 explicit, 58 generated), 62 registered, 0 skipped, 0 error(s)
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 1 polymer descriptor(s) from polyethylene.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 1 polymer descriptor(s) from polystyrene.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 2 polymer descriptor(s)
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 99 apparatus from assets/chemical/apparatus/builtin.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 36 apparatus families from assets/chemical/apparatus/families.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 99 apparatus aliases from assets/chemical/apparatus/aliases.json
+[04:58:13] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Create not loaded - compat layer disabled
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 1 reactions from data/chemical/reactions/bleach_acid.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 7 reactions from data/chemical/reactions/chemistry_extra.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 20 reactions from data/chemical/reactions/inorganic.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 35 reactions from data/chemical/reactions/organic.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 13 reactions from data/chemical/reactions/p36_multichannel.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 1 reactions from data/chemical/reactions/p4_saponification.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 3 reactions from data/chemical/reactions/round10.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 3 reactions from data/chemical/reactions/round10b.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 4 reactions from data/chemical/reactions/round12.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 7 reactions from data/chemical/reactions/round13.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 6 reactions from data/chemical/reactions/round14.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 4 reactions from data/chemical/reactions/round15.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 4 reactions from data/chemical/reactions/round16.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 8 reactions from data/chemical/reactions/round3.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 1 reactions from data/chemical/reactions/round4.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 7 reactions from data/chemical/reactions/round5.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 2 reactions from data/chemical/reactions/round6.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 9 reactions from data/chemical/reactions/round7.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 3 reactions from data/chemical/reactions/urotropine.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 9 reactions from data/chemical/reactions/v19_supply.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 10 azeotropes from data/chemical/azeotropes/water.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 4 passivation rules from data/chemical/passivation/metals.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 12 solubility entries from data/chemical/solubility/water.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 4 indicators from builtin.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 3 solubility rules from decomposition.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 13 solubility rules from solubility_rules.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 3 decomposition rules from decomposition.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 16 acidity entries from builtin.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded 13 thermo entries from builtin.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded safety settings from data/chemical/safety/builtin.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Loaded safety settings from data/chemical/safety/challenge.json
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Mineral catalogue (startup): 8 row(s), 4 ore(s), 0 error(s), 0 warning(s)
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Content pack: 0 ids disabled/removed (schema 3, 0 content pack(s))
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Content reference check: ok
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Chemical ready: 271 substances, 107 apparatus pieces, 147 reactions
+[04:58:14] [modloading-worker-0/INFO] [co.ch.ChemicalMod/]: Chemistry rules: 10 azeotropes, 4 passivation, 12 solubility entries, 4 indicators, 13 solubility rules, 3 decomposition rules, 16 acidity entries, 13 thermo entries, pressure limit 300 kPa
+[04:58:14] [modloading-worker-0/DEBUG] [ne.mi.fm.ja.AutomaticEventSubscriber/LOADING]: Attempting to inject @EventBusSubscriber classes into the eventbus for chemical
+[04:58:14] [modloading-worker-0/DEBUG] [ne.mi.fm.ja.AutomaticEventSubscriber/LOADING]: Auto-subscribing com.chemical.apparatus.ApparatusCreativeTabFilter to MOD
+[04:58:14] [modloading-worker-0/DEBUG] [ne.mi.fm.ja.AutomaticEventSubscriber/LOADING]: Auto-subscribing com.chemical.item.InfectionState to FORGE
+[04:58:14] [main/DEBUG] [ne.mi.re.ObjectHolderRegistry/REGISTRIES]: Processing ObjectHolder annotations
+[04:58:14] [main/DEBUG] [ne.mi.re.ObjectHolderRegistry/REGISTRIES]: Found 4129 ObjectHolder annotations
+[04:58:14] [main/DEBUG] [ne.mi.co.ca.CapabilityManager/CAPABILITIES]: Attempting to automatically register: Lnet/minecraftforge/energy/IEnergyStorage;
+[04:58:14] [main/DEBUG] [ne.mi.co.ca.CapabilityManager/CAPABILITIES]: Attempting to automatically register: Lnet/minecraftforge/fluids/capability/IFluidHandler;
+[04:58:14] [main/DEBUG] [ne.mi.co.ca.CapabilityManager/CAPABILITIES]: Attempting to automatically register: Lnet/minecraftforge/fluids/capability/IFluidHandlerItem;
+[04:58:14] [main/DEBUG] [ne.mi.co.ca.CapabilityManager/CAPABILITIES]: Attempting to automatically register: Lnet/minecraftforge/items/IItemHandler;
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Unfreezing vanilla registries
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:sound_event
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:sound_event
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:fluid
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:fluid
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:block
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:block
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:attribute
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:attribute
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:mob_effect
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:mob_effect
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:particle_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:particle_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:item
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:item
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:entity_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:entity_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:sensor_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:sensor_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:memory_module_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:memory_module_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:potion
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:potion
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:game_event
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:game_event
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:enchantment
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:enchantment
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:block_entity_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:block_entity_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:painting_variant
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:painting_variant
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:stat_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:stat_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:custom_stat
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:custom_stat
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:chunk_status
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:chunk_status
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:rule_test
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:rule_test
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:rule_block_entity_modifier
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:rule_block_entity_modifier
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:pos_rule_test
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:pos_rule_test
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:menu
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:menu
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:recipe_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:recipe_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:recipe_serializer
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:recipe_serializer
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:position_source_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:position_source_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:command_argument_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:command_argument_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:villager_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:villager_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:villager_profession
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:villager_profession
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:point_of_interest_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:point_of_interest_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:schedule
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:schedule
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:activity
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:activity
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:loot_pool_entry_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:loot_pool_entry_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:loot_function_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:loot_function_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:loot_condition_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:loot_condition_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:loot_number_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:loot_number_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:loot_nbt_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:loot_nbt_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:loot_score_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:loot_score_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:float_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:float_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:int_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:int_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:height_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:height_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:block_predicate_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:block_predicate_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/carver
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/carver
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/feature
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/feature
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/structure_processor
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/structure_processor
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/structure_placement
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/structure_placement
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/structure_piece
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/structure_piece
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/structure_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/structure_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/placement_modifier_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/placement_modifier_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/block_state_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/block_state_provider_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/foliage_placer_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/foliage_placer_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/trunk_placer_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/trunk_placer_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/root_placer_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/root_placer_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/tree_decorator_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/tree_decorator_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/feature_size_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/feature_size_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/biome_source
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/biome_source
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/chunk_generator
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/chunk_generator
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/material_condition
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/material_condition
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/material_rule
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/material_rule
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/density_function_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/density_function_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/structure_pool_element
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/structure_pool_element
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:cat_variant
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:cat_variant
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:frog_variant
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:frog_variant
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:banner_pattern
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:banner_pattern
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:instrument
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:instrument
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:decorated_pot_patterns
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:decorated_pot_patterns
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:creative_mode_tab
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:creative_mode_tab
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:biome_modifier_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:biome_modifier_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:display_contexts
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:display_contexts
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:entity_data_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:entity_data_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:fluid_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:fluid_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:global_loot_modifier_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:global_loot_modifier_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:holder_set_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:holder_set_type
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: forge:structure_modifier_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: forge:structure_modifier_serializers
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Applying holder lookups: minecraft:worldgen/biome
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Holder lookups applied: minecraft:worldgen/biome
+[04:58:14] [main/DEBUG] [ne.mi.fm.co.ConfigTracker/CONFIG]: Loading configs type COMMON
+[04:58:14] [main/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Built TOML config for F:\mod\Chemical\run\config\chemical-common.toml
+[04:58:14] [main/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Loaded TOML config file F:\mod\Chemical\run\config\chemical-common.toml
+[04:58:14] [main/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Watching TOML config file F:\mod\Chemical\run\config\chemical-common.toml for changes
+[04:58:14] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: Freezing registries
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:block Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:fluid Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:item Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:mob_effect Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:potion Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:block_entity_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:particle_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:menu Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:painting_variant Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:recipe_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:recipe_serializer Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:attribute Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:stat_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:command_argument_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:villager_profession Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:point_of_interest_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:memory_module_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:sensor_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:schedule Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:activity Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/carver Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/feature Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:chunk_status Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/block_state_provider_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/foliage_placer_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/tree_decorator_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry minecraft:worldgen/biome Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:entity_data_serializers Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:global_loot_modifier_serializers Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:biome_modifier_serializers Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:fluid_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:structure_modifier_serializers Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:holder_set_type Sync: FROZEN -> ACTIVE
+[04:58:14] [main/DEBUG] [ne.mi.re.ForgeRegistry/REGISTRIES]: Registry forge:display_contexts Sync: FROZEN -> ACTIVE
+[04:58:14] [Forge Version Check/INFO] [ne.mi.fm.VersionChecker/]: [chemical] Starting version check at https://raw.githubusercontent.com/23mdz/laoxiaoxu-chemical/main/update.json
+[04:58:15] [main/DEBUG] [ne.mi.re.GameData/REGISTRIES]: All registries frozen
+[04:58:15] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[04:58:15] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/C:/Users/13309/.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.4.28_mapped_official_1.20.1/forge-1.20.1-47.4.28_mapped_official_1.20.1.jar%23191!/assets/.mcassetsroot' uses unexpected schema
+[04:58:15] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/C:/Users/13309/.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.4.28_mapped_official_1.20.1/forge-1.20.1-47.4.28_mapped_official_1.20.1.jar%23191!/data/.mcassetsroot' uses unexpected schema
+[04:58:15] [main/DEBUG] [ne.mi.se.ServerLifecycleHooks/CORE]: Generating PackInfo named mod:chemical for mod file F:\mod\Chemical\build\resources\main
+[04:58:15] [main/DEBUG] [ne.mi.se.ServerLifecycleHooks/CORE]: Generating PackInfo named mod:forge for mod file /
+[04:58:15] [Forge Version Check/DEBUG] [ne.mi.fm.VersionChecker/]: [chemical] Received version check data:
+{
+  "homepage": "https://github.com/23mdz/laoxiaoxu-chemical",
+  "1.20.1": {
+    "0.0.1-alpha": "Initial alpha release."
+  },
+  "promos": {
+    "1.20.1-latest": "0.0.1-alpha",
+    "1.20.1-recommended": "0.0.1-alpha"
+  }
+}
+[04:58:15] [Forge Version Check/INFO] [ne.mi.fm.VersionChecker/]: [chemical] Found status: UP_TO_DATE Current: 0.0.1-alpha Target: null
+[04:58:15] [Forge Version Check/INFO] [ne.mi.fm.VersionChecker/]: [forge] Starting version check at https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json
+[04:58:16] [main/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/server/commands/SummonCommand
+[04:58:16] [Forge Version Check/DEBUG] [ne.mi.fm.VersionChecker/]: [forge] Received version check data:
+{
+  "homepage": "https://files.minecraftforge.net/net/minecraftforge/forge/",
+  "promos": {
+    "1.1-latest": "1.3.4.29",
+    "1.2.3-latest": "1.4.1.64",
+    "1.2.4-latest": "2.0.0.68",
+    "1.2.5-latest": "3.4.9.171",
+    "1.3.2-latest": "4.3.5.318",
+    "1.4.0-latest": "5.0.0.326",
+    "1.4.1-latest": "6.0.0.329",
+    "1.4.2-latest": "6.0.1.355",
+    "1.4.3-latest": "6.2.1.358",
+    "1.4.4-latest": "6.3.0.378",
+    "1.4.5-latest": "6.4.2.448",
+    "1.4.6-latest": "6.5.0.489",
+    "1.4.7-latest": "6.6.2.534",
+    "1.5-latest": "7.7.0.598",
+    "1.5.1-latest": "7.7.2.682",
+    "1.5.2-latest": "7.8.1.738",
+    "1.5.2-recommended": "7.8.1.738",
+    "1.6.1-latest": "8.9.0.775",
+    "1.6.2-latest": "9.10.1.871",
+    "1.6.2-recommended": "9.10.1.871",
+    "1.6.3-latest": "9.11.0.878",
+    "1.6.4-latest": "9.11.1.1345",
+    "1.6.4-recommended": "9.11.1.1345",
+    "1.7.2-latest": "10.12.2.1161",
+    "1.7.2-recommended": "10.12.2.1161",
+    "1.7.10-latest": "10.13.4.1614",
+    "1.7.10-recommended": "10.13.4.1614",
+    "1.8-latest": "11.14.4.1577",
+    "1.8-recommended": "11.14.4.1563",
+    "1.8.8-latest": "11.15.0.1655",
+    "1.8.9-latest": "11.15.1.2318",
+    "1.8.9-recommended": "11.15.1.2318",
+    "1.9-latest": "12.16.1.1938",
+    "1.9-recommended": "12.16.1.1887",
+    "1.9.4-latest": "12.17.0.2317",
+    "1.9.4-recommended": "12.17.0.2317",
+    "1.10-latest": "12.18.0.2000",
+    "1.10.2-latest": "12.18.3.2511",
+    "1.10.2-recommended": "12.18.3.2511",
+    "1.11-latest": "13.19.1.2199",
+    "1.11-recommended": "13.19.1.2189",
+    "1.11.2-latest": "13.20.1.2588",
+    "1.11.2-recommended": "13.20.1.2588",
+    "1.12-latest": "14.21.1.2443",
+    "1.12-recommended": "14.21.1.2387",
+    "1.12.1-latest": "14.22.1.2485",
+    "1.12.1-recommended": "14.22.1.2478",
+    "1.12.2-latest": "14.23.5.2864",
+    "1.12.2-recommended": "14.23.5.2859",
+    "1.13.2-latest": "25.0.223",
+    "1.14.2-latest": "26.0.63",
+    "1.14.3-latest": "27.0.60",
+    "1.14.4-latest": "28.2.30",
+    "1.14.4-recommended": "28.2.26",
+    "1.15-latest": "29.0.4",
+    "1.15.1-latest": "30.0.51",
+    "1.15.2-latest": "31.2.62",
+    "1.15.2-recommended": "31.2.57",
+    "1.16.1-latest": "32.0.108",
+    "1.16.2-latest": "33.0.61",
+    "1.16.3-latest": "34.1.42",
+    "1.16.3-recommended": "34.1.0",
+    "1.16.4-latest": "35.1.37",
+    "1.16.4-recommended": "35.1.4",
+    "1.16.5-latest": "36.2.42",
+    "1.16.5-recommended": "36.2.34",
+    "1.17.1-latest": "37.1.1",
+    "1.17.1-recommended": "37.1.1",
+    "1.18-latest": "38.0.17",
+    "1.18.1-latest": "39.1.2",
+    "1.18.1-recommended": "39.1.0",
+    "1.18.2-recommended": "40.3.0",
+    "1.18.2-latest": "40.3.12",
+    "1.19-latest": "41.1.0",
+    "1.19-recommended": "41.1.0",
+    "1.19.1-latest": "42.0.9",
+    "1.19.2-recommended": "43.5.0",
+    "1.19.2-latest": "43.5.2",
+    "1.19.3-latest": "44.1.23",
+    "1.19.3-recommended": "44.1.0",
+    "1.19.4-recommended": "45.4.0",
+    "1.19.4-latest": "45.4.5",
+    "1.20-latest": "46.0.14",
+    "1.20.1-recommended": "47.4.28",
+    "1.20.1-latest": "47.4.29",
+    "1.20.2-latest": "48.1.0",
+    "1.20.2-recommended": "48.1.0",
+    "1.20.3-latest": "49.0.2",
+    "1.20.4-latest": "49.2.13",
+    "1.20.4-recommended": "49.2.13",
+    "1.20.6-latest": "50.2.15",
+    "1.20.6-recommended": "50.2.14",
+    "1.21-latest": "51.0.33",
+    "1.21.1-latest": "52.1.22",
+    "1.21.1-recommended": "52.1.22",
+    "1.21.3-latest": "53.1.16",
+    "1.21.3-recommended": "53.1.16",
+    "1.21.4-latest": "54.1.22",
+    "1.21.4-recommended": "54.1.22",
+    "1.21.5-latest": "55.1.18",
+    "1.21.5-recommended": "55.1.18",
+    "1.21.6-latest": "56.0.9",
+    "1.21.7-latest": "57.0.3",
+    "1.21.8-latest": "58.1.26",
+    "1.21.8-recommended": "58.1.26",
+    "1.21.9-latest": "59.0.5",
+    "1.21.10-latest": "60.1.18",
+    "1.21.10-recommended": "60.1.18",
+    "1.21.11-latest": "61.2.6",
+    "1.21.11-recommended": "61.2.6",
+    "26.1-latest": "62.0.9",
+    "26.1.1-latest": "63.0.2",
+    "26.1.2-latest": "64.1.8",
+    "26.1.2-recommended": "64.1.8",
+    "26.2-latest": "65.1.10",
+    "26.2-recommended": "65.1.10",
+    "26.3-latest": "66.1.12",
+    "26.3-recommended": "66.1.12",
+    "26.4-latest": "67.0.7",
+    "26.4.1-latest": "68.0.0"
+  }
+}
+[04:58:16] [Forge Version Check/INFO] [ne.mi.fm.VersionChecker/]: [forge] Found status: UP_TO_DATE Current: 47.4.28 Target: null
+[04:58:16] [Worker-Main-7/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/raid/Raid
+[04:58:16] [main/INFO] [minecraft/RecipeManager]: Loaded 7 recipes
+[04:58:16] [main/INFO] [minecraft/AdvancementList]: Loaded 1288 advancements
+[04:58:16] [main/INFO] [co.ch.ChemicalMod/]: Mineral catalogue (resource reload): 8 row(s), 4 ore(s), 0 error(s), 0 warning(s)
+[04:58:16] [main/INFO] [co.ch.ChemicalMod/]: multiblock patterns: 2 loaded, 0 error(s), 0 warning(s), revision 1
+[04:58:17] [main/DEBUG] [ne.mi.co.ForgeHooks/WP]: Gathering id map for writing to world save v9a1_multiblock_soak
+[04:58:17] [main/DEBUG] [ne.mi.co.ForgeHooks/WP]: ID Map collection complete v9a1_multiblock_soak
+[04:58:17] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.20.1
+[04:58:17] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[04:58:17] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: CREATIVE
+[04:58:17] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[04:58:17] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on *:25591
+[04:58:17] [Server thread/DEBUG] [ne.mi.ne.DualStackUtils/]: Detected IPv6 address: "0:0:0:0:0:0:0:0"
+[04:58:17] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using default channel type
+[04:58:17] [Server thread/DEBUG] [io.ne.ch.MultithreadEventLoopGroup/]: -Dio.netty.eventLoopThreads: 64
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.in.InternalThreadLocalMap/]: -Dio.netty.threadLocalMap.stringBuilder.initialSize: 1024
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.in.InternalThreadLocalMap/]: -Dio.netty.threadLocalMap.stringBuilder.maxSize: 4096
+[04:58:17] [Server thread/DEBUG] [io.ne.ch.ni.NioEventLoop/]: -Dio.netty.noKeySetOptimization: false
+[04:58:17] [Server thread/DEBUG] [io.ne.ch.ni.NioEventLoop/]: -Dio.netty.selectorAutoRebuildThreshold: 512
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.in.PlatformDependent/]: org.jctools-core.MpscChunkedArrayQueue: available
+[04:58:17] [Server thread/DEBUG] [io.ne.ch.DefaultChannelId/]: -Dio.netty.processId: 42404 (auto-detected)
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.NetUtil/]: -Djava.net.preferIPv4Stack: false
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.NetUtil/]: -Djava.net.preferIPv6Addresses: true
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.NetUtilInitializations/]: Loopback interface: lo (Software Loopback Interface 1, 127.0.0.1)
+[04:58:17] [Server thread/DEBUG] [io.ne.ut.NetUtil/]: Failed to get SOMAXCONN from sysctl and file \proc\sys\net\core\somaxconn. Default: 200
+[04:58:17] [Server thread/DEBUG] [io.ne.ch.DefaultChannelId/]: -Dio.netty.machineId: 00:50:56:ff:fe:c0:00:08 (auto-detected)
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.numHeapArenas: 64
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.numDirectArenas: 64
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.pageSize: 8192
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.maxOrder: 9
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.chunkSize: 4194304
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.smallCacheSize: 256
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.normalCacheSize: 64
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.maxCachedBufferCapacity: 32768
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.cacheTrimInterval: 8192
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.cacheTrimIntervalMillis: 0
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.useCacheForAllThreads: false
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.PooledByteBufAllocator/]: -Dio.netty.allocator.maxCachedByteBuffersPerChunk: 1023
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.ByteBufUtil/]: -Dio.netty.allocator.type: pooled
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.ByteBufUtil/]: -Dio.netty.threadLocalDirectBufferSize: 0
+[04:58:17] [Server thread/DEBUG] [io.ne.bu.ByteBufUtil/]: -Dio.netty.maxThreadLocalCharBufferSize: 16384
+[04:58:17] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[04:58:17] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[04:58:17] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[04:58:17] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[04:58:17] [Server thread/DEBUG] [ne.mi.fm.co.ConfigTracker/CONFIG]: Loading configs type SERVER
+[04:58:17] [Server thread/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Built TOML config for .\v9a1_multiblock_soak\serverconfig\forge-server.toml
+[04:58:17] [Server thread/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Loaded TOML config file .\v9a1_multiblock_soak\serverconfig\forge-server.toml
+[04:58:17] [Server thread/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Watching TOML config file .\v9a1_multiblock_soak\serverconfig\forge-server.toml for changes
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Configuration file .\v9a1_multiblock_soak\serverconfig\forge-server.toml is not correct. Correcting
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.removeErroringBlockEntities was corrected from null to its default, false. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.removeErroringBlockEntities does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.removeErroringEntities was corrected from null to its default, false. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.removeErroringEntities does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.fullBoundingBoxLadders was corrected from null to its default, false. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.fullBoundingBoxLadders does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.zombieBaseSummonChance was corrected from null to its default, 0.1. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.zombieBaseSummonChance does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.zombieBabyChance was corrected from null to its default, 0.05. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.zombieBabyChance does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.permissionHandler was corrected from null to its default, forge:default_handler. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.permissionHandler does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.advertiseDedicatedServerToLan was corrected from null to its default, true. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.advertiseDedicatedServerToLan does not match the spec. This may create a backup.
+[04:58:17] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.useItemWithDurationZero was corrected from null to its default, false. 
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server.useItemWithDurationZero does not match the spec. This may create a backup.
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfigSpec/CORE]: The comment on key server does not match the spec. This may create a backup.
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.ForgeConfig/FORGEMOD]: Loaded forge config file forge-server.toml
+[04:58:17] [Thread-1/DEBUG] [ne.mi.fm.co.ConfigFileTypeHandler/CONFIG]: Config file forge-server.toml changed, sending notifies
+[04:58:17] [Thread-1/DEBUG] [ne.mi.co.ForgeConfig/FORGEMOD]: Forge config just got changed on the file system!
+[04:58:17] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "v9a1_multiblock_soak"
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/PhantomSpawner
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/PatrolSpawner
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/npc/CatSpawner
+[04:58:17] [Server thread/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/entity/ai/village/VillageSiege
+[04:58:19] [Worker-Main-13/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate
+[04:58:19] [Worker-Main-14/DEBUG] [ne.mi.co.tr.CoreModBaseTransformer/COREMOD]: Transforming net/minecraft/world/level/NaturalSpawner
+[04:58:19] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[04:58:19] [Worker-Main-30/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 0%
+[04:58:20] [Worker-Main-28/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 0%
+[04:58:20] [Worker-Main-2/DEBUG] [io.ne.ut.in.ThreadLocalRandom/]: -Dio.netty.initialSeedUniquifier: 0x3feed5d2805e37df
+[04:58:20] [Worker-Main-8/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 1%
+[04:58:21] [Worker-Main-9/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 4%
+[04:58:21] [Worker-Main-18/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 9%
+[04:58:22] [Worker-Main-1/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 16%
+[04:58:22] [Worker-Main-28/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 22%
+[04:58:23] [Worker-Main-6/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 31%
+[04:58:23] [Worker-Main-13/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 36%
+[04:58:24] [Worker-Main-5/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 46%
+[04:58:24] [Worker-Main-26/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 55%
+[04:58:25] [Worker-Main-28/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 63%
+[04:58:25] [Worker-Main-30/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 72%
+[04:58:26] [Worker-Main-27/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 80%
+[04:58:26] [Worker-Main-2/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 86%
+[04:58:27] [Worker-Main-21/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 99%
+[04:58:27] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 7513 ms
+[04:58:27] [Server thread/INFO] [minecraft/DedicatedServer]: Done (9.650s)! For help, type "help"
+[04:58:27] [Server thread/INFO] [minecraft/DedicatedServer]: Starting remote control listener
+[04:58:27] [Server thread/INFO] [minecraft/GenericThread]: Thread RCON Listener started
+[04:58:27] [Server thread/INFO] [minecraft/RconThread]: RCON running on 0.0.0.0:25592
+[04:58:27] [Server thread/DEBUG] [ne.mi.ne.DualStackUtils/]: Detected IPv6 address: "0:0:0:0:0:0:0:0"
+[04:58:27] [Server thread/DEBUG] [ne.mi.co.ForgeI18n/CORE]: Loading I18N data entries: 1799
+[04:58:27] [Server thread/INFO] [ne.mi.ga.ForgeGameTestHooks/]: Enabled Gametest Namespaces: [chemical]
+[04:58:27] [Server thread/INFO] [ne.mi.se.pe.PermissionAPI/]: Successfully initialized permission handler forge:default_handler
+[04:58:27] [Server thread/DEBUG] [io.ne.bu.AbstractByteBuf/]: -Dio.netty.buffer.checkAccessible: true
+[04:58:27] [Server thread/DEBUG] [io.ne.bu.AbstractByteBuf/]: -Dio.netty.buffer.checkBounds: true
+[04:58:27] [Server thread/DEBUG] [io.ne.ut.ResourceLeakDetectorFactory/]: Loaded default ResourceLeakDetector: io.netty.util.ResourceLeakDetector@7468f47f
+[04:58:27] [RCON Listener #1/INFO] [minecraft/GenericThread]: Thread RCON Client /127.0.0.1 started
+[04:58:27] [RCON Client /127.0.0.1 #2/INFO] [minecraft/RconClient]: Thread RCON Client /127.0.0.1 shutting down
+[04:58:27] [RCON Listener #1/INFO] [minecraft/GenericThread]: Thread RCON Client /127.0.0.1 started
+[04:58:27] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Marked [-1, -1] chunks in minecraft:overworld from [-1, -1] to [1, 5] to be force loaded]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 103, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 102, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 102, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 103, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 101, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 101, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 102, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 101, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 101, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 103, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 101, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 103, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 102, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 103, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 0]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 102, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 102, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 101, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 2]
+[04:58:29] [Server thread/INFO] [co.ch.ChemicalMod/]: Flowsheet commit default for minecraft:overworld: COMMIT (gameTime 54, new-world threshold 100)
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 103, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 1]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 5]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 4]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 2]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 3]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 103, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 102, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 102, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 103, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 101, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 101, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 102, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 101, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 101, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 103, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 101, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 103, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 102, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 103, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 32]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 102, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 102, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 101, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 103, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 33]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 37]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 36]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 34]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 35]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 103, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 102, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 102, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 103, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 101, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 101, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 102, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 101, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 101, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 103, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 101, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 103, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 102, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 103, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 100, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 64]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 102, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 103, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 102, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 101, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 102, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 103, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 104, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 104, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 101, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 100, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 100, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 0, 104, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 104, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 65]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 1, 100, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 102, 69]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -1, 104, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 68]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 100, 67]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at -2, 101, 66]
+[04:58:29] [Server thread/INFO] [minecraft/MinecraftServer]: [Rcon: Changed the block at 2, 103, 67]
+[04:58:30] [Server thread/WARN] [co.ch.ChemicalMod/]: Tick budget over: 2.694 ms/tick > 2.000 ms/tick (total_max_ms_per_tick); network=2.694
