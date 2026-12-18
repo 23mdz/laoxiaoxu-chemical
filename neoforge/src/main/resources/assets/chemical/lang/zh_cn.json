@@ -2,5 +2,11 @@
   "block.chemical.test_block": "化学测试方块",
   "item.chemical.test_block": "化学测试方块",
   "block.chemical.reactor": "化学反应器（V20）",
-  "item.chemical.reactor": "化学反应器（V20）"
+  "item.chemical.reactor": "化学反应器（V20）",
+  "block.chemical.storage_tank": "储水罐（V20）",
+  "item.chemical.storage_tank": "储水罐（V20）",
+  "block.chemical.pump": "泵（V20）",
+  "item.chemical.pump": "泵（V20）",
+  "block.chemical.heating_mantle": "加热套（V20）",
+  "item.chemical.heating_mantle": "加热套（V20）"
 }

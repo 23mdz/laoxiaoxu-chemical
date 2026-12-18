@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_bottom_top",
+  "textures": {
+    "top": "chemical:block/heating_mantle_top",
+    "side": "chemical:block/andesite_casing",
+    "bottom": "chemical:block/andesite_casing"
+  }
+}

@@ -51,6 +51,42 @@ public final class NeoContent
             BLOCK_ENTITIES.register("reactor",
                     () -> BlockEntityType.Builder.of(NeoReactorBlockEntity::new, REACTOR.get()).build(null));
 
+    public static final DeferredBlock<NeoStorageTankBlock> STORAGE_TANK = BLOCKS.register("storage_tank",
+            () -> new NeoStorageTankBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)));
+
+    public static final DeferredItem<BlockItem> STORAGE_TANK_ITEM =
+            ITEMS.registerSimpleBlockItem("storage_tank", STORAGE_TANK);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoStorageTankBlockEntity>> STORAGE_TANK_BE =
+            BLOCK_ENTITIES.register("storage_tank",
+                    () -> BlockEntityType.Builder.of(NeoStorageTankBlockEntity::new, STORAGE_TANK.get()).build(null));
+
+    public static final DeferredBlock<NeoPumpBlock> PUMP = BLOCKS.register("pump",
+            () -> new NeoPumpBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)));
+
+    public static final DeferredItem<BlockItem> PUMP_ITEM =
+            ITEMS.registerSimpleBlockItem("pump", PUMP);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoPumpBlockEntity>> PUMP_BE =
+            BLOCK_ENTITIES.register("pump",
+                    () -> BlockEntityType.Builder.of(NeoPumpBlockEntity::new, PUMP.get()).build(null));
+
+    public static final DeferredBlock<NeoHeatingMantleBlock> HEATING_MANTLE = BLOCKS.register("heating_mantle",
+            () -> new NeoHeatingMantleBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .strength(3.0f)));
+
+    public static final DeferredItem<BlockItem> HEATING_MANTLE_ITEM =
+            ITEMS.registerSimpleBlockItem("heating_mantle", HEATING_MANTLE);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoHeatingMantleBlockEntity>> HEATING_MANTLE_BE =
+            BLOCK_ENTITIES.register("heating_mantle",
+                    () -> BlockEntityType.Builder.of(NeoHeatingMantleBlockEntity::new, HEATING_MANTLE.get()).build(null));
+
     private NeoContent()
     {
     }

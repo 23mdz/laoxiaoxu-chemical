@@ -29,7 +29,7 @@ public class NeoReactorBlockEntity extends BlockEntity
     public static void serverTick(Level level, BlockPos pos, BlockState state, NeoReactorBlockEntity be)
     {
         if (level.isClientSide) return;
-        be.temperatureK += (323.15 - be.temperatureK) * 0.002;
+        be.temperatureK = NeoDeviceLogic.coolReactor(be.temperatureK);
         be.ticks++;
         NeoData.ReactionDef reaction = NeoData.firstReaction();
         if (reaction != null && be.inputMoles > 0.0)
@@ -47,6 +47,37 @@ public class NeoReactorBlockEntity extends BlockEntity
     public void addInput(double moles)
     {
         inputMoles += Math.max(0.0, moles);
+        setChanged();
+    }
+
+    /** Pump-to-reactor water input entry point. */
+    public void addWaterInput(double moles)
+    {
+        addInput(moles);
+    }
+
+    /** Read-only water input pool used by the P2b device line and tests. */
+    public double getWaterInput()
+    {
+        return inputMoles;
+    }
+
+    public double getTemperatureK()
+    {
+        return temperatureK;
+    }
+
+    public void setTemperatureK(double kelvin)
+    {
+        if (!Double.isFinite(kelvin)) return;
+        temperatureK = Math.max(0.0, kelvin);
+        setChanged();
+    }
+
+    /** Moves this reactor's temperature toward a target by a fraction of the gap. */
+    public void heatToward(double targetK, double fraction)
+    {
+        temperatureK = NeoDeviceLogic.approach(temperatureK, targetK, fraction);
         setChanged();
     }
 
