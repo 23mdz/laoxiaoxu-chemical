@@ -14,27 +14,29 @@ import java.util.Collection;
  * / alarm / fault flags. Precedence is fault, then alarm, then run, then
  * off: a hazard can never be hidden behind a green "working" light.</p>
  *
- * <p>Colours follow the V11-02 task spec ({@code #4CAF50} run,
- * {@code #E8A62F} alarm, {@code #D32F2F} fault). The art guide's §2.3 prints
- * a different world palette ({@code #46D06A / #FFD23F / #FF4B4B}); keep that
- * discrepancy in mind when the two are unified.</p>
+ * <p>Colours follow {@code ART-STYLE-GUIDE.md} §2.3 world palette:
+ * {@code #46D06A} run, {@code #FFD23F} alarm, {@code #FF4B4B} fault; the dark
+ * off state is {@code #2A2F36}. Each lit state also owns a {@link LampShape}
+ * so the state does not depend on colour alone.</p>
  */
 public enum DeviceLamp
 {
     /** No power / no work and no fault: the lamp is dark. */
-    OFF(0xFF2A2F36),
-    /** Working normally (V11-02 spec green). */
-    RUN(0xFF4CAF50),
-    /** Working but something needs attention (V11-02 spec yellow). */
-    ALARM(0xFFE8A62F),
-    /** Failed / unsafe (V11-02 spec red). */
-    FAULT(0xFFD32F2F);
+    OFF(0xFF2A2F36, null),
+    /** Working normally (art guide §2.3 run green). */
+    RUN(0xFF46D06A, LampShape.SQUARE),
+    /** Working but something needs attention (art guide §2.3 alarm yellow). */
+    ALARM(0xFFFFD23F, LampShape.TRIANGLE),
+    /** Failed / unsafe (art guide §2.3 fault red). */
+    FAULT(0xFFFF4B4B, LampShape.CROSS);
 
     private final int argb;
+    private final LampShape shape;
 
-    DeviceLamp(int argb)
+    DeviceLamp(int argb, LampShape shape)
     {
         this.argb = argb;
+        this.shape = shape;
     }
 
     /** Full ARGB colour, alpha 255. */
@@ -49,10 +51,28 @@ public enum DeviceLamp
         return argb & 0xFFFFFF;
     }
 
+    /**
+     * Shape outlining this state on the lamp, or {@code null} for
+     * {@link #OFF} (a dark lamp shows no silhouette).
+     */
+    public LampShape shape()
+    {
+        return shape;
+    }
+
     /** True when the lamp is expected to be visible (not {@link #OFF}). */
     public boolean lit()
     {
         return this != OFF;
+    }
+
+    /**
+     * Null-safe state lookup: an unknown (missing) state reads as
+     * {@link #OFF}, so callers can pass an unresolved lamp straight through.
+     */
+    public static DeviceLamp resolve(DeviceLamp lamp)
+    {
+        return lamp == null ? OFF : lamp;
     }
 
     /** Derives a lamp from the device flags only. */

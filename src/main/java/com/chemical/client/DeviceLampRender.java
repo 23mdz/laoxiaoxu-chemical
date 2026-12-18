@@ -8,8 +8,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  *
  * <p>A dark 4x4 bezel sits slightly above the block top and the 3x3 lamp is
  * drawn on top of it with a full-bright light value, so the lamp is readable
- * in the dark and from above. The host renderer picks the {@link DeviceLamp}
- * state; this helper only draws it.</p>
+ * in the dark and from above. The footprint stays 3x3 (x 12..15, z 1..4); a
+ * dark base is always drawn and the lit cells trace the state's
+ * {@link LampShape}, so the state can be read without colour: square = run,
+ * triangle = alarm, cross = fault. The host renderer picks the
+ * {@link DeviceLamp} state; this helper only draws it.</p>
  */
 final class DeviceLampRender
 {
@@ -20,28 +23,70 @@ final class DeviceLampRender
     private static final float X1 = 15f;
     private static final float Z0 = 1f;
     private static final float Z1 = 4f;
+    /** One lamp pixel on the 3x3 grid. */
+    private static final float CELL = 1f;
+    /** Base and lit cap split the original 16.06..16.20 lamp height. */
+    private static final float BASE_Y0 = 16.06f;
+    private static final float BASE_Y1 = 16.18f;
+    private static final float CAP_Y1 = 16.20f;
     private static final float BEZEL_PAD = 0.5f;
     private static final int BEZEL_COLOUR = 0x1E2228;
+
+    /** Cell indices ({@code row * 3 + column}) lit for the triangle. */
+    private static final int[] TRIANGLE_CELLS = {1, 4, 6, 7, 8};
+    /** Cell indices lit for the diagonal cross. */
+    private static final int[] CROSS_CELLS = {0, 2, 4, 6, 8};
 
     private DeviceLampRender()
     {
     }
 
     /**
-     * Draws the bezel and the coloured 3x3 lamp. {@code vc} must be the vertex
+     * Draws the bezel and the state lamp. {@code vc} must be the vertex
      * consumer of a translucent fill render type; a {@code null} lamp draws
      * the dark off state.
      */
     static void draw(PoseStack pose, VertexConsumer vc, DeviceLamp lamp, int overlay)
     {
-        DeviceLamp state = lamp == null ? DeviceLamp.OFF : lamp;
+        DeviceLamp state = DeviceLamp.resolve(lamp);
+        LampShape shape = state.shape();
         GlassGeometry.box(pose, vc,
                 X0 - BEZEL_PAD, 16.01f, Z0 - BEZEL_PAD,
                 X1 + BEZEL_PAD, 16.06f, Z1 + BEZEL_PAD,
                 BEZEL_COLOUR, 255, FULL_BRIGHT, overlay);
+        // Dark base: the off colour is also the unlit part of every shape, so
+        // the silhouette stays readable in daylight and at full brightness.
         GlassGeometry.box(pose, vc,
-                X0, 16.06f, Z0,
-                X1, 16.20f, Z1,
-                state.rgb(), 255, FULL_BRIGHT, overlay);
+                X0, BASE_Y0, Z0,
+                X1, BASE_Y1, Z1,
+                DeviceLamp.OFF.rgb(), 255, FULL_BRIGHT, overlay);
+        if (shape == null)
+        {
+            GlassGeometry.box(pose, vc,
+                    X0, BASE_Y1, Z0,
+                    X1, CAP_Y1, Z1,
+                    DeviceLamp.OFF.rgb(), 255, FULL_BRIGHT, overlay);
+            return;
+        }
+        if (shape == LampShape.SQUARE)
+        {
+            GlassGeometry.box(pose, vc,
+                    X0, BASE_Y1, Z0,
+                    X1, CAP_Y1, Z1,
+                    state.rgb(), 255, FULL_BRIGHT, overlay);
+            return;
+        }
+        int[] cells = shape == LampShape.TRIANGLE ? TRIANGLE_CELLS : CROSS_CELLS;
+        for (int cell : cells)
+        {
+            int column = cell % 3;
+            int row = cell / 3;
+            float cx = X0 + column * CELL;
+            float cz = Z0 + row * CELL;
+            GlassGeometry.box(pose, vc,
+                    cx, BASE_Y1, cz,
+                    cx + CELL, CAP_Y1, cz + CELL,
+                    state.rgb(), 255, FULL_BRIGHT, overlay);
+        }
     }
 }
