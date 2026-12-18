@@ -52,6 +52,35 @@ $auditTail = Get-Content $audit -Tail 3 | Out-String
 Log $auditTail.Trim()
 if ($LASTEXITCODE -ne 0) { $summary += "AUDIT: FAIL"; } else { $summary += "AUDIT: OK" }
 
+# V18 product-use gate: every product needs >=2 real recipe consumers or one
+# implemented world effect. It now also covers the adhesive demand added to the
+# distillation-column recipe.
+$productUse = Join-Path $logDir "product-use-audit.log"
+& $py (Join-Path $PSScriptRoot "audit_product_uses.py") *> $productUse
+$productUseExit = $LASTEXITCODE
+$productUseTail = Get-Content $productUse -Tail 2 | Out-String
+Log $productUseTail.Trim()
+if ($productUseExit -ne 0) { $summary += "PRODUCT-USE: FAIL"; } else { $summary += "PRODUCT-USE: OK" }
+
+# V18 product-economy gate: every product has use, demand and recycling
+# relations, exactly two of six demand classes, and five categories each have
+# at least two products. Bad relation data is a hard failure (no silent skip).
+$productEconomy = Join-Path $logDir "product-economy-audit.log"
+& $py (Join-Path $PSScriptRoot "audit_product_economy.py") *> $productEconomy
+$productEconomyExit = $LASTEXITCODE
+$productEconomyTail = Get-Content $productEconomy -Tail 3 | Out-String
+Log $productEconomyTail.Trim()
+if ($productEconomyExit -ne 0) { $summary += "PRODUCT-ECONOMY: FAIL"; } else { $summary += "PRODUCT-ECONOMY: OK" }
+
+# V18 audit regressions: malformed relations must keep failing loudly even if
+# the shipped data currently passes. This runs the script's Python unit tests.
+$productEconomyTests = Join-Path $logDir "product-economy-tests.log"
+& $py (Join-Path $PSScriptRoot "test_audit_product_economy.py") *> $productEconomyTests
+$productEconomyTestsExit = $LASTEXITCODE
+$productEconomyTestsTail = Get-Content $productEconomyTests -Tail 2 | Out-String
+Log $productEconomyTestsTail.Trim()
+if ($productEconomyTestsExit -ne 0) { $summary += "PRODUCT-ECONOMY-TESTS: FAIL"; } else { $summary += "PRODUCT-ECONOMY-TESTS: OK" }
+
 # V13 language gate: en_us/zh_cn are the shipped languages and must stay 100%
 # complete with zero placeholder errors; any other language present in the
 # lang directory is checked at --min 0.95. Missing keys fall back to en_us at

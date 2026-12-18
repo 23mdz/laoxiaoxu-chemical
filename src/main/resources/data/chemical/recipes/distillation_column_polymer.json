@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "IPI",
-    "BPB",
+    "BAB",
     "IPI"
   ],
   "key": {
@@ -14,6 +14,9 @@
     },
     "B": {
       "item": "chemical:polymer_insulation_block"
+    },
+    "A": {
+      "item": "chemical:polymer_adhesive"
     }
   },
   "result": {
