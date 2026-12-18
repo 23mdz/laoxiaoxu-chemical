@@ -34,6 +34,8 @@ import com.chemical.reaction.route.RouteChainRegistry;
 import com.chemical.reaction.route.RouteQuery;
 import com.chemical.reaction.route.RouteReport;
 import com.chemical.reaction.route.RouteResult;
+import com.chemical.reaction.route.RouteSearch;
+import com.chemical.reaction.route.RouteSearchReport;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -276,6 +278,26 @@ public final class ChemicalCommands
                                         .executes(ctx -> routes(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "target"),
                                                 IntegerArgumentType.getInteger(ctx, "maxSteps"))))))
+                // V16: ranked target-to-route search and route-to-equipment
+                // advice. Kept as a separate `route` subtree so the older
+                // `routes` command stays byte-for-byte compatible.
+                .then(Commands.literal("route")
+                        .then(Commands.literal("search")
+                                .then(Commands.argument("target", StringArgumentType.word())
+                                        .executes(ctx -> routeSearch(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "target"), null))
+                                        .then(Commands.argument("available", StringArgumentType.greedyString())
+                                                .executes(ctx -> routeSearch(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "target"),
+                                                        StringArgumentType.getString(ctx, "available"))))))
+                        .then(Commands.literal("equipment")
+                                .then(Commands.argument("target", StringArgumentType.word())
+                                        .executes(ctx -> routeEquipment(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "target"), null))
+                                        .then(Commands.argument("available", StringArgumentType.greedyString())
+                                                .executes(ctx -> routeEquipment(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "target"),
+                                                        StringArgumentType.getString(ctx, "available")))))))
                 // V15.1: authored >=3-step reaction chains (RouteChainRegistry).
                 .then(Commands.literal("chains")
                         .executes(ctx -> chains(ctx.getSource(), null))
@@ -1542,6 +1564,72 @@ public final class ChemicalCommands
         }
         for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
         return result.routes().size();
+    }
+
+    /**
+     * V16 {@code /chemical route search <target> [available]}: ranks every
+     * candidate route by step count, condition satisfaction, scientific
+     * credibility and equipment availability. {@code available} is an optional
+     * comma-separated equipment id list the player can provide (for example
+     * {@code flask,heating_mantle}); without it no equipment is assumed and
+     * every required item is reported missing. Works from the console/RCON and
+     * never asks for a player.
+     */
+    private static int routeSearch(CommandSourceStack source, String target, String available)
+    {
+        RouteSearch.Result result = RouteSearch.fromRegistry().search(RouteSearch.Query.of(target)
+                .withAvailableEquipment(parseEquipmentList(available)));
+        List<String> lines = RouteSearchReport.lines(result, ROUTE_COMMAND_PRINTED_ROUTES);
+        if (!result.hasProposals())
+        {
+            source.sendFailure(Component.literal(lines.get(0)));
+            for (int i = 1; i < lines.size(); i++)
+            {
+                String extra = lines.get(i);
+                source.sendSuccess(() -> Component.literal(extra), false);
+            }
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return result.proposals().size();
+    }
+
+    /**
+     * V16 {@code /chemical route equipment <target> [available]}: compares the
+     * equipment requirements and missing items of the candidate routes for one
+     * target. Same optional comma-separated availability list as
+     * {@code route search}.
+     */
+    private static int routeEquipment(CommandSourceStack source, String target, String available)
+    {
+        RouteSearch.Result result = RouteSearch.fromRegistry().search(RouteSearch.Query.of(target)
+                .withAvailableEquipment(parseEquipmentList(available)));
+        List<String> lines = RouteSearchReport.equipmentLines(result, ROUTE_COMMAND_PRINTED_ROUTES);
+        if (!result.hasProposals())
+        {
+            source.sendFailure(Component.literal(lines.get(0)));
+            for (int i = 1; i < lines.size(); i++)
+            {
+                String extra = lines.get(i);
+                source.sendSuccess(() -> Component.literal(extra), false);
+            }
+            return 0;
+        }
+        for (String line : lines) source.sendSuccess(() -> Component.literal(line), false);
+        return result.proposals().size();
+    }
+
+    /** Comma-separated equipment ids, trimmed/lower-cased; blank or null is the empty set. */
+    private static Set<String> parseEquipmentList(String available)
+    {
+        if (available == null || available.isBlank()) return Set.of();
+        Set<String> ids = new LinkedHashSet<>();
+        for (String part : available.split(","))
+        {
+            String id = part.trim().toLowerCase(Locale.ROOT);
+            if (!id.isEmpty()) ids.add(id);
+        }
+        return Set.copyOf(ids);
     }
 
     /**

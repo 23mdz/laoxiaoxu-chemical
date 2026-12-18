@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "每一类都能在服务器安全设置里单独关闭；这些数值只为游戏平衡，不是现实医学或毒理建议。",
   "chemical.guide.page.5.3.title": "单位、词典与搜索",
   "chemical.guide.page.5.3.line.1": "温度可显示为 K、°C 或 °F，压力可显示为 kPa、bar 或 atm；/chemical units 查看并切换，加 temperature c|k|f 或 pressure kpa|bar|atm，只影响显示。",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary 列出 14 条双语词条，加词条名可看解释；/chemical search 默认关闭，开启后只返回外部链接，需管理员用 /chemical knowledge adopt 审核后才进本服知识库。",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary 列出 16 条双语词条，可按关键词或别名搜索，加词条名可看解释；/chemical route search <target> 对候选路线排序；/chemical search 默认关闭，开启后只返回外部链接，需管理员用 /chemical knowledge adopt 审核后才进本服知识库。",
   "chemical.guide.short.5.1": "药物·感染",
   "chemical.guide.short.5.2": "危害",
   "chemical.guide.short.5.3": "查询",

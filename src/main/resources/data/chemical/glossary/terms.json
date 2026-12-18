@@ -7,6 +7,7 @@
       "term_zh": "氧化",
       "definition_en": "Loss of electrons by a species, or an increase in its oxidation number; the reducing agent is oxidised.",
       "definition_zh": "物质失去电子（氧化数升高）的过程；还原剂在反应中被氧化。",
+      "aliases": ["redox", "oxidisation"],
       "links": ["reduction", "half_cell"]
     },
     {
@@ -15,6 +16,7 @@
       "term_zh": "还原",
       "definition_en": "Gain of electrons by a species, or a decrease in its oxidation number; the oxidising agent is reduced.",
       "definition_zh": "物质得到电子（氧化数降低）的过程；氧化剂在反应中被还原。",
+      "aliases": ["redox_reduction"],
       "links": ["oxidation", "half_cell"]
     },
     {
@@ -112,6 +114,24 @@
       "definition_en": "Cleavage of a bond by water, as when an ester is split back into an acid and an alcohol.",
       "definition_zh": "水参与断键的反应，例如酯水解重新生成酸和醇。",
       "links": ["esterification", "nucleophile", "equilibrium"]
+    },
+    {
+      "id": "route",
+      "term_en": "Route",
+      "term_zh": "路线",
+      "definition_en": "An ordered series of kinetic steps that turns raw materials into a target substance, computed from the open reaction network; alternatives are ranked by step count, conditions, credibility and equipment.",
+      "definition_zh": "由开放反应网络计算出的、把原料转化为目标物质的有序动力学步骤序列；备选路线按步骤数、条件、可信度和设备排序。",
+      "aliases": ["route_search", "reaction_route", "pathway", "路线搜索"],
+      "links": ["catalysis", "equilibrium"]
+    },
+    {
+      "id": "alias",
+      "term_en": "Alias",
+      "term_zh": "别名",
+      "definition_en": "An alternative name or keyword for a substance, apparatus or glossary term; searches resolve aliases so a legacy id or common name still finds the current entry.",
+      "definition_zh": "物质、器材或词典词条的替代名称或关键词；搜索会解析别名，使旧 id 或俗名仍能找到当前条目。",
+      "aliases": ["aliases", "synonym", "关键词", "别名映射"],
+      "links": ["route"]
     }
   ]
 }

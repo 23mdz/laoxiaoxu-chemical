@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "Cada clase se puede desactivar en los ajustes de seguridad del servidor; todos los valores son equilibrio de juego, no consejo médico.",
   "chemical.guide.page.5.3.title": "Unidades, glosario y búsqueda",
   "chemical.guide.page.5.3.line.1": "La temperatura puede mostrarse en K, °C o °F y la presión en kPa, bar o atm; /chemical units muestra la elección y la cambia con temperature c|k|f o pressure kpa|bar|atm, solo en pantalla.",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary enumera 14 términos bilingües y explica uno por su nombre; /chemical search está desactivado por defecto, devuelve solo enlaces externos y un administrador debe revisar y adoptar un resultado antes de que entre en la base de conocimiento.",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary enumera 16 términos bilingües, los busca por palabra clave o alias y explica uno por su nombre; /chemical route search <target> ordena las rutas candidatas; /chemical search está desactivado por defecto, devuelve solo enlaces externos y un administrador debe revisar y adoptar un resultado antes de que entre en la base de conocimiento.",
   "chemical.guide.short.5.1": "Fármacos",
   "chemical.guide.short.5.2": "Peligros",
   "chemical.guide.short.5.3": "Consulta",

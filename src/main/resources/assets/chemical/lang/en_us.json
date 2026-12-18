@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "Each class can be switched off in the server safety settings; all values are game balance, not medical advice.",
   "chemical.guide.page.5.3.title": "Units, Glossary & Search",
   "chemical.guide.page.5.3.line.1": "Temperature can show K, °C or °F and pressure kPa, bar or atm; /chemical units shows the choice and switches it with temperature c|k|f or pressure kpa|bar|atm, display only.",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary lists 14 bilingual terms and explains one by name; /chemical search is off by default, returns external links only, and an admin must review and adopt a result before it enters the knowledge base.",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary lists 16 bilingual terms, searches them by keyword or alias, and explains one by name; /chemical route search <target> ranks candidate routes; /chemical search is off by default, returns external links only, and an admin must review and adopt a result before it enters the knowledge base.",
   "chemical.guide.short.5.1": "Drugs",
   "chemical.guide.short.5.2": "Hazards",
   "chemical.guide.short.5.3": "Lookup",

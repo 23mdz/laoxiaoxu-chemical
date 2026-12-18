@@ -38,9 +38,12 @@ public final class GlossaryCommand
 {
     public static final String ROOT = "chemical";
     public static final String NAME = "glossary";
+    /** V16 keyword search subcommand: {@code /chemical glossary search <keyword>}. */
+    public static final String SEARCH = "search";
     public static final String LANG_FLAG = "--lang";
     public static final String LANG_ARGUMENT = "lang";
     public static final String ID_ARGUMENT = "id";
+    public static final String KEYWORD_ARGUMENT = "keyword";
 
     /** Client language by default; replaced by {@link #setLanguageSupplier}. */
     private static final Supplier<String> FALLBACK_LANGUAGE = () -> "en";
@@ -66,6 +69,21 @@ public final class GlossaryCommand
                                                 .executes(context -> show(context.getSource(),
                                                         StringArgumentType.getString(context, ID_ARGUMENT),
                                                         StringArgumentType.getString(context, LANG_ARGUMENT))))))
+                        // V16 keyword search: route/alias keywords and term aliases.
+                        .then(Commands.literal(SEARCH)
+                                .then(Commands.literal(LANG_FLAG)
+                                        .then(Commands.argument(LANG_ARGUMENT, StringArgumentType.word())
+                                                .then(Commands.argument(KEYWORD_ARGUMENT,
+                                                                StringArgumentType.greedyString())
+                                                        .executes(context -> search(context.getSource(),
+                                                                StringArgumentType.getString(context,
+                                                                        KEYWORD_ARGUMENT),
+                                                                StringArgumentType.getString(context,
+                                                                        LANG_ARGUMENT))))))
+                                .then(Commands.argument(KEYWORD_ARGUMENT, StringArgumentType.greedyString())
+                                        .executes(context -> search(context.getSource(),
+                                                StringArgumentType.getString(context, KEYWORD_ARGUMENT),
+                                                null))))
                         // <id> [--lang <lang>]
                         .then(Commands.argument(ID_ARGUMENT, StringArgumentType.word())
                                 .executes(context -> show(context.getSource(),
@@ -196,6 +214,45 @@ public final class GlossaryCommand
         }
         source.sendSuccess(() -> links, false);
         return 1;
+    }
+
+    /**
+     * V16 {@code /chemical glossary search <keyword> [--lang]}: keyword search
+     * over ids, names, aliases and definitions. The keyword may be the literal
+     * {@code route} or {@code alias} (both shipped terms have aliases), or any
+     * declared alias such as {@code redox}. Matches are printed as clickable
+     * term lines carrying their aliases.
+     */
+    private static int search(CommandSourceStack source, String keyword, String requestedLanguage)
+    {
+        String language = resolveLanguage(source, requestedLanguage);
+        if (language == null) return 0;
+        GlossaryRegistry.ensureLoaded();
+        List<GlossaryRegistry.Term> matches = GlossaryRegistry.search(keyword);
+        if (matches.isEmpty())
+        {
+            source.sendFailure(Component.literal(language.equals("zh")
+                    ? "未找到匹配的化学词典词条：" + keyword
+                    : "No glossary term matches: " + keyword));
+            return 0;
+        }
+        String explicit = requestedLanguage == null ? null : language;
+        source.sendSuccess(() -> Component.literal(language.equals("zh")
+                ? "化学词典搜索“" + keyword + "”（" + matches.size() + " 条）"
+                : "Chemical glossary search \"" + keyword + "\" (" + matches.size() + " match(es))"), false);
+        for (GlossaryRegistry.Term term : matches)
+        {
+            String label = language.equals("zh")
+                    ? term.termZh() + " (" + term.termEn() + ")  [" + term.id() + "]"
+                    : term.termEn() + " (" + term.termZh() + ")  [" + term.id() + "]";
+            String aliases = term.aliases().isEmpty() ? ""
+                    : (language.equals("zh") ? "  别名：" : "  aliases: ")
+                            + String.join("/", term.aliases());
+            source.sendSuccess(() -> Component.literal(label + aliases).withStyle(style -> style
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                            clickCommand(term.id(), explicit)))), false);
+        }
+        return matches.size();
     }
 
     /** Null when the explicit token is invalid (a failure message is sent). */

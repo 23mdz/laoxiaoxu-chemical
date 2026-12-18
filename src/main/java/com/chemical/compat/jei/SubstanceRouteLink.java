@@ -1,0 +1,43 @@
+package com.chemical.compat.jei;
+
+import com.chemical.reaction.route.RouteProposal;
+import com.chemical.reaction.route.RouteReport;
+import com.chemical.reaction.route.RouteSearch;
+
+import java.util.Locale;
+
+/**
+ * V16 pure-Java text of the candidate-route entry on a substance JEI page.
+ *
+ * <p>The JEI plugin draws this line next to the existing inferred-uses line, so
+ * a substance page links to the computed route alternatives instead of only
+ * listing uses. Kept out of the JEI class so JUnit can assert it without JEI or
+ * Minecraft being present. UNKNOWN evidence is printed as UNKNOWN, never
+ * upgraded.</p>
+ */
+public final class SubstanceRouteLink
+{
+    /** Text shown when no candidate route was computed for the substance. */
+    public static final String NONE = "routes: none computed";
+
+    private SubstanceRouteLink()
+    {
+    }
+
+    /** Candidate-route entry for one ranked search result, or {@link #NONE}. */
+    public static String line(RouteSearch.Result result)
+    {
+        if (result == null || !result.hasProposals()) return NONE;
+        RouteProposal best = result.proposals().get(0);
+        return "routes: " + result.proposals().size() + " candidate(s), best "
+                + RouteReport.summary(best.route())
+                + " [score=" + String.format(Locale.ROOT, "%.2f", best.score())
+                + ", evidence=" + best.evidence().token() + "]";
+    }
+
+    /** Route-search hint used on pages where no search was run. */
+    public static String commandHint()
+    {
+        return "routes: /chemical route search <target>";
+    }
+}

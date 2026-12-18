@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "각 분류는 서버 안전 설정에서 끌 수 있습니다. 모든 수치는 게임 밸런스이며 의학적 조언이 아닙니다.",
   "chemical.guide.page.5.3.title": "단위, 용어집 및 검색",
   "chemical.guide.page.5.3.line.1": "온도는 K, °C 또는 °F로, 압력은 kPa, bar 또는 atm으로 표시할 수 있습니다. /chemical units로 현재 선택을 보고 temperature c|k|f 또는 pressure kpa|bar|atm으로 전환합니다. 표시만 바뀝니다.",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary는 14개 이중 언어 용어를 나열하고 이름으로 하나를 설명합니다. /chemical search는 기본적으로 꺼져 있고 외부 링크만 반환합니다. 관리자가 결과를 검토하고 채택해야 지식 기반에 들어갑니다.",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary는 16개 이중 언어 용어를 나열하고 키워드나 별칭으로 검색하며 이름으로 하나를 설명합니다. /chemical route search <target>은 후보 경로의 순위를 매깁니다. /chemical search는 기본적으로 꺼져 있고 외부 링크만 반환합니다. 관리자가 결과를 검토하고 채택해야 지식 기반에 들어갑니다.",
   "chemical.guide.short.5.1": "약물",
   "chemical.guide.short.5.2": "위험",
   "chemical.guide.short.5.3": "조회",

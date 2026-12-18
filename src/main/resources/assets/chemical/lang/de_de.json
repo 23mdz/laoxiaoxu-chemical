@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "Jede Klasse lässt sich in den Sicherheitseinstellungen des Servers abschalten; alle Werte dienen der Spielbalance und sind kein medizinischer Rat.",
   "chemical.guide.page.5.3.title": "Einheiten, Glossar & Suche",
   "chemical.guide.page.5.3.line.1": "Temperatur kann K, °C oder °F anzeigen und Druck kPa, bar oder atm; /chemical units zeigt die Wahl und schaltet sie mit temperature c|k|f oder pressure kpa|bar|atm um, nur für die Anzeige.",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary listet 14 zweisprachige Begriffe auf und erklärt einen davon per Namen; /chemical search ist standardmäßig aus, liefert nur externe Links, und ein Admin muss ein Ergebnis prüfen und übernehmen, bevor es in die Wissensbasis gelangt.",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary listet 16 zweisprachige Begriffe auf, durchsucht sie per Stichwort oder Alias und erklärt einen davon per Namen; /chemical route search <target> sortiert Kandidatenrouten; /chemical search ist standardmäßig aus, liefert nur externe Links, und ein Admin muss ein Ergebnis prüfen und übernehmen, bevor es in die Wissensbasis gelangt.",
   "chemical.guide.short.5.1": "Medikamente",
   "chemical.guide.short.5.2": "Gefahren",
   "chemical.guide.short.5.3": "Nachschlagen",

@@ -1,0 +1,68 @@
+package com.chemical.compat.jei;
+
+import com.chemical.reaction.Reaction;
+import com.chemical.reaction.route.RouteBrowser;
+import com.chemical.reaction.route.RouteEvidence;
+import com.chemical.reaction.route.RouteSearch;
+import com.chemical.reaction.route.RouteTestSupport;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * V16 pure-Java content of the candidate-route entry shown on a substance JEI
+ * page (the page itself is covered by the client walkthrough, not JUnit).
+ */
+class SubstanceRouteLinkTest
+{
+    private static RouteSearch.Result result(RouteSearch.EvidenceResolver resolver)
+    {
+        Reaction step = RouteTestSupport.reaction("rs_sl_step", "rs_sl_a", "rs_sl_t",
+                List.of("REACTOR"), 20.0, 200.0);
+        RouteBrowser browser = RouteBrowser.of(List.of(step));
+        RouteSearch search = resolver == null
+                ? RouteSearch.of(browser) : RouteSearch.of(browser, resolver);
+        return search.search(RouteTestSupport.satisfiedQuery("rs_sl_t"));
+    }
+
+    @Test
+    void lineNamesCandidateCountBestRouteScoreAndEvidence()
+    {
+        String line = SubstanceRouteLink.line(result(null));
+        assertTrue(line.contains("routes: 1 candidate(s), best rs_sl_step -> rs_sl_t"), line);
+        assertTrue(line.contains("[score=90.00, evidence=ESTIMATED]"), line);
+    }
+
+    @Test
+    void unknownEvidenceIsShownAsUnknownAndNeverUpgraded()
+    {
+        String line = SubstanceRouteLink.line(result(step -> RouteEvidence.UNKNOWN));
+        assertTrue(line.contains("evidence=UNKNOWN"), line);
+        assertFalse(line.contains("LITERATURE"), line);
+        assertFalse(line.contains("DATA_SUPPORTED"), line);
+        assertFalse(line.contains("ESTIMATED"), line);
+    }
+
+    @Test
+    void missingOrEmptySearchResultUsesTheNoneEntry()
+    {
+        assertEquals(SubstanceRouteLink.NONE, SubstanceRouteLink.line(null));
+        Reaction step = RouteTestSupport.reaction("rs_sl_step", "rs_sl_a", "rs_sl_t",
+                List.of("REACTOR"), 20.0, 200.0);
+        RouteSearch search = RouteSearch.of(RouteBrowser.of(List.of(step)));
+        RouteSearch.Result missing = search.search(RouteTestSupport.satisfiedQuery("rs_sl_missing"));
+        assertEquals(SubstanceRouteLink.NONE, SubstanceRouteLink.line(missing));
+        assertTrue(SubstanceRouteLink.NONE.startsWith("routes:"));
+    }
+
+    @Test
+    void commandHintPointsAtTheRouteSearchCommand()
+    {
+        assertTrue(SubstanceRouteLink.commandHint().contains("/chemical route search <target>"));
+        assertFalse(SubstanceRouteLink.commandHint().isBlank());
+    }
+}

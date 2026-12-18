@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "各分類はサーバーの安全設定で無効にできる。すべての数値はゲームバランスのための値であり、医学的助言ではない。",
   "chemical.guide.page.5.3.title": "単位、用語集、検索",
   "chemical.guide.page.5.3.line.1": "温度は K、°C、°F、圧力は kPa、bar、atm で表示できる。/chemical units で現在の設定を確認し、temperature c|k|f または pressure kpa|bar|atm で切り替える（表示のみ）。",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary は14個のバイリンガル用語を一覧表示し、名前を指定すると説明する。/chemical search は既定でオフで、外部リンクのみを返す。管理者が確認して採用するまで知識ベースには入らない。",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary は16個のバイリンガル用語を一覧表示し、キーワードや別名で検索でき、名前を指定すると説明する。/chemical route search <target> は候補ルートを順位付けする。/chemical search は既定でオフで、外部リンクのみを返す。管理者が確認して採用するまで知識ベースには入らない。",
   "chemical.guide.short.5.1": "薬物",
   "chemical.guide.short.5.2": "危険",
   "chemical.guide.short.5.3": "検索",

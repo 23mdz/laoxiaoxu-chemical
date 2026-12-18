@@ -16,6 +16,7 @@ import com.chemical.reaction.route.Route;
 import com.chemical.reaction.route.RouteBrowser;
 import com.chemical.reaction.route.RouteConditions;
 import com.chemical.reaction.route.RouteResult;
+import com.chemical.reaction.route.RouteSearch;
 import com.chemical.reaction.route.RouteStep;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -111,10 +112,6 @@ public class ChemicalJeiPlugin implements IModPlugin
     @Override
     public void registerRecipes(IRecipeRegistration registration)
     {
-        List<SubstanceInfo> substances = new ArrayList<>();
-        for (Substance substance : SubstanceManager.all()) substances.add(new SubstanceInfo(substance));
-        registration.addRecipes(SUBSTANCE_TYPE, substances);
-
         List<ReactionInfo> reactions = new ArrayList<>();
         for (Reaction reaction : ReactionRegistry.all()) reactions.add(new ReactionInfo(reaction));
         registration.addRecipes(REACTION_TYPE, reactions);
@@ -123,11 +120,18 @@ public class ChemicalJeiPlugin implements IModPlugin
         // Bounded and deterministic; the category shows the alternatives, so it
         // does not collapse the open reaction network into one recipe.
         List<RouteInfo> routes = new ArrayList<>();
+        Map<String, RouteSearch.Result> routeEntries = new HashMap<>();
         try
         {
             RouteBrowser browser = RouteBrowser.fromRegistry();
+            RouteSearch search = RouteSearch.of(browser);
             for (RouteResult result : browser.interestingTargets(4, 3, 80))
+            {
                 routes.add(new RouteInfo(result));
+                RouteSearch.Result ranked = search.evaluate(result,
+                        RouteSearch.Query.of(result.target()).withMaxRoutes(3));
+                if (ranked.hasProposals()) routeEntries.put(result.target(), ranked);
+            }
         }
         catch (RuntimeException e)
         {
@@ -135,18 +139,27 @@ public class ChemicalJeiPlugin implements IModPlugin
             com.chemical.ChemicalMod.LOGGER.error("Could not compute JEI reaction routes", e);
         }
         registration.addRecipes(ROUTE_TYPE, routes);
+
+        // V16: substance pages carry a candidate-route entry next to the uses
+        // entry. Only targets with a computed route get the ranked line; every
+        // other substance says "none computed" instead of inventing one.
+        List<SubstanceInfo> substances = new ArrayList<>();
+        for (Substance substance : SubstanceManager.all())
+            substances.add(new SubstanceInfo(substance, routeEntries.get(substance.id())));
+        registration.addRecipes(SUBSTANCE_TYPE, substances);
     }
 
     /**
      * Wrapper so JEI can show a substance. The identity view is resolved once
      * per entry at registration time; the page itself never computes recipes.
      */
-    public record SubstanceInfo(Substance substance, SubstanceIdentity identity)
+    public record SubstanceInfo(Substance substance, SubstanceIdentity identity, String routeLine)
     {
-        public SubstanceInfo(Substance substance)
+        public SubstanceInfo(Substance substance, RouteSearch.Result routeSearch)
         {
             this(substance, SubstanceIdentity.of(substance,
-                    SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY)));
+                            SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY)),
+                    SubstanceRouteLink.line(routeSearch));
         }
 
         public String title()
@@ -204,7 +217,7 @@ public class ChemicalJeiPlugin implements IModPlugin
     public static class SubstanceCategory implements IRecipeCategory<SubstanceInfo>
     {
         private static final int WIDTH = 176;
-        private static final int HEIGHT = 122;
+        private static final int HEIGHT = 132;
         private static final int LINE = 10;
         private final IDrawable background;
         private final IDrawable icon;
@@ -292,6 +305,12 @@ public class ChemicalJeiPlugin implements IModPlugin
             // line only reports the use estimate; the page still shows no
             // recipe, production or acquisition information.
             graphics.drawString(font, clipped(font, "uses: " + recipe.usesLine()), 4, y,
+                    0xFF606060, false);
+            y += LINE;
+            // V16 candidate-route entry: the page links to the ranked route
+            // alternatives; the line is plain text so it never adds a synthetic
+            // recipe to JEI.
+            graphics.drawString(font, clipped(font, recipe.routeLine()), 4, y,
                     0xFF606060, false);
         }
 

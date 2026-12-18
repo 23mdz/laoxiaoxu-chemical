@@ -986,7 +986,7 @@
   "chemical.guide.page.5.2.line.2": "每一類都能在伺服器安全設定裡單獨關閉；這些數值只為遊戲平衡，不是現實醫學或毒理建議。",
   "chemical.guide.page.5.3.title": "單位、詞典與搜尋",
   "chemical.guide.page.5.3.line.1": "溫度可顯示為 K、°C 或 °F，壓力可顯示為 kPa、bar 或 atm；/chemical units 檢視並切換，加 temperature c|k|f 或 pressure kpa|bar|atm，只影響顯示。",
-  "chemical.guide.page.5.3.line.2": "/chemical glossary 列出 14 條雙語詞條，加詞條名可看解釋；/chemical search 預設關閉，開啟後只返回外部連結，需管理員用 /chemical knowledge adopt 審核後才進本服知識庫。",
+  "chemical.guide.page.5.3.line.2": "/chemical glossary 列出 16 條雙語詞條，可按關鍵詞或別名搜尋，加詞條名可看解釋；/chemical route search <target> 對候選路線排序；/chemical search 預設關閉，開啟後只返回外部連結，需管理員用 /chemical knowledge adopt 審核後才進本服知識庫。",
   "chemical.guide.short.5.1": "藥物·感染",
   "chemical.guide.short.5.2": "危害",
   "chemical.guide.short.5.3": "查詢",

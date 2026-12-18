@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -53,13 +54,27 @@ public final class GlossaryRegistry
     private static final java.util.regex.Pattern ID_PATTERN =
             java.util.regex.Pattern.compile("[a-z0-9_]+");
 
-    /** One glossary term; both languages are mandatory, links are ids. */
+    /**
+     * One glossary term; both languages are mandatory, links are ids. V16 adds
+     * optional search aliases/keywords (for example {@code redox} for oxidation,
+     * or {@code route_search} for the route term); a term without {@code aliases}
+     * keeps the original six-argument shape.
+     */
     public record Term(String id, String termEn, String termZh,
-                       String definitionEn, String definitionZh, List<String> links)
+                       String definitionEn, String definitionZh, List<String> links,
+                       List<String> aliases)
     {
         public Term
         {
             links = links == null ? List.of() : List.copyOf(links);
+            aliases = aliases == null ? List.of() : List.copyOf(aliases);
+        }
+
+        /** V3.3-compatible constructor: a term without search aliases. */
+        public Term(String id, String termEn, String termZh,
+                    String definitionEn, String definitionZh, List<String> links)
+        {
+            this(id, termEn, termZh, definitionEn, definitionZh, links, List.of());
         }
 
         public String term(String language)
@@ -226,6 +241,69 @@ public final class GlossaryRegistry
     {
         if (id == null || id.isBlank()) return Optional.empty();
         return Optional.ofNullable(terms.get(id));
+    }
+
+    /**
+     * V16 keyword search over ids, English/Chinese names, aliases and
+     * definitions. Matching is case-insensitive and treats '-'/' ' like '_'
+     * (the same normalisation as the other registries). Results are ranked:
+     * exact id, exact name, exact alias, then substring matches, with id order
+     * as the deterministic tie-breaker. Never null, never throws.
+     *
+     * <p>The shipped dictionary therefore supports the {@code route} and
+     * {@code alias} keywords (plus declared aliases such as {@code redox}); a
+     * data pack can add aliases to any term without touching code.</p>
+     */
+    public static List<Term> search(String keyword)
+    {
+        if (keyword == null || keyword.isBlank()) return List.of();
+        String raw = keyword.trim().toLowerCase(Locale.ROOT);
+        String normalized = normalizeKeyword(raw);
+        List<Match> matches = new ArrayList<>();
+        for (Term term : terms.values())
+        {
+            int score = matchScore(term, raw, normalized);
+            if (score > 0) matches.add(new Match(term, score));
+        }
+        matches.sort(Comparator.comparingInt(Match::score).reversed()
+                .thenComparing(match -> match.term().id()));
+        List<Term> out = new ArrayList<>(matches.size());
+        for (Match match : matches) out.add(match.term());
+        return List.copyOf(out);
+    }
+
+    private record Match(Term term, int score)
+    {
+    }
+
+    private static int matchScore(Term term, String raw, String normalized)
+    {
+        String id = term.id();
+        if (id.equals(raw) || normalizeKeyword(id).equals(normalized)) return 100;
+        String en = term.termEn().toLowerCase(Locale.ROOT);
+        String zh = term.termZh().toLowerCase(Locale.ROOT);
+        if (en.equals(raw) || zh.equals(raw)
+                || normalizeKeyword(en).equals(normalized) || normalizeKeyword(zh).equals(normalized))
+            return 95;
+        for (String alias : term.aliases())
+        {
+            String lower = alias.toLowerCase(Locale.ROOT);
+            if (lower.equals(raw) || normalizeKeyword(lower).equals(normalized)) return 90;
+        }
+        for (String alias : term.aliases())
+        {
+            String lower = alias.toLowerCase(Locale.ROOT);
+            if (lower.contains(raw) || normalizeKeyword(lower).contains(normalized)) return 70;
+        }
+        if (id.contains(normalized) || en.contains(raw) || zh.contains(raw)) return 60;
+        if (term.definitionEn().toLowerCase(Locale.ROOT).contains(raw)
+                || term.definitionZh().toLowerCase(Locale.ROOT).contains(raw)) return 20;
+        return 0;
+    }
+
+    private static String normalizeKeyword(String value)
+    {
+        return value.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
     }
 
     /** Every term sorted by id, so command and UI output is deterministic. */
@@ -410,7 +488,30 @@ public final class GlossaryRegistry
                 }
             }
         }
-        return new Term(id, termEn, termZh, definitionEn, definitionZh, links);
+        List<String> aliases = new ArrayList<>();
+        if (entry.has("aliases"))
+        {
+            JsonElement rawAliases = entry.get("aliases");
+            if (!rawAliases.isJsonArray())
+            {
+                ChemicalMod.LOGGER.warn("Glossary term '{}' in {}: 'aliases' is not an array, ignoring it",
+                        id, where);
+            }
+            else
+            {
+                for (JsonElement rawAlias : rawAliases.getAsJsonArray())
+                {
+                    if (!rawAlias.isJsonPrimitive() || !rawAlias.getAsJsonPrimitive().isString())
+                    {
+                        ChemicalMod.LOGGER.warn("Glossary term '{}' in {}: non-string alias ignored", id, where);
+                        continue;
+                    }
+                    String alias = rawAlias.getAsString().trim();
+                    if (!alias.isEmpty() && !aliases.contains(alias)) aliases.add(alias);
+                }
+            }
+        }
+        return new Term(id, termEn, termZh, definitionEn, definitionZh, links, aliases);
     }
 
     /** Trimmed non-blank string field, or null when absent / not a string. */

@@ -26,7 +26,8 @@ class GlossaryRegistryTest
     private static final List<String> REQUIRED_IDS = List.of(
             "oxidation", "reduction", "half_cell", "nucleophile", "electrophile",
             "catalysis", "activation_energy", "equilibrium", "activity", "mole",
-            "equivalent", "polymerization", "esterification", "hydrolysis");
+            "equivalent", "polymerization", "esterification", "hydrolysis",
+            "route", "alias");
 
     private static final String TWO_TERMS = """
             {
@@ -68,12 +69,12 @@ class GlossaryRegistryTest
     }
 
     @Test
-    void bundledDocumentHasTwelveToFifteenBilingualTerms()
+    void bundledDocumentHasSixteenBilingualTerms()
     {
-        assertEquals(14, GlossaryRegistry.loadBuiltin(), "the shipped dictionary must load");
+        assertEquals(16, GlossaryRegistry.loadBuiltin(), "the shipped dictionary must load");
         List<GlossaryRegistry.Term> terms = GlossaryRegistry.all();
-        assertTrue(terms.size() >= 12 && terms.size() <= 15,
-                "the glossary should ship 12-15 terms, got " + terms.size());
+        assertTrue(terms.size() >= 12 && terms.size() <= 20,
+                "the glossary should ship 12-20 terms, got " + terms.size());
         Set<String> ids = Set.copyOf(terms.stream().map(GlossaryRegistry.Term::id).toList());
         for (String id : REQUIRED_IDS)
             assertTrue(ids.contains(id), "missing required term " + id);
@@ -235,7 +236,7 @@ class GlossaryRegistryTest
                         + "\"links\":[]}]}", "temporary"));
         assertEquals(1, GlossaryRegistry.size());
 
-        assertEquals(14, GlossaryRegistry.reload());
+        assertEquals(16, GlossaryRegistry.reload());
         assertTrue(GlossaryRegistry.find("temporary").isEmpty(), "reload drops earlier documents");
         assertTrue(GlossaryRegistry.find("oxidation").isPresent());
     }
@@ -246,7 +247,7 @@ class GlossaryRegistryTest
         int first = GlossaryRegistry.loadBuiltin();
         int second = GlossaryRegistry.loadBuiltin();
         assertEquals(first, second);
-        assertEquals(14, GlossaryRegistry.all().size());
+        assertEquals(16, GlossaryRegistry.all().size());
         assertTrue(GlossaryRegistry.isLoaded());
     }
 }

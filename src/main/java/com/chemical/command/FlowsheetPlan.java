@@ -1,6 +1,7 @@
 package com.chemical.command;
 
 import com.chemical.reaction.route.Route;
+import com.chemical.reaction.route.RouteEquipment;
 import com.chemical.reaction.route.RouteResult;
 import com.chemical.reaction.route.RouteStep;
 
@@ -81,15 +82,10 @@ public final class FlowsheetPlan
     /** Aggregated apparatus requirement of a route, deterministic order. */
     public static List<Equipment> equipment(Route route)
     {
-        if (route == null) return List.of();
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        for (RouteStep step : route.steps())
-            for (String id : equipmentFor(step))
-                counts.merge(id, 1, Integer::sum);
-        List<Equipment> out = new ArrayList<>(counts.size());
-        for (Map.Entry<String, Integer> entry : counts.entrySet())
-            out.add(new Equipment(entry.getKey(), entry.getValue()));
-        out.sort(Comparator.comparing(Equipment::id));
+        List<RouteEquipment.Item> required = RouteEquipment.required(route);
+        List<Equipment> out = new ArrayList<>(required.size());
+        for (RouteEquipment.Item item : required)
+            out.add(new Equipment(item.id(), item.count()));
         return List.copyOf(out);
     }
 
@@ -100,61 +96,7 @@ public final class FlowsheetPlan
      */
     public static List<String> equipmentFor(RouteStep step)
     {
-        if (step == null) return List.of();
-        List<String> ids = new ArrayList<>();
-        List<String> flags = step.conditions().vesselFlags();
-        if (flags.isEmpty())
-        {
-            ids.add("flask");
-        }
-        else
-        {
-            boolean known = false;
-            for (String flag : flags)
-            {
-                List<String> mapped = equipmentForFlag(flag);
-                if (mapped.isEmpty())
-                {
-                    ids.add(flag.toLowerCase(Locale.ROOT));
-                    known = true;
-                    continue;
-                }
-                ids.addAll(mapped);
-                known = true;
-            }
-            if (!known) ids.add("flask");
-        }
-
-        if (step.conditions().minTemperatureC() > AMBIENT_TEMPERATURE_C) ids.add("heating_mantle");
-        if (step.conditions().maxTemperatureC() < AMBIENT_TEMPERATURE_C) ids.add("cooling_jacket");
-        if (step.conditions().minPressureKpa() > AMBIENT_PRESSURE_KPA) ids.add("compressor");
-        if (step.conditions().maxPressureKpa() < AMBIENT_PRESSURE_KPA) ids.add("pump");
-        if (step.conditions().phase() == com.chemical.reaction.Reaction.ChannelConditions.Phase.GAS)
-            ids.add("gas_bottle");
-        return List.copyOf(ids);
-    }
-
-    /**
-     * Apparatus family ids a vessel flag asks for. The mapping only uses
-     * families that exist in the shipped apparatus data; an unknown flag returns
-     * an empty list and is surfaced by its own id instead.
-     */
-    private static List<String> equipmentForFlag(String flag)
-    {
-        if (flag == null || flag.isBlank()) return List.of();
-        return switch (flag.trim().toUpperCase(Locale.ROOT))
-        {
-            case "REACTOR" -> List.of("flask");
-            case "MIXES" -> List.of("magnetic_stirrer");
-            case "DISTILLS" -> List.of("distilling_head", "fractionating_column", "condenser");
-            case "CONDENSES" -> List.of("condenser");
-            case "DRIES" -> List.of("drying_tube");
-            case "EVAPORATES" -> List.of("dish");
-            case "FILTERS" -> List.of("filter", "funnel");
-            case "SEPARATES" -> List.of("separating_funnel");
-            case "ELECTROLYSES" -> List.of("electrolysis_cell");
-            default -> List.of();
-        };
+        return RouteEquipment.forStep(step);
     }
 
     /**
