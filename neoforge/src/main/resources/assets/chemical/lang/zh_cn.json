@@ -1,4 +1,6 @@
 {
-  "block.chemical.test_block": "测试方块",
-  "item.chemical.test_block": "测试方块"
+  "block.chemical.test_block": "化学测试方块",
+  "item.chemical.test_block": "化学测试方块",
+  "block.chemical.reactor": "化学反应器（V20）",
+  "item.chemical.reactor": "化学反应器（V20）"
 }

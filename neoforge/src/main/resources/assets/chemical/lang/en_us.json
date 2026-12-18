@@ -1,4 +1,6 @@
 {
   "block.chemical.test_block": "Test Block",
-  "item.chemical.test_block": "Test Block"
+  "item.chemical.test_block": "Test Block",
+  "block.chemical.reactor": "Chemical Reactor (V20)",
+  "item.chemical.reactor": "Chemical Reactor (V20)"
 }

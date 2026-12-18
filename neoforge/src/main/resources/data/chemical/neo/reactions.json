@@ -1,0 +1,5 @@
+{
+  "reactions": [
+    { "id": "neo_dehydration", "input": "water", "output": "steam", "k_per_second": 0.02 }
+  ]
+}
