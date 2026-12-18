@@ -137,7 +137,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - **P3.7 polymers and the survival economy**: a pure-Java polymer descriptor model (PE/PS: DP/PDI, model Mn/Mw, Tg, density, mechanics, processing, recycling) plus ten product items and a placeable insulation block; nine alternative machine/building recipes consume the products, and three closed recycling loops (mechanical regrind, pyrolysis fuel, PS solvent recovery) are mass/element exact. `SurvivalEconomySelfTest` closes three full chains on a real server: biomass -> ethanol -> ethyl acetate -> coating, salt/limestone/sulfur -> brine/salt/CaO/SO2/H2SO4/HCl, and ethanol -> ethene -> polyethylene (800.0 g) -> products/recycling (**303 checks, chains A/B/C true**)
 - **P3.8 trend recording and the PID controller**: a fixed-capacity zero-allocation `TrendRecorder`, a subscription-only `TrendService` that streams bounded initial/incremental batches (200 samples/packet, lossy re-sync after 400), and a `controller` block with a discrete PID (anti-windup, derivative on measurement, bumpless auto/manual, latched sensor fault) driving a 0-15 analogue redstone signal. A real-block loop through a heating mantle settles at **40.193 C** (setpoint 40 C, last-60 s band **0.193 C**, 61 checks)
 - **P3.8 flow visualisation**: one immutable `BalanceSnapshot` feeds the `StreamTableScreen` (Streams / Devices / Balance tabs, basic/advanced), the `TopologyOverlay` HUD (`B` key, 12 devices / 6 streams / stale after 5 s) and `/chemical balance [pos]|ui`; the lab manual gains chapter 3 (distillation / PID / diagnostics, 3 chapters / 10 pages / 9 controls). Real GUI evidence: 17 screenshots in `tools/gui_test/evidence/p39/`
-- **P3.9 versioned saves, content pack v2 and public API 1.0.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.0.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
+- **P3.9 versioned saves, content pack schema 3 and public API 1.1.0**: every persistent block entity stamps `data_version` and migrates v1 -> v2 through a pure-Java chain (failure leaves the original tag byte-identical; update tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels) and routes with atomic validate-then-register; `com.chemical.api` 1.1.0 plus `ServiceLoader`-discovered `DeviceModelProvider` / `PropertyProvider` extensions. A real-server old-save round trip passes **41 checks**
 - **Redstone automation**: heating mantle / stirrer and pump run in MANUAL, ANALOG (signal/15 scaling) or SWITCH (full setting while powered) mode; the dropping funnel has a REDSTONE dose mode; the thermometer outputs either a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy x heat capacity drives temperature (real enthalpies for combustion/neutralisation), not a fixed step; the RK4 fallback never creates mass at its minimum step
 - Pure ODE simulation kernel (`com.chemical.sim`): dense stoichiometric matrix, RK4 with sub-steps, zero-allocation hot path, JUnit dynamics tests (**1544 tests in 197 suites**, 0.0.1-alpha); an experimental BDF1 implicit solver (`ImplicitEulerSolver`) is included but not the default, and `SolverSelector` (RK4/BDF1, BDF2 not implemented) is available as a strategy object
@@ -183,6 +183,16 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - Create-style plumbing: pipes are buffers (250 mL each), pumps circulate fluid through the player's pipe layout; a pump tank holds 2 L of water and self-primes from an adjacent water block up to 1 L
 - Full documentation index: [docs/README.md](docs/README.md); P2 migration/catalyst reports in [docs/p2/](docs/p2/migration-report.md); P3 flowsheet/production line in [docs/11](docs/11-p3-flowsheet.md), [P3.4 report](docs/p3/p3.4-report.md) and [P3.5 report](docs/p3/p3.5-report.md); distillation spec in [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md); P3.6 sandbox/channels/routes in [docs/12](docs/12-p3.6-sandbox.md), [P3.6 report](docs/p3/p3.6-report.md), [design](docs/p3/p3.6-design.md), [data](docs/p3/p3.6-data.md) and [route browser](docs/p3/route-browser.md); P3.7 polymer/economy in [docs/13](docs/13-p3.7-economy.md) and [p3.7-economy](docs/p3/p3.7-economy.md); P3.8 control/visualisation in [docs/14](docs/14-p3.8-visualization.md) and [p3.8-telemetry-pid](docs/p3/p3.8-telemetry-pid.md); P3.9 save/content-pack/API report in [p3.9-report](docs/p3/p3.9-report.md)
 - Everything is data-driven and replaceable - see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); testing checklist in [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
+
+### Addon 开发
+
+面向第三方模组的公开扩展面（API `1.1.0`，内容包 schema 3）：
+
+- [V17-L3-开发者指南.md](design-docs/系统设计/V17-L3-开发者指南.md)：从零注册物质/设备/求解器、`DeviceSpi` 端口与 `modelId` 绑定、方块/BE/GUI/NBT、addon 研究记录、headless 产线、schema 迁移。
+- [API-CONTRACT-v1.md](design-docs/系统设计/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新）。
+- [design-docs/example-pack/](design-docs/example-pack/)：只读示例包；`line/` 是 V17.1 产线示例，`research/` 是 addon 自建研究 JSON。
+- [V17-06-最终独立验收报告.md](design-docs/系统设计/V17-06-最终独立验收报告.md)：v1 范围最终独立验收（含仍存的 NV/残余限制）。
+- [V17.1-report.md](design-docs/归档/阶段报告/V17.1-report.md)：V17.1 API 增量、测试与范围决定。
 
 ## Play loop (creative)
 
@@ -290,8 +300,8 @@ See [docs/p4/release-1.46.0.md](docs/p4/release-1.46.0.md).
 com.chemical
   ChemConstants shared physical/protocol constants
   core          P3 pure-Java contracts: Units, species, thermo (tier-1 + P3.5 NRTL/gamma-phi), stream, flowsheet, unitop (P3.4 + P3.5 PFR/distillation/separation); P3.6 sandbox (molecular graph canonicalisation, functional-group matcher, reaction templates, graph transformation); P3.7 polymer descriptors; P3.8 telemetry (TrendRecorder/PidController); P3.9 save schema/migration
-  api           stable 1.0.0: Substance, SubstanceState, DeviceModelProvider/PropertyProvider SPI, ApiVersion
-  content       content pack manifest/loader v2 (substances, patterns, templates, reactions, routes)
+  api           stable 1.1.0: Substance, SubstanceState, DeviceModelProvider/PropertyProvider SPI, ApiVersion, DeviceSpi, FlowsheetBuilder, SimpleMaterialStream/SimpleInventory
+  content       content pack manifest/loader schema 3 (substances, patterns, templates, reactions, routes; schema 3 kinds)
   chemistry     SubstanceManager, FormulaParser, FluidTransport, PressureModel, rules, DataSpeciesCatalog
   apparatus     ApparatusType, ApparatusRegistry (data-driven), NodeKind
   apparatus/flowsheet  FlowsheetCompiler, FlowsheetScheduler, WorldFlowDevice, ProcessUnits, WorldCstrReactionModel
