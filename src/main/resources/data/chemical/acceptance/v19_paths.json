@@ -1,0 +1,808 @@
+{
+  "schema": 1,
+  "kind": "v19-acquisition-paths",
+  "status": "ESTIMATED",
+  "generated": "2026-12-19",
+  "scope": "40 representative non-creative acquisition paths for chemical:* items, covering the six production-chain directions required by design-docs/总计划.md section 4. The full 158-item universe is classified separately in gaps.",
+  "method": "Static data audit: recipes/tags/reactions/loot/worldgen/lang/advancements are read from src/main/resources; the survival closure starts from rock_salt, sulfur, limestone, peat, straw and water plus vanilla items; reaction equipment follows RouteEquipment; compactor output is reachable once the compactor is. Criterion 6 verifies referenced in-game guidance exists; it does not replace the pending human 30-minute run.",
+  "sources": [
+    "src/main/resources/data/chemical/recipes",
+    "src/main/resources/data/chemical/reactions",
+    "src/main/resources/data/chemical/loot_tables",
+    "src/main/resources/data/chemical/worldgen/placed_feature",
+    "src/main/resources/data/chemical/advancements",
+    "src/main/resources/assets/chemical/lang/en_us.json",
+    "src/main/resources/assets/chemical/apparatus"
+  ],
+  "directions": {
+    "raw_processing": {
+      "label_zh": "原料加工",
+      "label_en": "raw processing"
+    },
+    "acid_base": {
+      "label_zh": "酸碱",
+      "label_en": "acid-base"
+    },
+    "separation_purification": {
+      "label_zh": "分离提纯",
+      "label_en": "separation and purification"
+    },
+    "materials": {
+      "label_zh": "材料",
+      "label_en": "materials"
+    },
+    "energy_fuel": {
+      "label_zh": "能源/燃料",
+      "label_en": "energy and fuel"
+    },
+    "product_application": {
+      "label_zh": "产物应用",
+      "label_en": "product application"
+    }
+  },
+  "paths": [
+    {
+      "id": "p01_rock_salt",
+      "item": "chemical:rock_salt",
+      "direction": "raw_processing",
+      "title": "Mine salt ore and collect rock salt",
+      "steps": [
+        {
+          "kind": "world",
+          "block": "salt_ore"
+        }
+      ],
+      "guide": [
+        "advancement:raw_salt"
+      ]
+    },
+    {
+      "id": "p02_sulfur",
+      "item": "chemical:sulfur",
+      "direction": "raw_processing",
+      "title": "Mine sulfur ore and collect sulfur",
+      "steps": [
+        {
+          "kind": "world",
+          "block": "sulfur_ore"
+        }
+      ],
+      "guide": [
+        "advancement:raw_sulfur"
+      ]
+    },
+    {
+      "id": "p03_limestone",
+      "item": "chemical:limestone",
+      "direction": "raw_processing",
+      "title": "Mine limestone blocks",
+      "steps": [
+        {
+          "kind": "world",
+          "block": "limestone"
+        }
+      ],
+      "guide": [
+        "advancement:raw_limestone"
+      ]
+    },
+    {
+      "id": "p04_peat",
+      "item": "chemical:peat",
+      "direction": "raw_processing",
+      "title": "Dig a peat lens",
+      "steps": [
+        {
+          "kind": "world",
+          "block": "peat_block"
+        }
+      ],
+      "guide": [
+        "advancement:raw_biomass"
+      ]
+    },
+    {
+      "id": "p05_straw",
+      "item": "chemical:straw",
+      "direction": "raw_processing",
+      "title": "Take straw from wheat",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "straw_from_wheat"
+        }
+      ],
+      "guide": [
+        "advancement:raw_biomass"
+      ]
+    },
+    {
+      "id": "p06_biomass",
+      "item": "chemical:biomass",
+      "direction": "raw_processing",
+      "title": "Standardise peat or straw into biomass",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "biomass"
+        }
+      ],
+      "guide": [
+        "advancement:raw_biomass"
+      ]
+    },
+    {
+      "id": "p07_salt",
+      "item": "chemical:salt",
+      "direction": "raw_processing",
+      "title": "Wash rock salt into brine, then recover refined salt",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "salt_brine"
+        },
+        {
+          "kind": "recipe",
+          "recipe": "salt_from_brine"
+        }
+      ],
+      "guide": [
+        "advancement:raw_salt",
+        "guide:4.1"
+      ]
+    },
+    {
+      "id": "p08_electrolysis_cell",
+      "item": "chemical:electrolysis_cell",
+      "direction": "acid_base",
+      "title": "Craft an electrolysis cell for water/brine/molten-salt electrolysis",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "electrolysis_cell"
+        }
+      ],
+      "guide": [
+        "guide:4.5",
+        "ponder:1"
+      ],
+      "enables": [
+        "water_electrolysis",
+        "brine_electrolysis",
+        "molten_salt_electrolysis"
+      ]
+    },
+    {
+      "id": "p09_indicator",
+      "item": "chemical:indicator",
+      "direction": "acid_base",
+      "title": "Craft pH indicator paper (litmus variant)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "litmus_paper"
+        }
+      ],
+      "guide": [
+        "guide:4.2"
+      ]
+    },
+    {
+      "id": "p10_burette",
+      "item": "chemical:burette",
+      "direction": "acid_base",
+      "title": "Craft a burette for acid/alkali titration",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "burette"
+        }
+      ],
+      "guide": [
+        "guide:4.2"
+      ]
+    },
+    {
+      "id": "p11_beaker",
+      "item": "chemical:beaker",
+      "direction": "acid_base",
+      "title": "Craft a beaker reaction vessel",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "beaker"
+        }
+      ],
+      "guide": [
+        "guide:1.2",
+        "ponder:1"
+      ],
+      "enables": [
+        "neutralization_hcl_naoh"
+      ]
+    },
+    {
+      "id": "p12_flask",
+      "item": "chemical:flask",
+      "direction": "acid_base",
+      "title": "Craft a round-bottom flask reactor",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "round_flask"
+        }
+      ],
+      "guide": [
+        "guide:1.2",
+        "ponder:1"
+      ],
+      "enables": [
+        "fermentation",
+        "neutralization_hcl_naoh"
+      ]
+    },
+    {
+      "id": "p13_condenser",
+      "item": "chemical:condenser",
+      "direction": "separation_purification",
+      "title": "Craft a condenser for vapour condensation",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "condenser"
+        }
+      ],
+      "guide": [
+        "guide:4.3",
+        "ponder:2"
+      ],
+      "enables": [
+        "distill_operation"
+      ]
+    },
+    {
+      "id": "p14_distilling_head",
+      "item": "chemical:distilling_head",
+      "direction": "separation_purification",
+      "title": "Craft a distilling head",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "distilling_head"
+        }
+      ],
+      "guide": [
+        "guide:4.3",
+        "ponder:2"
+      ],
+      "enables": [
+        "distill_operation"
+      ]
+    },
+    {
+      "id": "p15_fractionating_column",
+      "item": "chemical:fractionating_column",
+      "direction": "separation_purification",
+      "title": "Craft a fractionating column",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "fractionating_tube"
+        }
+      ],
+      "guide": [
+        "guide:3.1",
+        "advancement:fractional_distill",
+        "ponder:2"
+      ],
+      "enables": [
+        "distill_operation"
+      ]
+    },
+    {
+      "id": "p16_separating_funnel",
+      "item": "chemical:separating_funnel",
+      "direction": "separation_purification",
+      "title": "Craft a separating funnel for immiscible layers",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "separating_funnel"
+        }
+      ],
+      "guide": [
+        "guide:4.4"
+      ],
+      "enables": [
+        "extract_layers"
+      ]
+    },
+    {
+      "id": "p17_drying_tube",
+      "item": "chemical:drying_tube",
+      "direction": "separation_purification",
+      "title": "Craft a drying tube",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "drying_tube"
+        }
+      ],
+      "guide": [
+        "guide:4.3"
+      ],
+      "enables": [
+        "dry_contents"
+      ]
+    },
+    {
+      "id": "p18_distillation_column",
+      "item": "chemical:distillation_column",
+      "direction": "separation_purification",
+      "title": "Craft the continuous distillation column",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "distillation_column"
+        }
+      ],
+      "guide": [
+        "guide:3.1",
+        "advancement:distillation"
+      ]
+    },
+    {
+      "id": "p19_pump",
+      "item": "chemical:pump",
+      "direction": "materials",
+      "title": "Craft a pump (structural fluid mover)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "pump"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p20_connector",
+      "item": "chemical:connector",
+      "direction": "materials",
+      "title": "Craft a pipe connector",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "connector"
+        }
+      ],
+      "guide": [
+        "guide:4.3",
+        "ponder:2"
+      ]
+    },
+    {
+      "id": "p21_connecting_tube",
+      "item": "chemical:connecting_tube",
+      "direction": "materials",
+      "title": "Craft connecting tubes",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "connecting_tube"
+        }
+      ],
+      "guide": [
+        "guide:4.3",
+        "ponder:2"
+      ]
+    },
+    {
+      "id": "p22_controller",
+      "item": "chemical:controller",
+      "direction": "materials",
+      "title": "Craft a PID controller",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "controller"
+        }
+      ],
+      "guide": [
+        "guide:3.2"
+      ]
+    },
+    {
+      "id": "p23_cooling_jacket",
+      "item": "chemical:cooling_jacket",
+      "direction": "materials",
+      "title": "Craft a cooling jacket (6 copper + 3 iron, V19-01)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "cooling_jacket"
+        }
+      ],
+      "guide": [
+        "guide:1.3",
+        "ponder:1"
+      ]
+    },
+    {
+      "id": "p24_alcohol_lamp",
+      "item": "chemical:alcohol_lamp",
+      "direction": "energy_fuel",
+      "title": "Craft an alcohol lamp",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "alcohol_lamp"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p25_heating_mantle",
+      "item": "chemical:heating_mantle",
+      "direction": "energy_fuel",
+      "title": "Craft a heating mantle",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "heating_mantle"
+        }
+      ],
+      "guide": [
+        "guide:1.1",
+        "ponder:1"
+      ],
+      "enables": [
+        "fermentation"
+      ]
+    },
+    {
+      "id": "p26_process_heater",
+      "item": "chemical:process_heater",
+      "direction": "energy_fuel",
+      "title": "Craft an in-line process heater",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "process_heater"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p27_gas_tank",
+      "item": "chemical:gas_tank",
+      "direction": "energy_fuel",
+      "title": "Craft a gas tank (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "gas_tank"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p28_gas_generator",
+      "item": "chemical:gas_generator",
+      "direction": "energy_fuel",
+      "title": "Craft a gas generator",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "gas_generator"
+        }
+      ],
+      "guide": [
+        "guide:4.5",
+        "advancement:gas_capture"
+      ]
+    },
+    {
+      "id": "p29_medication",
+      "item": "chemical:medication",
+      "direction": "product_application",
+      "title": "Craft a caffeine tablet (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "medication"
+        }
+      ],
+      "guide": [
+        "guide:5.1"
+      ]
+    },
+    {
+      "id": "p30_compactor",
+      "item": "chemical:compactor",
+      "direction": "product_application",
+      "title": "Craft the solid compactor (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "compactor"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p31_cstr_reactor",
+      "item": "chemical:cstr_reactor",
+      "direction": "product_application",
+      "title": "Craft a CSTR reactor",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "cstr_reactor"
+        }
+      ],
+      "guide": [
+        "guide:4.5",
+        "ponder:1"
+      ]
+    },
+    {
+      "id": "p32_pfr_reactor",
+      "item": "chemical:pfr_reactor",
+      "direction": "product_application",
+      "title": "Craft a PFR reactor",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "pfr_reactor"
+        }
+      ],
+      "guide": [
+        "guide:4.5",
+        "ponder:1"
+      ]
+    },
+    {
+      "id": "p33_crystallizer",
+      "item": "chemical:crystallizer",
+      "direction": "product_application",
+      "title": "Craft a crystallizer",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "crystallizer"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p34_dryer",
+      "item": "chemical:dryer",
+      "direction": "product_application",
+      "title": "Craft a dryer",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "dryer"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p35_extractor",
+      "item": "chemical:extractor",
+      "direction": "product_application",
+      "title": "Craft the continuous extractor",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "extractor"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p36_process_absorber",
+      "item": "chemical:process_absorber",
+      "direction": "product_application",
+      "title": "Craft the process absorber (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "process_absorber"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p37_process_compressor",
+      "item": "chemical:process_compressor",
+      "direction": "product_application",
+      "title": "Craft the process compressor (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "process_compressor"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p38_process_electrolyzer",
+      "item": "chemical:process_electrolyzer",
+      "direction": "product_application",
+      "title": "Craft the process electrolyzer (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "process_electrolyzer"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p39_process_gas_separation",
+      "item": "chemical:process_gas_separation",
+      "direction": "product_application",
+      "title": "Craft the process gas separator (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "process_gas_separation"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    },
+    {
+      "id": "p40_process_roaster",
+      "item": "chemical:process_roaster",
+      "direction": "product_application",
+      "title": "Craft the process roaster (V19 survival recipe)",
+      "steps": [
+        {
+          "kind": "recipe",
+          "recipe": "process_roaster"
+        }
+      ],
+      "guide": [
+        "guide:4.5"
+      ]
+    }
+  ],
+  "gaps": {
+    "legacy_variant": [
+      "chemical:acid_burette",
+      "chemical:air_condenser",
+      "chemical:alkali_burette",
+      "chemical:allihn_condenser",
+      "chemical:bottom_drain_bottle",
+      "chemical:brown_bottle",
+      "chemical:buchner_funnel",
+      "chemical:centrifuge_tube",
+      "chemical:coil_condenser",
+      "chemical:colorimetric_tube",
+      "chemical:crystallizing_dish",
+      "chemical:cylindrical_sep_funnel",
+      "chemical:dewar_flask",
+      "chemical:distillation_flask",
+      "chemical:drop_bottle",
+      "chemical:drop_funnel",
+      "chemical:drying_tower",
+      "chemical:erlenmeyer",
+      "chemical:evaporating_dish",
+      "chemical:filter_flask",
+      "chemical:fine_mouth_bottle",
+      "chemical:flat_flask",
+      "chemical:fractionating_head",
+      "chemical:fractionating_tube",
+      "chemical:fritted_filter",
+      "chemical:fritted_filter_ball",
+      "chemical:fritted_funnel",
+      "chemical:gas_drying_bottle",
+      "chemical:gas_wash_bottle",
+      "chemical:glass_funnel",
+      "chemical:glass_stopper",
+      "chemical:globe_sep_funnel",
+      "chemical:graduated_pipette",
+      "chemical:graduated_tube",
+      "chemical:hydrometer",
+      "chemical:iodine_flask",
+      "chemical:kipp_generator",
+      "chemical:kjeldahl_flask",
+      "chemical:liebig_condenser",
+      "chemical:litmus_paper",
+      "chemical:measuring_cup",
+      "chemical:measuring_cylinder",
+      "chemical:methyl_orange",
+      "chemical:micro_burette",
+      "chemical:multi_neck_flask",
+      "chemical:one_mark_pipette",
+      "chemical:pear_flask",
+      "chemical:pear_sep_funnel",
+      "chemical:petri_dish",
+      "chemical:phenolphthalein",
+      "chemical:pressure_equalizing_funnel",
+      "chemical:reagent_bottle",
+      "chemical:receiver_adapter",
+      "chemical:rectifying_column",
+      "chemical:round_flask",
+      "chemical:saccharimeter",
+      "chemical:semimicro_burette",
+      "chemical:siphon",
+      "chemical:stoppered_tube",
+      "chemical:suction_flask",
+      "chemical:t_tube",
+      "chemical:tall_beaker",
+      "chemical:thermometer",
+      "chemical:thermometer_adapter",
+      "chemical:vacuum_desiccator",
+      "chemical:volumetric_flask",
+      "chemical:wash_bottle",
+      "chemical:watch_glass",
+      "chemical:weighing_bottle",
+      "chemical:wide_mouth_bottle",
+      "chemical:y_tube"
+    ],
+    "world_block": [
+      "chemical:peat_block",
+      "chemical:salt_ore",
+      "chemical:sulfur_ore"
+    ],
+    "effect_output": [
+      "chemical:incident_report",
+      "chemical:puddle",
+      "chemical:scorched_stone"
+    ],
+    "creative_only": [
+      "chemical:config_wand"
+    ],
+    "dev_only": [
+      "chemical:apparatus"
+    ],
+    "machine_output_blocked": [],
+    "blocked_recipe": [
+      "chemical:ammonium_nitrate_fertilizer",
+      "chemical:dynamite",
+      "chemical:flash_drum",
+      "chemical:polymer_adhesive",
+      "chemical:polymer_coating",
+      "chemical:polymer_grease",
+      "chemical:polystyrene_waste",
+      "chemical:protective_coating"
+    ],
+    "missing_recipe": []
+  },
+  "gap_notes": {
+    "legacy_variant": "71 legacy apparatus variant item ids stay registered for old saves/recipes but are hidden from JEI/creative; the survival path is the family item plus apparatus_variant NBT. They are not production paths.",
+    "blocked_recipe": "Items whose recipe exists but whose substance/item inputs are not obtainable in survival (see per-recipe reasons in audit output and the V19 report).",
+    "missing_recipe": "Registered items with no recipe, no worldgen/loot source and no reaction output.",
+    "machine_output_blocked": "Compacted block output of the compactor when the compactor itself is not craftable (empty after V19 adds the compactor recipe).",
+    "world_block": "Worldgen block items (loot table/placed feature exist); obtainable by mining the placed feature.",
+    "effect_output": "Generated by accidents/hazards, not by crafting.",
+    "creative_only": "Creative/dev-only tools: config_wand is a convenience tool (empty-hand right-click opens the same screens), no survival recipe by V19 decision.",
+    "dev_only": "Generic apparatus block for runtime content packs; no built-in recipe."
+  }
+}

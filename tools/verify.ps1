@@ -81,6 +81,29 @@ $productEconomyTestsTail = Get-Content $productEconomyTests -Tail 2 | Out-String
 Log $productEconomyTestsTail.Trim()
 if ($productEconomyTestsExit -ne 0) { $summary += "PRODUCT-ECONOMY-TESTS: FAIL"; } else { $summary += "PRODUCT-ECONOMY-TESTS: OK" }
 
+# V19 acquisition-path gate: 40 real paths across >=6 production-chain
+# directions, each checked against the six release criteria. The full item
+# universe is classified separately; its open survival gaps are recorded in
+# the summary instead of being hidden (the audit script's --strict-gaps flag
+# turns them into a hard failure once the gaps are closed).
+$v19Paths = Join-Path $logDir "v19-paths-audit.log"
+& $py (Join-Path $PSScriptRoot "audit_v19_paths.py") *> $v19Paths
+$v19PathsExit = $LASTEXITCODE
+$v19PathsTail = Get-Content $v19Paths -Tail 2 | Out-String
+Log $v19PathsTail.Trim()
+if ($v19PathsExit -ne 0) {
+    $summary += "V19-PATHS: FAIL"
+} else {
+    $v19GapLine = Get-Content $v19Paths | Where-Object { $_ -match 'full-item gate:' } | Select-Object -First 1
+    if ($v19GapLine) { $summary += ("V19-PATHS: OK (" + $v19GapLine.Trim() + ")") } else { $summary += "V19-PATHS: OK" }
+}
+$v19PathsTests = Join-Path $logDir "v19-paths-tests.log"
+& $py (Join-Path $PSScriptRoot "test_audit_v19_paths.py") *> $v19PathsTests
+$v19PathsTestsExit = $LASTEXITCODE
+$v19PathsTestsTail = Get-Content $v19PathsTests -Tail 2 | Out-String
+Log $v19PathsTestsTail.Trim()
+if ($v19PathsTestsExit -ne 0) { $summary += "V19-PATHS-TESTS: FAIL"; } else { $summary += "V19-PATHS-TESTS: OK" }
+
 # V13 language gate: en_us/zh_cn are the shipped languages and must stay 100%
 # complete with zero placeholder errors; any other language present in the
 # lang directory is checked at --min 0.95. Missing keys fall back to en_us at

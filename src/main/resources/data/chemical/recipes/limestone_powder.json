@@ -5,7 +5,9 @@
       "item": "chemical:limestone"
     },
     {
-      "item": "chemical:reagent_bottle"
+      "type": "forge:nbt",
+      "item": "chemical:bottle",
+      "nbt": "{apparatus_variant:\"reagent_bottle\"}"
     }
   ],
   "result": {
