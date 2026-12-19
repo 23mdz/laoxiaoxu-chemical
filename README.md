@@ -392,3 +392,6 @@ this license.
   addon jar 未 reobf 导致世界内加载 FAIL；JEI 物质页 `routes:` 行仍未在实机看到。
 - **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`，发布脚本/素材在
   `design-docs/发布/0.0.1-alpha/`。当前 1.20.1 发布候选 jar 以 `release/` 下文件为准。
+- **V21.1 技术收尾**：testmod reobf jar 真实服务端加载 PASS；GuideScreen 英文裁字修复；
+  ALARM 0.5s 闪烁；JEI 物质页 `Chemical Substances` 类别仍不可达（按已知限制记录）。
+  集成 JUnit 290 套件/2284 测试、SELFTEST 2571+29。
