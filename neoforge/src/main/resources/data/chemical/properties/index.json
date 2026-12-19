@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "dataset": "tier1_thermo_properties",
+  "description": "Pure-component tier-1 properties for com.chemical.core.thermo.impl: liquid heat capacity, Antoine saturation pressure, vaporisation enthalpy and liquid formation enthalpy. Every entry carries source, unit, validity range, confidence, uncertainty and an estimate flag. Out-of-range or missing data must fail in the models, never be extrapolated or clamped.",
+  "unit_conventions": {
+    "temperature": "K",
+    "pressure": "Pa",
+    "molar_enthalpy": "J/mol",
+    "molar_heat_capacity": "J/(mol*K)",
+    "antoine": "log10(P/bar) = A - B/(C + T/K)"
+  },
+  "files": [
+    "water.json",
+    "ethanol.json",
+    "ethyl_acetate.json",
+    "benzene.json",
+    "toluene.json"
+  ]
+}

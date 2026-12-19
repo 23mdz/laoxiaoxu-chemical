@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "species": "ethanol",
+  "display_name": "Ethanol",
+  "properties": {
+    "liquid_heat_capacity": {
+      "form": "constant",
+      "a": 112.3,
+      "unit": "J/(mol*K)",
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed. / NIST Chemistry WebBook, liquid ethanol Cp at 298.15 K; rounded to 112.3 J/(mol*K). Range extension (P3.5-3b): the declared validity was extended from 351.5 K to 380 K so the 1 atm ethanol-water column energy boundaries can be evaluated without a hidden extrapolation. This is an explicitly estimated constant-Cp extension: the true liquid Cp rises from 112.3 J/(mol*K) at 298 K to roughly 135-140 J/(mol*K) near 360 K, so the constant value underestimates the sensible enthalpy of the hot stages. The extension is marked estimate=true and is not presented as a measured constant.",
+      "valid_min_k": 273.15,
+      "valid_max_k": 380.0,
+      "confidence": 0.6,
+      "uncertainty": "±2% near 298.15 K; the constant-value approximation is biased low by up to ~20% around 350-380 K. The 351.5-380 K part is an estimate, not a fitted correlation.",
+      "estimate": true
+    },
+    "antoine": {
+      "form": "log10(P_bar) = A - B/(C + T_K)",
+      "A": 5.24677,
+      "B": 1598.673,
+      "C": -46.424,
+      "unit": "log10(P/bar), T/K",
+      "source": "NIST Chemistry WebBook (https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Mask=4), Ambrose and Sprake (1970) Antoine coefficients for ethanol, quoted validity 292.77-366.63 K. P3.5-3b extension: the upper validity was raised to 373.65 K (the water Antoine limit) so that 1 atm stages between 366.6 and 369.0 K, the NRTL window limit, remain representable. The fit is extrapolated about 7 K beyond its quoted range; the deviation from the 1 atm bubble point stays within roughly 4% at 369-373 K. The extension is documented, not silent, and is marked estimate=true.",
+      "valid_min_k": 292.77,
+      "valid_max_k": 373.65,
+      "confidence": 0.8,
+      "uncertainty": "fit deviation +0.19% versus 101.325 kPa at 351.5 K; roughly ±2% inside the quoted range and ±4% for the documented 366.63-373.65 K extension",
+      "estimate": true
+    },
+    "vaporization": {
+      "form": "linear_between_anchors",
+      "anchors": [
+        {"temperature_k": 298.15, "delta_h_vap_j_per_mol": 42300.0},
+        {"temperature_k": 351.5, "delta_h_vap_j_per_mol": 38560.0},
+        {"temperature_k": 380.0, "delta_h_vap_j_per_mol": 35850.0}
+      ],
+      "unit": "J/mol",
+      "source": "NIST Chemistry WebBook: dHvap(298.15 K) = 42.3 ± 0.4 kJ/mol (average of 12 values) and 38.56 kJ/mol at 351.5 K (Majer and Svoboda, 1985); piecewise-linear interpolation between the anchors. P3.5-3b extension: a third anchor at 380 K was added from the Watson correlation dHvap(T) = dHvap(Tb)*[(1-T/Tc)/(1-Tb/Tc)]^0.38 with Tc = 514.71 K and the NIST 351.5 K anchor, giving 35.85 kJ/mol. The 351.5-380 K segment is an estimate and is marked estimate=true.",
+      "valid_min_k": 298.15,
+      "valid_max_k": 380.0,
+      "confidence": 0.85,
+      "uncertainty": "±0.4 kJ/mol at 298.15 K, ±0.2 kJ/mol at 351.5 K, ±1.5 kJ/mol at 380 K (Watson extrapolation)",
+      "estimate": true
+    },
+    "formation_enthalpy": {
+      "phase": "LIQUID",
+      "reference_temperature_k": 298.15,
+      "delta_h_f_j_per_mol": -277690.0,
+      "unit": "J/mol",
+      "source": "CRC Handbook 97th ed. / NIST standard enthalpy of formation of liquid ethanol (-277.69 kJ/mol).",
+      "confidence": 0.98,
+      "uncertainty": "±0.2 kJ/mol",
+      "estimate": false
+    }
+  }
+}

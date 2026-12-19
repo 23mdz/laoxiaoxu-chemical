@@ -65,6 +65,18 @@ public final class NeoReactorEngine
     public static final double VOLUME_L = 1.0;
     public static final double REFERENCE_TEMPERATURE_K = 298.15;
 
+    /**
+     * V20 P4c: optional temperature-dependent molar heat capacity source for
+     * the energy balance. Returning {@code NaN} (or a non-positive value) means
+     * "no data" and keeps the constant declared by the substance table for that
+     * species; the reactor never invents a Cp.
+     */
+    @FunctionalInterface
+    public interface HeatCapacitySource
+    {
+        double cpJPerMolK(String speciesId, double temperatureK);
+    }
+
     public static final String ETHANOL = "ethanol";
     public static final String ACETIC_ACID = "acetic_acid";
     public static final String ETHYL_ACETATE = "ethyl_acetate";
@@ -85,6 +97,8 @@ public final class NeoReactorEngine
     private final Set<String> productSpecies;
     private final List<String> reactionIds;
     private final List<String> skippedReactions;
+    private HeatCapacitySource heatCapacitySource;
+    private int lastThermoCpCount;
 
     private NeoReactorEngine(String networkId, List<String> speciesIds, ReactionNetwork network,
                              ChemSolver solver, SimState state, SimulationInput input,
@@ -531,11 +545,73 @@ public final class NeoReactorEngine
         state.setTemperatureK(Math.max(0.0, temperatureK));
     }
 
+    /** V20 P4c: installs the thermo Cp source used by the reactor energy balance. */
+    public void setHeatCapacitySource(HeatCapacitySource source)
+    {
+        this.heatCapacitySource = source;
+    }
+
+    /** True when a thermo Cp source is installed. */
+    public boolean hasHeatCapacitySource()
+    {
+        return heatCapacitySource != null;
+    }
+
+    /** Number of species whose Cp was refreshed from the thermo source on the last tick. */
+    public int lastThermoCpCount()
+    {
+        return lastThermoCpCount;
+    }
+
+    /** Molar heat capacity currently used by the kernel for a species, J/(mol*K). */
+    public double molarHeatCapacity(String speciesId)
+    {
+        if (speciesId == null || !network.contains(speciesId)) return Double.NaN;
+        return network.molarHeatCapacity(network.indexOf(speciesId));
+    }
+
+    /** Heat capacity of the current holdup from the kernel Cp values, J/K. */
+    public double heatCapacityJPerK()
+    {
+        return state.heatCapacity(network);
+    }
+
+    /** Reaction heat power of the last derivative evaluation, W (positive = heat released into the vessel). */
+    public double reactionPowerW()
+    {
+        return solver.lastReactionPowerW();
+    }
+
     /** Advances the real ODE network by {@code dtSeconds} (one server tick = 0.05 s). */
     public void tick(double dtSeconds)
     {
         if (!(dtSeconds > 0.0) || !Double.isFinite(dtSeconds)) return;
+        applyThermoHeatCapacities();
         solver.step(state, input, dtSeconds);
+    }
+
+    /**
+     * V20 P4c: refreshes each species Cp from the thermo data at the current
+     * temperature before the tick. The kernel's energy equation then divides
+     * reaction/heat power by the data-driven holdup heat capacity instead of a
+     * fixed constant; species without in-range thermo data keep the declared
+     * constant.
+     */
+    private void applyThermoHeatCapacities()
+    {
+        lastThermoCpCount = 0;
+        if (heatCapacitySource == null) return;
+        double temperatureK = state.temperatureK();
+        if (!Double.isFinite(temperatureK) || temperatureK <= 0.0) return;
+        for (int i = 0; i < speciesIds.size(); i++)
+        {
+            double cp = heatCapacitySource.cpJPerMolK(speciesIds.get(i), temperatureK);
+            if (Double.isFinite(cp) && cp > 0.0)
+            {
+                network.setMolarHeatCapacity(i, cp);
+                lastThermoCpCount++;
+            }
+        }
     }
 
     public double totalMassGrams()

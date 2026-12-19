@@ -301,6 +301,30 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         return temperatureK;
     }
 
+    /** V20 P4c: reaction heat power of the engine's last derivative, W (positive = released into the vessel). */
+    public double reactionPowerW()
+    {
+        return engine == null ? 0.0 : engine.reactionPowerW();
+    }
+
+    /** V20 P4c: heat capacity of the current holdup from the kernel Cp values, J/K. */
+    public double heatCapacityJPerK()
+    {
+        return engine == null ? 0.0 : engine.heatCapacityJPerK();
+    }
+
+    /** V20 P4c: true when the engine's energy balance uses the loaded thermo Cp source. */
+    public boolean usesThermoCp()
+    {
+        return engine != null && engine.hasHeatCapacitySource();
+    }
+
+    /** V20 P4c: species whose Cp was refreshed from thermo data on the engine's last tick. */
+    public int thermoCpUpdated()
+    {
+        return engine == null ? 0 : engine.lastThermoCpCount();
+    }
+
     public void setTemperatureK(double kelvin)
     {
         if (!Double.isFinite(kelvin)) return;

@@ -1,5 +1,7 @@
 package com.chemical.neoforge;
 
+import com.chemical.core.thermo.impl.ThermoDataLoader;
+import com.chemical.core.thermo.impl.ThermoProperties;
 import com.chemical.reaction.Reaction;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -11,6 +13,8 @@ import net.minecraft.server.packs.resources.Resource;
 
 import java.io.Reader;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +50,8 @@ public final class NeoData
     private static volatile List<String> eligibilityLines = List.of();
     private static volatile NeoConservationGate.Audit conservationAudit =
             new NeoConservationGate.Audit(0, 0, 0, 0, 0, List.of());
+    private static volatile NeoThermo thermo = NeoThermo.empty();
+    private static volatile boolean thermoReady;
 
     private NeoData()
     {
@@ -159,6 +165,35 @@ public final class NeoData
         return conservationAudit;
     }
 
+    /** V20 P4c: tier-1 thermo dataset and azeotrope/specific-heat tables. */
+    public static NeoThermo thermo()
+    {
+        return thermo;
+    }
+
+    public static boolean thermoReady()
+    {
+        return thermoReady;
+    }
+
+    /** One-line thermo counts for {@code /chemical neo thermo}. */
+    public static List<String> thermoLines()
+    {
+        return thermo.summaryLines();
+    }
+
+    /** Read-only VLE report behind {@code /chemical neo vle}. */
+    public static NeoThermo.Report vleReport(String substance, double temperatureK)
+    {
+        return thermo.vleReport(substance, temperatureK);
+    }
+
+    /** Read-only binary VLE report behind {@code /chemical neo vle ... <other>}. */
+    public static NeoThermo.Report binaryVleReport(String first, String second, double temperatureK)
+    {
+        return thermo.binaryVleReport(first, second, temperatureK);
+    }
+
     /** Builds a fresh stateful reactor engine (one per block entity). */
     public static NeoReactorEngine newReactorEngine()
     {
@@ -170,7 +205,11 @@ public final class NeoData
     {
         try
         {
-            return buildEngine(networkId, reactions, substances, portedReactions, portedSubstances);
+            NeoReactorEngine engine =
+                    buildEngine(networkId, reactions, substances, portedReactions, portedSubstances);
+            if (engine != null && !thermo.isEmpty())
+                engine.setHeatCapacitySource(thermo::cpJPerMolK);
+            return engine;
         }
         catch (RuntimeException e)
         {
@@ -300,6 +339,28 @@ public final class NeoData
                 }
             }
 
+            NeoThermo newThermo = NeoThermo.empty();
+            boolean newThermoReady = false;
+            try
+            {
+                JsonObject thermoIndex = read(server, "properties/index.json");
+                Map<String, Double> molarMasses = new HashMap<>();
+                for (var substance : newPortedSubstances.substances().values())
+                    molarMasses.put(substance.id(), substance.molarMass());
+                ThermoProperties parsedProperties = thermoIndex == null
+                        ? new ThermoProperties(List.of())
+                        : ThermoDataLoader.load(thermoIndex,
+                                name -> readUnchecked(server, "properties/" + name));
+                JsonObject azeotropeRoot = read(server, "azeotropes/water.json");
+                JsonObject specificHeatRoot = read(server, "thermo/builtin.json");
+                newThermo = NeoThermo.load(parsedProperties, azeotropeRoot, specificHeatRoot, molarMasses);
+                newThermoReady = !newThermo.isEmpty();
+            }
+            catch (RuntimeException | IOException e)
+            {
+                ChemicalNeo.LOGGER.error("Chemical Neo thermo data unavailable: {}", e.toString());
+            }
+
             substances = newSubstances;
             reactions = newReactions;
             productUses = newProductUses;
@@ -318,6 +379,8 @@ public final class NeoData
             conservationLines = List.copyOf(newConservationLines);
             eligibilityLines = List.copyOf(newEligibilityLines);
             conservationAudit = audit;
+            thermo = newThermo;
+            thermoReady = newThermoReady;
             reactorEngineReady = ready;
             loadCount++;
             if (!ready)
@@ -335,6 +398,13 @@ public final class NeoData
             for (NeoConservationGate.StepResult step : audit.rejectedSteps())
                 ChemicalNeo.LOGGER.warn("Chemical Neo conservation rejection: {}: {}",
                         step.stepId(), step.summary());
+            ChemicalNeo.LOGGER.info("Chemical Neo thermo: {} species, {} azeotrope(s), "
+                            + "{} specific-heat row(s) ({} with molar mass), ready={}",
+                    newThermo.propertyCount(), newThermo.azeotropes().size(),
+                    newThermo.specificHeatRowCount(), newThermo.specificHeatJPerMolK().size(),
+                    newThermoReady);
+            for (String line : newThermo.summaryLines())
+                ChemicalNeo.LOGGER.info("Chemical Neo {}", line);
         }
         catch (RuntimeException | IOException e)
         {
@@ -358,6 +428,19 @@ public final class NeoData
         {
             JsonElement root = JsonParser.parseReader(reader);
             return root != null && root.isJsonObject() ? root.getAsJsonObject() : null;
+        }
+    }
+
+    /** Reader adapter for the strict thermo loader, which cannot throw checked exceptions. */
+    private static JsonObject readUnchecked(MinecraftServer server, String path)
+    {
+        try
+        {
+            return read(server, path);
+        }
+        catch (IOException e)
+        {
+            throw new UncheckedIOException(e);
         }
     }
 }

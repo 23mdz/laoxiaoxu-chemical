@@ -1,0 +1,55 @@
+{
+  "azeotropes": [
+    {
+      "substance": "ethanol",
+      "fraction": 0.956,
+      "boiling_c": 78.2
+    },
+    {
+      "substance": "nitric_acid",
+      "fraction": 0.68,
+      "boiling_c": 120.5
+    },
+    {
+      "substance": "hydrochloric_acid",
+      "fraction": 0.202,
+      "boiling_c": 108.6
+    },
+    {
+      "substance": "isopropanol",
+      "fraction": 0.875,
+      "boiling_c": 80.4
+    },
+    {
+      "substance": "formic_acid",
+      "fraction": 0.774,
+      "boiling_c": 107.1
+    },
+    {
+      "substance": "acetonitrile",
+      "fraction": 0.854,
+      "boiling_c": 76.5
+    },
+    {
+      "substance": "thf",
+      "fraction": 0.946,
+      "boiling_c": 63.7,
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed., THF-water binary azeotrope (~94.6 wt% THF, 63.7 C); game approximation, not a process recipe"
+    },
+    {
+      "substance": "pyridine",
+      "fraction": 0.575,
+      "boiling_c": 93.6
+    },
+    {
+      "substance": "butanol",
+      "fraction": 0.575,
+      "boiling_c": 92.7
+    },
+    {
+      "substance": "propanol",
+      "fraction": 0.717,
+      "boiling_c": 87.7
+    }
+  ]
+}

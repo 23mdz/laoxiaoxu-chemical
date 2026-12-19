@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "species": "water",
+  "display_name": "Water",
+  "properties": {
+    "liquid_heat_capacity": {
+      "form": "constant",
+      "a": 75.3,
+      "unit": "J/(mol*K)",
+      "source": "CRC Handbook of Chemistry and Physics, 97th ed., liquid water Cp at 298.15 K; rounded to 75.3 J/(mol*K). NIST Chemistry WebBook condensed-phase data agrees within 1%.",
+      "valid_min_k": 273.15,
+      "valid_max_k": 373.15,
+      "confidence": 0.95,
+      "uncertainty": "±2% (rounded tabulated value; Cp varies from 75.3 to 75.9 J/(mol*K) over 273-373 K)",
+      "estimate": false
+    },
+    "antoine": {
+      "form": "log10(P_bar) = A - B/(C + T_K)",
+      "A": 4.6543,
+      "B": 1435.264,
+      "C": -64.848,
+      "unit": "log10(P/bar), T/K",
+      "source": "NIST Chemistry WebBook (https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4), Stull (1947) Antoine coefficients for water; NIST quotes validity 255.9-373 K and this dataset extends the upper limit to 373.65 K (0.17% beyond the quoted fit range) so the 1 atm bubble point (fit gives 101.33 kPa at 373.60 K) is representable. The extension is documented, not a silent extrapolation.",
+      "valid_min_k": 255.9,
+      "valid_max_k": 373.65,
+      "confidence": 0.9,
+      "uncertainty": "fit deviation near 373.15 K is -1.55% versus 101.325 kPa; treat as a ±2% correlation, not an exact experimental point",
+      "estimate": true
+    },
+    "vaporization": {
+      "form": "linear_between_anchors",
+      "anchors": [
+        {"temperature_k": 298.15, "delta_h_vap_j_per_mol": 43990.0},
+        {"temperature_k": 373.15, "delta_h_vap_j_per_mol": 40660.0}
+      ],
+      "unit": "J/mol",
+      "source": "NIST/CRC steam tables: 43.99 kJ/mol at 298.15 K and 40.66 kJ/mol at 373.15 K, rounded to 10 J/mol; piecewise-linear interpolation between the two anchors.",
+      "valid_min_k": 298.15,
+      "valid_max_k": 373.15,
+      "confidence": 0.95,
+      "uncertainty": "±0.2 kJ/mol; the two-anchor linear interpolation reproduces tabulated 323.15 K (42.9 kJ/mol) and 348.15 K (41.8 kJ/mol) values within 0.1 kJ/mol",
+      "estimate": false
+    },
+    "formation_enthalpy": {
+      "phase": "LIQUID",
+      "reference_temperature_k": 298.15,
+      "delta_h_f_j_per_mol": -285830.0,
+      "unit": "J/mol",
+      "source": "CRC Handbook 97th ed. / NIST standard enthalpy of formation of liquid water (-285.83 kJ/mol).",
+      "confidence": 0.98,
+      "uncertainty": "±0.04 kJ/mol (rounded to 10 J/mol)",
+      "estimate": false
+    }
+  }
+}

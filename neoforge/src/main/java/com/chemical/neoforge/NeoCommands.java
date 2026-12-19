@@ -77,6 +77,39 @@ public final class NeoCommands
                                 ctx.getSource().sendSuccess(() -> Component.literal(line), false);
                             return Command.SINGLE_SUCCESS;
                         }))
+                        .then(Commands.literal("thermo").executes(ctx ->
+                        {
+                            for (String line : NeoData.thermoLines())
+                                ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                        .then(Commands.literal("vle")
+                                .then(Commands.argument("substance", StringArgumentType.word())
+                                        .suggests((ctx, builder) ->
+                                        {
+                                            for (String id : NeoData.thermo().propertyIds())
+                                                builder.suggest(id);
+                                            return builder.buildFuture();
+                                        })
+                                        .then(Commands.argument("temperatureK", DoubleArgumentType.doubleArg(0.1))
+                                                .executes(ctx -> vle(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "substance"),
+                                                        DoubleArgumentType.getDouble(ctx, "temperatureK")))
+                                                .then(Commands.argument("other", StringArgumentType.word())
+                                                        .suggests((ctx, builder) ->
+                                                        {
+                                                            for (String id : NeoData.thermo().propertyIds())
+                                                                builder.suggest(id);
+                                                            return builder.buildFuture();
+                                                        })
+                                                        .executes(ctx -> binaryVle(ctx.getSource(),
+                                                                StringArgumentType.getString(ctx, "substance"),
+                                                                StringArgumentType.getString(ctx, "other"),
+                                                                DoubleArgumentType.getDouble(ctx, "temperatureK")))))))
+                        .then(Commands.literal("energy")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> energy(ctx.getSource(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos")))))
                         .then(Commands.literal("mode")
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .then(Commands.argument("network", StringArgumentType.word())
@@ -181,6 +214,42 @@ public final class NeoCommands
         }
         source.sendSuccess(() -> Component.literal("charged " + reaction + " x" + batches
                 + " -> " + reactor.status()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int vle(CommandSourceStack source, String substance, double temperatureK)
+    {
+        return sendReport(source, NeoData.vleReport(substance, temperatureK));
+    }
+
+    private static int binaryVle(CommandSourceStack source, String first, String second,
+                                 double temperatureK)
+    {
+        return sendReport(source, NeoData.binaryVleReport(first, second, temperatureK));
+    }
+
+    private static int sendReport(CommandSourceStack source, NeoThermo.Report report)
+    {
+        if (!report.ok())
+        {
+            for (String line : report.lines())
+                source.sendFailure(Component.literal(line));
+            return 0;
+        }
+        for (String line : report.lines())
+            source.sendSuccess(() -> Component.literal(line), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int energy(CommandSourceStack source, BlockPos pos)
+    {
+        NeoReactorBlockEntity reactor = reactorAt(source, pos);
+        if (reactor == null) return 0;
+        source.sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
+                "energy[%s] network=%s T=%.4fK holdupCp=%.4fJ/K reactionPower=%.4fW thermoCp=%s(updated=%d)",
+                pos.toShortString(), reactor.networkId(), reactor.getTemperatureK(),
+                reactor.heatCapacityJPerK(), reactor.reactionPowerW(),
+                reactor.usesThermoCp() ? "on" : "off", reactor.thermoCpUpdated())), false);
         return Command.SINGLE_SUCCESS;
     }
 

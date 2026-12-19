@@ -1,0 +1,18 @@
+{
+  "note": "Specific heat capacity (J per gram per kelvin) of selected substances. Missing substances fall back to a state-based default (liquid 4.18, solid 0.9, gas 1.0).",
+  "thermo": [
+    {"substance": "water", "specific_heat_j_per_g_K": 4.18},
+    {"substance": "ethanol", "specific_heat_j_per_g_K": 2.44},
+    {"substance": "methanol", "specific_heat_j_per_g_K": 2.51},
+    {"substance": "acetone", "specific_heat_j_per_g_K": 2.16},
+    {"substance": "isopropanol", "specific_heat_j_per_g_K": 2.56},
+    {"substance": "acetic_acid", "specific_heat_j_per_g_K": 2.05},
+    {"substance": "ammonia", "specific_heat_j_per_g_K": 2.06},
+    {"substance": "carbon_dioxide", "specific_heat_j_per_g_K": 0.846},
+    {"substance": "methane", "specific_heat_j_per_g_K": 2.20},
+    {"substance": "oxygen", "specific_heat_j_per_g_K": 0.918},
+    {"substance": "hydrogen", "specific_heat_j_per_g_K": 14.3},
+    {"substance": "nitrogen_dioxide", "specific_heat_j_per_g_K": 0.80},
+    {"substance": "sulfur_dioxide", "specific_heat_j_per_g_K": 0.62}
+  ]
+}

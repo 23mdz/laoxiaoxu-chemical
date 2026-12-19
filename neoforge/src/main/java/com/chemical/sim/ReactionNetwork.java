@@ -159,6 +159,19 @@ public final class ReactionNetwork
         return molarHeatCapacity[i];
     }
 
+    /**
+     * V20 P4c: updates the heat capacity of one species (J/(mol*K)) for the
+     * energy balance. Only finite positive values are accepted so a missing
+     * thermo datum can never zero out the holdup heat capacity.
+     */
+    public void setMolarHeatCapacity(int i, double value)
+    {
+        if (i < 0 || i >= speciesCount) throw new IllegalArgumentException("species index " + i);
+        if (!Double.isFinite(value) || value <= 0.0)
+            throw new IllegalArgumentException("heat capacity must be finite and > 0, got " + value);
+        molarHeatCapacity[i] = value;
+    }
+
     public double[] molarMasses()
     {
         return molarMass;
