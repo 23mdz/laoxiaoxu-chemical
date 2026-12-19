@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class NeoStorageTankMenu extends AbstractContainerMenu
 {
-    public static final int DATA_COUNT = 2;
+    public static final int DATA_COUNT = NeoClientGui.TANK_DATA_COUNT;
 
     private final BlockPos pos;
     private final ContainerData data;
@@ -40,12 +40,20 @@ public class NeoStorageTankMenu extends AbstractContainerMenu
 
     public double getWaterMoles()
     {
-        return data.get(0) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.TANK_WATER));
     }
 
     public double getCapacityMoles()
     {
-        return data.get(1) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.TANK_CAPACITY));
+    }
+
+    /** Snapshot of both data slots decoded for the screen label model. */
+    public NeoClientGui.TankValues values()
+    {
+        int[] slots = new int[DATA_COUNT];
+        for (int i = 0; i < DATA_COUNT; i++) slots[i] = data.get(i);
+        return NeoClientGui.decodeTank(slots);
     }
 
     @Override

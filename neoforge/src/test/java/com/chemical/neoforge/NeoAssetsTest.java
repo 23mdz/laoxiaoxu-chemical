@@ -192,8 +192,12 @@ class NeoAssetsTest
         }
         expected.add("item.chemical.rock_salt");
         expected.add("item.chemical.sulfur");
+        // V20 P4g added the GUI label keys and apparatus tooltip keys declared by
+        // the pure-Java client contract. Pull the list from NeoClientGui so the
+        // exact key-set assertion stays in sync with the screens and the tooltip.
+        expected.addAll(NeoClientGui.ALL_LANG_KEYS);
         assertEquals(expected, en.keySet(),
-                "en_us should contain exactly the legacy block/item names plus the P4e apparatus/ore keys");
+                "en_us should contain exactly the block/item names plus the P4g GUI/tooltip keys");
     }
 
     @Test

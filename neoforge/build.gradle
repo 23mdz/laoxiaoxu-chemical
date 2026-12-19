@@ -40,11 +40,20 @@ neoForge {
 
 repositories {
     mavenCentral()
+    // V20 P4g: JEI (and its mezz_config dependency) is published on BlameJared's maven.
+    maven { url = 'https://maven.blamejared.com' }
 }
 
 dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testImplementation 'com.google.code.gson:gson:2.10.1'
+
+    // V20 P4g P0 JEI smoke. JEI 19.76.1.484 requires NeoForge [21.1.238,) and MC 1.21.1;
+    // this project runs NeoForge 21.1.268. The API is compile-only (for future recipe
+    // categories); the full mod is loaded in the dev runs so the dependency itself is proven.
+    // No JEI category/plugin is implemented in this phase.
+    compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.76.1.484'
+    runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.76.1.484'
 }
 
 test {

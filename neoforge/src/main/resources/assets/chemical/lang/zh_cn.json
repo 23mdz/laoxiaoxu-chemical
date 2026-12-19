@@ -18,5 +18,18 @@
   "block.chemical.sulfur_ore": "硫磺矿",
   "item.chemical.sulfur_ore": "硫磺矿",
   "item.chemical.rock_salt": "岩盐",
-  "item.chemical.sulfur": "硫磺"
+  "item.chemical.sulfur": "硫磺",
+  "gui.chemical.reactor.input": "输入：%s mol",
+  "gui.chemical.reactor.output": "输出：%s mol",
+  "gui.chemical.reactor.temperature": "温度：%s K",
+  "gui.chemical.reactor.ticks": "刻数：%s",
+  "gui.chemical.reactor.ethanol": "乙醇：%s mol",
+  "gui.chemical.reactor.acetic_acid": "乙酸：%s mol",
+  "gui.chemical.reactor.ethyl_acetate": "乙酸乙酯：%s mol",
+  "gui.chemical.reactor.water": "水：%s mol",
+  "gui.chemical.tank.water": "水：%s / %s mol",
+  "tooltip.chemical.apparatus.id": "仪器：%s",
+  "tooltip.chemical.apparatus.family": "类别：%s | 尺寸模型：%s",
+  "tooltip.chemical.apparatus.capacity": "容量：%s mL%s",
+  "tooltip.chemical.apparatus.flags": "标记：%s"
 }

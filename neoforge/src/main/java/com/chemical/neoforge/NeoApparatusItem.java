@@ -38,12 +38,16 @@ public class NeoApparatusItem extends BlockItem
         super.appendHoverText(stack, context, tooltip, flag);
         NeoApparatusData.Type type = NeoApparatusData.get(apparatusId);
         if (type == null) return;
-        tooltip.add(Component.literal("apparatus: " + type.id()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("family: " + type.family() + " | size models: " + type.variants().size())
+        tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_ID, type.id())
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("capacity: " + type.capacity() + " mL" + sizes(type))
+        tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_FAMILY,
+                        type.family(), type.variants().size())
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("flags: " + String.join(", ", type.flags()))
+        tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_CAPACITY,
+                        type.capacity(), sizes(type))
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_FLAGS,
+                        String.join(", ", type.flags()))
                 .withStyle(ChatFormatting.GRAY));
     }
 

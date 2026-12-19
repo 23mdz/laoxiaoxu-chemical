@@ -5,11 +5,12 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-import java.util.Locale;
+import java.util.List;
 
 /**
  * V20 P2c minimal read-only storage tank screen. Plain filled panel, values
- * come from the menu data slots.
+ * come from the menu data slots. V20 P4g renders the line through the
+ * language-keyed {@link NeoClientGui} label model.
  */
 public class NeoStorageTankScreen extends AbstractContainerScreen<NeoStorageTankMenu>
 {
@@ -19,8 +20,8 @@ public class NeoStorageTankScreen extends AbstractContainerScreen<NeoStorageTank
     public NeoStorageTankScreen(NeoStorageTankMenu menu, Inventory playerInventory, Component title)
     {
         super(menu, playerInventory, title);
-        this.imageWidth = 176;
-        this.imageHeight = 68;
+        this.imageWidth = NeoClientGui.PANEL_WIDTH;
+        this.imageHeight = NeoClientGui.TANK_PANEL_HEIGHT;
     }
 
     @Override
@@ -38,10 +39,14 @@ public class NeoStorageTankScreen extends AbstractContainerScreen<NeoStorageTank
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY)
     {
         guiGraphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TITLE_COLOR, false);
-        int x = this.titleLabelX;
-        int y = 28;
-        guiGraphics.drawString(this.font, Component.literal(String.format(Locale.ROOT,
-                "Water: %.3f / %.1f mol", this.menu.getWaterMoles(), this.menu.getCapacityMoles())),
-                x, y, TEXT_COLOR, false);
+        List<NeoClientGui.Label> labels = NeoClientGui.tankLabels(this.menu.values());
+        for (int i = 0; i < labels.size(); i++)
+        {
+            NeoClientGui.Label label = labels.get(i);
+            guiGraphics.drawString(this.font,
+                    Component.translatable(label.key(), label.args().toArray()),
+                    this.titleLabelX, NeoClientGui.tankLabelY(i),
+                    TEXT_COLOR, false);
+        }
     }
 }

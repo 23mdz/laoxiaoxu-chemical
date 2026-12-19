@@ -37,8 +37,8 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
         {
             return switch (index)
             {
-                case 0 -> scaled(getWaterMoles());
-                case 1 -> scaled(CAPACITY_MOLES);
+                case NeoClientGui.TANK_WATER -> NeoClientGui.milli(getWaterMoles());
+                case NeoClientGui.TANK_CAPACITY -> NeoClientGui.milli(CAPACITY_MOLES);
                 default -> 0;
             };
         }
@@ -114,14 +114,6 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player)
     {
         return new NeoStorageTankMenu(containerId, playerInventory, worldPosition, dataAccess);
-    }
-
-    private static int scaled(double moles)
-    {
-        if (!Double.isFinite(moles) || moles <= 0.0) return 0;
-        double scaled = moles * 1000.0;
-        if (scaled >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
-        return (int) Math.round(scaled);
     }
 
     @Override

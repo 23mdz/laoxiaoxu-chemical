@@ -18,5 +18,18 @@
   "block.chemical.sulfur_ore": "Sulfur Ore",
   "item.chemical.sulfur_ore": "Sulfur Ore",
   "item.chemical.rock_salt": "Rock Salt",
-  "item.chemical.sulfur": "Sulfur"
+  "item.chemical.sulfur": "Sulfur",
+  "gui.chemical.reactor.input": "Input: %s mol",
+  "gui.chemical.reactor.output": "Output: %s mol",
+  "gui.chemical.reactor.temperature": "Temperature: %s K",
+  "gui.chemical.reactor.ticks": "Ticks: %s",
+  "gui.chemical.reactor.ethanol": "Ethanol: %s mol",
+  "gui.chemical.reactor.acetic_acid": "Acetic acid: %s mol",
+  "gui.chemical.reactor.ethyl_acetate": "Ethyl acetate: %s mol",
+  "gui.chemical.reactor.water": "Water: %s mol",
+  "gui.chemical.tank.water": "Water: %s / %s mol",
+  "tooltip.chemical.apparatus.id": "Apparatus: %s",
+  "tooltip.chemical.apparatus.family": "Family: %s | size models: %s",
+  "tooltip.chemical.apparatus.capacity": "Capacity: %s mL%s",
+  "tooltip.chemical.apparatus.flags": "Flags: %s"
 }

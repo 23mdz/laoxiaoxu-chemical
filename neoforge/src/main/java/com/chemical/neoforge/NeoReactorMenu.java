@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class NeoReactorMenu extends AbstractContainerMenu
 {
-    public static final int DATA_COUNT = 8;
+    public static final int DATA_COUNT = NeoClientGui.REACTOR_DATA_COUNT;
 
     private final BlockPos pos;
     private final ContainerData data;
@@ -44,42 +44,50 @@ public class NeoReactorMenu extends AbstractContainerMenu
 
     public double getInputMoles()
     {
-        return data.get(0) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.REACTOR_INPUT));
     }
 
     public double getOutputMoles()
     {
-        return data.get(1) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.REACTOR_OUTPUT));
     }
 
     public double getTemperatureK()
     {
-        return data.get(2) / 100.0;
+        return NeoClientGui.kelvin(data.get(NeoClientGui.REACTOR_TEMPERATURE));
     }
 
     public int getTicks()
     {
-        return data.get(3);
+        return data.get(NeoClientGui.REACTOR_TICKS);
     }
 
     public double getEthanolMoles()
     {
-        return data.get(4) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.REACTOR_ETHANOL));
     }
 
     public double getAceticAcidMoles()
     {
-        return data.get(5) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.REACTOR_ACETIC_ACID));
     }
 
     public double getEthylAcetateMoles()
     {
-        return data.get(6) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.REACTOR_ETHYL_ACETATE));
     }
 
     public double getWaterMoles()
     {
-        return data.get(7) / 1000.0;
+        return NeoClientGui.moles(data.get(NeoClientGui.REACTOR_WATER));
+    }
+
+    /** Snapshot of all eight data slots decoded for the screen label model. */
+    public NeoClientGui.ReactorValues values()
+    {
+        int[] slots = new int[DATA_COUNT];
+        for (int i = 0; i < DATA_COUNT; i++) slots[i] = data.get(i);
+        return NeoClientGui.decodeReactor(slots);
     }
 
     @Override

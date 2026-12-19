@@ -49,14 +49,14 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         {
             return switch (index)
             {
-                case 0 -> milli(getInputMoles());
-                case 1 -> milli(getOutputMoles());
-                case 2 -> centi(temperatureK);
-                case 3 -> (int) Math.min(Integer.MAX_VALUE, Math.max(0L, ticks));
-                case 4 -> milli(getEthanolMoles());
-                case 5 -> milli(getAceticAcidMoles());
-                case 6 -> milli(getEthylAcetateMoles());
-                case 7 -> milli(getWaterMoles());
+                case NeoClientGui.REACTOR_INPUT -> NeoClientGui.milli(getInputMoles());
+                case NeoClientGui.REACTOR_OUTPUT -> NeoClientGui.milli(getOutputMoles());
+                case NeoClientGui.REACTOR_TEMPERATURE -> NeoClientGui.centi(temperatureK);
+                case NeoClientGui.REACTOR_TICKS -> NeoClientGui.ticks(ticks);
+                case NeoClientGui.REACTOR_ETHANOL -> NeoClientGui.milli(getEthanolMoles());
+                case NeoClientGui.REACTOR_ACETIC_ACID -> NeoClientGui.milli(getAceticAcidMoles());
+                case NeoClientGui.REACTOR_ETHYL_ACETATE -> NeoClientGui.milli(getEthylAcetateMoles());
+                case NeoClientGui.REACTOR_WATER -> NeoClientGui.milli(getWaterMoles());
                 default -> 0;
             };
         }
@@ -376,24 +376,6 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player)
     {
         return new NeoReactorMenu(containerId, playerInventory, worldPosition, dataAccess);
-    }
-
-    private static int milli(double moles)
-    {
-        return scaled(moles, 1000.0);
-    }
-
-    private static int centi(double kelvin)
-    {
-        return scaled(kelvin, 100.0);
-    }
-
-    private static int scaled(double value, double factor)
-    {
-        if (!Double.isFinite(value) || value <= 0.0) return 0;
-        double scaled = value * factor;
-        if (scaled >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
-        return (int) Math.round(scaled);
     }
 
     private static String f1(double value)
