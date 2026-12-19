@@ -1,9 +1,16 @@
+import net.minecraftforge.gradle.mcp.tasks.GenerateSRG
+import net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace
+
 plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
+
+// The addon subproject registers its testIndustryJar task in its own build script;
+// evaluate it first so the root reobf tasks below can wire to its archive.
+evaluationDependsOn ':chemical_test_industry'
 
 version = mod_version
 group = mod_group_id
@@ -310,11 +317,56 @@ test {
     }
 }
 
-// V17-03: convenience entry point from the root build. The real task lives in
-// the chemical_test_industry subproject and writes the standalone jar to
-// build/libs/chemical_test_industry-<version>.jar.
+// V21.1: the addon compiles against the root's named mappings, exactly like the
+// root's own main classes. The named jar produced by the subproject is what the
+// root JUnit tests consume (configuration testIndustryArtifacts), but a real
+// 1.20.1 client/server runs SRG-named Minecraft classes and therefore needs a
+// reobfuscated addon jar. Reobfuscate a copy with the same ForgeGradle task the
+// root uses for reobfJar; the root jar, its reobfJar, publishing and the JUnit
+// test classpath are all left untouched.
+def testIndustryProject = project(':chemical_test_industry')
+def testIndustryJarTask = testIndustryProject.tasks.named('testIndustryJar', Jar)
+def testIndustryStagedJar = layout.buildDirectory.file(
+        testIndustryJarTask.flatMap { it.archiveFile }.map {
+            "testindustry-reobf/${it.asFile.name}"
+        })
+
+// Copy the named jar before reobfuscation: RenameJarInPlace rewrites its input
+// in place, so the subproject artifact (used by the JUnit tests) must stay named.
+tasks.register('stageTestIndustryJar', Copy) {
+    group = 'build'
+    description = 'Stages the named-mapping addon jar for reobfuscation.'
+    from(testIndustryJarTask.flatMap { it.archiveFile })
+    into(layout.buildDirectory.dir('testindustry-reobf'))
+    // The staged file is modified in place by reobfTestIndustryJar, so never
+    // let Gradle skip the copy and feed an already reobfuscated jar back in.
+    outputs.upToDateWhen { false }
+}
+
+tasks.register('reobfTestIndustryJar', RenameJarInPlace) {
+    group = 'build'
+    description = 'Reobfuscates the standalone chemical_test_industry addon jar for production 1.20.1.'
+    dependsOn 'stageTestIndustryJar'
+    input.set(testIndustryStagedJar)
+    mappings.set(tasks.named('createMcpToSrg', GenerateSRG).flatMap { it.output })
+    libraries.from(configurations.compileClasspath)
+}
+
+tasks.register('copyTestIndustryReobfJar', Copy) {
+    group = 'build'
+    description = 'Copies the reobfuscated addon jar to build/libs with a -reobf classifier.'
+    dependsOn 'reobfTestIndustryJar'
+    from(testIndustryStagedJar)
+    into(layout.buildDirectory.dir('libs'))
+    rename { String name -> name.replaceFirst(/\.jar$/, '-reobf.jar') }
+}
+
+// V17-03: convenience entry point from the root build. It now produces both
+// artifacts:
+//   build/libs/chemical_test_industry-<version>.jar        named mappings (JUnit/dev)
+//   build/libs/chemical_test_industry-<version>-reobf.jar  SRG mappings (production)
 tasks.register('testIndustryJar') {
     group = 'build'
-    description = 'Builds the standalone chemical_test_industry addon jar.'
-    dependsOn ':chemical_test_industry:testIndustryJar'
+    description = 'Builds the standalone chemical_test_industry addon jars (named and reobf).'
+    dependsOn ':chemical_test_industry:testIndustryJar', 'copyTestIndustryReobfJar'
 }

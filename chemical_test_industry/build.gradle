@@ -53,8 +53,12 @@ processResources {
     }
 }
 
-// Standalone addon jar. The artifact is written next to the root jars so the
-// V17 verification can find it in build/libs; it is not part of the root jar.
+// Standalone addon jar in named mappings: this is the artifact consumed by the
+// root JUnit tests and by development runs. It is not part of the root jar.
+// V21.1: production 1.20.1 needs an SRG-mapped jar instead; the root build
+// reobfuscates a copy of this artifact with ForgeGradle's reobf pipeline,
+// producing build/libs/chemical_test_industry-<version>-reobf.jar. See
+// reobfTestIndustryJar in the root build.gradle.
 tasks.register('testIndustryJar', Jar) {
     group = 'build'
     description = 'Assembles the standalone chemical_test_industry addon jar.'
