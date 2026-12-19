@@ -62,7 +62,7 @@ public class ChemicalJeiPlugin implements IModPlugin
     public static final ResourceLocation UID = new ResourceLocation("chemical", "jei");
 
     public static final RecipeType<SubstanceInfo> SUBSTANCE_TYPE =
-            new RecipeType<>(new ResourceLocation("chemical", "substance"), SubstanceInfo.class);
+            new RecipeType<>(new ResourceLocation(SubstancePageAccess.CATEGORY_ID), SubstanceInfo.class);
     public static final RecipeType<ReactionInfo> REACTION_TYPE =
             new RecipeType<>(new ResourceLocation("chemical", "reaction"), ReactionInfo.class);
     /** P3.6-4: open reaction routes computed from the network (never a fixed recipe table). */
@@ -118,6 +118,12 @@ public class ChemicalJeiPlugin implements IModPlugin
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration)
     {
+        // V21.1: the substance page has no slots, so JEI only lists the category
+        // for an item that is registered as its catalyst. Without this line the
+        // whole category (and the V16 routes row) was unreachable in JEI 15.
+        Item substanceCatalyst = ChemicalRegistries.apparatusItem(SubstancePageAccess.CATALYST_APPARATUS_ID);
+        if (substanceCatalyst != null)
+            registration.addRecipeCatalyst(new ItemStack(substanceCatalyst), SUBSTANCE_TYPE);
         registration.addRecipeCatalyst(new ItemStack(ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.get()),
                 MULTIBLOCK_TYPE);
     }
@@ -177,7 +183,7 @@ public class ChemicalJeiPlugin implements IModPlugin
         {
             this(substance, SubstanceIdentity.of(substance,
                             SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY)),
-                    SubstanceRouteLink.line(routeSearch));
+                    SubstanceRouteLink.pageLine(routeSearch));
         }
 
         public String title()
@@ -234,9 +240,9 @@ public class ChemicalJeiPlugin implements IModPlugin
      */
     public static class SubstanceCategory implements IRecipeCategory<SubstanceInfo>
     {
-        private static final int WIDTH = 176;
-        private static final int HEIGHT = 132;
-        private static final int LINE = 10;
+        private static final int WIDTH = SubstancePageLayout.WIDTH;
+        private static final int HEIGHT = SubstancePageLayout.HEIGHT;
+        private static final int LINE = SubstancePageLayout.LINE;
         private final IDrawable background;
         private final IDrawable icon;
 
@@ -286,71 +292,68 @@ public class ChemicalJeiPlugin implements IModPlugin
             SubstanceIdentity identity = recipe.identity();
             HazardAssessment hazard = HazardRegistry.assessment(substance);
 
-            int y = 4;
-            graphics.drawString(font, clipped(font, recipe.title()), 4, y, 0xFF202020, false);
-            y += LINE + 1;
-            graphics.drawString(font, clipped(font, "common: " + identity.commonName()), 4, y,
-                    0xFF404040, false);
-            y += LINE + 1;
-            graphics.drawString(font, clipped(font, "class/route: " + identity.category()), 4, y,
-                    0xFF404040, false);
-            y += LINE + 1;
+            // V21.1: wrap the effects and the candidate-route row first, then ask
+            // the pure layout for row positions; the routes row never collides
+            // with the page bottom and its leading count/score/evidence stay
+            // readable even when the best-route chain is long.
+            boolean hasFlags = !substance.flags().isEmpty();
+            List<String> effects = SubstancePageLayout.wrap("effects: " + identity.effects(),
+                    SubstancePageLayout.INNER_WIDTH, font::width,
+                    SubstancePageLayout.EFFECT_MAX_LINES);
+            List<String> routes = SubstancePageLayout.wrap(recipe.routeLine(),
+                    SubstancePageLayout.INNER_WIDTH, font::width,
+                    SubstancePageLayout.ROUTE_MAX_LINES);
+            SubstancePageLayout.Rows rows =
+                    SubstancePageLayout.plan(effects.size(), hasFlags, routes.size());
+
+            graphics.drawString(font, clipped(font, recipe.title()), 4, rows.titleY(),
+                    0xFF202020, false);
+            graphics.drawString(font, clipped(font, "common: " + identity.commonName()), 4,
+                    rows.commonY(), 0xFF404040, false);
+            graphics.drawString(font, clipped(font, "class/route: " + identity.category()), 4,
+                    rows.hazardClassY(), 0xFF404040, false);
             graphics.drawString(font, clipped(font, "levels C/F/T/R: "
                     + hazardLevel(hazard.corrosiveLevel()) + "/" + hazardLevel(hazard.flammableLevel())
                     + "/" + hazardLevel(hazard.toxicLevel()) + "/" + hazardLevel(hazard.reactiveLevel())),
-                    4, y, 0xFF606060, false);
-            y += LINE + 1;
-
-            y = drawWrapped(font, graphics, "effects: " + identity.effects(), 4, y,
-                    0xFF404040, WIDTH - 8, 3);
-            y = Math.max(y, 58);
+                    4, rows.levelsY(), 0xFF606060, false);
+            int y = rows.effectsY();
+            for (String line : effects)
+            {
+                graphics.drawString(font, line, 4, y, 0xFF404040, false);
+                y += LINE;
+            }
             graphics.drawString(font, String.format(Locale.ROOT,
                     "state: %s  density: %.3f g/mL", recipe.state(), substance.density()),
-                    4, y, 0xFF404040, false);
-            y += LINE;
+                    4, rows.stateY(), 0xFF404040, false);
             graphics.drawString(font, String.format(Locale.ROOT,
                     "M: %.2f g/mol  bp %.1f C  mp %.1f C",
                     substance.molarMass(), substance.boilingC(), substance.meltingC()),
-                    4, y, 0xFF404040, false);
-            y += LINE;
-            if (!substance.flags().isEmpty())
+                    4, rows.physicalY(), 0xFF404040, false);
+            if (hasFlags)
             {
                 graphics.drawString(font, clipped(font, "flags: " + String.join(", ", substance.flags())),
-                        4, y, 0xFF606060, false);
-                y += LINE;
+                        4, rows.flagsY(), 0xFF606060, false);
             }
             // V7.2b inferred uses (multi-use: e.g. fertilizer + explosive). This
             // line only reports the use estimate; the page still shows no
             // recipe, production or acquisition information.
-            graphics.drawString(font, clipped(font, "uses: " + recipe.usesLine()), 4, y,
+            graphics.drawString(font, clipped(font, "uses: " + recipe.usesLine()), 4, rows.usesY(),
                     0xFF606060, false);
-            y += LINE;
-            // V16 candidate-route entry: the page links to the ranked route
-            // alternatives; the line is plain text so it never adds a synthetic
-            // recipe to JEI.
-            graphics.drawString(font, clipped(font, recipe.routeLine()), 4, y,
-                    0xFF606060, false);
+            // V16 candidate-route entry (V21.1: wrapped, numbers first): the page
+            // links to the ranked route alternatives; the line is plain text so it
+            // never adds a synthetic recipe to JEI.
+            y = rows.routesY();
+            for (String line : routes)
+            {
+                graphics.drawString(font, line, 4, y, 0xFF606060, false);
+                y += LINE;
+            }
         }
 
         /** Draws one label, truncating it at the page width instead of overflowing. */
         private static String clipped(net.minecraft.client.gui.Font font, String line)
         {
             return font.plainSubstrByWidth(line, WIDTH - 8);
-        }
-
-        /** Draws up to {@code maxLines} wrapped lines and returns the next free y. */
-        private static int drawWrapped(net.minecraft.client.gui.Font font, GuiGraphics graphics,
-                                       String text, int x, int y, int color, int width, int maxLines)
-        {
-            String rest = text;
-            for (int line = 0; line < maxLines && !rest.isEmpty(); line++)
-            {
-                String part = font.plainSubstrByWidth(rest, width);
-                graphics.drawString(font, part, x, y, color, false);
-                y += LINE;
-                rest = rest.substring(part.length()).stripLeading();
-            }
-            return y;
         }
 
         /** Compact hazard level, {@code -} for "not classified". */

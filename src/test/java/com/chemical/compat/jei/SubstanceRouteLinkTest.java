@@ -65,4 +65,28 @@ class SubstanceRouteLinkTest
         assertTrue(SubstanceRouteLink.commandHint().contains("/chemical route search <target>"));
         assertFalse(SubstanceRouteLink.commandHint().isBlank());
     }
+
+    @Test
+    void pageLineKeepsCountScoreAndEvidenceAheadOfTheLongBestRouteChain()
+    {
+        String line = SubstanceRouteLink.pageLine(result(null));
+        assertTrue(line.startsWith("routes: 1 candidate(s), score=90.00, evidence=ESTIMATED"), line);
+        int score = line.indexOf("score=");
+        int evidence = line.indexOf("evidence=");
+        int best = line.indexOf("best: ");
+        assertTrue(score >= 0 && evidence > score && best > evidence,
+                "the JEI page order must be count/score/evidence, then the best-route chain: " + line);
+        assertTrue(line.contains("rs_sl_step -> rs_sl_t"), line);
+    }
+
+    @Test
+    void pageLineShowsUnknownEvidenceAndTheNoneEntry()
+    {
+        String line = SubstanceRouteLink.pageLine(result(step -> RouteEvidence.UNKNOWN));
+        assertTrue(line.contains("evidence=UNKNOWN"), line);
+        assertFalse(line.contains("ESTIMATED"), line);
+        assertFalse(line.contains("DATA_SUPPORTED"), line);
+        assertFalse(line.contains("LITERATURE"), line);
+        assertEquals(SubstanceRouteLink.NONE, SubstanceRouteLink.pageLine(null));
+    }
 }

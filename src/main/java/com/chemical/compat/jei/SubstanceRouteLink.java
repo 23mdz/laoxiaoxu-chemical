@@ -40,4 +40,20 @@ public final class SubstanceRouteLink
     {
         return "routes: /chemical route search <target>";
     }
+
+    /**
+     * V21.1 compact form used on the 176 px JEI page: the candidate count,
+     * score and evidence come before the (possibly long) chain of the best
+     * route, so wrapping at the page width never hides the numbers behind the
+     * chain. The full one-line report form stays {@link #line(RouteSearch.Result)}.
+     */
+    public static String pageLine(RouteSearch.Result result)
+    {
+        if (result == null || !result.hasProposals()) return NONE;
+        RouteProposal best = result.proposals().get(0);
+        return "routes: " + result.proposals().size() + " candidate(s), score="
+                + String.format(Locale.ROOT, "%.2f", best.score())
+                + ", evidence=" + best.evidence().token()
+                + "; best: " + RouteReport.summary(best.route());
+    }
 }

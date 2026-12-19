@@ -33,7 +33,6 @@ import java.util.List;
  */
 public final class GuideScreen extends Screen
 {
-    private static final int PANEL_WIDTH = 320;
     /** Top of the two content panels, relative to the panel. */
     private static final int CONTENT_TOP = 26;
     /** Height of the two content panels (kept at the old 156 px). */
@@ -311,6 +310,14 @@ public final class GuideScreen extends Screen
     private int controlsBuilt;
     private boolean controlsInstalled;
     private boolean showAdvanced;
+    /**
+     * V21.1: resolved chapter/page geometry. Defaults to the pre-V21.1 fixed
+     * layout (320 px panel, 92 px column) for headless construction; {@link #init()}
+     * widens the column to the longest translated label once the font exists.
+     */
+    private int panelWidth = GuideChapterLayout.legacyLayout().panelWidth();
+    private int leftColumnWidth = GuideChapterLayout.legacyLayout().columnWidth();
+    private int pagePanelX = GuideChapterLayout.legacyLayout().pagePanelX();
 
     private Button chapterA;
     private Button chapterB;
@@ -390,10 +397,34 @@ public final class GuideScreen extends Screen
     protected void init()
     {
         super.init();
-        panelX = (width - PANEL_WIDTH) / 2;
+        applyLanguageLayout();
+        panelX = (width - panelWidth) / 2;
         panelY = (height - PANEL_HEIGHT) / 2;
         controlsInstalled = false;
         installControls();
+    }
+
+    /**
+     * V21.1: size the chapter column from the longest translated chapter/Ponder
+     * label (including the active {@code "> "} prefix), so English and the other
+     * nine languages no longer scroll/clip inside the legacy 84 px buttons. The
+     * page panel keeps its 206 px width; the whole panel widens instead.
+     */
+    private void applyLanguageLayout()
+    {
+        GuideChapterLayout.Layout layout = GuideChapterLayout.legacyLayout();
+        if (font != null)
+        {
+            List<String> labels = new ArrayList<>();
+            for (int i = 0; i < PAGES_PER_CHAPTER.length; i++)
+                labels.add("> " + Component.translatable(
+                        "chemical.guide.chapter." + (i + 1)).getString());
+            labels.add(Component.translatable("chemical.guide.ponder").getString());
+            layout = GuideChapterLayout.layout(labels, s -> font.width(s));
+        }
+        leftColumnWidth = layout.columnWidth();
+        pagePanelX = layout.pagePanelX();
+        panelWidth = layout.panelWidth();
     }
 
     private void installControls()
@@ -401,15 +432,21 @@ public final class GuideScreen extends Screen
         if (controlsInstalled) return;
         controlsInstalled = true;
         controlsBuilt = 0;
+        int chapterWidth = leftColumnWidth - GuideChapterLayout.BUTTON_WIDTH_INSET;
+        // V21.1: title-row and footer buttons are anchored to the panel's right
+        // edge, so a wider chapter column moves them instead of leaving them at
+        // the legacy 320 px coordinates.
+        int rightX = panelX + panelWidth - 98;
+        int rightPrevX = panelX + panelWidth - 192;
 
         chapterA = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.1"), b -> selectChapter(0))
-                .bounds(panelX + 10, panelY + 30, 84, 18).build());
+                .bounds(panelX + 10, panelY + 30, chapterWidth, 18).build());
         controlsBuilt++;
 
         chapterB = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.2"), b -> selectChapter(1))
-                .bounds(panelX + 10, panelY + 52, 84, 18).build());
+                .bounds(panelX + 10, panelY + 52, chapterWidth, 18).build());
         controlsBuilt++;
 
         // P1.10: the apparatus chapter button sits below the page list, so the
@@ -417,7 +454,7 @@ public final class GuideScreen extends Screen
         // guide (there is no room left in the 92 px wide left panel).
         chapterC = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.3"), b -> selectChapter(2))
-                .bounds(panelX + 10, panelY + 146, 84, 18).build());
+                .bounds(panelX + 10, panelY + 146, chapterWidth, 18).build());
         controlsBuilt++;
 
         // P1.10: lesson 4 (the 36 apparatus families) keeps its slot; the V1-V6
@@ -425,19 +462,19 @@ public final class GuideScreen extends Screen
         // and the footer row, so lessons 1-4 keep their positions.
         chapterD = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.4"), b -> selectChapter(3))
-                .bounds(panelX + 10, panelY + 164, 84, 18).build());
+                .bounds(panelX + 10, panelY + 164, chapterWidth, 18).build());
         controlsBuilt++;
 
         chapterE = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.chapter.5"), b -> selectChapter(4))
-                .bounds(panelX + 10, panelY + CONTENT_TOP + CONTENT_HEIGHT, 84, 18).build());
+                .bounds(panelX + 10, panelY + CONTENT_TOP + CONTENT_HEIGHT, chapterWidth, 18).build());
         controlsBuilt++;
 
         // P7-ANIM: the animated three-chapter tour is an additive entry after
         // the five text lessons; it opens a separate client-only screen.
         ponderButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.ponder"), b -> PonderScreen.open())
-                .bounds(panelX + 10, panelY + PONDER_TOP, 84, 18).build());
+                .bounds(panelX + 10, panelY + PONDER_TOP, chapterWidth, 18).build());
         controlsBuilt++;
 
         int footerY = panelY + FOOTER_TOP;
@@ -453,25 +490,25 @@ public final class GuideScreen extends Screen
 
         previewButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.preview"), b -> previewHologram())
-                .bounds(panelX + 128, footerY, 90, 18).build());
+                .bounds(rightPrevX, footerY, 90, 18).build());
         controlsBuilt++;
 
         closeButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.close"), b -> onClose())
-                .bounds(panelX + 222, footerY, 90, 18).build());
+                .bounds(rightX, footerY, 90, 18).build());
         controlsBuilt++;
 
         // P3.6-4: the route browser is reachable from the manual; chapters 1-2
         // stay unchanged, this is an additive entry point placed in the title row
         routesButton = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.routes"), b -> RouteScreen.open())
-                .bounds(panelX + 222, panelY + 3, 90, 16).build());
+                .bounds(rightX, panelY + 3, 90, 16).build());
         controlsBuilt++;
 
         // P3.8: "Details" toggle for the advanced lines of lesson 3 only
         advancedToggle = addRenderableWidget(Button.builder(
                         Component.translatable("chemical.guide.advanced"), b -> toggleAdvanced())
-                .bounds(panelX + 128, panelY + 3, 90, 16).build());
+                .bounds(rightPrevX, panelY + 3, 90, 16).build());
         controlsBuilt++;
 
         updateControls();
@@ -480,7 +517,23 @@ public final class GuideScreen extends Screen
     /** Client render self-test hook: builds the controls without a world. */
     public int buildControlsForTest()
     {
-        panelX = (width - PANEL_WIDTH) / 2;
+        return buildControlsForTest(null);
+    }
+
+    /**
+     * V21.1 test hook: applies an explicit chapter layout (computed by
+     * {@link GuideChapterLayout}) before building the controls, so headless tests
+     * can assert the English/language geometry without a font.
+     */
+    int buildControlsForTest(GuideChapterLayout.Layout layout)
+    {
+        if (layout != null)
+        {
+            leftColumnWidth = layout.columnWidth();
+            pagePanelX = layout.pagePanelX();
+            panelWidth = layout.panelWidth();
+        }
+        panelX = (width - panelWidth) / 2;
         panelY = (height - PANEL_HEIGHT) / 2;
         controlsInstalled = false;
         installControls();
@@ -505,13 +558,13 @@ public final class GuideScreen extends Screen
 
     Rect panelRectForTest()
     {
-        return new Rect(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
+        return new Rect(panelX, panelY, panelWidth, PANEL_HEIGHT);
     }
 
     Rect glossaryHintRectForTest()
     {
         return new Rect(panelX + 8, panelY + GLOSSARY_HINT_TOP,
-                PANEL_WIDTH - 16, GLOSSARY_HINT_HEIGHT);
+                panelWidth - 16, GLOSSARY_HINT_HEIGHT);
     }
 
     Rect chapterButtonRectForTest(int index)
@@ -527,6 +580,40 @@ public final class GuideScreen extends Screen
     Rect ponderButtonRectForTest()
     {
         return rectForTest(ponderButton);
+    }
+
+    /** V21.1: left chapter column background rectangle. */
+    Rect chapterColumnRectForTest()
+    {
+        return new Rect(panelX + GuideChapterLayout.COLUMN_LEFT, panelY + CONTENT_TOP,
+                leftColumnWidth, CONTENT_HEIGHT);
+    }
+
+    /** V21.1: page panel rectangle (width stays 206 px). */
+    Rect pagePanelRectForTest()
+    {
+        return new Rect(panelX + pagePanelX, panelY + CONTENT_TOP,
+                GuideChapterLayout.PAGE_WIDTH, CONTENT_HEIGHT);
+    }
+
+    Rect routesButtonRectForTest()
+    {
+        return rectForTest(routesButton);
+    }
+
+    Rect advancedButtonRectForTest()
+    {
+        return rectForTest(advancedToggle);
+    }
+
+    Rect previewButtonRectForTest()
+    {
+        return rectForTest(previewButton);
+    }
+
+    Rect closeButtonRectForTest()
+    {
+        return rectForTest(closeButton);
     }
 
     boolean isGlossaryHintForTest(double mouseX, double mouseY)
@@ -680,17 +767,17 @@ public final class GuideScreen extends Screen
     {
         int x = panelX;
         int y = panelY;
-        graphics.fill(x, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xF0181E28);
-        graphics.fill(x, y, x + PANEL_WIDTH, y + 1, 0xFF2F4157);
-        graphics.fill(x, y + PANEL_HEIGHT - 1, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF2F4157);
+        graphics.fill(x, y, x + panelWidth, y + PANEL_HEIGHT, 0xF0181E28);
+        graphics.fill(x, y, x + panelWidth, y + 1, 0xFF2F4157);
+        graphics.fill(x, y + PANEL_HEIGHT - 1, x + panelWidth, y + PANEL_HEIGHT, 0xFF2F4157);
         graphics.fill(x, y, x + 1, y + PANEL_HEIGHT, 0xFF2F4157);
-        graphics.fill(x + PANEL_WIDTH - 1, y, x + PANEL_WIDTH, y + PANEL_HEIGHT, 0xFF2F4157);
+        graphics.fill(x + panelWidth - 1, y, x + panelWidth, y + PANEL_HEIGHT, 0xFF2F4157);
         graphics.drawString(font, Component.translatable("chemical.lab_manual.title"),
                 x + 10, y + 8, 0xFFF0F4FF, false);
-        graphics.fill(x + 8, y + 20, x + PANEL_WIDTH - 8, y + 21, 0xFF334155);
+        graphics.fill(x + 8, y + 20, x + panelWidth - 8, y + 21, 0xFF334155);
 
         drawChapterList(graphics, x + 8, y + CONTENT_TOP);
-        drawPage(graphics, x + 106, y + CONTENT_TOP, PANEL_WIDTH - 114);
+        drawPage(graphics, x + pagePanelX, y + CONTENT_TOP, GuideChapterLayout.PAGE_WIDTH);
         drawGlossaryHint(graphics, mouseX, mouseY);
     }
 
@@ -703,7 +790,7 @@ public final class GuideScreen extends Screen
     {
         int x = panelX + 8;
         int y = panelY + GLOSSARY_HINT_TOP;
-        int width = PANEL_WIDTH - 16;
+        int width = panelWidth - 16;
         boolean hover = isGlossaryHint(mouseX, mouseY);
         graphics.fill(x, y, x + width, y + GLOSSARY_HINT_HEIGHT, hover ? 0xFF1B2738 : 0xFF121821);
         graphics.fill(x, y, x + width, y + 1, hover ? 0xFF6FA8DC : 0xFF2C3A4E);
@@ -716,7 +803,7 @@ public final class GuideScreen extends Screen
     {
         int x = panelX + 8;
         int y = panelY + GLOSSARY_HINT_TOP;
-        return mouseX >= x && mouseX < x + PANEL_WIDTH - 16
+        return mouseX >= x && mouseX < x + panelWidth - 16
                 && mouseY >= y && mouseY < y + GLOSSARY_HINT_HEIGHT;
     }
 
@@ -735,7 +822,7 @@ public final class GuideScreen extends Screen
 
     private void drawChapterList(GuiGraphics graphics, int x, int y)
     {
-        int lw = 92;
+        int lw = leftColumnWidth;
         int lh = CONTENT_HEIGHT;
         graphics.fill(x, y, x + lw, y + lh, 0xFF10151D);
         graphics.fill(x, y, x + lw, y + 1, 0xFF2C3A4E);
