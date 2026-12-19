@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:fractionating_column"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "result": {
+    "id": "chemical:fractionating_column",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "apparatus_variant": "rectifying_column"
+      }
+    }
+  }
+}

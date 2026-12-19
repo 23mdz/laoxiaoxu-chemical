@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IFI",
+    "P P",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "chemical:filter_membrane"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    }
+  },
+  "result": {
+    "id": "chemical:extractor",
+    "count": 1
+  }
+}

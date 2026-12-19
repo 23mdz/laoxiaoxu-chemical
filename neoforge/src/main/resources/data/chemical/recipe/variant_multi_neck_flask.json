@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:round_flask"
+    },
+    {
+      "item": "minecraft:glass_pane"
+    }
+  ],
+  "result": {
+    "id": "chemical:round_flask",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "apparatus_variant": "multi_neck_flask"
+      }
+    }
+  }
+}

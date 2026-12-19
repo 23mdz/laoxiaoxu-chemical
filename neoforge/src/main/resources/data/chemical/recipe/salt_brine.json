@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:rock_salt"
+    },
+    {
+      "item": "chemical:rock_salt"
+    },
+    {
+      "item": "chemical:bottle"
+    }
+  ],
+  "result": {
+    "id": "chemical:bottle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "apparatus_variant": "reagent_bottle",
+        "container": {
+          "contents": [
+            {
+              "id": "water",
+              "mass": 480.0,
+              "purity": 1.0,
+              "dissolved": false,
+              "ground": false
+            },
+            {
+              "id": "sodium_chloride",
+              "mass": 20.0,
+              "purity": 1.0,
+              "dissolved": true,
+              "ground": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

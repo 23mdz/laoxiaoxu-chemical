@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,6 +35,38 @@ class NeoAssetsTest
     private static final List<String> TEXTURES = List.of(
             "test_block", "reactor", "gas_tank_top", "gas_tank_side", "gas_tank_bottom",
             "pump_body", "pump_nozzle_extract", "heating_mantle_top", "andesite_casing");
+
+    /**
+     * V20 P4h1 adds the new family blocks and the legacy blocks from the
+     * content plan; the same structural checks apply to all of them.
+     */
+    private static List<String> allBlocks()
+    {
+        List<String> names = new ArrayList<>(BLOCKS);
+        for (NeoContentPlan.Family family : NeoContentPlan.newFamilies())
+            names.add(family.block());
+        names.addAll(NeoContentPlan.legacyBlocks());
+        return names;
+    }
+
+    private static Set<String> advancementTranslationKeys() throws IOException
+    {
+        Set<String> keys = new HashSet<>();
+        try (Stream<Path> paths = Files.walk(DATA.resolve("advancement")))
+        {
+            for (Path file : paths.filter(p -> p.toString().endsWith(".json")).sorted().toList())
+            {
+                JsonObject display = readJson(file).getAsJsonObject("display");
+                if (display == null) continue;
+                for (String field : List.of("title", "description"))
+                {
+                    String key = display.getAsJsonObject(field).get("translate").getAsString();
+                    keys.add(key);
+                }
+            }
+        }
+        return keys;
+    }
 
     private static JsonObject readJson(Path file)
     {
@@ -84,7 +117,7 @@ class NeoAssetsTest
     @Test
     void blockstatesPointAtExistingBlockModels()
     {
-        for (String name : BLOCKS)
+        for (String name : allBlocks())
         {
             JsonObject state = readJson(ASSETS.resolve("blockstates/" + name + ".json"));
             JsonObject variants = state.getAsJsonObject("variants");
@@ -104,7 +137,7 @@ class NeoAssetsTest
     @Test
     void blockModelsReferenceExistingOwnTextures()
     {
-        for (String name : BLOCKS)
+        for (String name : allBlocks())
         {
             JsonObject model = readJson(ASSETS.resolve("models/block/" + name + ".json"));
             JsonObject textures = model.getAsJsonObject("textures");
@@ -127,7 +160,7 @@ class NeoAssetsTest
     @Test
     void itemModelsUseTheirBlockModels()
     {
-        for (String name : BLOCKS)
+        for (String name : allBlocks())
         {
             JsonObject item = readJson(ASSETS.resolve("models/item/" + name + ".json"));
             assertEquals("chemical:block/" + name, item.get("parent").getAsString(), name + " item model parent");
@@ -160,12 +193,12 @@ class NeoAssetsTest
     }
 
     @Test
-    void languageFilesCoverEveryBlockAndMatchKeySets()
+    void languageFilesCoverEveryBlockAndMatchKeySets() throws IOException
     {
         JsonObject en = readJson(ASSETS.resolve("lang/en_us.json"));
         JsonObject zh = readJson(ASSETS.resolve("lang/zh_cn.json"));
         assertEquals(en.keySet(), zh.keySet(), "en_us and zh_cn key sets must match");
-        for (String name : BLOCKS)
+        for (String name : allBlocks())
         {
             for (String prefix : List.of("block", "item"))
             {
@@ -180,7 +213,7 @@ class NeoAssetsTest
         // their mineral drop items. Keep the exact key-set assertion instead of a count so
         // a missing or extra translation is still caught.
         Set<String> expected = new HashSet<>();
-        for (String name : BLOCKS)
+        for (String name : allBlocks())
         {
             expected.add("block.chemical." + name);
             expected.add("item.chemical." + name);
@@ -192,6 +225,11 @@ class NeoAssetsTest
         }
         expected.add("item.chemical.rock_salt");
         expected.add("item.chemical.sulfur");
+        // V20 P4h1 adds the legacy non-block items, the new family names and the
+        // 34 advancement title/description keys copied from the 1.20.1 language files.
+        for (String name : NeoContentPlan.legacyItems())
+            expected.add("item.chemical." + name);
+        expected.addAll(advancementTranslationKeys());
         // V20 P4g added the GUI label keys and apparatus tooltip keys declared by
         // the pure-Java client contract. Pull the list from NeoClientGui so the
         // exact key-set assertion stays in sync with the screens and the tooltip.

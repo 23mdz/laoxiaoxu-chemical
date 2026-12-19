@@ -1,6 +1,9 @@
 package com.chemical.neoforge;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -36,7 +39,7 @@ public class NeoApparatusItem extends BlockItem
                                 TooltipFlag flag)
     {
         super.appendHoverText(stack, context, tooltip, flag);
-        NeoApparatusData.Type type = NeoApparatusData.get(apparatusId);
+        NeoApparatusData.Type type = selectedType(stack);
         if (type == null) return;
         tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_ID, type.id())
                 .withStyle(ChatFormatting.GRAY));
@@ -49,6 +52,25 @@ public class NeoApparatusItem extends BlockItem
         tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_FLAGS,
                         String.join(", ", type.flags()))
                 .withStyle(ChatFormatting.GRAY));
+    }
+
+    /**
+     * V20 P4h1: a stack carrying legacy {@code apparatus_variant} data in its
+     * {@code minecraft:custom_data} component (migrated recipe results do this)
+     * shows the selected variant instead of the family's base apparatus. The
+     * variant is only accepted when it belongs to the item's family.
+     */
+    private NeoApparatusData.Type selectedType(ItemStack stack)
+    {
+        NeoApparatusData.Type base = NeoApparatusData.get(apparatusId);
+        if (base == null) return null;
+        var customData = stack.get(DataComponents.CUSTOM_DATA);
+        if (customData == null) return base;
+        CompoundTag tag = customData.copyTag();
+        if (!tag.contains("apparatus_variant", Tag.TAG_STRING)) return base;
+        NeoApparatusData.Type variant = NeoApparatusData.get(tag.getString("apparatus_variant"));
+        if (variant == null || variant.family() == null || !variant.family().equals(base.family())) return base;
+        return variant;
     }
 
     private static String sizes(NeoApparatusData.Type type)

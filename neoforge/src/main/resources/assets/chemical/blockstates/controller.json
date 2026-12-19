@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "chemical:block/controller"
+    }
+  }
+}

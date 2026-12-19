@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:limestone"
+    },
+    {
+      "type": "neoforge:components",
+      "items": "chemical:bottle",
+      "components": {
+        "minecraft:custom_data": {
+          "apparatus_variant": "reagent_bottle"
+        }
+      }
+    }
+  ],
+  "result": {
+    "id": "chemical:bottle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "apparatus_variant": "reagent_bottle",
+        "container": {
+          "contents": [
+            {
+              "id": "calcium_carbonate",
+              "mass": 100.0,
+              "purity": 1.0,
+              "dissolved": false,
+              "ground": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

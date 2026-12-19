@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:sulfur"
+    },
+    "title": {
+      "translate": "advancements.chemical.raw_sulfur.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.raw_sulfur.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:sulfur"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:root"
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:pipette"
+    },
+    {
+      "item": "minecraft:quartz"
+    }
+  ],
+  "result": {
+    "id": "chemical:pipette",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "apparatus_variant": "one_mark_pipette"
+      }
+    }
+  }
+}

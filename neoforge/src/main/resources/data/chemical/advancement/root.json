@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:bottle"
+    },
+    "title": {
+      "translate": "advancements.chemical.root.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.root.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "background": "minecraft:textures/block/obsidian.png",
+    "hidden": false
+  },
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

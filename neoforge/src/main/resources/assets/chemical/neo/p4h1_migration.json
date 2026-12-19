@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "recipes": {
+    "migrated": 167,
+    "p4eExisting": 6,
+    "shaped": 36,
+    "shapeless": 130,
+    "smelting": 1,
+    "nbtToComponents": 84,
+    "apparatusVariantResults": 82,
+    "containerResults": 13,
+    "customSubstanceDowngraded": 16,
+    "forgeNbtMigrated": 12
+  },
+  "advancements": {
+    "migrated": 17
+  },
+  "lootTables": {
+    "migrated": 3
+  },
+  "tags": {
+    "migrated": [
+      "biomass_raw"
+    ],
+    "archived": [
+      "chemical_products"
+    ]
+  },
+  "degraded": [
+    {
+      "recipe": "ammonium_nitrate_fertilizer",
+      "substance": "ammonium_nitrate",
+      "grams": 1.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "biomass_hydrolysis",
+      "substance": "water",
+      "grams": 480.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "dynamite",
+      "substance": "potassium_nitrate",
+      "grams": 1.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "iron_trichloride",
+      "substance": "chlorine",
+      "grams": 106.4,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_adhesive",
+      "substance": "acetone",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_adhesive",
+      "substance": "polystyrene",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_adhesive_from_waste",
+      "substance": "acetone",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_coating",
+      "substance": "polystyrene",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_grease",
+      "substance": "glyceryl_tristearate",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_grease",
+      "substance": "polyethylene",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "polymer_sheet",
+      "substance": "polyethylene",
+      "grams": 200.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "potash_nitrate",
+      "substance": "nitric_acid",
+      "grams": 63.01,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "protective_coating",
+      "substance": "ethyl_acetate",
+      "grams": 10.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "salt_brine",
+      "substance": "water",
+      "grams": 480.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "salt_from_brine",
+      "substance": "sodium_chloride",
+      "grams": 20.0,
+      "replacement": "chemical:bottle"
+    },
+    {
+      "recipe": "synthetic_fiber",
+      "substance": "polyethylene",
+      "grams": 100.0,
+      "replacement": "chemical:bottle"
+    }
+  ]
+}

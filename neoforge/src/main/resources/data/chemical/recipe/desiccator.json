@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:glass"
+    },
+    {
+      "item": "minecraft:glass"
+    },
+    {
+      "item": "chemical:salt"
+    }
+  ],
+  "result": {
+    "id": "chemical:desiccator",
+    "count": 1
+  }
+}

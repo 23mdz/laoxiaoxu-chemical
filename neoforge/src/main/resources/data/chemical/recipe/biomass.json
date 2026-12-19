@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "tag": "chemical:biomass_raw"
+    }
+  ],
+  "result": {
+    "id": "chemical:biomass",
+    "count": 1
+  }
+}

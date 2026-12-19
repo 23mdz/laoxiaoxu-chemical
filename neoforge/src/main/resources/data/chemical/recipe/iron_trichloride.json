@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "chemical:bottle"
+    }
+  ],
+  "result": {
+    "id": "chemical:bottle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "apparatus_variant": "reagent_bottle",
+        "container": {
+          "contents": [
+            {
+              "id": "iron_trichloride",
+              "mass": 162.2,
+              "purity": 1.0,
+              "dissolved": false,
+              "ground": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

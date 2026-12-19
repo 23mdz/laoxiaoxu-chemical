@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PGP",
+    " I ",
+    " I "
+  ],
+  "key": {
+    "P": {
+      "item": "chemical:polymer_pipe"
+    },
+    "G": {
+      "item": "chemical:polymer_grease"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "chemical:pump",
+    "count": 1
+  }
+}

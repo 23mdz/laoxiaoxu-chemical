@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": "chemical:indicator",
+      "components": {
+        "minecraft:custom_data": {
+          "apparatus_variant": "methyl_orange"
+        }
+      }
+    },
+    {
+      "item": "minecraft:white_wool"
+    }
+  ],
+  "result": {
+    "id": "minecraft:orange_wool",
+    "count": 1
+  }
+}

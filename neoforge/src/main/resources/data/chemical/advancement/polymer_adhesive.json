@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:polymer_adhesive"
+    },
+    "title": {
+      "translate": "advancements.chemical.polymer_adhesive.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.polymer_adhesive.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:polymer_adhesive"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:polymer_sheet"
+}

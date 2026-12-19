@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:round_flask"
+    },
+    "title": {
+      "translate": "advancements.chemical.fuming.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.fuming.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "chemical:first_reaction",
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:round_flask"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

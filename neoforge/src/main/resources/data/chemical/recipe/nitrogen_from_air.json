@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:gas_bottle"
+    }
+  ],
+  "result": {
+    "id": "chemical:gas_bottle",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "container": {
+          "contents": [
+            {
+              "id": "nitrogen",
+              "mass": 28.0,
+              "purity": 1.0,
+              "dissolved": false,
+              "ground": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

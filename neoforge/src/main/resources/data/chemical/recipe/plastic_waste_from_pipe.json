@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:polymer_pipe"
+    }
+  ],
+  "result": {
+    "id": "chemical:plastic_waste",
+    "count": 2
+  }
+}

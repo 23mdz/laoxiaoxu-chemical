@@ -32,11 +32,26 @@ public class NeoApparatusBlock extends Block
     public static final IntegerProperty SIZE = IntegerProperty.create("size", 1, 5);
     public static final MapCodec<NeoApparatusBlock> CODEC = simpleCodec(NeoApparatusBlock::new);
     public static final int DEFAULT_SIZE = 3;
+    /** V20 P4h1: representative apparatus id (family variant) for tooltips/status. */
+    private final String apparatusId;
 
     public NeoApparatusBlock(BlockBehaviour.Properties properties)
     {
+        this(properties, null);
+    }
+
+    public NeoApparatusBlock(BlockBehaviour.Properties properties, String apparatusId)
+    {
         super(properties);
+        this.apparatusId = apparatusId;
         registerDefaultState(stateDefinition.any().setValue(SIZE, DEFAULT_SIZE));
+    }
+
+    /** Apparatus id printed by the status message; falls back to the block id. */
+    public String apparatusId(BlockState state)
+    {
+        return apparatusId != null ? apparatusId
+                : BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
     }
 
     @Override
@@ -66,7 +81,7 @@ public class NeoApparatusBlock extends Block
         {
             int next = state.getValue(SIZE) % 5 + 1;
             level.setBlock(pos, state.setValue(SIZE, next), 3);
-            String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+            String id = apparatusId(state);
             player.displayClientMessage(Component.literal("size=" + next + " " + NeoApparatusData.describe(id)), false);
         }
         return InteractionResult.SUCCESS;

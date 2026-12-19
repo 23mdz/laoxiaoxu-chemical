@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:bottle"
+    }
+  ],
+  "result": {
+    "id": "chemical:polymer_coating",
+    "count": 1
+  }
+}

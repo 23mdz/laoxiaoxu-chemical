@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:rock_salt"
+    },
+    "title": {
+      "translate": "advancements.chemical.raw_salt.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.raw_salt.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:rock_salt"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:root"
+}

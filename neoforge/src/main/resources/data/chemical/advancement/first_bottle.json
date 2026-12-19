@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:bottle"
+    },
+    "title": {
+      "translate": "advancements.chemical.bottle.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.bottle.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:bottle"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:root"
+}

@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:round_flask"
+    },
+    "title": {
+      "translate": "advancements.chemical.distill.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.distill.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:round_flask"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:first_reaction"
+}

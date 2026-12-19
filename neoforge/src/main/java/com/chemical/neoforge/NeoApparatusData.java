@@ -215,6 +215,11 @@ public final class NeoApparatusData
     public static String describe(String id)
     {
         Type type = get(id);
+        if (type == null)
+        {
+            List<String> variants = variantsOf(id);
+            if (!variants.isEmpty()) type = get(variants.get(0));
+        }
         if (type == null) return "unknown apparatus " + id;
         return "apparatus " + type.id() + " family=" + type.family()
                 + " shape=" + type.shape() + " capacity=" + type.capacity() + "mL"

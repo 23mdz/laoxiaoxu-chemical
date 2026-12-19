@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "size=1": {
+      "model": "chemical:block/alcohol_lamp"
+    },
+    "size=2": {
+      "model": "chemical:block/alcohol_lamp"
+    },
+    "size=3": {
+      "model": "chemical:block/alcohol_lamp"
+    },
+    "size=4": {
+      "model": "chemical:block/alcohol_lamp"
+    },
+    "size=5": {
+      "model": "chemical:block/alcohol_lamp"
+    }
+  }
+}

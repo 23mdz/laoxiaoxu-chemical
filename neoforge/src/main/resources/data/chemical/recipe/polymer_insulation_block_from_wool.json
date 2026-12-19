@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:polymer_sheet"
+    },
+    {
+      "item": "chemical:polymer_sheet"
+    },
+    {
+      "item": "chemical:polymer_sheet"
+    },
+    {
+      "item": "chemical:polymer_sheet"
+    },
+    {
+      "tag": "minecraft:wool"
+    }
+  ],
+  "result": {
+    "id": "chemical:polymer_insulation_block",
+    "count": 2
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "comment": "V20 P4h1 data-driven registration plan. New apparatus families are derived from assets/chemical/apparatus/families.json; only families already represented by earlier phases are listed here, plus the legacy 1.20.1 items/blocks required by the migrated recipes, loot tables and advancements.",
+  "existing_families": {
+    "beaker": {
+      "block": "beaker",
+      "item": "beaker",
+      "apparatus": "beaker"
+    },
+    "flask": {
+      "block": "round_flask",
+      "item": "round_flask",
+      "apparatus": "round_flask"
+    },
+    "pump": {
+      "block": "pump",
+      "item": "pump",
+      "apparatus": "pump"
+    },
+    "heating_mantle": {
+      "block": "heating_mantle",
+      "item": "heating_mantle",
+      "apparatus": "heating_mantle"
+    }
+  },
+  "legacy_blocks": [
+    "compactor",
+    "controller",
+    "cooling_jacket",
+    "crystallizer",
+    "cstr_reactor",
+    "distillation_column",
+    "dryer",
+    "extractor",
+    "flash_drum",
+    "gas_tank",
+    "heat_exchanger",
+    "limestone",
+    "multiblock_controller",
+    "pfr_reactor",
+    "polymer_insulation_block",
+    "process_absorber",
+    "process_compressor",
+    "process_electrolyzer",
+    "process_gas_separation",
+    "process_heater",
+    "process_roaster",
+    "process_tank",
+    "peat_block"
+  ],
+  "legacy_items": [
+    "ammonium_nitrate_fertilizer",
+    "biomass",
+    "dynamite",
+    "filter_membrane",
+    "lab_manual",
+    "medication",
+    "peat",
+    "plastic_fuel",
+    "plastic_waste",
+    "polymer_adhesive",
+    "polymer_coating",
+    "polymer_grease",
+    "polymer_pipe",
+    "polymer_sheet",
+    "polystyrene_waste",
+    "protective_coating",
+    "salt",
+    "straw",
+    "synthetic_fiber"
+  ],
+  "base_blocks": [
+    "test_block",
+    "reactor",
+    "storage_tank",
+    "salt_ore",
+    "sulfur_ore"
+  ],
+  "base_items": [
+    "test_block",
+    "reactor",
+    "storage_tank",
+    "salt_ore",
+    "sulfur_ore",
+    "rock_salt",
+    "sulfur"
+  ]
+}

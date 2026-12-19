@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:limestone"
+    },
+    "title": {
+      "translate": "advancements.chemical.raw_limestone.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.raw_limestone.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:limestone"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:root"
+}

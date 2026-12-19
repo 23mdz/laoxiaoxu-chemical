@@ -54,6 +54,10 @@ public final class NeoCommands
         NeoData.load(event.getServer());
         for (String line : NeoApiExample.statusLines())
             ChemicalNeo.LOGGER.info("Chemical API {}", line);
+        ChemicalNeo.LOGGER.info("Chemical Neo P4h1 {}", NeoContent.coverageLine());
+        ChemicalNeo.LOGGER.info("Chemical Neo P4h1 recipes loaded: chemical={}, total={}; advancements loaded: chemical={}",
+                NeoData.loadedChemicalRecipes(), NeoData.loadedAllRecipes(),
+                NeoData.loadedChemicalAdvancements());
     }
 
     @SubscribeEvent
@@ -337,6 +341,10 @@ public final class NeoCommands
                 + " elements=" + NeoData.realElements().size() + " minerals=" + NeoData.realMinerals().size()
                 + " recipes=" + NeoData.realRecipes().size()
                 + " apparatus=" + NeoApparatusData.types().size()), false);
+        source.sendSuccess(() -> Component.literal(NeoContent.coverageLine()), false);
+        source.sendSuccess(() -> Component.literal("live recipes: chemical=" + NeoData.loadedChemicalRecipes()
+                + ", total=" + NeoData.loadedAllRecipes()
+                + "; live advancements: chemical=" + NeoData.loadedChemicalAdvancements()), false);
         for (String line : NeoData.realBundleLines())
             source.sendSuccess(() -> Component.literal(line), false);
         return Command.SINGLE_SUCCESS;
@@ -372,21 +380,40 @@ public final class NeoCommands
 
     private static int bundleRecipe(CommandSourceStack source, String id)
     {
+        ResourceLocation key = ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, id);
+        var active = source.getServer().getRecipeManager().byKey(key);
         NeoRealBundle.RecipeRow row = NeoData.realRecipe(id);
-        if (row == null)
+        if (row == null && active.isEmpty())
         {
-            source.sendFailure(Component.literal("unknown real recipe: " + id));
+            source.sendFailure(Component.literal("unknown recipe: " + id));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("recipe " + row.id() + " type=" + row.type()
-                + " result=" + row.resultItem() + " x" + row.resultCount()
-                + " ingredients=" + row.ingredients()), false);
+        if (row != null)
+        {
+            source.sendSuccess(() -> Component.literal("real recipe " + row.id() + " type=" + row.type()
+                    + " result=" + row.resultItem() + " x" + row.resultCount()
+                    + " ingredients=" + row.ingredients()), false);
+        }
+        if (active.isPresent())
+        {
+            var holder = active.get();
+            ResourceLocation serializer = BuiltInRegistries.RECIPE_SERIALIZER.getKey(holder.value().getSerializer());
+            ResourceLocation result = BuiltInRegistries.ITEM.getKey(
+                    holder.value().getResultItem(source.registryAccess()).getItem());
+            source.sendSuccess(() -> Component.literal("active recipe " + holder.id() + " serializer=" + serializer
+                    + " result=" + result + " x"
+                    + holder.value().getResultItem(source.registryAccess()).getCount()), false);
+        }
+        else
+        {
+            source.sendSuccess(() -> Component.literal("active recipe " + key + ": not loaded"), false);
+        }
         return Command.SINGLE_SUCCESS;
     }
 
     private static int bundleApparatus(CommandSourceStack source, String id)
     {
-        if (NeoApparatusData.get(id) == null)
+        if (NeoApparatusData.get(id) == null && NeoApparatusData.familyOf(id) == null)
         {
             source.sendFailure(Component.literal("unknown apparatus: " + id));
             return 0;

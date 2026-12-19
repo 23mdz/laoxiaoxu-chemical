@@ -35,11 +35,20 @@ class NeoP4eDataWorldTest
     private static final Path DATA = RESOURCES.resolve("data/chemical");
     private static final Path ASSETS = RESOURCES.resolve("assets/chemical");
 
-    /** Items registered by NeoContent after P4e (plus the vanilla-only recipes that need none). */
-    private static final Set<String> REGISTERED_ITEMS = Set.of(
-            "chemical:test_block", "chemical:reactor", "chemical:storage_tank", "chemical:pump",
-            "chemical:heating_mantle", "chemical:beaker", "chemical:round_flask",
-            "chemical:salt_ore", "chemical:sulfur_ore", "chemical:rock_salt", "chemical:sulfur");
+    /**
+     * Items registered by NeoContent after P4h1. The set is derived from the
+     * same content plan NeoContent registers from, so active recipes are always
+     * checked against what the game really registers.
+     */
+    private static final Set<String> REGISTERED_ITEMS = registeredItems();
+
+    private static Set<String> registeredItems()
+    {
+        Set<String> out = new java.util.HashSet<>();
+        for (String id : NeoContentPlan.registeredItemIds())
+            out.add("chemical:" + id);
+        return Set.copyOf(out);
+    }
 
     private static final List<String> NEW_BLOCKS = List.of("beaker", "round_flask", "salt_ore", "sulfur_ore");
 
@@ -249,34 +258,77 @@ class NeoP4eDataWorldTest
     void activeRecipesUseOnlyRegisteredItems()
     {
         Map<String, JsonElement> docs = readNamed(DATA.resolve("recipe"));
-        assertEquals(6, docs.size(), "four legacy device recipes plus beaker and round_flask");
-        List<NeoRealBundle.RecipeRow> rows = NeoRealBundle.parseRecipes(docs);
-        for (NeoRealBundle.RecipeRow row : rows)
+        assertEquals(173, docs.size(), "6 P4e recipes plus 167 P4h1 legacy recipes");
+        for (Map.Entry<String, JsonElement> entry : docs.entrySet())
         {
-            assertEquals("minecraft:crafting_shaped", row.type(), row.id() + " type");
-            assertNotNull(row.resultItem(), row.id() + " result");
-            assertTrue(REGISTERED_ITEMS.contains(row.resultItem()),
-                    row.id() + " result item is not registered: " + row.resultItem());
-            assertFalse(row.ingredients().isEmpty(), row.id() + " ingredients");
-            for (String ingredient : row.ingredients())
+            JsonObject recipe = entry.getValue().getAsJsonObject();
+            String type = recipe.get("type").getAsString();
+            assertTrue(Set.of("minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:smelting")
+                    .contains(type), entry.getKey() + " type " + type);
+            assertTrue(recipe.has("result"), entry.getKey() + " result");
+            JsonElement result = recipe.get("result");
+            assertTrue(result.isJsonObject(), entry.getKey() + " result must use the 1.21.1 object form");
+            JsonObject resultObject = result.getAsJsonObject();
+            assertTrue(resultObject.has("id"), entry.getKey() + " result id");
+            assertFalse(resultObject.has("item"), entry.getKey() + " still uses result.item");
+            assertFalse(resultObject.has("nbt"), entry.getKey() + " still uses result.nbt");
+            List<String> itemIds = new java.util.ArrayList<>();
+            collectRecipeItemIds(recipe, itemIds);
+            assertFalse(itemIds.isEmpty(), entry.getKey() + " has no chemical item");
+            for (String id : itemIds)
             {
-                if (ingredient.startsWith("chemical:"))
-                    assertTrue(REGISTERED_ITEMS.contains(ingredient),
-                            row.id() + " uses unregistered item " + ingredient);
-                else
-                    assertTrue(ingredient.startsWith("minecraft:") || ingredient.startsWith("#minecraft:"),
-                            row.id() + " uses unexpected namespace: " + ingredient);
+                assertTrue(REGISTERED_ITEMS.contains(id),
+                        entry.getKey() + " uses unregistered item " + id);
             }
+            String raw = recipe.toString();
+            assertFalse(raw.contains("forge:nbt"), entry.getKey() + " still uses forge:nbt");
+            assertFalse(raw.contains("chemical:substance"), entry.getKey() + " still uses chemical:substance");
         }
-        assertTrue(rows.stream().anyMatch(r -> "beaker".equals(r.id())
-                && "chemical:beaker".equals(r.resultItem())));
-        assertTrue(rows.stream().anyMatch(r -> "round_flask".equals(r.id())
-                && "chemical:round_flask".equals(r.resultItem())));
+        JsonObject beaker = readJson(DATA.resolve("recipe/beaker.json")).getAsJsonObject();
+        assertEquals("chemical:beaker", beaker.getAsJsonObject("result").get("id").getAsString());
+        JsonObject roundFlask = readJson(DATA.resolve("recipe/round_flask.json")).getAsJsonObject();
+        assertEquals("chemical:round_flask", roundFlask.getAsJsonObject("result").get("id").getAsString());
         // the 1.20.1 results used the old "item" key and an NBT variant payload; the
         // active 1.21.1 files must use the new "id" key (parseRecipes reads both).
-        JsonObject flask = readJson(DATA.resolve("recipe/round_flask.json")).getAsJsonObject();
-        assertTrue(flask.getAsJsonObject("result").has("id"));
-        assertFalse(flask.getAsJsonObject("result").has("nbt"));
+        assertTrue(roundFlask.getAsJsonObject("result").has("id"));
+        assertFalse(roundFlask.getAsJsonObject("result").has("nbt"));
+    }
+
+    /** Collects chemical item ids from item/id/items values (NBT payloads keep plain substance ids). */
+    private static void collectRecipeItemIds(JsonElement element, List<String> out)
+    {
+        if (element.isJsonObject())
+        {
+            for (Map.Entry<String, JsonElement> field : element.getAsJsonObject().entrySet())
+            {
+                String key = field.getKey();
+                JsonElement value = field.getValue();
+                if (("item".equals(key) || "id".equals(key)) && value.isJsonPrimitive()
+                        && value.getAsJsonPrimitive().isString())
+                {
+                    String id = value.getAsString();
+                    if (id.startsWith("chemical:")) out.add(id);
+                }
+                else if ("items".equals(key))
+                {
+                    if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString())
+                    {
+                        if (value.getAsString().startsWith("chemical:")) out.add(value.getAsString());
+                    }
+                    else
+                    {
+                        for (JsonElement child : value.isJsonArray() ? value.getAsJsonArray() : new JsonArray())
+                            if (child.isJsonPrimitive() && child.getAsString().startsWith("chemical:"))
+                                out.add(child.getAsString());
+                    }
+                }
+                collectRecipeItemIds(value, out);
+            }
+        }
+        else if (element.isJsonArray())
+        {
+            for (JsonElement child : element.getAsJsonArray()) collectRecipeItemIds(child, out);
+        }
     }
 
     @Test
@@ -519,7 +571,12 @@ class NeoP4eDataWorldTest
                 readJson(DATA.resolve("loot_table/blocks/sulfur_ore.json")).getAsJsonObject());
         assertEquals(sulfur.dropItem(), sulfurDrop.item());
         assertEquals(sulfur.dropCount(), sulfurDrop.count());
-        assertEquals(4, countFiles(DATA.resolve("loot_table/blocks")));
+        long legacyCopied = 3;
+        long expectedLootTables = 4 + NeoContentPlan.migration().lootTables()
+                + NeoContentPlan.newFamilies().size()
+                + NeoContentPlan.legacyBlocks().size() - legacyCopied;
+        assertEquals(expectedLootTables, countFiles(DATA.resolve("loot_table/blocks")),
+                "4 P4e tables, 3 migrated legacy tables and one self-drop table per new block");
     }
 
     @Test

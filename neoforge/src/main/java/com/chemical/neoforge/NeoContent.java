@@ -5,6 +5,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.inventory.MenuType;
@@ -15,6 +17,11 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Minimal P0 content for the NeoForge 1.21.1 base port.
@@ -84,8 +91,8 @@ public final class NeoContent
                     .mapColor(MapColor.METAL)
                     .strength(3.0f)));
 
-    public static final DeferredItem<BlockItem> PUMP_ITEM =
-            ITEMS.registerSimpleBlockItem("pump", PUMP);
+    public static final DeferredItem<NeoApparatusItem> PUMP_ITEM =
+            ITEMS.register("pump", () -> new NeoApparatusItem(PUMP.get(), new Item.Properties(), "pump"));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoPumpBlockEntity>> PUMP_BE =
             BLOCK_ENTITIES.register("pump",
@@ -96,8 +103,9 @@ public final class NeoContent
                     .mapColor(MapColor.COLOR_ORANGE)
                     .strength(3.0f)));
 
-    public static final DeferredItem<BlockItem> HEATING_MANTLE_ITEM =
-            ITEMS.registerSimpleBlockItem("heating_mantle", HEATING_MANTLE);
+    public static final DeferredItem<NeoApparatusItem> HEATING_MANTLE_ITEM =
+            ITEMS.register("heating_mantle",
+                    () -> new NeoApparatusItem(HEATING_MANTLE.get(), new Item.Properties(), "heating_mantle"));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoHeatingMantleBlockEntity>> HEATING_MANTLE_BE =
             BLOCK_ENTITIES.register("heating_mantle",
@@ -149,17 +157,119 @@ public final class NeoContent
     public static final DeferredItem<Item> SULFUR_ITEM = ITEMS.register("sulfur",
             () -> new Item(new Item.Properties()));
 
+    // V20 P4h1: the remaining apparatus families and the legacy 1.20.1
+    // blocks/items referenced by the migrated recipes, advancements and loot
+    // tables. The lists come from assets/chemical/neo/content_plan.json plus
+    // assets/chemical/apparatus/families.json (NeoContentPlan), so this block
+    // registers exactly the 32 new families and 42 legacy content ids reported
+    // by tests and /chemical neo bundle.
+    private static final Map<String, DeferredBlock<Block>> FAMILY_BLOCKS = new LinkedHashMap<>();
+    private static final Map<String, DeferredItem<?>> FAMILY_ITEMS = new LinkedHashMap<>();
+    private static final Map<String, DeferredBlock<Block>> LEGACY_BLOCKS = new LinkedHashMap<>();
+    private static final Map<String, DeferredItem<?>> LEGACY_ITEMS = new LinkedHashMap<>();
+
+    static
+    {
+        for (NeoContentPlan.Family family : NeoContentPlan.newFamilies())
+        {
+            DeferredBlock<Block> block = BLOCKS.register(family.block(),
+                    () -> new NeoApparatusBlock(apparatusProperties(), family.apparatus()));
+            FAMILY_BLOCKS.put(family.family(), block);
+            FAMILY_ITEMS.put(family.family(), ITEMS.register(family.item(),
+                    () -> new NeoApparatusItem(block.get(), new Item.Properties(), family.apparatus())));
+        }
+        for (String id : NeoContentPlan.legacyBlocks())
+        {
+            DeferredBlock<Block> block = BLOCKS.register(id,
+                    () -> new Block(BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(2.0f)
+                            .requiresCorrectToolForDrops()));
+            LEGACY_BLOCKS.put(id, block);
+            LEGACY_ITEMS.put(id, ITEMS.registerSimpleBlockItem(id, block));
+        }
+        for (String id : NeoContentPlan.legacyItems())
+            LEGACY_ITEMS.put(id, ITEMS.register(id, () -> new Item(new Item.Properties())));
+    }
+
     private NeoContent()
     {
+    }
+
+    private static BlockBehaviour.Properties apparatusProperties()
+    {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                .strength(0.6f)
+                .sound(SoundType.GLASS)
+                .noOcclusion();
+    }
+
+    /** Family blocks newly registered by P4h1, keyed by catalog family id. */
+    public static Map<String, DeferredBlock<Block>> familyBlocks()
+    {
+        return Map.copyOf(FAMILY_BLOCKS);
+    }
+
+    /** Legacy blocks newly registered by P4h1, keyed by 1.20.1 id. */
+    public static Map<String, DeferredBlock<Block>> legacyBlocks()
+    {
+        return Map.copyOf(LEGACY_BLOCKS);
+    }
+
+    /** Legacy items newly registered by P4h1 (block items included). */
+    public static Map<String, DeferredItem<?>> legacyItems()
+    {
+        return Map.copyOf(LEGACY_ITEMS);
+    }
+
+    /** Catalog families whose block and item are present in the live registries. */
+    public static int registeredFamilyCount()
+    {
+        int count = 0;
+        for (NeoContentPlan.Family family : NeoContentPlan.families().values())
+        {
+            if (BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, family.block()))
+                    && BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, family.item())))
+                count++;
+        }
+        return count;
+    }
+
+    /** Catalog families without both a live block and item; empty when coverage is 36/36. */
+    public static List<String> missingFamilies()
+    {
+        List<String> missing = new ArrayList<>();
+        for (NeoContentPlan.Family family : NeoContentPlan.families().values())
+        {
+            if (!BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, family.block()))
+                    || !BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, family.item())))
+                missing.add(family.family());
+        }
+        return List.copyOf(missing);
+    }
+
+    /** One-line registry coverage summary logged at server start and by the bundle command. */
+    public static String coverageLine()
+    {
+        return "apparatus families registered=" + registeredFamilyCount() + "/" + NeoContentPlan.families().size()
+                + " (new blocks=" + FAMILY_BLOCKS.size() + ", legacy blocks=" + LEGACY_BLOCKS.size()
+                + ", legacy items=" + LEGACY_ITEMS.size() + ")"
+                + (missingFamilies().isEmpty() ? "" : ", missing=" + missingFamilies());
     }
 
     public static void register(IEventBus modEventBus)
     {
         // Fail fast when the copied apparatus catalog is missing or unreadable.
         NeoApparatusData.ensureLoaded();
+        NeoContentPlan.ensureLoaded();
         ChemicalNeo.LOGGER.info("Chemical Neo apparatus catalog: {} type(s), {} family/families, {} alias(es)",
                 NeoApparatusData.types().size(), NeoApparatusData.families().size(),
                 NeoApparatusData.aliases().size());
+        ChemicalNeo.LOGGER.info("Chemical Neo P4h1 registration plan: {} new family/families, "
+                        + "{} legacy block(s), {} legacy item(s), {} registered item id(s)",
+                FAMILY_BLOCKS.size(), LEGACY_BLOCKS.size(), LEGACY_ITEMS.size(),
+                NeoContentPlan.registeredItemIds().size());
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);

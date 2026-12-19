@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "chemical:plastic_fuel"
+    },
+    "title": {
+      "translate": "advancements.chemical.polymer_recycling.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.polymer_recycling.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "fuel": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:plastic_fuel"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:polymer_sheet"
+}

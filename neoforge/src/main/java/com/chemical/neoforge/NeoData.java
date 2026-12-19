@@ -57,6 +57,9 @@ public final class NeoData
     private static volatile Map<String, NeoRealBundle.RecipeRow> realRecipes = Map.of();
     private static volatile boolean realBundleParity;
     private static volatile List<String> realBundleLines = List.of();
+    private static volatile int loadedChemicalRecipes;
+    private static volatile int loadedChemicalAdvancements;
+    private static volatile int loadedAllRecipes;
 
     private NeoData()
     {
@@ -220,6 +223,24 @@ public final class NeoData
     public static NeoRealBundle.RecipeRow realRecipe(String id)
     {
         return realRecipes.get(id);
+    }
+
+    /** V20 P4h1: chemical recipes actually loaded by the 1.21.1 recipe manager. */
+    public static int loadedChemicalRecipes()
+    {
+        return loadedChemicalRecipes;
+    }
+
+    /** V20 P4h1: chemical advancements actually loaded by the advancement manager. */
+    public static int loadedChemicalAdvancements()
+    {
+        return loadedChemicalAdvancements;
+    }
+
+    /** V20 P4h1: all recipes loaded by the server (vanilla + mods). */
+    public static int loadedAllRecipes()
+    {
+        return loadedAllRecipes;
     }
 
     /** Real-bundle counts and active 1.21.1 resource counts, also shown by {@code /chemical neo bundle}. */
@@ -490,6 +511,9 @@ public final class NeoData
             realRecipes = secondary.recipes();
             realBundleParity = realParity;
             realBundleLines = secondary.lines();
+            loadedChemicalRecipes = secondary.loadedChemicalRecipes();
+            loadedAllRecipes = secondary.loadedAllRecipes();
+            loadedChemicalAdvancements = secondary.loadedChemicalAdvancements();
             reactorEngineReady = ready;
             loadCount++;
             if (!ready)
@@ -542,7 +566,8 @@ public final class NeoData
     private record SecondaryBundle(Map<String, NeoRealBundle.ElementRow> elements,
                                    Map<String, NeoRealBundle.MineralRow> minerals,
                                    Map<String, NeoRealBundle.RecipeRow> recipes,
-                                   List<String> lines)
+                                   List<String> lines, int loadedChemicalRecipes,
+                                   int loadedAllRecipes, int loadedChemicalAdvancements)
     {
     }
 
@@ -552,6 +577,9 @@ public final class NeoData
         Map<String, NeoRealBundle.MineralRow> mineralsOut = Map.of();
         Map<String, NeoRealBundle.RecipeRow> recipesOut = Map.of();
         List<String> lines = new java.util.ArrayList<>();
+        int loadedChemRecipes = 0;
+        int loadedAll = 0;
+        int loadedChemAdvancements = 0;
         try
         {
             List<JsonElement> elementDocs = readDir(server, "elements");
@@ -582,6 +610,19 @@ public final class NeoData
             int activeLootTables = countResources(server, "loot_table");
             int activeWorldgen = countResources(server, "worldgen");
             int activeBiomeModifiers = countResources(server, "neoforge/biome_modifier");
+            try
+            {
+                var recipeHolders = server.getRecipeManager().getRecipes();
+                loadedAll = recipeHolders.size();
+                loadedChemRecipes = (int) recipeHolders.stream()
+                        .filter(holder -> ChemicalNeo.MOD_ID.equals(holder.id().getNamespace())).count();
+                loadedChemAdvancements = (int) server.getAdvancements().getAllAdvancements().stream()
+                        .filter(holder -> ChemicalNeo.MOD_ID.equals(holder.id().getNamespace())).count();
+            }
+            catch (RuntimeException e)
+            {
+                lines.add("live recipe/advancement query failed: " + e);
+            }
 
             int shaped = 0;
             int shapeless = 0;
@@ -611,6 +652,13 @@ public final class NeoData
             lines.add("active 1.21.1 resources: recipe=" + activeRecipes + ", loot_table=" + activeLootTables
                     + ", worldgen=" + activeWorldgen + ", neoforge biome_modifier=" + activeBiomeModifiers
                     + ", damage_type=" + damageTypeFiles);
+            NeoContentPlan.Migration migration = NeoContentPlan.migration();
+            lines.add("recipe manager: chemical=" + loadedChemRecipes + ", total=" + loadedAll
+                    + "; advancement manager: chemical=" + loadedChemAdvancements);
+            lines.add("migrated legacy content: recipes=" + migration.recipes()
+                    + " (+" + migration.p4eExisting() + " P4e), advancements=" + migration.advancements()
+                    + ", loot_tables=" + migration.lootTables() + ", degraded_recipes="
+                    + migration.degradedRecipes().size() + " (chemical:substance -> chemical:bottle)");
             lines.add("apparatus catalog: " + NeoApparatusData.types().size() + " type(s), "
                     + NeoApparatusData.families().size() + " family/families, "
                     + NeoApparatusData.aliases().size() + " alias(es)");
@@ -620,7 +668,8 @@ public final class NeoData
             ChemicalNeo.LOGGER.error("Chemical Neo real bundle secondary load failed: {}", e.toString());
             lines.add("real bundle secondary load failed: " + e);
         }
-        return new SecondaryBundle(elementsOut, mineralsOut, recipesOut, List.copyOf(lines));
+        return new SecondaryBundle(elementsOut, mineralsOut, recipesOut, List.copyOf(lines),
+                loadedChemRecipes, loadedAll, loadedChemAdvancements);
     }
 
     private static List<String> reactionIds(List<NeoReactionData.Reaction> rows)

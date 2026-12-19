@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IPI",
+    "BAB",
+    "IPI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    },
+    "B": {
+      "item": "chemical:polymer_insulation_block"
+    },
+    "A": {
+      "item": "chemical:polymer_adhesive"
+    }
+  },
+  "result": {
+    "id": "chemical:distillation_column",
+    "count": 1
+  }
+}
