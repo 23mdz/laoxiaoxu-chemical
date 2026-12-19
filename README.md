@@ -379,3 +379,16 @@ this license.
 - [ASSET_NOTICE.txt](ASSET_NOTICE.txt)：本项目贴图、模型、界面美术与音效的
   来源和授权范围；仓库不包含第三方素材。
 - 若后续引入任何第三方素材，必须先在 `ASSET_NOTICE.txt` 记录来源与许可证。
+
+## V20/V21 状态（2026-12-19）
+
+- **V20 基础版（NeoForge 21.1.268 / MC 1.21.1 / Java 21）**：独立 `neoforge/` 工程，
+  P0–P3 完成（208 物质/147 反应/60 元素/8 矿种迁移；reactor/tank/pump/mantle；
+  `esterification` 真实 ODE；`/chemical uses`、`/chemical route`；Screen 实机截图）。
+  仅 1 条反应接入真实引擎，其余 146 条只做查询，未追平 V19 全量；见
+  `design-docs/归档/阶段报告/V20-final-report.md`。
+- **V21 收口**：可安装示例内容包 `release/chemical-example-pack-0.1.0.zip` 已完成并验证
+  加载；客户端目视清单见 `design-docs/归档/阶段报告/V21-visual-report.md`。V17 testmod
+  addon jar 未 reobf 导致世界内加载 FAIL；JEI 物质页 `routes:` 行仍未在实机看到。
+- **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`，发布脚本/素材在
+  `design-docs/发布/0.0.1-alpha/`。当前 1.20.1 发布候选 jar 以 `release/` 下文件为准。
