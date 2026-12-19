@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "chemical:gas_bottle"
+    },
+    "title": {
+      "translate": "advancements.chemical.gas.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.gas.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:gas_bottle"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "chemical:first_reaction"
+}

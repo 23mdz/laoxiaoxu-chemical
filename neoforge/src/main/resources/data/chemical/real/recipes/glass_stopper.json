@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:glass"
+    }
+  ],
+  "result": {
+    "item": "chemical:stopper",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"glass_stopper\"}"
+  }
+}

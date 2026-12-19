@@ -1,0 +1,175 @@
+{
+  "reactions": [
+    {
+      "id": "ammonolysis_ester",
+      "name_en": "Ammonolysis of an Ester",
+      "name_zh": "酯的氨解",
+      "inputs": [
+        {
+          "id": "ethyl_acetate",
+          "grams": 88.1
+        },
+        {
+          "id": "ammonia",
+          "grams": 17.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "acetamide",
+          "grams": 59.1,
+          "purity": 0.9
+        },
+        {
+          "id": "ethanol",
+          "grams": 46.1,
+          "purity": 0.85
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "ethene_bromination",
+      "name_en": "Bromination of Ethene",
+      "name_zh": "乙烯加成溴",
+      "inputs": [
+        {
+          "id": "ethene",
+          "grams": 28.1
+        },
+        {
+          "id": "bromine",
+          "grams": 159.8
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "dibromoethane",
+          "grams": 187.9,
+          "purity": 0.95
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 45.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -100.0
+    },
+    {
+      "id": "aldol_condensation",
+      "name_en": "Aldol Condensation",
+      "name_zh": "羟醛缩合",
+      "inputs": [
+        {
+          "id": "acetaldehyde",
+          "grams": 88.1
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sodium_hydroxide",
+          "grams": 4.0,
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 60,
+      "max_temperature": 120,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "crotonaldehyde",
+          "grams": 70.1,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 70.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -60.0
+    },
+    {
+      "id": "isopropanol_oxidation",
+      "name_en": "Oxidation of Isopropanol",
+      "name_zh": "异丙醇氧化制丙酮",
+      "inputs": [
+        {
+          "id": "isopropanol",
+          "grams": 60.1
+        },
+        {
+          "id": "oxygen",
+          "grams": 16.0
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "copper",
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 20.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 250,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [
+        {
+          "id": "acetone",
+          "grams": 58.1,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.011982929,
+        "activation_energy_kj_per_mol": 50.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -400.0
+    }
+  ]
+}

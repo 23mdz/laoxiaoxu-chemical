@@ -2,8 +2,10 @@ package com.chemical.neoforge;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.core.registries.Registries;
@@ -101,12 +103,63 @@ public final class NeoContent
             BLOCK_ENTITIES.register("heating_mantle",
                     () -> BlockEntityType.Builder.of(NeoHeatingMantleBlockEntity::new, HEATING_MANTLE.get()).build(null));
 
+    // V20 P4e: two apparatus families ported from the 1.20.1 vessel system.
+    // Their models, capacities and tooltips come from the copied
+    // assets/chemical/apparatus/*.json catalog (NeoApparatusData).
+    public static final DeferredBlock<NeoApparatusBlock> BEAKER = BLOCKS.register("beaker",
+            () -> new NeoApparatusBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(0.6f)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()));
+
+    public static final DeferredItem<NeoApparatusItem> BEAKER_ITEM = ITEMS.register("beaker",
+            () -> new NeoApparatusItem(BEAKER.get(), new Item.Properties(), "beaker"));
+
+    public static final DeferredBlock<NeoApparatusBlock> ROUND_FLASK = BLOCKS.register("round_flask",
+            () -> new NeoApparatusBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(0.6f)
+                    .sound(SoundType.GLASS)
+                    .noOcclusion()));
+
+    public static final DeferredItem<NeoApparatusItem> ROUND_FLASK_ITEM = ITEMS.register("round_flask",
+            () -> new NeoApparatusItem(ROUND_FLASK.get(), new Item.Properties(), "round_flask"));
+
+    // V20 P4e: two real 1.20.1 ore types plus their mineral drop items.
+    public static final DeferredBlock<NeoMineralOreBlock> SALT_ORE = BLOCKS.register("salt_ore",
+            () -> new NeoMineralOreBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(3.0f)));
+
+    public static final DeferredItem<BlockItem> SALT_ORE_ITEM =
+            ITEMS.registerSimpleBlockItem("salt_ore", SALT_ORE);
+
+    public static final DeferredBlock<NeoMineralOreBlock> SULFUR_ORE = BLOCKS.register("sulfur_ore",
+            () -> new NeoMineralOreBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(3.0f)));
+
+    public static final DeferredItem<BlockItem> SULFUR_ORE_ITEM =
+            ITEMS.registerSimpleBlockItem("sulfur_ore", SULFUR_ORE);
+
+    public static final DeferredItem<Item> ROCK_SALT_ITEM = ITEMS.register("rock_salt",
+            () -> new Item(new Item.Properties()));
+
+    public static final DeferredItem<Item> SULFUR_ITEM = ITEMS.register("sulfur",
+            () -> new Item(new Item.Properties()));
+
     private NeoContent()
     {
     }
 
     public static void register(IEventBus modEventBus)
     {
+        // Fail fast when the copied apparatus catalog is missing or unreadable.
+        NeoApparatusData.ensureLoaded();
+        ChemicalNeo.LOGGER.info("Chemical Neo apparatus catalog: {} type(s), {} family/families, {} alias(es)",
+                NeoApparatusData.types().size(), NeoApparatusData.families().size(),
+                NeoApparatusData.aliases().size());
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);

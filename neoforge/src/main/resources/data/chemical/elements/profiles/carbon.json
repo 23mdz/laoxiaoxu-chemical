@@ -1,0 +1,79 @@
+{
+  "element": "C",
+  "substances": [
+    {
+      "id": "carbon_graphite",
+      "formula": "C",
+      "name": "Graphite",
+      "name_zh": "石墨",
+      "allotrope": "graphite",
+      "status": "LITERATURE",
+      "source": "CRC Handbook of Chemistry and Physics (standard values for graphite).",
+      "structure": {
+        "kind": "crystal",
+        "crystal_system": "hexagonal",
+        "atoms": ["C"],
+        "description": "Layered sp2 carbon sheets; hexagonal graphite (P6_3/mmc).",
+        "status": "LITERATURE",
+        "source": "Standard crystal structure of graphite."
+      },
+      "properties": {
+        "density": {
+          "value": 2.267,
+          "unit": "g/cm3",
+          "status": "LITERATURE",
+          "source": "CRC Handbook of Chemistry and Physics."
+        },
+        "melting_point": {
+          "value": 3652.0,
+          "unit": "C",
+          "status": "ESTIMATED",
+          "source": "Graphite sublimes; literature range 3652-3697 C, strongly pressure dependent."
+        },
+        "boiling_point": {
+          "value": 4830.0,
+          "unit": "C",
+          "status": "ESTIMATED",
+          "source": "Sublimation/boiling estimate; strongly pressure dependent."
+        },
+        "heat_capacity": {
+          "value": 8.517,
+          "unit": "J/(mol*K)",
+          "status": "LITERATURE",
+          "source": "CRC Handbook of Chemistry and Physics (25 C)."
+        }
+      }
+    },
+    {
+      "id": "carbon_diamond",
+      "formula": "C",
+      "name": "Diamond",
+      "name_zh": "金刚石",
+      "allotrope": "diamond",
+      "status": "LITERATURE",
+      "source": "CRC Handbook of Chemistry and Physics (standard values for diamond).",
+      "structure": {
+        "kind": "crystal",
+        "crystal_system": "cubic",
+        "atoms": ["C"],
+        "description": "Tetrahedral sp3 carbon network; cubic diamond lattice (Fd-3m).",
+        "status": "LITERATURE",
+        "source": "Standard crystal structure of diamond."
+      },
+      "properties": {
+        "density": {
+          "value": 3.515,
+          "unit": "g/cm3",
+          "status": "LITERATURE",
+          "source": "CRC Handbook of Chemistry and Physics."
+        },
+        "heat_capacity": {
+          "value": 6.115,
+          "unit": "J/(mol*K)",
+          "status": "LITERATURE",
+          "source": "CRC Handbook of Chemistry and Physics (25 C)."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "files": [
+    "salt_ore.json",
+    "rock_salt.json",
+    "salt.json",
+    "limestone.json",
+    "sulfur_ore.json",
+    "sulfur.json",
+    "peat_block.json",
+    "peat.json"
+  ]
+}

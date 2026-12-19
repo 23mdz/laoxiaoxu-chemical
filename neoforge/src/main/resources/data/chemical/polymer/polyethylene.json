@@ -1,0 +1,41 @@
+{
+  "polymers": [
+    {
+      "id": "polyethylene",
+      "category": "THERMOPLASTIC",
+      "monomer": "ethene",
+      "repeat_unit": {
+        "formula": "C2H4",
+        "molar_mass_g_per_mol": 28.054
+      },
+      "degree_of_polymerization": 1200,
+      "polydispersity_index": 4.0,
+      "molecular_weight_basis": "ESTIMATED",
+      "crosslink_fraction": 0.0,
+      "glass_transition_c": -120.0,
+      "density_g_cm3": 0.94,
+      "mechanical": {
+        "tensile_strength_mpa": 25.0,
+        "elongation_at_break_percent": 500.0,
+        "youngs_modulus_mpa": 800.0,
+        "basis": "ESTIMATED"
+      },
+      "processing": [
+        "EXTRUSION",
+        "INJECTION_MOLDING",
+        "BLOW_MOLDING",
+        "COMPRESSION_MOLDING",
+        "FIBER_SPINNING"
+      ],
+      "recycling": {
+        "routes": [
+          "MECHANICAL",
+          "PYROLYSIS",
+          "ENERGY_RECOVERY"
+        ],
+        "note": "Regrinding (mechanical) and pyrolysis are modelled by the P3.7 product chain; dissolution is not a practical PE route here."
+      },
+      "note": "Gameplay model estimate: DP=1200 and PDI=4.0 are round values, not a measured GPC distribution. Mn and Mw are computed from those two inputs; nominal property values, not a resin grade specification."
+    }
+  ]
+}

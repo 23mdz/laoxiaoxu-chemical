@@ -1,0 +1,84 @@
+{
+  "element": "O",
+  "substances": [
+    {
+      "id": "oxygen_dioxygen",
+      "formula": "O2",
+      "name": "Dioxygen",
+      "name_zh": "氧气",
+      "allotrope": "dioxygen",
+      "status": "LITERATURE",
+      "source": "Standard reference values for O2 (NIST Chemistry WebBook / CRC Handbook).",
+      "structure": {
+        "kind": "molecular",
+        "atoms": ["O", "O"],
+        "bonds": [
+          {"first": 0, "second": 1, "order": 2}
+        ],
+        "description": "Diatomic oxygen with an O=O double bond; triplet ground state.",
+        "status": "LITERATURE",
+        "source": "Standard molecular structure of dioxygen."
+      },
+      "properties": {
+        "density": {
+          "value": 0.001429,
+          "unit": "g/cm3",
+          "status": "LITERATURE",
+          "source": "Gas density at STP (1.429 g/L)."
+        },
+        "melting_point": {
+          "value": -218.79,
+          "unit": "C",
+          "status": "LITERATURE",
+          "source": "NIST Chemistry WebBook / CRC Handbook."
+        },
+        "boiling_point": {
+          "value": -182.96,
+          "unit": "C",
+          "status": "LITERATURE",
+          "source": "NIST Chemistry WebBook / CRC Handbook."
+        }
+      }
+    },
+    {
+      "id": "oxygen_ozone",
+      "formula": "O3",
+      "name": "Ozone",
+      "name_zh": "臭氧",
+      "allotrope": "ozone",
+      "status": "LITERATURE",
+      "source": "Standard reference values for O3 (NIST Chemistry WebBook / CRC Handbook).",
+      "structure": {
+        "kind": "molecular",
+        "atoms": ["O", "O", "O"],
+        "bonds": [
+          {"first": 0, "second": 1, "order": 1},
+          {"first": 1, "second": 2, "order": 2}
+        ],
+        "description": "Bent triatomic molecule; resonance hybrid of two equivalent O-O/O=O structures.",
+        "status": "LITERATURE",
+        "source": "Standard molecular structure of ozone."
+      },
+      "properties": {
+        "density": {
+          "value": 0.002144,
+          "unit": "g/cm3",
+          "status": "LITERATURE",
+          "source": "Gas density at 0 C (2.144 g/L)."
+        },
+        "melting_point": {
+          "value": -192.2,
+          "unit": "C",
+          "status": "LITERATURE",
+          "source": "NIST Chemistry WebBook / CRC Handbook."
+        },
+        "boiling_point": {
+          "value": -112.0,
+          "unit": "C",
+          "status": "LITERATURE",
+          "source": "NIST Chemistry WebBook / CRC Handbook."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:cocoa_beans" },
+    { "item": "minecraft:sugar" },
+    { "item": "minecraft:paper" }
+  ],
+  "result": {
+    "item": "chemical:medication",
+    "count": 1,
+    "nbt": "{drug_id:\"caffeine\",mass_g:0.2}"
+  }
+}

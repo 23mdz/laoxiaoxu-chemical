@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:distilling_head"},
+    {"item": "minecraft:redstone"}
+  ],
+  "result": {
+    "item": "chemical:distilling_head",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"thermometer_adapter\"}"
+  }
+}

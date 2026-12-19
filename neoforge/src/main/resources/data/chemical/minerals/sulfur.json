@@ -1,0 +1,7 @@
+{
+  "id": "sulfur",
+  "display_key": "item.chemical.sulfur",
+  "raw_item": "chemical:sulfur",
+  "product": "chemical:sulfur",
+  "rarity": "uncommon"
+}

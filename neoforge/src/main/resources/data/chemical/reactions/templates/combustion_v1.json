@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_combustion_v1",
+  "name_en": "Combustion (variant 1)",
+  "name_zh": "燃烧反应变体1",
+  "family": "combustion",
+  "reactants": [
+    {
+      "id": "methane",
+      "coefficient": 1
+    },
+    {
+      "id": "oxygen",
+      "coefficient": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "carbon_dioxide",
+      "coefficient": 1
+    },
+    {
+      "id": "water",
+      "coefficient": 2
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -800.0,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_combustion."
+}

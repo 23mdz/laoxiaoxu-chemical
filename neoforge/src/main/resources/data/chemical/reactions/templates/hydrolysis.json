@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_hydrolysis",
+  "name_en": "Ester Hydrolysis",
+  "name_zh": "水解反应",
+  "family": "hydrolysis",
+  "reactants": [
+    {"id": "ethyl_acetate", "coefficient": 1},
+    {"id": "water", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "acetic_acid", "coefficient": 1},
+    {"id": "ethanol", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -3.1,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Ester plus water gives the carboxylic acid and the alcohol."
+}

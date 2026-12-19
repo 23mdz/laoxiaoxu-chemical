@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "type": "chemical:substance",
+      "substance": "ethyl_acetate",
+      "grams": 10.0
+    }
+  ],
+  "result": {
+    "item": "chemical:protective_coating",
+    "count": 2
+  }
+}

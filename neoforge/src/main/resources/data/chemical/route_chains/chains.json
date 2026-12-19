@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "chains": [
+    {
+      "id": "chain_ethyl_acetate_to_ethane",
+      "name_en": "Ethyl acetate to ethane (via ethanol and ethene)",
+      "name_zh": "乙酸乙酯制乙烷（经乙醇、乙烯）",
+      "target": "ethane",
+      "starting_materials": ["ethyl_acetate", "water", "hydrogen"],
+      "steps": [
+        {
+          "id": "step_hydrolysis",
+          "template": "tpl_hydrolysis",
+          "substrate": "ethyl_acetate",
+          "inputs": ["ethyl_acetate", "water"],
+          "outputs": ["acetic_acid", "ethanol"],
+          "product": "ethanol"
+        },
+        {
+          "id": "step_dehydration",
+          "template": "tpl_dehydration",
+          "substrate": "ethanol",
+          "inputs": ["ethanol"],
+          "outputs": ["ethene", "water"],
+          "product": "ethene"
+        },
+        {
+          "id": "step_hydrogenation",
+          "template": "tpl_hydrogenation",
+          "substrate": "ethene",
+          "inputs": ["ethene", "hydrogen"],
+          "outputs": ["ethane"],
+          "product": "ethane"
+        }
+      ]
+    },
+    {
+      "id": "chain_ethyl_acetate_to_polyethylene",
+      "name_en": "Ethyl acetate to polyethylene (via ethanol and ethene)",
+      "name_zh": "乙酸乙酯制聚乙烯（经乙醇、乙烯）",
+      "target": "polyethylene",
+      "starting_materials": ["ethyl_acetate", "water"],
+      "steps": [
+        {
+          "id": "step_hydrolysis",
+          "template": "tpl_hydrolysis",
+          "substrate": "ethyl_acetate",
+          "inputs": ["ethyl_acetate", "water"],
+          "outputs": ["acetic_acid", "ethanol"],
+          "product": "ethanol"
+        },
+        {
+          "id": "step_dehydration",
+          "template": "tpl_dehydration",
+          "substrate": "ethanol",
+          "inputs": ["ethanol"],
+          "outputs": ["ethene", "water"],
+          "product": "ethene"
+        },
+        {
+          "id": "step_polymerization",
+          "template": "tpl_polymerization",
+          "substrate": "ethene",
+          "inputs": ["ethene"],
+          "outputs": ["polyethylene"],
+          "product": "polyethylene"
+        }
+      ]
+    },
+    {
+      "id": "chain_methane_to_ethene",
+      "name_en": "Methane to ethene (via combustion water and ethanol)",
+      "name_zh": "甲烷制乙烯（经燃烧水、乙醇）",
+      "target": "ethene",
+      "starting_materials": ["methane", "oxygen", "ethyl_acetate"],
+      "steps": [
+        {
+          "id": "step_combustion",
+          "template": "tpl_combustion",
+          "substrate": "methane",
+          "inputs": ["methane", "oxygen"],
+          "outputs": ["carbon_dioxide", "water"],
+          "product": "water"
+        },
+        {
+          "id": "step_hydrolysis",
+          "template": "tpl_hydrolysis",
+          "substrate": "water",
+          "inputs": ["ethyl_acetate", "water"],
+          "outputs": ["acetic_acid", "ethanol"],
+          "product": "ethanol"
+        },
+        {
+          "id": "step_dehydration",
+          "template": "tpl_dehydration",
+          "substrate": "ethanol",
+          "inputs": ["ethanol"],
+          "outputs": ["ethene", "water"],
+          "product": "ethene"
+        }
+      ]
+    }
+  ]
+}

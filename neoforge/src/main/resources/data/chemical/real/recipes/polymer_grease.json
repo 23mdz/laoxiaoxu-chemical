@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "chemical:substance",
+      "substance": "polyethylene",
+      "grams": 100.0
+    },
+    {
+      "type": "chemical:substance",
+      "substance": "glyceryl_tristearate",
+      "grams": 100.0
+    }
+  ],
+  "result": {
+    "item": "chemical:polymer_grease",
+    "count": 2
+  }
+}

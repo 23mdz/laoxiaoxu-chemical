@@ -1,0 +1,356 @@
+{
+  "schema": 1,
+  "families": [
+    {
+      "id": "test_tube",
+      "name_en": "Test Tube",
+      "name_zh": "试管",
+      "variants": [
+        "test_tube",
+        "graduated_tube",
+        "stoppered_tube",
+        "centrifuge_tube",
+        "colorimetric_tube"
+      ]
+    },
+    {
+      "id": "beaker",
+      "name_en": "Beaker",
+      "name_zh": "烧杯",
+      "variants": [
+        "beaker",
+        "tall_beaker"
+      ]
+    },
+    {
+      "id": "flask",
+      "name_en": "Flask",
+      "name_zh": "烧瓶",
+      "variants": [
+        "round_flask",
+        "multi_neck_flask",
+        "flat_flask",
+        "erlenmeyer",
+        "iodine_flask",
+        "kjeldahl_flask",
+        "distillation_flask",
+        "pear_flask",
+        "volumetric_flask",
+        "filter_flask",
+        "suction_flask"
+      ]
+    },
+    {
+      "id": "retort",
+      "name_en": "Retort",
+      "name_zh": "曲颈甑",
+      "variants": [
+        "retort"
+      ]
+    },
+    {
+      "id": "dish",
+      "name_en": "Dish",
+      "name_zh": "蒸发皿",
+      "variants": [
+        "evaporating_dish",
+        "petri_dish",
+        "watch_glass",
+        "crystallizing_dish"
+      ]
+    },
+    {
+      "id": "cylinder",
+      "name_en": "Cylinder",
+      "name_zh": "量筒",
+      "variants": [
+        "measuring_cylinder",
+        "measuring_cup"
+      ]
+    },
+    {
+      "id": "bottle",
+      "name_en": "Bottle",
+      "name_zh": "试剂瓶",
+      "variants": [
+        "reagent_bottle",
+        "fine_mouth_bottle",
+        "wide_mouth_bottle",
+        "bottom_drain_bottle",
+        "brown_bottle",
+        "drop_bottle",
+        "wash_bottle",
+        "weighing_bottle"
+      ]
+    },
+    {
+      "id": "gas_bottle",
+      "name_en": "Gas Bottle",
+      "name_zh": "集气瓶",
+      "variants": [
+        "gas_bottle",
+        "gas_wash_bottle",
+        "gas_drying_bottle",
+        "dewar_flask"
+      ]
+    },
+    {
+      "id": "gas_generator",
+      "name_en": "Gas Generator",
+      "name_zh": "气体发生器",
+      "variants": [
+        "gas_generator",
+        "kipp_generator"
+      ]
+    },
+    {
+      "id": "desiccator",
+      "name_en": "Desiccator",
+      "name_zh": "干燥器",
+      "variants": [
+        "desiccator",
+        "vacuum_desiccator"
+      ]
+    },
+    {
+      "id": "pipette",
+      "name_en": "Pipette",
+      "name_zh": "移液管",
+      "variants": [
+        "pipette",
+        "graduated_pipette",
+        "one_mark_pipette"
+      ]
+    },
+    {
+      "id": "burette",
+      "name_en": "Burette",
+      "name_zh": "滴定管",
+      "variants": [
+        "burette",
+        "acid_burette",
+        "alkali_burette",
+        "micro_burette",
+        "semimicro_burette"
+      ]
+    },
+    {
+      "id": "dropper",
+      "name_en": "Dropper",
+      "name_zh": "滴管",
+      "variants": [
+        "dropper"
+      ]
+    },
+    {
+      "id": "gauge",
+      "name_en": "Gauge",
+      "name_zh": "测量计",
+      "variants": [
+        "thermometer",
+        "hydrometer",
+        "saccharimeter"
+      ]
+    },
+    {
+      "id": "balance",
+      "name_en": "Balance",
+      "name_zh": "天平",
+      "variants": [
+        "balance"
+      ]
+    },
+    {
+      "id": "indicator",
+      "name_en": "Indicator",
+      "name_zh": "指示剂",
+      "variants": [
+        "litmus_paper",
+        "phenolphthalein",
+        "methyl_orange"
+      ]
+    },
+    {
+      "id": "condenser",
+      "name_en": "Condenser",
+      "name_zh": "冷凝管",
+      "variants": [
+        "condenser",
+        "liebig_condenser",
+        "allihn_condenser",
+        "coil_condenser",
+        "air_condenser"
+      ]
+    },
+    {
+      "id": "fractionating_column",
+      "name_en": "Fractionating Column",
+      "name_zh": "分馏柱",
+      "variants": [
+        "fractionating_tube",
+        "fractionating_column",
+        "rectifying_column"
+      ]
+    },
+    {
+      "id": "drying_tube",
+      "name_en": "Drying Tube",
+      "name_zh": "干燥管",
+      "variants": [
+        "drying_tube",
+        "drying_tower"
+      ]
+    },
+    {
+      "id": "connecting_tube",
+      "name_en": "Connecting Tube",
+      "name_zh": "连接管",
+      "variants": [
+        "connecting_tube",
+        "siphon"
+      ]
+    },
+    {
+      "id": "branch_tube",
+      "name_en": "Branch Tube",
+      "name_zh": "三通管",
+      "variants": [
+        "y_tube",
+        "t_tube"
+      ]
+    },
+    {
+      "id": "stopper",
+      "name_en": "Stopper",
+      "name_zh": "塞子",
+      "variants": [
+        "stopper",
+        "glass_stopper"
+      ]
+    },
+    {
+      "id": "valve",
+      "name_en": "Valve",
+      "name_zh": "阀门",
+      "variants": [
+        "valve"
+      ]
+    },
+    {
+      "id": "distilling_head",
+      "name_en": "Distilling Head",
+      "name_zh": "蒸馏头",
+      "variants": [
+        "distilling_head",
+        "fractionating_head",
+        "thermometer_adapter",
+        "receiver_adapter"
+      ]
+    },
+    {
+      "id": "connector",
+      "name_en": "Connector",
+      "name_zh": "接头",
+      "variants": [
+        "connector"
+      ]
+    },
+    {
+      "id": "funnel",
+      "name_en": "Funnel",
+      "name_zh": "漏斗",
+      "variants": [
+        "funnel",
+        "glass_funnel",
+        "fritted_funnel",
+        "buchner_funnel"
+      ]
+    },
+    {
+      "id": "filter",
+      "name_en": "Filter",
+      "name_zh": "滤器",
+      "variants": [
+        "fritted_filter_ball",
+        "fritted_filter"
+      ]
+    },
+    {
+      "id": "separating_funnel",
+      "name_en": "Separating Funnel",
+      "name_zh": "分液漏斗",
+      "variants": [
+        "separating_funnel",
+        "globe_sep_funnel",
+        "pear_sep_funnel",
+        "cylindrical_sep_funnel",
+        "drop_funnel",
+        "pressure_equalizing_funnel"
+      ]
+    },
+    {
+      "id": "stir_rod",
+      "name_en": "Stir Rod",
+      "name_zh": "搅拌棒",
+      "variants": [
+        "stir_rod"
+      ]
+    },
+    {
+      "id": "alcohol_lamp",
+      "name_en": "Alcohol Lamp",
+      "name_zh": "酒精灯",
+      "variants": [
+        "alcohol_lamp"
+      ]
+    },
+    {
+      "id": "mortar",
+      "name_en": "Mortar",
+      "name_zh": "研钵",
+      "variants": [
+        "mortar"
+      ]
+    },
+    {
+      "id": "heating_mantle",
+      "name_en": "Heating Mantle",
+      "name_zh": "加热套",
+      "variants": [
+        "heating_mantle"
+      ]
+    },
+    {
+      "id": "magnetic_stirrer",
+      "name_en": "Magnetic Stirrer",
+      "name_zh": "磁力搅拌器",
+      "variants": [
+        "magnetic_stirrer"
+      ]
+    },
+    {
+      "id": "compressor",
+      "name_en": "Compressor",
+      "name_zh": "压缩机",
+      "variants": [
+        "compressor"
+      ]
+    },
+    {
+      "id": "pump",
+      "name_en": "Pump",
+      "name_zh": "泵",
+      "variants": [
+        "pump"
+      ]
+    },
+    {
+      "id": "electrolysis_cell",
+      "name_en": "Electrolysis Cell",
+      "name_zh": "电解槽",
+      "variants": [
+        "electrolysis_cell"
+      ]
+    }
+  ]
+}

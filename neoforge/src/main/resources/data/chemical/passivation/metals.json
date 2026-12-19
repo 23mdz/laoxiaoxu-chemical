@@ -1,0 +1,28 @@
+{
+  "passivation": [
+    {
+      "metal": "aluminium",
+      "acid": "nitric_acid",
+      "min_purity": 0.6,
+      "max_temperature": 25.0
+    },
+    {
+      "metal": "iron",
+      "acid": "nitric_acid",
+      "min_purity": 0.6,
+      "max_temperature": 25.0
+    },
+    {
+      "metal": "aluminium",
+      "acid": "sulfuric_acid",
+      "min_purity": 0.92,
+      "max_temperature": 25.0
+    },
+    {
+      "metal": "iron",
+      "acid": "sulfuric_acid",
+      "min_purity": 0.92,
+      "max_temperature": 25.0
+    }
+  ]
+}

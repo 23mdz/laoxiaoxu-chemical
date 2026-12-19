@@ -1,0 +1,422 @@
+{
+  "schema": 1,
+  "templates": [
+    {
+      "id": "p4_strong_acid_base_water",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "acid",
+          "role": "REACTANT",
+          "capabilities": ["STRONG_ACID"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "base",
+          "role": "REACTANT",
+          "capabilities": ["STRONG_BASE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_silver_chloride_precipitation",
+      "family": "PRECIPITATION",
+      "slots": [
+        {
+          "key": "metal",
+          "role": "REACTANT",
+          "capabilities": ["SILVER"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "halide",
+          "role": "REACTANT",
+          "capabilities": ["CHLORIDE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "silver_chloride", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_fe3_iodide_redox",
+      "family": "REDOX",
+      "slots": [
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "reducer",
+          "role": "REACTANT",
+          "capabilities": ["REDUCER"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "iron2", "stoichiometry": 2},
+        {"species": "iodine", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_limestone_calcination",
+      "family": "DECOMPOSITION",
+      "slots": [
+        {
+          "key": "feed",
+          "role": "REACTANT",
+          "capabilities": ["CALCINATION_FEED"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_oxide", "stoichiometry": 1},
+        {"species": "carbon_dioxide", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_co2_absorption",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "gas",
+          "role": "REACTANT",
+          "capabilities": ["CARBON_DIOXIDE"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "base",
+          "role": "REACTANT",
+          "capabilities": ["BASE"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "sodium_carbonate", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_methane_combustion",
+      "family": "COMBUSTION",
+      "slots": [
+        {
+          "key": "fuel",
+          "role": "REACTANT",
+          "capabilities": ["FUEL"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "carbon_dioxide", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_zinc_copper_displacement",
+      "family": "DISPLACEMENT",
+      "slots": [
+        {
+          "key": "metal",
+          "role": "REACTANT",
+          "capabilities": ["METAL"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "zinc2", "stoichiometry": 1},
+        {"species": "copper", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_water_electrolysis",
+      "family": "ELECTROLYSIS",
+      "slots": [
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "hydrogen", "stoichiometry": 1},
+        {"species": "oxygen", "stoichiometry": 0.5}
+      ]
+    },
+    {
+      "id": "p4_acid_carbonate_gas_evolution",
+      "family": "GAS_EVOLUTION",
+      "slots": [
+        {
+          "key": "acid",
+          "role": "REACTANT",
+          "capabilities": ["HYDROCHLORIC_ACID"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "carbonate",
+          "role": "REACTANT",
+          "capabilities": ["CARBONATE_SOLID"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_chloride", "stoichiometry": 1},
+        {"species": "carbon_dioxide", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_co2_hydration",
+      "family": "GAS_ABSORPTION",
+      "slots": [
+        {
+          "key": "gas",
+          "role": "REACTANT",
+          "capabilities": ["CARBON_DIOXIDE"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "carbonic_acid", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_agcl_dissolution",
+      "family": "DISSOLUTION",
+      "slots": [
+        {
+          "key": "precipitate",
+          "role": "REACTANT",
+          "capabilities": ["PRECIPITATE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "silver_ion", "stoichiometry": 1},
+        {"species": "chloride", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_fat_saponification",
+      "family": "SAPONIFICATION",
+      "slots": [
+        {
+          "key": "fat",
+          "role": "REACTANT",
+          "capabilities": ["FAT"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "caustic",
+          "role": "REACTANT",
+          "capabilities": ["CAUSTIC"],
+          "stoichiometry": 3
+        }
+      ],
+      "products": [
+        {"species": "sodium_oleate", "stoichiometry": 3},
+        {"species": "glycerin", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_brine_electrolysis",
+      "family": "ELECTROLYSIS",
+      "slots": [
+        {
+          "key": "salt",
+          "role": "REACTANT",
+          "capabilities": ["SALT"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "chlorine", "stoichiometry": 1},
+        {"species": "hydrogen", "stoichiometry": 1},
+        {"species": "sodium_hydroxide", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_hcl_synthesis",
+      "family": "GAS_EVOLUTION",
+      "slots": [
+        {
+          "key": "chlorine",
+          "role": "REACTANT",
+          "capabilities": ["CHLORINE_GAS"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "hydrogen",
+          "role": "REACTANT",
+          "capabilities": ["GAS"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "hydrochloric_acid", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_bleach_formation",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "chlorine",
+          "role": "REACTANT",
+          "capabilities": ["CHLORINE_GAS"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "caustic",
+          "role": "REACTANT",
+          "capabilities": ["CAUSTIC"],
+          "stoichiometry": 2
+        }
+      ],
+      "products": [
+        {"species": "sodium_chloride", "stoichiometry": 1},
+        {"species": "sodium_hypochlorite", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_lime_slaking",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "quicklime",
+          "role": "REACTANT",
+          "capabilities": ["QUICKLIME"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_hydroxide", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_lime_carbonation",
+      "family": "ACID_BASE",
+      "slots": [
+        {
+          "key": "slaked_lime",
+          "role": "REACTANT",
+          "capabilities": ["SLAKED_LIME"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "gas",
+          "role": "REACTANT",
+          "capabilities": ["CARBON_DIOXIDE"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "calcium_carbonate", "stoichiometry": 1},
+        {"species": "water", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_sulfur_combustion",
+      "family": "COMBUSTION",
+      "slots": [
+        {
+          "key": "sulfur",
+          "role": "REACTANT",
+          "capabilities": ["SULFUR"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "sulfur_dioxide", "stoichiometry": 1}
+      ]
+    },
+    {
+      "id": "p4_so2_oxidation",
+      "family": "REDOX",
+      "slots": [
+        {
+          "key": "reducer",
+          "role": "REACTANT",
+          "capabilities": ["SULFUR_DIOXIDE"],
+          "stoichiometry": 2
+        },
+        {
+          "key": "oxidizer",
+          "role": "REACTANT",
+          "capabilities": ["OXIDIZER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "sulfur_trioxide", "stoichiometry": 2}
+      ]
+    },
+    {
+      "id": "p4_so3_hydration",
+      "family": "GAS_ABSORPTION",
+      "slots": [
+        {
+          "key": "oxide",
+          "role": "REACTANT",
+          "capabilities": ["SULFUR_TRIOXIDE"],
+          "stoichiometry": 1
+        },
+        {
+          "key": "water",
+          "role": "REACTANT",
+          "capabilities": ["WATER"],
+          "stoichiometry": 1
+        }
+      ],
+      "products": [
+        {"species": "sulfuric_acid", "stoichiometry": 1}
+      ]
+    }
+  ]
+}

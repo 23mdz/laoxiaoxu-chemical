@@ -1,0 +1,56 @@
+{
+  "note": "P3.9 interaction accident walkthrough: household bleach (sodium hypochlorite) plus hydrochloric acid releases chlorine through the real reaction network, not through a hard-coded pair. Stoichiometry is the balanced NaClO + 2 HCl -> Cl2 + NaCl + H2O step (1 mol NaClO + 2 mol HCl).",
+  "reactions": [
+    {
+      "id": "bleach_acid_chlorine",
+      "name_en": "Bleach + Acid (Sodium Hypochlorite + Hydrochloric Acid)",
+      "name_zh": "漂白剂+酸（次氯酸钠与盐酸）",
+      "inputs": [
+        {
+          "id": "sodium_hypochlorite",
+          "grams": 74.44,
+          "min_purity": 0.05
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 72.92,
+          "min_purity": 0.05
+        }
+      ],
+      "catalysts": [],
+      "outputs": [
+        {
+          "id": "chlorine",
+          "grams": 70.9,
+          "purity": 0.9
+        },
+        {
+          "id": "sodium_chloride",
+          "grams": 58.44,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "duration_ticks": 200,
+      "kinetics": {
+        "solver": "ode",
+        "rate_constant_per_s": 0.02,
+        "activation_energy_kj_per_mol": 50.0,
+        "orders": {
+          "sodium_hypochlorite": 1,
+          "hydrochloric_acid": 1
+        }
+      },
+      "enthalpy_kj_per_mol": -100.0
+    }
+  ]
+}

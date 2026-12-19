@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:wheat_seeds"
+    },
+    {
+      "item": "minecraft:wheat_seeds"
+    },
+    {
+      "item": "minecraft:wheat_seeds"
+    },
+    {
+      "item": "minecraft:wheat_seeds"
+    },
+    {
+      "type": "forge:nbt",
+      "item": "chemical:bottle",
+      "nbt": "{apparatus_variant:\"reagent_bottle\"}"
+    }
+  ],
+  "result": {
+    "item": "chemical:bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"reagent_bottle\",container:{contents:[{id:\"vegetable_oil\",mass:100.0,purity:1.0,dissolved:false,ground:false}]}}"
+  }
+}

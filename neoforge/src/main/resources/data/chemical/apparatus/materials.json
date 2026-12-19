@@ -1,0 +1,54 @@
+{
+  "default": "glass",
+  "materials": {
+    "glass": {
+      "max_pressure_difference_kpa": 100.0,
+      "conductivity_w_mk": 1.0,
+      "transparent": true,
+      "blocks": [
+        "glass"
+      ],
+      "failure": "shatter"
+    },
+    "steel": {
+      "max_pressure_difference_kpa": 1000.0,
+      "conductivity_w_mk": 45.0,
+      "transparent": false,
+      "blocks": [
+        "steel",
+        "iron"
+      ],
+      "failure": "deform"
+    },
+    "teflon": {
+      "max_pressure_difference_kpa": 500.0,
+      "conductivity_w_mk": 0.25,
+      "transparent": false,
+      "blocks": [
+        "teflon"
+      ],
+      "failure": "deform"
+    },
+    "ceramic": {
+      "max_pressure_difference_kpa": 150.0,
+      "conductivity_w_mk": 1.5,
+      "transparent": false,
+      "blocks": [
+        "ceramic"
+      ],
+      "failure": "shatter"
+    }
+  },
+  "apparatus": {
+    "pump": "steel",
+    "compressor": "steel",
+    "gas_generator": "steel",
+    "kipp_generator": "steel",
+    "valve": "teflon",
+    "connector": "teflon",
+    "connecting_tube": "teflon",
+    "mortar": "ceramic",
+    "evaporating_dish": "ceramic",
+    "crystallizing_dish": "ceramic"
+  }
+}

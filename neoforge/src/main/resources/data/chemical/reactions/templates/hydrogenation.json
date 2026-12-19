@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "tpl_hydrogenation",
+  "name_en": "Hydrogenation",
+  "name_zh": "加氢反应",
+  "family": "hydrogenation",
+  "reactants": [
+    {"id": "ethene", "coefficient": 1},
+    {"id": "hydrogen", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "ethane", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -27.5,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Hydrogen adds across a carbon-carbon double bond."
+}

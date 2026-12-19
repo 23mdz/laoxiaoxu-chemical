@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "tpl_dehydration",
+  "name_en": "Dehydration",
+  "name_zh": "脱水反应",
+  "family": "dehydration",
+  "reactants": [
+    {"id": "ethanol", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "ethene", "coefficient": 1},
+    {"id": "water", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": 8.4,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Alcohol dehydration removes water and leaves the alkene; a positive value marks the estimate as not spontaneous under standard conditions."
+}

@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "item": "chemical:flask"
+    },
+    "title": {
+      "translate": "advancements.chemical.salicylic.title"
+    },
+    "description": {
+      "translate": "advancements.chemical.salicylic.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "chemical:fuming_nitric",
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chemical:flask",
+              "chemical:erlenmeyer"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

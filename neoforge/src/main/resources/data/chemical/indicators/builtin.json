@@ -1,0 +1,40 @@
+{
+  "indicators": [
+    {
+      "id": "phenolphthalein",
+      "acid_color": "colorless",
+      "base_color": "pink",
+      "transition_ph": 8.2,
+      "name_en": "Phenolphthalein",
+      "name_zh": "酚酞",
+      "neutral_color": "colorless"
+    },
+    {
+      "id": "methyl_orange",
+      "acid_color": "red",
+      "base_color": "yellow",
+      "transition_ph": 3.1,
+      "name_en": "Methyl Orange",
+      "name_zh": "甲基橙",
+      "neutral_color": "orange"
+    },
+    {
+      "id": "litmus_paper",
+      "acid_color": "red",
+      "base_color": "blue",
+      "transition_ph": 7.0,
+      "name_en": "Litmus Paper",
+      "name_zh": "石蕊试纸",
+      "neutral_color": "purple"
+    },
+    {
+      "id": "universal_indicator",
+      "acid_color": "red",
+      "base_color": "violet",
+      "transition_ph": 7.0,
+      "name_en": "Universal Indicator",
+      "name_zh": "通用指示剂",
+      "neutral_color": "green"
+    }
+  ]
+}

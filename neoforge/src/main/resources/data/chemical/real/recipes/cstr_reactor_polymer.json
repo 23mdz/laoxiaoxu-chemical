@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "PAP",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "chemical:polymer_coating"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    },
+    "A": {
+      "item": "chemical:polymer_adhesive"
+    }
+  },
+  "result": {
+    "item": "chemical:cstr_reactor",
+    "count": 1
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "feature": "chemical:salt_ore",
+  "placement": [
+    {
+      "type": "chemical:resource_density",
+      "resource": "salt_ore"
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:height_range",
+      "height": {
+        "type": "minecraft:trapezoid",
+        "min_inclusive": {
+          "absolute": -16
+        },
+        "max_inclusive": {
+          "absolute": 72
+        }
+      }
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

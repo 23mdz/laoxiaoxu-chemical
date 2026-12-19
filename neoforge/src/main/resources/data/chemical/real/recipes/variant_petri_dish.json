@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:dish"},
+    {"item": "minecraft:glass_pane"}
+  ],
+  "result": {
+    "item": "chemical:dish",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"petri_dish\"}"
+  }
+}

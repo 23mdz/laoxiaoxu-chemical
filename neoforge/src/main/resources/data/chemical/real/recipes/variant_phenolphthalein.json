@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:indicator"},
+    {"item": "minecraft:pink_dye"}
+  ],
+  "result": {
+    "item": "chemical:indicator",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"phenolphthalein\"}"
+  }
+}

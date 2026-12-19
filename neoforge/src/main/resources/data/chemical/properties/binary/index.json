@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "dataset": "tier1_5_binary_liquid_activity",
+  "description": "Binary NRTL liquid-activity data for the gamma-phi VLE model. Every pair declares both directions (tau_ij = a_ij + b_ij/T, a dimensionless, b in K), alpha_ij = alpha_ji, formula, units, validity window and provenance. Fit provenance and independent validation points are separate objects; a validation point is never part of the fitted set. Benzene-toluene is the explicit ideal baseline (tau = 0); water-acetic acid is a provisional estimate because the tier-1 dataset has no acetic-acid Antoine/enthalpy data and gamma-phi with phi = 1 cannot represent acetic-acid vapour dimerisation.",
+  "formula": "tau_ij = a_ij + b_ij/T_K",
+  "alpha_formula": "alpha_ij = alpha_ji",
+  "energy_form_conversion": "tau_ij = g_ij/(R*T_K) => b_ij = g_ij/R, a_ij = 0 (R = 8.314462618 J/(mol*K)); the loader performs this conversion explicitly and rejects any direction that mixes the two forms",
+  "unit_conventions": {
+    "temperature": "K",
+    "pressure": "Pa",
+    "a": "dimensionless",
+    "b": "K",
+    "alpha": "dimensionless",
+    "g_ij": "J/mol (loader-only input form)"
+  },
+  "files": [
+    "water-ethanol.json",
+    "water-acetic_acid.json",
+    "benzene-toluene.json",
+    "ethanol-ethyl_acetate.json"
+  ]
+}

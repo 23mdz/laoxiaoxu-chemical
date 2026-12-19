@@ -1,0 +1,36 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "chemical:block/salt_ore_side",
+    "side": "chemical:block/salt_ore_side",
+    "top": "chemical:block/salt_ore_top",
+    "bottom": "chemical:block/salt_ore_bottom",
+    "crust": "chemical:block/salt_ore_crystal"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 15, 16],
+      "faces": {
+        "down": { "texture": "#bottom", "cullface": "down" },
+        "up": { "texture": "#top" },
+        "north": { "texture": "#side", "cullface": "north" },
+        "south": { "texture": "#side", "cullface": "south" },
+        "west": { "texture": "#side", "cullface": "west" },
+        "east": { "texture": "#side", "cullface": "east" }
+      }
+    },
+    {
+      "from": [1, 15, 1],
+      "to": [15, 16, 15],
+      "faces": {
+        "down": { "texture": "#crust" },
+        "up": { "texture": "#crust" },
+        "north": { "texture": "#crust" },
+        "south": { "texture": "#crust" },
+        "west": { "texture": "#crust" },
+        "east": { "texture": "#crust" }
+      }
+    }
+  ]
+}

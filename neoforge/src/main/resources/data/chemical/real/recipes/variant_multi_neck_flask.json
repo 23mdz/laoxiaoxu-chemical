@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:flask"},
+    {"item": "minecraft:glass_pane"}
+  ],
+  "result": {
+    "item": "chemical:flask",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"multi_neck_flask\"}"
+  }
+}

@@ -8,7 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,7 +60,16 @@ class NeoAssetsTest
             {
                 for (Path file : paths.filter(p -> p.toString().endsWith(".json")).sorted().toList())
                 {
-                    readJson(file);
+                    // P4e copies the real 1.20.1 apparatus catalog, where builtin.json
+                    // is a JSON array; the walk only checks that every resource parses.
+                    try
+                    {
+                        JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+                    }
+                    catch (IOException e)
+                    {
+                        throw new AssertionError("cannot read JSON file: " + file.toAbsolutePath(), e);
+                    }
                     count++;
                 }
             }
@@ -165,7 +176,24 @@ class NeoAssetsTest
                 assertFalse(zh.get(key).getAsString().isBlank(), "zh_cn blank " + key);
             }
         }
-        assertEquals(10, en.size(), "en_us should contain exactly the block/item names of the five blocks");
+        // V20 P4e added the beaker/round_flask apparatus and the salt/sulfur ores plus
+        // their mineral drop items. Keep the exact key-set assertion instead of a count so
+        // a missing or extra translation is still caught.
+        Set<String> expected = new HashSet<>();
+        for (String name : BLOCKS)
+        {
+            expected.add("block.chemical." + name);
+            expected.add("item.chemical." + name);
+        }
+        for (String name : List.of("beaker", "round_flask", "salt_ore", "sulfur_ore"))
+        {
+            expected.add("block.chemical." + name);
+            expected.add("item.chemical." + name);
+        }
+        expected.add("item.chemical.rock_salt");
+        expected.add("item.chemical.sulfur");
+        assertEquals(expected, en.keySet(),
+                "en_us should contain exactly the legacy block/item names plus the P4e apparatus/ore keys");
     }
 
     @Test

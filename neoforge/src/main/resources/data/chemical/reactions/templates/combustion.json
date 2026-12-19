@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_combustion",
+  "name_en": "Combustion",
+  "name_zh": "燃烧反应",
+  "family": "combustion",
+  "reactants": [
+    {"id": "methane", "coefficient": 1},
+    {"id": "oxygen", "coefficient": 2}
+  ],
+  "products": [
+    {"id": "carbon_dioxide", "coefficient": 1},
+    {"id": "water", "coefficient": 2}
+  ],
+  "estimated_delta_g_kj_per_mol": -800.0,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Complete oxidation of the fuel gives carbon dioxide and water; the rounded value is an authored game estimate, not a literature datum."
+}

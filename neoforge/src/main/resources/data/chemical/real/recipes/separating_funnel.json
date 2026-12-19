@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:glass_pane"}
+  ],
+  "result": {
+    "item": "chemical:separating_funnel",
+    "count": 1
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "pressure_limit_kpa": 300.0,
+  "enable_overpressure": true,
+  "enable_bumping": true,
+  "enable_toxic_gas": true,
+  "enable_corrosion": true,
+  "explosion_enabled": true,
+  "explosion_radius_cap": 3.0,
+  "preserve_explosion_drops": true,
+  "hazards": {
+    "corrosive": {"enabled": true, "max_level": 5},
+    "flammable": {"enabled": true, "max_level": 5},
+    "toxic": {"enabled": true, "max_level": 5},
+    "reactive": {"enabled": true, "max_level": 5}
+  },
+  "toxic_classes": {
+    "corrosive_gas": {"enabled": true, "max_level": 5},
+    "asphyxiant": {"enabled": true, "max_level": 5},
+    "nerve_agent": {"enabled": true, "max_level": 5},
+    "fluoride": {"enabled": true, "max_level": 5},
+    "pulmonary_irritant": {"enabled": true, "max_level": 5},
+    "systemic_poison": {"enabled": true, "max_level": 5},
+    "unknown": {"enabled": true, "max_level": 5}
+  },
+  "infection": {
+    "enabled": true,
+    "max_level": 3,
+    "pvp": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "salt",
+  "display_key": "item.chemical.salt",
+  "raw_item": "chemical:salt",
+  "product": "chemical:salt",
+  "rarity": "common"
+}

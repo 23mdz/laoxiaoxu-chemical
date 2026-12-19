@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "chemical:substance",
+      "substance": "polystyrene",
+      "grams": 100.0
+    },
+    {
+      "type": "chemical:substance",
+      "substance": "acetone",
+      "grams": 100.0
+    }
+  ],
+  "result": {
+    "item": "chemical:polymer_adhesive",
+    "count": 1
+  }
+}

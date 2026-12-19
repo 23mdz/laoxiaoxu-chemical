@@ -1,0 +1,594 @@
+{
+  "schema": 1,
+  "kind": "product_relations",
+  "status": "ESTIMATED",
+  "source": "V18-04 product-relation table. Every use/demand/recycling entry is an ESTIMATED gameplay and engineering model derived only from the shipped recipes, the legacy WORLD_EFFECTS table in tools/audit_product_uses.py and the existing polymer recycling recipes. No external literature, market data, agronomic recommendation or safety guide is claimed. Demand is counted only where a recipe consumer or an implemented world effect exists; substance-level use inference in data/chemical/usecase/uses.json is deliberately not treated as product demand.",
+    "scope": "The legacy product-use audit set (16 recipe-produced chemical products) plus the polymer_insulation_block building product and the V19 craftable medication item (18 products). Tools, pure building blocks and world-sourced resources (peat, rock_salt, sulfur, limestone) are outside this table.",
+  "classes": [
+    {
+      "id": "construction",
+      "label_zh": "建设材料",
+      "description": "用来造设备、管道、方块或厂房；一次建设消耗，扩建时会重复发生。"
+    },
+    {
+      "id": "consumable",
+      "label_zh": "生产消耗品",
+      "description": "在生产或使用过程中持续消耗，例如肥料、燃料、清场炸药、干燥剂与原料。"
+    },
+    {
+      "id": "efficiency",
+      "label_zh": "效率提升",
+      "description": "提升产率、纯度、速度或降低磨损/热损的产品。"
+    },
+    {
+      "id": "intermediate",
+      "label_zh": "跨链中间品",
+      "description": "另一条生产链或本链下一工段的必需输入。"
+    },
+    {
+      "id": "recyclable",
+      "label_zh": "可回收",
+      "description": "出现在至少一条已建模回收路径中，可回到原料端或成为回收产物。"
+    },
+    {
+      "id": "long_term",
+      "label_zh": "长期目标",
+      "description": "高级设备或大工程的前置，拉动长期扩产与自动化。"
+    }
+  ],
+  "categories": [
+    {
+      "id": "material",
+      "label_zh": "材料",
+      "description": "结构或功能材料：板材、管材、涂层、膜、保温块、干燥盐与秸秆原料。"
+    },
+    {
+      "id": "polymer",
+      "label_zh": "聚合物",
+      "description": "由 PE/PS 等聚合物链得到的物品、回收料与废料。"
+    },
+    {
+      "id": "agrochemical",
+      "label_zh": "农化",
+      "description": "农业与清场用硝酸盐制品：硝酸铵肥料与硝基爆破品。Dynamite 是清场/采矿爆破品、不是农药；本轮不新增农药物品或危险指南。"
+    },
+    {
+      "id": "energy",
+      "label_zh": "能源",
+      "description": "燃料与生物质能源载体：热解燃料与可烧成木炭的生物质。"
+    },
+    {
+      "id": "consumable",
+      "label_zh": "消耗品",
+      "description": "生产中持续消耗或一次性施用的物品。"
+    }
+  ],
+  "products": [
+    {
+      "id": "polymer_sheet",
+      "item": "chemical:polymer_sheet",
+      "categories": ["material", "polymer"],
+      "classes": ["construction", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "filter_membrane",
+          "flash_drum_polymer",
+          "heat_exchanger_polymer",
+          "plastic_waste_from_sheet",
+          "polymer_insulation_block_from_wool",
+          "polymer_pipe",
+          "process_tank_polymer"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造 process_tank、flash_drum、heat_exchanger、polymer_pipe、filter_membrane 与保温块的玩家；机械回收方把它磨回 plastic_waste。",
+        "frequency": {
+          "patterns": ["per_machine", "per_recycling_cycle"],
+          "detail": "多数机器每次建造消耗 1–4 张；每轮机械回收用 2 个 waste 换回 2 张 sheet。"
+        },
+        "motivation": "把聚乙烯树脂变成可建造的板材，是设备外壳、换热面积与过滤单元的共同上游；回收后能直接回到同一用途。"
+      },
+      "recycling": {
+        "routes": ["mechanical"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "polymer_pipe",
+      "item": "chemical:polymer_pipe",
+      "categories": ["material", "polymer"],
+      "classes": ["construction", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "cstr_reactor_polymer",
+          "distillation_column_polymer",
+          "dryer_polymer",
+          "extractor_polymer",
+          "flash_drum_polymer",
+          "heat_exchanger_polymer",
+          "magnetic_stirrer_polymer",
+          "plastic_waste_from_pipe",
+          "process_tank_polymer",
+          "pump_polymer"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "几乎所有化工设备的建造者；机械回收方把 1 根 pipe（200 g PE）磨成 2 个 plastic_waste。",
+        "frequency": {
+          "patterns": ["per_machine", "per_recycling_cycle"],
+          "detail": "每台流体设备消耗 1–4 根；每根退役后可进入机械回收。"
+        },
+        "motivation": "管道是泵、塔、换热器与反应器的通用结构件，玩家扩建产线时会持续消耗；废管还能回到板材循环。"
+      },
+      "recycling": {
+        "routes": ["mechanical"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "polymer_adhesive",
+      "item": "chemical:polymer_adhesive",
+      "categories": ["material", "polymer"],
+      "classes": ["construction", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "cstr_reactor_polymer",
+          "distillation_column_polymer"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造 CSTR 反应器与精馏塔的玩家；溶剂回收路径把聚苯乙烯废料重新做成胶黏剂。",
+        "frequency": {
+          "patterns": ["per_machine"],
+          "detail": "每台 CSTR 或精馏塔消耗 1 个；它的回收来源见 recycling_routes.solvent，而不是再次被该路线消耗。"
+        },
+        "motivation": "高级反应/分离设备需要胶黏剂密封与粘接；它把聚苯乙烯废料重新接回设备建设，而不是一次性垃圾。"
+      },
+      "recycling": {
+        "routes": ["solvent"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "polymer_grease",
+      "item": "chemical:polymer_grease",
+      "categories": ["consumable", "polymer"],
+      "classes": ["construction", "efficiency"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "magnetic_stirrer_polymer",
+          "pump_polymer"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造磁力搅拌器与泵的玩家。",
+        "frequency": {
+          "patterns": ["per_machine"],
+          "detail": "每台磁力搅拌器或泵建造时消耗 1 个；当前未建模运行中的换油消耗。"
+        },
+        "motivation": "泵与磁力搅拌器是自动化输送和混合的核心设备，润滑脂是其建造门槛，推动玩家把聚乙烯与硬脂酸甘油酯接进设备链。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "装配时固化在设备运动部件中；当前没有独立换油或回收配方。"
+      }
+    },
+    {
+      "id": "polymer_coating",
+      "item": "chemical:polymer_coating",
+      "categories": ["material", "polymer"],
+      "classes": ["construction", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "cstr_reactor_polymer",
+          "flash_drum_polymer",
+          "polystyrene_waste_from_coating"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造 CSTR 与闪蒸罐的玩家；溶剂回收方把退役涂层转成 polystyrene_waste。",
+        "frequency": {
+          "patterns": ["per_machine", "per_recycling_cycle"],
+          "detail": "每台 CSTR 或闪蒸罐消耗若干涂层；1 个涂层可回收成 1 个 PS waste。"
+        },
+        "motivation": "涂层让 CSTR 与闪蒸罐成为可建造设备，并把聚苯乙烯接入溶剂回收路径，形成设备建设与废料回收的双向需求。"
+      },
+      "recycling": {
+        "routes": ["solvent"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "synthetic_fiber",
+      "item": "chemical:synthetic_fiber",
+      "categories": ["material", "polymer"],
+      "classes": ["intermediate", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "filter_membrane",
+          "plastic_waste_from_fiber"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "制造过滤膜的玩家；机械回收方把废纤维磨成 plastic_waste。",
+        "frequency": {
+          "patterns": ["per_batch", "per_recycling_cycle"],
+          "detail": "每批滤膜制造消耗 1 个纤维；1 个废纤维回收成 1 个 plastic_waste。"
+        },
+        "motivation": "合成纤维是过滤膜的增强中间品；过滤膜又服务萃取器，因此纤维需求随过滤/萃取产能扩张而重复出现。"
+      },
+      "recycling": {
+        "routes": ["mechanical"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "filter_membrane",
+      "item": "chemical:filter_membrane",
+      "categories": ["material", "polymer"],
+      "classes": ["intermediate", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "extractor_polymer",
+          "plastic_waste_from_membrane"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造萃取器的玩家；机械回收方把废膜磨成 plastic_waste。",
+        "frequency": {
+          "patterns": ["per_machine", "per_recycling_cycle"],
+          "detail": "每台萃取器消耗 2 个膜；退役膜可 1:1 进入机械回收。"
+        },
+        "motivation": "过滤膜是萃取器的核心功能件，萃取器又是溶剂/固液分离产线的入口；这给聚合物膜一个明确的设备需求。"
+      },
+      "recycling": {
+        "routes": ["mechanical"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "plastic_fuel",
+      "item": "chemical:plastic_fuel",
+      "categories": ["energy", "consumable"],
+      "classes": ["consumable", "recyclable"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [],
+        "world_effect": "furnace fuel: 1600 burn ticks (P3.7)"
+      },
+      "demand": {
+        "who": "需要熔炉燃料的玩家；由 2 个 plastic_waste 热解得到 2 个。",
+        "frequency": {
+          "patterns": ["per_use"],
+          "detail": "每个燃料在熔炉燃烧 1600 ticks（80 s）；每次热解批次产出 2 个。"
+        },
+        "motivation": "给废塑料一个能量回收出口，避免回收链在燃料处断掉；它是废物流的最终能量用途，而不是再生成聚合物。"
+      },
+      "recycling": {
+        "routes": ["pyrolysis"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "plastic_waste",
+      "item": "chemical:plastic_waste",
+      "categories": ["polymer"],
+      "classes": ["recyclable", "intermediate"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "plastic_fuel",
+          "polymer_sheet_from_waste"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "机械回收与热解回收产线；消耗 2 个 waste 换 2 张 sheet 或 2 个 plastic_fuel。",
+        "frequency": {
+          "patterns": ["per_recycling_cycle"],
+          "detail": "每轮回收消耗 2 个 plastic_waste；来源为 sheet、pipe、membrane、fiber 的退役配方。"
+        },
+        "motivation": "把一次性塑料件回收到板材或燃料，是 V18 回收闭环的枢纽；玩家不需要清理库存，只需投入回收产线。"
+      },
+      "recycling": {
+        "routes": ["mechanical", "pyrolysis"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "polystyrene_waste",
+      "item": "chemical:polystyrene_waste",
+      "categories": ["polymer"],
+      "classes": ["recyclable", "intermediate"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "polymer_adhesive_from_waste",
+          "polymer_sheet_from_polystyrene_waste"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "溶剂回收产线；消耗 PS waste + 100 g 丙酮生成胶黏剂，或用 2 个 PS waste 生成 2 张 sheet。",
+        "frequency": {
+          "patterns": ["per_recycling_cycle"],
+          "detail": "每轮溶剂回收至少消耗 1 个 PS waste；来源为 polymer_coating 退役。"
+        },
+        "motivation": "把聚苯乙烯涂层废料接回胶黏剂/片材，避免高级涂层只进不出；现有配方按产物质量守恒建模。"
+      },
+      "recycling": {
+        "routes": ["solvent"],
+        "disposition": null
+      }
+    },
+    {
+      "id": "protective_coating",
+      "item": "chemical:protective_coating",
+      "categories": ["material", "consumable"],
+      "classes": ["construction", "long_term"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "flash_drum",
+          "heat_exchanger"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造闪蒸罐与换热器的玩家。",
+        "frequency": {
+          "patterns": ["per_machine"],
+          "detail": "每台闪蒸罐或换热器消耗 2 个保护涂层；当前没有回收配方。"
+        },
+        "motivation": "保护涂层是闪蒸罐/换热器的耐腐蚀门槛，把乙酸乙酯—乙醇链接到高级分离设备，支撑长期产线升级。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "固化/消耗在设备表面；当前没有独立回收配方。"
+      }
+    },
+    {
+      "id": "polymer_insulation_block",
+      "item": "chemical:polymer_insulation_block",
+      "categories": ["material", "polymer"],
+      "classes": ["construction", "long_term"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "distillation_column_polymer",
+          "dryer_polymer"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造精馏塔与干燥器的玩家。",
+        "frequency": {
+          "patterns": ["per_machine"],
+          "detail": "每台精馏塔或干燥器消耗 2 个保温块；建筑方块可放置但当前无回收配方。"
+        },
+        "motivation": "保温块降低设备热损并作为高级塔/干燥器结构件，推动玩家消耗 sheet 与羊毛，形成建设材料与聚合物循环的交叉需求。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "作为建筑方块长期留在世界中；拆除时没有独立回收配方。"
+      }
+    },
+    {
+      "id": "salt",
+      "item": "chemical:salt",
+      "categories": ["material", "consumable"],
+      "classes": ["consumable", "intermediate"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "desiccator",
+          "drying_tube",
+          "salt_powder",
+          "variant_crystallizing_dish",
+          "variant_drying_tower",
+          "variant_gas_drying_bottle"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "建造干燥管/干燥器/结晶皿等实验装置并把精制盐磨成盐粉的玩家。",
+        "frequency": {
+          "patterns": ["per_machine", "per_batch"],
+          "detail": "干燥装置建造时消耗盐；盐粉批次以 2 个 salt 研磨成 20 g NaCl。"
+        },
+        "motivation": "盐是干燥剂和钠盐中间体，支撑实验装置与后续氯碱链；精制盐来自盐水，消费方明确且会随实验装置扩建重复出现。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "作为干燥剂/实验原料消耗，当前没有回收配方。"
+      }
+    },
+    {
+      "id": "straw",
+      "item": "chemical:straw",
+      "categories": ["material", "consumable"],
+      "classes": ["consumable", "intermediate"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "biomass",
+          "paper_from_straw",
+          "potash_nitrate"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "把秸秆做成生物质、纸或钾盐原料的玩家。",
+        "frequency": {
+          "patterns": ["per_batch"],
+          "detail": "每批生物质、纸或硝酸钾原料消耗秸秆；秸秆由小麦合成，是农业副产物的入口。"
+        },
+        "motivation": "秸秆把农田副产物接入生物质—糖—乙醇链，提供纸张，并作为植物灰钾源接入硝酸钾—炸药/肥料链；它让农业产物有明确化工去向。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "转化为生物质、纸或钾盐原料；当前没有独立回收配方。"
+      }
+    },
+    {
+      "id": "biomass",
+      "item": "chemical:biomass",
+      "categories": ["energy", "consumable"],
+      "classes": ["consumable", "intermediate"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [
+          "biomass_hydrolysis",
+          "charcoal_from_biomass"
+        ],
+        "world_effect": null
+      },
+      "demand": {
+        "who": "把生物质水解成糖液或烧成木炭的玩家。",
+        "frequency": {
+          "patterns": ["per_batch"],
+          "detail": "每次水解或烧炭消耗生物质；生物质由秸秆/泥炭相关配方制得。"
+        },
+        "motivation": "生物质既是发酵/糖液链的入口，也是木炭能源载体；它给农业副产物一个可再生的化工与能源用途。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "转化为糖液或木炭；当前没有独立回收配方。"
+      }
+    },
+    {
+      "id": "ammonium_nitrate_fertilizer",
+      "item": "chemical:ammonium_nitrate_fertilizer",
+      "categories": ["agrochemical", "consumable"],
+      "classes": ["consumable", "efficiency"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [],
+        "world_effect": "right-click crop/soil: bone-meal growth over a 3x3 area (P5.1)"
+      },
+      "demand": {
+        "who": "右键作物或土壤的玩家。",
+        "frequency": {
+          "patterns": ["per_use"],
+          "detail": "每次成功的 3x3 催熟消耗 1 个肥料。"
+        },
+        "motivation": "把硝酸铵变成可反复施用的作物催熟剂，直接提升农田产出；它是农化类的主产物，不是只能展示的成品。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "施入农田后消耗；当前没有回收配方。"
+      }
+    },
+    {
+      "id": "dynamite",
+      "item": "chemical:dynamite",
+      "categories": ["agrochemical", "consumable"],
+      "classes": ["consumable", "efficiency"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [],
+        "world_effect": "right-click: 40-tick fuse -> ExplosionSafety blast, radius 4 requested (P5.2)"
+      },
+      "demand": {
+        "who": "需要清场或采矿爆破的玩家（不是作物农药）。",
+        "frequency": {
+          "patterns": ["per_use"],
+          "detail": "每次右键点燃消耗 1 个，40 tick 后经 ExplosionSafety 爆炸。"
+        },
+        "motivation": "用硝酸盐链制造可控爆破，提升清场/采矿效率；按项目农化口径与肥料并列计入，作为既有第二项硝基制品。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "引爆后消耗；当前没有回收配方。"
+      }
+    },
+    {
+      "id": "medication",
+      "item": "chemical:medication",
+      "categories": ["consumable"],
+      "classes": ["consumable", "efficiency"],
+      "status": "ESTIMATED",
+      "use": {
+        "recipe_consumers": [],
+        "world_effect": "right-click: ingest one 0.2 g caffeine tablet (DrugState dose, V1.3a)"
+      },
+      "demand": {
+        "who": "需要药物效果的玩家（右键服用整片药片）。",
+        "frequency": {
+          "patterns": ["per_use"],
+          "detail": "每次右键服用消耗 1 片；V19 配方产出 0.2 g 咖啡因片，按 0.1 g 剂量精度结算。"
+        },
+        "motivation": "把化学产物转成直接可用的药物效果：药片按 8 个作用方向累积耐受/成瘾，抗生素药片可完成一次感染疗程；它是 V1.3 药物系统的生存入口，不再只靠命令发放。"
+      },
+      "recycling": {
+        "routes": [],
+        "disposition": "服用后整片消耗；不参与回收链。"
+      }
+    }
+  ],
+  "recycling_routes": [
+    {
+      "id": "mechanical",
+      "label_en": "Mechanical regrind",
+      "label_zh": "机械回收",
+      "kind": "closed_material_loop",
+      "status": "ESTIMATED",
+      "source_products": [
+        "polymer_sheet",
+        "polymer_pipe",
+        "filter_membrane",
+        "synthetic_fiber"
+      ],
+      "returns_to": ["polymer_sheet"],
+      "edges": [
+        {"recipe": "plastic_waste_from_sheet", "from": "polymer_sheet", "to": "plastic_waste"},
+        {"recipe": "plastic_waste_from_pipe", "from": "polymer_pipe", "to": "plastic_waste"},
+        {"recipe": "plastic_waste_from_membrane", "from": "filter_membrane", "to": "plastic_waste"},
+        {"recipe": "plastic_waste_from_fiber", "from": "synthetic_fiber", "to": "plastic_waste"},
+        {"recipe": "polymer_sheet_from_waste", "from": "plastic_waste", "to": "polymer_sheet"}
+      ],
+      "note": "ESTIMATED: existing recipes only. 1 sheet -> 1 waste; 1 pipe (200 g PE) -> 2 waste; membrane/fiber -> 1 waste; 2 waste -> 2 sheets. Mass returns to sheet; no quality downgrade or energy is modelled."
+    },
+    {
+      "id": "pyrolysis",
+      "label_en": "Pyrolysis to fuel",
+      "label_zh": "热解燃料",
+      "kind": "energy_recovery",
+      "status": "ESTIMATED",
+      "source_products": ["plastic_waste"],
+      "returns_to": ["plastic_fuel"],
+      "edges": [
+        {"recipe": "plastic_fuel", "from": "plastic_waste", "to": "plastic_fuel"}
+      ],
+      "note": "ESTIMATED: 2 plastic_waste -> 2 plastic_fuel (C8H16 surrogate), burn time 1600 ticks. This is an energy-recovery outlet, not a material loop back to polymer."
+    },
+    {
+      "id": "solvent",
+      "label_en": "Solvent recovery to adhesive",
+      "label_zh": "溶剂回收制胶",
+      "kind": "material_recovery",
+      "status": "ESTIMATED",
+      "source_products": ["polymer_coating", "polystyrene_waste"],
+      "returns_to": ["polymer_adhesive"],
+      "edges": [
+        {"recipe": "polystyrene_waste_from_coating", "from": "polymer_coating", "to": "polystyrene_waste"},
+        {"recipe": "polymer_adhesive_from_waste", "from": "polystyrene_waste", "to": "polymer_adhesive"}
+      ],
+      "note": "ESTIMATED: coating -> polystyrene_waste; polystyrene_waste + 100 g acetone -> polymer_adhesive. Acetone is consumed and no solvent-distillation regeneration is modelled, so this recovers material into adhesive rather than closing a PS-to-PS loop."
+    }
+  ]
+}

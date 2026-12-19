@@ -7,7 +7,23 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -160,7 +176,29 @@ public final class NeoCommands
                         .then(Commands.literal("mass")
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .executes(ctx -> mass(ctx.getSource(),
-                                                BlockPosArgument.getBlockPos(ctx, "pos")))))));
+                                                BlockPosArgument.getBlockPos(ctx, "pos")))))
+                        .then(Commands.literal("bundle")
+                                .executes(ctx -> bundle(ctx.getSource()))
+                                .then(Commands.literal("element")
+                                        .then(Commands.argument("symbol", StringArgumentType.word())
+                                                .executes(ctx -> bundleElement(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "symbol")))))
+                                .then(Commands.literal("mineral")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(ctx -> bundleMineral(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id")))))
+                                .then(Commands.literal("recipe")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(ctx -> bundleRecipe(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id")))))
+                                .then(Commands.literal("apparatus")
+                                        .then(Commands.argument("id", StringArgumentType.word())
+                                                .executes(ctx -> bundleApparatus(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id"))))))
+                        .then(Commands.literal("worldgen")
+                                .executes(ctx -> worldgen(ctx.getSource()))
+                                .then(Commands.literal("scan")
+                                        .executes(ctx -> worldgenScan(ctx.getSource()))))));
     }
 
     private static int uses(CommandSourceStack source, String id)
@@ -276,6 +314,154 @@ public final class NeoCommands
             return 0;
         }
         source.sendSuccess(() -> Component.literal(pump.status()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** V20 P4e: real-bundle counts and active 1.21.1 resource counts. */
+    private static int bundle(CommandSourceStack source)
+    {
+        source.sendSuccess(() -> Component.literal("real bundle parity=" + NeoData.realBundleParity()
+                + " substances=" + NeoData.substances().size() + " reactions=" + NeoData.reactions().size()
+                + " elements=" + NeoData.realElements().size() + " minerals=" + NeoData.realMinerals().size()
+                + " recipes=" + NeoData.realRecipes().size()
+                + " apparatus=" + NeoApparatusData.types().size()), false);
+        for (String line : NeoData.realBundleLines())
+            source.sendSuccess(() -> Component.literal(line), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int bundleElement(CommandSourceStack source, String symbol)
+    {
+        NeoRealBundle.ElementRow row = NeoData.realElement(symbol);
+        if (row == null)
+        {
+            source.sendFailure(Component.literal("unknown real element: " + symbol));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("element " + row.symbol() + " Z=" + row.atomicNumber()
+                + " name=" + row.name() + " category=" + row.category() + " period=" + row.period()
+                + " group=" + row.group()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int bundleMineral(CommandSourceStack source, String id)
+    {
+        NeoRealBundle.MineralRow row = NeoData.realMineral(id);
+        if (row == null)
+        {
+            source.sendFailure(Component.literal("unknown real mineral: " + id));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("mineral " + row.id() + " ore_block=" + row.oreBlock()
+                + " drop=" + row.dropItem() + " x" + row.dropCount() + " rarity=" + row.rarity()
+                + " density=" + row.density() + " product=" + row.product()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int bundleRecipe(CommandSourceStack source, String id)
+    {
+        NeoRealBundle.RecipeRow row = NeoData.realRecipe(id);
+        if (row == null)
+        {
+            source.sendFailure(Component.literal("unknown real recipe: " + id));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("recipe " + row.id() + " type=" + row.type()
+                + " result=" + row.resultItem() + " x" + row.resultCount()
+                + " ingredients=" + row.ingredients()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int bundleApparatus(CommandSourceStack source, String id)
+    {
+        if (NeoApparatusData.get(id) == null)
+        {
+            source.sendFailure(Component.literal("unknown apparatus: " + id));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(NeoApparatusData.describe(id)), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** V20 P4e: reports whether the ore features, biome modifiers, loot tables and blocks are live. */
+    private static int worldgen(CommandSourceStack source)
+    {
+        MinecraftServer server = source.getServer();
+        RegistryAccess access = server.registryAccess();
+        Registry<ConfiguredFeature<?, ?>> configured = access.registryOrThrow(Registries.CONFIGURED_FEATURE);
+        Registry<PlacedFeature> placed = access.registryOrThrow(Registries.PLACED_FEATURE);
+        Registry<Biome> biomes = access.registryOrThrow(Registries.BIOME);
+        List<String> samples = List.of("plains", "forest", "desert", "ocean", "swamp");
+        for (String id : List.of("salt_ore", "sulfur_ore"))
+        {
+            ResourceLocation location = ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, id);
+            boolean configuredPresent = configured.get(location) != null;
+            PlacedFeature placedFeature = placed.get(location);
+            List<String> biomeHits = new java.util.ArrayList<>();
+            if (placedFeature != null)
+            {
+                for (String biomeName : samples)
+                {
+                    Biome biome = biomes.get(ResourceLocation.withDefaultNamespace(biomeName));
+                    if (biome != null && biome.getGenerationSettings().hasFeature(placedFeature))
+                        biomeHits.add(biomeName);
+                }
+            }
+            ResourceKey<LootTable> lootKey = ResourceKey.create(Registries.LOOT_TABLE,
+                    ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, "blocks/" + id));
+            boolean lootPresent = server.reloadableRegistries().getLootTable(lootKey) != LootTable.EMPTY;
+            boolean blockPresent = BuiltInRegistries.BLOCK.get(location) != Blocks.AIR;
+            String dropId = "salt_ore".equals(id) ? "rock_salt" : "sulfur";
+            boolean dropItemPresent = BuiltInRegistries.ITEM.get(
+                    ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, dropId)) != Items.AIR;
+            String line = "worldgen " + id + ": configured=" + configuredPresent
+                    + " placed=" + (placedFeature != null)
+                    + " biome_feature=" + biomeHits + " (sample " + samples + ")"
+                    + " loot_table=" + lootPresent + " block=" + blockPresent
+                    + " drop_item=" + dropItemPresent;
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** V20 P4e: counts both ores in the 3x3 chunks around spawn (generates them if needed). */
+    private static int worldgenScan(CommandSourceStack source)
+    {
+        ServerLevel level = source.getLevel();
+        BlockPos spawn = level.getSharedSpawnPos();
+        int minX = (spawn.getX() >> 4 << 4) - 16;
+        int minZ = (spawn.getZ() >> 4 << 4) - 16;
+        int maxX = minX + 47;
+        int maxZ = minZ + 47;
+        for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++)
+            for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++)
+                level.getChunk(chunkX, chunkZ);
+        Block salt = BuiltInRegistries.BLOCK.get(
+                ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, "salt_ore"));
+        Block sulfur = BuiltInRegistries.BLOCK.get(
+                ResourceLocation.fromNamespaceAndPath(ChemicalNeo.MOD_ID, "sulfur_ore"));
+        int saltCount = 0;
+        int sulfurCount = 0;
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight() - 1;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = minX; x <= maxX; x++)
+        {
+            for (int z = minZ; z <= maxZ; z++)
+            {
+                for (int y = minY; y <= maxY; y++)
+                {
+                    BlockState state = level.getBlockState(cursor.set(x, y, z));
+                    if (state.is(salt)) saltCount++;
+                    else if (state.is(sulfur)) sulfurCount++;
+                }
+            }
+        }
+        final int saltFinal = saltCount;
+        final int sulfurFinal = sulfurCount;
+        source.sendSuccess(() -> Component.literal("worldgen scan: 3x3 chunks around spawn ("
+                + minX + "," + minZ + ")-(" + maxX + "," + maxZ + ") y=" + minY + ".." + maxY
+                + " salt_ore=" + saltFinal + " sulfur_ore=" + sulfurFinal), false);
         return Command.SINGLE_SUCCESS;
     }
 

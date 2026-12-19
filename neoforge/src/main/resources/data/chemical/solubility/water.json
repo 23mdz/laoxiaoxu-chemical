@@ -1,0 +1,64 @@
+{
+  "solubility": [
+    {
+      "substance": "potassium_nitrate",
+      "at_20": 31.6,
+      "at_100": 246.0
+    },
+    {
+      "substance": "sodium_chloride",
+      "at_20": 36.0,
+      "at_100": 39.2
+    },
+    {
+      "substance": "copper_sulfate",
+      "at_20": 20.7,
+      "at_100": 75.4
+    },
+    {
+      "substance": "sucrose",
+      "at_20": 200.0,
+      "at_100": 487.0
+    },
+    {
+      "substance": "glucose",
+      "at_20": 91.0,
+      "at_100": 476.0
+    },
+    {
+      "substance": "benzoic_acid",
+      "at_20": 0.34,
+      "at_100": 5.6
+    },
+    {
+      "substance": "salicylic_acid",
+      "at_20": 0.22,
+      "at_100": 7.5
+    },
+    {
+      "substance": "sodium_acetate",
+      "at_20": 46.5,
+      "at_100": 170.0
+    },
+    {
+      "substance": "potassium_hydrogen_sulfate",
+      "at_20": 50.0,
+      "at_100": 120.0
+    },
+    {
+      "substance": "sodium_carbonate",
+      "at_20": 21.5,
+      "at_100": 45.5
+    },
+    {
+      "substance": "oxalic_acid",
+      "at_20": 9.5,
+      "at_100": 120.0
+    },
+    {
+      "substance": "urea",
+      "at_20": 108.0,
+      "at_100": 730.0
+    }
+  ]
+}

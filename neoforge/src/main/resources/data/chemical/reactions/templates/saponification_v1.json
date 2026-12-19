@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_saponification_v1",
+  "name_en": "Saponification (variant 1)",
+  "name_zh": "皂化反应变体1",
+  "family": "saponification",
+  "reactants": [
+    {
+      "id": "glyceryl_tristearate",
+      "coefficient": 1
+    },
+    {
+      "id": "sodium_hydroxide",
+      "coefficient": 3
+    }
+  ],
+  "products": [
+    {
+      "id": "sodium_stearate",
+      "coefficient": 3
+    },
+    {
+      "id": "glycerin",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -18.5,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_saponification."
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:connecting_tube"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:connecting_tube",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"siphon\"}"
+  }
+}

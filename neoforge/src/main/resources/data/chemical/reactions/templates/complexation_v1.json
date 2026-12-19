@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "tpl_complexation_v1",
+  "name_en": "Complexation (variant 1)",
+  "name_zh": "络合反应变体1",
+  "family": "complexation",
+  "reactants": [
+    {
+      "id": "gold",
+      "coefficient": 1
+    },
+    {
+      "id": "nitric_acid",
+      "coefficient": 1
+    },
+    {
+      "id": "hydrochloric_acid",
+      "coefficient": 4
+    }
+  ],
+  "products": [
+    {
+      "id": "chloroauric_acid",
+      "coefficient": 1
+    },
+    {
+      "id": "nitric_oxide",
+      "coefficient": 1
+    },
+    {
+      "id": "water",
+      "coefficient": 2
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -11.7,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_complexation."
+}

@@ -1,0 +1,55 @@
+{
+  "note": "A substance held above this temperature decomposes (element conserving).",
+  "rules": [
+    {
+      "substance": "nitric_acid",
+      "above_celsius": 90,
+      "amount": 252,
+      "outputs": [
+        {
+          "id": "nitrogen_dioxide",
+          "grams": 184.0
+        },
+        {
+          "id": "oxygen",
+          "grams": 32.0
+        },
+        {
+          "id": "water",
+          "grams": 36.0
+        }
+      ],
+      "min_purity": 0.5
+    },
+    {
+      "substance": "urea",
+      "above_celsius": 160,
+      "amount": 60,
+      "outputs": [
+        {
+          "id": "ammonia",
+          "grams": 17.0
+        },
+        {
+          "id": "carbon_dioxide",
+          "grams": 44.0
+        }
+      ]
+    },
+    {
+      "substance": "oxalic_acid",
+      "above_celsius": 160,
+      "amount": 90,
+      "outputs": [
+        {
+          "id": "formic_acid",
+          "grams": 46.0
+        },
+        {
+          "id": "carbon_dioxide",
+          "grams": 44.0
+        }
+      ]
+    }
+  ]
+}

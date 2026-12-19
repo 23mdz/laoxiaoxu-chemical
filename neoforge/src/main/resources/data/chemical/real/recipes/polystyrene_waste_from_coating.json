@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chemical:polymer_coating"
+    }
+  ],
+  "result": {
+    "item": "chemical:polystyrene_waste",
+    "count": 1
+  }
+}

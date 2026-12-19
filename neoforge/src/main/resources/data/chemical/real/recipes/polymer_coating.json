@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "chemical:substance",
+      "substance": "polystyrene",
+      "grams": 100.0
+    }
+  ],
+  "result": {
+    "item": "chemical:polymer_coating",
+    "count": 1
+  }
+}

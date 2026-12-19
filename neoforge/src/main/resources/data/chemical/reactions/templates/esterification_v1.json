@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tpl_esterification_v1",
+  "name_en": "Esterification (variant 1)",
+  "name_zh": "酯化反应变体1",
+  "family": "esterification",
+  "reactants": [
+    {
+      "id": "acetic_acid",
+      "coefficient": 1
+    },
+    {
+      "id": "ethanol",
+      "coefficient": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "ethyl_acetate",
+      "coefficient": 1
+    },
+    {
+      "id": "water",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -4.2,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_esterification."
+}

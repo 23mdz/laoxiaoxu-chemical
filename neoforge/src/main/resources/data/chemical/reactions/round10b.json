@@ -1,0 +1,130 @@
+{
+  "reactions": [
+    {
+      "id": "copper_silver_nitrate",
+      "name_en": "Copper + Silver Nitrate",
+      "name_zh": "铜置换银",
+      "inputs": [
+        {
+          "id": "copper",
+          "grams": 63.5
+        },
+        {
+          "id": "silver_nitrate",
+          "grams": 339.7
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "copper_nitrate",
+          "grams": 187.6,
+          "purity": 0.9
+        },
+        {
+          "id": "silver",
+          "grams": 215.8,
+          "purity": 0.95
+        }
+      ],
+      "exotherm": 15,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.05,
+        "activation_energy_kj_per_mol": 30,
+        "orders": {
+          "copper": 1,
+          "silver_nitrate": 1
+        },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -150.0
+    },
+    {
+      "id": "aluminium_copper_sulfate",
+      "name_en": "Aluminium + Copper Sulfate",
+      "name_zh": "铝置换铜",
+      "inputs": [
+        {
+          "id": "aluminium",
+          "grams": 54.0
+        },
+        {
+          "id": "copper_sulfate",
+          "grams": 479.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "aluminium_sulfate",
+          "grams": 342.2,
+          "purity": 0.9
+        },
+        {
+          "id": "copper",
+          "grams": 190.5,
+          "purity": 0.95
+        }
+      ],
+      "exotherm": 25,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "iron_silver_nitrate",
+      "name_en": "Iron + Silver Nitrate",
+      "name_zh": "铁置换银",
+      "inputs": [
+        {
+          "id": "iron",
+          "grams": 55.8
+        },
+        {
+          "id": "silver_nitrate",
+          "grams": 509.6
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "iron_nitrate",
+          "grams": 241.9,
+          "purity": 0.85
+        },
+        {
+          "id": "silver",
+          "grams": 323.7,
+          "purity": 0.95
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    }
+  ]
+}

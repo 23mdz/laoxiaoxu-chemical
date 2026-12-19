@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "tpl_complexation",
+  "name_en": "Complexation",
+  "name_zh": "络合反应",
+  "family": "complexation",
+  "reactants": [
+    {"id": "gold", "coefficient": 1},
+    {"id": "nitric_acid", "coefficient": 1},
+    {"id": "hydrochloric_acid", "coefficient": 4}
+  ],
+  "products": [
+    {"id": "chloroauric_acid", "coefficient": 1},
+    {"id": "nitric_oxide", "coefficient": 1},
+    {"id": "water", "coefficient": 2}
+  ],
+  "estimated_delta_g_kj_per_mol": -11.7,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Gold dissolves as the tetrachloroaurate(III) coordination complex with nitric acid as the oxidant; the estimate covers the balanced complexation."
+}

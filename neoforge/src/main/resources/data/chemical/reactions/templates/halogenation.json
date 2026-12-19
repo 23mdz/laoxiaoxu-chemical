@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_halogenation",
+  "name_en": "Halogenation",
+  "name_zh": "卤代反应",
+  "family": "halogenation",
+  "reactants": [
+    {"id": "methane", "coefficient": 1},
+    {"id": "chlorine", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "chloromethane", "coefficient": 1},
+    {"id": "hydrogen_chloride", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -12.4,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Alkane substitution with molecular halogen gives the haloalkane and hydrogen halide."
+}

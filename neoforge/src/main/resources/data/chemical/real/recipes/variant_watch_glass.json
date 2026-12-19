@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:dish"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:dish",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"watch_glass\"}"
+  }
+}

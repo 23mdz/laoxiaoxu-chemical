@@ -1,0 +1,42 @@
+{
+  "polymers": [
+    {
+      "id": "polystyrene",
+      "category": "THERMOPLASTIC",
+      "monomer": "styrene",
+      "repeat_unit": {
+        "formula": "C8H8",
+        "molar_mass_g_per_mol": 104.152
+      },
+      "degree_of_polymerization": 800,
+      "polydispersity_index": 2.2,
+      "molecular_weight_basis": "ESTIMATED",
+      "crosslink_fraction": 0.0,
+      "glass_transition_c": 100.0,
+      "density_g_cm3": 1.05,
+      "mechanical": {
+        "tensile_strength_mpa": 45.0,
+        "elongation_at_break_percent": 3.0,
+        "youngs_modulus_mpa": 3000.0,
+        "basis": "ESTIMATED"
+      },
+      "processing": [
+        "EXTRUSION",
+        "INJECTION_MOLDING",
+        "COMPRESSION_MOLDING",
+        "SOLUTION_CASTING",
+        "THERMOFORMING"
+      ],
+      "recycling": {
+        "routes": [
+          "MECHANICAL",
+          "PYROLYSIS",
+          "SOLVENT",
+          "ENERGY_RECOVERY"
+        ],
+        "note": "Polystyrene dissolves in acetone / ethyl acetate, so the solvent-recovery route is modelled as recycled polystyrene recovered into adhesive."
+      },
+      "note": "Gameplay model estimate: DP=800 and PDI=2.2 are round values, not a measured GPC distribution. Mn and Mw are computed from those two inputs; nominal property values, not a resin grade specification."
+    }
+  ]
+}

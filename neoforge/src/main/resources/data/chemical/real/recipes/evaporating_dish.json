@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:clay_ball"}
+  ],
+  "result": {
+    "item": "chemical:dish",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"evaporating_dish\"}"
+  }
+}

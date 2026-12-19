@@ -1,0 +1,13 @@
+{
+  "id": "limestone",
+  "display_key": "block.chemical.limestone",
+  "ore_block": "chemical:limestone",
+  "raw_item": "chemical:limestone",
+  "product": "chemical:limestone",
+  "drop": {
+    "item": "chemical:limestone",
+    "count": 1
+  },
+  "rarity": "common",
+  "density": 5
+}

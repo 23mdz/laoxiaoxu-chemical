@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "chemical:large_reactor",
+  "controller": "chemical:multiblock_controller",
+  "base_kind": "cstr_reactor",
+  "maturity": "EXPERIMENTAL",
+  "bounds": { "min": [-2, 0, -5], "max": [2, 4, 0] },
+  "layers": [
+    { "y": 0, "rows": ["SSSSS", "SSSSS", "SSSSS", "SSSSS", "SSSSS", "..C.."] },
+    { "y": 1, "rows": ["SSSSS", "SIIIS", "SIIIS", "SIIIS", "SSSSS", "....."] },
+    { "y": 2, "rows": ["SSSSS", "SIIIS", "SIIIS", "SIIIS", "SSGSS", "....."] },
+    { "y": 3, "rows": ["SSSSS", "SIIIS", "SIIIS", "SIIIS", "SSSSS", "....."] },
+    { "y": 4, "rows": ["SSSSS", "SSSSS", "SSSSS", "SSSSS", "SSSSS", "....."] }
+  ],
+  "legend": {
+    "S": { "blocks": ["minecraft:iron_block", "chemical:polymer_insulation_block"] },
+    "G": { "blocks": ["minecraft:glass"] },
+    "I": { "air": true, "interior": true },
+    ".": { "air": true },
+    "C": { "controller": true }
+  },
+  "ports": [
+    { "name": "feed", "face": "front", "type": "LIQUID", "direction": "IN" },
+    { "name": "product", "face": "right", "type": "LIQUID", "direction": "OUT" }
+  ],
+  "scaling": {
+    "capacity_ml": { "mode": "per_interior", "base": 4000, "value": 500 }
+  }
+}

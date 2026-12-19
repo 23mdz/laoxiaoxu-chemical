@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "tpl_polymerization_v1",
+  "name_en": "Addition Polymerization (variant 1)",
+  "name_zh": "加聚反应变体1",
+  "family": "polymerization",
+  "reactants": [
+    {
+      "id": "ethene",
+      "coefficient": 1
+    }
+  ],
+  "products": [
+    {
+      "id": "polyethylene",
+      "coefficient": 1
+    }
+  ],
+  "estimated_delta_g_kj_per_mol": -8.0,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), variant of tpl_polymerization."
+}

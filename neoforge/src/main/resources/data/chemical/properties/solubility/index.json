@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "dataset": "tier1_solubility",
+  "description": "Measured solid solubility of one solute in one liquid solvent, used by com.chemical.core.unitop.separation.TableSolubilityModel and by the crystalliser device. Every table declares solute, solvent, unit, molar masses, validity range, measured points, source, uncertainty, confidence and an estimate flag. Out-of-range or missing data must fail in the model, never be extrapolated or clamped.",
+  "unit_conventions": {
+    "temperature": "K",
+    "solubility": "g solute per 100 g solvent (g/100 g)",
+    "molar_mass": "g/mol"
+  },
+  "files": [
+    "sodium_chloride.json",
+    "potassium_nitrate.json",
+    "sucrose.json"
+  ]
+}

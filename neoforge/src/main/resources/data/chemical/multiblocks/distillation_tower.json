@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "chemical:distillation_tower",
+  "controller": "chemical:multiblock_controller",
+  "base_kind": "distillation_column",
+  "maturity": "EXPERIMENTAL",
+  "bounds": { "min": [-1, 0, -3], "max": [1, 6, 0] },
+  "layers": [
+    { "y": 0, "rows": ["SSS", "SSS", "SSS", ".C."] },
+    { "y": 1, "rows": ["SSS", "SIS", "SSS", "..."] },
+    { "y": 2, "rows": ["SSS", "SIS", "SSS", "..."] },
+    { "y": 3, "rows": ["SSS", "SIS", "SGS", "..."] },
+    { "y": 4, "rows": ["SSS", "SIS", "SSS", "..."] },
+    { "y": 5, "rows": ["SSS", "SIS", "SSS", "..."] },
+    { "y": 6, "rows": ["SSS", "SSS", "SSS", "..."] }
+  ],
+  "legend": {
+    "S": { "blocks": ["minecraft:iron_block", "chemical:polymer_insulation_block"] },
+    "G": { "blocks": ["minecraft:glass"] },
+    "I": { "air": true, "interior": true },
+    ".": { "air": true },
+    "C": { "controller": true }
+  },
+  "ports": [
+    { "name": "feed", "face": "front", "type": "LIQUID", "direction": "IN" },
+    { "name": "distillate", "face": "right", "type": "LIQUID", "direction": "OUT" },
+    { "name": "bottoms", "face": "left", "type": "LIQUID", "direction": "OUT" }
+  ],
+  "scaling": {
+    "capacity_ml": { "mode": "per_interior", "base": 6000, "value": 500, "min": 6000, "max": 30000 },
+    "stage_count": { "mode": "per_shell_layer", "base": 8, "value": 2, "min": 10, "max": 40 }
+  }
+}

@@ -8,5 +8,15 @@
   "block.chemical.pump": "Pump (V20)",
   "item.chemical.pump": "Pump (V20)",
   "block.chemical.heating_mantle": "Heating Mantle (V20)",
-  "item.chemical.heating_mantle": "Heating Mantle (V20)"
+  "item.chemical.heating_mantle": "Heating Mantle (V20)",
+  "block.chemical.beaker": "Beaker",
+  "item.chemical.beaker": "Beaker",
+  "block.chemical.round_flask": "Round-Bottom Flask",
+  "item.chemical.round_flask": "Round-Bottom Flask",
+  "block.chemical.salt_ore": "Salt Ore",
+  "item.chemical.salt_ore": "Salt Ore",
+  "block.chemical.sulfur_ore": "Sulfur Ore",
+  "item.chemical.sulfur_ore": "Sulfur Ore",
+  "item.chemical.rock_salt": "Rock Salt",
+  "item.chemical.sulfur": "Sulfur"
 }

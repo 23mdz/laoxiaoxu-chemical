@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "PSP",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "chemical:polymer_coating"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    },
+    "S": {
+      "item": "chemical:polymer_sheet"
+    }
+  },
+  "result": {
+    "item": "chemical:flash_drum",
+    "count": 1
+  }
+}

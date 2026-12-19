@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:bottle"},
+    {"item": "minecraft:paper"}
+  ],
+  "result": {
+    "item": "chemical:bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"weighing_bottle\"}"
+  }
+}

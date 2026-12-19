@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "tpl_neutralization",
+  "name_en": "Neutralization",
+  "name_zh": "中和反应",
+  "family": "neutralization",
+  "reactants": [
+    {"id": "hydrochloric_acid", "coefficient": 1},
+    {"id": "sodium_hydroxide", "coefficient": 1}
+  ],
+  "products": [
+    {"id": "sodium_chloride", "coefficient": 1},
+    {"id": "water", "coefficient": 1}
+  ],
+  "estimated_delta_g_kj_per_mol": -55.8,
+  "confidence": "ESTIMATED",
+  "source": "group-contribution",
+  "notes": "Game estimate (ESTIMATED), not literature thermochemistry. Strong acid plus strong base gives the salt and water."
+}

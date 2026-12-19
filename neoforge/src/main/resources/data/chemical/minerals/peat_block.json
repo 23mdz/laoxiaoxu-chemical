@@ -1,0 +1,13 @@
+{
+  "id": "peat_block",
+  "display_key": "block.chemical.peat_block",
+  "ore_block": "chemical:peat_block",
+  "raw_item": "chemical:peat",
+  "product": "chemical:biomass",
+  "drop": {
+    "item": "chemical:peat",
+    "count": 2
+  },
+  "rarity": "uncommon",
+  "density": 4
+}

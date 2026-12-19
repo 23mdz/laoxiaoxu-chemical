@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:fractionating_column"},
+    {"item": "minecraft:glass"}
+  ],
+  "result": {
+    "item": "chemical:fractionating_column",
+    "count": 1
+  }
+}

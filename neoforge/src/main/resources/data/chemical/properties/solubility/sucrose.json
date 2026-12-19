@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "solute": "sucrose",
+  "solvent": "water",
+  "property": "solubility_in_water",
+  "unit": "g_solute_per_100g_solvent",
+  "temperature_range_k": {
+    "min": 273.15,
+    "max": 373.15
+  },
+  "molar_masses": {
+    "solute": {
+      "value": 342.30,
+      "unit": "g/mol",
+      "source": "IUPAC 2021 standard atomic weights: C12H22O11 = 12*C 12.011 + 22*H 1.008 + 11*O 15.999 = 342.297 g/mol, rounded to 342.30 g/mol.",
+      "confidence": 0.99,
+      "estimate": false
+    },
+    "solvent": {
+      "value": 18.0153,
+      "unit": "g/mol",
+      "source": "IUPAC 2021 standard atomic weights: 2*H 1.00794 + O 15.9994 = 18.01528 g/mol, rounded to 18.0153 g/mol.",
+      "confidence": 0.99,
+      "estimate": false
+    }
+  },
+  "points": [
+    {"temperature_k": 273.15, "value": 179.2},
+    {"temperature_k": 283.15, "value": 190.5},
+    {"temperature_k": 293.15, "value": 203.9},
+    {"temperature_k": 303.15, "value": 219.5},
+    {"temperature_k": 313.15, "value": 238.1},
+    {"temperature_k": 323.15, "value": 260.4},
+    {"temperature_k": 333.15, "value": 287.3},
+    {"temperature_k": 343.15, "value": 320.2},
+    {"temperature_k": 353.15, "value": 362.4},
+    {"temperature_k": 363.15, "value": 415.7},
+    {"temperature_k": 373.15, "value": 487.2}
+  ],
+  "source": "Standard sucrose solubility table (g sucrose per 100 g water): 179.2, 190.5, 203.9, 219.5, 238.1, 260.4, 287.3, 320.2, 362.4, 415.7, 487.2. Widely reproduced sugar-technology/CRC compilation (a g per mL of water table with 2.59 at 50 degC and 3.69 at 80 degC corresponds to the same curve). Cross-checked against the in-game data/chemical/solubility/water.json (200 at 20 degC, 487 at 100 degC); the 1.9 % difference at 20 degC is inside the stated uncertainty.",
+  "uncertainty": "About +-2 % on the tabulated values; the 90-100 degC segment is the least certain. Sucrose solubility is strongly temperature dependent, so cooling crystallisation gives a useful but lower yield than KNO3 for the same temperature drop.",
+  "confidence": 0.85,
+  "estimate": false
+}

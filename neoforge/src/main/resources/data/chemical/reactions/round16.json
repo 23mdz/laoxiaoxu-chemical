@@ -1,0 +1,194 @@
+{
+  "reactions": [
+    {
+      "id": "aspirin_synthesis",
+      "name_en": "Aspirin Synthesis",
+      "name_zh": "阿司匹林合成",
+      "inputs": [
+        {
+          "id": "salicylic_acid",
+          "grams": 138.1
+        },
+        {
+          "id": "acetic_anhydride",
+          "grams": 102.1
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 3.0,
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 50,
+      "max_temperature": 100,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "acetylsalicylic_acid",
+          "grams": 180.2,
+          "purity": 0.95
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60.1,
+          "purity": 0.85
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "phenyl_acetate_synthesis",
+      "name_en": "Esterification of Phenol",
+      "name_zh": "苯酚酯化",
+      "inputs": [
+        {
+          "id": "phenol",
+          "grams": 94.1
+        },
+        {
+          "id": "acetic_acid",
+          "grams": 60.1
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 3.0,
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 80,
+      "max_temperature": 150,
+      "requires_heat": true,
+      "duration_ticks": 700,
+      "outputs": [
+        {
+          "id": "phenyl_acetate",
+          "grams": 136.2,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.008559235,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -5.0
+    },
+    {
+      "id": "chlorobenzene_hydrolysis",
+      "name_en": "Hydrolysis of Chlorobenzene",
+      "name_zh": "氯苯水解制苯酚",
+      "inputs": [
+        {
+          "id": "chlorobenzene",
+          "grams": 112.6
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 40.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 300,
+      "max_temperature": 400,
+      "requires_heat": true,
+      "duration_ticks": 900,
+      "outputs": [
+        {
+          "id": "phenol",
+          "grams": 94.1,
+          "purity": 0.9
+        },
+        {
+          "id": "sodium_chloride",
+          "grams": 58.5,
+          "purity": 0.9
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.006657183,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 5.0
+    },
+    {
+      "id": "amide_dehydration",
+      "name_en": "Dehydration of an Amide",
+      "name_zh": "酰胺脱水制腈",
+      "inputs": [
+        {
+          "id": "acetamide",
+          "grams": 59.1
+        }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5.0,
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 20.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 200,
+      "max_temperature": 300,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        {
+          "id": "acetonitrile",
+          "grams": 41.1,
+          "purity": 0.85
+        },
+        {
+          "id": "water",
+          "grams": 18.0,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 1,
+        "rate_constant_per_s": 0.009985774,
+        "activation_energy_kj_per_mol": 90.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": 45.0
+    }
+  ]
+}

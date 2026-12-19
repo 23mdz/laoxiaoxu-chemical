@@ -1,0 +1,330 @@
+{
+  "note": "V19-02 survival supply routes. Every entry is ESTIMATED at the data-confidence level: stoichiometry is textbook, while the kinetic constants, equilibrium values and the simplified catalyst choices are game-model estimates (no fabricated literature). All steps run on the ODE solver.",
+  "reactions": [
+    {
+      "id": "ethanol_acetification",
+      "name_en": "Ethanol Acetification (Acetic Acid Fermentation)",
+      "name_zh": "乙醇醋化（乙酸发酵）",
+      "inputs": [
+        { "id": "ethanol", "grams": 46.07, "min_purity": 0.8 },
+        { "id": "oxygen", "grams": 32.0 }
+      ],
+      "catalysts": [],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "max_temperature": 45,
+      "requires_heat": false,
+      "duration_ticks": 1200,
+      "outputs": [
+        { "id": "acetic_acid", "grams": 60.05, "purity": 0.95 },
+        { "id": "water", "grams": 18.02, "purity": 1.0 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.0012,
+        "activation_energy_kj_per_mol": 55.0,
+        "orders": { "ethanol": 1, "oxygen": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -491.6,
+      "provenance": {
+        "source": "Aerobic acetification of ethanol by Acetobacter (vinegar fermentation), C2H5OH + O2 -> CH3COOH + H2O. Standard formation enthalpies: ethanol(l) -277.7, acetic acid(l) -483.5, water(l) -285.8 kJ/mol -> -491.6 kJ/mol.",
+        "confidence": "ESTIMATED",
+        "note": "Real vinegar is dilute; the model returns a reaction-grade 0.95 assay so the existing esterification purity gate is reachable. Kinetic constants and the concentration step are game estimates."
+      }
+    },
+    {
+      "id": "ammonia_synthesis",
+      "name_en": "Ammonia Synthesis (Haber-Bosch)",
+      "name_zh": "氨合成（哈伯-博施法）",
+      "inputs": [
+        { "id": "nitrogen", "grams": 28.0 },
+        { "id": "hydrogen", "grams": 6.048 }
+      ],
+      "catalysts": [
+        {
+          "id": "iron",
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 350,
+      "max_temperature": 500,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        { "id": "ammonia", "grams": 34.06, "purity": 0.95 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.003,
+        "activation_energy_kj_per_mol": 100.0,
+        "orders": { "nitrogen": 1, "hydrogen": 1 },
+        "reversible": true,
+        "equilibrium_constant": 5.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -92.0,
+      "provenance": {
+        "source": "Haber-Bosch ammonia synthesis over iron, N2 + 3 H2 -> 2 NH3, standard enthalpy -92.2 kJ/mol N2.",
+        "confidence": "ESTIMATED",
+        "note": "Kinetics and the effective equilibrium constant are game estimates at operating pressure; real Kp at 450 C is small and high pressure is required."
+      }
+    },
+    {
+      "id": "ammonia_oxidation",
+      "name_en": "Ammonia Oxidation (Ostwald Step)",
+      "name_zh": "氨氧化（奥斯特瓦尔德步骤）",
+      "inputs": [
+        { "id": "ammonia", "grams": 68.12, "min_purity": 0.9 },
+        { "id": "oxygen", "grams": 160.0 }
+      ],
+      "catalysts": [],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 800,
+      "max_temperature": 950,
+      "requires_heat": true,
+      "duration_ticks": 300,
+      "outputs": [
+        { "id": "nitric_oxide", "grams": 120.04, "purity": 0.95 },
+        { "id": "water", "grams": 108.12, "purity": 1.0 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.005,
+        "activation_energy_kj_per_mol": 130.0,
+        "orders": { "ammonia": 1, "oxygen": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -905.4,
+      "provenance": {
+        "source": "Ostwald ammonia oxidation, 4 NH3 + 5 O2 -> 4 NO + 6 H2O, standard enthalpy -905.4 kJ per 4 mol NH3.",
+        "confidence": "ESTIMATED",
+        "note": "The industrial platinum-rhodium gauze catalyst is omitted in the game model; temperature, kinetics and the catalyst-free abstraction are estimates."
+      }
+    },
+    {
+      "id": "nitric_oxide_oxidation",
+      "name_en": "Nitric Oxide Oxidation to Nitrogen Dioxide",
+      "name_zh": "一氧化氮氧化制二氧化氮",
+      "inputs": [
+        { "id": "nitric_oxide", "grams": 60.02 },
+        { "id": "oxygen", "grams": 32.0 }
+      ],
+      "catalysts": [],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "max_temperature": 80,
+      "requires_heat": false,
+      "duration_ticks": 300,
+      "outputs": [
+        { "id": "nitrogen_dioxide", "grams": 92.02, "purity": 0.95 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.01,
+        "activation_energy_kj_per_mol": 30.0,
+        "orders": { "nitric_oxide": 1, "oxygen": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -114.1,
+      "provenance": {
+        "source": "2 NO + O2 -> 2 NO2, standard enthalpy -114.1 kJ per 2 mol NO.",
+        "confidence": "ESTIMATED",
+        "note": "Gas-phase oxidation; rate constant and duration are game estimates."
+      }
+    },
+    {
+      "id": "ammonium_nitrate_neutralization",
+      "name_en": "Ammonium Nitrate Neutralization",
+      "name_zh": "硝酸铵中和",
+      "inputs": [
+        { "id": "ammonia", "grams": 17.03, "min_purity": 0.9 },
+        { "id": "nitric_acid", "grams": 63.01, "min_purity": 0.68 }
+      ],
+      "catalysts": [],
+      "vessel_flags": ["REACTOR", "MIXES"],
+      "min_temperature": 20,
+      "max_temperature": 60,
+      "requires_heat": false,
+      "duration_ticks": 300,
+      "outputs": [
+        { "id": "ammonium_nitrate", "grams": 80.04, "purity": 0.99 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.02,
+        "activation_energy_kj_per_mol": 20.0,
+        "orders": { "ammonia": 1, "nitric_acid": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -112.0,
+      "provenance": {
+        "source": "NH3 + HNO3 -> NH4NO3, standard enthalpy about -112 kJ/mol from formation enthalpies.",
+        "confidence": "ESTIMATED",
+        "note": "Exothermic acid-base neutralization. The product is an oxidizer; the mod only labels and models it, no handling instructions are provided."
+      }
+    },
+    {
+      "id": "fat_hydrogenation",
+      "name_en": "Vegetable Oil Hydrogenation to Tristearin",
+      "name_zh": "植物油加氢制硬脂酸甘油酯",
+      "inputs": [
+        { "id": "vegetable_oil", "grams": 885.4, "min_purity": 0.9 },
+        { "id": "hydrogen", "grams": 6.05 }
+      ],
+      "catalysts": [
+        {
+          "id": "copper",
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 180,
+      "max_temperature": 230,
+      "requires_heat": true,
+      "duration_ticks": 900,
+      "outputs": [
+        { "id": "glyceryl_tristearate", "grams": 891.45, "purity": 0.95 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.0015,
+        "activation_energy_kj_per_mol": 70.0,
+        "orders": { "vegetable_oil": 1, "hydrogen": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -360.0,
+      "provenance": {
+        "source": "Hydrogenation of a triolein-rich vegetable oil to glyceryl tristearate, C57H104O6 + 3 H2 -> C57H110O6; enthalpy about -120 kJ per C=C (three double bonds).",
+        "confidence": "ESTIMATED",
+        "note": "Industrial fat hardening uses nickel or palladium catalysts; copper is the game's available hydrogenation-catalyst stand-in. Kinetics and conditions are estimates."
+      }
+    },
+    {
+      "id": "glycerin_to_propene",
+      "name_en": "Glycerol Hydrodeoxygenation to Propene",
+      "name_zh": "甘油加氢脱氧制丙烯",
+      "inputs": [
+        { "id": "glycerin", "grams": 92.09, "min_purity": 0.9 },
+        { "id": "hydrogen", "grams": 4.03 }
+      ],
+      "catalysts": [
+        {
+          "id": "copper",
+          "grams": 1.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 220,
+      "max_temperature": 320,
+      "requires_heat": true,
+      "duration_ticks": 700,
+      "outputs": [
+        { "id": "propene", "grams": 42.08, "purity": 0.95 },
+        { "id": "water", "grams": 54.06, "purity": 1.0 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.001,
+        "activation_energy_kj_per_mol": 80.0,
+        "orders": { "glycerin": 1, "hydrogen": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -150.0,
+      "provenance": {
+        "source": "Glycerol hydrodeoxygenation (dehydration plus hydrogenation) to propene, C3H8O3 + 2 H2 -> C3H6 + 3 H2O.",
+        "confidence": "ESTIMATED",
+        "note": "Copper-based catalyst stand-in; enthalpy, kinetics and conditions are game estimates."
+      }
+    },
+    {
+      "id": "propene_hydration",
+      "name_en": "Propene Hydration to Isopropanol",
+      "name_zh": "丙烯水合制异丙醇",
+      "inputs": [
+        { "id": "propene", "grams": 42.08, "min_purity": 0.9 },
+        { "id": "water", "grams": 18.02 }
+      ],
+      "catalysts": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 5.0,
+          "min_purity": 0.9,
+          "deactivation_rate_per_s": 2e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 60,
+      "max_temperature": 120,
+      "requires_heat": true,
+      "duration_ticks": 500,
+      "outputs": [
+        { "id": "isopropanol", "grams": 60.1, "purity": 0.95 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.006,
+        "activation_energy_kj_per_mol": 60.0,
+        "orders": { "propene": 1, "water": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -52.8,
+      "provenance": {
+        "source": "Markovnikov hydration of propene, C3H6 + H2O -> C3H8O; standard enthalpy about -52.8 kJ/mol.",
+        "confidence": "ESTIMATED",
+        "note": "Sulfuric acid is the mod's existing hydration catalyst; temperature, kinetics and catalyst loading are game estimates."
+      }
+    },
+    {
+      "id": "benzene_ethylation",
+      "name_en": "Benzene Ethylation with Ethene (Friedel-Crafts)",
+      "name_zh": "苯与乙烯乙基化（傅-克烷基化）",
+      "inputs": [
+        { "id": "benzene", "grams": 78.11, "min_purity": 0.95 },
+        { "id": "ethene", "grams": 28.05, "min_purity": 0.9 }
+      ],
+      "catalysts": [
+        {
+          "id": "iron_trichloride",
+          "grams": 5.0,
+          "deactivation_rate_per_s": 1e-06,
+          "deactivation_energy_kj_per_mol": 80.0,
+          "rate_order": 1
+        }
+      ],
+      "vessel_flags": ["REACTOR"],
+      "min_temperature": 80,
+      "max_temperature": 160,
+      "requires_heat": true,
+      "duration_ticks": 600,
+      "outputs": [
+        { "id": "ethylbenzene", "grams": 106.17, "purity": 0.95 }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.004,
+        "activation_energy_kj_per_mol": 60.0,
+        "orders": { "benzene": 1, "ethene": 1 },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -114.0,
+      "provenance": {
+        "source": "Friedel-Crafts ethylation of benzene with ethene, C6H6 + C2H4 -> C8H10; standard enthalpy about -114 kJ/mol (liquid benzene basis).",
+        "confidence": "ESTIMATED",
+        "note": "Iron trichloride is a conventional Lewis-acid catalyst already present in the mod; kinetics, temperature range and catalyst loading are game estimates."
+      }
+    }
+  ]
+}

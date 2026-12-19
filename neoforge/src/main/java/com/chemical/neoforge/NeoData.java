@@ -52,6 +52,11 @@ public final class NeoData
             new NeoConservationGate.Audit(0, 0, 0, 0, 0, List.of());
     private static volatile NeoThermo thermo = NeoThermo.empty();
     private static volatile boolean thermoReady;
+    private static volatile Map<String, NeoRealBundle.ElementRow> realElements = Map.of();
+    private static volatile Map<String, NeoRealBundle.MineralRow> realMinerals = Map.of();
+    private static volatile Map<String, NeoRealBundle.RecipeRow> realRecipes = Map.of();
+    private static volatile boolean realBundleParity;
+    private static volatile List<String> realBundleLines = List.of();
 
     private NeoData()
     {
@@ -176,6 +181,53 @@ public final class NeoData
         return thermoReady;
     }
 
+    // ---- V20 P4e: real 1.20.1 data bundle ----
+
+    /** True when the real substances/reactions directories matched the flat 208/147 tables. */
+    public static boolean realBundleParity()
+    {
+        return realBundleParity;
+    }
+
+    /** Real {@code elements/*.json} rows keyed by symbol (60). */
+    public static Map<String, NeoRealBundle.ElementRow> realElements()
+    {
+        return realElements;
+    }
+
+    public static NeoRealBundle.ElementRow realElement(String symbol)
+    {
+        return realElements.get(symbol);
+    }
+
+    /** Real {@code minerals/*.json} rows keyed by id (8). */
+    public static Map<String, NeoRealBundle.MineralRow> realMinerals()
+    {
+        return realMinerals;
+    }
+
+    public static NeoRealBundle.MineralRow realMineral(String id)
+    {
+        return realMinerals.get(id);
+    }
+
+    /** Real 1.20.1 recipes keyed by file name (171), archived under {@code real/recipes}. */
+    public static Map<String, NeoRealBundle.RecipeRow> realRecipes()
+    {
+        return realRecipes;
+    }
+
+    public static NeoRealBundle.RecipeRow realRecipe(String id)
+    {
+        return realRecipes.get(id);
+    }
+
+    /** Real-bundle counts and active 1.21.1 resource counts, also shown by {@code /chemical neo bundle}. */
+    public static List<String> realBundleLines()
+    {
+        return realBundleLines;
+    }
+
     /** One-line thermo counts for {@code /chemical neo thermo}. */
     public static List<String> thermoLines()
     {
@@ -253,16 +305,66 @@ public final class NeoData
             JsonObject elementsRoot = read(server, "neo/elements.json");
             JsonObject mineralsRoot = read(server, "neo/minerals.json");
             JsonObject usesRoot = read(server, "neo/product_relations.json");
-            if (substancesRoot != null) newSubstances = NeoReactionData.parseSubstances(substancesRoot);
-            if (reactionsRoot != null) newReactions = NeoReactionData.parseReactions(reactionsRoot);
-            if (usesRoot != null) newProductUses = NeoProductUse.parseAll(usesRoot);
-            NeoReactionLoader.LoadResult ported = reactionsRoot == null
+            Map<String, NeoReactionData.Substance> flatSubstances = substancesRoot == null
+                    ? Map.of() : NeoReactionData.parseSubstances(substancesRoot);
+            List<NeoReactionData.Reaction> flatReactions = reactionsRoot == null
+                    ? List.of() : NeoReactionData.parseReactions(reactionsRoot);
+            NeoReactionLoader.LoadResult flatPorted = reactionsRoot == null
                     ? new NeoReactionLoader.LoadResult(List.of(), List.of())
                     : NeoReactionLoader.parseAll(reactionsRoot);
-            newPortedReactions = ported.reactions();
-            if (substancesRoot != null) newPortedSubstances = NeoSubstanceTable.parse(substancesRoot);
+            NeoSubstanceTable flatSubstanceTable = substancesRoot == null
+                    ? NeoSubstanceTable.empty() : NeoSubstanceTable.parse(substancesRoot);
+            if (usesRoot != null) newProductUses = NeoProductUse.parseAll(usesRoot);
             elements = arraySize(elementsRoot, "elements");
             minerals = arraySize(mineralsRoot, "minerals");
+
+            // V20 P4e: the real 1.20.1 directories (substances/*.json, reactions/*.json)
+            // are the primary source. The flattened neo/*.json copies remain the fallback
+            // and the parity reference: the id sets must stay at 208 substances / 147 reactions.
+            NeoRealBundle.MergeResult realSubstancesMerge = null;
+            NeoRealBundle.MergeResult realReactionsMerge = null;
+            Map<String, NeoReactionData.Substance> realSubstances = Map.of();
+            List<NeoReactionData.Reaction> realReactions = List.of();
+            NeoReactionLoader.LoadResult realPorted = new NeoReactionLoader.LoadResult(List.of(), List.of());
+            NeoSubstanceTable realSubstanceTable = NeoSubstanceTable.empty();
+            boolean realParity = false;
+            try
+            {
+                realSubstancesMerge = NeoRealBundle.mergeSubstances(readDir(server, "substances"));
+                realReactionsMerge = NeoRealBundle.mergeReactions(readDir(server, "reactions"));
+                realSubstances = NeoRealBundle.parseSubstances(realSubstancesMerge);
+                realReactions = NeoRealBundle.parseReactions(realReactionsMerge);
+                realPorted = NeoRealBundle.parsePortedReactions(realReactionsMerge);
+                realSubstanceTable = NeoRealBundle.parseSubstanceTable(realSubstancesMerge);
+                realParity = realSubstances.size() == 208 && realReactions.size() == 147
+                        && flatSubstances.size() == 208 && flatReactions.size() == 147
+                        && NeoRealBundle.sameIds(realSubstances.keySet(), flatSubstances.keySet())
+                        && NeoRealBundle.sameIds(reactionIds(realReactions), reactionIds(flatReactions));
+            }
+            catch (RuntimeException | IOException e)
+            {
+                ChemicalNeo.LOGGER.error("Chemical Neo real data bundle unavailable: {}", e.toString());
+            }
+            NeoReactionLoader.LoadResult ported;
+            if (realParity)
+            {
+                newSubstances = realSubstances;
+                newReactions = realReactions;
+                newPortedReactions = realPorted.reactions();
+                newPortedSubstances = realSubstanceTable;
+                ported = realPorted;
+            }
+            else
+            {
+                newSubstances = flatSubstances;
+                newReactions = flatReactions;
+                newPortedReactions = flatPorted.reactions();
+                newPortedSubstances = flatSubstanceTable;
+                ported = flatPorted;
+                ChemicalNeo.LOGGER.error("Chemical Neo real data bundle does not match the flat 208/147 tables; "
+                                + "using neo/*.json fallback (real substances={}, real reactions={})",
+                        realSubstances.size(), realReactions.size());
+            }
 
             NeoConservationGate.Audit audit =
                     NeoConservationGate.audit(newPortedReactions, newPortedSubstances);
@@ -361,6 +463,8 @@ public final class NeoData
                 ChemicalNeo.LOGGER.error("Chemical Neo thermo data unavailable: {}", e.toString());
             }
 
+            SecondaryBundle secondary = loadSecondaryBundle(server);
+
             substances = newSubstances;
             reactions = newReactions;
             productUses = newProductUses;
@@ -381,6 +485,11 @@ public final class NeoData
             conservationAudit = audit;
             thermo = newThermo;
             thermoReady = newThermoReady;
+            realElements = secondary.elements();
+            realMinerals = secondary.minerals();
+            realRecipes = secondary.recipes();
+            realBundleParity = realParity;
+            realBundleLines = secondary.lines();
             reactorEngineReady = ready;
             loadCount++;
             if (!ready)
@@ -405,6 +514,16 @@ public final class NeoData
                     newThermoReady);
             for (String line : newThermo.summaryLines())
                 ChemicalNeo.LOGGER.info("Chemical Neo {}", line);
+            ChemicalNeo.LOGGER.info("Chemical Neo real bundle source: parity={} (substances {} from {} file(s), "
+                            + "reactions {} from {} reaction file(s), {} template/non-reaction document(s) skipped); "
+                            + "flat neo/*.json kept as fallback",
+                    realParity, realSubstances.size(),
+                    realSubstancesMerge == null ? 0 : realSubstancesMerge.documents(),
+                    realReactions.size(),
+                    realReactionsMerge == null ? 0 : realReactionsMerge.documents(),
+                    realReactionsMerge == null ? 0 : realReactionsMerge.skippedDocuments());
+            for (String line : secondary.lines())
+                ChemicalNeo.LOGGER.info("Chemical Neo {}", line);
         }
         catch (RuntimeException | IOException e)
         {
@@ -417,6 +536,153 @@ public final class NeoData
         if (root == null) return 0;
         JsonArray array = root.getAsJsonArray(key);
         return array == null ? 0 : array.size();
+    }
+
+    /** Secondary real-bundle tables and counts loaded after the source tables. */
+    private record SecondaryBundle(Map<String, NeoRealBundle.ElementRow> elements,
+                                   Map<String, NeoRealBundle.MineralRow> minerals,
+                                   Map<String, NeoRealBundle.RecipeRow> recipes,
+                                   List<String> lines)
+    {
+    }
+
+    private static SecondaryBundle loadSecondaryBundle(MinecraftServer server)
+    {
+        Map<String, NeoRealBundle.ElementRow> elementsOut = Map.of();
+        Map<String, NeoRealBundle.MineralRow> mineralsOut = Map.of();
+        Map<String, NeoRealBundle.RecipeRow> recipesOut = Map.of();
+        List<String> lines = new java.util.ArrayList<>();
+        try
+        {
+            List<JsonElement> elementDocs = readDir(server, "elements");
+            List<JsonElement> mineralDocs = readDir(server, "minerals");
+            Map<String, JsonElement> recipeDocs = readNamedDir(server, "real/recipes");
+            List<NeoRealBundle.ElementRow> elementRows = NeoRealBundle.parseElements(elementDocs);
+            List<NeoRealBundle.MineralRow> mineralRows = NeoRealBundle.parseMinerals(mineralDocs);
+            List<NeoRealBundle.RecipeRow> recipeRows = NeoRealBundle.parseRecipes(recipeDocs);
+
+            Map<String, NeoRealBundle.ElementRow> elementMap = new LinkedHashMap<>();
+            for (NeoRealBundle.ElementRow row : elementRows) elementMap.put(row.symbol(), row);
+            Map<String, NeoRealBundle.MineralRow> mineralMap = new LinkedHashMap<>();
+            for (NeoRealBundle.MineralRow row : mineralRows) mineralMap.put(row.id(), row);
+            Map<String, NeoRealBundle.RecipeRow> recipeMap = new LinkedHashMap<>();
+            for (NeoRealBundle.RecipeRow row : recipeRows) recipeMap.put(row.id(), row);
+            elementsOut = java.util.Collections.unmodifiableMap(elementMap);
+            mineralsOut = java.util.Collections.unmodifiableMap(mineralMap);
+            recipesOut = java.util.Collections.unmodifiableMap(recipeMap);
+
+            int advancementFiles = readDir(server, "real/advancements").size();
+            int lootTableFiles = readDir(server, "real/loot_tables").size();
+            int legacyWorldgenFiles = readDir(server, "real/worldgen").size();
+            int forgeModifierFiles = readDir(server, "real/forge/biome_modifier").size();
+            int tagFiles = readDir(server, "real/tags").size();
+            int damageTypeFiles = countResources(server, "damage_type");
+            int effectFiles = countResources(server, "effects");
+            int activeRecipes = countResources(server, "recipe");
+            int activeLootTables = countResources(server, "loot_table");
+            int activeWorldgen = countResources(server, "worldgen");
+            int activeBiomeModifiers = countResources(server, "neoforge/biome_modifier");
+
+            int shaped = 0;
+            int shapeless = 0;
+            int smelting = 0;
+            for (NeoRealBundle.RecipeRow row : recipeRows)
+            {
+                switch (row.type())
+                {
+                    case "minecraft:crafting_shaped" -> shaped++;
+                    case "minecraft:crafting_shapeless" -> shapeless++;
+                    case "minecraft:smelting" -> smelting++;
+                    default ->
+                    {
+                    }
+                }
+            }
+            lines.add("real elements: " + elementRows.size() + " row(s) from " + elementDocs.size()
+                    + " file(s) (profiles skipped)");
+            lines.add("real minerals: " + mineralRows.size() + " row(s) from " + mineralDocs.size()
+                    + " file(s) (index skipped)");
+            lines.add("real recipes: " + recipeRows.size() + " file(s) (shaped=" + shaped
+                    + ", shapeless=" + shapeless + ", smelting=" + smelting
+                    + "; 1.20.1 schema archived under data/chemical/real/recipes)");
+            lines.add("real archives: advancements=" + advancementFiles + ", loot_tables=" + lootTableFiles
+                    + ", legacy worldgen=" + legacyWorldgenFiles + ", forge biome_modifiers="
+                    + forgeModifierFiles + ", tag files=" + tagFiles + ", effects=" + effectFiles);
+            lines.add("active 1.21.1 resources: recipe=" + activeRecipes + ", loot_table=" + activeLootTables
+                    + ", worldgen=" + activeWorldgen + ", neoforge biome_modifier=" + activeBiomeModifiers
+                    + ", damage_type=" + damageTypeFiles);
+            lines.add("apparatus catalog: " + NeoApparatusData.types().size() + " type(s), "
+                    + NeoApparatusData.families().size() + " family/families, "
+                    + NeoApparatusData.aliases().size() + " alias(es)");
+        }
+        catch (RuntimeException | IOException e)
+        {
+            ChemicalNeo.LOGGER.error("Chemical Neo real bundle secondary load failed: {}", e.toString());
+            lines.add("real bundle secondary load failed: " + e);
+        }
+        return new SecondaryBundle(elementsOut, mineralsOut, recipesOut, List.copyOf(lines));
+    }
+
+    private static List<String> reactionIds(List<NeoReactionData.Reaction> rows)
+    {
+        List<String> ids = new java.util.ArrayList<>(rows.size());
+        for (NeoReactionData.Reaction row : rows) ids.add(row.id());
+        return ids;
+    }
+
+    private static int countResources(MinecraftServer server, String dir)
+    {
+        return server.getResourceManager()
+                .listResources(dir, NeoData::isOwnJson).size();
+    }
+
+    /** Restricts data dir listings to this mod's namespace and JSON files. */
+    private static boolean isOwnJson(ResourceLocation location)
+    {
+        return ChemicalNeo.MOD_ID.equals(location.getNamespace()) && location.getPath().endsWith(".json");
+    }
+
+    /** Reads every JSON document below {@code data/chemical/<dir>} in a stable order. */
+    private static List<JsonElement> readDir(MinecraftServer server, String dir) throws IOException
+    {
+        Map<ResourceLocation, Resource> found = server.getResourceManager()
+                .listResources(dir, NeoData::isOwnJson);
+        List<ResourceLocation> keys = new java.util.ArrayList<>(found.keySet());
+        keys.sort(java.util.Comparator.comparing(ResourceLocation::toString));
+        List<JsonElement> out = new java.util.ArrayList<>();
+        for (ResourceLocation key : keys)
+        {
+            try (Reader reader = found.get(key).openAsReader())
+            {
+                JsonElement root = JsonParser.parseReader(reader);
+                if (root != null && !root.isJsonNull()) out.add(root);
+            }
+        }
+        return out;
+    }
+
+    /** Like {@link #readDir} but keyed by the path relative to {@code dir} without the .json suffix. */
+    private static Map<String, JsonElement> readNamedDir(MinecraftServer server, String dir) throws IOException
+    {
+        Map<ResourceLocation, Resource> found = server.getResourceManager()
+                .listResources(dir, NeoData::isOwnJson);
+        List<ResourceLocation> keys = new java.util.ArrayList<>(found.keySet());
+        keys.sort(java.util.Comparator.comparing(ResourceLocation::toString));
+        Map<String, JsonElement> out = new LinkedHashMap<>();
+        String prefix = dir + "/";
+        for (ResourceLocation key : keys)
+        {
+            try (Reader reader = found.get(key).openAsReader())
+            {
+                JsonElement root = JsonParser.parseReader(reader);
+                if (root == null || root.isJsonNull()) continue;
+                String path = key.getPath();
+                String name = path.startsWith(prefix) ? path.substring(prefix.length()) : path;
+                if (name.endsWith(".json")) name = name.substring(0, name.length() - 5);
+                out.put(name, root);
+            }
+        }
+        return out;
     }
 
     private static JsonObject read(MinecraftServer server, String path) throws IOException

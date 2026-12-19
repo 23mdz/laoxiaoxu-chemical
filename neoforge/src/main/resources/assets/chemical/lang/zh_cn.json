@@ -8,5 +8,15 @@
   "block.chemical.pump": "泵（V20）",
   "item.chemical.pump": "泵（V20）",
   "block.chemical.heating_mantle": "加热套（V20）",
-  "item.chemical.heating_mantle": "加热套（V20）"
+  "item.chemical.heating_mantle": "加热套（V20）",
+  "block.chemical.beaker": "烧杯",
+  "item.chemical.beaker": "烧杯",
+  "block.chemical.round_flask": "圆底烧瓶",
+  "item.chemical.round_flask": "圆底烧瓶",
+  "block.chemical.salt_ore": "盐矿",
+  "item.chemical.salt_ore": "盐矿",
+  "block.chemical.sulfur_ore": "硫磺矿",
+  "item.chemical.sulfur_ore": "硫磺矿",
+  "item.chemical.rock_salt": "岩盐",
+  "item.chemical.sulfur": "硫磺"
 }

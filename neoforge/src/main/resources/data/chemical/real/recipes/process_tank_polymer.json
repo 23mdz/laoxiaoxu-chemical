@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ISI",
+    "PPP",
+    "ISI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "chemical:polymer_sheet"
+    },
+    "P": {
+      "item": "chemical:polymer_pipe"
+    }
+  },
+  "result": {
+    "item": "chemical:process_tank",
+    "count": 1
+  }
+}

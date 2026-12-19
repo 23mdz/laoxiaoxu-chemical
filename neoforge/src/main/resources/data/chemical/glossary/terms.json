@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "terms": [
+    {
+      "id": "oxidation",
+      "term_en": "Oxidation",
+      "term_zh": "氧化",
+      "definition_en": "Loss of electrons by a species, or an increase in its oxidation number; the reducing agent is oxidised.",
+      "definition_zh": "物质失去电子（氧化数升高）的过程；还原剂在反应中被氧化。",
+      "aliases": ["redox", "oxidisation"],
+      "links": ["reduction", "half_cell"]
+    },
+    {
+      "id": "reduction",
+      "term_en": "Reduction",
+      "term_zh": "还原",
+      "definition_en": "Gain of electrons by a species, or a decrease in its oxidation number; the oxidising agent is reduced.",
+      "definition_zh": "物质得到电子（氧化数降低）的过程；氧化剂在反应中被还原。",
+      "aliases": ["redox_reduction"],
+      "links": ["oxidation", "half_cell"]
+    },
+    {
+      "id": "half_cell",
+      "term_en": "Half-cell",
+      "term_zh": "半电池",
+      "definition_en": "One electrode dipped in an electrolyte where a single oxidation or reduction half-reaction takes place; two half-cells form a galvanic cell.",
+      "definition_zh": "浸在电解质中的单一电极体系，只发生一个氧化或还原半反应；两个半电池组成原电池。",
+      "links": ["oxidation", "reduction"]
+    },
+    {
+      "id": "nucleophile",
+      "term_en": "Nucleophile",
+      "term_zh": "亲核试剂",
+      "definition_en": "An electron-rich species that attacks an electron-poor centre and donates a pair of electrons to form a new bond.",
+      "definition_zh": "富电子物种，进攻缺电子中心并提供一对电子形成新键。",
+      "links": ["electrophile", "hydrolysis"]
+    },
+    {
+      "id": "electrophile",
+      "term_en": "Electrophile",
+      "term_zh": "亲电试剂",
+      "definition_en": "An electron-poor species that accepts an electron pair from a nucleophile to form a new bond.",
+      "definition_zh": "缺电子物种，接受亲核试剂提供的一对电子形成新键。",
+      "links": ["nucleophile"]
+    },
+    {
+      "id": "catalysis",
+      "term_en": "Catalysis",
+      "term_zh": "催化",
+      "definition_en": "Speeding up a reaction with a catalyst that takes part but is regenerated; it lowers the activation energy without changing the equilibrium.",
+      "definition_zh": "加入参与反应但可再生的催化剂以降低活化能、加快反应速率，不改变平衡状态。",
+      "links": ["activation_energy", "equilibrium"]
+    },
+    {
+      "id": "activation_energy",
+      "term_en": "Activation energy",
+      "term_zh": "活化能",
+      "definition_en": "The minimum collision energy needed for a reaction to proceed; a catalyst lowers it.",
+      "definition_zh": "反应发生所需的最小碰撞能量；催化剂可降低活化能。",
+      "links": ["catalysis"]
+    },
+    {
+      "id": "equilibrium",
+      "term_en": "Chemical equilibrium",
+      "term_zh": "化学平衡",
+      "definition_en": "The state in which the forward and reverse reaction rates are equal, so the concentrations of all species stay constant.",
+      "definition_zh": "正逆反应速率相等、各物种浓度保持不变的状态。",
+      "links": ["activity", "esterification", "hydrolysis"]
+    },
+    {
+      "id": "activity",
+      "term_en": "Activity",
+      "term_zh": "活度",
+      "definition_en": "The effective concentration of a species in a real mixture; accurate equilibrium calculations use it instead of concentration.",
+      "definition_zh": "实际混合物中物种的有效浓度；精确的平衡计算用它代替浓度。",
+      "links": ["equilibrium", "mole"]
+    },
+    {
+      "id": "mole",
+      "term_en": "Mole",
+      "term_zh": "摩尔",
+      "definition_en": "The SI amount of substance: exactly 6.02214076×10^23 elementary entities.",
+      "definition_zh": "物质的量的 SI 单位，精确包含 6.02214076×10^23 个基本单元。",
+      "links": ["equivalent"]
+    },
+    {
+      "id": "equivalent",
+      "term_en": "Equivalent",
+      "term_zh": "当量",
+      "definition_en": "The amount of a substance that supplies or consumes one mole of electrons, protons or charge equivalents in a given reaction.",
+      "definition_zh": "在指定反应中提供或消耗一摩尔电子、质子或电荷当量的物质的量。",
+      "links": ["mole"]
+    },
+    {
+      "id": "polymerization",
+      "term_en": "Polymerization",
+      "term_zh": "聚合",
+      "definition_en": "Joining many small monomer molecules into long polymer chains, either by addition or by condensation.",
+      "definition_zh": "许多小分子单体结合成长链聚合物的过程，分为加聚与缩聚。",
+      "links": ["esterification", "hydrolysis"]
+    },
+    {
+      "id": "esterification",
+      "term_en": "Esterification",
+      "term_zh": "酯化",
+      "definition_en": "A condensation reaction between a carboxylic acid and an alcohol that forms an ester and water; it is acid-catalysed and reversible.",
+      "definition_zh": "羧酸与醇缩合生成酯和水的反应；通常酸催化且可逆。",
+      "links": ["hydrolysis", "catalysis", "equilibrium"]
+    },
+    {
+      "id": "hydrolysis",
+      "term_en": "Hydrolysis",
+      "term_zh": "水解",
+      "definition_en": "Cleavage of a bond by water, as when an ester is split back into an acid and an alcohol.",
+      "definition_zh": "水参与断键的反应，例如酯水解重新生成酸和醇。",
+      "links": ["esterification", "nucleophile", "equilibrium"]
+    },
+    {
+      "id": "route",
+      "term_en": "Route",
+      "term_zh": "路线",
+      "definition_en": "An ordered series of kinetic steps that turns raw materials into a target substance, computed from the open reaction network; alternatives are ranked by step count, conditions, credibility and equipment.",
+      "definition_zh": "由开放反应网络计算出的、把原料转化为目标物质的有序动力学步骤序列；备选路线按步骤数、条件、可信度和设备排序。",
+      "aliases": ["route_search", "reaction_route", "pathway", "路线搜索"],
+      "links": ["catalysis", "equilibrium"]
+    },
+    {
+      "id": "alias",
+      "term_en": "Alias",
+      "term_zh": "别名",
+      "definition_en": "An alternative name or keyword for a substance, apparatus or glossary term; searches resolve aliases so a legacy id or common name still finds the current entry.",
+      "definition_zh": "物质、器材或词典词条的替代名称或关键词；搜索会解析别名，使旧 id 或俗名仍能找到当前条目。",
+      "aliases": ["aliases", "synonym", "关键词", "别名映射"],
+      "links": ["route"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:glass"},
+    {"item": "minecraft:paper"}
+  ],
+  "result": {
+    "item": "chemical:pipette",
+    "count": 1
+  }
+}

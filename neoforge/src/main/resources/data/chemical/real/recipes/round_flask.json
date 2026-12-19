@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "G G",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "item": "chemical:flask",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"round_flask\"}"
+  }
+}

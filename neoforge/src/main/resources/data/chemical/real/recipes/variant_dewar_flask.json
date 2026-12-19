@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:gas_bottle"},
+    {"item": "minecraft:ice"}
+  ],
+  "result": {
+    "item": "chemical:gas_bottle",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"dewar_flask\"}"
+  }
+}

@@ -1,0 +1,856 @@
+{
+  "reactions": [
+    {
+      "id": "neutralization_hcl_naoh",
+      "name_en": "Acid-Base Neutralization",
+      "name_zh": "酸碱中和",
+      "inputs": [
+        {
+          "id": "hydrochloric_acid",
+          "grams": 36.5,
+          "min_purity": 0.1
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 40,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "sodium_chloride",
+          "grams": 58.5,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ],
+      "exotherm": 45,
+      "enthalpy_kj_per_mol": -57.3,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.5,
+        "activation_energy_kj_per_mol": 15,
+        "orders": {
+          "hydrochloric_acid": 1,
+          "sodium_hydroxide": 1
+        },
+        "solver": "ode"
+      }
+    },
+    {
+      "id": "neutralization_h2so4_naoh",
+      "name_en": "Sulfuric Acid Neutralization",
+      "name_zh": "硫酸中和",
+      "inputs": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 98,
+          "min_purity": 0.5
+        },
+        {
+          "id": "sodium_hydroxide",
+          "grams": 80,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "sodium_sulfate",
+          "grams": 142,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 36,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 20.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -57.0
+    },
+    {
+      "id": "caco3_hcl",
+      "name_en": "Carbonate + Acid",
+      "name_zh": "碳酸钙与盐酸",
+      "inputs": [
+        {
+          "id": "calcium_carbonate",
+          "grams": 100
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 73,
+          "min_purity": 0.05
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "calcium_chloride",
+          "grams": 111,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        },
+        {
+          "id": "carbon_dioxide",
+          "grams": 44,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "bicarbonate_acid",
+      "name_en": "Bicarbonate + Acid",
+      "name_zh": "碳酸氢钠与酸",
+      "inputs": [
+        {
+          "id": "sodium_bicarbonate",
+          "grams": 84
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 36.5,
+          "min_purity": 0.05
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "sodium_chloride",
+          "grams": 58.5,
+          "purity": 0.9
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        },
+        {
+          "id": "carbon_dioxide",
+          "grams": 44,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "h2so4_nacl",
+      "name_en": "Sulfuric Acid + Salt",
+      "name_zh": "浓硫酸与食盐",
+      "inputs": [
+        {
+          "id": "sulfuric_acid",
+          "grams": 98,
+          "min_purity": 0.92
+        },
+        {
+          "id": "sodium_chloride",
+          "grams": 117,
+          "min_purity": 0.95
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "hydrogen_chloride",
+          "grams": 73,
+          "purity": 0.9
+        },
+        {
+          "id": "sodium_sulfate",
+          "grams": 142,
+          "purity": 0.9
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "ammonia_hcl",
+      "name_en": "Ammonium Chloride Synthesis",
+      "name_zh": "氨与氯化氢",
+      "inputs": [
+        {
+          "id": "ammonia",
+          "grams": 17
+        },
+        {
+          "id": "hydrogen_chloride",
+          "grams": 36.5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "ammonium_chloride",
+          "grams": 53.5,
+          "purity": 0.95
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "zinc_copper_sulfate",
+      "name_en": "Displacement Reaction",
+      "name_zh": "锌置换铜",
+      "inputs": [
+        {
+          "id": "zinc",
+          "grams": 65
+        },
+        {
+          "id": "copper_sulfate",
+          "grams": 160
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "zinc_sulfate",
+          "grams": 161,
+          "purity": 0.9
+        },
+        {
+          "id": "copper",
+          "grams": 64,
+          "purity": 0.95
+        }
+      ],
+      "exotherm": 20,
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "iron_copper_sulfate",
+      "name_en": "Iron Displacement",
+      "name_zh": "铁置换铜",
+      "inputs": [
+        {
+          "id": "iron",
+          "grams": 55.8
+        },
+        {
+          "id": "copper_sulfate",
+          "grams": 159.6
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "iron_sulfate",
+          "grams": 151.9,
+          "purity": 0.9
+        },
+        {
+          "id": "copper",
+          "grams": 63.5,
+          "purity": 0.95
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "zinc_hcl",
+      "name_en": "Zinc + Hydrochloric Acid",
+      "name_zh": "锌与盐酸",
+      "inputs": [
+        {
+          "id": "zinc",
+          "grams": 65
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 73,
+          "min_purity": 0.05
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "zinc_chloride",
+          "grams": 136,
+          "purity": 0.9
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "iron_hcl",
+      "name_en": "Iron + Hydrochloric Acid",
+      "name_zh": "铁与盐酸",
+      "inputs": [
+        {
+          "id": "iron",
+          "grams": 56
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 73,
+          "min_purity": 0.05
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "iron_dichloride",
+          "grams": 127,
+          "purity": 0.9
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "magnesium_hcl",
+      "name_en": "Magnesium + Hydrochloric Acid",
+      "name_zh": "镁与盐酸",
+      "inputs": [
+        {
+          "id": "magnesium",
+          "grams": 24
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 73,
+          "min_purity": 0.05
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "magnesium_chloride",
+          "grams": 95,
+          "purity": 0.9
+        },
+        {
+          "id": "hydrogen",
+          "grams": 2,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "aluminium_hcl",
+      "name_en": "Aluminium + Hydrochloric Acid",
+      "name_zh": "铝与盐酸",
+      "inputs": [
+        {
+          "id": "aluminium",
+          "grams": 27
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 109.5,
+          "min_purity": 0.05
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "aluminium_chloride",
+          "grams": 133.5,
+          "purity": 0.9
+        },
+        {
+          "id": "hydrogen",
+          "grams": 3,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "aluminium_dilute_nitric",
+      "name_en": "Aluminium + Dilute Nitric Acid",
+      "name_zh": "铝与稀硝酸",
+      "inputs": [
+        {
+          "id": "aluminium",
+          "grams": 27.0
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 189.0
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "aluminium_nitrate",
+          "grams": 213.0,
+          "purity": 0.85
+        },
+        {
+          "id": "hydrogen",
+          "grams": 3.0,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "copper_dilute_nitric",
+      "name_en": "Copper + Dilute Nitric Acid",
+      "name_zh": "铜与稀硝酸",
+      "inputs": [
+        {
+          "id": "copper",
+          "grams": 192
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 504,
+          "min_purity": 0.15,
+          "max_purity": 0.5
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "copper_nitrate",
+          "grams": 562.5,
+          "purity": 0.85
+        },
+        {
+          "id": "nitric_oxide",
+          "grams": 60,
+          "purity": 1.0
+        },
+        {
+          "id": "water",
+          "grams": 72,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "copper_concentrated_nitric",
+      "name_en": "Copper + Concentrated Nitric Acid",
+      "name_zh": "铜与浓硝酸",
+      "inputs": [
+        {
+          "id": "copper",
+          "grams": 64
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 252,
+          "min_purity": 0.6
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "copper_nitrate",
+          "grams": 187.5,
+          "purity": 0.85
+        },
+        {
+          "id": "nitrogen_dioxide",
+          "grams": 92.0,
+          "purity": 1.0
+        },
+        {
+          "id": "water",
+          "grams": 36,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "silver_concentrated_nitric",
+      "name_en": "Silver + Concentrated Nitric Acid",
+      "name_zh": "银与浓硝酸",
+      "inputs": [
+        {
+          "id": "silver",
+          "grams": 108
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 126,
+          "min_purity": 0.6
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "silver_nitrate",
+          "grams": 170,
+          "purity": 0.9
+        },
+        {
+          "id": "nitrogen_dioxide",
+          "grams": 46,
+          "purity": 1.0
+        },
+        {
+          "id": "water",
+          "grams": 18,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "silver_nitrate_chloride",
+      "name_en": "Silver Chloride Precipitation",
+      "name_zh": "氯化银沉淀",
+      "inputs": [
+        {
+          "id": "silver_nitrate",
+          "grams": 170,
+          "min_purity": 0.9
+        },
+        {
+          "id": "sodium_chloride",
+          "grams": 58.5,
+          "min_purity": 0.9
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "silver_chloride",
+          "grams": 143.5,
+          "purity": 0.98
+        },
+        {
+          "id": "sodium_nitrate",
+          "grams": 85,
+          "purity": 0.9
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 3.0,
+        "activation_energy_kj_per_mol": 12,
+        "orders": {
+          "silver_nitrate": 1,
+          "sodium_chloride": 1
+        },
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -65.0
+    },
+    {
+      "id": "carbon_dioxide_limewater",
+      "name_en": "Limewater Test",
+      "name_zh": "石灰水检验二氧化碳",
+      "inputs": [
+        {
+          "id": "carbon_dioxide",
+          "grams": 0.44
+        },
+        {
+          "id": "calcium_hydroxide",
+          "grams": 0.74
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "calcium_carbonate",
+          "grams": 1.0,
+          "purity": 0.95
+        },
+        {
+          "id": "water",
+          "grams": 0.18,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "carbon_dioxide_water",
+      "name_en": "Carbon Dioxide + Water",
+      "name_zh": "二氧化碳溶于水",
+      "inputs": [
+        {
+          "id": "carbon_dioxide",
+          "grams": 44
+        },
+        {
+          "id": "water",
+          "grams": 18
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 200,
+      "outputs": [
+        {
+          "id": "carbonic_acid",
+          "grams": 62,
+          "purity": 0.9
+        }
+      ],
+      "kinetics": {
+        "order": 2,
+        "rate_constant_per_s": 0.029957323,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    },
+    {
+      "id": "aqua_regia_gold",
+      "name_en": "Aqua Regia Dissolves Gold",
+      "name_zh": "王水溶金",
+      "inputs": [
+        {
+          "id": "gold",
+          "grams": 197.0
+        },
+        {
+          "id": "nitric_acid",
+          "grams": 63.0
+        },
+        {
+          "id": "hydrochloric_acid",
+          "grams": 145.8
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR",
+        "MIXES"
+      ],
+      "min_temperature": 20,
+      "duration_ticks": 400,
+      "outputs": [
+        {
+          "id": "chloroauric_acid",
+          "grams": 339.8,
+          "purity": 0.9
+        },
+        {
+          "id": "nitric_oxide",
+          "grams": 30.0,
+          "purity": 1.0
+        },
+        {
+          "id": "water",
+          "grams": 36.0,
+          "purity": 1.0
+        }
+      ],
+      "kinetics": {
+        "order": 3,
+        "rate_constant_per_s": 0.014978661,
+        "activation_energy_kj_per_mol": 60.0,
+        "solver": "ode"
+      },
+      "enthalpy_kj_per_mol": -50.0
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "chemical:burette"},
+    {"item": "minecraft:slime_ball"}
+  ],
+  "result": {
+    "item": "chemical:burette",
+    "count": 1,
+    "nbt": "{apparatus_variant:\"alkali_burette\"}"
+  }
+}

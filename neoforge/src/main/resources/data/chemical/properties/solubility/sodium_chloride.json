@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "solute": "sodium_chloride",
+  "solvent": "water",
+  "property": "solubility_in_water",
+  "unit": "g_solute_per_100g_solvent",
+  "temperature_range_k": {
+    "min": 273.15,
+    "max": 373.15
+  },
+  "molar_masses": {
+    "solute": {
+      "value": 58.44,
+      "unit": "g/mol",
+      "source": "IUPAC 2021 standard atomic weights: Na 22.98976928 + Cl 35.45 = 58.4398 g/mol, rounded to 58.44 g/mol.",
+      "confidence": 0.99,
+      "estimate": false
+    },
+    "solvent": {
+      "value": 18.0153,
+      "unit": "g/mol",
+      "source": "IUPAC 2021 standard atomic weights: 2*H 1.00794 + O 15.9994 = 18.01528 g/mol, rounded to 18.0153 g/mol.",
+      "confidence": 0.99,
+      "estimate": false
+    }
+  },
+  "points": [
+    {"temperature_k": 273.15, "value": 35.7},
+    {"temperature_k": 283.15, "value": 35.8},
+    {"temperature_k": 293.15, "value": 36.0},
+    {"temperature_k": 303.15, "value": 36.3},
+    {"temperature_k": 313.15, "value": 36.6},
+    {"temperature_k": 323.15, "value": 37.0},
+    {"temperature_k": 333.15, "value": 37.3},
+    {"temperature_k": 343.15, "value": 37.8},
+    {"temperature_k": 353.15, "value": 38.4},
+    {"temperature_k": 363.15, "value": 39.0},
+    {"temperature_k": 373.15, "value": 39.8}
+  ],
+  "source": "Standard 0-100 degC solubility table for sodium chloride in water (g NaCl per 100 g water): 35.7, 35.8, 36.0, 36.3, 36.6, 37.0, 37.3, 37.8, 38.4, 39.0, 39.8. Widely reproduced textbook data table, also published by Engineering ToolBox (https://www.engineeringtoolbox.com/solubility-d_1283.html). Cross-checked against the in-game data/chemical/solubility/water.json (36.0 at 20 degC; its 39.2 at 100 degC lies 1.5 % below this table and inside the stated uncertainty).",
+  "uncertainty": "About +-0.5 % on the 0-80 degC tabulated values and up to 1.5 % at 100 degC, where compilations quote 39.2-39.8 g/100 g. Interpolated values between measured points carry the same bound. The table is intentionally flat: it shows that cooling a saturated NaCl solution yields very little crystallised salt.",
+  "confidence": 0.85,
+  "estimate": false
+}

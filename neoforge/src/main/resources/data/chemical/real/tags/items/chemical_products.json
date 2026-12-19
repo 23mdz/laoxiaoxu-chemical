@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#forge:fertilizer",
+    "#forge:explosives",
+    "chemical:polymer_sheet",
+    "chemical:plastic_fuel"
+  ]
+}

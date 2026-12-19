@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "species": [
+    {
+      "id": "acetate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "aluminium3",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "ammonium",
+      "capabilities": ["ACID", "ELECTROLYTE"]
+    },
+    {
+      "id": "barium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "bicarbonate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "bromide",
+      "capabilities": ["ELECTROLYTE", "HALIDE", "REDUCER"]
+    },
+    {
+      "id": "calcium_carbonate",
+      "capabilities": ["CALCINATION_FEED", "SALT", "CARBONATE_SOLID"]
+    },
+    {
+      "id": "calcium_chloride",
+      "capabilities": ["SALT"]
+    },
+    {
+      "id": "calcium_hydroxide",
+      "capabilities": ["SLAKED_LIME"]
+    },
+    {
+      "id": "calcium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "calcium_oxide",
+      "capabilities": ["QUICKLIME"]
+    },
+    {
+      "id": "carbon_dioxide",
+      "capabilities": ["GAS", "CARBON_DIOXIDE"]
+    },
+    {
+      "id": "carbonate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "carbonic_acid",
+      "capabilities": ["ACID"]
+    },
+    {
+      "id": "chloride",
+      "capabilities": ["ELECTROLYTE", "HALIDE", "CHLORIDE"]
+    },
+    {
+      "id": "copper",
+      "capabilities": ["METAL"]
+    },
+    {
+      "id": "copper2",
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+    },
+    {
+      "id": "hydrochloric_acid",
+      "capabilities": ["ACID", "HYDROCHLORIC_ACID"]
+    },
+    {
+      "id": "hydrogen",
+      "capabilities": ["GAS"]
+    },
+    {
+      "id": "chlorine",
+      "capabilities": ["GAS", "CHLORINE_GAS"]
+    },
+    {
+      "id": "hydrogen_ion",
+      "capabilities": ["ACID", "STRONG_ACID", "ELECTROLYTE"]
+    },
+    {
+      "id": "hydroxide",
+      "capabilities": ["BASE", "STRONG_BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "hypochlorite",
+      "capabilities": ["BASE", "ELECTROLYTE", "OXIDIZER"]
+    },
+    {
+      "id": "iodide",
+      "capabilities": ["ELECTROLYTE", "HALIDE", "REDUCER"]
+    },
+    {
+      "id": "iodine",
+      "capabilities": ["HALIDE", "OXIDIZER"]
+    },
+    {
+      "id": "iron2",
+      "capabilities": ["ELECTROLYTE", "METAL", "REDUCER"]
+    },
+    {
+      "id": "iron3",
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER"]
+    },
+    {
+      "id": "magnesium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "methane",
+      "capabilities": ["FUEL", "GAS"]
+    },
+    {
+      "id": "nitrate",
+      "capabilities": ["ELECTROLYTE", "OXIDIZER"]
+    },
+    {
+      "id": "oxygen",
+      "capabilities": ["GAS", "OXIDIZER"]
+    },
+    {
+      "id": "phosphate",
+      "capabilities": ["BASE", "ELECTROLYTE"]
+    },
+    {
+      "id": "potassium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "silver_chloride",
+      "capabilities": ["PRECIPITATE"]
+    },
+    {
+      "id": "silver_ion",
+      "capabilities": ["ELECTROLYTE", "METAL", "OXIDIZER", "SILVER"]
+    },
+    {
+      "id": "sodium_carbonate",
+      "capabilities": ["SALT", "BASE"]
+    },
+    {
+      "id": "sodium_hydroxide",
+      "capabilities": ["BASE", "CAUSTIC"]
+    },
+    {
+      "id": "sodium_ion",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "sulfate",
+      "capabilities": ["ELECTROLYTE"]
+    },
+    {
+      "id": "sulfur",
+      "capabilities": ["SULFUR"]
+    },
+    {
+      "id": "sulfur_dioxide",
+      "capabilities": ["GAS", "SULFUR_DIOXIDE"]
+    },
+    {
+      "id": "sulfur_trioxide",
+      "capabilities": ["SULFUR_TRIOXIDE"]
+    },
+    {
+      "id": "vegetable_oil",
+      "capabilities": ["FAT"]
+    },
+    {
+      "id": "water",
+      "capabilities": ["WATER", "SOLVENT"]
+    },
+    {
+      "id": "zinc",
+      "capabilities": ["METAL", "REDUCER"]
+    },
+    {
+      "id": "zinc2",
+      "capabilities": ["ELECTROLYTE", "METAL"]
+    },
+    {
+      "id": "sodium_chloride",
+      "capabilities": ["SALT"]
+    }
+  ]
+}

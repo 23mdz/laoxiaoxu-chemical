@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "pair": ["water", "acetic_acid"],
+  "model": "nrtl",
+  "formula": "tau_ij = a_ij + b_ij/T_K",
+  "alpha_formula": "alpha_ij = alpha_ji",
+  "alpha": 0.3,
+  "alpha_source": "Standard NRTL non-randomness factor 0.3, as in the alcohol-water correlation of this dataset; it is not identifiable from the (absent) experimental data of this pair.",
+  "temperature_range_k": {
+    "min": 298.15,
+    "max": 391.0
+  },
+  "units": {
+    "a": "dimensionless",
+    "b": "K",
+    "alpha": "dimensionless",
+    "temperature": "K"
+  },
+  "directions": {
+    "water->acetic_acid": {
+      "a": -0.4,
+      "b": 0.0,
+      "source": "PROVISIONAL ESTIMATE, not a regression. Constant tau chosen so the model reproduces the documented qualitative negative deviation of carboxylic-acid/water liquid mixtures (gamma < 1 across the composition range) without claiming a measured interaction energy.",
+      "uncertainty": "No measured VLE data were fitted; treat gamma as order-of-magnitude only. Confidence 0.2. Must be replaced by a fitted set when tier-2 acetic-acid Antoine/enthalpy data and experimental VLE data are added.",
+      "confidence": 0.2
+    },
+    "acetic_acid->water": {
+      "a": -0.5,
+      "b": 0.0,
+      "source": "PROVISIONAL ESTIMATE, not a regression. Asymmetric constant tau with the same basis as the water->acetic_acid direction.",
+      "uncertainty": "No measured VLE data were fitted; confidence 0.2. The value is provisional and must not be used for design or credited as validation.",
+      "confidence": 0.2
+    }
+  },
+  "fit": {
+    "kind": "provisional_estimate",
+    "source": "No quantitative fit was possible: the tier-1 thermo dataset ships no acetic-acid Antoine coefficients, heat capacity or vaporisation enthalpy, and the gamma-phi model with phi = 1 cannot represent acetic-acid vapour dimerisation in any case.",
+    "point_count": 0,
+    "method": "No regression. Provisional constant tau values selected from the documented qualitative negative deviation of carboxylic-acid/water liquid mixtures.",
+    "residual": "No measured data were used, so there is no fit residual; this is an estimate, not a correlation.",
+    "uncertainty": "Provisional (confidence 0.2). VLE exact mode for this pair fails explicitly on the missing acetic-acid Antoine data rather than pretending a result; see the validation block.",
+    "confidence": 0.2,
+    "estimate": true
+  },
+  "source": "Provisional estimate for water-acetic acid, documented as such. Liquid-activity plumbing test only; the pair is excluded from quantitative validation.",
+  "uncertainty": "No independent validation data available. Exact gamma-phi VLE for this pair must fail on missing acetic-acid Antoine/enthalpy data (explicit MissingThermoDataException); no ideal fallback is applied automatically.",
+  "confidence": 0.2,
+  "estimate": true,
+  "validation": {
+    "independent": false,
+    "source": "No independent VLE data available for this pair; the parameter set is an explicit provisional estimate. Quantitative validation intentionally omitted.",
+    "points": []
+  }
+}

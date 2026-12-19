@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "type": "chemical:substance",
+      "substance": "polyethylene",
+      "grams": 100.0
+    }
+  ],
+  "result": {
+    "item": "chemical:synthetic_fiber",
+    "count": 1
+  }
+}
