@@ -388,10 +388,20 @@ this license.
   仅 1 条反应接入真实引擎，其余 146 条只做查询，未追平 V19 全量；见
   `design-docs/归档/阶段报告/V20-final-report.md`。
 - **V21 收口**：可安装示例内容包 `release/chemical-example-pack-0.1.0.zip` 已完成并验证
-  加载；客户端目视清单见 `design-docs/归档/阶段报告/V21-visual-report.md`。V17 testmod
-  addon jar 未 reobf 导致世界内加载 FAIL；JEI 物质页 `routes:` 行仍未在实机看到。
+  加载；客户端目视清单见 `design-docs/归档/阶段报告/V21-visual-report.md`。V21 时点的
+  V17 testmod addon 未 reobf 导致世界内加载 FAIL、JEI 物质页 `routes:` 行未实机看到，
+  均已在 V21.1/V21.2 修复。
 - **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`，发布脚本/素材在
   `design-docs/发布/0.0.1-alpha/`。当前 1.20.1 发布候选 jar 以 `release/` 下文件为准。
 - **V21.1 技术收尾**：testmod reobf jar 真实服务端加载 PASS；GuideScreen 英文裁字修复；
   ALARM 0.5s 闪烁；JEI 物质页 `Chemical Substances` 类别仍不可达（按已知限制记录）。
   集成 JUnit 290 套件/2284 测试、SELFTEST 2571+29。
+- **V21.2 技术收尾**：9 个容器 catalyst 注册（`visible=8 all=9`），U 页可达
+  `Chemical Substances`；RetortScreen 实机 PASS；ALARM 两帧 PASS；JUnit 290/2287。
+- **V21.3 最后收尾**：JEI routes 行页宽 176→212，`score=37.50, evidence=DATA_SUPPORTED`
+  同一行，删除 `ROUTE_MAX_LINES=4`、超长链显式 `...` 保留链头/链尾/步数（不静默截断、
+  不越界）；flask/test_tube U 页实机（共 4/9 catalyst 实机、5 个仅启动诊断）；
+  `process_heater` continuous 设备 ALARM 两相实机；中文 GuideScreen 实机。集成 JUnit
+  290 套件/**2296** 测试、SELFTEST 2571+29。详见 `V21.3-jei-report.md`。
+  技术残余清零；仅剩 V19-03 真人 30 分钟（`PENDING_REAL_HUMAN`）与 0.0.1-alpha 发布；
+  JEI 类别内翻页、其余接入点实机等为 V21 之后长期可选增强。

@@ -240,13 +240,14 @@ public class ChemicalJeiPlugin implements IModPlugin
      * Wrapper so JEI can show a substance. The identity view is resolved once
      * per entry at registration time; the page itself never computes recipes.
      */
-    public record SubstanceInfo(Substance substance, SubstanceIdentity identity, String routeLine)
+    public record SubstanceInfo(Substance substance, SubstanceIdentity identity,
+                                List<String> routeSegments)
     {
         public SubstanceInfo(Substance substance, RouteSearch.Result routeSearch)
         {
             this(substance, SubstanceIdentity.of(substance,
                             SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY)),
-                    SubstanceRouteLink.pageLine(routeSearch));
+                    SubstanceRouteLink.pageSegments(routeSearch));
         }
 
         public String title()
@@ -355,17 +356,17 @@ public class ChemicalJeiPlugin implements IModPlugin
             SubstanceIdentity identity = recipe.identity();
             HazardAssessment hazard = HazardRegistry.assessment(substance);
 
-            // V21.1: wrap the effects and the candidate-route row first, then ask
-            // the pure layout for row positions; the routes row never collides
-            // with the page bottom and its leading count/score/evidence stay
-            // readable even when the best-route chain is long.
+            // V21.1/V21.3: wrap the effects and fit the segmented route block
+            // (count / score+evidence / chain) first, then ask the pure layout
+            // for row positions. V21.3 keeps score and evidence on one line and
+            // elides the middle of an over-long chain instead of cutting it off.
             boolean hasFlags = !substance.flags().isEmpty();
             List<String> effects = SubstancePageLayout.wrap("effects: " + identity.effects(),
                     SubstancePageLayout.INNER_WIDTH, font::width,
                     SubstancePageLayout.EFFECT_MAX_LINES);
-            List<String> routes = SubstancePageLayout.wrap(recipe.routeLine(),
-                    SubstancePageLayout.INNER_WIDTH, font::width,
-                    SubstancePageLayout.ROUTE_MAX_LINES);
+            int routeCapacity = SubstancePageLayout.routeCapacity(effects.size(), hasFlags);
+            List<String> routes = SubstancePageLayout.routeLines(recipe.routeSegments(),
+                    routeCapacity, font::width);
             SubstancePageLayout.Rows rows =
                     SubstancePageLayout.plan(effects.size(), hasFlags, routes.size());
 
@@ -402,9 +403,10 @@ public class ChemicalJeiPlugin implements IModPlugin
             // recipe, production or acquisition information.
             graphics.drawString(font, clipped(font, "uses: " + recipe.usesLine()), 4, rows.usesY(),
                     0xFF606060, false);
-            // V16 candidate-route entry (V21.1: wrapped, numbers first): the page
-            // links to the ranked route alternatives; the line is plain text so it
-            // never adds a synthetic recipe to JEI.
+            // V16 candidate-route entry (V21.1: wrapped, numbers first; V21.3:
+            // segmented and tail-preserving): the page links to the ranked route
+            // alternatives; the rows are plain text so they never add a
+            // synthetic recipe to JEI.
             y = rows.routesY();
             for (String line : routes)
             {

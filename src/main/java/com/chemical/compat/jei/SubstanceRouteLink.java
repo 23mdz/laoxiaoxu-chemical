@@ -4,6 +4,7 @@ import com.chemical.reaction.route.RouteProposal;
 import com.chemical.reaction.route.RouteReport;
 import com.chemical.reaction.route.RouteSearch;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -55,5 +56,24 @@ public final class SubstanceRouteLink
                 + String.format(Locale.ROOT, "%.2f", best.score())
                 + ", evidence=" + best.evidence().token()
                 + "; best: " + RouteReport.summary(best.route());
+    }
+
+    /**
+     * V21.3 segmented form used by the 212 px JEI page: the candidate count,
+     * the score/evidence metrics and the best-route chain are separate rows so
+     * the page wrapper can keep the two numbers together and never split
+     * {@code score=...} / {@code evidence=...} in the middle. The text of each
+     * row is identical to {@link #pageLine(RouteSearch.Result)} (minus the
+     * punctuation joining the rows).
+     */
+    public static List<String> pageSegments(RouteSearch.Result result)
+    {
+        if (result == null || !result.hasProposals()) return List.of(NONE);
+        RouteProposal best = result.proposals().get(0);
+        return List.of(
+                "routes: " + result.proposals().size() + " candidate(s)",
+                "score=" + String.format(Locale.ROOT, "%.2f", best.score())
+                        + ", evidence=" + best.evidence().token(),
+                "best: " + RouteReport.summary(best.route()));
     }
 }

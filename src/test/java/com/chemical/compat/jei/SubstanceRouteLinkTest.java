@@ -89,4 +89,29 @@ class SubstanceRouteLinkTest
         assertFalse(line.contains("LITERATURE"), line);
         assertEquals(SubstanceRouteLink.NONE, SubstanceRouteLink.pageLine(null));
     }
+
+    @Test
+    void pageSegmentsKeepsCountMetricsAndChainAsSeparateRows()
+    {
+        List<String> segments = SubstanceRouteLink.pageSegments(result(null));
+        assertEquals(3, segments.size(), segments.toString());
+        assertEquals("routes: 1 candidate(s)", segments.get(0));
+        assertEquals("score=90.00, evidence=ESTIMATED", segments.get(1));
+        assertEquals("best: rs_sl_step -> rs_sl_t", segments.get(2));
+    }
+
+    @Test
+    void pageSegmentsShowsUnknownEvidenceAndTheNoneEntry()
+    {
+        List<String> segments =
+                SubstanceRouteLink.pageSegments(result(step -> RouteEvidence.UNKNOWN));
+        assertEquals(3, segments.size(), segments.toString());
+        assertTrue(segments.get(1).startsWith("score="), segments.get(1));
+        assertTrue(segments.get(1).contains(", evidence=UNKNOWN"), segments.get(1));
+        assertTrue(segments.get(1).contains("evidence=UNKNOWN"), segments.get(1));
+        assertFalse(segments.get(1).contains("ESTIMATED"), segments.get(1));
+        assertFalse(segments.get(1).contains("DATA_SUPPORTED"), segments.get(1));
+        assertFalse(segments.get(1).contains("LITERATURE"), segments.get(1));
+        assertEquals(List.of(SubstanceRouteLink.NONE), SubstanceRouteLink.pageSegments(null));
+    }
 }
