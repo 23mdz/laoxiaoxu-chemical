@@ -12,7 +12,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  * dark base is always drawn and the lit cells trace the state's
  * {@link LampShape}, so the state can be read without colour: square = run,
  * triangle = alarm, cross = fault. The host renderer picks the
- * {@link DeviceLamp} state; this helper only draws it.</p>
+ * {@link DeviceLamp} state and the game time; this helper only draws it.</p>
+ *
+ * <p>V21.1: ALARM blinks per the art guide's 0.5 s square wave. In its dark
+ * half-cycle the lamp draws the same off cap as {@link DeviceLamp#OFF}; RUN
+ * and FAULT stay steady and keep their square / cross silhouettes.</p>
  */
 final class DeviceLampRender
 {
@@ -44,9 +48,12 @@ final class DeviceLampRender
     /**
      * Draws the bezel and the state lamp. {@code vc} must be the vertex
      * consumer of a translucent fill render type; a {@code null} lamp draws
-     * the dark off state.
+     * the dark off state. {@code gameTime} drives the ALARM blink and comes
+     * from the client level, not from a wall clock, so server time freezes
+     * the lamp with the rest of the world.
      */
-    static void draw(PoseStack pose, VertexConsumer vc, DeviceLamp lamp, int overlay)
+    static void draw(PoseStack pose, VertexConsumer vc, DeviceLamp lamp, int overlay,
+                     long gameTime)
     {
         DeviceLamp state = DeviceLamp.resolve(lamp);
         LampShape shape = state.shape();
@@ -60,8 +67,10 @@ final class DeviceLampRender
                 X0, BASE_Y0, Z0,
                 X1, BASE_Y1, Z1,
                 DeviceLamp.OFF.rgb(), 255, FULL_BRIGHT, overlay);
-        if (shape == null)
+        if (shape == null || !state.litAt(gameTime))
         {
+            // OFF / unknown, or the dark half-cycle of the ALARM blink: the
+            // dark cap keeps the 3x3 lamp footprint readable either way.
             GlassGeometry.box(pose, vc,
                     X0, BASE_Y1, Z0,
                     X1, CAP_Y1, Z1,

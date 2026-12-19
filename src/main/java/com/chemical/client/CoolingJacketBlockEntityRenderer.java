@@ -62,7 +62,7 @@ public class CoolingJacketBlockEntityRenderer
                 }
             }
             DeviceLampRender.draw(pose, vc,
-                    DeviceLamp.forDevice(flowing, false, false), overlay);
+                    DeviceLamp.forDevice(flowing, false, false), overlay, gameTime);
         }
         catch (RuntimeException e)
         {

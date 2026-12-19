@@ -71,6 +71,6 @@ public class PumpBlockEntityRenderer implements BlockEntityRenderer<PumpBlockEnt
         // V11-02: status lamp on the top face (off when idle, yellow when the
         // network alarms, green while the pump actually moves liquid).
         DeviceLampRender.draw(pose, vc,
-                DeviceLamp.forDevice(running, alarm, false), overlay);
+                DeviceLamp.forDevice(running, alarm, false), overlay, gameTime);
     }
 }

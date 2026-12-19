@@ -80,7 +80,7 @@ public class ContinuousProcessBlockEntityRenderer
             // V11-02: one lamp for every process block, even the kinds without
             // a dedicated animation, so a fault is visible from the top.
             DeviceLampRender.draw(pose, vc,
-                    DeviceLamp.forDevice(running, alarm, fault), overlay);
+                    DeviceLamp.forDevice(running, alarm, fault), overlay, gameTime);
         }
         catch (RuntimeException e)
         {

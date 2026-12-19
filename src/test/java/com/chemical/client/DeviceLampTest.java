@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * V11-02: pure JUnit coverage of the three-colour status lamp derivation,
- * colour palette and shape redundancy.
+ * colour palette and shape redundancy. V21.1 adds the ALARM blink rule.
  */
 class DeviceLampTest
 {
@@ -159,5 +159,89 @@ class DeviceLampTest
             assertTrue(shapes.add(lamp.shape()), lamp + " must own a distinct shape");
         }
         assertEquals(3, shapes.size());
+    }
+
+    @Test
+    void alarmBlinkIsHalfOnHalfOffAtTheGuideHalfSecondPeriod()
+    {
+        assertEquals(10, DeviceLamp.ALARM_BLINK_PERIOD_TICKS);
+        assertEquals(5, DeviceLamp.ALARM_BLINK_ON_TICKS);
+        // One 0.5 s period = 5 ticks lit + 5 ticks dark at 20 TPS.
+        for (long tick = 0; tick < 20; tick++)
+        {
+            boolean expectedOn = tick < 5 || (tick >= 10 && tick < 15);
+            assertEquals(expectedOn, DeviceLamp.ALARM.litAt(tick), "tick " + tick);
+        }
+    }
+
+    @Test
+    void alarmBlinkRepeatsEveryTenTicksAndWrapsNegativeGameTime()
+    {
+        for (long tick = -40; tick < 200; tick++)
+        {
+            assertEquals(DeviceLamp.ALARM.litAt(tick),
+                    DeviceLamp.ALARM.litAt(tick + DeviceLamp.ALARM_BLINK_PERIOD_TICKS),
+                    "tick " + tick + " must repeat one period later");
+        }
+        assertTrue(DeviceLamp.ALARM.litAt(-10));
+        assertFalse(DeviceLamp.ALARM.litAt(-1));
+        assertFalse(DeviceLamp.ALARM.litAt(-5));
+    }
+
+    @Test
+    void onlyAlarmBlinksAndRunFaultOffIgnoreGameTime()
+    {
+        assertTrue(DeviceLamp.ALARM.blinking());
+        assertFalse(DeviceLamp.RUN.blinking());
+        assertFalse(DeviceLamp.FAULT.blinking());
+        assertFalse(DeviceLamp.OFF.blinking());
+        long[] samples = {0, 1, 4, 5, 9, 10, 12345, -1, -10};
+        for (long tick : samples)
+        {
+            assertTrue(DeviceLamp.RUN.litAt(tick), "RUN steady at " + tick);
+            assertTrue(DeviceLamp.FAULT.litAt(tick), "FAULT steady at " + tick);
+            assertFalse(DeviceLamp.OFF.litAt(tick), "OFF never lit at " + tick);
+        }
+        assertTrue(DeviceLamp.ALARM.lit());
+    }
+
+    @Test
+    void alarmKeepsItsColourAndTriangleInBothBlinkPhases()
+    {
+        for (long tick = 0; tick < 10; tick++)
+        {
+            assertEquals(0xFFFFD23F, DeviceLamp.ALARM.argb(), "colour at tick " + tick);
+            assertEquals(0xFFD23F, DeviceLamp.ALARM.rgb(), "rgb at tick " + tick);
+            assertEquals(LampShape.TRIANGLE, DeviceLamp.ALARM.shape(), "shape at tick " + tick);
+            assertEquals(LampShape.TRIANGLE, LampShape.of(DeviceLamp.ALARM));
+            assertEquals(DeviceLamp.ALARM, DeviceLamp.resolve(DeviceLamp.ALARM));
+        }
+        // Shape redundancy survives blinking: ALARM's triangle stays distinct
+        // from the steady RUN square and the steady FAULT cross.
+        assertEquals(LampShape.SQUARE, DeviceLamp.RUN.shape());
+        assertEquals(LampShape.CROSS, DeviceLamp.FAULT.shape());
+        assertTrue(DeviceLamp.ALARM.litAt(0));
+        assertFalse(DeviceLamp.ALARM.litAt(5));
+    }
+
+    @Test
+    void blinkRuleHasNoClientDependency() throws ReflectiveOperationException
+    {
+        java.util.List<Class<?>> types = new java.util.ArrayList<>();
+        for (java.lang.reflect.Method method : DeviceLamp.class.getDeclaredMethods())
+        {
+            types.add(method.getReturnType());
+            java.util.Collections.addAll(types, method.getParameterTypes());
+        }
+        for (Class<?> type : types)
+        {
+            String name = type.getName();
+            assertFalse(name.startsWith("net.minecraft") || name.startsWith("com.mojang"),
+                    "DeviceLamp must stay pure Java, found " + name);
+        }
+        assertEquals(boolean.class,
+                DeviceLamp.class.getMethod("litAt", long.class).getReturnType());
+        assertEquals(boolean.class,
+                DeviceLamp.class.getMethod("blinking").getReturnType());
     }
 }

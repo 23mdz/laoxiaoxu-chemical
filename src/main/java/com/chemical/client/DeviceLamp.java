@@ -18,6 +18,11 @@ import java.util.Collection;
  * {@code #46D06A} run, {@code #FFD23F} alarm, {@code #FF4B4B} fault; the dark
  * off state is {@code #2A2F36}. Each lit state also owns a {@link LampShape}
  * so the state does not depend on colour alone.</p>
+ *
+ * <p>V21.1: the guide's status-lamp table asks for a 0.5 s square wave on
+ * ALARM only (RUN and FAULT are steady). {@link #litAt(long)} evaluates that
+ * blink from the game time so the visibility rule stays pure Java and can be
+ * pinned by JUnit; the renderer only consumes the result.</p>
  */
 public enum DeviceLamp
 {
@@ -29,6 +34,11 @@ public enum DeviceLamp
     ALARM(0xFFFFD23F, LampShape.TRIANGLE),
     /** Failed / unsafe (art guide §2.3 fault red). */
     FAULT(0xFFFF4B4B, LampShape.CROSS);
+
+    /** ALARM blink period in game ticks: 10 ticks = 0.5 s at 20 TPS. */
+    public static final int ALARM_BLINK_PERIOD_TICKS = 10;
+    /** Ticks the ALARM lamp is lit at the start of each blink period. */
+    public static final int ALARM_BLINK_ON_TICKS = 5;
 
     private final int argb;
     private final LampShape shape;
@@ -64,6 +74,27 @@ public enum DeviceLamp
     public boolean lit()
     {
         return this != OFF;
+    }
+
+    /** True only for {@link #ALARM}: the blinking state (art guide §2.3). */
+    public boolean blinking()
+    {
+        return this == ALARM;
+    }
+
+    /**
+     * Whether the lamp is actually lit at the given game time. {@link #RUN}
+     * and {@link #FAULT} are steady, {@link #OFF} is never lit and
+     * {@link #ALARM} is lit for the first half of every 10-tick (0.5 s)
+     * period and dark for the second half: the guide's 0.5 s square wave.
+     * Negative times wrap like any other tick count.
+     */
+    public boolean litAt(long gameTime)
+    {
+        if (!lit()) return false;
+        if (!blinking()) return true;
+        return Math.floorMod(gameTime, (long) ALARM_BLINK_PERIOD_TICKS)
+                < ALARM_BLINK_ON_TICKS;
     }
 
     /**

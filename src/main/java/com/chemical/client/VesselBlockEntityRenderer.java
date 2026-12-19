@@ -232,7 +232,7 @@ public class VesselBlockEntityRenderer implements BlockEntityRenderer<VesselBloc
                 GaugeOverlay.observation(container));
         boolean working = reacting || heated || stirRpm > 0;
         DeviceLamp lamp = DeviceLamp.forDevice(working, alarm, !temperatureOk, statuses);
-        DeviceLampRender.draw(pose, vc, lamp, overlay);
+        DeviceLampRender.draw(pose, vc, lamp, overlay, gameTime);
     }
 
     /** V11-01: rising bubbles while a distillation vessel is working. */
