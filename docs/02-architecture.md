@@ -167,4 +167,4 @@ Minecraft（`CoreNoMinecraftTest` 扫描）；迁移/趋势/快照都不在 ODE 
 - JSON 字段与内容包 v2：[05-content-schema.md](05-content-schema.md)
 - P3.7 聚合物/经济：[13-p3.7-economy.md](13-p3.7-economy.md)
 - P3.8 趋势/PID/可视化：[14-p3.8-visualization.md](14-p3.8-visualization.md)
-- P3.9 存档/内容包/API：[p3/p3.9-report.md](p3/p3.9-report.md)
+- P3.9 存档/内容包/API：见 [09 变更与路线](09-changelog-and-roadmap.md)

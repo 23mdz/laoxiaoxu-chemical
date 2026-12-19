@@ -1,6 +1,6 @@
 {
   "palette_version": 2,
-  "source": "design-docs/归档/阶段报告/ART-STYLE-GUIDE.md sections 2.1-2.7 + appendix E (Create 原版实测校准)",
+  "source": "ART-STYLE-GUIDE sections 2.1-2.7 + appendix E (Create 原版实测校准)",
   "calibration": {
     "date": "2026-12-18",
     "reference": "Create 6.0.8 assets sampled outside the repository (appendix E.2); no Create PNG/JSON copied",

@@ -1,6 +1,6 @@
 """artlib.py - V12 shared art rules for the Chemical mod.
 
-One place for the rules of ``design-docs/progress/ART-STYLE-GUIDE.md``:
+One place for the shared art-style rules:
 
 * HSL 5-slot palette (hi / lit / base / shade / outline) read from ``art/style.json``
 * block shells: 1 px same-hue groove, no global ``(26, 30, 34)`` outline

@@ -164,7 +164,7 @@ step 后写回容器并扣减储液。
   k0=1e-5 时半衰期 **7.6 min**（JUnit `KernelPhysicsTest.deactivationIsAnchoredAtReferenceTemperature`）。
 - 匹配门槛只要求剩余催化剂 > 声明质量的 1 %（`ReactionEngine.catalystPresent`），所以失活表现为
   **速率逐渐变慢**而不是反应突然中断；补加催化剂试剂即恢复活性（§6.7）。
-- 内置数据把参数显式写在 34 个催化剂条目上；P2-G 按反应温度分档校准（`docs/p2/catalyst-tuning.md`）：
+- 内置数据把参数显式写在 34 个催化剂条目上；P2-G 按反应温度分档校准：
   过程温度 ≥150 °C 用 Ea=20 kJ/mol，100–150 °C 用 Ea=40 kJ/mol，<100 °C 保持 80 kJ/mol，
   保证 450 °C 参考点 `k_d≈1.15e-4 /s`、半衰期 ≈100 min，高温反应不会在毫秒内烧掉催化剂。
 
@@ -296,7 +296,7 @@ P3 在批次 ODE 内核之外增加了一条**纯 Java 流程仿真层**，两�
 水-乙醇独立验证：3 个留出点最大 |ΔT| **0.152 K**、最大 |Δy| **0.0039**；共沸点
 （x_乙醇 = 0.8943）模型 T = **351.3565 K**、ΔT **+0.0365 K**、Δx **+0.0152**（声明容差 0.5 K / 0.03）。
 拟合残差 max |Δy| **0.0079**、max |ΔP/P| **0.0171**。详细数值/限制见
-[thermo-validation.md](p3/thermo-validation.md)。
+P3.5 热力学验证记录。
 
 ### 3.16.3 γ-φ VLE 与求解器选择
 
@@ -319,8 +319,8 @@ P3 在批次 ODE 内核之外增加了一条**纯 Java 流程仿真层**，两�
 | `CrystallizerDevice` | 溶解度表冷却/简化蒸发；固/母液两出口 | 结晶量由 T/组成/溶解度与物料衡算计算；dt 归一化后任意固定步一致 |
 | `DryerDevice` | 对流干燥，蒸发最易挥发组分（水） | 湿/干两出口，物料/能量闭合；缺数据失败 |
 
-精馏的数学规格、D 扫描与标准案例冻结值见 [distillation-spec.md](p3/distillation-spec.md)；
-PFR 收敛表与分离模型读数见 [p3.5-report.md](p3/p3.5-report.md)。
+精馏的数学规格、D 扫描与标准案例冻结值见 P3.5 精馏规格记录；
+PFR 收敛表与分离模型读数见 P3.5 里程碑报告。
 
 ## 3.17 P3.6 反应通道与结构沙盒（批次侧）
 
@@ -337,7 +337,7 @@ PFR 收敛表与分离模型读数见 [p3.5-report.md](p3/p3.5-report.md)。
 - 通道级指标：`channelMetrics()`（名称/净速率 mol/tick/累计 g/催化剂活性/条件摘要）与
   `getChannelCumulativeMol()`；GUI 通过有界 update tag 读取，服务端命令 `/chemical vessel channels` 按需读取。
 - P3.6 数据：13 条多通道反应 / 28 个通道（见 [12 §12.3](12-p3.6-sandbox.md) 与
-  [p3.6-data](p3/p3.6-data.md)）；旧 123 条保持单通道 ODE。
+  P3.6 多通道数据记录）；旧 123 条保持单通道 ODE。
 
 ### 3.17.2 结构沙盒/路线发现不在 tick 热路径
 

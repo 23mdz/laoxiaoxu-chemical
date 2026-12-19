@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * <p>The declared composition is the single source of truth for three things:
  * the item tooltip, the {@code debug/PolymerProductSelfTest} element-conservation
- * checks and the product table in {@code docs/p3/p3.7-polymer.md}. The numbers
+ * checks and the product table. The numbers
  * are deliberately round ({@code 100 g}, {@code 200 g}) so no experimental
  * precision is implied.</p>
  *

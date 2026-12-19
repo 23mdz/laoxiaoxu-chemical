@@ -46,7 +46,7 @@ P3.4 的连续 CSTR 与 P3.5 的 PFR 直接复用同一份反应 JSON 与 ODE �
   可逆反应自动展开正/逆两条基元反应，逆反应前因子按 298.15 K 锚定（[03 §3.8](03-simulation-kernel.md)）。
 - **催化剂**：除 `id/grams/min_purity` 外可写 `deactivation_rate_per_s`（298.15 K 的 k_d，默认 1e-5）、
   `deactivation_energy_kj_per_mol`（默认 80）、`rate_order`（默认 1）。速率乘 `C_cat^rate_order`，
-  催化剂按 `k_d(T)` 一阶失活；高温反应把 Ea 调低才能得到可用寿命（见 [P2 催化剂校准](p2/catalyst-tuning.md)）。
+  催化剂按 `k_d(T)` 一阶失活；高温反应把 Ea 调低才能得到可用寿命（见 P2 催化剂校准）。
 - **气相/压力**：`state:"gas"` 的物种用活度 `x_i·P/P0`；可选用 `pressure_range_kpa` 设硬门槛。
   含气相的可逆反应，适配器会自动把 `keq` 从 `K_c` 换算成 `K_a`（`K_a = K_c·(RT0/P0)^{Δν_gas}`），
   不要自己手算。体积固定，压缩机的 200 kPa 只提高 `P_total`（不改变体积/分压组成）。
@@ -63,7 +63,7 @@ P3.4 的连续 CSTR 与 P3.5 的 PFR 直接复用同一份反应 JSON 与 ODE �
 6. 运行审计 + JUnit + 无头自测：曲线平滑、无 NaN、质量守恒 ±5 %（见 §8.9）。
 
 批量迁移旧数据可以用 `python tools/migrate_legacy_ode.py --check/--recompute/--report`（幂等，
-k0 按 `-ln(0.05)/(duration_ticks×0.5)`）；现成结果见 [P2 数据迁移报告](p2/migration-report.md)。
+k0 按 `-ln(0.05)/(duration_ticks×0.5)`）；现成结果见 P2 数据迁移报告。
 
 ## 8.3 加器材
 
@@ -207,7 +207,7 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
    单独命名 API 并在结果里带 warning。
 4. **新反应器/分离设备**：PFR 可换用新的离散/求解策略，但必须保留 `FlowDevice` 契约、物料/能量闭合、
    确定性；精馏若扩展为严格 MESH 必须新增独立模式（**不得原地改写 CMO 语义**），并继续用
-   [精馏规格](p3/distillation-spec.md) 的 D 扫描/验收框架做确定性验证。
+   精馏规格 的 D 扫描/验收框架做确定性验证。
 5. **新 MC 设备**：在 `ContinuousProcessBlockEntity.Kind` 追加枚举（保持旧存档 ordinal 稳定）、
    `ProcessUnits.create` 映射、`ProcessScreen` 参数行/高级指标、recipes/lang/JEI；方块要有原创模型/
    纹理与朝向/active 状态，禁止 `cube_all` 占位；测试至少覆盖放置/参数/commit/保存重进/诊断。

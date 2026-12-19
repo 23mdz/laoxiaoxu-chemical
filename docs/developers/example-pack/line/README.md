@@ -1,6 +1,6 @@
 # 跨模组产线示例（headless，只读）
 
-本目录是 [`V17-L3-开发者指南.md`](../../系统设计/V17-L3-开发者指南.md) §12 的可编译示例：
+本目录是 [`V17-L3-开发者指南.md`](../../V17-L3-开发者指南.md) §12 的可编译示例：
 用 V17.1 的公开 `FlowsheetBuilder`、`SimpleMaterialStream`/`SimpleInventory`（在示例求解器里）、
 `DeviceModelProvider` 和 `SolverSpi`，把 addon 的进水/加热/收集模型与本体内置的
 `chemical.mixer`/`chemical.pump` 组成一条 headless 产线，再用本体内置 `chemical:sequential`
@@ -81,5 +81,4 @@ line: OK
    addon 注册不会保留），只适合测试隔离。
 
 完整背景、所有权与设备模型说明见
-[`V17-L3-开发者指南.md`](../../系统设计/V17-L3-开发者指南.md) §12，以及
-[`V17-06-独立验收报告.md`](../../系统设计/V17-06-独立验收报告.md) §2.5、§5 与文末 V17.1 修复记录。
+[`V17-L3-开发者指南.md`](../../V17-L3-开发者指南.md) §12；V17.06 独立验收报告与 V17.1 修复记录已移出公开仓库。

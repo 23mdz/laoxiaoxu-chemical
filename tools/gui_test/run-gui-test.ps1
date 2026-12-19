@@ -2,7 +2,7 @@
 # flowsheet work ("container -> pump -> container" on a real client window).
 #
 # It drives the same synthetic mouse/keyboard sequence the interactive
-# acceptance session used (see docs/p3/gui-test-plan.md). Every step takes a
+# acceptance session used. Every step takes a
 # screenshot; the client log is copied next to them.
 #
 # Prerequisites:

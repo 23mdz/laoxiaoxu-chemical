@@ -78,7 +78,7 @@ function CloseGui {
 }
 
 # Device screen coordinates (1280x720 outer window -> 1258x664 client area,
-# guiScale=2; measured on the real window, see docs/p3/gui-test-plan.md).
+# guiScale=2; measured on the real window).
 $PROCESS_MINUS_X = 650
 $PROCESS_PLUS_X = 694
 $PROCESS_ROW0_Y = 236

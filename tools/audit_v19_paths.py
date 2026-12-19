@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """V19-02 acquisition-path audit for the Chemical mod.
 
-The release gate in ``design-docs/总计划.md`` section 4 asks for 40 real
+The release gate (section 4) asks for 40 real
 ``chemical:*`` acquisition paths, each satisfying six standards, covering at
 least six production-chain directions:
 

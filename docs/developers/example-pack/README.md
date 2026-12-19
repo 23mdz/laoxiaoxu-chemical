@@ -63,8 +63,7 @@
 - 设备：`devices.json` 只由 `ExamplePack.load` 读取（`examplepack:demo_heater`），内容包加载器
   不注册设备；游戏内命令看不到它，验证见 `ExamplePackTest` 与
   `tools/logs/v21-example-headless.log`。
-- 安装说明与失败诊断详见 [`pack/README.md`](pack/README.md)；V21 验证报告见
-  [`../归档/阶段报告/V21-example-report.md`](../归档/阶段报告/V21-example-report.md)。
+- 安装说明与失败诊断详见 [`pack/README.md`](pack/README.md)；V21 验证记录已移出公开仓库。
 
 ## 加载
 
@@ -96,7 +95,7 @@ ExamplePack.LoadedPack pack = ExamplePack.load(Path.of("docs/developers/example-
   `config/chemical/content_pack.json`、`config/chemical/contentpacks/<name>/content_pack.json`
   与热重载的 `config/chemical/content/`；`world/datapacks/` 不扫描。`pack.json` 是
   `ExamplePack.load` 的清单，运行时内容包加载器不会读它。可见路径、`mods.toml` 和打包方式见
-  [`V17-L3-开发者指南.md`](../系统设计/V17-L3-开发者指南.md) §9。
+  [`V17-L3-开发者指南.md`](../V17-L3-开发者指南.md) §9。
 - 跨内容包引用（例如本包的配方引用另一个模组的物质）在 `ContentPack.load` 时按
   “本包物质 + 当前全局 `SubstanceManager`”解析；被引用方必须已经 apply。游戏内加载顺序是
   模组列表顺序（`config/chemical/contentpacks/` 先于模组清单），所以请在 `mods.toml`
@@ -114,5 +113,5 @@ ExamplePack.LoadedPack pack = ExamplePack.load(Path.of("docs/developers/example-
   双文件一致）见 L3 §13。
 
 完整契约见
-[`API-CONTRACT-v1.md`](../系统设计/API-CONTRACT-v1.md)，L3 步骤见
-[`V17-L3-开发者指南.md`](../系统设计/V17-L3-开发者指南.md)。
+[`API-CONTRACT-v1.md`](../API-CONTRACT-v1.md)，L3 步骤见
+[`V17-L3-开发者指南.md`](../V17-L3-开发者指南.md)。

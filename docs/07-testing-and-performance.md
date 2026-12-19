@@ -68,7 +68,7 @@ python tools/tune_catalyst_deactivation.py --check
 | 6 网络固定步 | — | n=720，avg 1.0356 ms，P95 5.945 ms |
 | 精馏核心求解（微基准） | — | 热固定步 avg 0.170–0.188 ms、P95 0.219–0.253 ms、~27.7–28.4 KiB/solve |
 
-保持性能的机制：网络脏重建/重叠合并/休眠、节点存在性 20 tick 巡检、20 tick 签名同步（容器 revision 比较，不序列化 NBT）、反应物质候选索引（不再扫描全部 123 条）、ODE 内核按内容集合缓存、按 tick 缓存邻接方块/机器/夹套查询、流量 pass 复用 id 列表、容器方块渲染按 revision 缓存填充/颜色/状态与搅拌转速快照。P2 新增的催化剂浓度/失活与气相活度都是预分配数组上的乘加，没有热路径分配；无气相物种的网络跳过压力 pass。P3.5 精馏用带区间保护的 Newton 泡点 + 确定性热启动 + 收敛后抛光，把服务器固定步 P95 从 15.324 ms 降到 0.448 ms（约 34×），精度/残差不变；详细 profiling 见 [performance-baseline](p3/performance-baseline.md)。
+保持性能的机制：网络脏重建/重叠合并/休眠、节点存在性 20 tick 巡检、20 tick 签名同步（容器 revision 比较，不序列化 NBT）、反应物质候选索引（不再扫描全部 123 条）、ODE 内核按内容集合缓存、按 tick 缓存邻接方块/机器/夹套查询、流量 pass 复用 id 列表、容器方块渲染按 revision 缓存填充/颜色/状态与搅拌转速快照。P2 新增的催化剂浓度/失活与气相活度都是预分配数组上的乘加，没有热路径分配；无气相物种的网络跳过压力 pass。P3.5 精馏用带区间保护的 Newton 泡点 + 确定性热启动 + 收敛后抛光，把服务器固定步 P95 从 15.324 ms 降到 0.448 ms（约 34×），精度/残差不变；详细 profiling 见 P3.5 性能基线记录。
 
 ## 7.5 进游戏验收清单
 
@@ -113,7 +113,7 @@ python tools/tune_catalyst_deactivation.py --check
     `SEP_CRYSTALLIZER_NOT_AVAILABLE`；dryer 改热负荷后蒸发量/含水率变化；三者物料/能量账在面板可见。
 31. **P3.5 专用服务器**：`tools/gui_test/run-p35-server-test.ps1` 在无客户端服务器上应报
     **44 项检查 / 0 FAIL**，6 网络/33 设备/28 边全部 `CONVERGED`，保存重启恢复、SLP 2/2；
-    精馏 10 级固定步 P95 ≤2 ms（实测 0.448 ms）。证据与限制见 [gui-test-plan §17](p3/gui-test-plan.md)。
+    精馏 10 级固定步 P95 ≤2 ms（实测 0.448 ms）。证据与限制见 P3 GUI 测试计划 §17。
 32. **P3.6 通道表**：用甲苯 + 硝酸 + 硫酸在 85 °C 跑多通道硝化；`ReactorScreen` 基础层出现两行通道
     （名称/净速率/累计），点 `高级` 显示条件窗口与催化剂活性；22 °C 只剩邻位、96 °C 只剩对位（窗口边界）；
     无通道的旧容器仍显示原反应速率列表。
@@ -161,7 +161,7 @@ python tools/tune_catalyst_deactivation.py --check
 
 P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制（§7.13）、催化剂寿命与压力平衡（§7.13）、
 热工况/可逆平衡场景（§7.11）、有机反应类型（§7.12）、P3.3 flowsheet 与 P3.4 连续设备/产线（§7.14）、
-迁移报告与催化剂校准、GUI 产线验收（[P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)）。
+迁移报告与催化剂校准、GUI 产线验收（P3 GUI 测试计划 §13/§14）。
 
 ## 7.9 1.32.2 实机验证（历史记录）
 
@@ -294,9 +294,9 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 ### 数据迁移与校准报告
 
-- [P2 数据迁移报告](p2/migration-report.md)：123/116/7 统计、17 类关键词表（Ea/ΔH）、
+- P2 数据迁移报告：123/116/7 统计、17 类关键词表（Ea/ΔH）、
   105 条 `--recompute`、逐条旧 duration → 新 k0、34 个催化剂显式参数、47 条人工复核、单元操作清单；
-- [P2 催化剂校准](p2/catalyst-tuning.md)：34 个催化剂条目中 14 条按温度分档（高温 8 + 中温 6），
+- P2 催化剂校准：34 个催化剂条目中 14 条按温度分档（高温 8 + 中温 6），
   723 K 参考 kd≈1.146e-4 /s、半衰期≈100.8 min，最坏点（乙苯脱氢 700 °C）半衰期 42.89 min > 30 min。
 
 ## 7.14 P3.3/P3.4 流程与产线测试
@@ -348,7 +348,7 @@ P3.5 新增 **P35DevicesSelfTest 141 + DistillationDeviceSelfTest 128 = 269 项*
 
 真实客户端证据在 `tools/gui_test/evidence/line/`（主运行 79 张截图）与
 `tools/gui_test/evidence/line/reverify/`（27 张截图）；操作/读数/未验证项见
-[P3 GUI 测试计划 §13/§14](p3/gui-test-plan.md)。要点：8 设备/8 边 `CONVERGED`、CSTR 温度/泵 RPM/
+P3 GUI 测试计划 §13/§14。要点：8 设备/8 边 `CONVERGED`、CSTR 温度/泵 RPM/
 闪蒸压力/HX UA 经 GUI 修改并 `/data get` 确认、commit 后产品罐增重、保存重进后 Holdup/参数恢复；
 P3.4-E 复测 ProcessScreen metrics/diagnostics、参数当前值与泵 20 RPM 显示三项修复。
 GUI 世界是单级闪蒸（86.19 wt%），**不是** 92.76 wt% 的两级自动化口径。
@@ -421,7 +421,7 @@ GUI 世界是单级闪蒸（86.19 wt%），**不是** 92.76 wt% 的两级自动�
 - 客户端完整跑（`-ClientSeconds 85`，历史运行）：`CLIENT: OK (main menu, 19 render checks)`；
   P3.5 新增设备/面板未纳入 `ClientRenderSelfTest`，本次发布未重跑客户端
 - 性能：10 级精馏固定步 P95 **0.448 ms**（目标 ≤2 ms）、20 反应器 **20.91 µs/tick/reactor**、
-  6 网络固定步 P95 5.945 ms；详细数据见 [performance-baseline](p3/performance-baseline.md)
+  6 网络固定步 P95 5.945 ms；详细数据见 P3.5 性能基线记录
 
 P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（§7.15）、五设备 ServerLevel/GUI（§7.15 + §17）、
 提取器质量守恒与结晶 dt 回归；P2/P3.4 的 legacy/红石/热工况/有机反应/flowsheet/产线覆盖保持。
@@ -449,9 +449,9 @@ P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（
 - `P36ChannelSelfTest` **70**（接入 `ContainerSelfTest`，真实 `ServerLevel`）：多通道选择性（乙炔 60/150 °C
   产物翻转、甲苯邻/对 1.52、乙醇醛/酸、葡萄糖 pH）、温度窗口边界、乙醛中间体链、银催化剂硫中毒 +
   氢再生、通道表 update tag（≤6/100 tick）、保存重进指标重建、旧单通道回退。读数见
-  [P3.6 报告 §6](p3/p3.6-report.md)。
+  P3.6 报告 §6。
 - `WorldgenResourceSelfTest` **160**（P3.7-1，随 1.37.0 交付）：资源方块/掉落/世界生成/预处理配方
-  与采集链元素守恒；见 [p3.7-worldgen](p3/p3.7-worldgen.md)。
+  与采集链元素守恒；见 P3.7-1 资源世界生成记录。
 
 ### GUI / 专用服务器
 
@@ -459,7 +459,7 @@ P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（
   ReactorScreen 基础/高级/重进、GuideScreen→RouteScreen、`/chemical routes` 聊天输出、保存重进。
 - 专用服务器 `run-p36-server-test.ps1`：**10 项检查 / 0 FAIL**，`/chemical routes ethyl_acetate 4` 返回
   12 条路线、nitrotoluene 无路线提示、容器产物 2.8527 g、SLP 2/2；通道表是 GUI update tag，
-  RCON 侧以 `/chemical vessel channels` 与容器 NBT 为准。记录见 [gui-test-plan §18](p3/gui-test-plan.md)。
+  RCON 侧以 `/chemical vessel channels` 与容器 NBT 为准。记录见 P3 GUI 测试计划 §18。
 
 ## 7.18 1.37.0 自动化验证
 
@@ -576,7 +576,7 @@ content reload 与回归 31（5 套件）。
 见 recipe-diagnosis/task-99）、双在线区块卸载/恢复（方块级同步 task-98 已 PASS）、2 h 本身的
 GC 窗口、趋势同步耗时、1.38/1.39 独立发行。双客户端已做真实窗口 2/8→1/8→2/8
 （`p39/dual/02`–`04`）与 block-sync `01`–`06`；2 h/10 min 细节见
-[p3.9-final §3](p3/p3.9-final.md)。
+P3.9 GUI/多人验收记录 §3。
 
 ## 7.20 1.46.0 验证数字（P4.0–P4.4，发布候选）
 
@@ -605,4 +605,4 @@ P4 新增覆盖：
 客户端均通过（2/8 → 1/8 → 2/8，双端 `flowsheet report` 逐字一致）；P4 的 2 h soak
 仍是 ABORTED / INCOMPLETE，**未标 `RELEASE_VERIFIED`**；B2/B3 服务器证据是单步
 `sandboxat`，不是完整产线；ContentPack v3 的 `ionic_reactions`/`equilibria` 只校验、
-未被运行时消费。详见 [release-1.46.0](p4/release-1.46.0.md)。
+未被运行时消费。详见 [09 变更与路线](09-changelog-and-roadmap.md)。

@@ -71,7 +71,7 @@
 - [ ] `python tools/check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn` 通过
 - [ ] 已运行 `python tools/test_check_lang.py`（如改动检查器）
 - [ ] 占位符 `%s` / `%1$s` / `%d` / `%.1f` / `%n` / `%%` 原样保留；重排语序使用定位索引；字面 `%`（如 `20%,`）未被误改
-- [ ] 术语遵循 `design-docs/归档/阶段报告/LANG-GLOSSARY.md`（社区校对中）；未使用机器翻译/占位翻译/空值
+- [ ] 术语遵循 [docs/developers/LANG-GLOSSARY.md](../docs/developers/LANG-GLOSSARY.md)（社区校对中）；未使用机器翻译/占位翻译/空值
 - [ ] 新语言注明译者与审校者；缺键回退 `en_us` 的现有行为未被改动
 - [ ] `verify.ps1 -SkipClient` 的 `LANG: OK`；新语言已切目标语言做关键界面抽查（未做请写在“未验证”）
 

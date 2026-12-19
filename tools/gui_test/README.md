@@ -210,7 +210,7 @@ the planner gates the design flow to zero and reports `INSUFFICIENT_HEAD`.
   switch), 150 s of real transport with no client, product tank 0 -> 642.72 g
   (88.78 wt% ethyl acetate), non-catalyst mass 10553.818 -> 10553.740 g
   (drift -0.0778 g), plus restart recovery and two SLP pings — see
-  `docs/p3/gui-test-plan.md` §16 and `evidence/server/line2/`. The older
+  `evidence/server/line2/`. The older
   `run-server-line-test.ps1` / §15 evidence is kept as the historical
   pre-task-35 run where the console was rejected with
   `A player is required to run this command here`.

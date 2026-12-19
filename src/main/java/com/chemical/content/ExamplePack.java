@@ -31,7 +31,7 @@ import java.util.Set;
 
 /**
  * Loader and reference implementation for the read-only V17 example pack
- * (task 17-04) at {@code design-docs/example-pack/}.
+ * (task 17-04) at {@code docs/developers/example-pack/}.
  *
  * <p>The example pack demonstrates the public mechanisms that a third-party
  * mod uses without editing Chemical:</p>
@@ -147,7 +147,7 @@ public final class ExamplePack
         if (directory == null)
             throw new ApiContractException(ApiContractException.Code.INVALID_PACK,
                     "<null>", "pack.directory", "pack directory must not be null",
-                    "pass design-docs/example-pack or your pack directory");
+                    "pass docs/developers/example-pack or your pack directory");
         if (substances == null || devices == null || solvers == null)
             throw new ApiContractException(ApiContractException.Code.INVALID_DEFINITION,
                     "<null>", "registries", "substance/device/solver registries must not be null",

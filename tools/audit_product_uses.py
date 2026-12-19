@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Product-use audit for the Chemical mod (P5.5 gate prototype).
 
-The design plan (``design-docs/design-fun-roadmap.md`` Q3) requires every
+The design plan (Q3) requires every
 *product* to have **at least two consumers in recipes or one world effect**.
 This script reads the shipped content statically (no game and no Gradle) and
 reports the products that violate that rule.

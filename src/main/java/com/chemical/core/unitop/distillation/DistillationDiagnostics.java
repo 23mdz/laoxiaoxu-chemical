@@ -7,7 +7,7 @@ package com.chemical.core.unitop.distillation;
  * solver turns it into a player-visible {@code Diagnostic}. The column never
  * fails silently and never writes a partial product. Codes are part of the
  * debug/GUI contract (P3.5-3a specification section 6.1): do not rename them
- * without updating {@code docs/p3/distillation-spec.md} and
+ * without updating the distillation specification and
  * {@code DistillationColumnDeviceTest}.</p>
  *
  * <p>The set is deliberately disjoint from {@code UnitOpDiagnostics} and

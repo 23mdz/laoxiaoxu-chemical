@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RouteBrowserTest
 {
-    /** Platform feedstocks documented in docs/p3/p3.6-data.md. */
+    /** Platform feedstocks declared in the reaction data. */
     private static final Set<String> DECLARED_ROOTS = Set.of(
             "water", "oxygen", "nitrogen", "hydrogen", "carbon_dioxide", "ammonia", "chlorine",
             "sulfuric_acid", "nitric_acid", "sodium_hydroxide", "sodium_chloride",

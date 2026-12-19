@@ -24,8 +24,8 @@
  * {@link com.chemical.api.SchemaVersion}, and the read-only example pack is
  * loaded through {@code com.chemical.content.ExamplePack} (content layer, so
  * this package keeps its JDK-plus-core-contract dependency rule). The contract is
- * written in {@code design-docs/系统设计/API-CONTRACT-v1.md} and the L3 guide
- * {@code design-docs/系统设计/V17-L3-开发者指南.md}.</p>
+ * written in {@code docs/developers/API-CONTRACT-v1.md} and the L3 guide
+ * {@code docs/developers/V17-L3-开发者指南.md}.</p>
  *
  * <h2>Minimal runnable example</h2>
  *
@@ -145,6 +145,6 @@
  * </ul>
  * <p>These are the boundaries the V17 phase plans and acceptance reports may
  * cite; the machine-readable contract remains
- * {@code design-docs/系统设计/API-CONTRACT-v1.md}.</p>
+ * {@code docs/developers/API-CONTRACT-v1.md}.</p>
  */
 package com.chemical.api;

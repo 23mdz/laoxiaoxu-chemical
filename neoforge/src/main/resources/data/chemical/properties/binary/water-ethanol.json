@@ -43,7 +43,7 @@
     "estimate": true
   },
   "source": "In-project NRTL regression of the classic 1 atm ethanol-water VLE table (see fit.source); alpha = 0.3 as in standard alcohol-water NRTL correlations. Cross-checked against the independently reported 1 atm azeotrope at x_ethanol = 0.8943, T = 78.17 degC.",
-  "uncertainty": "Correlation, not a first-principles prediction. Independent validation errors are reported in docs/p3/thermo-validation.md and asserted by ThermoValidationTest. Do not extrapolate outside the declared window.",
+  "uncertainty": "Correlation, not a first-principles prediction. Independent validation errors are asserted by ThermoValidationTest. Do not extrapolate outside the declared window.",
   "confidence": 0.75,
   "estimate": true,
   "validation": {

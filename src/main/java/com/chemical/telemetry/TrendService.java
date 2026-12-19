@@ -26,7 +26,7 @@ import java.util.UUID;
  * packet at most once per second. If a client stalls and falls more than
  * {@value #MAX_BACKLOG_SAMPLES} samples behind, the oldest samples are dropped
  * and the client receives the newest bounded window again (lossy by design,
- * documented in {@code docs/p3/p3.8-telemetry-pid.md}).</p>
+ * documented in {@code docs/14-p3.8-visualization.md}).</p>
  *
  * <p><b>Persistence policy:</b> trend history is deliberately <em>not</em>
  * persisted. Recorders live in memory, disappear when the last subscriber

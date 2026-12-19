@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """V9 a.1 multiblock pattern / asset audit for the Chemical mod.
 
-The V9 design (``design-docs/系统设计/V9-多方块设计.md`` 3.9) requires a static
+The V9 multiblock design (3.9) requires a static
 gate for the multiblock content, independent of the game and Gradle:
 
 * every ``data/<namespace>/multiblocks/*.json`` is valid JSON and follows

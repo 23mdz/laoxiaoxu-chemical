@@ -5,7 +5,7 @@
 #   * the pump RPM slider is quantised to 1 RPM and shows the real value
 #
 # It enters the existing P3.4-C line world (p3-gui-line, the world of the
-# docs/p3/gui-test-plan.md §13 acceptance), screenshots the CSTR / flash / HX
+# P3.4 GUI acceptance run), screenshots the CSTR / flash / HX
 # panels and the pump dashboard, triggers the flash single-phase diagnostic on
 # purpose (to prove the diagnostics line is not blank), restores the pressure,
 # then saves, quits and re-enters to screenshot a panel again.

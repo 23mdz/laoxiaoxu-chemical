@@ -51,8 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * increment on top of the formula baseline: +146 per C=C, +272 per C&#8801;C,
  * +180 per aromatic ring, +90 per aldehyde, -60 per carboxyl, -60 per amide,
  * +110 per nitrile and +250 per nitro group. The increments are engineering
- * estimates calibrated against the 20-substance literature audit documented in
- * {@code design-docs/progress/V7.1-combustion.md} (tolerance
+ * estimates calibrated against a 20-substance literature audit (tolerance
  * {@value #AUDIT_TOLERANCE} relative); they are ESTIMATED, never measured.
  * Motives are read from the authored functional-group tags, or detected from
  * the bond graph when a structure has no tags.</p>

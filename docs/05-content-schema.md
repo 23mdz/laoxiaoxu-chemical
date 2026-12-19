@@ -83,7 +83,7 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
 `thermal_window`、`time_behavior`、`over_reaction`、`side_reactions`、`conversion_curve`、
 `excess_reactant_behavior`、`exotherm`、`catalyst_factor`、`stir_factor`、`catalyst_loss`。
 旧数据包/存档升级时请删除这些键，迁移步骤见 [09 §9.4](09-changelog-and-roadmap.md) 与
-[P2 迁移报告](p2/migration-report.md)。
+P2 迁移报告。
 
 ## 5.4 动力学（kinetics）
 
@@ -116,7 +116,7 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
 
 失活按 `k_d(T) = k0·exp[−Ea/R·(1/T − 1/298.15)]` 衰减催化剂质量，速率乘 `C_cat^rate_order`；
 催化剂剩余质量低于声明值 1 % 时反应不再匹配（表现为逐渐变慢，补加催化剂即恢复）。
-内置数据显式写了 34 个催化剂条目；分档校准依据与具体数值见 [P2 催化剂校准](p2/catalyst-tuning.md)。
+内置数据显式写了 34 个催化剂条目；分档校准依据与具体数值见 P2 催化剂校准。
 
 ### 5.4.1 反应通道（channels，P3.6）
 
@@ -277,7 +277,7 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
   路径/限额/原子注册规则与 v2 相同；与 bundled/base 离子或已有模板/链 id 冲突时批量拒绝并保留旧状态。
 - 运行时 overlay：`electrolytes` → `IonicRegistry`，`sandbox_templates` → `VesselSandboxRunner` 模板叠加，
   `chains` → `ContentPackRuntime` 查询；`ionic_reactions`/`equilibria` 目前只校验和计数、尚无运行时消费者。
-  完整字段与测试见 [ContentPack v3](p4/contentpack-v3.md)。
+  完整字段与测试见 ContentPack v3。
 
 ## 5.8 ODE 迁移状态与样板参数
 
@@ -287,7 +287,7 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
 `solver:"ode"`）；legacy 路径与字段已删除。k0 的时间基准是
 **0.5 s/engine tick**（`OdeReactionAdapter.DT_SECONDS`，迁移工具 `--recompute` 覆盖 105 条）；重复的
 不可逆酸水解条目已删除，酸水解由可逆 `esterification` 的逆反应表达。P2 迁移逐条表、类别关键词/参数表
-与人工复核清单见 [P2 数据迁移报告](p2/migration-report.md)；P3.6 通道数据见 [p3.6-data](p3/p3.6-data.md)。
+与人工复核清单见 P2 数据迁移报告；P3.6 通道数据见 P3.6 多通道数据记录。
 
 下表是早期 9 条样板反应的标定值，保留作新增反应的参照（其余反应参数由迁移脚本按类别给出）：
 
@@ -307,7 +307,7 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
 
 ```powershell
 python tools/migrate_legacy_ode.py --check   # P2-era guard: expects 123/116, not channel-aware (see note)
-python tools/migrate_legacy_ode.py --report  # 重新生成 docs/p2/migration-report.md
+python tools/migrate_legacy_ode.py --report  # 重新生成 P2 迁移报告（历史文档，已移出公开仓库）
 python tools/tune_catalyst_deactivation.py --check --report
 python tools/audit_data.py                   # 0 problems / 0 warnings
 ```
@@ -381,7 +381,7 @@ P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格
 - 同一方向同时写 `g_ij_j_per_mol` 与 `a`/`b` 会被拒绝；能量形式只在加载层换算 `b = g/R`。
 - 缺方向、缺来源、单位错误、α 非法、T 范围反置、重复 pair、ideal 带非零 τ 都会拒绝加载。
 - 内置 4 对：水-乙醇（NRTL，拟合+独立验证）、水-乙酸（provisional estimate）、苯-甲苯（ideal 基准）、
-  乙醇-乙酸乙酯（共沸锚点）。验证数值见 [thermo-validation.md](p3/thermo-validation.md)。
+  乙醇-乙酸乙酯（共沸锚点）。验证数值见 P3.5 热力学验证记录。
 
 ```json
 {"pair": ["water", "ethanol"], "model": "nrtl", "alpha": 0.3,
@@ -432,16 +432,16 @@ P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格
 
 - 五个持久化 block entity（vessel/continuous_process/controller/pump/machine_settings）在持久化 tag
   写 `data_version`；缺键 = v1，当前 v2。网络 update tag 写 `chemical_update_tag=true` 并跳过迁移。
-- 迁移规则/默认值/守卫在 [p3.9-save-api §2](p3/p3.9-save-api.md)，不改变任何 JSON schema；
+- 迁移规则/默认值/守卫在 P3.9 存档/内容包/API 记录 §2，不改变任何 JSON schema；
   玩家内容（容器质量/纯度/溶解态/附件/设置）在迁移后保留。
 
 ## 5.14 交叉阅读
 
 - 字段如何进入引擎：[03](03-simulation-kernel.md)
-- 结构/官能团/通道/路线的完整语义：[12](12-p3.6-sandbox.md)、[p3.6-data](p3/p3.6-data.md)、
-  [route-browser](p3/route-browser.md)
-- P3.7 聚合物数据/产品/回收：[13](13-p3.7-economy.md)、[p3.7-polymer](p3/p3.7-polymer.md)
-- P3.9 内容包 v2/存档迁移/API：[p3.9-save-api](p3/p3.9-save-api.md)、[p3.9-report](p3/p3.9-report.md)
-- P3 契约/热力学/流程：[11](11-p3-flowsheet.md)、[thermo-validation](p3/thermo-validation.md)
+- 结构/官能团/通道/路线的完整语义：[12](12-p3.6-sandbox.md)、P3.6 多通道数据记录、
+  P3.6 路线浏览器记录
+- P3.7 聚合物数据/产品/回收：[13](13-p3.7-economy.md)、P3.7 聚合物记录
+- P3.9 内容包 v2/存档迁移/API：P3.9 存档/内容包/API 记录、P3.9 最终报告
+- P3 契约/热力学/流程：[11](11-p3-flowsheet.md)、P3.5 热力学验证记录
 - 如何新增内容与标定 ODE：[08](08-extending.md)
 - 红石/控压等仪器操作：[06](06-gameplay-and-instruments.md)

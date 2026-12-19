@@ -186,7 +186,7 @@ P3.5 新增 5 个连续设备，复用同一 `ContinuousProcessBlock`/`Continuou
 - 精馏塔的 `reflux` 是**设备内部 CMO 流股**（全凝器在模型内部返回），不是外部边；把内部回流
   再接一条外部边会重复计质量。`cmo=false`/部分冷凝/非平衡再沸器返回 `DIST_UNSUPPORTED_MODE`。
 - 设备读数、端口证据与专用服务器结果见 [11 §11.8](11-p3-flowsheet.md) 与
-  [P3.5 报告](p3/p3.5-report.md)。
+  P3.5 报告。
 
 ### 4.10.1 P4.2 流程设备（1.46.0）
 
@@ -202,7 +202,7 @@ P4.2 追加 5 个流程设备，复用 `ContinuousProcessBlock`/`ContinuousProce
 | `process_electrolyzer` | 电解槽 |
 
 五设备的 `ProcessScreen` 已在真实客户端逐台打开并调整参数（1.46.0 发布候选证据）；完整范围与
-验收状态见 [release-1.46.0](p4/release-1.46.0.md)。
+验收状态见 [09 变更与路线](09-changelog-and-roadmap.md)。
 
 ## 4.11 流程命令与诊断
 
@@ -273,16 +273,16 @@ P4.2 追加 5 个流程设备，复用 `ContinuousProcessBlock`/`ContinuousProce
 | 20 反应器 × 100 tick | 21.79 µs/tick/reactor（P3.5 复测 20.91） |
 | 空闲容器 | 3.5 µs/tick |
 | RK4 | 0.58 µs/step，0.01 B/step |
-| 10 级精馏固定步 | P95 0.448 ms（P3.5 服务器实测，见 [performance-baseline](p3/performance-baseline.md)） |
+| 10 级精馏固定步 | P95 0.448 ms（P3.5 服务器实测，见 P3.5 性能基线记录） |
 
 ## 4.14 交叉阅读
 
 - 反应如何决定速率/温度/压力：[03](03-simulation-kernel.md) 与 [05](05-content-schema.md)
 - 连续设备/PortGraph/产线：[11](11-p3-flowsheet.md)
-- P3.5 设备/精馏/分离：[P3.5 报告](p3/p3.5-report.md)、[精馏规格](p3/distillation-spec.md)
-- P3.6 结构沙盒/反应通道/路线：[12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、[路线浏览器](p3/route-browser.md)
-- P3.7 资源/聚合物/经济：[13](13-p3.7-economy.md)、[p3.7-worldgen](p3/p3.7-worldgen.md)
-- P3.8 趋势/PID/流程可视化：[14](14-p3.8-visualization.md)、[p3.8-telemetry-pid](p3/p3.8-telemetry-pid.md)
-- P3.9 存档/内容包/API：[p3.9-report](p3/p3.9-report.md)
+- P3.5 设备/精馏/分离：P3.5 报告、精馏规格
+- P3.6 结构沙盒/反应通道/路线：[12](12-p3.6-sandbox.md)、P3.6 报告、路线浏览器
+- P3.7 资源/聚合物/经济：[13](13-p3.7-economy.md)、P3.7-1 资源世界生成记录
+- P3.8 趋势/PID/流程可视化：[14](14-p3.8-visualization.md)、P3.8 趋势/PID 记录
+- P3.9 存档/内容包/API：P3.9 最终报告
 - 仪器操作流程与红石实验：[06](06-gameplay-and-instruments.md)
 - 如何新增器材/节点行为：[08](08-extending.md)

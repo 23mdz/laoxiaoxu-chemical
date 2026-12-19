@@ -51,7 +51,7 @@ import java.util.Optional;
  * <p>The registry is a contract layer: it records ownership and attribute
  * declarations, not Minecraft registries. The same id should be registered in
  * the game's runtime table through the public content-pack or runtime path;
- * the example in {@code design-docs/系统设计/V17-L3-开发者指南.md} shows both
+ * the example in {@code docs/developers/V17-L3-开发者指南.md} shows both
  * steps. All methods are safe for concurrent use and return immutable
  * snapshots.</p>
  */

@@ -30,7 +30,7 @@ final class ExamplePackTestSupport
 
     static Path examplePack()
     {
-        return locate("design-docs/example-pack");
+        return locate("docs/developers/example-pack");
     }
 
     /** Copies the example pack to {@code target} and returns the copy. */

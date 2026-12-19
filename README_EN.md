@@ -19,10 +19,8 @@ Later you can build **continuous production lines** from pumps, pipes, CSTRs, an
 
 It does not require chemistry knowledge. The first experiment needs only: a beaker, water, salt, and a heating mantle.
 
-![Reactor interface](tools/gui_test/evidence/p39/ui-fix/reactor-basic-real2.png)
-
 > Screenshots are local in `tools/gui_test/evidence/` (the directory is ignored by `.gitignore` and not shipped with the repository);
-> for screenshot notes see the [P3.9 report](docs/p3/p3.9-report.md).
+> acceptance summaries are in [07 Testing and Performance](docs/07-testing-and-performance.md).
 
 ## What Can It Do
 
@@ -88,9 +86,7 @@ In interfaces: stream table `R` refresh, `A` basic/advanced, `B` overlay, `Esc` 
 | Multiblock `MultiblockScreen` | Right-click an unformed controller with an empty hand / once formed, sneak-right-click or use the config wand | Status, maturity, size, ports, capacity/trays, diagnostics (up to 32, with world coordinates); assemble/disassemble/next pattern/read-only check; scroll to page through diagnostics |
 | Lab manual `GuideScreen` | Right-click `chemical:lab_manual` | 5 chapters, 20 pages; arrow keys to turn pages; particle preview; Routes |
 
-Screenshots: [PID controller](tools/gui_test/evidence/p39/ui-fix/controller-fixed-real.png),
-[topology overlay](tools/gui_test/evidence/p39/ui-fix/overlay-fixed-real.png),
-[stream table](tools/gui_test/evidence/p39/11-stream-streams-basic.png).
+Screenshots are local in `tools/gui_test/evidence/p39/` (not shipped with the repository).
 
 ## 10 Mini Experiments
 
@@ -112,16 +108,16 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 ## Screenshots and Documentation
 
 - Beginner entry: [docs/00-新手入门.md](docs/00-新手入门.md)
-- Full documentation index: [docs/README.md](docs/README.md)
+- Full documentation index: [docs/README.md](docs/README.md); flowsheets/production lines in [11](docs/11-p3-flowsheet.md); structure sandbox/reaction channels/routes in [12](docs/12-p3.6-sandbox.md); polymers/survival economy in [13](docs/13-p3.7-economy.md); trends/PID/visualization in [14](docs/14-p3.8-visualization.md); saves/content packs/API in [05 content schema](docs/05-content-schema.md) and [08 extending](docs/08-extending.md); developer docs in [docs/developers/](docs/developers/V17-L3-开发者指南.md); historical milestones/report summaries in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)
 - Gameplay and instruments: [docs/06-gameplay-and-instruments.md](docs/06-gameplay-and-instruments.md)
 - Example scenario: [docs/10-thermal-demo.md](docs/10-thermal-demo.md)
 - Continuous production lines: [docs/11-p3-flowsheet.md](docs/11-p3-flowsheet.md)
 - Trends/PID/stream table: [docs/14-p3.8-visualization.md](docs/14-p3.8-visualization.md)
 - Survival economy: [docs/13-p3.7-economy.md](docs/13-p3.7-economy.md)
-- P3.9 final report: [docs/p3/p3.9-report.md](docs/p3/p3.9-report.md)
+- Historical milestones and acceptance summary: [docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md)
 
 > Screenshots are all local in `tools/gui_test/evidence/**` (`.gitignore`d, not shipped with the repository);
-> the corresponding operation logs and acceptance conclusions are in `docs/p3/`.
+> the corresponding acceptance summary is in [docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md).
 
 ## Technical Details (Developers / Data Pack Authors)
 
@@ -187,7 +183,7 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 - Gases must be sealed — otherwise they **leak, with particle effects and hazards**
 - Create-style modular apparatus: attached devices are 3D models that depend on their container and drop when the container is disassembled
 - Create-style piping: pipes are buffers (250 mL each), pumps circulate fluid along the player's pipe layout; a pump's tank holds 2 L of water and can self-prime up to 1 L from adjacent water blocks
-- Full documentation index: [docs/README.md](docs/README.md); P2 migration/catalyst reports in [docs/p2/](docs/p2/migration-report.md); P3 flowsheets/production lines in [docs/11](docs/11-p3-flowsheet.md), the [P3.4 report](docs/p3/p3.4-report.md), and the [P3.5 report](docs/p3/p3.5-report.md); the distillation spec in [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md); P3.6 sandbox/channels/routes in [docs/12](docs/12-p3.6-sandbox.md), the [P3.6 report](docs/p3/p3.6-report.md), [design](docs/p3/p3.6-design.md), [data](docs/p3/p3.6-data.md), and [route browser](docs/p3/route-browser.md); P3.7 polymers/economy in [docs/13](docs/13-p3.7-economy.md) and [p3.7-economy](docs/p3/p3.7-economy.md); P3.8 control/visualization in [docs/14](docs/14-p3.8-visualization.md) and [p3.8-telemetry-pid](docs/p3/p3.8-telemetry-pid.md); the P3.9 saves/content packs/API report in [p3.9-report](docs/p3/p3.9-report.md)
+- Full documentation index: [docs/README.md](docs/README.md); flowsheets/production lines in [11](docs/11-p3-flowsheet.md); structure sandbox/reaction channels/routes in [12](docs/12-p3.6-sandbox.md); polymers/survival economy in [13](docs/13-p3.7-economy.md); trends/PID/visualization in [14](docs/14-p3.8-visualization.md); saves/content packs/API in [05 content schema](docs/05-content-schema.md) and [08 extending](docs/08-extending.md); developer docs in [docs/developers/](docs/developers/V17-L3-开发者指南.md); historical milestones/report summaries in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)
 - Everything is data-driven and replaceable — see [docs/08-extending.md](docs/08-extending.md); JSON field reference in [docs/05-content-schema.md](docs/05-content-schema.md); test checklist in [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
 
 ### Addon Development
@@ -253,12 +249,12 @@ python tools\tune_catalyst_deactivation.py --check      :: catalyst deactivation
 ```
 
 The scripts terminate leftover game server processes, run the headless chemistry self-test (the server stops itself), and replay every documented experiment through the reaction engine; the client smoke test waits for the main menu and then ends the game — no manual supervision needed. Logs are in `tools\logs\`.
-A current passing run reports `SELFTEST: OK (2571 checks + 29 walkthroughs)`; `./gradlew test` runs 2268 JUnit tests across 288 suites, and the client smoke test reports 22 render checks.
+A current passing run reports `SELFTEST: OK (2571 checks + 29 walkthroughs)`; `./gradlew test` runs 2296 JUnit tests across 290 suites, and the client smoke test reports 22 render checks.
 V9-a.1 evidence (`verify.ps1 -SkipClient`): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
 Verified with stated caveats: block-level sync PASS with two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table) (placed objects were visible in both windows within 1.06-1.43 s), and a genuine 2-hour clean 6/33 soak test (7326.7 s, every sample 6/6 CONVERGED, TPS 20.000, MSPT 0.652 ms, no NaN). In that test the original P3.4 line's drift of -239.685 g came entirely from the sulfuric acid catalyst sink (-239.850 g); non-catalytic drift was +0.165 g (PASS). A 10-minute 6/33 bypass run added heap/GC/NIC data (mean heap 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx); in-game content pack hot-injection now passes without a restart (bad packs are rejected and old content is kept).
-Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
+Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; acceptance summary in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)).
 
-P4.5 status in 1.46.0: the five new process devices have been opened and adjusted in a real client; P4.4 ContentPack v3 and P4.3 B2/B3 data have automated and dedicated-server evidence. The P4 2-hour soak test and the P4 dual-client run are still in progress and are not yet claimed to pass; 1.46.0 is a release candidate, not `RELEASE_VERIFIED`. See [docs/p4/release-1.46.0.md](docs/p4/release-1.46.0.md).
+P4.5 status in 1.46.0: the five new process devices have been opened and adjusted in a real client; P4.4 ContentPack v3 and P4.3 B2/B3 data have automated and dedicated-server evidence. The P4 2-hour soak test and the P4 dual-client run are still in progress and are not yet claimed to pass; 1.46.0 is a release candidate, not `RELEASE_VERIFIED`. See [09 changelog and roadmap](docs/09-changelog-and-roadmap.md).
 
 > `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: its fixed baseline is the pre-P3.6 123 reactions / 116 top-level ODE entries, while 1.46.0 ships 137 reactions / 130 top-level ODE entries, so it reports a count drift and flags the 13 multi-channel reactions (whose `kinetics` live inside each channel) as missing. It is not a release gate; the data audit and JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` cover the channel schema. See [docs/05 §5.8](docs/05-content-schema.md).
 

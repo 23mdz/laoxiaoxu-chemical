@@ -201,7 +201,7 @@ public interface DeviceSpi
      *
      * <p>The example pack's {@code devices.json} is parsed into descriptors.
      * A mod that needs a tick callback implements {@link DeviceSpi} directly
-     * (see the example class in {@code design-docs/example-pack/}).</p>
+     * (see the example class in {@code docs/developers/example-pack/}).</p>
      */
     record Descriptor(String id, String owner, List<PortSpec> ports,
                       Set<String> capabilities, String modelId) implements DeviceSpi

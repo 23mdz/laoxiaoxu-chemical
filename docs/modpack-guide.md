@@ -176,10 +176,10 @@ peat_veins_per_chunk = 4
 | 6 网络固定步 | — | avg 1.0356 ms，P95 5.945 ms |
 
 - 完整表与条件见 [07 §7.4](07-testing-and-performance.md)。
-- **128 设备 / 64 组件没有实测**，只是 V5 的压测方案（[stress-128](../tools/benchmark/stress-128.md)）；
+- **128 设备 / 64 组件没有实测**，只是 V5 的压测方案（V5 历史压测方案）；
   不要把 128 当架构上限，V5 目标是 1000+ 设备/20 人，尚未验证。
 - 整合包如果大幅增加反应/网络规模，应先用 `pwsh -File tools/verify.ps1 -SkipClient` 跑基线，
-  再按 [stress-128](../tools/benchmark/stress-128.md) 的方法记录。
+  再按 V5 压测方案的方法记录。
 
 ## 已知限制（整合包相关）
 

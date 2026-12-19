@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Everything asserted here is pure client logic over a server snapshot, so it
  * runs in {@code gradlew test} without a game instance. The pixel rendering and
  * the real server snapshot are covered by the client self-test and the GUI
- * verification run (see {@code docs/p3/p3.8-streams-art.md}).</p>
+ * verification run (see {@code docs/14-p3.8-visualization.md}).</p>
  */
 class StreamTableScreenTest
 {

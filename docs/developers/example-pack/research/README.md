@@ -48,4 +48,4 @@
   当前 V17/V17.1 没有公开入口（V17.1 的 `ChemicalApi`/`DeviceSpi` Javadoc 也明确
   “research/progression is not part of the v1 API”）。
 
-背景与边界见 [`V17-L3-开发者指南.md`](../../系统设计/V17-L3-开发者指南.md) §11。
+背景与边界见 [`V17-L3-开发者指南.md`](../../V17-L3-开发者指南.md) §11。

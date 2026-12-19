@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "infection",
-  "source": "design-docs/design-drug-effects.md 3.6 (2026-12-12): blade wounds 20%, chemical burns 10%, other wounds 2%; infection 0..100 with three levels at 25/55/85; antibiotic course clears one level per dose; H2O2 / iodine / hypochlorite prevent infection. Every numeric value is an ESTIMATED game-balance approximation, not medical data.",
+  "source": "drug-effects design notes 3.6 (2026-12-12): blade wounds 20%, chemical burns 10%, other wounds 2%; infection 0..100 with three levels at 25/55/85; antibiotic course clears one level per dose; H2O2 / iodine / hypochlorite prevent infection. Every numeric value is an ESTIMATED game-balance approximation, not medical data.",
   "trigger": {
     "chance": {
       "blade": 0.20,

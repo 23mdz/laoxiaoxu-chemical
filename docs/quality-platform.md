@@ -14,7 +14,7 @@
 | # | 类别 | 检查项 | 本轮证据 | 状态 |
 | --- | --- | --- | --- | --- |
 | 1 | 包边界与依赖方向 | core/sim/api 不得 import Minecraft；只许向下依赖 | 源码 grep（2026-12-13）：`sim` 0 个文件、`api` 0 个文件、`core` **1 个文件**引用 MC——`core/polymer/PolymerCatalog.java`，是 `CoreNoMinecraftTest` 里写死的唯一例外；它同时反向 import `chemistry.FormulaParser`/`chemistry.SubstanceManager` | ⚠️ 部分：1 条文档化例外未清 |
-| 2 | 无魔法数字（命名常量 + 单位注释） | 公共面不得裸数字 | 未做全量复核。抽查 `MaterialRegistry`（`AMBIENT_PRESSURE_KPA`、四个 `*_HEAT_LOSS_FACTOR`）、`EffectRegistry`（`DOSE_PRECISION_G`、`MIN/MAX_LEVEL`）、`SearchConfig`（`MIN/MAX_TIMEOUT_MS`）均有命名常量；`tools/audit/perf_readability.md` §P2-8 在 1.30.0 记录过成批魔法数字，**此后未复查** | ⚠️ 无 CI 门禁 |
+| 2 | 无魔法数字（命名常量 + 单位注释） | 公共面不得裸数字 | 未做全量复核。抽查 `MaterialRegistry`（`AMBIENT_PRESSURE_KPA`、四个 `*_HEAT_LOSS_FACTOR`）、`EffectRegistry`（`DOSE_PRECISION_G`、`MIN/MAX_LEVEL`）、`SearchConfig`（`MIN/MAX_TIMEOUT_MS`）均有命名常量；早期可读性审计 §P2-8 在 1.30.0 记录过成批魔法数字，**此后未复查** | ⚠️ 无 CI 门禁 |
 | 3 | 公共类注释写“解决什么问题 + 不变量 + 调用方” | 抽查公共类，三件事齐全 | 本轮抽查并补齐 5 个：`core.effect.EffectRegistry`、`core.search.SearchProvider`、`chemistry.hazard.HazardClassifier`、`chemistry.hazard.ToxicityEffects`、`chemistry.MaterialRegistry`（只改注释，逻辑零改动）；新增 5 个 `package-info.java`：`core/effect`、`core/search`、`chemistry/hazard`、`chemistry/template`、`reaction/generator`。全仓 `package-info.java` 共 8 个 | ✅ 抽查 5/5；❌ 无覆盖率自动检查 |
 | 4 | 状态可变性显式 | record 不可变；可变字段在注释里声明 | 抽查的 5 个类均补了 `Mutable state` 说明（如 `EffectRegistry` 的 static 快照、`HazardClassifier` 的规则快照）；`HazardAssessment`/`ReactionFamilyTemplate`/`SearchConfig` 为不可变契约 | ⚠️ 抽查通过，未全量 |
 | 5 | 自测与产品代码分离 | `com.chemical.debug` 移出主产物 | **未做**：`src/main/java/com/chemical/debug` 仍有 **29 个 .java** 与产品代码同源集（全仓 479 个 .java） | ❌ 未达标 |
@@ -80,7 +80,7 @@
 
 ### 3.2 场景预算与历史实测（引用，不重跑）
 
-来自 `tools/benchmark/stress-128.md` §“现有预算”与 [07 测试与性能](07-testing-and-performance.md) §7.4：
+来自 [07 测试与性能](07-testing-and-performance.md) §7.4：
 
 | 场景 | 预算 | 历史实测 |
 | --- | --- | --- |
@@ -100,7 +100,7 @@
 
 ### 4.1 为什么有这条线
 
-design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人”目标。当前最大在库规模实测是 **20 网络 / 100 节点**（`NetworkSelfTest.scaleBudget`），128 设备的方案 `tools/benchmark/stress-128.md` 也**未执行**；1000 设备没有任何实测数据。
+design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人”目标。当前最大在库规模实测是 **20 网络 / 100 节点**（`NetworkSelfTest.scaleBudget`），128 设备的方案也**未执行**；1000 设备没有任何实测数据。
 
 ### 4.2 方法（供后续执行）
 
@@ -109,14 +109,14 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 3. **预热**：全部产线 commit 后跑 5 分钟（JIT/缓存/稳态），期间不采样。
 4. **采样**：稳态后连续 10 分钟，记录：TPS/MSPT 的 P50/P95/P99/max；每线 `flowsheet report` 的 iterations/residual；`jcmd <pid> GC.heap_info` + GC 日志；`[PERF]` 行；每系统预算消耗（`/chemical budgets`）。若加 20 个模拟玩家，同时记录网络包量与区块加载。
 5. **通过条件**：TPS 20 不掉（无 tick 超时）；MSPT P95 在场景预算内且全服预算 2 ms 不被单个系统长期吃满；无崩溃/无 NaN/Inf/无持续 GC 停顿；保存→重启→重进后 20 条线全部恢复且 `CONVERGED`。
-6. **证据**：日志放 `tools/logs/stress-1000/`（`tools/logs/` 已被 `.gitignore` 忽略）；结果回填本文与 `tools/benchmark/` 的方案文件；没有实测就保持“未执行”。
+6. **证据**：日志放 `tools/logs/stress-1000/`（`tools/logs/` 已被 `.gitignore` 忽略）；结果回填本文与 [07 测试与性能](07-testing-and-performance.md)；没有实测就保持“未执行”。
 
 ### 4.3 当前状态
 
 | 剧本 | 状态 |
 | --- | --- |
 | 1000 设备 / 20 线 | **未执行**，无数据 |
-| 128 设备 / 64 组件（stress-128.md） | **未执行**，方案已有 |
+| 128 设备 / 64 组件 | **未执行**，方案已有 |
 | design §4 弹性剧本（100 酸坑 + 50 网络 + 连续爆炸） | **未执行** |
 | 20 网络 / 100 节点 | 已测（见 §3.2） |
 
@@ -128,10 +128,10 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 
 ### 5.1 合并前清单（每功能）
 
-1. **L1 玩家层**：`docs/player-guide-v1-v6.md` 有“是什么 + 怎么用”，无开发术语、无制作步骤与产出比例内容；
+1. **L1 玩家层**：`docs/00-新手入门.md` 的 §0.9 玩家手册有“是什么 + 怎么用”，无开发术语、无制作步骤与产出比例内容；
 2. **L2 数据层**：`docs/data-pack-v1-v6.md` 有新字段一行说明 + 可运行 JSON 示例；
 3. **L3 开发层**：`docs/dev-extend-v1-v6.md` 有 API/SPI 示例，且与真实类名/签名一致；
-4. `docs/README.md` 索引已更新（四份新文档各一行）；
+4. `docs/README.md` 索引已更新（相关文档各一行；V1–V6 玩家手册并入 00 §0.9）；
 5. 阶段报告末尾有可读性自查、性能数字（未重跑要标注）、文档清单；
 6. 示例 JSON 可解析、相对链接可解析、无受限物品/制作步骤内容。
 
@@ -147,7 +147,7 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 | --- | --- |
 | 新文档 JSON 示例（8 个代码块） | 全部 `json.loads` 通过：**8/8** |
 | 相对链接 | 四份新文档 + `docs/README.md` 共 **120** 个相对链接，缺失 **0** |
-| 受限内容词表（危险品获取/制作步骤/产出比例等） | 四份新文档命中 **0**（`player-guide`/`data-pack`/`dev-extend`/`quality-platform`） |
+| 受限内容词表（危险品获取/制作步骤/产出比例等） | 四份新文档命中 **0**（`00-新手入门`/`data-pack`/`dev-extend`/`quality-platform`） |
 | `compileJava` | BUILD SUCCESSFUL（7s，`--offline`；既有 7 条 deprecation 告警，非本轮引入） |
 | JUnit / SELFTEST / soak | JUnit **1396 / 0**、SELFTEST **2357 + 29 walkthroughs / 0 FAIL**（2026-12-13 预算任务实跑；本作者复跑 3 个新增测试类 BUILD SUCCESSFUL 10s）；2 h soak **未重跑**（历史 0.652 ms，1.40.0） |
 
@@ -159,7 +159,7 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 
 | 时段 | 动作 | 验收 |
 | --- | --- | --- |
-| 0:00–0:20 | 读 [L1 玩家手册](player-guide-v1-v6.md) §1–§3；读 [02 架构](02-architecture.md) §2.1 分层 | 能说出“数据 → 注册表 → sim/core → 适配 → 世界层”的方向 |
+| 0:00–0:20 | 读 [00 §0.9 玩家手册](00-新手入门.md) §1–§3；读 [02 架构](02-architecture.md) §2.1 分层 | 能说出“数据 → 注册表 → sim/core → 适配 → 世界层”的方向 |
 | 0:20–1:00 | 按 [05 §5.2](05-content-schema.md#52-物质substance) 写一个新物质 JSON（id/formula/state/density/molar_mass/flags） | `python tools/audit_data.py` 的 substances 计数 +1、problems=0 |
 | 1:00–1:40 | 按 [05 §5.3](05-content-schema.md#53-反应reaction) 加一条 ODE 反应（`kinetics.solver=ode`，inputs/outputs 克数 > 0） | 同上：reactions 计数 +1；`/chemical audit content` 无报错 |
 | 1:40–2:20 | 按 [L2 §1](data-pack-v1-v6.md) 给新物质写一条 `rules.json` 规则（或手写 hazards.json 覆盖） | `/chemical dump substance <id>` 能看到四维等级不再是 UNKNOWN |

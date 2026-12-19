@@ -19,10 +19,8 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 它不要求你懂化学。第一个实验只需要：烧杯、水、盐、加热套。
 
-![反应釜界面](tools/gui_test/evidence/p39/ui-fix/reactor-basic-real2.png)
-
 > 截图在本地 `tools/gui_test/evidence/`（该目录被 `.gitignore` 忽略，不随仓库发布）；
-> 截图说明见 [P3.9 报告](docs/p3/p3.9-report.md)。
+> 验收摘要见 [07 测试与性能](docs/07-testing-and-performance.md)。
 
 ## 能做什么
 
@@ -88,9 +86,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 | 多方块 `MultiblockScreen` | 空手右击未成型控制器 / 成型后潜行右击或配置手杖 | 状态、成熟度、尺寸、端口、容量/板数、诊断（最多 32 条，带世界坐标）；组装/拆解/下一个图案/只读检查；滚轮翻诊断 |
 | 实验手册 `GuideScreen` | 右击 `chemical:lab_manual` | 5 章 20 页；方向键翻页；粒子预览；Routes |
 
-截图：[PID 控制器](tools/gui_test/evidence/p39/ui-fix/controller-fixed-real.png)、
-[拓扑叠加](tools/gui_test/evidence/p39/ui-fix/overlay-fixed-real.png)、
-[流股表](tools/gui_test/evidence/p39/11-stream-streams-basic.png)。
+截图见本地 `tools/gui_test/evidence/p39/`（不随仓库发布）。
 
 ## 10 个小实验
 
@@ -118,10 +114,10 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - 连续产线：[docs/11-p3-flowsheet.md](docs/11-p3-flowsheet.md)
 - 趋势/PID/流股表：[docs/14-p3.8-visualization.md](docs/14-p3.8-visualization.md)
 - 生存经济：[docs/13-p3.7-economy.md](docs/13-p3.7-economy.md)
-- P3.9 最终报告：[docs/p3/p3.9-report.md](docs/p3/p3.9-report.md)
+- 历史里程碑与验收摘要：[docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md)
 
 > 截图都在本地 `tools/gui_test/evidence/**`（`.gitignore`，不随仓库发布）；
-> 对应的操作记录与验收结论见 `docs/p3/`。
+> 对应的验收摘要见 [docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md)。
 
 ## 技术细节（开发者 / 数据包作者）
 
@@ -187,7 +183,7 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 - 气体必须密封——否则会**泄漏，带粒子效果与危险**
 - Create 风格模块化设备：安装的装置是依赖其容器的 3D 模型，容器拆解时随之掉落
 - Create 风格管路：管道是缓冲（每个 250 mL），泵沿玩家的管道布局循环流体；泵的储罐可装 2 L 水，并可从相邻水方块自吸最多 1 L
-- 完整文档索引：[docs/README.md](docs/README.md)；P2 迁移/催化剂报告在 [docs/p2/](docs/p2/migration-report.md)；P3 流程/产线在 [docs/11](docs/11-p3-flowsheet.md)、[P3.4 报告](docs/p3/p3.4-report.md) 与 [P3.5 报告](docs/p3/p3.5-report.md)；蒸馏规范在 [docs/p3/distillation-spec.md](docs/p3/distillation-spec.md)；P3.6 沙盒/通道/路线在 [docs/12](docs/12-p3.6-sandbox.md)、[P3.6 报告](docs/p3/p3.6-report.md)、[设计](docs/p3/p3.6-design.md)、[数据](docs/p3/p3.6-data.md) 与 [路线浏览器](docs/p3/route-browser.md)；P3.7 聚合物/经济在 [docs/13](docs/13-p3.7-economy.md) 与 [p3.7-economy](docs/p3/p3.7-economy.md)；P3.8 控制/可视化在 [docs/14](docs/14-p3.8-visualization.md) 与 [p3.8-telemetry-pid](docs/p3/p3.8-telemetry-pid.md)；P3.9 存档/内容包/API 报告在 [p3.9-report](docs/p3/p3.9-report.md)
+- 完整文档索引：[docs/README.md](docs/README.md)；流程/产线见 [11](docs/11-p3-flowsheet.md)；结构沙盒/反应通道/路线见 [12](docs/12-p3.6-sandbox.md)；聚合物/生存经济见 [13](docs/13-p3.7-economy.md)；趋势/PID/可视化见 [14](docs/14-p3.8-visualization.md)；存档/内容包/API 见 [05 数据格式](docs/05-content-schema.md) 与 [08 扩展指南](docs/08-extending.md)；开发者文档见 [docs/developers/](docs/developers/V17-L3-开发者指南.md)；历史里程碑/报告摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)。
 - 一切数据驱动、可替换——见 [docs/08-extending.md](docs/08-extending.md)；JSON 字段参考在 [docs/05-content-schema.md](docs/05-content-schema.md)；测试清单在 [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
 
 ### Addon 开发
@@ -253,12 +249,12 @@ python tools\tune_catalyst_deactivation.py --check      :: 催化剂失活分级
 ```
 
 脚本会终止残留的游戏服务器进程，运行无头化学自测（服务器会自行停止），通过反应引擎重放每个文档化实验；客户端冒烟测试则等待主菜单出现后结束游戏——无需人工监督。日志位于 `tools\logs\`。
-当前一次通过的运行会报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`；`./gradlew test` 在 288 个套件中运行 2268 个 JUnit 测试，客户端冒烟测试报告 22 项渲染检查。
+当前一次通过的运行会报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`；`./gradlew test` 在 290 个套件中运行 2296 个 JUnit 测试，客户端冒烟测试报告 22 项渲染检查。
 V9-a.1 证据（`verify.ps1 -SkipClient`）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
 带保留条件的已验证项：两个真实游戏客户端（2/8 -> 1/8 -> 2/8，服务端权威流股表）的方块级同步 PASS（放置物在两个窗口中均于 1.06-1.43 s 内可见），以及一次真正的 2 小时干净 6/33 浸泡测试（7326.7 s，每个采样均为 6/6 CONVERGED，TPS 20.000，MSPT 0.652 ms，无 NaN）。该测试中原始 P3.4 产线漂移 -239.685 g 完全来自硫酸催化剂汇（-239.850 g）；非催化漂移为 +0.165 g（PASS）。一次 10 分钟 6/33 旁路运行补充了堆/GC/NIC 数据（堆均值 927.57 MB，YGC +7 / FGC 0，TPS 20，+24,172 rx / +16,928 tx），游戏内内容包热注入现在无需重启即可通过（坏包被拒绝，旧内容保留）。
-仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在 `evidence/p39/ui-fix/`：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；见 `docs/p3/p3.9-report.md` 与 `docs/p3/p3.9-final.md`）。
+仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在 `evidence/p39/ui-fix/`：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；验收摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)）。
 
-1.46.0 中的 P4.5 状态：五个新流程设备已在真实客户端中打开并调整；P4.4 ContentPack v3 与 P4.3 B2/B3 数据有自动化与专用服务器证据。P4 的 2 小时浸泡测试与 P4 双客户端运行仍在进行，尚未宣称通过；1.46.0 是发布候选，不是 `RELEASE_VERIFIED`。见 [docs/p4/release-1.46.0.md](docs/p4/release-1.46.0.md)。
+1.46.0 中的 P4.5 状态：五个新流程设备已在真实客户端中打开并调整；P4.4 ContentPack v3 与 P4.3 B2/B3 数据有自动化与专用服务器证据。P4 的 2 小时浸泡测试与 P4 双客户端运行仍在进行，尚未宣称通过；1.46.0 是发布候选，不是 `RELEASE_VERIFIED`。见 [09 变更与路线](docs/09-changelog-and-roadmap.md)。
 
 > `tools/migrate_legacy_ode.py --check` 是 P2 时代的迁移守卫：其固定基线是 P3.6 之前的 123 条反应 / 116 个顶层 ODE 条目，而 1.46.0 发布 137 条反应 / 130 个顶层 ODE 条目，因此它会报告数量漂移，并把 13 条多通道反应（其 `kinetics` 位于各通道内部）报为缺失。它不属于发布门槛；数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖通道 schema。见 [docs/05 §5.8](docs/05-content-schema.md)。
 

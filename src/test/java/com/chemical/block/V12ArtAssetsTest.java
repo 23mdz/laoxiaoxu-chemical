@@ -29,8 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * tokens, the item outline rule, the pump UV fix and the rollback backup.
  *
  * <p>These run headlessly (no client boot). The in-game look is verified by the
- * preview sheets in {@code art/previews/} referenced from
- * {@code design-docs/归档/阶段报告/V12-art-report.md}.</p>
+ * preview sheets in {@code art/previews/}.</p>
  */
 class V12ArtAssetsTest
 {

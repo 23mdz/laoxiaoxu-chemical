@@ -1,6 +1,6 @@
 # 11 P3 流程仿真（Flowsheet）
 
-[文档库首页](README.md) · 上一章：[10 实验剧本](10-thermal-demo.md) · 附录：[P3.4 里程碑报告](p3/p3.4-report.md)
+[文档库首页](README.md) · 上一章：[10 实验剧本](10-thermal-demo.md) · 附录：P3.4 里程碑报告
 
 > 适用版本：`chemical-1.40.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-05
 
@@ -78,7 +78,7 @@ P3 core 统一使用 SI 形式（`com.chemical.core.Units`），GUI/存档边界
 泡点/露点/等温闪蒸）与 P3.5 **tier-2**（NRTL 活度系数 + γ-φ 泡/露点/闪蒸/共沸，φ=1 显式）。缺数据或
 超范围时返回 `Optional.empty`/抛 `MissingThermoDataException`，绝不外推或静默 clamp。反应热已包含在
 物种生成焓里，设备只做 `H_out = H_in ± Q`，不重复加反应热。tier-2 的数值/验证见
-[thermo-validation](p3/thermo-validation.md)。
+P3.5 热力学验证记录。
 
 ## 11.4 世界装置图 → PortGraph
 
@@ -225,7 +225,7 @@ GUI 世界没有重建两级闪蒸，因此 **92.76 wt% 只由 `ProductionLineSe
 ## 11.8 P3.5：热力学 tier-2、PFR、精馏、萃取 / 结晶 / 干燥
 
 P3.5 在 P3.4 的同一套 `FlowDevice`/`PortGraph`/固定步调度上增加 5 个 core 设备、tier-2 热力学与
-5 个 MC 方块。完整交付/证据/限制见 [P3.5 里程碑报告](p3/p3.5-report.md)。
+5 个 MC 方块。完整交付/证据/限制见 P3.5 里程碑报告。
 
 ### 11.8.1 热力学 tier-2（NRTL / γ-φ）
 
@@ -235,7 +235,7 @@ P3.5 在 P3.4 的同一套 `FlowDevice`/`PortGraph`/固定步调度上增加 5 �
 - `properties/binary/` 4 个 pair：水-乙醇（NRTL，11 点拟合 + 3 留出点 + 共沸点独立验证）、
   水-乙酸（provisional estimate，不用于设计）、苯-甲苯（ideal 基准）、乙醇-乙酸乙酯（共沸单点锚定）。
   水-乙醇独立验证最大 |ΔT| **0.152 K**、|Δy| **0.0039**；共沸 T=351.3565 K、Δx=+0.0152。详见
-  [thermo-validation](p3/thermo-validation.md)。
+  P3.5 热力学验证记录。
 - `GammaPhiVleModel`：`y_iP = x_iγ_iPsat_i`，φ=1 显式；泡/露点/等温闪蒸/共沸；缺参精确调用失败，
   ideal 近似是单独命名 API 且结果带 warning。
 - `SolverSelector`：RK4 边界 |λ|h≤2.78、安全系数 0.5，override `auto/rk4/bdf1`，BDF2/Radau 显式拒绝；
@@ -259,7 +259,7 @@ P3.5 在 P3.4 的同一套 `FlowDevice`/`PortGraph`/固定步调度上增加 5 �
 
 ### 11.8.3 精馏塔（CMO 平衡级）
 
-模型等级、方程与验收冻结在 [精馏规格](p3/distillation-spec.md)：**简化平衡级 + 恒摩尔流（CMO）**，
+模型等级、方程与验收冻结在 精馏规格：**简化平衡级 + 恒摩尔流（CMO）**，
 N 只数塔内平衡级，全凝器不计、再沸器为独立部分汽化边界（总 VLE 边界 N+1）；`cmo=false`/部分冷凝/
 非平衡再沸器一律 `DIST_UNSUPPORTED_MODE`。
 
@@ -290,7 +290,7 @@ R 单变量（只改 R）：x_D 0.74659 → 0.75935 → 0.77429、x_B 0.21871 �
 Watson 锚点、Antoine 上限 366.63→**373.65 K**（带 source/uncertainty/estimate）。性能：服务器 120 s
 固定步 n=120 avg **0.3036 ms**、**P95 0.448 ms**、P99 0.878 ms（目标 ≤2 ms；优化前 P95 15.324 ms，
 约 34×）；核心求解热路径 avg 0.17–0.19 ms、P95 0.22–0.25 ms、~28 KiB/solve（见
-[performance-baseline](p3/performance-baseline.md)）。诊断：缺 VLE/超温/干板/断汽/不收敛/共沸/
+P3.5 性能基线记录）。诊断：缺 VLE/超温/干板/断汽/不收敛/共沸/
 过指定/能量缺数据都显式返回 `DIST_*`，不写未收敛产品。
 
 ### 11.8.4 萃取 / 结晶 / 干燥
@@ -327,7 +327,7 @@ extract 9086.79 g；crystallizer 温度 10→5 ℃、固体 729.04 g；dryer 热
 +21.95 g 水；distillation R 2→2.25、馏出液 171.51 g（88.9 wt%）；保存重进恢复。专用服务器
 （6 网络/33 设备/28 边，120 s commit）：PFR +0.0122 g、extractor 0.0000 g、crystallizer 0、
 dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保存重启恢复、SLP 2/2。
-证据路径 `tools/gui_test/evidence/p35/**`、记录见 [gui-test-plan §17](p3/gui-test-plan.md)。
+证据路径 `tools/gui_test/evidence/p35/**`、记录见 P3 GUI 测试计划 §17。
 
 ### 11.8.6 P3.5 测试与限制
 
@@ -337,7 +337,7 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 - 限制：标准案例设计受限（xD 0.759347 < 0.80、D\* interim）；精馏是 CMO 不是 MESH（无水力学/
   液泛/压降/级效率/动态持留，φ=1、混合焓忽略）；分离是简化模型（萃取显式 K、结晶溶解度表、
   干燥只蒸发最易挥发组分）；tier-2 只有 4 个二元对且部分为 provisional/单锚点；乙醇高温物性是
-  estimate 扩展；双客户端/长期浸泡/分配率未验证。完整列表见 [P3.5 报告 §8](p3/p3.5-report.md)。
+  estimate 扩展；双客户端/长期浸泡/分配率未验证。完整列表见 P3.5 报告 §8。
 
 ## 11.9 生存用途：`chemical:protective_coating`
 
@@ -367,7 +367,7 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪蒸 β=0.832、气相富乙醇
 （y=0.534 vs x=0.332）、物料平衡差 0.002 g；换热器热侧 Q=11975 W vs UA/LMTD 11974 W；
 加热器温升 5.98 K vs 预期 5.98 K；产线指标见 §11.7；P3.5 读数见 §11.8 与
-[P3.5 报告](p3/p3.5-report.md)。
+P3.5 报告。
 
 ### 命令
 
@@ -388,7 +388,7 @@ CSTR X=0.3368（手算 0.3440，差 0.0072）且低于批次平衡 0.6312；闪�
   PFR 段数/萃取 K/结晶温度/干燥热负荷/精馏 R 的真实 GUI 修改、commit 输运、保存重进。
 - `tools/gui_test/evidence/p35/server/`：专用服务器 `results.json`（**44/0**）、`rcon-transcript.txt`、
   控制台日志；首轮 2 FAIL 的基线在 `task45-baseline-server/`。
-- 记录与未验证项见 [P3 GUI 测试计划 §13/§14/§17](p3/gui-test-plan.md)。
+- 记录与未验证项见 P3 GUI 测试计划 §13/§14/§17。
 
 ## 11.11 已知限制（如实）
 
@@ -424,7 +424,7 @@ P3.6 的结构沙盒、反应通道与路线发现属于**批次/数据层**，�
   自动把路线转成设备图/参数不在 1.37.0 范围内。
 - P3.6 最终验证（1.37.0）：JUnit **600/73 套件**、SELFTEST **1348 checks + 29 WF/0 FAIL**、
   客户端 **21 render checks**；其中 P3.6 通道 70 项、P3.7 worldgen 160 项。证据见
-  [P3.6 报告](p3/p3.6-report.md) 与 [gui-test-plan §18](p3/gui-test-plan.md)。
+  P3.6 报告 与 P3 GUI 测试计划 §18。
 - 通道/路线本身的限制（累计右端点、RCON 可见性、原料集合语义、芳香归一、模板非预测器）见
   [12 §12.6](12-p3.6-sandbox.md)；数据格式见 [05 §5.2/§5.4.1](05-content-schema.md)。
 
@@ -436,11 +436,8 @@ P3.6 的结构沙盒、反应通道与路线发现属于**批次/数据层**，�
 - 玩法操作与产线实验：[06 玩法与仪器](06-gameplay-and-instruments.md)
 - 测试细节与验收清单：[07 测试与性能](07-testing-and-performance.md)
 - 扩展 unitop/新增设备：[08 扩展指南](08-extending.md)
-- P3.4 里程碑报告：[p3/p3.4-report.md](p3/p3.4-report.md)
-- P3.5 里程碑报告：[p3/p3.5-report.md](p3/p3.5-report.md)；精馏规格：[p3/distillation-spec.md](p3/distillation-spec.md)；
-  热力学验证：[p3/thermo-validation.md](p3/thermo-validation.md)
-- P3.6 结构沙盒/通道/路线：[12](12-p3.6-sandbox.md)、[P3.6 报告](p3/p3.6-report.md)、
-  [route-browser](p3/route-browser.md)
+- P3.4/P3.5 阶段报告、精馏规格与热力学验证记录已移出公开仓库；里程碑摘要见 [09 变更与路线](09-changelog-and-roadmap.md)。
+- P3.6 结构沙盒/通道/路线：[12](12-p3.6-sandbox.md)（详细设计、数据、路线浏览器与里程碑记录已移出公开仓库）。
 
 ## 11.14 P3.8/P3.9 对流程层的补充
 
@@ -458,7 +455,7 @@ P3.6 的结构沙盒、反应通道与路线发现属于**批次/数据层**，�
   分页/行数/字符数都有硬上限且截断显式。
 
 这部分不改变 `FlowDevice`/`ThermoApi`/`PortSpec`/`SolveReport` 契约，也不改变求解器；
-它只是把结果读出来。真实 GUI 17 张证据见 [p3.9-final](p3/p3.9-final.md)。
+它只是把结果读出来。真实 GUI 17 张证据见 P3.9 GUI/多人验收记录。
 
 ### 11.14.2 公共 API 与存档（P3.9）
 

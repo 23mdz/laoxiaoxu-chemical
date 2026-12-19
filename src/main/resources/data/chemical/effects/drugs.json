@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "drug",
   "dose_precision_g": 0.1,
-  "source": "design-docs/design-drug-effects.md §3/§4; every numeric field is an ESTIMATED game-balance approximation, not a pharmacological measurement. Effect ids are Minecraft mob effects so levels map onto the vanilla attack / movement / mining / damage-reduction attributes.",
+  "source": "drug-effects design notes §3/§4; every numeric field is an ESTIMATED game-balance approximation, not a pharmacological measurement. Effect ids are Minecraft mob effects so levels map onto the vanilla attack / movement / mining / damage-reduction attributes.",
   "dimensions": [
     {
       "id": "analgesic",

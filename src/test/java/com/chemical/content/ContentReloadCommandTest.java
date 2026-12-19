@@ -31,8 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * P3.9-23: Brigadier wiring and failure path of
  * {@code /chemical content reload [dir]}. The success path (which calls the real
  * data-table reload) is covered by {@link ContentReloadTest} with a stub
- * reloader and by the live dedicated-server command run documented in
- * {@code docs/p3/p3.9-final.md}.
+ * reloader and by the live dedicated-server command run documented in the P3.9 acceptance notes.
  */
 class ContentReloadCommandTest
 {

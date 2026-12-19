@@ -3,7 +3,7 @@
   "kind": "v19-acquisition-paths",
   "status": "ESTIMATED",
   "generated": "2026-12-19",
-  "scope": "40 representative non-creative acquisition paths for chemical:* items, covering the six production-chain directions from design-docs/总计划.md section 4. The set includes all 17 V18 product-economy products, the V19 cooling-jacket/gas-tank/compactor/medication and the five P4.2 process devices, plus basic raw, acid-base and separation equipment. The full 158-item universe is classified in gaps.",
+  "scope": "40 representative non-creative acquisition paths for chemical:* items, covering the six production-chain directions from the release plan section 4. The set includes all 17 V18 product-economy products, the V19 cooling-jacket/gas-tank/compactor/medication and the five P4.2 process devices, plus basic raw, acid-base and separation equipment. The full 158-item universe is classified in gaps.",
   "method": "Static data audit. recipes/tags/reactions/loot/worldgen/lang/advancements are read from src/main/resources; the survival closure starts from rock_salt, sulfur, limestone, peat, straw and water plus vanilla items; reaction equipment follows RouteEquipment; compactor output is reachable once the compactor is. Step kinds: world (loot+placed feature), recipe (real recipe, reachable ingredients), reaction (real reaction, reachable inputs/catalysts/devices, declared product). Criterion 6 verifies that referenced in-game guidance exists; it does not replace the pending human 30-minute run.",
   "sources": [
     "src/main/resources/data/chemical/recipes",
