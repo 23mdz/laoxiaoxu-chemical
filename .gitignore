@@ -39,3 +39,6 @@ release/*.jar
 design-docs/progress/shots/
 Thumbs.db
 .DS_Store
+
+# Local design/planning docs (kept outside the public repository)
+/design-docs/

@@ -1,0 +1,36 @@
+{
+  "reactions": [
+    {
+      "id": "examplepack:demo_coolant_vaporization",
+      "name_en": "Demo Coolant Vaporization (example)",
+      "name_zh": "示例冷却液汽化",
+      "inputs": [
+        {
+          "id": "examplepack:demo_coolant",
+          "grams": 76.09
+        }
+      ],
+      "outputs": [
+        {
+          "id": "examplepack:demo_coolant_vapor",
+          "grams": 76.09
+        }
+      ],
+      "vessel_flags": [
+        "REACTOR"
+      ],
+      "min_temperature": 80,
+      "max_temperature": 200,
+      "requires_heat": true,
+      "duration_ticks": 200,
+      "kinetics": {
+        "solver": "ode",
+        "rate_constant_per_s": 0.01,
+        "activation_energy_kj_per_mol": 40.0,
+        "orders": {
+          "examplepack:demo_coolant": 1
+        }
+      }
+    }
+  ]
+}

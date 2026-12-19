@@ -194,11 +194,9 @@ Java 17 是 Forge 1.20.1 的要求。客户端和服务端要装**同一版本**
 
 面向第三方模组的公开扩展面（API `1.1.0`，内容包 schema 3）：
 
-- [V17-L3-开发者指南.md](design-docs/系统设计/V17-L3-开发者指南.md)：从零注册物质/设备/求解器、`DeviceSpi` 端口与 `modelId` 绑定、方块/BE/GUI/NBT、addon 研究记录、headless 产线、schema 迁移。
-- [API-CONTRACT-v1.md](design-docs/系统设计/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新）。
-- [design-docs/example-pack/](design-docs/example-pack/)：只读示例包；`line/` 是 V17.1 产线示例，`research/` 是 addon 自建研究 JSON。
-- [V17-06-最终独立验收报告.md](design-docs/系统设计/V17-06-最终独立验收报告.md)：v1 范围最终独立验收（含仍存的 NV/残余限制）。
-- [V17.1-report.md](design-docs/归档/阶段报告/V17.1-report.md)：V17.1 API 增量、测试与范围决定。
+- [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md)：从零注册物质/设备/求解器、`DeviceSpi` 端口与 `modelId` 绑定、方块/BE/GUI/NBT、addon 研究记录、headless 产线、schema 迁移。
+- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新）。
+- [docs/developers/example-pack/](docs/developers/example-pack/)：只读示例包；`line/` 是 V17.1 产线示例，`research/` 是 addon 自建研究 JSON。
 
 ## 游玩循环（创造模式）
 
@@ -256,7 +254,7 @@ python tools\tune_catalyst_deactivation.py --check      :: 催化剂失活分级
 
 脚本会终止残留的游戏服务器进程，运行无头化学自测（服务器会自行停止），通过反应引擎重放每个文档化实验；客户端冒烟测试则等待主菜单出现后结束游戏——无需人工监督。日志位于 `tools\logs\`。
 当前一次通过的运行会报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`；`./gradlew test` 在 288 个套件中运行 2268 个 JUnit 测试，客户端冒烟测试报告 22 项渲染检查。
-V9-a.1 证据（`verify.ps1 -SkipClient`）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）；4 分钟、3 个反应器的专用服务器 MSPT/TPS 运行记录在 [design-docs/归档/阶段报告/V9-a1-report.md](design-docs/归档/阶段报告/V9-a1-report.md)。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
+V9-a.1 证据（`verify.ps1 -SkipClient`）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
 带保留条件的已验证项：两个真实游戏客户端（2/8 -> 1/8 -> 2/8，服务端权威流股表）的方块级同步 PASS（放置物在两个窗口中均于 1.06-1.43 s 内可见），以及一次真正的 2 小时干净 6/33 浸泡测试（7326.7 s，每个采样均为 6/6 CONVERGED，TPS 20.000，MSPT 0.652 ms，无 NaN）。该测试中原始 P3.4 产线漂移 -239.685 g 完全来自硫酸催化剂汇（-239.850 g）；非催化漂移为 +0.165 g（PASS）。一次 10 分钟 6/33 旁路运行补充了堆/GC/NIC 数据（堆均值 927.57 MB，YGC +7 / FGC 0，TPS 20，+24,172 rx / +16,928 tx），游戏内内容包热注入现在无需重启即可通过（坏包被拒绝，旧内容保留）。
 仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在 `evidence/p39/ui-fix/`：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；见 `docs/p3/p3.9-report.md` 与 `docs/p3/p3.9-final.md`）。
 
@@ -315,7 +313,7 @@ python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete e
 pwsh -File tools\check_lang.ps1   # 通过 PowerShell 包装器执行同样的检查
 ```
 
-术语遵循 [LANG-GLOSSARY.md](design-docs/归档/阶段报告/LANG-GLOSSARY.md)（**社区校对中**）。
+术语遵循 [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md)（**社区校对中**）。
 不要机器翻译、占位文本或空值；在 PR 中写明译者和审校者。
 完整指南见 [CONTRIBUTING.md](CONTRIBUTING.md)（“翻译指南（Translations）”一节）。
 
@@ -349,14 +347,12 @@ Copyright (c) 2026 laoxiaoxu
 - **V20 基础版（NeoForge 21.1.268 / MC 1.21.1 / Java 21）**：独立 `neoforge/` 工程，
   P0–P3 完成（208 物质/147 反应/60 元素/8 矿种迁移；reactor/tank/pump/mantle；
   `esterification` 真实 ODE；`/chemical uses`、`/chemical route`；Screen 实机截图）。
-  仅 1 条反应接入真实引擎，其余 146 条只做查询，未追平 V19 全量；见
-  `design-docs/归档/阶段报告/V20-final-report.md`。
+  仅 1 条反应接入真实引擎，其余 146 条只做查询，未追平 V19 全量。
 - **V21 收口**：可安装示例内容包 `release/chemical-example-pack-0.1.0.zip` 已完成并验证
-  加载；客户端目视清单见 `design-docs/归档/阶段报告/V21-visual-report.md`。V21 时点的
+  加载；客户端目视清单已完成。V21 时点的
   V17 testmod addon 未 reobf 导致世界内加载 FAIL、JEI 物质页 `routes:` 行未实机看到，
   均已在 V21.1/V21.2 修复。
-- **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`，发布脚本/素材在
-  `design-docs/发布/0.0.1-alpha/`。当前 1.20.1 发布候选 jar 以 `release/` 下文件为准。
+- **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`，。当前 1.20.1 发布候选 jar 以 `release/` 下文件为准。
 - **V21.1 技术收尾**：testmod reobf jar 真实服务端加载 PASS；GuideScreen 英文裁字修复；
   ALARM 0.5s 闪烁；JEI 物质页 `Chemical Substances` 类别仍不可达（按已知限制记录）。
   集成 JUnit 290 套件/2284 测试、SELFTEST 2571+29。

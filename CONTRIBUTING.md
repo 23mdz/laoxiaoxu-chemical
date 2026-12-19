@@ -59,8 +59,7 @@ GUI/渲染改动不能只用 `-SkipClient` 证明。
 
 ## 内容红线（Content rules）
 
-Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调见
-`design-docs/design-master-plan.md` 的内容边界原则）。以下红线适用于代码、数据、文档、截图、issue 与 PR：
+Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调见公开文档中的内容边界原则）。以下红线适用于代码、数据、文档、截图、issue 与 PR：
 
 1. **不写“怎么做”的操作指南**：教程/界面/文档不提供试剂清单、配比、温度/压力条件、操作步骤、收率、提纯流程。
    反应/物性数据按 schema 声明是**仿真输入**，不等于可执行操作指南；不得把数据整理成“照着做”的步骤。
@@ -97,7 +96,7 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 ## 翻译指南（Translations）
 
 `en_us`（基准/回退）与 `zh_cn` 已随首发提供；`ja_jp`、`ko_kr`、`ru_ru`、`de_de`、`fr_fr`、`es_es`、`pt_br`、`zh_tw`
-欢迎按本指南提交（是否已存在以 `lang/` 目录为准）。术语基准见 [LANG-GLOSSARY.md](design-docs/归档/阶段报告/LANG-GLOSSARY.md)（**状态：社区校对中**）。
+欢迎按本指南提交（是否已存在以 `lang/` 目录为准）。术语基准见 [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md)（**状态：社区校对中**）。
 
 ### 文件与键
 
@@ -128,7 +127,7 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 
 ### 术语
 
-- 先读 [LANG-GLOSSARY.md](design-docs/归档/阶段报告/LANG-GLOSSARY.md)：元素、官能团、单元操作、危害类别、药物 8 维、
+- 先读 [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md)：元素、官能团、单元操作、危害类别、药物 8 维、
   事故术语与常见 UI 动词都有 `en`/`zh_cn` 对照与“定义 / 禁用译法”。
 - 同一概念全语言保持区分（如 `hydroxyl` 羟基 / `hydroxide` 氢氧根、`extract` 泵模式抽取 / `extraction` 萃取、
   `distillation` 蒸馏 / `fractional distillation` 精馏）；不要把“现有待校对写法”当成新语言的基准，先看表内定义。

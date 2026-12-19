@@ -1,0 +1,30 @@
+[
+  {
+    "id": "examplepack:demo_coolant",
+    "formula": "C3H8O2",
+    "name_en": "Demo Coolant (example)",
+    "name_zh": "示例冷却液",
+    "state": "liquid",
+    "color": "#7FB6D9",
+    "density": 1.04,
+    "molar_mass": 76.09,
+    "melting_c": -40,
+    "boiling_c": 150,
+    "flags": [
+      "solvent"
+    ]
+  },
+  {
+    "id": "examplepack:demo_coolant_vapor",
+    "formula": "C3H8O2",
+    "name_en": "Demo Coolant Vapor (example)",
+    "name_zh": "示例冷却液蒸气",
+    "state": "gas",
+    "color": "#B9D8EE",
+    "density": 0.001,
+    "molar_mass": 76.09,
+    "melting_c": -40,
+    "boiling_c": 150,
+    "flags": []
+  }
+]

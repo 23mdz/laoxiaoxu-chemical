@@ -76,7 +76,7 @@
 - No 2-hour soak on this build (the 1.52.0 soak does not cover it).
 - Client smoke for the first alpha build: PASS 5 / FAIL 0 / 5 checklist items not verified; the V10
   follow-up smoke passed 6/6 with 3 not-verified sub-items (pump-side gauge, HUD POISONED row, full
-  four-field kinetics row; see `design-docs/progress/V10-client-report.md`).
+  four-field kinetics row).
 
 ## 1.46.0 (P4.0-P4.4: inorganic chemistry, generic sandbox, five process devices, ContentPack v3)
 

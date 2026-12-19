@@ -194,11 +194,9 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 
 Public extension surface for third-party mods (API `1.1.0`, content pack schema 3):
 
-- [V17-L3-开发者指南.md](design-docs/系统设计/V17-L3-开发者指南.md): register substances/devices/solvers from scratch, `DeviceSpi` ports and `modelId` binding, block/BE/GUI/NBT, addon research records, headless production lines, schema migration.
-- [API-CONTRACT-v1.md](design-docs/系统设计/API-CONTRACT-v1.md): public API contract, error codes, scope, and non-goals (V17.1 update).
-- [design-docs/example-pack/](design-docs/example-pack/): read-only example pack; `line/` is the V17.1 production-line example, `research/` is an addon's custom research JSON.
-- [V17-06-最终独立验收报告.md](design-docs/系统设计/V17-06-最终独立验收报告.md): final independent acceptance for the v1 scope (including remaining NV/residual limitations).
-- [V17.1-report.md](design-docs/归档/阶段报告/V17.1-report.md): V17.1 API additions, tests, and scope decisions.
+- [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md): register substances/devices/solvers from scratch, `DeviceSpi` ports and `modelId` binding, block/BE/GUI/NBT, addon research records, headless production lines, schema migration.
+- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md): public API contract, error codes, scope, and non-goals (V17.1 update).
+- [docs/developers/example-pack/](docs/developers/example-pack/): read-only example pack; `line/` is the V17.1 production-line example, `research/` is an addon's custom research JSON.
 
 ## Gameplay Loop (Creative Mode)
 
@@ -256,7 +254,7 @@ python tools\tune_catalyst_deactivation.py --check      :: catalyst deactivation
 
 The scripts terminate leftover game server processes, run the headless chemistry self-test (the server stops itself), and replay every documented experiment through the reaction engine; the client smoke test waits for the main menu and then ends the game — no manual supervision needed. Logs are in `tools\logs\`.
 A current passing run reports `SELFTEST: OK (2571 checks + 29 walkthroughs)`; `./gradlew test` runs 2268 JUnit tests across 288 suites, and the client smoke test reports 22 render checks.
-V9-a.1 evidence (`verify.ps1 -SkipClient`): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override); the 4-minute, 3-reactor dedicated-server MSPT/TPS run is recorded in [design-docs/归档/阶段报告/V9-a1-report.md](design-docs/归档/阶段报告/V9-a1-report.md). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
+V9-a.1 evidence (`verify.ps1 -SkipClient`): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
 Verified with stated caveats: block-level sync PASS with two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table) (placed objects were visible in both windows within 1.06-1.43 s), and a genuine 2-hour clean 6/33 soak test (7326.7 s, every sample 6/6 CONVERGED, TPS 20.000, MSPT 0.652 ms, no NaN). In that test the original P3.4 line's drift of -239.685 g came entirely from the sulfuric acid catalyst sink (-239.850 g); non-catalytic drift was +0.165 g (PASS). A 10-minute 6/33 bypass run added heap/GC/NIC data (mean heap 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx); in-game content pack hot-injection now passes without a restart (bad packs are rejected and old content is kept).
 Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; see `docs/p3/p3.9-report.md` and `docs/p3/p3.9-final.md`).
 
@@ -315,7 +313,7 @@ python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete e
 pwsh -File tools\check_lang.ps1   # same check via the PowerShell wrapper
 ```
 
-Terminology follows [LANG-GLOSSARY.md](design-docs/归档/阶段报告/LANG-GLOSSARY.md) (**community proofreading in progress**).
+Terminology follows [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md) (**community proofreading in progress**).
 No machine translation, placeholder text, or empty values; state the translator and reviewer in your PR.
 Full guide in [CONTRIBUTING.md](CONTRIBUTING.md) (section "翻译指南（Translations）").
 
@@ -349,14 +347,12 @@ See [LICENSE.txt](LICENSE.txt) for the full text. The MIT License covers source 
 - **V20 base version (NeoForge 21.1.268 / MC 1.21.1 / Java 21)**: standalone `neoforge/` project,
   P0–P3 complete (208 substances/147 reactions/60 elements/8 ore types migrated; reactor/tank/pump/mantle;
   `esterification` real ODE; `/chemical uses`, `/chemical route`; live Screen screenshots).
-  Only 1 reaction is wired to the real engine; the other 146 are query-only, not yet matching V19 in full; see
-  `design-docs/归档/阶段报告/V20-final-report.md`.
+  Only 1 reaction is wired to the real engine; the other 146 are query-only, not yet matching V19 in full.
 - **V21 wrap-up**: the installable example content pack `release/chemical-example-pack-0.1.0.zip` is complete and verified
-  to load; the client visual checklist is in `design-docs/归档/阶段报告/V21-visual-report.md`. At V21, the
+  to load; the client visual checklist is complete. At V21, the
   V17 testmod addon not being reobf'd caused an in-world loading FAIL, and the JEI substance page `routes:` line was not seen in-game;
   both were fixed in V21.1/V21.2.
-- **0.0.1-alpha not yet released**: V19-03 human 30 minutes is `PENDING_REAL_HUMAN`; release scripts/assets are in
-  `design-docs/发布/0.0.1-alpha/`. The current 1.20.1 release candidate jar is the file under `release/`.
+- **0.0.1-alpha not yet released**: V19-03 human 30 minutes is `PENDING_REAL_HUMAN`; The current 1.20.1 release candidate jar is the file under `release/`.
 - **V21.1 technical wrap-up**: testmod reobf jar loads on a real server PASS; GuideScreen English text truncation fixed;
   ALARM 0.5s blinking; the JEI substance page `Chemical Substances` category is still unreachable (recorded as a known limitation).
   Integrated JUnit 290 suites/2284 tests, SELFTEST 2571+29.

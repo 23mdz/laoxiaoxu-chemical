@@ -1,0 +1,14 @@
+{
+  "routes": [
+    {
+      "id": "examplepack:demo_coolant_route",
+      "target": "examplepack:demo_coolant_vapor",
+      "raw_materials": [
+        "examplepack:demo_coolant"
+      ],
+      "steps": [
+        "examplepack:demo_coolant_vaporization"
+      ]
+    }
+  ]
+}

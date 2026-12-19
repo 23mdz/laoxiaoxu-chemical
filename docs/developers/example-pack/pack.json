@@ -1,0 +1,11 @@
+{
+  "pack_id": "chemical_examplepack",
+  "owner": "examplepack",
+  "api_version": "1.0.0",
+  "schema_version": 3,
+  "content_pack": "content_pack.json",
+  "devices": [
+    "devices.json"
+  ],
+  "solver": "chemical:sequential"
+}

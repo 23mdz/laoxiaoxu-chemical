@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "owner": "examplepack",
+  "records": [
+    {
+      "id": "examplepack:demo_coolant_basics",
+      "title": "Demo coolant basics",
+      "requires": [],
+      "unlocks": ["examplepack:demo_coolant"],
+      "notes": "Addon-owned research record. Chemical does not read this file."
+    },
+    {
+      "id": "examplepack:demo_coolant_line",
+      "title": "Demo coolant line",
+      "requires": ["examplepack:demo_coolant_basics"],
+      "unlocks": ["examplepack:demo_coolant_vapor", "chemical:water"],
+      "notes": "unlocks is a label list; naming chemical:water does not unlock anything in Chemical."
+    }
+  ]
+}

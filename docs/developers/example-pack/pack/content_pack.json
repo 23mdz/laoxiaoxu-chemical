@@ -1,0 +1,16 @@
+{
+  "schema_version": 3,
+  "disabled": [],
+  "removed": [],
+  "content": {
+    "substances": [
+      "substances.json"
+    ],
+    "reactions": [
+      "reactions.json"
+    ],
+    "routes": [
+      "routes.json"
+    ]
+  }
+}

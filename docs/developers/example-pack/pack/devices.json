@@ -1,0 +1,29 @@
+{
+  "devices": [
+    {
+      "id": "examplepack:demo_heater",
+      "owner": "examplepack",
+      "ports": [
+        {
+          "name": "in",
+          "type": "LIQUID",
+          "direction": "IN",
+          "capacity": 100.0,
+          "has_valve": false
+        },
+        {
+          "name": "out",
+          "type": "LIQUID",
+          "direction": "OUT",
+          "capacity": 100.0,
+          "has_valve": false
+        }
+      ],
+      "capabilities": [
+        "tick",
+        "heater",
+        "examplepack:controlled"
+      ]
+    }
+  ]
+}
