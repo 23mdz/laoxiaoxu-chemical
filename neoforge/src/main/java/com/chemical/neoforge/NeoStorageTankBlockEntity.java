@@ -13,17 +13,23 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * V20 P2b storage tank: stores water in mol and lets the pump extract it.
- * NBT field: {@code waterMoles}. No ticker is required.
+ * V20 P2b/P4d storage tank: stores its water in a
+ * {@link com.chemical.core.stream.StreamApi.Inventory}
+ * holdup and lets the pump line extract it through the flowsheet. NBT keeps
+ * the legacy {@code waterMoles} field; non-water species, if present, are
+ * stored in the optional {@code speciesMoles} compound. No ticker is required.
  */
 public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvider
 {
     public static final double CAPACITY_MOLES = NeoDeviceLogic.TANK_CAPACITY_MOLES;
 
-    private double waterMoles;
+    private com.chemical.core.stream.StreamApi.Inventory inventory =
+            NeoDeviceNbt.decodeTank(0.0, Map.of(), CAPACITY_MOLES);
     private final ContainerData dataAccess = new ContainerData()
     {
         @Override
@@ -31,7 +37,7 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
         {
             return switch (index)
             {
-                case 0 -> scaled(waterMoles);
+                case 0 -> scaled(getWaterMoles());
                 case 1 -> scaled(CAPACITY_MOLES);
                 default -> 0;
             };
@@ -57,25 +63,35 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
 
     public double getWaterMoles()
     {
-        return waterMoles;
+        return inventory.amount(NeoDeviceNbt.WATER);
+    }
+
+    /** The tank holdup used by the pump flowsheet line. */
+    public com.chemical.core.stream.StreamApi.Inventory inventory()
+    {
+        return inventory;
     }
 
     /** Adds water and returns the amount actually accepted (capacity-limited). */
     public double addWater(double moles)
     {
-        double before = waterMoles;
-        waterMoles = NeoDeviceLogic.addTankWater(before, moles, CAPACITY_MOLES);
-        if (waterMoles != before) setChanged();
-        return waterMoles - before;
+        double room = Math.max(0.0, CAPACITY_MOLES - inventory.totalAmount());
+        double accepted = NeoDeviceLogic.pumpTransfer(room, moles);
+        if (accepted > 0.0)
+        {
+            inventory.add(NeoDeviceNbt.WATER, accepted);
+            setChanged();
+        }
+        return accepted;
     }
 
     /** Extracts at most {@code requestMoles}; returns the amount actually removed. */
     public double extractWater(double requestMoles)
     {
-        double moved = NeoDeviceLogic.pumpTransfer(waterMoles, requestMoles);
+        double moved = NeoDeviceLogic.pumpTransfer(getWaterMoles(), requestMoles);
         if (moved > 0.0)
         {
-            waterMoles = Math.max(0.0, waterMoles - moved);
+            inventory.remove(NeoDeviceNbt.WATER, moved);
             setChanged();
         }
         return moved;
@@ -84,7 +100,7 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
     public String status()
     {
         return "tank[" + worldPosition.toShortString() + "] water="
-                + String.format(Locale.ROOT, "%.3f", waterMoles)
+                + String.format(Locale.ROOT, "%.3f", getWaterMoles())
                 + "mol capacity=" + String.format(Locale.ROOT, "%.1f", CAPACITY_MOLES) + "mol";
     }
 
@@ -112,14 +128,30 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries)
     {
         super.saveAdditional(tag, registries);
-        tag.putDouble("waterMoles", waterMoles);
+        tag.putDouble(NeoDeviceNbt.TAG_WATER_MOLES, NeoDeviceNbt.encodeWaterMoles(inventory));
+        Map<String, Double> extras = NeoDeviceNbt.encodeTankExtras(inventory);
+        if (!extras.isEmpty())
+        {
+            CompoundTag speciesTag = new CompoundTag();
+            for (Map.Entry<String, Double> entry : extras.entrySet())
+                speciesTag.putDouble(entry.getKey(), entry.getValue());
+            tag.put(NeoDeviceNbt.TAG_SPECIES_MOLES, speciesTag);
+        }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries)
     {
         super.loadAdditional(tag, registries);
-        waterMoles = NeoDeviceLogic.clampWater(tag.getDouble("waterMoles"), CAPACITY_MOLES);
+        Map<String, Double> extras = new LinkedHashMap<>();
+        if (tag.contains(NeoDeviceNbt.TAG_SPECIES_MOLES))
+        {
+            CompoundTag speciesTag = tag.getCompound(NeoDeviceNbt.TAG_SPECIES_MOLES);
+            for (String key : speciesTag.getAllKeys())
+                extras.put(key, speciesTag.getDouble(key));
+        }
+        inventory = NeoDeviceNbt.decodeTank(tag.getDouble(NeoDeviceNbt.TAG_WATER_MOLES),
+                extras, CAPACITY_MOLES);
     }
 
     @Override

@@ -153,6 +153,10 @@ public final class NeoCommands
                                 ctx.getSource().sendSuccess(() -> Component.literal(line), false);
                             return Command.SINGLE_SUCCESS;
                         }))
+                        .then(Commands.literal("flowsheet")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> flowsheet(ctx.getSource(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos")))))
                         .then(Commands.literal("mass")
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .executes(ctx -> mass(ctx.getSource(),
@@ -260,6 +264,18 @@ public final class NeoCommands
         source.sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
                 "mass=%.6fg species=%d network=%s", reactor.totalMassGrams(),
                 reactor.speciesMolesSnapshot().size(), reactor.networkId())), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** V20 P4d: read-only view of the pump's tank -> pump -> heater -> reactor flow line. */
+    private static int flowsheet(CommandSourceStack source, BlockPos pos)
+    {
+        if (!(source.getLevel().getBlockEntity(pos) instanceof NeoPumpBlockEntity pump))
+        {
+            source.sendFailure(Component.literal("no chemical pump at " + pos.toShortString()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(pump.status()), false);
         return Command.SINGLE_SUCCESS;
     }
 
