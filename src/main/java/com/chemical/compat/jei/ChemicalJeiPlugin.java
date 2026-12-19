@@ -26,6 +26,8 @@ import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.ingredients.subtypes.UidContext;
+import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
@@ -99,11 +101,15 @@ public class ChemicalJeiPlugin implements IModPlugin
             if (item != null) legacyStacks.add(new ItemStack(item));
         }
         // JEI rejects an empty removal and removing nothing would be pointless.
-        if (legacyStacks.isEmpty()) return;
-
-        runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, legacyStacks);
-        com.chemical.ChemicalMod.LOGGER.info("JEI: removed {} legacy apparatus items, {} family items remain",
-                legacyStacks.size(), familyIds.size());
+        if (!legacyStacks.isEmpty())
+        {
+            runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, legacyStacks);
+            com.chemical.ChemicalMod.LOGGER.info("JEI: removed {} legacy apparatus items, {} family items remain",
+                    legacyStacks.size(), familyIds.size());
+        }
+        // V21.2: one-time diagnostic. The substance category has no slots, so
+        // its only entry point is the catalyst list; log what JEI really kept.
+        logSubstanceCatalystDiagnostics(runtime);
     }
 
     @Override
@@ -118,14 +124,71 @@ public class ChemicalJeiPlugin implements IModPlugin
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration)
     {
-        // V21.1: the substance page has no slots, so JEI only lists the category
-        // for an item that is registered as its catalyst. Without this line the
-        // whole category (and the V16 routes row) was unreachable in JEI 15.
-        Item substanceCatalyst = ChemicalRegistries.apparatusItem(SubstancePageAccess.CATALYST_APPARATUS_ID);
-        if (substanceCatalyst != null)
-            registration.addRecipeCatalyst(new ItemStack(substanceCatalyst), SUBSTANCE_TYPE);
+        // V21.2: the substance page has no slots, so JEI only lists the category
+        // for an item registered as its catalyst. Register every real container
+        // family (JEI keeps family items visible) plus the legacy reagent bottle.
+        for (String apparatusId : SubstancePageAccess.catalystApparatusIds())
+        {
+            Item catalyst = ChemicalRegistries.apparatusItem(apparatusId);
+            if (catalyst == null)
+            {
+                com.chemical.ChemicalMod.LOGGER.warn(
+                        "JEI V21.2: substance catalyst apparatus '{}' has no item", apparatusId);
+                continue;
+            }
+            com.chemical.ChemicalMod.LOGGER.info("JEI V21.2: substance catalyst '{}' -> item '{}'",
+                    apparatusId, BuiltInRegistries.ITEM.getKey(catalyst));
+            registration.addRecipeCatalyst(new ItemStack(catalyst), SUBSTANCE_TYPE);
+        }
         registration.addRecipeCatalyst(new ItemStack(ChemicalRegistries.MULTIBLOCK_CONTROLLER_ITEM.get()),
                 MULTIBLOCK_TYPE);
+    }
+
+    /**
+     * V21.2 one-time diagnostic: prints what JEI actually kept for the slot-less
+     * substance category (visible/hidden catalysts and the categories found for
+     * each catalyst focus). Never crashes JEI.
+     */
+    private static void logSubstanceCatalystDiagnostics(IJeiRuntime runtime)
+    {
+        try
+        {
+            var manager = runtime.getRecipeManager();
+            var helpers = runtime.getJeiHelpers();
+            long visible = manager.createRecipeCatalystLookup(SUBSTANCE_TYPE).get().count();
+            long all = manager.createRecipeCatalystLookup(SUBSTANCE_TYPE).includeHidden().get().count();
+            com.chemical.ChemicalMod.LOGGER.info(
+                    "JEI V21.2 diagnostic: substance catalysts visible={} all={}", visible, all);
+            for (String apparatusId : SubstancePageAccess.catalystApparatusIds())
+            {
+                Item item = ChemicalRegistries.apparatusItem(apparatusId);
+                if (item == null) continue;
+                ItemStack stack = new ItemStack(item);
+                var typed = runtime.getIngredientManager().createTypedIngredient(VanillaTypes.ITEM_STACK, stack);
+                if (typed.isEmpty())
+                {
+                    com.chemical.ChemicalMod.LOGGER.warn(
+                            "JEI V21.2 diagnostic: no typed ingredient for catalyst '{}'", apparatusId);
+                    continue;
+                }
+                IFocus<ItemStack> focus = helpers.getFocusFactory().createFocus(
+                        RecipeIngredientRole.CATALYST, typed.get());
+                List<ResourceLocation> categories = manager.createRecipeCategoryLookup()
+                        .limitFocus(List.of(focus)).get()
+                        .map(category -> category.getRecipeType().getUid()).toList();
+                List<ResourceLocation> categoriesHidden = manager.createRecipeCategoryLookup()
+                        .limitFocus(List.of(focus)).includeHidden().get()
+                        .map(category -> category.getRecipeType().getUid()).toList();
+                String uid = helpers.getStackHelper().getUniqueIdentifierForStack(stack, UidContext.Recipe);
+                com.chemical.ChemicalMod.LOGGER.info(
+                        "JEI V21.2 diagnostic: catalyst '{}' item='{}' uid='{}' categories={} includeHidden={}",
+                        apparatusId, BuiltInRegistries.ITEM.getKey(item), uid, categories, categoriesHidden);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            com.chemical.ChemicalMod.LOGGER.warn("JEI V21.2 diagnostic failed", e);
+        }
     }
 
     @Override
