@@ -1,5 +1,6 @@
 package com.chemical.neoforge;
 
+import com.chemical.reaction.Reaction;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -32,6 +33,15 @@ public final class NeoData
     private static volatile int mineralCount;
     private static volatile long loadCount;
     private static volatile boolean reactorEngineReady;
+    private static volatile List<Reaction> portedReactions = List.of();
+    private static volatile NeoSubstanceTable portedSubstances = NeoSubstanceTable.empty();
+    private static volatile Map<String, Map<String, Map<String, Double>>> networkFeeds = Map.of();
+    private static volatile Map<String, String> primaryFeedKeys = Map.of();
+    private static volatile Map<String, String> networkSummaries = Map.of();
+    private static volatile List<String> networkIds = List.of();
+    private static volatile int portedKineticSteps;
+    private static volatile int portedChannels;
+    private static volatile List<String> portedRejected = List.of();
 
     private NeoData()
     {
@@ -74,18 +84,96 @@ public final class NeoData
         return reactorEngineReady;
     }
 
+    /** Ported 1.20.1 reaction records (147 rows, channels included). */
+    public static List<Reaction> portedReactions()
+    {
+        return portedReactions;
+    }
+
+    /** Ported 1.20.1 substance table (208 rows with heat capacities). */
+    public static NeoSubstanceTable substanceTable()
+    {
+        return portedSubstances;
+    }
+
+    /** Network names probed during the last data load. */
+    public static List<String> networkIds()
+    {
+        return networkIds;
+    }
+
+    /** One-line summaries for {@code /chemical neo networks}. */
+    public static List<String> networkLines()
+    {
+        List<String> lines = new java.util.ArrayList<>();
+        for (String id : networkIds)
+            lines.add(networkSummaries.getOrDefault(id, id + "(unavailable)"));
+        return lines;
+    }
+
+    /** Per-step feed batches of a probed network (immutable). */
+    public static Map<String, Map<String, Double>> networkFeeds(String networkId)
+    {
+        return networkFeeds.getOrDefault(networkId, Map.of());
+    }
+
+    /** Primary feed key of a probed network, or {@code null}. */
+    public static String primaryFeedKey(String networkId)
+    {
+        return primaryFeedKeys.get(networkId);
+    }
+
+    public static int portedKineticSteps()
+    {
+        return portedKineticSteps;
+    }
+
+    public static int portedChannels()
+    {
+        return portedChannels;
+    }
+
+    public static List<String> portedRejected()
+    {
+        return portedRejected;
+    }
+
     /** Builds a fresh stateful reactor engine (one per block entity). */
     public static NeoReactorEngine newReactorEngine()
     {
+        return newReactorEngine(NeoReactorEngine.NETWORK_ESTERIFICATION);
+    }
+
+    /** Builds a fresh stateful reactor engine for the named network. */
+    public static NeoReactorEngine newReactorEngine(String networkId)
+    {
         try
         {
-            return NeoReactorEngine.create(reactions, substances);
+            return buildEngine(networkId, reactions, substances, portedReactions, portedSubstances);
         }
         catch (RuntimeException e)
         {
-            ChemicalNeo.LOGGER.error("Chemical Neo reactor engine failed: {}", e.toString());
+            ChemicalNeo.LOGGER.error("Chemical Neo reactor engine {} failed: {}", networkId, e.toString());
             return null;
         }
+    }
+
+    private static NeoReactorEngine buildEngine(String networkId,
+                                                List<NeoReactionData.Reaction> legacyReactions,
+                                                Map<String, NeoReactionData.Substance> legacySubstances,
+                                                List<Reaction> ported,
+                                                NeoSubstanceTable table)
+    {
+        return switch (networkId)
+        {
+            case NeoReactorEngine.NETWORK_ESTERIFICATION ->
+                    NeoReactorEngine.create(legacyReactions, legacySubstances);
+            case NeoReactorEngine.NETWORK_MULTI -> NeoReactorEngine.createMulti(networkId, ported,
+                    NeoReactorEngine.MULTI_REACTION_IDS, table);
+            case NeoReactorEngine.NETWORK_CHANNELS -> NeoReactorEngine.createMulti(networkId, ported,
+                    List.of(NeoReactorEngine.CHANNEL_REACTION_ID), table);
+            default -> throw new IllegalArgumentException("unknown reactor network " + networkId);
+        };
     }
 
     public static void load(MinecraftServer server)
@@ -93,6 +181,8 @@ public final class NeoData
         Map<String, NeoReactionData.Substance> newSubstances = Map.of();
         List<NeoReactionData.Reaction> newReactions = List.of();
         List<NeoProductUse> newProductUses = List.of();
+        List<Reaction> newPortedReactions = List.of();
+        NeoSubstanceTable newPortedSubstances = NeoSubstanceTable.empty();
         int elements = 0;
         int minerals = 0;
         try
@@ -105,25 +195,62 @@ public final class NeoData
             if (substancesRoot != null) newSubstances = NeoReactionData.parseSubstances(substancesRoot);
             if (reactionsRoot != null) newReactions = NeoReactionData.parseReactions(reactionsRoot);
             if (usesRoot != null) newProductUses = NeoProductUse.parseAll(usesRoot);
+            NeoReactionLoader.LoadResult ported = reactionsRoot == null
+                    ? new NeoReactionLoader.LoadResult(List.of(), List.of())
+                    : NeoReactionLoader.parseAll(reactionsRoot);
+            newPortedReactions = ported.reactions();
+            if (substancesRoot != null) newPortedSubstances = NeoSubstanceTable.parse(substancesRoot);
             elements = arraySize(elementsRoot, "elements");
             minerals = arraySize(mineralsRoot, "minerals");
 
             Map<String, NeoProductUse> usesById = new LinkedHashMap<>();
             for (NeoProductUse use : newProductUses) usesById.put(use.id(), use);
 
-            boolean ready = false;
-            String engineError = "";
-            try
+            int kineticSteps = 0;
+            int channels = 0;
+            for (Reaction reaction : newPortedReactions)
             {
-                NeoReactorEngine probe = NeoReactorEngine.create(newReactions, newSubstances);
-                ready = true;
-                ChemicalNeo.LOGGER.info("Chemical Neo reactor engine: {} (species={}, reaction_steps={})",
-                        probe.reactionId(), probe.network().speciesCount(),
-                        probe.reactionSpecIds().size());
+                if (reaction.kinetics() != null) kineticSteps++;
+                kineticSteps += reaction.channels().size();
+                channels += reaction.channels().size();
             }
-            catch (RuntimeException e)
+
+            boolean ready = true;
+            Map<String, Map<String, Map<String, Double>>> feedsById = new LinkedHashMap<>();
+            Map<String, String> primaryKeys = new LinkedHashMap<>();
+            Map<String, String> summaries = new LinkedHashMap<>();
+            for (String networkId : NeoReactorEngine.NETWORK_IDS)
             {
-                engineError = e.toString();
+                try
+                {
+                    NeoReactorEngine probe = buildEngine(networkId, newReactions, newSubstances,
+                            newPortedReactions, newPortedSubstances);
+                    Map<String, Map<String, Double>> networkFeedCopy = new LinkedHashMap<>();
+                    for (var entry : probe.feeds().entrySet())
+                        networkFeedCopy.put(entry.getKey(), Map.copyOf(entry.getValue()));
+                    feedsById.put(networkId, networkFeedCopy);
+                    String primary = probe.primaryFeedKey();
+                    primaryKeys.put(networkId, primary == null ? "" : primary);
+                    summaries.put(networkId, networkId + "(species="
+                            + probe.network().speciesCount() + ", steps="
+                            + probe.reactionSpecIds().size() + ", reactions="
+                            + probe.reactionIds().size() + ", feeds="
+                            + probe.feedKeys().size() + ")");
+                    ChemicalNeo.LOGGER.info("Chemical Neo reactor network {}: species={}, steps={}, "
+                                    + "reactions={}, feeds={}", networkId,
+                            probe.network().speciesCount(), probe.reactionSpecIds().size(),
+                            probe.reactionIds().size(), probe.feedKeys().size());
+                    if (NeoReactorEngine.NETWORK_ESTERIFICATION.equals(networkId))
+                        ChemicalNeo.LOGGER.info("Chemical Neo reactor engine: {} (species={}, reaction_steps={})",
+                                probe.reactionId(), probe.network().speciesCount(),
+                                probe.reactionSpecIds().size());
+                }
+                catch (RuntimeException e)
+                {
+                    ready = false;
+                    ChemicalNeo.LOGGER.error("Chemical Neo reactor network {} unavailable: {}",
+                            networkId, e.toString());
+                }
             }
 
             substances = newSubstances;
@@ -132,13 +259,28 @@ public final class NeoData
             productUseById = Map.copyOf(usesById);
             elementCount = elements;
             mineralCount = minerals;
+            portedReactions = newPortedReactions;
+            portedSubstances = newPortedSubstances;
+            networkFeeds = Map.copyOf(feedsById);
+            primaryFeedKeys = Map.copyOf(primaryKeys);
+            networkSummaries = Map.copyOf(summaries);
+            networkIds = List.copyOf(NeoReactorEngine.NETWORK_IDS);
+            portedKineticSteps = kineticSteps;
+            portedChannels = channels;
+            portedRejected = ported.rejected();
             reactorEngineReady = ready;
             loadCount++;
             if (!ready)
-                ChemicalNeo.LOGGER.error("Chemical Neo reactor engine unavailable: {}", engineError);
+                ChemicalNeo.LOGGER.error("Chemical Neo reactor engine unavailable: one or more networks failed");
             ChemicalNeo.LOGGER.info("Chemical Neo data: {} substance(s), {} reaction(s), {} element(s), {} mineral(s)",
                     substances.size(), reactions.size(), elementCount, mineralCount);
             ChemicalNeo.LOGGER.info("Chemical Neo product relations: {} product(s)", productUses.size());
+            ChemicalNeo.LOGGER.info("Chemical Neo ported tables: {} substance(s) (1.20.1 Substance), "
+                            + "{} reaction(s) (1.20.1 Reaction), {} kinetic step(s), {} channel(s), {} rejected",
+                    newPortedSubstances.size(), newPortedReactions.size(), kineticSteps, channels,
+                    ported.rejected().size());
+            for (String reason : ported.rejected())
+                ChemicalNeo.LOGGER.warn("Chemical Neo reaction row rejected: {}", reason);
         }
         catch (RuntimeException | IOException e)
         {

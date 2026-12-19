@@ -185,7 +185,8 @@ public final class NeoReactionData
         return moles;
     }
 
-    private static double heatCapacity(JsonObject o)
+    /** Heat capacity reader shared with the ported 1.20.1 substance table. */
+    static double heatCapacity(JsonObject o)
     {
         JsonArray properties = array(o, "properties");
         if (properties != null)

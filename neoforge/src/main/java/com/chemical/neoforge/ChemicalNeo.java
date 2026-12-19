@@ -22,6 +22,6 @@ public final class ChemicalNeo
     public ChemicalNeo(IEventBus modEventBus, ModContainer modContainer)
     {
         NeoContent.register(modEventBus);
-        LOGGER.info("Chemical NeoForge 1.21.1 base (V20 P3) loaded");
+        LOGGER.info("Chemical NeoForge 1.21.1 base (V20 P4a) loaded");
     }
 }

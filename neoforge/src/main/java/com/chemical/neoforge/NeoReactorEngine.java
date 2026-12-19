@@ -1,5 +1,6 @@
 package com.chemical.neoforge;
 
+import com.chemical.reaction.Reaction;
 import com.chemical.sim.ChemSolver;
 import com.chemical.sim.RateModel;
 import com.chemical.sim.ReactionNetwork;
@@ -10,6 +11,7 @@ import com.chemical.sim.SimulationInput;
 import com.chemical.sim.Species;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,22 +19,48 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * V20 P3: real ODE reactor for the NeoForge port. It compiles the migrated
- * {@code esterification} reaction definition into a {@link ReactionNetwork}
- * (forward step plus the reverse step implied by the data's {@code keq}) and
- * advances a {@link SimState} with the ported {@link Rk4Solver}.
+ * V20 P3/P4a: real ODE reactor for the NeoForge port.
+ *
+ * <p>The default network is still the P3 {@code esterification} mapping: the
+ * migrated reaction is compiled into a {@link ReactionNetwork} (forward step
+ * plus the reverse step implied by the data's {@code keq}) and advanced with the
+ * ported {@link Rk4Solver}. P4a adds {@link #createMulti(String, List, List,
+ * NeoSubstanceTable)}: selected 1.20.1 {@link Reaction} definitions (primary
+ * reactions and their channels) from the ported data model are compiled by
+ * {@link NeoReactionCompiler} into one network, so independent reactions and
+ * competing channels advance in parallel, Arrhenius temperature dependence and
+ * reversible K come from the same kernel math, and catalyst orders/deactivation
+ * plus per-reaction feed batches are carried along (catalyst species, rate
+ * orders and deactivation are compiled only when the catalyst-aware overload is
+ * used; the P4a default networks follow P3 and ignore catalysts).</p>
  *
  * <p>Mapping follows the 1.20.1 {@code OdeReactionAdapter}: gram amounts are
  * converted to moles with the migrated molar masses, the data rate constant is
  * anchored at 298.15 K so {@code A = k0 * exp(Ea / (R * 298.15))}, orders come
  * from {@code kinetics.orders} (falling back to the stoichiometric
  * coefficients), and the reverse pre-factor is derived from {@code keq} and the
- * reaction enthalpy. The catalyst entry in the data is not loaded into this
- * minimal 4-species network; see the P3 report's limitations list.</p>
+ * reaction enthalpy. Both the legacy default and the P4a default networks keep
+ * the P3 behaviour of not loading the catalyst entry.</p>
  */
 public final class NeoReactorEngine
 {
     public static final String REACTION_ID = "esterification";
+    public static final String NETWORK_ESTERIFICATION = "esterification";
+    public static final String NETWORK_MULTI = "multi";
+    public static final String NETWORK_CHANNELS = "channels";
+    /** Reactions compiled into the P4a multi-reaction network (real data ids). */
+    public static final List<String> MULTI_REACTION_IDS = List.of(
+            "esterification",
+            "acetylation_anhydride",
+            "neutralization_hcl_naoh",
+            "saponification",
+            "methyl_esterification");
+    /** Channel-declaring reaction compiled into the P4a channel network. */
+    public static final String CHANNEL_REACTION_ID = "p36_esterification_side_reactions";
+    /** Network names supported by the reactor block entity and commands. */
+    public static final List<String> NETWORK_IDS = List.of(
+            NETWORK_ESTERIFICATION, NETWORK_MULTI, NETWORK_CHANNELS);
+
     public static final double VOLUME_L = 1.0;
     public static final double REFERENCE_TEMPERATURE_K = 298.15;
 
@@ -43,30 +71,49 @@ public final class NeoReactorEngine
     public static final List<String> SPECIES_IDS =
             List.of(ETHANOL, ACETIC_ACID, ETHYL_ACETATE, WATER);
 
+    private final String networkId;
+    private final List<String> speciesIds;
     private final ReactionNetwork network;
     private final ChemSolver solver;
     private final SimState state;
     private final SimulationInput input;
     private final List<String> reactionSpecIds;
-    private final Map<String, Double> feedPerBatch;
-    private final Map<String, Double> productCoefficients;
+    private final Map<String, Map<String, Double>> feeds;
+    private final String primaryFeedKey;
+    private final Map<String, Double> primaryFeed;
+    private final Set<String> productSpecies;
+    private final List<String> reactionIds;
 
-    private NeoReactorEngine(ReactionNetwork network, ChemSolver solver, SimState state,
-                             SimulationInput input, List<String> reactionSpecIds,
-                             Map<String, Double> feedPerBatch, Map<String, Double> productCoefficients)
+    private NeoReactorEngine(String networkId, List<String> speciesIds, ReactionNetwork network,
+                             ChemSolver solver, SimState state, SimulationInput input,
+                             List<String> reactionSpecIds, Map<String, Map<String, Double>> feeds,
+                             String primaryFeedKey, Set<String> productSpecies,
+                             List<String> reactionIds)
     {
+        this.networkId = networkId;
+        this.speciesIds = List.copyOf(speciesIds);
         this.network = network;
         this.solver = solver;
         this.state = state;
         this.input = input;
         this.reactionSpecIds = List.copyOf(reactionSpecIds);
-        this.feedPerBatch = Map.copyOf(feedPerBatch);
-        this.productCoefficients = Map.copyOf(productCoefficients);
+        Map<String, Map<String, Double>> feedCopy = new LinkedHashMap<>();
+        for (var entry : feeds.entrySet())
+            feedCopy.put(entry.getKey(),
+                    Collections.unmodifiableMap(new LinkedHashMap<>(entry.getValue())));
+        this.feeds = Collections.unmodifiableMap(feedCopy);
+        this.primaryFeedKey = primaryFeedKey;
+        Map<String, Double> primary = primaryFeedKey == null
+                ? Map.of() : this.feeds.getOrDefault(primaryFeedKey, Map.of());
+        this.primaryFeed = Collections.unmodifiableMap(new LinkedHashMap<>(primary));
+        this.productSpecies = Set.copyOf(productSpecies);
+        this.reactionIds = List.copyOf(reactionIds);
     }
 
     /**
-     * Builds the reactor network from the migrated reaction and substance
-     * tables. Throws when the reaction is missing or cannot be mapped.
+     * V20 P3 default: builds the esterification network from the migrated
+     * reaction and substance tables. Throws when the reaction is missing or
+     * cannot be mapped. Catalysts are deliberately not loaded (P3 behaviour).
      */
     public static NeoReactorEngine create(List<NeoReactionData.Reaction> reactions,
                                           Map<String, NeoReactionData.Substance> substances)
@@ -149,7 +196,64 @@ public final class NeoReactorEngine
         SimulationInput input = solver.newInput();
         input.setAmbientTemperatureK(REFERENCE_TEMPERATURE_K);
         input.setHeatLossWPerK(0.0);
-        return new NeoReactorEngine(network, solver, state, input, specIds, reactants, products);
+        Map<String, Map<String, Double>> feeds = new LinkedHashMap<>();
+        feeds.put(REACTION_ID, reactants);
+        return new NeoReactorEngine(REACTION_ID, SPECIES_IDS, network, solver, state, input,
+                specIds, feeds, REACTION_ID, products.keySet(), List.of(REACTION_ID));
+    }
+
+    /**
+     * V20 P4a: builds one network from ported 1.20.1 {@link Reaction} entries.
+     * All primary reactions/channels of the selected ids compile in parallel.
+     * Catalysts are ignored by default (the P3 default network also ignored
+     * them); {@link #createMulti(String, List, List, NeoSubstanceTable, boolean)}
+     * enables catalyst species, rate orders and deactivation.
+     */
+    public static NeoReactorEngine createMulti(String networkId, List<Reaction> reactions,
+                                               List<String> selectedReactionIds,
+                                               NeoSubstanceTable substances)
+    {
+        return createMulti(networkId, reactions, selectedReactionIds, substances, false);
+    }
+
+    /** P4a overload: optionally compile catalyst species, orders and deactivation. */
+    public static NeoReactorEngine createMulti(String networkId, List<Reaction> reactions,
+                                               List<String> selectedReactionIds,
+                                               NeoSubstanceTable substances,
+                                               boolean includeCatalysts)
+    {
+        NeoReactionCompiler.Compiled compiled = NeoReactionCompiler.compile(networkId, reactions,
+                selectedReactionIds, substances, includeCatalysts);
+        List<String> speciesIds = new ArrayList<>();
+        for (Species species : compiled.species()) speciesIds.add(species.id());
+        ReactionNetwork network = new ReactionNetwork(compiled.species(), compiled.specs());
+        ChemSolver solver = new ChemSolver(network,
+                new Rk4Solver(network.speciesCount(), network.reactionCount()));
+        SimState state = solver.newState(VOLUME_L);
+        SimulationInput input = solver.newInput();
+        input.setAmbientTemperatureK(REFERENCE_TEMPERATURE_K);
+        input.setHeatLossWPerK(0.0);
+        List<String> specIds = new ArrayList<>();
+        for (ReactionSpec spec : compiled.specs()) specIds.add(spec.id());
+        String primary = compiled.feeds().containsKey(REACTION_ID)
+                ? REACTION_ID
+                : compiled.feeds().isEmpty() ? null : compiled.feeds().keySet().iterator().next();
+        return new NeoReactorEngine(networkId, speciesIds, network, solver, state, input,
+                specIds, compiled.feeds(), primary, compiled.productSpecies(),
+                compiled.reactionIds());
+    }
+
+    /** Builds the multi-reaction network selected from the migrated data. */
+    public static NeoReactorEngine createMulti(List<Reaction> reactions, NeoSubstanceTable substances)
+    {
+        return createMulti(NETWORK_MULTI, reactions, MULTI_REACTION_IDS, substances);
+    }
+
+    /** Builds the channel network: all channels of the selected reaction run in parallel. */
+    public static NeoReactorEngine createChannels(List<Reaction> reactions,
+                                                  NeoSubstanceTable substances)
+    {
+        return createMulti(NETWORK_CHANNELS, reactions, List.of(CHANNEL_REACTION_ID), substances);
     }
 
     /**
@@ -212,14 +316,64 @@ public final class NeoReactorEngine
         return reactionSpecIds;
     }
 
+    /** Network name: {@code esterification}, {@code multi} or {@code channels}. */
+    public String networkId()
+    {
+        return networkId;
+    }
+
+    /** Kept for P3 callers: the default network id is the reaction id. */
     public String reactionId()
     {
-        return REACTION_ID;
+        return networkId;
+    }
+
+    /** Species ids in network index order. */
+    public List<String> speciesIds()
+    {
+        return speciesIds;
+    }
+
+    public boolean hasSpecies(String speciesId)
+    {
+        return speciesId != null && network.contains(speciesId);
+    }
+
+    /** Feed batch keys: reaction ids or {@code reaction#channel} ids. */
+    public Set<String> feedKeys()
+    {
+        return feeds.keySet();
+    }
+
+    public boolean hasFeed(String feedKey)
+    {
+        return feedKey != null && feeds.containsKey(feedKey);
+    }
+
+    /** Per-step feed batches in moles (immutable view). */
+    public Map<String, Map<String, Double>> feeds()
+    {
+        return feeds;
+    }
+
+    /** Reaction ids that actually compiled into this network. */
+    public List<String> reactionIds()
+    {
+        return reactionIds;
     }
 
     public double moles(String speciesId)
     {
         return state.moles(network.indexOf(speciesId));
+    }
+
+    /** Snapshot of every species amount (mol). */
+    public Map<String, Double> speciesMoles()
+    {
+        Map<String, Double> snapshot = new LinkedHashMap<>();
+        for (int i = 0; i < speciesIds.size(); i++)
+            snapshot.put(speciesIds.get(i), state.moles(i));
+        return snapshot;
     }
 
     public void setMoles(String speciesId, double moles)
@@ -236,14 +390,26 @@ public final class NeoReactorEngine
 
     /**
      * Adds one data batch of reactants (the gram inputs converted to moles,
-     * about 1 mol ethanol + 1 mol acetic acid per batch). Returns the total
-     * reactant moles added.
+     * about 1 mol ethanol + 1 mol acetic acid per batch on the default
+     * network). Returns the total reactant moles added.
      */
     public double chargeFeed(double batches)
     {
-        if (!(batches > 0.0) || !Double.isFinite(batches)) return 0.0;
+        return chargeReaction(primaryFeedKey, batches);
+    }
+
+    /**
+     * Adds one data batch of the named feed step: a reaction id or a
+     * {@code reaction#channel} id. Returns the total moles added (0 for an
+     * unknown key or invalid batch).
+     */
+    public double chargeReaction(String feedKey, double batches)
+    {
+        if (!(batches > 0.0) || !Double.isFinite(batches) || feedKey == null) return 0.0;
+        Map<String, Double> feed = feeds.get(feedKey);
+        if (feed == null) return 0.0;
         double added = 0.0;
-        for (var entry : feedPerBatch.entrySet())
+        for (var entry : feed.entrySet())
         {
             double delta = batches * entry.getValue();
             state.addMoles(network.indexOf(entry.getKey()), delta);
@@ -255,14 +421,14 @@ public final class NeoReactorEngine
     /** Adds water (e.g. from the P2 pump line) to the reactor inventory. */
     public void addWater(double moles)
     {
-        addMoles(WATER, moles);
+        if (hasSpecies(WATER)) addMoles(WATER, moles);
     }
 
-    /** Total reactant moles currently in the vessel. */
+    /** Total reactant moles currently in the vessel (primary feed species). */
     public double reactantMoles()
     {
         double sum = 0.0;
-        for (String id : feedPerBatch.keySet()) sum += moles(id);
+        for (String id : primaryFeed.keySet()) sum += moles(id);
         return sum;
     }
 
@@ -270,14 +436,20 @@ public final class NeoReactorEngine
     public double productMoles()
     {
         double sum = 0.0;
-        for (String id : productCoefficients.keySet()) sum += moles(id);
+        for (String id : productSpecies) sum += moles(id);
         return sum;
     }
 
-    /** One batch worth of reactant moles per species (data mapping). */
+    /** One batch worth of reactant moles per species (primary data mapping). */
     public Map<String, Double> feedPerBatch()
     {
-        return feedPerBatch;
+        return primaryFeed;
+    }
+
+    /** Key of the primary feed batch (the default {@code esterification} on P3). */
+    public String primaryFeedKey()
+    {
+        return primaryFeedKey;
     }
 
     public double temperatureK()

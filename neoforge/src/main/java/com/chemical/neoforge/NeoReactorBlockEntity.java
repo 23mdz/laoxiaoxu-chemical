@@ -15,7 +15,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * V20 P3 reactor block entity. The P1 first-order surrogate is replaced by the
@@ -34,8 +36,8 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 {
     private NeoReactorEngine engine;
     private boolean engineFailed;
-    private final double[] pendingMoles = new double[NeoReactorEngine.SPECIES_IDS.size()];
-    private boolean hasPending;
+    private final Map<String, Double> pendingMoles = new LinkedHashMap<>();
+    private String networkId = NeoReactorEngine.NETWORK_ESTERIFICATION;
     private double temperatureK = 298.15;
     private long ticks;
     private static volatile String lastStatus = "no reactor ticked yet";
@@ -91,13 +93,7 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
             // temperature; external cooling/mantle heat still act next tick.
             be.temperatureK = eng.temperatureK();
         }
-        lastStatus = "reactor[" + pos.toShortString() + "] in=" + f3(be.getInputMoles())
-                + "mol out=" + f3(be.getOutputMoles())
-                + "mol T=" + f1(be.temperatureK) + "K ticks=" + be.ticks
-                + " ethanol=" + f3(be.getEthanolMoles())
-                + " acetic_acid=" + f3(be.getAceticAcidMoles())
-                + " ethyl_acetate=" + f3(be.getEthylAcetateMoles())
-                + " water=" + f3(be.getWaterMoles());
+        lastStatus = be.status();
         if ((be.ticks & 20L) == 0L) be.setChanged();
     }
 
@@ -106,18 +102,19 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         if (engine != null) return engine;
         if (engineFailed) return null;
         if (NeoData.loadCount() == 0) return null;
-        NeoReactorEngine created = NeoData.newReactorEngine();
+        NeoReactorEngine created = NeoData.newReactorEngine(networkId);
         if (created == null)
         {
             engineFailed = true;
             return null;
         }
         engine = created;
-        if (hasPending)
+        if (!pendingMoles.isEmpty())
         {
-            for (int i = 0; i < pendingMoles.length; i++)
-                engine.setMoles(NeoReactorEngine.SPECIES_IDS.get(i), pendingMoles[i]);
-            hasPending = false;
+            for (Map.Entry<String, Double> entry : pendingMoles.entrySet())
+                if (engine.hasSpecies(entry.getKey()))
+                    engine.setMoles(entry.getKey(), entry.getValue());
+            pendingMoles.clear();
         }
         return engine;
     }
@@ -133,9 +130,7 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         }
         else
         {
-            pendingMoles[speciesIndex(NeoReactorEngine.ETHANOL)] += batches;
-            pendingMoles[speciesIndex(NeoReactorEngine.ACETIC_ACID)] += batches;
-            hasPending = true;
+            chargePrimaryPending(batches);
         }
         setChanged();
     }
@@ -143,6 +138,85 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
     public void addFeed(double batches)
     {
         addInput(batches);
+    }
+
+    /** Adds one batch of the named feed step; false when the network has no such feed. */
+    public boolean chargeReaction(String feedKey, double batches)
+    {
+        if (feedKey == null || !(batches > 0.0) || !Double.isFinite(batches)) return false;
+        NeoReactorEngine eng = ensureEngine();
+        if (eng != null)
+        {
+            if (!eng.hasFeed(feedKey)) return false;
+            eng.chargeReaction(feedKey, batches);
+            setChanged();
+            return true;
+        }
+        Map<String, Double> feed = NeoData.networkFeeds(networkId).get(feedKey);
+        if (feed == null || feed.isEmpty()) return false;
+        for (Map.Entry<String, Double> entry : feed.entrySet())
+            pendingMoles.merge(entry.getKey(), batches * entry.getValue(), Double::sum);
+        setChanged();
+        return true;
+    }
+
+    private void chargePrimaryPending(double batches)
+    {
+        String key = NeoData.primaryFeedKey(networkId);
+        Map<String, Double> feed = key == null || key.isEmpty()
+                ? Map.of() : NeoData.networkFeeds(networkId).getOrDefault(key, Map.of());
+        if (feed.isEmpty() && NeoReactorEngine.NETWORK_ESTERIFICATION.equals(networkId))
+        {
+            // Before the server data pack loads, keep the P3 pending semantics.
+            pendingMoles.merge(NeoReactorEngine.ETHANOL, batches, Double::sum);
+            pendingMoles.merge(NeoReactorEngine.ACETIC_ACID, batches, Double::sum);
+            return;
+        }
+        for (Map.Entry<String, Double> entry : feed.entrySet())
+            pendingMoles.merge(entry.getKey(), batches * entry.getValue(), Double::sum);
+    }
+
+    /** Network name of this reactor ({@code esterification}, {@code multi}, {@code channels}). */
+    public String networkId()
+    {
+        return networkId;
+    }
+
+    /**
+     * Switches the reactor to another probed network, keeping the amounts of
+     * species both networks share. Returns false for an unknown network name.
+     */
+    public boolean setNetwork(String id)
+    {
+        if (id == null || !NeoReactorEngine.NETWORK_IDS.contains(id)) return false;
+        if (id.equals(networkId)) return true;
+        Map<String, Double> snapshot = speciesMolesSnapshot();
+        networkId = id;
+        engine = null;
+        engineFailed = false;
+        pendingMoles.clear();
+        NeoReactorEngine created = NeoData.newReactorEngine(networkId);
+        if (created != null)
+        {
+            for (Map.Entry<String, Double> entry : snapshot.entrySet())
+                if (created.hasSpecies(entry.getKey()))
+                    created.setMoles(entry.getKey(), entry.getValue());
+            engine = created;
+        }
+        else
+        {
+            engineFailed = true;
+            pendingMoles.putAll(snapshot);
+        }
+        setChanged();
+        return true;
+    }
+
+    /** Snapshot of every species known to the current engine or pending map. */
+    public Map<String, Double> speciesMolesSnapshot()
+    {
+        if (engine != null) return engine.speciesMoles();
+        return new LinkedHashMap<>(pendingMoles);
     }
 
     /** Pump-to-reactor water input entry point (water is solved as a species). */
@@ -156,8 +230,7 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         }
         else
         {
-            pendingMoles[speciesIndex(NeoReactorEngine.WATER)] += moles;
-            hasPending = true;
+            pendingMoles.merge(NeoReactorEngine.WATER, moles, Double::sum);
         }
         setChanged();
     }
@@ -202,15 +275,8 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 
     private double storedMoles(String id)
     {
-        if (engine != null) return engine.moles(id);
-        return hasPending ? pendingMoles[speciesIndex(id)] : 0.0;
-    }
-
-    private static int speciesIndex(String id)
-    {
-        int index = NeoReactorEngine.SPECIES_IDS.indexOf(id);
-        if (index < 0) throw new IllegalArgumentException("unknown reactor species " + id);
-        return index;
+        if (engine != null) return engine.hasSpecies(id) ? engine.moles(id) : 0.0;
+        return pendingMoles.getOrDefault(id, 0.0);
     }
 
     public double getTemperatureK()
@@ -235,13 +301,23 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 
     public String status()
     {
-        return "reactor[" + worldPosition.toShortString() + "] in=" + f3(getInputMoles())
-                + "mol out=" + f3(getOutputMoles()) + "mol T=" + f1(temperatureK)
-                + "K ticks=" + ticks
-                + " ethanol=" + f3(getEthanolMoles())
-                + " acetic_acid=" + f3(getAceticAcidMoles())
-                + " ethyl_acetate=" + f3(getEthylAcetateMoles())
-                + " water=" + f3(getWaterMoles());
+        StringBuilder text = new StringBuilder("reactor[")
+                .append(worldPosition.toShortString())
+                .append("] net=").append(networkId)
+                .append(" in=").append(f3(getInputMoles()))
+                .append("mol out=").append(f3(getOutputMoles()))
+                .append("mol T=").append(f1(temperatureK))
+                .append("K ticks=").append(ticks)
+                .append(" ethanol=").append(f3(getEthanolMoles()))
+                .append(" acetic_acid=").append(f3(getAceticAcidMoles()))
+                .append(" ethyl_acetate=").append(f3(getEthylAcetateMoles()))
+                .append(" water=").append(f3(getWaterMoles()));
+        for (Map.Entry<String, Double> entry : speciesMolesSnapshot().entrySet())
+        {
+            if (NeoReactorEngine.SPECIES_IDS.contains(entry.getKey())) continue;
+            text.append(' ').append(entry.getKey()).append('=').append(f3(entry.getValue()));
+        }
+        return text.toString();
     }
 
     public static String lastStatus()
@@ -291,17 +367,26 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
 
     private void loadMoles(double ethanol, double aceticAcid, double ethylAcetate, double water)
     {
-        double[] values = {safe(ethanol), safe(aceticAcid), safe(ethylAcetate), safe(water)};
+        Map<String, Double> values = new LinkedHashMap<>();
+        values.put(NeoReactorEngine.ETHANOL, safe(ethanol));
+        values.put(NeoReactorEngine.ACETIC_ACID, safe(aceticAcid));
+        values.put(NeoReactorEngine.ETHYL_ACETATE, safe(ethylAcetate));
+        values.put(NeoReactorEngine.WATER, safe(water));
+        loadSpecies(values);
+    }
+
+    /** Replaces the species inventory with {@code values}; missing species become zero. */
+    private void loadSpecies(Map<String, Double> values)
+    {
         if (engine != null)
         {
-            for (int i = 0; i < values.length; i++)
-                engine.setMoles(NeoReactorEngine.SPECIES_IDS.get(i), values[i]);
-            hasPending = false;
+            for (String id : engine.speciesIds())
+                engine.setMoles(id, values.getOrDefault(id, 0.0));
         }
         else
         {
-            System.arraycopy(values, 0, pendingMoles, 0, values.length);
-            hasPending = true;
+            pendingMoles.clear();
+            pendingMoles.putAll(values);
         }
     }
 
@@ -320,6 +405,11 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         tag.putDouble("waterMoles", storedMoles(NeoReactorEngine.WATER));
         tag.putDouble("temperatureK", temperatureK);
         tag.putLong("ticks", ticks);
+        tag.putString("network", networkId);
+        CompoundTag speciesTag = new CompoundTag();
+        for (Map.Entry<String, Double> entry : speciesMolesSnapshot().entrySet())
+            speciesTag.putDouble(entry.getKey(), entry.getValue());
+        tag.put("species", speciesTag);
     }
 
     @Override
@@ -330,6 +420,24 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         temperatureK = Double.isFinite(loadedTemperature) && loadedTemperature > 0.0
                 ? loadedTemperature : 298.15;
         ticks = Math.max(0L, tag.getLong("ticks"));
+        String loadedNetwork = tag.getString("network");
+        if (!loadedNetwork.isBlank() && NeoReactorEngine.NETWORK_IDS.contains(loadedNetwork)
+                && !loadedNetwork.equals(networkId))
+        {
+            networkId = loadedNetwork;
+            engine = null;
+            engineFailed = false;
+            pendingMoles.clear();
+        }
+        CompoundTag speciesTag = tag.getCompound("species");
+        if (!speciesTag.getAllKeys().isEmpty())
+        {
+            Map<String, Double> values = new LinkedHashMap<>();
+            for (String key : speciesTag.getAllKeys())
+                values.put(key, safe(speciesTag.getDouble(key)));
+            loadSpecies(values);
+            return;
+        }
         boolean hasSpecies = tag.contains("ethanolMoles") || tag.contains("aceticAcidMoles")
                 || tag.contains("ethylAcetateMoles") || tag.contains("waterMoles");
         if (hasSpecies)

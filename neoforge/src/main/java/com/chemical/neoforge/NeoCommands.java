@@ -1,8 +1,12 @@
 package com.chemical.neoforge;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -12,10 +16,12 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import java.util.List;
 
 /**
- * V20 P3 commands and data loading. {@code /chemical uses} and
+ * V20 P3/P4a commands and data loading. {@code /chemical uses} and
  * {@code /chemical route} are read-only views of the migrated product-relation
  * and reaction tables; {@code /chemical neo status} keeps the P1/P2 reactor
- * readout.
+ * readout. P4a adds {@code /chemical neo networks}, {@code mode} and
+ * {@code charge} so a reactor can run the multi-reaction/channel networks and
+ * be fed by real reaction id.
  */
 @EventBusSubscriber(modid = ChemicalNeo.MOD_ID)
 public final class NeoCommands
@@ -61,12 +67,50 @@ public final class NeoCommands
                                             + NeoData.substances().size() + "sub/"
                                             + NeoData.reactions().size() + "rxn uses="
                                             + NeoData.productUses().size() + " engine="
-                                            + (NeoData.reactorEngineReady() ? "ready" : "off")), false);
+                                            + (NeoData.reactorEngineReady() ? "ready" : "off")
+                                            + " networks=" + String.join(",", NeoData.networkIds())), false);
                             return Command.SINGLE_SUCCESS;
-                        }))));
+                        }))
+                        .then(Commands.literal("networks").executes(ctx ->
+                        {
+                            for (String line : NeoData.networkLines())
+                                ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                        .then(Commands.literal("mode")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("network", StringArgumentType.word())
+                                                .suggests((ctx, builder) ->
+                                                {
+                                                    for (String id : NeoData.networkIds())
+                                                        builder.suggest(id);
+                                                    return builder.buildFuture();
+                                                })
+                                                .executes(ctx -> mode(ctx.getSource(),
+                                                        BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                        StringArgumentType.getString(ctx, "network"))))))
+                        .then(Commands.literal("charge")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("reaction", StringArgumentType.string())
+                                                .suggests((ctx, builder) ->
+                                                {
+                                                    for (String networkId : NeoData.networkIds())
+                                                        for (String key : NeoData.networkFeeds(networkId).keySet())
+                                                            builder.suggest(key);
+                                                    return builder.buildFuture();
+                                                })
+                                                .executes(ctx -> charge(ctx.getSource(),
+                                                        BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                        StringArgumentType.getString(ctx, "reaction"), 1.0))
+                                                .then(Commands.argument("batches",
+                                                                DoubleArgumentType.doubleArg(0.001))
+                                                        .executes(ctx -> charge(ctx.getSource(),
+                                                                BlockPosArgument.getBlockPos(ctx, "pos"),
+                                                                StringArgumentType.getString(ctx, "reaction"),
+                                                                DoubleArgumentType.getDouble(ctx, "batches")))))))));
     }
 
-    private static int uses(net.minecraft.commands.CommandSourceStack source, String id)
+    private static int uses(CommandSourceStack source, String id)
     {
         NeoProductUse use = NeoData.productUse(id);
         NeoReactionData.Substance substance = NeoData.substance(id);
@@ -81,11 +125,54 @@ public final class NeoCommands
         return Command.SINGLE_SUCCESS;
     }
 
-    private static int route(net.minecraft.commands.CommandSourceStack source, String target)
+    private static int route(CommandSourceStack source, String target)
     {
         List<String> lines = NeoLookup.routeLines(target, NeoData.reactions());
         for (String line : lines)
             source.sendSuccess(() -> Component.literal(line), false);
         return Command.SINGLE_SUCCESS;
+    }
+
+    private static int mode(CommandSourceStack source, BlockPos pos, String network)
+    {
+        NeoReactorBlockEntity reactor = reactorAt(source, pos);
+        if (reactor == null) return 0;
+        if (!NeoReactorEngine.NETWORK_IDS.contains(network))
+        {
+            source.sendFailure(Component.literal("unknown reactor network: " + network
+                    + " (choose " + String.join(", ", NeoReactorEngine.NETWORK_IDS) + ")"));
+            return 0;
+        }
+        if (!reactor.setNetwork(network))
+        {
+            source.sendFailure(Component.literal("cannot switch reactor to network " + network));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("network=" + network + " -> " + reactor.status()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int charge(CommandSourceStack source, BlockPos pos, String reaction, double batches)
+    {
+        NeoReactorBlockEntity reactor = reactorAt(source, pos);
+        if (reactor == null) return 0;
+        if (!reactor.chargeReaction(reaction, batches))
+        {
+            source.sendFailure(Component.literal("network " + reactor.networkId()
+                    + " has no feed '" + reaction + "' (known: "
+                    + String.join(", ", NeoData.networkFeeds(reactor.networkId()).keySet()) + ")"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("charged " + reaction + " x" + batches
+                + " -> " + reactor.status()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static NeoReactorBlockEntity reactorAt(CommandSourceStack source, BlockPos pos)
+    {
+        if (source.getLevel().getBlockEntity(pos) instanceof NeoReactorBlockEntity reactor)
+            return reactor;
+        source.sendFailure(Component.literal("no chemical reactor at " + pos.toShortString()));
+        return null;
     }
 }
