@@ -21,8 +21,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import javax.annotation.Nullable;
 
 /**
- * V20 P2b pump block: right-click toggles pumping, sneak-right-click prints
- * status. No GUI yet (P2c adds screens).
+ * V20 P2b pump block: right-click toggles pumping; V20 P4h2 sneak-right-click
+ * opens the unified read-only device screen (status, flow, moved moles, heat
+ * duty, neighbours, ticks).
  */
 public class NeoPumpBlock extends BaseEntityBlock
 {
@@ -73,7 +74,7 @@ public class NeoPumpBlock extends BaseEntityBlock
         {
             if (player.isShiftKeyDown())
             {
-                player.displayClientMessage(Component.literal(pump.status()), false);
+                player.openMenu(pump, pos);
             }
             else
             {

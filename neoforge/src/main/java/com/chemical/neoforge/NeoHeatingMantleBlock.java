@@ -21,8 +21,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import javax.annotation.Nullable;
 
 /**
- * V20 P2b heating mantle: right-click toggles heating, sneak-right-click
- * prints status. No GUI yet (P2c adds screens).
+ * V20 P2b heating mantle: right-click toggles heating; V20 P4h2
+ * sneak-right-click opens the unified read-only device screen (status, target
+ * temperature, heated reactor count, ticks).
  */
 public class NeoHeatingMantleBlock extends BaseEntityBlock
 {
@@ -73,7 +74,7 @@ public class NeoHeatingMantleBlock extends BaseEntityBlock
         {
             if (player.isShiftKeyDown())
             {
-                player.displayClientMessage(Component.literal(mantle.status()), false);
+                player.openMenu(mantle, pos);
             }
             else
             {

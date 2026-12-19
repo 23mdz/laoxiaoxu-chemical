@@ -21,5 +21,9 @@ public final class NeoClientScreens
     {
         event.register(NeoContent.REACTOR_MENU.get(), NeoReactorScreen::new);
         event.register(NeoContent.STORAGE_TANK_MENU.get(), NeoStorageTankScreen::new);
+        // V20 P4h2: unified read-only device screen for pump, heating mantle and process heater.
+        event.register(NeoContent.PUMP_MENU.get(), NeoDeviceScreen::new);
+        event.register(NeoContent.HEATING_MANTLE_MENU.get(), NeoDeviceScreen::new);
+        event.register(NeoContent.PROCESS_HEATER_MENU.get(), NeoDeviceScreen::new);
     }
 }

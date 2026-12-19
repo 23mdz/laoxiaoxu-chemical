@@ -7,7 +7,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,7 +30,7 @@ import java.util.Locale;
  * not changed. NBT fields are still {@code active}, {@code ticks},
  * {@code movedMoles}.
  */
-public class NeoPumpBlockEntity extends BlockEntity
+public class NeoPumpBlockEntity extends BlockEntity implements MenuProvider
 {
     private boolean active;
     private long ticks;
@@ -35,6 +41,41 @@ public class NeoPumpBlockEntity extends BlockEntity
     private NeoReactorBlockEntity lineReactor;
     private ThermoApi.EnthalpyService lineThermo;
     private String flowStatus = "flow=idle";
+
+    // V20 P4h2: the read-only device screen reads this ContainerData; values
+    // are wired through NeoClientGui slot indices and decoders.
+    private final ContainerData dataAccess = new ContainerData()
+    {
+        @Override
+        public int get(int index)
+        {
+            return switch (index)
+            {
+                case NeoClientGui.DEVICE_ACTIVE -> active ? 1 : 0;
+                case NeoClientGui.DEVICE_TICKS -> NeoClientGui.ticks(ticks);
+                case NeoClientGui.DEVICE_MOVED_MOLES -> NeoClientGui.milli(movedMoles);
+                case NeoClientGui.DEVICE_DUTY_W -> NeoClientGui.watts(getDutyW());
+                case NeoClientGui.DEVICE_TEMPERATURE -> 0;
+                case NeoClientGui.DEVICE_TARGET_TEMPERATURE -> 0;
+                case NeoClientGui.DEVICE_ADJ_TANKS -> adjacentTanks;
+                case NeoClientGui.DEVICE_ADJ_REACTORS -> adjacentReactors;
+                case NeoClientGui.DEVICE_FLOW_CODE -> getFlowCode();
+                default -> 0;
+            };
+        }
+
+        @Override
+        public void set(int index, int value)
+        {
+            // Data-slot writes only happen on the client menu copy.
+        }
+
+        @Override
+        public int getCount()
+        {
+            return NeoDeviceMenu.DATA_COUNT;
+        }
+    };
 
     public NeoPumpBlockEntity(BlockPos pos, BlockState state)
     {
@@ -124,6 +165,16 @@ public class NeoPumpBlockEntity extends BlockEntity
             {
                 movedMoles += moved;
                 setChanged();
+                // V20 P4h2: keep the client tank block entity in sync for the
+                // liquid-level BER; the pump mutates the tank inventory directly,
+                // so the tank cannot trigger its own update packet. Throttled to
+                // every 5 ticks to keep the block updates cheap.
+                if ((ticks % 5L) == 0L)
+                {
+                    tank.setChanged();
+                    level.sendBlockUpdated(tank.getBlockPos(), tank.getBlockState(),
+                            tank.getBlockState(), 3);
+                }
             }
         }
         flowStatus = flowSummary(report, dutyW, mantleActive);
@@ -171,6 +222,45 @@ public class NeoPumpBlockEntity extends BlockEntity
     public double getMovedMoles()
     {
         return movedMoles;
+    }
+
+    public int getFlowCode()
+    {
+        return NeoClientGui.flowCode(flowStatus);
+    }
+
+    /** Heat duty the flowsheet applied on the last running step; 0 W when idle. */
+    public double getDutyW()
+    {
+        return getFlowCode() == NeoClientGui.FLOW_RUNNING && line != null ? line.lastDutyW() : 0.0;
+    }
+
+    public long getTicks()
+    {
+        return ticks;
+    }
+
+    public int getAdjacentTanks()
+    {
+        return adjacentTanks;
+    }
+
+    public int getAdjacentReactors()
+    {
+        return adjacentReactors;
+    }
+
+    @Override
+    public Component getDisplayName()
+    {
+        return Component.translatable(NeoClientGui.KEY_DEVICE_TITLE_PUMP);
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player)
+    {
+        return new NeoDeviceMenu(containerId, playerInventory, worldPosition, dataAccess,
+                NeoClientGui.DeviceKind.PUMP);
     }
 
     public String status()

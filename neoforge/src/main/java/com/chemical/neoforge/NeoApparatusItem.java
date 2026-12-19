@@ -52,6 +52,10 @@ public class NeoApparatusItem extends BlockItem
         tooltip.add(Component.translatable(NeoClientGui.KEY_TOOLTIP_APPARATUS_FLAGS,
                         String.join(", ", type.flags()))
                 .withStyle(ChatFormatting.GRAY));
+        // V20 P4h2: devices with a read-only screen advertise their controls
+        // through localized lines (en_us/zh_cn), e.g. pump and heating_mantle.
+        for (String key : NeoClientGui.controlTooltipKeys(apparatusId))
+            tooltip.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
     }
 
     /**

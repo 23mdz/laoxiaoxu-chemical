@@ -213,13 +213,13 @@ class NeoP4gClientTest
     }
 
     @Test
-    void screenRegistrationCoversBothMenusOnTheClientOnly()
+    void screenRegistrationCoversEveryMenuOnTheClientOnly()
     {
         String screens = source("NeoClientScreens.java");
         assertTrue(screens.contains("value = Dist.CLIENT"), "screens must be client-only");
         assertTrue(screens.contains("event.register(NeoContent.REACTOR_MENU.get(), NeoReactorScreen::new)"));
         assertTrue(screens.contains("event.register(NeoContent.STORAGE_TANK_MENU.get(), NeoStorageTankScreen::new)"));
-        assertEquals(List.of("reactor", "storage_tank"),
+        assertEquals(List.of("reactor", "storage_tank", "pump", "heating_mantle", "process_heater"),
                 NeoClientGui.SCREENS.stream().map(NeoClientGui.ScreenBinding::menuPath).toList());
         for (NeoClientGui.ScreenBinding binding : NeoClientGui.SCREENS)
         {

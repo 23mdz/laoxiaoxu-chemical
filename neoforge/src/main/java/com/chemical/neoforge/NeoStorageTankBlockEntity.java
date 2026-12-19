@@ -81,6 +81,7 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
         {
             inventory.add(NeoDeviceNbt.WATER, accepted);
             setChanged();
+            syncToClient();
         }
         return accepted;
     }
@@ -93,8 +94,20 @@ public class NeoStorageTankBlockEntity extends BlockEntity implements MenuProvid
         {
             inventory.remove(NeoDeviceNbt.WATER, moved);
             setChanged();
+            syncToClient();
         }
         return moved;
+    }
+
+    /**
+     * V20 P4h2: the liquid-level BER reads this block entity on the client, so
+     * a water change must broadcast the update tag (the right-click path does
+     * not call {@code sendBlockUpdated} itself).
+     */
+    private void syncToClient()
+    {
+        if (level != null && !level.isClientSide)
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
     public String status()

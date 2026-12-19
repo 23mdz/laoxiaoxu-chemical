@@ -98,6 +98,13 @@ public final class NeoContent
             BLOCK_ENTITIES.register("pump",
                     () -> BlockEntityType.Builder.of(NeoPumpBlockEntity::new, PUMP.get()).build(null));
 
+    // V20 P4h2: unified read-only device screen menus (pump, heating mantle,
+    // process heater). All three use NeoDeviceMenu/NeoDeviceScreen.
+    public static final DeferredHolder<MenuType<?>, MenuType<NeoDeviceMenu>> PUMP_MENU =
+            MENUS.register("pump",
+                    () -> IMenuTypeExtension.create((containerId, inventory, data) ->
+                            new NeoDeviceMenu(containerId, inventory, data, NeoClientGui.DeviceKind.PUMP)));
+
     public static final DeferredBlock<NeoHeatingMantleBlock> HEATING_MANTLE = BLOCKS.register("heating_mantle",
             () -> new NeoHeatingMantleBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_ORANGE)
@@ -110,6 +117,35 @@ public final class NeoContent
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoHeatingMantleBlockEntity>> HEATING_MANTLE_BE =
             BLOCK_ENTITIES.register("heating_mantle",
                     () -> BlockEntityType.Builder.of(NeoHeatingMantleBlockEntity::new, HEATING_MANTLE.get()).build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<NeoDeviceMenu>> HEATING_MANTLE_MENU =
+            MENUS.register("heating_mantle",
+                    () -> IMenuTypeExtension.create((containerId, inventory, data) ->
+                            new NeoDeviceMenu(containerId, inventory, data,
+                                    NeoClientGui.DeviceKind.HEATING_MANTLE)));
+
+    // V20 P4h2: process_heater was a plain legacy block with no block entity.
+    // It now owns a minimal block entity (status, temperature, duty, neighbour
+    // counts) so the unified read-only device screen has live data to show.
+    // The item keeps the legacy id and loot table.
+    public static final DeferredBlock<NeoProcessHeaterBlock> PROCESS_HEATER = BLOCKS.register("process_heater",
+            () -> new NeoProcessHeaterBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.0f)
+                    .requiresCorrectToolForDrops()));
+
+    public static final DeferredItem<NeoDeviceItem> PROCESS_HEATER_ITEM = ITEMS.register("process_heater",
+            () -> new NeoDeviceItem(PROCESS_HEATER.get(), new Item.Properties(), "process_heater"));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NeoProcessHeaterBlockEntity>> PROCESS_HEATER_BE =
+            BLOCK_ENTITIES.register("process_heater",
+                    () -> BlockEntityType.Builder.of(NeoProcessHeaterBlockEntity::new, PROCESS_HEATER.get()).build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<NeoDeviceMenu>> PROCESS_HEATER_MENU =
+            MENUS.register("process_heater",
+                    () -> IMenuTypeExtension.create((containerId, inventory, data) ->
+                            new NeoDeviceMenu(containerId, inventory, data,
+                                    NeoClientGui.DeviceKind.PROCESS_HEATER)));
 
     // V20 P4e: two apparatus families ported from the 1.20.1 vessel system.
     // Their models, capacities and tooltips come from the copied
@@ -165,7 +201,7 @@ public final class NeoContent
     // by tests and /chemical neo bundle.
     private static final Map<String, DeferredBlock<Block>> FAMILY_BLOCKS = new LinkedHashMap<>();
     private static final Map<String, DeferredItem<?>> FAMILY_ITEMS = new LinkedHashMap<>();
-    private static final Map<String, DeferredBlock<Block>> LEGACY_BLOCKS = new LinkedHashMap<>();
+    private static final Map<String, DeferredBlock<?>> LEGACY_BLOCKS = new LinkedHashMap<>();
     private static final Map<String, DeferredItem<?>> LEGACY_ITEMS = new LinkedHashMap<>();
 
     static
@@ -180,6 +216,7 @@ public final class NeoContent
         }
         for (String id : NeoContentPlan.legacyBlocks())
         {
+            if ("process_heater".equals(id)) continue; // registered with its block entity above
             DeferredBlock<Block> block = BLOCKS.register(id,
                     () -> new Block(BlockBehaviour.Properties.of()
                             .mapColor(MapColor.METAL)
@@ -188,6 +225,8 @@ public final class NeoContent
             LEGACY_BLOCKS.put(id, block);
             LEGACY_ITEMS.put(id, ITEMS.registerSimpleBlockItem(id, block));
         }
+        LEGACY_BLOCKS.put("process_heater", PROCESS_HEATER);
+        LEGACY_ITEMS.put("process_heater", PROCESS_HEATER_ITEM);
         for (String id : NeoContentPlan.legacyItems())
             LEGACY_ITEMS.put(id, ITEMS.register(id, () -> new Item(new Item.Properties())));
     }
@@ -212,7 +251,7 @@ public final class NeoContent
     }
 
     /** Legacy blocks newly registered by P4h1, keyed by 1.20.1 id. */
-    public static Map<String, DeferredBlock<Block>> legacyBlocks()
+    public static Map<String, DeferredBlock<?>> legacyBlocks()
     {
         return Map.copyOf(LEGACY_BLOCKS);
     }
