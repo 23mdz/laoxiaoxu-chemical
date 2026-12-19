@@ -22,6 +22,10 @@ public final class ChemicalNeo
     public ChemicalNeo(IEventBus modEventBus, ModContainer modContainer)
     {
         NeoContent.register(modEventBus);
-        LOGGER.info("Chemical NeoForge 1.21.1 base (V20 P4e) loaded");
+        // P4f: register the built-in example extension of the public API so the
+        // pure-Java SPI is live in the mod runtime, not just in tests.
+        NeoApiExample.ensureRegistered();
+        LOGGER.info(NeoApiExample.startupLine());
+        LOGGER.info("Chemical NeoForge 1.21.1 base (V20 P4f) loaded");
     }
 }

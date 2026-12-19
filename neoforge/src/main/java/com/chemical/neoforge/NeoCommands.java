@@ -37,7 +37,9 @@ import java.util.List;
  * and reaction tables; {@code /chemical neo status} keeps the P1/P2 reactor
  * readout. P4a adds {@code /chemical neo networks}, {@code mode} and
  * {@code charge} so a reactor can run the multi-reaction/channel networks and
- * be fed by real reaction id.
+ * be fed by real reaction id. P4f adds {@code /chemical neo api} showing the
+ * public API version, ownership counts, registry counts and the built-in
+ * example extension ({@link NeoApiExample}).
  */
 @EventBusSubscriber(modid = ChemicalNeo.MOD_ID)
 public final class NeoCommands
@@ -50,6 +52,8 @@ public final class NeoCommands
     public static void onServerStarted(ServerStartedEvent event)
     {
         NeoData.load(event.getServer());
+        for (String line : NeoApiExample.statusLines())
+            ChemicalNeo.LOGGER.info("Chemical API {}", line);
     }
 
     @SubscribeEvent
@@ -93,6 +97,7 @@ public final class NeoCommands
                                 ctx.getSource().sendSuccess(() -> Component.literal(line), false);
                             return Command.SINGLE_SUCCESS;
                         }))
+                        .then(Commands.literal("api").executes(ctx -> api(ctx.getSource())))
                         .then(Commands.literal("thermo").executes(ctx ->
                         {
                             for (String line : NeoData.thermoLines())
@@ -199,6 +204,13 @@ public final class NeoCommands
                                 .executes(ctx -> worldgen(ctx.getSource()))
                                 .then(Commands.literal("scan")
                                         .executes(ctx -> worldgenScan(ctx.getSource()))))));
+    }
+
+    private static int api(CommandSourceStack source)
+    {
+        for (String line : NeoApiExample.statusLines())
+            source.sendSuccess(() -> Component.literal(line), false);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int uses(CommandSourceStack source, String id)
