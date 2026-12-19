@@ -48,6 +48,7 @@ public final class NeoReactorEngine
     public static final String NETWORK_ESTERIFICATION = "esterification";
     public static final String NETWORK_MULTI = "multi";
     public static final String NETWORK_CHANNELS = "channels";
+    public static final String NETWORK_ALL = "all";
     /** Reactions compiled into the P4a multi-reaction network (real data ids). */
     public static final List<String> MULTI_REACTION_IDS = List.of(
             "esterification",
@@ -59,7 +60,7 @@ public final class NeoReactorEngine
     public static final String CHANNEL_REACTION_ID = "p36_esterification_side_reactions";
     /** Network names supported by the reactor block entity and commands. */
     public static final List<String> NETWORK_IDS = List.of(
-            NETWORK_ESTERIFICATION, NETWORK_MULTI, NETWORK_CHANNELS);
+            NETWORK_ESTERIFICATION, NETWORK_MULTI, NETWORK_CHANNELS, NETWORK_ALL);
 
     public static final double VOLUME_L = 1.0;
     public static final double REFERENCE_TEMPERATURE_K = 298.15;
@@ -83,12 +84,13 @@ public final class NeoReactorEngine
     private final Map<String, Double> primaryFeed;
     private final Set<String> productSpecies;
     private final List<String> reactionIds;
+    private final List<String> skippedReactions;
 
     private NeoReactorEngine(String networkId, List<String> speciesIds, ReactionNetwork network,
                              ChemSolver solver, SimState state, SimulationInput input,
                              List<String> reactionSpecIds, Map<String, Map<String, Double>> feeds,
                              String primaryFeedKey, Set<String> productSpecies,
-                             List<String> reactionIds)
+                             List<String> reactionIds, List<String> skippedReactions)
     {
         this.networkId = networkId;
         this.speciesIds = List.copyOf(speciesIds);
@@ -108,6 +110,7 @@ public final class NeoReactorEngine
         this.primaryFeed = Collections.unmodifiableMap(new LinkedHashMap<>(primary));
         this.productSpecies = Set.copyOf(productSpecies);
         this.reactionIds = List.copyOf(reactionIds);
+        this.skippedReactions = skippedReactions == null ? List.of() : List.copyOf(skippedReactions);
     }
 
     /**
@@ -199,7 +202,7 @@ public final class NeoReactorEngine
         Map<String, Map<String, Double>> feeds = new LinkedHashMap<>();
         feeds.put(REACTION_ID, reactants);
         return new NeoReactorEngine(REACTION_ID, SPECIES_IDS, network, solver, state, input,
-                specIds, feeds, REACTION_ID, products.keySet(), List.of(REACTION_ID));
+                specIds, feeds, REACTION_ID, products.keySet(), List.of(REACTION_ID), List.of());
     }
 
     /**
@@ -222,8 +225,19 @@ public final class NeoReactorEngine
                                                NeoSubstanceTable substances,
                                                boolean includeCatalysts)
     {
+        return createMulti(networkId, reactions, selectedReactionIds, substances, includeCatalysts,
+                null, null);
+    }
+
+    /** P4b overload: optional compile-time eligibility screen with a vessel snapshot. */
+    public static NeoReactorEngine createMulti(String networkId, List<Reaction> reactions,
+                                               List<String> selectedReactionIds,
+                                               NeoSubstanceTable substances,
+                                               boolean includeCatalysts, NeoVesselView vessel,
+                                               NeoAcidity acidity)
+    {
         NeoReactionCompiler.Compiled compiled = NeoReactionCompiler.compile(networkId, reactions,
-                selectedReactionIds, substances, includeCatalysts);
+                selectedReactionIds, substances, includeCatalysts, vessel, acidity);
         List<String> speciesIds = new ArrayList<>();
         for (Species species : compiled.species()) speciesIds.add(species.id());
         ReactionNetwork network = new ReactionNetwork(compiled.species(), compiled.specs());
@@ -240,7 +254,55 @@ public final class NeoReactorEngine
                 : compiled.feeds().isEmpty() ? null : compiled.feeds().keySet().iterator().next();
         return new NeoReactorEngine(networkId, speciesIds, network, solver, state, input,
                 specIds, compiled.feeds(), primary, compiled.productSpecies(),
-                compiled.reactionIds());
+                compiled.reactionIds(), compiled.skipped());
+    }
+
+    /**
+     * V20 P4b: the {@code all} network. Every real primary kinetic reaction is
+     * offered to the compiler; the conservation gate and the eligibility screen
+     * at the reactor design point (100 C, heated/stirred/sealed, REACTOR+MIXES,
+     * all declared catalysts charged) decide which ones compile. Catalysts are
+     * included, so catalyst orders and deactivation from the data are active.
+     */
+    public static NeoReactorEngine createAll(List<Reaction> reactions, NeoSubstanceTable substances)
+    {
+        return createAll(reactions, substances, reactorDesign(reactions), NeoAcidity.builtin());
+    }
+
+    /** P4b overload with an explicit design vessel and acidity table. */
+    public static NeoReactorEngine createAll(List<Reaction> reactions, NeoSubstanceTable substances,
+                                             NeoVesselView vessel, NeoAcidity acidity)
+    {
+        if (reactions == null) throw new IllegalArgumentException("reactions");
+        List<String> primary = new ArrayList<>();
+        for (Reaction reaction : reactions)
+            if (reaction != null && reaction.kinetics() != null && !reaction.hasChannels()
+                    && "none".equalsIgnoreCase(reaction.op()))
+                primary.add(reaction.id());
+        return createMulti(NETWORK_ALL, reactions, primary, substances, true, vessel, acidity);
+    }
+
+    /**
+     * Design snapshot of the {@code all} network: a heated, stirred, sealed
+     * REACTOR+MIXES vessel at 100 C that has every catalyst charge declared by
+     * the data available. The catalyst bath only satisfies the catalyst
+     * presence/activity gate at compile time; the network itself still needs a
+     * real charge per reaction feed.
+     */
+    public static NeoVessel reactorDesign(List<Reaction> reactions)
+    {
+        Map<String, Double> catalystBath = new LinkedHashMap<>();
+        if (reactions != null)
+            for (Reaction reaction : reactions)
+            {
+                if (reaction == null) continue;
+                for (Reaction.Catalyst catalyst : reaction.catalystSpecs())
+                    if (catalyst.grams() > 0.0) catalystBath.putIfAbsent(catalyst.id(), 1000.0);
+                for (Reaction.Channel channel : reaction.channels())
+                    for (Reaction.Catalyst catalyst : channel.catalysts())
+                        if (catalyst.grams() > 0.0) catalystBath.putIfAbsent(catalyst.id(), 1000.0);
+            }
+        return NeoVessel.reactorDesign().withContents(catalystBath);
     }
 
     /** Builds the multi-reaction network selected from the migrated data. */
@@ -360,6 +422,12 @@ public final class NeoReactorEngine
     public List<String> reactionIds()
     {
         return reactionIds;
+    }
+
+    /** P4b: selected reactions/channels skipped by the conservation or eligibility gate. */
+    public List<String> skippedReactions()
+    {
+        return skippedReactions;
     }
 
     public double moles(String speciesId)

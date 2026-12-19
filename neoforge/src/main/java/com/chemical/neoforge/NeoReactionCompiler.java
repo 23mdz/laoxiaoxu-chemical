@@ -1,5 +1,6 @@
 package com.chemical.neoforge;
 
+import com.chemical.core.species.impl.ConservationValidator.Report;
 import com.chemical.reaction.Reaction;
 import com.chemical.sim.RateModel;
 import com.chemical.sim.ReactionSpec;
@@ -22,9 +23,10 @@ import java.util.Set;
  * mole conversion with the ported substance table, Arrhenius pre-factor
  * anchoring at 298.15 K, gas-activity equilibrium conversion, Van't Hoff
  * reverse anchoring, explicit/fallback orders, catalyst rate orders and
- * deactivation, plus the {@code reaction#channel} spec ids. Container
- * eligibility (temperature window, pH, functional groups, catalyst activity,
- * phase) and the injection source term stay in 1.20.1 and are listed as gaps.
+ * deactivation, plus the {@code reaction#channel} spec ids. P4b adds the
+ * conservation gate ({@link NeoConservationGate}) and the vessel eligibility
+ * screen ({@link NeoEligibility}) in the compile path when a vessel snapshot is
+ * supplied; the injection source term stays in 1.20.1 and is listed as a gap.
  * Every channel of a selected channel reaction compiles here, so competing
  * channels and independent reactions are integrated in parallel by the kernel.
  * </p>
@@ -44,7 +46,8 @@ public final class NeoReactionCompiler
             List<ReactionSpec> specs,
             Map<String, Map<String, Double>> feeds,
             List<String> reactionIds,
-            Set<String> productSpecies
+            Set<String> productSpecies,
+            List<String> skipped
     )
     {
         public Compiled
@@ -57,6 +60,7 @@ public final class NeoReactionCompiler
             feeds = Collections.unmodifiableMap(copied);
             reactionIds = List.copyOf(reactionIds);
             productSpecies = Set.copyOf(productSpecies);
+            skipped = skipped == null ? List.of() : List.copyOf(skipped);
         }
     }
 
@@ -81,16 +85,33 @@ public final class NeoReactionCompiler
                                    List<String> selectedReactionIds, NeoSubstanceTable substances,
                                    boolean includeCatalysts)
     {
+        return compile(networkId, reactions, selectedReactionIds, substances, includeCatalysts,
+                null, null);
+    }
+
+    /**
+     * P4b overload: additionally applies the conservation gate and, when
+     * {@code vessel} is non-null, the eligibility screen at compile time.
+     * Rejected/ineligible reactions and channels are recorded in
+     * {@link Compiled#skipped()}.
+     */
+    public static Compiled compile(String networkId, List<Reaction> reactions,
+                                   List<String> selectedReactionIds, NeoSubstanceTable substances,
+                                   boolean includeCatalysts, NeoVesselView vessel, NeoAcidity acidity)
+    {
         if (networkId == null || networkId.isBlank())
             throw new IllegalArgumentException("network id");
         if (reactions == null || selectedReactionIds == null || selectedReactionIds.isEmpty())
             throw new IllegalArgumentException("no selected reactions");
+        if (substances == null) throw new IllegalArgumentException("substance table");
         Map<String, Reaction> byId = new LinkedHashMap<>();
         for (Reaction reaction : reactions) byId.put(reaction.id(), reaction);
 
         Set<String> selected = new LinkedHashSet<>(selectedReactionIds);
         List<Step> steps = new ArrayList<>();
         List<String> compiledReactionIds = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        NeoAcidity acidityOrEmpty = acidity == null ? NeoAcidity.empty() : acidity;
         for (String reactionId : selected)
         {
             Reaction reaction = byId.get(reactionId);
@@ -104,8 +125,30 @@ public final class NeoReactionCompiler
                             "reaction " + reactionId + " channels require op=none");
                 for (Reaction.Channel channel : reaction.channels())
                 {
-                    if (channel.kinetics() == null || channel.inputs().isEmpty()) continue;
-                    String forwardId = reactionId + "#" + channel.id();
+                    String where = reactionId + "#" + channel.id();
+                    if (channel.kinetics() == null || channel.inputs().isEmpty())
+                    {
+                        skipped.add(where + ": not an executable ODE step");
+                        continue;
+                    }
+                    Report conservation = conservationReport(channel.inputs(), channel.outputs(),
+                            substances);
+                    if (!conservation.conserved())
+                    {
+                        skipped.add(where + ": conservation " + conservation.summary());
+                        continue;
+                    }
+                    if (vessel != null)
+                    {
+                        NeoEligibility.Decision decision = NeoEligibility.channel(reaction, channel,
+                                vessel, substances, acidityOrEmpty);
+                        if (!decision.eligible())
+                        {
+                            skipped.add(where + ": eligibility " + decision.summary());
+                            continue;
+                        }
+                    }
+                    String forwardId = where;
                     steps.add(new Step(forwardId, forwardId + "~reverse", channel.inputs(),
                             channel.outputs(), channel.catalysts(), channel.kinetics(),
                             channel.enthalpyKj()));
@@ -113,9 +156,28 @@ public final class NeoReactionCompiler
             }
             else if (reaction.kinetics() != null && !reaction.inputs().isEmpty())
             {
-                steps.add(new Step(reactionId, reactionId + "_reverse", reaction.inputs(),
-                        reaction.outputs(), reaction.catalystSpecs(), reaction.kinetics(),
-                        reaction.enthalpyKj()));
+                Report conservation = conservationReport(reaction.inputs(), reaction.outputs(),
+                        substances);
+                if (!conservation.conserved())
+                {
+                    skipped.add(reactionId + ": conservation " + conservation.summary());
+                }
+                else if (vessel != null
+                        && !NeoEligibility.reaction(reaction, vessel, substances, acidityOrEmpty).eligible())
+                {
+                    skipped.add(reactionId + ": eligibility "
+                            + NeoEligibility.reaction(reaction, vessel, substances, acidityOrEmpty).summary());
+                }
+                else
+                {
+                    steps.add(new Step(reactionId, reactionId + "_reverse", reaction.inputs(),
+                            reaction.outputs(), reaction.catalystSpecs(), reaction.kinetics(),
+                            reaction.enthalpyKj()));
+                }
+            }
+            else
+            {
+                skipped.add(reactionId + ": not an executable ODE step");
             }
             if (steps.size() > before) compiledReactionIds.add(reactionId);
         }
@@ -190,7 +252,8 @@ public final class NeoReactionCompiler
         }
         if (specs.isEmpty())
             throw new IllegalStateException("selected reactions compiled no reaction steps");
-        return new Compiled(networkId, species, specs, feeds, compiledReactionIds, productSpecies);
+        return new Compiled(networkId, species, specs, feeds, compiledReactionIds, productSpecies,
+                skipped);
     }
 
     private static Map<String, Double> toMoles(List<Reaction.Amount> amounts,
@@ -207,6 +270,15 @@ public final class NeoReactionCompiler
             moles.merge(amount.id(), amount.grams() / molarMass, Double::sum);
         }
         return moles;
+    }
+
+    /** The two pure-consumption pseudo reactions (empty product side) are gate-exempt. */
+    private static Report conservationReport(List<Reaction.Amount> inputs,
+                                             List<Reaction.Amount> outputs,
+                                             NeoSubstanceTable substances)
+    {
+        if (outputs == null || outputs.isEmpty()) return new Report(List.of());
+        return NeoConservationGate.check(inputs, outputs, substances);
     }
 
     /**

@@ -7,8 +7,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -27,17 +29,24 @@ public final class NeoSubstanceTable
 {
     private final Map<String, Substance> substances;
     private final Map<String, Double> heatCapacities;
+    private final Map<String, List<String>> functionalGroups;
+    private final Map<String, Integer> formalCharges;
 
-    private NeoSubstanceTable(Map<String, Substance> substances, Map<String, Double> heatCapacities)
+    private NeoSubstanceTable(Map<String, Substance> substances, Map<String, Double> heatCapacities,
+                              Map<String, List<String>> functionalGroups,
+                              Map<String, Integer> formalCharges)
     {
         this.substances = Collections.unmodifiableMap(substances);
         this.heatCapacities = Collections.unmodifiableMap(heatCapacities);
+        this.functionalGroups = Collections.unmodifiableMap(functionalGroups);
+        this.formalCharges = Collections.unmodifiableMap(formalCharges);
     }
 
     /** Empty table used before the server data pack has been loaded. */
     public static NeoSubstanceTable empty()
     {
-        return new NeoSubstanceTable(new LinkedHashMap<>(), new LinkedHashMap<>());
+        return new NeoSubstanceTable(new LinkedHashMap<>(), new LinkedHashMap<>(),
+                new LinkedHashMap<>(), new LinkedHashMap<>());
     }
 
     /** Parses {@code neo/substances.json} into the ported 1.20.1 record. */
@@ -45,6 +54,8 @@ public final class NeoSubstanceTable
     {
         Map<String, Substance> substances = new LinkedHashMap<>();
         Map<String, Double> heatCapacities = new LinkedHashMap<>();
+        Map<String, List<String>> functionalGroups = new LinkedHashMap<>();
+        Map<String, Integer> formalCharges = new LinkedHashMap<>();
         JsonArray array = root == null ? null : root.getAsJsonArray("substances");
         if (array == null) return empty();
         for (JsonElement element : array)
@@ -56,8 +67,10 @@ public final class NeoSubstanceTable
             Substance substance = parseSubstance(o);
             substances.put(id, substance);
             heatCapacities.put(id, NeoReactionData.heatCapacity(o));
+            functionalGroups.put(id, functionalGroups(o));
+            formalCharges.put(id, formalCharge(o));
         }
-        return new NeoSubstanceTable(substances, heatCapacities);
+        return new NeoSubstanceTable(substances, heatCapacities, functionalGroups, formalCharges);
     }
 
     /** Port of {@code SubstanceManager.parseSubstance} (no FormulaParser fallback). */
@@ -120,6 +133,18 @@ public final class NeoSubstanceTable
         return heatCapacities;
     }
 
+    /** Functional-group tags declared on a substance ({@code functional_groups}), never null. */
+    public List<String> functionalGroups(String id)
+    {
+        return functionalGroups.getOrDefault(id, List.of());
+    }
+
+    /** Summed formal charge of the authored structure atoms, 0 when no structure is declared. */
+    public int formalCharge(String id)
+    {
+        return formalCharges.getOrDefault(id, 0);
+    }
+
     public boolean gas(String id)
     {
         Substance substance = substances.get(id);
@@ -130,5 +155,37 @@ public final class NeoSubstanceTable
     {
         JsonElement element = o.get(key);
         return element != null && element.isJsonPrimitive() ? element.getAsString() : fallback;
+    }
+
+    private static List<String> functionalGroups(JsonObject o)
+    {
+        JsonElement element = o.get("functional_groups");
+        if (element == null || !element.isJsonArray()) return List.of();
+        List<String> groups = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray())
+            if (item.isJsonPrimitive() && item.getAsJsonPrimitive().isString())
+            {
+                String value = item.getAsString().trim();
+                if (!value.isEmpty()) groups.add(value);
+            }
+        return List.copyOf(groups);
+    }
+
+    private static int formalCharge(JsonObject o)
+    {
+        JsonElement structure = o.get("structure");
+        if (structure == null || !structure.isJsonObject()) return 0;
+        JsonElement atoms = structure.getAsJsonObject().get("atoms");
+        if (atoms == null || !atoms.isJsonArray()) return 0;
+        int total = 0;
+        for (JsonElement atom : atoms.getAsJsonArray())
+        {
+            if (!atom.isJsonObject()) continue;
+            JsonElement charge = atom.getAsJsonObject().get("formal_charge");
+            if (charge != null && charge.isJsonPrimitive()
+                    && charge.getAsJsonPrimitive().isNumber())
+                total += charge.getAsInt();
+        }
+        return total;
     }
 }

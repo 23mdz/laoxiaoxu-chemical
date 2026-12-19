@@ -279,6 +279,23 @@ public class NeoReactorBlockEntity extends BlockEntity implements MenuProvider
         return pendingMoles.getOrDefault(id, 0.0);
     }
 
+    /**
+     * V20 P4b: total mass of the currently stored species in grams. Before the
+     * server data pack has loaded, pending moles are converted with the ported
+     * molar masses.
+     */
+    public double totalMassGrams()
+    {
+        if (engine != null) return engine.totalMassGrams();
+        double total = 0.0;
+        for (Map.Entry<String, Double> entry : pendingMoles.entrySet())
+        {
+            var substance = NeoData.substanceTable().substance(entry.getKey());
+            if (substance != null) total += entry.getValue() * substance.molarMass();
+        }
+        return total;
+    }
+
     public double getTemperatureK()
     {
         return temperatureK;

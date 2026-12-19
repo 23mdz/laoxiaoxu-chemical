@@ -42,6 +42,10 @@ public final class NeoData
     private static volatile int portedKineticSteps;
     private static volatile int portedChannels;
     private static volatile List<String> portedRejected = List.of();
+    private static volatile List<String> conservationLines = List.of();
+    private static volatile List<String> eligibilityLines = List.of();
+    private static volatile NeoConservationGate.Audit conservationAudit =
+            new NeoConservationGate.Audit(0, 0, 0, 0, 0, List.of());
 
     private NeoData()
     {
@@ -138,6 +142,23 @@ public final class NeoData
         return portedRejected;
     }
 
+    /** V20 P4b: conservation gate summary and every rejected step (command/log view). */
+    public static List<String> conservationLines()
+    {
+        return conservationLines;
+    }
+
+    /** V20 P4b: {@code all} network compile-time eligibility summary and skipped steps. */
+    public static List<String> eligibilityLines()
+    {
+        return eligibilityLines;
+    }
+
+    public static NeoConservationGate.Audit conservationAudit()
+    {
+        return conservationAudit;
+    }
+
     /** Builds a fresh stateful reactor engine (one per block entity). */
     public static NeoReactorEngine newReactorEngine()
     {
@@ -172,6 +193,7 @@ public final class NeoData
                     NeoReactorEngine.MULTI_REACTION_IDS, table);
             case NeoReactorEngine.NETWORK_CHANNELS -> NeoReactorEngine.createMulti(networkId, ported,
                     List.of(NeoReactorEngine.CHANNEL_REACTION_ID), table);
+            case NeoReactorEngine.NETWORK_ALL -> NeoReactorEngine.createAll(ported, table);
             default -> throw new IllegalArgumentException("unknown reactor network " + networkId);
         };
     }
@@ -203,6 +225,18 @@ public final class NeoData
             elements = arraySize(elementsRoot, "elements");
             minerals = arraySize(mineralsRoot, "minerals");
 
+            NeoConservationGate.Audit audit =
+                    NeoConservationGate.audit(newPortedReactions, newPortedSubstances);
+            NeoConservationGate.Audit legacyAudit =
+                    NeoConservationGate.audit1_20_1(newPortedReactions, newPortedSubstances);
+            List<String> newConservationLines = new java.util.ArrayList<>();
+            newConservationLines.add("conservation: " + audit.summary()
+                    + " (1.20.1 tolerance=" + NeoConservationGate.DEFAULT_RELATIVE_TOLERANCE
+                    + ", mass precision=" + NeoConservationGate.DEFAULT_MASS_PRECISION_GRAMS + " g; "
+                    + "pure-1.20.1 rejected=" + legacyAudit.rejectedCount() + ")");
+            for (NeoConservationGate.StepResult step : audit.rejectedSteps())
+                newConservationLines.add("rejected " + step.stepId() + ": " + step.summary());
+
             Map<String, NeoProductUse> usesById = new LinkedHashMap<>();
             for (NeoProductUse use : newProductUses) usesById.put(use.id(), use);
 
@@ -219,6 +253,7 @@ public final class NeoData
             Map<String, Map<String, Map<String, Double>>> feedsById = new LinkedHashMap<>();
             Map<String, String> primaryKeys = new LinkedHashMap<>();
             Map<String, String> summaries = new LinkedHashMap<>();
+            List<String> newEligibilityLines = new java.util.ArrayList<>();
             for (String networkId : NeoReactorEngine.NETWORK_IDS)
             {
                 try
@@ -240,6 +275,18 @@ public final class NeoData
                                     + "reactions={}, feeds={}", networkId,
                             probe.network().speciesCount(), probe.reactionSpecIds().size(),
                             probe.reactionIds().size(), probe.feedKeys().size());
+                    if (NeoReactorEngine.NETWORK_ALL.equals(networkId))
+                    {
+                        newEligibilityLines.add("all eligibility: compiled=" + probe.reactionIds().size()
+                                + " skipped=" + probe.skippedReactions().size()
+                                + " (conservation + eligibility at the 100 C reactor design point)");
+                        for (String skip : probe.skippedReactions())
+                            newEligibilityLines.add("skipped " + skip);
+                        ChemicalNeo.LOGGER.info("Chemical Neo all network eligibility: compiled={}, skipped={}",
+                                probe.reactionIds().size(), probe.skippedReactions().size());
+                        for (String skip : probe.skippedReactions())
+                            ChemicalNeo.LOGGER.info("Chemical Neo all network skip: {}", skip);
+                    }
                     if (NeoReactorEngine.NETWORK_ESTERIFICATION.equals(networkId))
                         ChemicalNeo.LOGGER.info("Chemical Neo reactor engine: {} (species={}, reaction_steps={})",
                                 probe.reactionId(), probe.network().speciesCount(),
@@ -268,6 +315,9 @@ public final class NeoData
             portedKineticSteps = kineticSteps;
             portedChannels = channels;
             portedRejected = ported.rejected();
+            conservationLines = List.copyOf(newConservationLines);
+            eligibilityLines = List.copyOf(newEligibilityLines);
+            conservationAudit = audit;
             reactorEngineReady = ready;
             loadCount++;
             if (!ready)
@@ -281,6 +331,10 @@ public final class NeoData
                     ported.rejected().size());
             for (String reason : ported.rejected())
                 ChemicalNeo.LOGGER.warn("Chemical Neo reaction row rejected: {}", reason);
+            ChemicalNeo.LOGGER.info("Chemical Neo conservation gate: {}", audit.summary());
+            for (NeoConservationGate.StepResult step : audit.rejectedSteps())
+                ChemicalNeo.LOGGER.warn("Chemical Neo conservation rejection: {}: {}",
+                        step.stepId(), step.summary());
         }
         catch (RuntimeException | IOException e)
         {

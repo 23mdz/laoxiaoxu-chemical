@@ -107,7 +107,23 @@ public final class NeoCommands
                                                         .executes(ctx -> charge(ctx.getSource(),
                                                                 BlockPosArgument.getBlockPos(ctx, "pos"),
                                                                 StringArgumentType.getString(ctx, "reaction"),
-                                                                DoubleArgumentType.getDouble(ctx, "batches")))))))));
+                                                                DoubleArgumentType.getDouble(ctx, "batches")))))))
+                        .then(Commands.literal("conservation").executes(ctx ->
+                        {
+                            for (String line : NeoData.conservationLines())
+                                ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                        .then(Commands.literal("eligibility").executes(ctx ->
+                        {
+                            for (String line : NeoData.eligibilityLines())
+                                ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                        .then(Commands.literal("mass")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> mass(ctx.getSource(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos")))))));
     }
 
     private static int uses(CommandSourceStack source, String id)
@@ -165,6 +181,16 @@ public final class NeoCommands
         }
         source.sendSuccess(() -> Component.literal("charged " + reaction + " x" + batches
                 + " -> " + reactor.status()), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int mass(CommandSourceStack source, BlockPos pos)
+    {
+        NeoReactorBlockEntity reactor = reactorAt(source, pos);
+        if (reactor == null) return 0;
+        source.sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
+                "mass=%.6fg species=%d network=%s", reactor.totalMassGrams(),
+                reactor.speciesMolesSnapshot().size(), reactor.networkId())), false);
         return Command.SINGLE_SUCCESS;
     }
 
