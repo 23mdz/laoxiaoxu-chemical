@@ -358,6 +358,6 @@ See [LICENSE.txt](LICENSE.txt) for the full text. The MIT License covers source 
   on the same line, removed `ROUTE_MAX_LINES=4`, very long chains explicitly use `...` keeping chain head/tail/step count (no silent truncation,
   no out-of-bounds); flask/test_tube U pages in-game (4/9 catalysts in-game in total, 5 startup-diagnostic only);
   `process_heater` continuous device ALARM both phases in-game; Chinese GuideScreen in-game. Integrated JUnit
-  290 suites/**2296** tests, SELFTEST 2571+29. Details in `V21.3-jei-report.md`.
+  290 suites/**2296** tests, SELFTEST 2571+29.
   technical residual cleared to zero; only the V19-03 human 30 minutes (`PENDING_REAL_HUMAN`) and the 0.0.1-alpha release remain;
   in-category JEI paging, in-game checks for the remaining integration points, etc. are long-term optional enhancements after V21.

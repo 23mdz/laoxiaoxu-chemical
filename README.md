@@ -358,6 +358,6 @@ Copyright (c) 2026 laoxiaoxu
   同一行，删除 `ROUTE_MAX_LINES=4`、超长链显式 `...` 保留链头/链尾/步数（不静默截断、
   不越界）；flask/test_tube U 页实机（共 4/9 catalyst 实机、5 个仅启动诊断）；
   `process_heater` continuous 设备 ALARM 两相实机；中文 GuideScreen 实机。集成 JUnit
-  290 套件/**2296** 测试、SELFTEST 2571+29。详见 `V21.3-jei-report.md`。
+  290 套件/**2296** 测试、SELFTEST 2571+29。
   技术残余清零；仅剩 V19-03 真人 30 分钟（`PENDING_REAL_HUMAN`）与 0.0.1-alpha 发布；
   JEI 类别内翻页、其余接入点实机等为 V21 之后长期可选增强。
