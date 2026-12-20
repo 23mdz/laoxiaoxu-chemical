@@ -9,7 +9,7 @@
 1. 在 `data/chemical/substances/` 新建 JSON（数组或 `{"substances":[...]}`）。
 2. 必填：`id/formula/state/molar_mass/density/melting_c/boiling_c`；显示名/颜色/flags 可选但有默认。
 3. `state` 决定 ODE 速率律：`gas` 走分压活度 `a_i = x_i·P/P0`，`solid`/`liquid` 走浓度 `C_i`。
-4. 用本地数据审计工具检查引用（工具未随仓库发布）；`/chemical reload`（等价 `/chemistry reload`）热加载；`/chemical give substance <id> [克数] [纯度]` 在游戏内取用。density/molar_mass 必须有正值，否则该条目被记录并跳过。
+4. 用本地数据审计工具检查引用（使用当时的本地工具）；`/chemical reload`（等价 `/chemistry reload`）热加载；`/chemical give substance <id> [克数] [纯度]` 在游戏内取用。density/molar_mass 必须有正值，否则该条目被记录并跳过。
 5. 新增/改名物质或反应后，按数据里的 `name_en/name_zh` 补齐缺失的 `chemical.substance.*` / `chemical.reaction.*` 翻译（原本地语言生成工具已移出公开仓库）。
 
 ## 8.2 加反应（只有 ODE）
@@ -172,7 +172,7 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 - 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
 - 发布前：`./gradlew test`（779 项/94 套件）与本地验证工具（数据审计、`-ClientSeconds 85`；
-  2031 checks + 29 walkthroughs，客户端 22 render checks；本地工具未随仓库发布）全绿；产线/设备/通道/路线/存档/内容包改动
+  2031 checks + 29 walkthroughs，客户端 22 render checks；本地使用当时的本地工具）全绿；产线/设备/通道/路线/存档/内容包改动
   再加 GUI/专用服务器验收记录。
 
 ## 8.10 P3 流程扩展（unitop / 设备 / 产线）
@@ -239,7 +239,7 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
    无上限用 `—`/本地化“无上限”。
 7. **测试要求**：结构/模板 → `core.sandbox` JUnit + `ReactionTemplateDataTest`；通道 → 解析/条件/守恒/
    分布 JUnit + `P36ChannelSelfTest` ServerLevel；路线 → 数据/算法/命令 JUnit；UI → `ClientRenderSelfTest`。
-   全部改动跑本地数据审计 + `gradlew test` + 本地验证（`-ClientSeconds 85`；779/2031 基线；本地工具未随仓库发布）。
+   全部改动跑本地数据审计 + `gradlew test` + 本地验证（`-ClientSeconds 85`；779/2031 基线；本地使用当时的本地工具）。
 
 ## 8.13 P3.9 扩展点：内容包 v2、公共 API 与存档 schema
 

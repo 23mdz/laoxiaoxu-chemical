@@ -21,6 +21,15 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install verification dependencies
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check pillow jsonschema
+
       - name: JUnit
         shell: pwsh
         run: .\gradlew.bat test --no-daemon
@@ -28,3 +37,7 @@ jobs:
       - name: Build jar
         shell: pwsh
         run: .\gradlew.bat build --no-daemon
+
+      - name: Headless verify
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient

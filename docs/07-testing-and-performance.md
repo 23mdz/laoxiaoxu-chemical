@@ -9,9 +9,9 @@
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
 | JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API + content reload/trend bounds/reactor line/blockentity；P4 ionic/sandbox/ContentPack v3/process devices | **895/895（119 套件）** |
-| 数据审计 | 本地数据审计工具（未随仓库发布） | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物、P4 离子 | 208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings；离子 24/24 |
-| 构建 + JAR 审计 | `./gradlew build` + 本地 JAR 审计工具（未随仓库发布） | 编译、jar 条目、资源/注册 | 通过（1.40.0 实测：1649 entries / 99 apparatus / 60 placeable；1.46.0 待最终本地验证） |
-| 无头服务端自测 | 本地无头自测工具（未随仓库发布） | **SELFTEST: OK (2091 checks + 29 walkthroughs)** | 全过 |
+| 数据审计 | `tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物、P4 离子 | 208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings；离子 24/24 |
+| 构建 + JAR 审计 | `./gradlew build` + `tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.40.0 实测：1649 entries / 99 apparatus / 60 placeable；1.46.0 待最终本地验证） |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (2091 checks + 29 walkthroughs)** | 全过 |
 | 客户端冒烟 | 本地客户端冒烟工具（未随仓库发布） | 主菜单 + 22 项渲染 | 全过（1.40.0 发布跑；1.46.0 五设备 GUI 见 §7.20） |
 | 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备/P3.6 通道与路线/P4.1 沙盒/P4.2 五设备 | 人工 + 本地工具辅助（未随仓库发布） |
 
@@ -24,7 +24,7 @@
 ./gradlew build
 ```
 
-数据审计、JAR 审计、语言检查、无头/客户端验证与 GUI 实机脚本等本地验证工具已移出公开仓库；下文历史记录中的这些命令与输出仅作为本地验证事实保留。
+数据审计、JAR 审计、语言检查、艺术样式检查与无头验证脚本位于 `tools/`（`tools/verify.ps1 -SkipClient` 串起全部门禁）；GUI 实机、基准、证据与历史报告脚本不随仓库发布。下文历史记录中的命令与输出仅作为历史验证事实保留。
 
 ## 7.3 JUnit 明细（P3.6 基线 600 项；1.46.0 合计 895/119）
 
@@ -127,7 +127,7 @@
 
 ## 7.6 回归策略
 
-- 每次改动跑完整本地验证（JUnit、构建，以及未随仓库发布的数据审计/无头自测工具）；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
+- 每次改动跑完整本地验证（JUnit、构建，以及当时的数据审计/无头自测工具）；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
 - 数据/内核变更要同时跑：JUnit（895/119 套件）、本地数据审计、2091 项自测；曾依赖 legacy 行为的测试已在
   P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。P2 历史门禁（未随仓库发布）尚未跟进通道数据（见 §7.18 注），不要把它的 FAIL 当成 1.37.0 数据错误。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染、flowsheet 求解/固定步。
@@ -145,7 +145,7 @@
 
 > 1.37.0 的当前验证见 §7.18；§7.15 保留 P3.5 发布跑的数字，以下保留 1.35.0 发布跑的数字供对照。
 
-本地验证（`-SkipClient`，本次发布跑；工具未随仓库发布）：
+本地验证（`-SkipClient`，本次发布跑；使用当时的本地工具）：
 
 - `AUDIT: OK`（182 substances / 123 reactions / 0 problems / 0 warnings）
 - `JAR: OK`（1132 entries，99 apparatus，60 placeable，0 problems）
@@ -186,7 +186,7 @@ P2/P3.4 新增与替换覆盖：legacy 删除守卫（§7.13）、红石控制�
 
 ## 7.11 热工况与可逆平衡场景自测
 
-本地无头验证（`-SkipClient`，工具未随仓库发布）在无头服务端的既有检查之后运行场景自测，专门覆盖
+本地无头验证（`-SkipClient`，使用当时的本地工具）在无头服务端的既有检查之后运行场景自测，专门覆盖
 **温度-副反应耦合**与**可逆平衡 + 移走产物**这两类不能只靠单步断言验证的行为。
 它们的数值与 [10 实验剧本](10-thermal-demo.md) 一一对应，属于 `SELFTEST: OK (1348 checks + 29 walkthroughs)`
 中的场景检查（14 项）。下面的实测数字来自 1.34.0 的最终全绿跑，断言已按实测校准。
@@ -403,7 +403,7 @@ GUI 世界是单级闪蒸（86.19 wt%），**不是** 92.76 wt% 的两级自动�
 
 ## 7.16 1.36.0 自动化验证
 
-本地验证（`-SkipClient`，本次发布跑；工具未随仓库发布）：
+本地验证（`-SkipClient`，本次发布跑；使用当时的本地工具）：
 
 - `AUDIT: OK`（182 substances / 123 reactions / 0 problems / 0 warnings）
 - `JAR: OK`（1286 entries，99 apparatus，60 placeable，0 problems）
@@ -459,7 +459,7 @@ P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（
 
 ## 7.18 1.37.0 自动化验证
 
-本地验证（`-SkipClient`，1.37.0 发布跑；工具未随仓库发布）：
+本地验证（`-SkipClient`，1.37.0 发布跑；使用当时的本地工具）：
 
 - `AUDIT: OK`（182 substances / 136 reactions / 13 channel reactions / 28 channels / 0 problems / 0 warnings）
 - `JAR: OK`（1472 entries，99 apparatus，60 placeable，0 problems）
@@ -474,7 +474,7 @@ P3.5 新增与替换覆盖：tier-2 热力学（§7.15）、PFR/精馏/分离（
 - 性能：沿用 P2/P3.5 实测（10 级精馏 P95 0.448 ms、20 反应器 20.91 µs/tick/reactor）；P3.6 未新增热路径
   基准，通道编译只增加网络列，不改变 RK4/自适应路径
 
-> 注意：P2 迁移守卫（未随仓库发布的本地工具）仍期待 123 反应/116 顶层 ODE；
+> 注意：P2 迁移守卫（当时的本地工具）仍期待 123 反应/116 顶层 ODE；
 > P3.6 的 13 条通道反应把 kinetics 放在通道内，因此该检查报 15 个问题（计数 + 缺顶层 kinetics）。
 > 这不是 1.37.0 的数据错误：数据审计与 `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖通道
 > schema；该检查改为通道感知前不是当前发布门禁。
@@ -508,7 +508,7 @@ p35 收尾再增加 19 项，主树最终为 **2031**（§7.19.2）。
 
 ### 7.19.2 主树最终 verify（2031 / 779 / 22）
 
-在 soak 结束、GUI/soak 进程清理后，于主树跑本地验证（`-ClientSeconds 85`，工具未随仓库发布）：
+在 soak 结束、GUI/soak 进程清理后，于主树跑本地验证（`-ClientSeconds 85`，使用当时的本地工具）：
 
 | 项 | 结果 |
 | --- | --- |

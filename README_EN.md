@@ -237,16 +237,17 @@ gradlew.bat build        :: jar is in build\libs
 gradlew.bat runClient    :: development client
 ```
 
-## Verification (Local Verification)
+## Verification
 
-The public repository keeps only source code, data, and documentation; the data audit, JAR audit, language check, headless/client verification, and GUI in-game scripts are **local verification/art tools that have been moved out of the public repository** and are not shipped with it. The only gate commands available directly in the public repository are:
+The public repository keeps the minimal release-hygiene verification suite: `tools/verify.ps1` plus its data, JAR, language, art-style, and headless self-test audit scripts. GUI in-game checks, benchmarks, art generation, evidence, and historical report scripts are not shipped with the repository. The gate commands available directly in the repository are:
 
 ```bat
 gradlew.bat test        :: JUnit tests
 gradlew.bat build       :: build the jar into build\libs
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient   :: audits + headless self-test
 ```
 
-`./gradlew test` runs 2296 JUnit tests across 290 suites. A local verification run in 2026-12 (headless server self-test plus client smoke test, using local verification tools not shipped with the repository) reported `SELFTEST: OK (2571 checks + 29 walkthroughs)` and 22 render checks; these numbers are local verification facts and do not imply that the repository ships verification scripts. The build artifact is `build/libs/chemical-0.0.1-alpha.jar`.
+`./gradlew test` runs 2296 JUnit tests across 290 suites. `verify.ps1 -SkipClient` exits 0 in a clean checkout and reports `SELFTEST: OK (2571 checks + 29 walkthroughs)` with AUDIT / JAR / ART-LINT all OK; CI and Release run the same verify command. The build artifact is `build/libs/chemical-0.0.1-alpha.jar`.
 V9-a.1 evidence (local verification): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
 Verified with stated caveats: block-level sync PASS with two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table) (placed objects were visible in both windows within 1.06-1.43 s), and a genuine 2-hour clean 6/33 soak test (7326.7 s, every sample 6/6 CONVERGED, TPS 20.000, MSPT 0.652 ms, no NaN). In that test the original P3.4 line's drift of -239.685 g came entirely from the sulfuric acid catalyst sink (-239.850 g); non-catalytic drift was +0.165 g (PASS). A 10-minute 6/33 bypass run added heap/GC/NIC data (mean heap 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx); in-game content pack hot-injection now passes without a restart (bad packs are rejected and old content is kept).
 Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are local (not shipped with the repository): controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; acceptance summary in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)).
@@ -301,7 +302,7 @@ com.chemical
 Copy `src/main/resources/assets/chemical/lang/en_us.json` to `<locale>.json` (lowercase `language_region`, e.g. `ja_jp.json`), translate values only, and keep every key and every placeholder (`%s`, `%1$s`, `%d`, `%.1f`, `%%`).
 A new language needs at least 95% key coverage and zero placeholder errors.
 
-The language-key completeness and placeholder checker has been moved out of the public repository with the other local verification tools; before submitting, verify manually that every key and placeholder matches between `en_us` and `zh_cn`.
+The language-key completeness and placeholder checker is `tools/check_lang.py` and also runs inside `verify.ps1`; before submitting, verify manually that every key and placeholder matches between `en_us` and `zh_cn`.
 
 Terminology follows [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md) (**community proofreading in progress**).
 No machine translation, placeholder text, or empty values; state the translator and reviewer in your PR.

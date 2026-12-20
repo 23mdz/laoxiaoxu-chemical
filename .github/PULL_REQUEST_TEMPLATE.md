@@ -28,12 +28,13 @@
 | --- | --- |
 | `.\gradlew.bat test --console=plain` | 例如 `BUILD SUCCESSFUL`，1366 tests / 0 failures |
 | `.\gradlew.bat build --console=plain` | 例如 `BUILD SUCCESSFUL` |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient` | 例如 `BUILD: OK`、`SELFTEST: OK (2571 checks + 29 walkthroughs)` |
 
-<!-- 只粘贴真实输出；没跑就写“未运行/未验证”，不要编造。本地验证/审计/美术工具已移出公开仓库，不要求附这些脚本的输出；如本地维护者运行过，可另行说明。 -->
+<!-- 只粘贴真实输出；没跑就写“未运行/未验证”，不要编造。最小验证套件位于 tools/；GUI 实机/基准/证据脚本不随仓库发布。 -->
 
 ## 数据审计
 
-- [ ] 新增/修改的 JSON 已由本地数据审计工具核对无 problems/warnings（工具未随公开仓库发布）
+- [ ] 新增/修改的 JSON 已由 `tools/audit_data.py` 核对无 problems/warnings
 - [ ] `op:none` 反应使用 `solver:"ode"`；多通道反应动力学写在 channel 内
 - [ ] 新增 `structure` 与 `formula`/`molar_mass` 一致；未登记产物显式 `UNREGISTERED`
 - [ ] 热力学数据有 `source`，没有为了通过而 clamp/造值
@@ -64,7 +65,7 @@
 
 - [ ] 语言文件名 `xx_xx.json`（小写 `语言_地区`），键集与 `en_us.json` 一致；未改键名、未删键
 - [ ] `en_us`/`zh_cn` 保持 100% 完整；其他语言 ≥95%，0 空值、0 占位符错误
-- [ ] 已人工核对键覆盖率、占位符与空值；本地语言检查工具的输出（如维护者运行）已另行说明
+- [ ] 已人工核对键覆盖率、占位符与空值；`tools/check_lang.py` 的输出已核对
 - [ ] 占位符 `%s` / `%1$s` / `%d` / `%.1f` / `%n` / `%%` 原样保留；重排语序使用定位索引；字面 `%`（如 `20%,`）未被误改
 - [ ] 术语遵循 [docs/developers/LANG-GLOSSARY.md](../docs/developers/LANG-GLOSSARY.md)（社区校对中）；未使用机器翻译/占位翻译/空值
 - [ ] 新语言注明译者与审校者；缺键回退 `en_us` 的现有行为未被改动

@@ -103,7 +103,7 @@ Minecraft（`CoreNoMinecraftTest` 扫描）；迁移/趋势/快照都不在 ODE 
 | `com.chemical.debug` | 自测/性能/集成测试（无头服务端运行）：P3.7 worldgen/polymer/economy、P3.8 controller、P3.9 save migration、P4.0 ionic、P4.1 sandbox、P4.2 process devices 等 |
 | `com.chemical.compat` | 可选 JEI / Create 兼容层 |
 
-数据生成、模型生成、审计与验证脚本等本地美术/验证工具已移出公开仓库，不在本仓库发布。
+数据审计、JAR 审计、语言检查、艺术样式检查与无头验证脚本位于 `tools/`；数据/模型生成、GUI 实机、基准与证据脚本不随仓库发布。
 
 ## 2.3 Tick 生命周期
 

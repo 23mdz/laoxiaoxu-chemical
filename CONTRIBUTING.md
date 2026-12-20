@@ -13,7 +13,7 @@ Chemical 是 Forge 1.20.1 的化学仿真模组：数据驱动、纯 Java 内核
 | IDE | IntelliJ IDEA / VS Code 均可；`gradlew genIntellijRuns` 生成运行配置 |
 
 首次构建会下载 Forge/MC 依赖，耗时较长；**不要提交** `build/`、`.gradle/`、`run/` 里的任何生成物。
-数据审计、JAR 审计、语言检查、无头/客户端验证与 GUI 实机脚本等本地验证工具已移出公开仓库，不在本仓库提供。
+最小发布卫生验证套件（`tools/verify.ps1` 及数据、JAR、语言、艺术样式与无头自测审计）随仓库保留；GUI 实机、基准、美术生成与证据脚本不随仓库发布。
 
 ```bat
 gradlew.bat build            :: 编译 + 出 jar
@@ -30,16 +30,17 @@ gradlew.bat test             :: JUnit
 | --- | --- | --- | --- |
 | 1 | `.\gradlew.bat test --console=plain` | `BUILD SUCCESSFUL`，0 failures / 0 errors | **每次** |
 | 2 | `.\gradlew.bat build --console=plain` | `BUILD SUCCESSFUL` 且 `build/libs/chemical-*.jar` 生成 | **每次** |
+| 3 | `powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient` | exit 0；AUDIT/JAR/ART-LINT 等全 OK；`SELFTEST: OK (2571 checks + 29 walkthroughs)` | **每次**（与 CI 一致） |
 
 - 只改纯文档时，至少跑 `.\gradlew.bat test` 并确认改动不涉及构建；改 `.github` 工作流时说明未在 CI 实跑。
 - 客户端界面改动额外要求：`gradlew runClient` 实际打开界面截图；只跑无头自检不算 GUI 验收。
 - **不得**通过删除测试、弱化断言、写死返回值来“通过”。测试失败就修实现。
 
-数据审计、JAR 审计、语言检查与无头自测由维护者在本地验证工具中执行；这些工具未随公开仓库发布，历史验证数字仅作为本地验证事实。无头自检不能替代真实客户端检查，GUI/渲染改动必须在真实客户端打开界面确认。
+数据审计、JAR 审计、语言检查与无头自测由 `tools/verify.ps1` 执行（CI 与 Release 同样运行）；历史验证数字仅作为验证事实。无头自检不能替代真实客户端检查，GUI/渲染改动必须在真实客户端打开界面确认。
 
 ## 数据审计（Data audit）
 
-所有物质/反应/规则 JSON 必须能被游戏内加载器接受，并满足以下约束（维护者会用未随仓库发布的本地数据审计工具复核）：
+所有物质/反应/规则 JSON 必须能被游戏内加载器接受，并满足以下约束（由 `tools/audit_data.py` 复核）：
 
 - 引用必须存在：物质 id、反应产物、通道、催化剂、模板/路线步骤；缺引用 = 拒绝合并。
 - `op:none` 的反应必须 `solver:"ode"`；多通道反应的动力学写在每个 `channel.kinetics` 内，不写顶层。
@@ -107,7 +108,7 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 - Java 格式占位符原样保留：`%s`、`%1$s`、`%d`、`%.1f`、`%n`、`%%` 等；不要翻译、删除、改写或调换参数类型。
 - 需要调整语序时使用定位索引（如 `%2$s … %1$s`）；每个参数位置的转换类型与精度必须一致，并允许用定位索引的合法重排。`%%` 是字面百分号，不是参数。
 - 普通文本中的 `%`（如 `20%,`、`10%;`、`0 %.`）按字面量处理，不需要写成 `%%`；不要为了过检查改坏句子。
-- 语言键完整度与占位符检查工具已随本地验证工具移出公开仓库；提交前请人工核对键覆盖率、占位符与空值。
+- 语言键完整度与占位符检查由 `tools/check_lang.py` 提供（`verify.ps1` 会运行它）；提交前请人工核对键覆盖率、占位符与空值。
 
 ### 术语
 
@@ -120,7 +121,7 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 
 ### 提交前
 
-1. 人工核对键覆盖率、占位符与空值，并在 PR 中附上核对结果；本地语言检查工具由维护者另行运行（未随仓库发布）。
+1. 人工核对键覆盖率、占位符与空值，并在 PR 中附上核对结果；`tools/check_lang.py` 也会在 `tools/verify.ps1` 中运行。
 2. 新语言至少切一次目标语言检查反应釜/连续设备面板/手册关键界面是否有溢出或未翻译；无头自检不能替代目视检查。
 3. 同步 `docs/localization.md` 的语言/键数表和 `CREDITS.txt`（如适用）；在 PR 里写清未验证项（例如未逐语言客户端验收）。
 

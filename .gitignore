@@ -28,6 +28,8 @@ docs/1.zip
 *.log
 .agents/
 src/test/resources/art/__pycache__/
+tools/logs/
+tools/__pycache__/
 
 # Local build products / release artifacts are not tracked
 /release/

@@ -3,6 +3,16 @@
 - Documentation: unified docs library (docs/README.md index + 01 overview ... 14 visualisation);
   data schema in 05, testing in 07, extending in 08
 
+## Repository tooling (2026-12-20)
+
+- Restored the minimal release-hygiene verification suite: `tools/verify.ps1` plus the data, JAR,
+  language, product, multiblock, V19 path, Gibbs, and art-style audits it runs.
+- `tools/verify.ps1 -SkipClient` runs in a clean checkout with no external art directory; the art
+  fixtures it checks are kept under `src/test/resources/art/`.
+- CI and Release now run `tools/verify.ps1 -SkipClient`; a failed verify blocks the release job.
+- GUI in-game harnesses, benchmarks, art generators, evidence, and historical reports remain outside
+  the public repository.
+
 ## 0.0.1-alpha (first public alpha: V7 inference + P7 teaching/debug split)
 
 > **Release note:** first public alpha. The code and data are identical to the internal 1.53.0

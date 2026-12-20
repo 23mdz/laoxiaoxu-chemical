@@ -137,7 +137,7 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 5. **可逆反应**：`keq` 仍写浓度基 `K_c`；气相反应不要手算 K_a（适配器换算）。酸水解直接删条目，
    由 `esterification` 逆反应表达。
 6. **验证**（当时数字）：本地迁移检查（116/116）、本地数据审计（0 problems）、
-   `./gradlew test`（241）、本地验证（822 checks + 29 walkthroughs，工具未随仓库发布）；当前 1.36 数字见 §9.6。
+   `./gradlew test`（241）、本地验证（822 checks + 29 walkthroughs，使用当时的本地工具）；当前 1.36 数字见 §9.6。
 7. 逐条数值与人工复核清单见 P2 数据迁移记录（已移出公开仓库）；内核方程/催化剂/压力见 [03](03-simulation-kernel.md)。
 
 ## 9.5 迁移指南（1.34 → 1.35）
@@ -145,13 +145,13 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 1. **数据无需迁移**：P3.1/3.2 新增的物质可选字段（`functional_groups`/`structure`/`properties`）与
    `properties/*.json` 都可缺省；旧物质/反应 JSON 原样加载，审计 182/123/0/0。
 2. **守恒门变严**：注册表会对 `op:"none"` 且非 pseudo 的反应做质量/元素/电荷校验，违反条目被拒绝并打日志。
-   旧数据包若有历史配平误差，先用本地数据审计检查（容差 2%，`BALANCE_WHITELIST` 例外；工具未随仓库发布）。
+   旧数据包若有历史配平误差，先用本地数据审计检查（容差 2%，`BALANCE_WHITELIST` 例外；使用当时的本地工具）。
 3. **连续设备是新增内容**：5 个方块/物品与 `protective_coating` 走正常注册；旧存档不受影响。
    `protective_coating` 是闪蒸罐/换热器配方材料，生存模式需先跑乙酸乙酯产线（[06 §6.14](06-gameplay-and-instruments.md)）。
 4. **flowsheet 默认 OBSERVE**：放好连续设备后需 `/chemical flowsheet commit true` 才输运；旧管网 pump/pipe
    行为不变。拓扑/参数变化自动重编译/重解。
 5. **旧号迁移**：1.33→1.34 的 kinetics/legacy 迁移仍见 §9.4；1.35 没有删除任何旧 JSON 字段/API。
-6. **验证**（当时数字）：`./gradlew test`（241）、本地验证（822 + 29，工具未随仓库发布）、产线改动加
+6. **验证**（当时数字）：`./gradlew test`（241）、本地验证（822 + 29，使用当时的本地工具）、产线改动加
    本地 GUI 测试记录（未随仓库发布） 记录；当前 1.36 数字见 §9.6。
 7. P3.4 交付/限制/证据汇总见 P3.4 本地验证记录（未随仓库发布）。
 
@@ -170,7 +170,7 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
    （`core.unitop.pfr`/`distillation`/`separation`、`NrtlActivityModel`、`GammaPhiVleModel`、
    `SolverSelector`），1.35 的调用方不受影响。
 6. **验证**：`./gradlew test`（470，59 套件）、本地数据审计（0/0）、
-   本地验证（**1116 checks + 29 walkthroughs**，工具未随仓库发布）；GUI/专用服务器记录见
+   本地验证（**1116 checks + 29 walkthroughs**，使用当时的本地工具）；GUI/专用服务器记录见
    本地 GUI 测试记录（未随仓库发布） §17。
 7. P3.5 交付/限制/证据汇总见 P3.5 本地验证记录（未随仓库发布）；热力学数值见
    P3.5 热力学验证记录，精馏冻结值见 P3.5 精馏规格记录。
@@ -196,7 +196,7 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 8. **P3.7-1 世界生成**：新增矿物/泥炭方块与 worldgen 数据、原料物品；旧存档不回溯生成，新世界/未加载
    区块按配置生成。
 9. **验证**：`./gradlew test`（**600/600，73 套件**）、本地数据审计（182/136/13/28，0/0）、
-   本地验证（**1348 checks + 29 walkthroughs**，工具未随仓库发布）；GUI/服务器记录见
+   本地验证（**1348 checks + 29 walkthroughs**，使用当时的本地工具）；GUI/服务器记录见
    本地 GUI 测试记录（未随仓库发布） §18。注意 P2 迁移检查是历史检查，尚未跟进通道（见 §9.2 限制）。
 10. P3.6 交付/限制/证据汇总见 P3.6 本地验证记录（未随仓库发布）；细节见
     [12](12-p3.6-sandbox.md)、P3.6 结构沙盒设计记录、P3.6 多通道本地验证记录（未随仓库发布）、
@@ -217,7 +217,7 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
    `META-INF/services/com.chemical.api.DeviceModelProvider` 与
    `.../com.chemical.core.species.SpeciesApi$PropertyProvider`；内容包/存档版本与 API 版本独立演进。
 6. **验证**：`./gradlew test`（**779 项/94 套件**）、本地数据审计（182/136/13/28/polymers=2，0/0）、
-   本地验证（**2031 checks + 29 walkthroughs，CLIENT OK 22 render checks**，工具未随仓库发布）；
+   本地验证（**2031 checks + 29 walkthroughs，CLIENT OK 22 render checks**，使用当时的本地工具）；
    证据见 [07 §7.19](07-testing-and-performance.md) 与 P3.9 本地验证记录（未随仓库发布）。
 7. 未验证项：P3.7 GUI 回收 fuel/产品用途（盐链 PASS）、双在线区块卸载/恢复/背包对比、
    2 h 本身的 GC 窗口、趋势同步耗时。方块级同步、内容包热注入、reactor 条件 `c25%` 已闭环；

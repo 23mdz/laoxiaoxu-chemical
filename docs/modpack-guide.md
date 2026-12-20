@@ -47,7 +47,7 @@
 | `/chemical content reload [dir]` | 从 `config/chemical/content` 或指定目录热注入；先校验再重载，失败保留现状（P3.9 已验证同进程热注入） |
 | `/chemical audit content` | 报告引用缺失 |
 | `/chemical content routes` | 查看内容包声明的路线 |
-| 本地数据审计工具（未随仓库发布） | 离线数据审计；必须 `problems=0 warnings=0` |
+| 当时的本地数据审计工具 | 离线数据审计；必须 `problems=0 warnings=0` |
 | `/chemical reload` | 重载数据（管理器级） |
 
 **推荐做法**：把内容包做成一个整合包模组，jar 内放 `data/chemical/content_pack.json` + 声明的 JSON；

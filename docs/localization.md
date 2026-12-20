@@ -52,7 +52,7 @@ python -c "import json,io; en=json.load(io.open('src/main/resources/assets/chemi
 2. **不提交机器翻译/占位翻译**：`zh_cn` 的每条值都应是可读中文；新语言必须由能审校的人提交，
    不允许用 `TODO`、英文原文或直译器输出批量填充。
 3. **键名用 `chemical.<domain>.<thing>`**：避免把可翻译文本写死在 Java 里（现有测试/实现基本遵守）。
-4. 物品/方块名键由本地 JAR 审计校验（工具未随仓库发布）：每个已注册器材在两语言里都必须有
+4. 物品/方块名键由本地 JAR 审计校验（使用当时的本地工具）：每个已注册器材在两语言里都必须有
    `item.chemical.<id>` / `block.chemical.<id>`。
 5. UI 文本长度：中文/英文长度差异不做自动换行测试，改文案后需要看真实 GUI（`runClient`）。
 
@@ -69,7 +69,7 @@ python -c "import json,io; en=json.load(io.open('src/main/resources/assets/chemi
 1. 复制 `en_us.json` 为 `xx_xx.json`（例如 `ja_jp.json`），保持键完全相同。
 2. 只翻译值，不改键；专有名词保留英文。
 3. 用上面的 Python 命令确认 `missing/extra` 都为 0。
-4. 跑 `gradlew test` 并做本地 JAR 审计（工具未随仓库发布）；进客户端切语言检查关键界面（反应釜、连续设备面板、手册）。
+4. 跑 `gradlew test` 并做本地 JAR 审计（使用当时的本地工具）；进客户端切语言检查关键界面（反应釜、连续设备面板、手册）。
 5. 同步本文的键数表，并在 CREDITS/PR 里记录译者与审校者。
 
 ## 已知缺口

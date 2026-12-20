@@ -141,8 +141,8 @@
 
 ## 发布前检查清单
 
-- [ ] `gradlew build` 生成 `build/libs/chemical-1.50.0.jar`，并用本地 JAR 审计（工具未随仓库发布；1.50.0 本地已生成，jar 不入库）
-- [ ] `gradlew test` + 本地验证（工具未随仓库发布）全绿（1.50.0 本地：JUnit 1366/0，SELFTEST 2322+29/0）
+- [ ] `gradlew build` 生成 `build/libs/chemical-1.50.0.jar`，并用本地 JAR 审计（使用当时的本地工具；1.50.0 本地已生成，jar 不入库）
+- [ ] `gradlew test` + 本地验证（使用当时的本地工具）全绿（1.50.0 本地：JUnit 1366/0，SELFTEST 2322+29/0）
 - [ ] 12 张截图 + 3 条 GIF 已放进 `docs/images/store/`（当前 0 条 GIF）
 - [ ] 页面链接可访问（仓库公开后核对 GitHub/issue 链接）
 - [ ] `update.json` 已补齐（仓库根 `update.json`，版本 `0.0.1-alpha`）

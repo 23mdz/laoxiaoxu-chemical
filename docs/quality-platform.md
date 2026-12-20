@@ -160,7 +160,7 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 | 时段 | 动作 | 验收 |
 | --- | --- | --- |
 | 0:00–0:20 | 读 [00 §0.9 玩家手册](00-新手入门.md) §1–§3；读 [02 架构](02-architecture.md) §2.1 分层 | 能说出“数据 → 注册表 → sim/core → 适配 → 世界层”的方向 |
-| 0:20–1:00 | 按 [05 §5.2](05-content-schema.md#52-物质substance) 写一个新物质 JSON（id/formula/state/density/molar_mass/flags） | 本地数据审计（工具未随仓库发布）的 substances 计数 +1、problems=0 |
+| 0:20–1:00 | 按 [05 §5.2](05-content-schema.md#52-物质substance) 写一个新物质 JSON（id/formula/state/density/molar_mass/flags） | 本地数据审计（使用当时的本地工具）的 substances 计数 +1、problems=0 |
 | 1:00–1:40 | 按 [05 §5.3](05-content-schema.md#53-反应reaction) 加一条 ODE 反应（`kinetics.solver=ode`，inputs/outputs 克数 > 0） | 同上：reactions 计数 +1；`/chemical audit content` 无报错 |
 | 1:40–2:20 | 按 [L2 §1](data-pack-v1-v6.md) 给新物质写一条 `rules.json` 规则（或手写 hazards.json 覆盖） | `/chemical dump substance <id>` 能看到四维等级不再是 UNKNOWN |
 | 2:20–3:00 | 按 [L3 §2](dev-extend-v1-v6.md) 用 `HazardClassifier.applyRulesJson` 在测试里断言一次分类 | `./gradlew test --tests "com.chemical.chemistry.hazard.HazardClassifierTest"` 绿 |

@@ -237,16 +237,17 @@ gradlew.bat build        :: jar 位于 build\libs
 gradlew.bat runClient    :: 开发客户端
 ```
 
-## 验证（本地验证）
+## 验证
 
-公开仓库只保留源码、数据与文档；数据审计、JAR 审计、语言检查、无头/客户端验证与 GUI 实机脚本等**本地验证/美术工具已移出公开仓库**，不随仓库发布。公开仓库中可直接使用的门禁命令只有：
+公开仓库保留最小发布卫生验证套件：`tools/verify.ps1` 及其数据、JAR、语言、艺术样式与无头自测审计脚本；GUI 实机、基准、美术生成、证据与历史报告脚本不随仓库发布。公开仓库中可直接使用的门禁命令：
 
 ```bat
 gradlew.bat test        :: JUnit 测试
 gradlew.bat build       :: 构建 jar，产物位于 build\libs
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient   :: 审计 + 无头自测
 ```
 
-`./gradlew test` 在 290 个套件中运行 2296 个 JUnit 测试。2026-12 的一次本地验证运行（含无头服务端自测与客户端冒烟，使用未随仓库发布的本地验证工具）报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)` 与 22 项渲染检查；这些数字是本地验证事实，不代表仓库自带验证脚本。构建产物为 `build/libs/chemical-0.0.1-alpha.jar`。
+`./gradlew test` 在 290 个套件中运行 2296 个 JUnit 测试。`verify.ps1 -SkipClient` 在干净仓库退出 0，报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`，以及 AUDIT / JAR / ART-LINT 等门禁全部 OK；CI 与 Release 也运行同一条 verify。构建产物为 `build/libs/chemical-0.0.1-alpha.jar`。
 V9-a.1 证据（本地验证）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
 带保留条件的已验证项：两个真实游戏客户端（2/8 -> 1/8 -> 2/8，服务端权威流股表）的方块级同步 PASS（放置物在两个窗口中均于 1.06-1.43 s 内可见），以及一次真正的 2 小时干净 6/33 浸泡测试（7326.7 s，每个采样均为 6/6 CONVERGED，TPS 20.000，MSPT 0.652 ms，无 NaN）。该测试中原始 P3.4 产线漂移 -239.685 g 完全来自硫酸催化剂汇（-239.850 g）；非催化漂移为 +0.165 g（PASS）。一次 10 分钟 6/33 旁路运行补充了堆/GC/NIC 数据（堆均值 927.57 MB，YGC +7 / FGC 0，TPS 20，+24,172 rx / +16,928 tx），游戏内内容包热注入现在无需重启即可通过（坏包被拒绝，旧内容保留）。
 仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在本地（未随仓库发布）：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；验收摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)）。
@@ -301,7 +302,7 @@ com.chemical
 复制 `src/main/resources/assets/chemical/lang/en_us.json` 为 `<locale>.json`（小写 `language_region`，例如 `ja_jp.json`），只翻译值，保留每个键和每个占位符（`%s`、`%1$s`、`%d`、`%.1f`、`%%`）。
 新语言需要至少 95% 键覆盖率且占位符错误为零。
 
-语言键完整度与占位符检查工具已随本地验证工具移出公开仓库；提交前请人工核对每个键与占位符在 `en_us` / `zh_cn` 中一一对应。
+语言键完整度与占位符检查由 `tools/check_lang.py` 提供，`verify.ps1` 也会运行它；提交前请人工核对每个键与占位符在 `en_us` / `zh_cn` 中一一对应。
 
 术语遵循 [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md)（**社区校对中**）。
 不要机器翻译、占位文本或空值；在 PR 中写明译者和审校者。
