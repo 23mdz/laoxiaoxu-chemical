@@ -63,6 +63,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [00-新手入门.md](00-新手入门.md) | 从零开始：安装、启动、基本操作、第一个实验、界面速览、术语表、10 个小实验、V1–V6 玩家手册（§0.9）、P7 教学/文档/多人手册（§0.10）、常见错误 |
+| [PCLFE-说明.md](PCLFE-说明.md) | PCLFE 启动 Forge 时 profile 缺少顶层 `jar` 字段导致双模块/模块解析失败：原因、确认方法、`tools/fix_pclfe_profile.ps1` 自动修复与手动修复 |
 | [01-overview.md](01-overview.md) | 项目定位、设计原则、术语、当前能力与不变量 |
 | [02-architecture.md](02-architecture.md) | 分层、包结构、tick 生命周期、注册/重载/同步边界 |
 | [03-simulation-kernel.md](03-simulation-kernel.md) | `com.chemical.sim`：状态向量、质量作用/Arrhenius、能量方程、RK4 自适应、零分配、催化剂失活、压力耦合、隐式求解器预研、P3 分层/单位/求解器、P3.5 tier-2 热力学/PFR/精馏/分离、P3.6 通道如何编译进 ODE 网络、P4.1 沙盒网络、JUnit |

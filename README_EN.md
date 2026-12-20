@@ -6,7 +6,7 @@ English | [简体中文](README.md)
 
 > Do chemistry experiments in Minecraft: beakers, flasks, heating, cooling, distillation, crystallization — and finally build production lines that run continuously.
 
-**Current version: `chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.4.28+ (tested on 47.4.29) · Java 17
+**Current version: `chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.3.19+ (tested 47.3.19 and 47.4.29) · Java 17 / 18 (both tested; 17 recommended)
 
 > Note: `0.0.1-alpha` is the public release version; V1–V7/V9 in the docs are internal milestone numbers, and **internal milestone numbers ≠ public version numbers**.
 
@@ -35,13 +35,15 @@ It does not require chemistry knowledge. The first experiment needs only: a beak
 
 ## Installation
 
-1. Prepare **Minecraft 1.20.1 Java Edition** and **Forge 47.4.28+** (tested on 47.4.29; Forge below 47.4.28 is rejected by the mod).
-2. Using HMCL/PCL: install 1.20.1 → install Forge 47.4.28+ → open the game directory.
+1. Prepare **Minecraft 1.20.1 Java Edition** and **Forge 47.3.19+** (tested on 47.3.19 and 47.4.29; Forge below 47.3.19 is rejected by the mod).
+2. Using HMCL/PCL: install 1.20.1 → install Forge 47.3.19 or newer (tested 47.4.29) → open the game directory.
 3. Put **`chemical-0.0.1-alpha.jar`** into `.minecraft/mods`.
 4. Select **Forge 1.20.1** in the launcher and start.
 5. Main menu → Mods shows `Chemical 0.0.1-alpha` and it is installed.
 
-**Java 17 is required**: Forge 1.20.1 does not support Java 18 (it may fail to start or crash). In PCL and similar launchers, select **Java 17** explicitly in the Java settings. The client and server must install the **same version**.
+**Java**: Forge 47.3.19 is tested on Java 17 and Java 18; Forge 47.4.29 is tested on Java 17. Java 17 is recommended, Java 18 also works, and Java 19+ is untested. In PCL and similar launchers, select Java 17 or 18. The client and server must install the **same version**.
+
+> With PCLFE, a Forge profile missing its top-level `jar` field can load the vanilla and Forge modules twice and prevent any mod from loading. This is a launcher profile issue, not a mod bug; see [PCLFE notes (Chinese)](docs/PCLFE-说明.md) and run [tools/fix_pclfe_profile.ps1](tools/fix_pclfe_profile.ps1) to repair it.
 
 ## 5-Minute Quick Start
 

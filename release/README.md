@@ -6,7 +6,7 @@
 
 > 在 Minecraft 里做化学实验：烧杯、烧瓶、加热、冷却、蒸馏、结晶，最后搭出能连续运行的产线。
 
-**当前版本：`chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.4.28+（实测 47.4.29）· Java 17
+**当前版本：`chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.3.19+（实测 47.3.19、47.4.29）· Java 17 / 18（均实测，推荐 17）
 
 > 说明：`0.0.1-alpha` 是对外发布版本号；文档中的 V1–V7/V9 是内部里程碑编号，**内部里程碑编号 ≠ 对外版本号**。
 
@@ -35,13 +35,15 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 ## 安装
 
-1. 准备 **Minecraft 1.20.1 Java 版** 和 **Forge 47.4.28+**（实测 47.4.29；低于 47.4.28 会被模组拒绝加载）。
-2. 用 HMCL/PCL：安装 1.20.1 → 安装 Forge 47.4.28+ → 打开游戏目录。
+1. 准备 **Minecraft 1.20.1 Java 版** 和 **Forge 47.3.19+**（实测 47.3.19、47.4.29；低于 47.3.19 会被模组拒绝加载）。
+2. 用 HMCL/PCL：安装 1.20.1 → 安装 Forge 47.3.19 或更新版本（实测 47.4.29）→ 打开游戏目录。
 3. 把 **`chemical-0.0.1-alpha.jar`** 放进 `.minecraft/mods`。
 4. 启动器选择 **Forge 1.20.1** 启动。
 5. 主菜单 → Mods 里看到 `Chemical 0.0.1-alpha` 就装好了。
 
-**必须使用 Java 17**：Forge 1.20.1 不支持 Java 18（可能启动失败或崩溃）。PCL 等启动器请在 Java 设置里手动选择 **Java 17**。客户端和服务端要装**同一版本**。
+**Java**：已实测 Forge 47.3.19 在 Java 17 与 Java 18 下通过；Forge 47.4.29 在 Java 17 下通过。推荐 Java 17，Java 18 也可用，Java 19+ 未验证。PCL 等启动器请在 Java 设置里选择 17 或 18。客户端和服务端要装**同一版本**。
+
+> 使用 PCLFE 时，如果 Forge profile 缺少顶层 `jar` 字段，会形成 vanilla + Forge 双模块，任何 mod 都无法加载。这是启动器配置问题，不是模组问题；详见 [PCLFE 说明](../docs/PCLFE-说明.md)，可运行 [tools/fix_pclfe_profile.ps1](../tools/fix_pclfe_profile.ps1) 修复。
 
 ## 5 分钟体验
 
