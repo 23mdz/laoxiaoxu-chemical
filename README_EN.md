@@ -6,7 +6,7 @@ English | [简体中文](README.md)
 
 > Do chemistry experiments in Minecraft: beakers, flasks, heating, cooling, distillation, crystallization — and finally build production lines that run continuously.
 
-**Current version: `chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.4.28 · Java 17
+**Current version: `chemical-0.0.1-alpha`** · Minecraft 1.20.1 · Forge 47.4.28+ (tested on 47.4.29) · Java 17
 
 > Note: `0.0.1-alpha` is the public release version; V1–V7/V9 in the docs are internal milestone numbers, and **internal milestone numbers ≠ public version numbers**.
 
@@ -35,13 +35,13 @@ It does not require chemistry knowledge. The first experiment needs only: a beak
 
 ## Installation
 
-1. Prepare **Minecraft 1.20.1 Java Edition** and **Forge 47.4.28**.
-2. Using HMCL: install 1.20.1 → install Forge 47.4.28 → open the game directory.
+1. Prepare **Minecraft 1.20.1 Java Edition** and **Forge 47.4.28+** (tested on 47.4.29; Forge below 47.4.28 is rejected by the mod).
+2. Using HMCL/PCL: install 1.20.1 → install Forge 47.4.28+ → open the game directory.
 3. Put **`chemical-0.0.1-alpha.jar`** into `.minecraft/mods`.
 4. Select **Forge 1.20.1** in the launcher and start.
 5. Main menu → Mods shows `Chemical 0.0.1-alpha` and it is installed.
 
-Java 17 is required by Forge 1.20.1. The client and server must install the **same version**.
+**Java 17 is required**: Forge 1.20.1 does not support Java 18 (it may fail to start or crash). In PCL and similar launchers, select **Java 17** explicitly in the Java settings. The client and server must install the **same version**.
 
 ## 5-Minute Quick Start
 
