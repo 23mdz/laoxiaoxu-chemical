@@ -83,7 +83,7 @@ acid/base/hydroxide`）；结构必须与 `formula`/`molar_mass` 一致（审计
 `thermal_window`、`time_behavior`、`over_reaction`、`side_reactions`、`conversion_curve`、
 `excess_reactant_behavior`、`exotherm`、`catalyst_factor`、`stir_factor`、`catalyst_loss`。
 旧数据包/存档升级时请删除这些键，迁移步骤见 [09 §9.4](09-changelog-and-roadmap.md) 与
-P2 迁移报告。
+P2 数据迁移记录（已移出公开仓库）。
 
 ## 5.4 动力学（kinetics）
 
@@ -287,7 +287,7 @@ P2 迁移报告。
 `solver:"ode"`）；legacy 路径与字段已删除。k0 的时间基准是
 **0.5 s/engine tick**（`OdeReactionAdapter.DT_SECONDS`，迁移工具 `--recompute` 覆盖 105 条）；重复的
 不可逆酸水解条目已删除，酸水解由可逆 `esterification` 的逆反应表达。P2 迁移逐条表、类别关键词/参数表
-与人工复核清单见 P2 数据迁移报告；P3.6 通道数据见 P3.6 多通道数据记录。
+与人工复核清单见 P2 数据迁移记录（已移出公开仓库）；P3.6 通道数据见 P3.6 多通道本地验证记录（未随仓库发布）。
 
 下表是早期 9 条样板反应的标定值，保留作新增反应的参照（其余反应参数由迁移脚本按类别给出）：
 
@@ -303,7 +303,7 @@ P2 迁移报告。
 | `fuming_nitric_acid` | 60 kJ | 5e-3 L/mol/s | 0 |
 | `urotropine_synthesis` | 60 kJ | 0.01 L/mol/s | −745 kJ/mol |
 
-P2 时代的迁移/校准工具（迁移检查、P2 迁移报告、催化剂失活分级与数据审计）已随本地验证工具移出公开仓库。
+P2 时代的迁移/校准工具（迁移检查、迁移记录、催化剂失活分级与数据审计）已随本地验证工具移出公开仓库。
 
 > P3.6 的 13 条多通道反应把 `kinetics` 放在 `channels[]` 内，P2 迁移检查仍按
 > “每条反应都有顶层 kinetics”统计（并固定期待 123 反应/116 顶层 ODE），因此历史报告中会出现 15 个问题
@@ -423,16 +423,16 @@ P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格
 
 - 五个持久化 block entity（vessel/continuous_process/controller/pump/machine_settings）在持久化 tag
   写 `data_version`；缺键 = v1，当前 v2。网络 update tag 写 `chemical_update_tag=true` 并跳过迁移。
-- 迁移规则/默认值/守卫在 P3.9 存档/内容包/API 记录 §2，不改变任何 JSON schema；
+- 迁移规则/默认值/守卫在 P3.9 存档/内容包/API 本地验证记录（未随仓库发布） §2，不改变任何 JSON schema；
   玩家内容（容器质量/纯度/溶解态/附件/设置）在迁移后保留。
 
 ## 5.14 交叉阅读
 
 - 字段如何进入引擎：[03](03-simulation-kernel.md)
-- 结构/官能团/通道/路线的完整语义：[12](12-p3.6-sandbox.md)、P3.6 多通道数据记录、
+- 结构/官能团/通道/路线的完整语义：[12](12-p3.6-sandbox.md)、P3.6 多通道本地验证记录（未随仓库发布）、
   P3.6 路线浏览器记录
 - P3.7 聚合物数据/产品/回收：[13](13-p3.7-economy.md)、P3.7 聚合物记录
-- P3.9 内容包 v2/存档迁移/API：P3.9 存档/内容包/API 记录、P3.9 最终报告
+- P3.9 内容包 v2/存档迁移/API：P3.9 存档/内容包/API 本地验证记录（未随仓库发布）、P3.9 本地验证记录（未随仓库发布）
 - P3 契约/热力学/流程：[11](11-p3-flowsheet.md)、P3.5 热力学验证记录
 - 如何新增内容与标定 ODE：[08](08-extending.md)
 - 红石/控压等仪器操作：[06](06-gameplay-and-instruments.md)

@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * acetate, acetone and polystyrene.
  *
  * <p>The test reads the shipped JSON directly (no Minecraft bootstrap) and
- * runs the same fixed-point shape as {@code tools/audit_v19_paths.py}: world
+ * runs the same fixed-point shape as the Python V19 path audit: world
  * items ({@code rock_salt}, {@code sulfur}, {@code limestone}, {@code peat},
  * {@code straw}) and {@code water} are the roots; recipes contribute their
  * item and NBT-substance results when every chemical ingredient is reachable;

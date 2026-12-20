@@ -46,13 +46,13 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   标准案例 xD=0.759347/xB=0.216384、D\*=0.154 mol/s 设计受限）、液液萃取、冷却/蒸发结晶、对流干燥；
   NRTL 活度系数（τ=a+b/T）与 γ-φ 泡/露点/闪蒸/共沸，4 个二元对与 3 种溶解度数据；对应 5 个新方块
   `pfr_reactor`/`extractor`/`crystallizer`/`dryer`/`distillation_column` 与扩展 `ProcessScreen`
-  （见 P3.5 报告 / [11 §11.8](11-p3-flowsheet.md)）。
+  （见 P3.5 本地验证记录（未随仓库发布） / [11 §11.8](11-p3-flowsheet.md)）。
 - **P3.6 结构沙盒 / 反应通道 / 路线发现**：`core/sandbox` 提供分子图、确定性规范键（Kekulé 芳香归一）、
   价态/元素/质量/电荷守恒、可扩展官能团子图匹配、反应模板与图变换，并把产物映射到已登记物质
   （未登记不造物性）；`Reaction.channels` 让同一底物按温度/溶剂/pH/官能团/催化剂活性/相态走不同通道，
   所有合格通道在同一 ODE 网络中按速率竞争；路线发现从实际反应网络计算多步路线，`/chemical routes`、
   可选 JEI 类别、`RouteScreen` 与 `/chemical vessel channels` 提供查询/查看入口（见 [12](12-p3.6-sandbox.md)
-  / P3.6 报告）。
+  / P3.6 本地验证记录（未随仓库发布））。
 - **P3.7-1 资源世界生成（1.37.0 已含）**：盐岩/石灰石/硫矿/泥炭在主世界生成，配合原料物品与
   预处理链（盐→盐水/盐、石灰石→CaO/CO₂、硫→SO₂/H₂SO₄ 原料、生物质→糖/乙醇原料）闭合生存入口
   （见 P3.7-1 资源世界生成记录）。
@@ -69,7 +69,7 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 - **P3.9 存档/内容包/API（1.40.0）**：五个持久化 block entity 写 `data_version` 并按纯 Java 迁移链
   v1→v2（失败保留原 tag、update tag 不迁移；合成旧 tag + 真实磁盘 round-trip **41 PASS**）；内容包 schema v2 可声明
   物质/官能团/模板/反应/路线并原子加载；`com.chemical.api` 1.0.0 + ServiceLoader `DeviceModelProvider`/
-  `PropertyProvider` 扩展（见 P3.9 报告 / P3.9 存档/内容包/API 记录）。
+  `PropertyProvider` 扩展（见 P3.9 本地验证记录（未随仓库发布） / P3.9 存档/内容包/API 本地验证记录（未随仓库发布））。
 - **P4 无机化学与通用沙盒（1.46.0，发布候选）**：P4.0 新增 24 个离子描述符、Davies 活度、电解质溶液与酸碱 pH、
   `IonicRegistry`、ionic audit/JSON schema；P4.1 提供 12 类无机模型、**20 条沙盒模板**与
   `SandboxReactionNetwork`/`MassActionKinetics`/`SandboxRuntime`（在 `ReactionEngine` 内按容器 opt-in，可回退）；
@@ -131,7 +131,7 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
 - 1.40.0 是 **P3.7–P3.9 合并里程碑**：新增资源/聚合物/产品/回收与生存经济（P3.7）、趋势/PID/流程
   可视化（P3.8）、存档 v2 迁移/内容包 v2/公共 API 1.0.0（P3.9）。旧存档自动迁移（失败原样保留）；
   内容包 v1 语义不变（v1 声明 `content` 段被拒绝）；API 只增不改。1.38.0/1.39.0 未单独发行
-  （见 [09 §9.8](09-changelog-and-roadmap.md) 与 P3.9 报告）。
+  （见 [09 §9.8](09-changelog-and-roadmap.md) 与 P3.9 本地验证记录（未随仓库发布））。
 - 1.46.0 是 **P4 无机化学与通用沙盒里程碑（发布候选）**：P4.0–P4.4（离子/电解质、12 类无机模型与
   20 条沙盒模板、5 个流程设备、皂化/氯碱/石灰/硫酸数据链、ContentPack v3）。当前口径：208 物质 /
   137 反应（130 ODE + 7 单元操作）/ 13 通道反应 / 28 通道 / 20 模板 / 5 设备 / 895 JUnit（119 套件）/

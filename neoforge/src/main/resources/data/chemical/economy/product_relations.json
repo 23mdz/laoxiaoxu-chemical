@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "product_relations",
   "status": "ESTIMATED",
-  "source": "V18-04 product-relation table. Every use/demand/recycling entry is an ESTIMATED gameplay and engineering model derived only from the shipped recipes, the legacy WORLD_EFFECTS table in tools/audit_product_uses.py and the existing polymer recycling recipes. No external literature, market data, agronomic recommendation or safety guide is claimed. Demand is counted only where a recipe consumer or an implemented world effect exists; substance-level use inference in data/chemical/usecase/uses.json is deliberately not treated as product demand.",
+  "source": "V18-04 product-relation table. Every use/demand/recycling entry is an ESTIMATED gameplay and engineering model derived only from the shipped recipes, the legacy WORLD_EFFECTS table and the existing polymer recycling recipes. No external literature, market data, agronomic recommendation or safety guide is claimed. Demand is counted only where a recipe consumer or an implemented world effect exists; substance-level use inference in data/chemical/usecase/uses.json is deliberately not treated as product demand.",
     "scope": "The legacy product-use audit set (16 recipe-produced chemical products) plus the polymer_insulation_block building product and the V19 craftable medication item (18 products). Tools, pure building blocks and world-sourced resources (peat, rock_salt, sulfur, limestone) are outside this table.",
   "classes": [
     {

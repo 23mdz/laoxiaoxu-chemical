@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * tokens, the item outline rule, the pump UV fix and the rollback backup.
  *
  * <p>These run headlessly (no client boot). The in-game look is verified by the
- * preview sheets in {@code art/previews/}.</p>
+ * preview sheets in {@code src/test/resources/art/previews/}.</p>
  */
 class V12ArtAssetsTest
 {
@@ -54,7 +54,7 @@ class V12ArtAssetsTest
     @Test
     void styleTokensMatchTheGuidePalette() throws IOException
     {
-        JsonObject style = json(root().resolve("art/style.json"));
+        JsonObject style = json(root().resolve("src/test/resources/art/style.json"));
         JsonObject ramp = style.getAsJsonObject("ramp");
         Map<String, List<String>> expected = Map.of(
                 "andesite", List.of("#858A87", "#747772", "#60635F", "#3F433F", "#1F221F"),
@@ -78,13 +78,12 @@ class V12ArtAssetsTest
         assertEquals(26, style.getAsJsonArray("forbidden_outline").get(0).getAsInt());
         assertEquals(30, style.getAsJsonArray("forbidden_outline").get(1).getAsInt());
         assertEquals(34, style.getAsJsonArray("forbidden_outline").get(2).getAsInt());
-        assertTrue(Files.isRegularFile(root().resolve("art/artlib.py")), "artlib.py missing");
     }
 
     @Test
     void machineShellsUseFlatFiveSlotPaletteWithoutGlobalOutline() throws IOException
     {
-        JsonObject style = json(root().resolve("art/style.json"));
+        JsonObject style = json(root().resolve("src/test/resources/art/style.json"));
         for (String name : SHELLS)
         {
             BufferedImage image = image(block(name + ".png"));
@@ -314,7 +313,7 @@ class V12ArtAssetsTest
     @Test
     void createCalibrationDarkensShellsAndKeepsOutlinesSameHue() throws IOException
     {
-        JsonObject style = json(root().resolve("art/style.json"));
+        JsonObject style = json(root().resolve("src/test/resources/art/style.json"));
         JsonObject ramp = style.getAsJsonObject("ramp");
         for (String name : List.of("andesite", "steel", "brass", "copper"))
         {
@@ -359,7 +358,7 @@ class V12ArtAssetsTest
                 "v12-create-items-before-after.png", "v12-create-gui-before-after.png",
                 "v12-create-palette.png"))
         {
-            Path file = root().resolve("art/previews/" + name);
+            Path file = root().resolve("src/test/resources/art/previews/" + name);
             assertTrue(Files.isRegularFile(file), "missing preview " + name);
             assertTrue(Files.size(file) > 1000, "preview looks empty: " + name);
             BufferedImage preview = image(file);
@@ -472,12 +471,12 @@ class V12ArtAssetsTest
 
     private static Path backup()
     {
-        return root().resolve("art/backup/2026-12-18");
+        return root().resolve("src/test/resources/art/backup/2026-12-18");
     }
 
     private static Path createBackup()
     {
-        return root().resolve("art/backup/2026-12-18-create");
+        return root().resolve("src/test/resources/art/backup/2026-12-18-create");
     }
 
     private static double meanBrightness(Path dir, List<String> names) throws IOException
@@ -507,7 +506,8 @@ class V12ArtAssetsTest
         Path current = Path.of("").toAbsolutePath().normalize();
         for (Path parent = current; parent != null; parent = parent.getParent())
         {
-            if (Files.isDirectory(parent.resolve("art")) && Files.isDirectory(parent.resolve("src/main/resources")))
+            if (Files.isDirectory(parent.resolve("src/test/resources/art"))
+                    && Files.isDirectory(parent.resolve("src/main/resources")))
                 return parent;
         }
         throw new IllegalStateException("cannot locate the project root from " + current);

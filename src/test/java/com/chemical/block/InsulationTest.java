@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * next to a polymer insulation block, the block's declared hardness, and the
  * shipped wool insulation recipe.
  *
- * <p>The recipe is checked as data here (the {@code tools/audit_data.py} data
+ * <p>The recipe is checked as data here (the local data audit
  * audit and the headless server self-test load it through the real recipe
  * manager, which a plain JUnit test cannot bootstrap).</p>
  */

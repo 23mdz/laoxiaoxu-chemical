@@ -19,7 +19,7 @@ import java.util.Map;
  * <p>The dedicated server cannot load {@link VertexConsumer}, so the geometry
  * emission check has to run in the client. It emits every attachment model
  * into a counting sink and reports {@code [CLIENT-PASS]} / {@code [CLIENT-FAIL]}
- * lines that {@code tools/verify.ps1} picks up.</p>
+ * lines that the local verification harness picks up.</p>
  */
 public final class ClientRenderSelfTest
 {

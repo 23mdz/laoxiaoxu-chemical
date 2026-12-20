@@ -27,11 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V9-a.1 Java-side twin of {@code tools/audit_multiblocks.py}: shipped
+ * V9-a.1 Java-side twin of the Python multiblock audit: shipped
  * patterns parse with their resource-path id, the controller's blockstate /
  * item model / recipe are present and wired to the right block, and every
  * language file carries the menu, pattern, diagnostic and guide keys added by
- * this stage. The Python audit enforces the same contract in verify.ps1; this
+ * this stage. The external Python audit enforces the same contract locally; this
  * headless test keeps it checked by {@code gradlew test} as well.
  */
 class MultiblockAuditTest

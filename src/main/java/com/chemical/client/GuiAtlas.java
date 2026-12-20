@@ -6,8 +6,8 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * V12: UV layout of the 256x256 GUI atlas ({@code textures/gui/atlas.png}).
  *
- * <p>The atlas is drawn by {@code art/gen_v12_art.py} from
- * {@code art/gui_spec.json}; the constants below mirror that spec and
+ * <p>The atlas is drawn from the test fixture
+ * {@code src/test/resources/art/gui_spec.json}; the constants below mirror that spec and
  * {@code GuiAtlasTest} fails when the two drift apart. The legacy
  * {@code textures/gui/reactor.png} and {@code machine.png} paths stay in the
  * jar untouched for resource packs, but the screens draw from the atlas.</p>

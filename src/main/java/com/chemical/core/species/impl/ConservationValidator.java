@@ -21,7 +21,7 @@ import java.util.Set;
  * {@code SubstanceManager}).</p>
  *
  * <p>Data with a violation must be rejected by the loading path or reported as
- * a problem by {@code tools/audit_data.py}; nothing here silently clamps or
+ * a problem during the local data audit; nothing here silently clamps or
  * repairs.</p>
  */
 public final class ConservationValidator

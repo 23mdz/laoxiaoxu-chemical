@@ -83,7 +83,7 @@
 | [developers/LANG-GLOSSARY.md](developers/LANG-GLOSSARY.md) | 中英术语表（社区校对中） |
 | [developers/example-pack/](developers/example-pack/README.md) | 只读示例内容包（`line/` 产线示例、`research/` 研究 JSON） |
 
-> P2–P4 的历史阶段报告、证据与测试记录已移出公开仓库；里程碑摘要见 [09 变更与路线](09-changelog-and-roadmap.md)。
+> P2–P4 的历史阶段记录、证据与测试记录已移出公开仓库；里程碑摘要见 [09 变更与路线](09-changelog-and-roadmap.md)。
 
 ## 维护约定
 

@@ -15,7 +15,7 @@ import net.minecraft.server.MinecraftServer;
  *
  * <p>If the property is set but the self-test classes are absent (e.g. a release
  * jar), the error is logged and the server keeps running: the release artifact
- * must never crash because of a debug switch. {@code tools/verify.ps1} fails
+ * must never crash because of a debug switch. The local verification harness fails
  * instead, because it requires the {@code [SELFTEST-HOOK] loaded} marker.</p>
  */
 public final class SelfTestHooks

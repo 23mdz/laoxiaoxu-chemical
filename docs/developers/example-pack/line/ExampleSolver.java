@@ -28,7 +28,7 @@ import java.util.Map;
  * device, evaluates devices in topological order, and returns a
  * {@code SolveReport} for every failure instead of throwing.
  *
- * <p>This is the addon-side solver from the V17-06 report pattern. It uses the
+ * <p>This is the addon-side solver pattern from the internal acceptance sample. It uses the
  * public {@code SimpleMaterialStream}/{@code SimpleInventory} implementations
  * (V17.1) for its edge streams and per-device inventories. Chemical's built-in
  * {@code chemical:sequential} solver consumes the same

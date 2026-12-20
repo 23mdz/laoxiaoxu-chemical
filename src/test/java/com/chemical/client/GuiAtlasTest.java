@@ -35,7 +35,7 @@ class GuiAtlasTest
     @Test
     void guiSpecMatchesJavaConstants() throws IOException
     {
-        JsonObject spec = json(root().resolve("art/gui_spec.json"));
+        JsonObject spec = json(root().resolve("src/test/resources/art/gui_spec.json"));
         assertEquals("textures/gui/atlas.png", spec.get("texture").getAsString());
         JsonArray size = spec.getAsJsonArray("size");
         assertEquals(GuiAtlas.TEXTURE_SIZE, size.get(0).getAsInt(), "atlas width");
@@ -79,8 +79,8 @@ class GuiAtlasTest
         BufferedImage machine = image(gui("machine.png"));
         assertEquals(176, machine.getWidth());
         assertEquals(120, machine.getHeight());
-        assertTrue(Files.isRegularFile(root().resolve("art/previews/v12-gui-before-after.png")));
-        assertTrue(Files.isRegularFile(root().resolve("art/previews/v12-gui-atlas-preview.png")));
+        assertTrue(Files.isRegularFile(root().resolve("src/test/resources/art/previews/v12-gui-before-after.png")));
+        assertTrue(Files.isRegularFile(root().resolve("src/test/resources/art/previews/v12-gui-atlas-preview.png")));
     }
 
     @Test
@@ -240,7 +240,8 @@ class GuiAtlasTest
         Path current = Path.of("").toAbsolutePath().normalize();
         for (Path parent = current; parent != null; parent = parent.getParent())
         {
-            if (Files.isDirectory(parent.resolve("art")) && Files.isDirectory(parent.resolve("src/main/resources")))
+            if (Files.isDirectory(parent.resolve("src/test/resources/art"))
+                    && Files.isDirectory(parent.resolve("src/main/resources")))
                 return parent;
         }
         throw new IllegalStateException("cannot locate the project root from " + current);

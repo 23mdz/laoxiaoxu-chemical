@@ -110,7 +110,7 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 ## Screenshots and Documentation
 
 - Beginner entry: [docs/00-新手入门.md](docs/00-新手入门.md)
-- Full documentation index: [docs/README.md](docs/README.md); flowsheets/production lines in [11](docs/11-p3-flowsheet.md); structure sandbox/reaction channels/routes in [12](docs/12-p3.6-sandbox.md); polymers/survival economy in [13](docs/13-p3.7-economy.md); trends/PID/visualization in [14](docs/14-p3.8-visualization.md); saves/content packs/API in [05 content schema](docs/05-content-schema.md) and [08 extending](docs/08-extending.md); developer docs in [docs/developers/](docs/developers/V17-L3-开发者指南.md); historical milestones/report summaries in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)
+- Full documentation index: [docs/README.md](docs/README.md); flowsheets/production lines in [11](docs/11-p3-flowsheet.md); structure sandbox/reaction channels/routes in [12](docs/12-p3.6-sandbox.md); polymers/survival economy in [13](docs/13-p3.7-economy.md); trends/PID/visualization in [14](docs/14-p3.8-visualization.md); saves/content packs/API in [05 content schema](docs/05-content-schema.md) and [08 extending](docs/08-extending.md); developer docs in [docs/developers/](docs/developers/V17-L3-开发者指南.md); historical milestones/verification summaries in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)
 - Gameplay and instruments: [docs/06-gameplay-and-instruments.md](docs/06-gameplay-and-instruments.md)
 - Example scenario: [docs/10-thermal-demo.md](docs/10-thermal-demo.md)
 - Continuous production lines: [docs/11-p3-flowsheet.md](docs/11-p3-flowsheet.md)

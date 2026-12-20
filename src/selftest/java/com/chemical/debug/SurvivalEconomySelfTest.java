@@ -1399,7 +1399,7 @@ public final class SurvivalEconomySelfTest
      * P1.5d: every apparatus variant must be produced by a loaded crafting
      * recipe, either as the family base item or as family id +
      * {@code apparatus_variant} NBT. This is the runtime counterpart of the
-     * data-pack completion in {@code tools/migrate_apparatus_recipes.py}; a
+     * data-pack completion in the historical apparatus-recipe migration; a
      * missing recipe would leave that variant creative-only forever.
      */
     private static void variantRecipeCoverage()

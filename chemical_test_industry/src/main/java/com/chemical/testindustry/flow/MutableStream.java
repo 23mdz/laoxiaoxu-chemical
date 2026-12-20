@@ -15,7 +15,7 @@ import java.util.Map;
  * solver. The Chemical contract exposes only stream interfaces; the shipped
  * implementations are internal, so a third-party solver implements the
  * public interface itself (recorded as a developer-experience gap in
- * V17-06).
+ * an internal acceptance sample).
  */
 public final class MutableStream implements MutableMaterialStream
 {

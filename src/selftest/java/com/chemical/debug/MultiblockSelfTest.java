@@ -64,7 +64,7 @@ import java.util.stream.Stream;
  *       remove the pack and verify the restore.</li>
  * </ol>
  *
- * <p>Every check logs {@code [PASS]} or {@code [FAIL]} so tools/verify.ps1
+ * <p>Every check logs {@code [PASS]} or {@code [FAIL]} so the local verification harness
  * counts it with the rest of the headless self-test.</p>
  */
 public final class MultiblockSelfTest

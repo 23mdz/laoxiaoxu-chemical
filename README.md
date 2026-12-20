@@ -185,7 +185,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 - 气体必须密封——否则会**泄漏，带粒子效果与危险**
 - Create 风格模块化设备：安装的装置是依赖其容器的 3D 模型，容器拆解时随之掉落
 - Create 风格管路：管道是缓冲（每个 250 mL），泵沿玩家的管道布局循环流体；泵的储罐可装 2 L 水，并可从相邻水方块自吸最多 1 L
-- 完整文档索引：[docs/README.md](docs/README.md)；流程/产线见 [11](docs/11-p3-flowsheet.md)；结构沙盒/反应通道/路线见 [12](docs/12-p3.6-sandbox.md)；聚合物/生存经济见 [13](docs/13-p3.7-economy.md)；趋势/PID/可视化见 [14](docs/14-p3.8-visualization.md)；存档/内容包/API 见 [05 数据格式](docs/05-content-schema.md) 与 [08 扩展指南](docs/08-extending.md)；开发者文档见 [docs/developers/](docs/developers/V17-L3-开发者指南.md)；历史里程碑/报告摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)。
+- 完整文档索引：[docs/README.md](docs/README.md)；流程/产线见 [11](docs/11-p3-flowsheet.md)；结构沙盒/反应通道/路线见 [12](docs/12-p3.6-sandbox.md)；聚合物/生存经济见 [13](docs/13-p3.7-economy.md)；趋势/PID/可视化见 [14](docs/14-p3.8-visualization.md)；存档/内容包/API 见 [05 数据格式](docs/05-content-schema.md) 与 [08 扩展指南](docs/08-extending.md)；开发者文档见 [docs/developers/](docs/developers/V17-L3-开发者指南.md)；历史里程碑/验证记录摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)。
 - 一切数据驱动、可替换——见 [docs/08-extending.md](docs/08-extending.md)；JSON 字段参考在 [docs/05-content-schema.md](docs/05-content-schema.md)；测试清单在 [docs/07-testing-and-performance.md](docs/07-testing-and-performance.md)
 
 ### Addon 开发
