@@ -252,6 +252,5 @@ V17.1 以 additive MINOR 升级到 API `1.1.0`；`requireCompatible("1.0.0")` �
 - **部分修复**：R-I3（已有 5 个内置 service-free 模型，其余 apparatus 仍由 addon 提供）。
 - **仍存在**：R-I2 残余（requester 字符串无法认证）、R-I5 残余（provider 无 `owner()`）、R-I6
   （`ExamplePack` 非稳定面）、R-I7（`PortType` 封闭）、R-I8（无世界 tick 绑定）；
-  R-G4/R-G6/R-G7 的范围/文档项见两份 V17-06 报告第 9 节。完整 V17.1 测试与 `verify.ps1
--SkipClient` 结果属于内部验证记录；V17-06 的原始 FAIL 结论
+  R-G4/R-G6/R-G7 的范围/文档项见两份 V17-06 报告第 9 节。完整 V17.1 测试与本地验证结果属于内部验证记录；V17-06 的原始 FAIL 结论
   仍保留（完整阶段验收需按新 scope 复核与人计时）。

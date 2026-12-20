@@ -52,29 +52,29 @@ python -c "import json,io; en=json.load(io.open('src/main/resources/assets/chemi
 2. **不提交机器翻译/占位翻译**：`zh_cn` 的每条值都应是可读中文；新语言必须由能审校的人提交，
    不允许用 `TODO`、英文原文或直译器输出批量填充。
 3. **键名用 `chemical.<domain>.<thing>`**：避免把可翻译文本写死在 Java 里（现有测试/实现基本遵守）。
-4. 物品/方块名键由 `jar_audit.py` 校验：每个已注册器材在两语言里都必须有
-   `item.chemical.<id>` / `block.chemical.<id>`（见 `tools/jar_audit.py` 的 lang 段）。
+4. 物品/方块名键由本地 JAR 审计校验（工具未随仓库发布）：每个已注册器材在两语言里都必须有
+   `item.chemical.<id>` / `block.chemical.<id>`。
 5. UI 文本长度：中文/英文长度差异不做自动换行测试，改文案后需要看真实 GUI（`runClient`）。
 
 ## 验证
 
 - `gradlew test`：与语言相关的现有测试为 `GlossaryLangTest`、`ProcessScreenLangTest`、
   `ChemicalDamageTest`（两语言文件都要可解析/含键），不是全量键奇偶测试。
-- `python tools/jar_audit.py`：校验器材物品/方块名在两语言里存在（缺失记 problem/warning）。
+- 本地 JAR 审计（未随仓库发布）：校验器材物品/方块名在两语言里存在（缺失记 problem/warning）。
 - CI（`.github/workflows/ci.yml`）**没有**单独的“全量 lang 键奇偶”步骤；上面的 Python 复现命令是当前唯一全量检查方式，
-  建议后续加进 CI 或 `audit_data.py`。
+  建议后续加进 CI 或本地数据审计工具。
 
 ## 新增语言的步骤（当有真实译者时）
 
 1. 复制 `en_us.json` 为 `xx_xx.json`（例如 `ja_jp.json`），保持键完全相同。
 2. 只翻译值，不改键；专有名词保留英文。
 3. 用上面的 Python 命令确认 `missing/extra` 都为 0。
-4. 跑 `gradlew test` + `python tools/jar_audit.py`；进客户端切语言检查关键界面（反应釜、连续设备面板、手册）。
+4. 跑 `gradlew test` 并做本地 JAR 审计（工具未随仓库发布）；进客户端切语言检查关键界面（反应釜、连续设备面板、手册）。
 5. 同步本文的键数表，并在 CREDITS/PR 里记录译者与审校者。
 
 ## 已知缺口
 
 - 只有 `en_us` / `zh_cn`；`ja_jp`、`ru_ru` 不存在（V5 5.7 的“起步”未做）。
-- `jar_audit` 只覆盖器材物品/方块名，不覆盖全部 1321 键。
+- 本地 JAR 审计只覆盖器材物品/方块名，不覆盖全部 1321 键。
 - 没有自动 UI 溢出/截断测试；长文案（尤其德语/俄语风格）未验证。
 - `docs/README.md` 里的测试数字与本文键数无关，但同类“数字会过期”的问题值得注意：改语言后请只更新本文实测表。

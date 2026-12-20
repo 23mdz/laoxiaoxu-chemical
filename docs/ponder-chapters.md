@@ -30,14 +30,13 @@
 截图目录 `docs/images/ponder/` **尚未创建**（本轮不提交二进制），下列路径是待补占位；
 拍图时建议 1920×1080、GUI 缩放 2、对应章节打开到第 1 页。
 
-| 章 | 内容 | 截图占位路径 | 现有本地证据（`tools/gui_test/evidence/`，被 `.gitignore` 忽略） |
+| 章 | 内容 | 截图占位路径 | 现有本地证据（未随仓库发布） |
 | --- | --- | --- | --- |
 | 1 Setup | 加热套 + 容器 + 夹套 + 温度计装配 | `docs/images/ponder/ch1-setup.png` | `p39/30-guide.png`（手册总览）、`p36/20-guide.png` |
 | 2 Reading | 反应釜面板读数：T、dT/dt、主/副速率、进度 | `docs/images/ponder/ch2-reading.png` | 无对应手册页截图；反应釜面板可参考 `p39/ui-fix/reactor-basic-real2.png` |
 | 3 Column & Control | 精馏柱、PID、流量诊断；含「高级」页 | `docs/images/ponder/ch3-column.png` | `p39/31-guide-ch3-p1.png`、`32-guide-ch3-p2.png`、`33-guide-ch3-p3.png` |
 
-补充：第 4 章如需展示，占位路径为 `docs/images/ponder/ch4-apparatus.png`；器材总览可用
-[`art/previews/apparatus_sheet.png`](../art/previews/apparatus_sheet.png)。
+补充：第 4 章如需展示，占位路径为 `docs/images/ponder/ch4-apparatus.png`；器材总览截图保存在本地（未随仓库发布）。
 
 ## 缺口（V5 5.4 对照）
 
@@ -45,7 +44,7 @@
 | --- | --- |
 | 无真实 Ponder 动画 | 只有文字页 + 客户端粒子全息；没有 Create Ponder 的旋转/拆装/分镜，也没有 `ponder` 注册 |
 | 3 章主题与计划不同 | V5 5.4 建议的核心 3 章是 Vat/蒸馏/危害；现有核心 3 章是 Setup/Reading/Column，危害/药物没有独立章节 |
-| 截图未入库 | `tools/gui_test/evidence/` 被 ignore；`docs/images/ponder/` 不存在，上表全是占位 |
+| 截图未入库 | 本地实机证据未入库；`docs/images/ponder/` 不存在，上表全是占位 |
 | 第 4 章无截图证据 | 器材图鉴只有代码与语言键，没有手册内截图 |
 | 无自动化测试 | `GuideScreen` 无 GUI 自动化；章节/翻页目前只有客户端人工验收（07 §7.5 第 22 条只写了「两章 7 页」旧口径） |
 

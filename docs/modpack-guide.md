@@ -47,7 +47,7 @@
 | `/chemical content reload [dir]` | 从 `config/chemical/content` 或指定目录热注入；先校验再重载，失败保留现状（P3.9 已验证同进程热注入） |
 | `/chemical audit content` | 报告引用缺失 |
 | `/chemical content routes` | 查看内容包声明的路线 |
-| `python tools/audit_data.py` | 离线数据审计；必须 `problems=0 warnings=0` |
+| 本地数据审计工具（未随仓库发布） | 离线数据审计；必须 `problems=0 warnings=0` |
 | `/chemical reload` | 重载数据（管理器级） |
 
 **推荐做法**：把内容包做成一个整合包模组，jar 内放 `data/chemical/content_pack.json` + 声明的 JSON；
@@ -178,7 +178,7 @@ peat_veins_per_chunk = 4
 - 完整表与条件见 [07 §7.4](07-testing-and-performance.md)。
 - **128 设备 / 64 组件没有实测**，只是 V5 的压测方案（V5 历史压测方案）；
   不要把 128 当架构上限，V5 目标是 1000+ 设备/20 人，尚未验证。
-- 整合包如果大幅增加反应/网络规模，应先用 `pwsh -File tools/verify.ps1 -SkipClient` 跑基线，
+- 整合包如果大幅增加反应/网络规模，应先用本地数据审计/验证工具（未随仓库发布）跑基线，
   再按 V5 压测方案的方法记录。
 
 ## 已知限制（整合包相关）

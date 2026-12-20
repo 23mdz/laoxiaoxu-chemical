@@ -28,42 +28,25 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
       - name: JUnit
         shell: pwsh
         run: .\gradlew.bat test --no-daemon
-
-      - name: Data audit
-        shell: pwsh
-        run: python tools/audit_data.py
 
       - name: Build jar
         shell: pwsh
         run: .\gradlew.bat build --no-daemon
 
-      - name: Headless verify
-        shell: pwsh
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -SkipClient
-
-      - name: Jar audit
-        shell: pwsh
-        run: python tools/jar_audit.py
-
       - name: Upload release jar as artifact
         uses: actions/upload-artifact@v4
         with:
           name: chemical-release-jar
-          path: release/*.jar
+          path: build/libs/chemical-*.jar
           if-no-files-found: error
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: release/*.jar
+          files: build/libs/chemical-*.jar
           generate_release_notes: true
           fail_on_unmatched_files: true

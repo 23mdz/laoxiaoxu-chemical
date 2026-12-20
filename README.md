@@ -19,7 +19,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 它不要求你懂化学。第一个实验只需要：烧杯、水、盐、加热套。
 
-> 截图在本地 `tools/gui_test/evidence/`（该目录被 `.gitignore` 忽略，不随仓库发布）；
+> 截图在本地实机证据目录（未随仓库发布）；
 > 验收摘要见 [07 测试与性能](docs/07-testing-and-performance.md)。
 
 ## 能做什么
@@ -43,7 +43,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 **Java**：已实测 Forge 47.3.19 在 Java 17 与 Java 18 下通过；Forge 47.4.29 在 Java 17 下通过。推荐 Java 17，Java 18 也可用，Java 19+ 未验证。PCL 等启动器请在 Java 设置里选择 17 或 18。客户端和服务端要装**同一版本**。
 
-> 使用 PCLFE 时，如果 Forge profile 缺少顶层 `jar` 字段，会形成 vanilla + Forge 双模块，任何 mod 都无法加载。这是启动器配置问题，不是模组问题；详见 [PCLFE 说明](docs/PCLFE-说明.md)，可运行 [tools/fix_pclfe_profile.ps1](tools/fix_pclfe_profile.ps1) 修复。
+> 使用 PCLFE 时，如果 Forge profile 缺少顶层 `jar` 字段，会形成 vanilla + Forge 双模块，任何 mod 都无法加载。这是启动器配置问题，不是模组问题；详见 [PCLFE 说明](docs/PCLFE-说明.md) 的手动修复步骤。
 
 ## 5 分钟体验
 
@@ -88,7 +88,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 | 多方块 `MultiblockScreen` | 空手右击未成型控制器 / 成型后潜行右击或配置手杖 | 状态、成熟度、尺寸、端口、容量/板数、诊断（最多 32 条，带世界坐标）；组装/拆解/下一个图案/只读检查；滚轮翻诊断 |
 | 实验手册 `GuideScreen` | 右击 `chemical:lab_manual` | 5 章 20 页；方向键翻页；粒子预览；Routes |
 
-截图见本地 `tools/gui_test/evidence/p39/`（不随仓库发布）。
+截图见本地实机证据（不随仓库发布）。
 
 ## 10 个小实验
 
@@ -118,7 +118,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 - 生存经济：[docs/13-p3.7-economy.md](docs/13-p3.7-economy.md)
 - 历史里程碑与验收摘要：[docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md)
 
-> 截图都在本地 `tools/gui_test/evidence/**`（`.gitignore`，不随仓库发布）；
+> 截图都在本地实机证据目录（不随仓库发布）；
 > 对应的验收摘要见 [docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md)。
 
 ## 技术细节（开发者 / 数据包作者）
@@ -139,7 +139,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 - **P3.7-1 资源世界生成（也在 1.37.0 中发布）**：盐矿/岩盐、石灰石、硫矿与泥炭方块在主世界生成；原材料与预处理链（盐 -> 盐水/盐，石灰石 -> CaO/CO2，硫 -> SO2/H2SO4 原料，生物质 -> 糖/乙醇原料）闭合生存入口循环
 - **P3.7 聚合物与生存经济**：纯 Java 聚合物描述符模型（PE/PS：DP/PDI、模型 Mn/Mw、Tg、密度、力学、加工、回收）加十种产品物品与一种可放置的隔热方块；九个替代的机器/建材配方消耗这些产品，三条闭环回收路线（机械再磨、热解燃料、PS 溶剂回收）在质量/元素上严格守恒。`SurvivalEconomySelfTest` 在真实服务器上闭合三条完整链：生物质 -> 乙醇 -> 乙酸乙酯 -> 涂层，盐/石灰石/硫 -> 盐水/盐/CaO/SO2/H2SO4/HCl，以及乙醇 -> 乙烯 -> 聚乙烯（800.0 g）-> 产品/回收（**303 项检查，链 A/B/C 均为 true**）
 - **P3.8 趋势记录与 PID 控制器**：固定容量、零分配的 `TrendRecorder`，仅订阅式的 `TrendService`（按有界初始/增量批次推送，每包 200 个采样，400 个之后有损重新同步），以及带离散 PID 的 `controller` 方块（抗积分饱和、微分作用于测量值、自动/手动无扰切换、传感器故障锁存），输出 0-15 的模拟红石信号。经过加热套的真实方块回路稳定在 **40.193 C**（设定值 40 C，最近 60 s 波动带 **0.193 C**，61 项检查）
-- **P3.8 流程可视化**：一份不可变的 `BalanceSnapshot` 供给 `StreamTableScreen`（Streams / Devices / Balance 三页，基础/高级）、`TopologyOverlay` HUD（`B` 键，12 设备 / 6 流股 / 5 s 后过期）以及 `/chemical balance [pos]|ui`；实验手册新增第 3 章（蒸馏 / PID / 诊断，共 3 章 / 10 页 / 9 个控件）。真实 GUI 证据：`tools/gui_test/evidence/p39/` 中的 17 张截图
+- **P3.8 流程可视化**：一份不可变的 `BalanceSnapshot` 供给 `StreamTableScreen`（Streams / Devices / Balance 三页，基础/高级）、`TopologyOverlay` HUD（`B` 键，12 设备 / 6 流股 / 5 s 后过期）以及 `/chemical balance [pos]|ui`；实验手册新增第 3 章（蒸馏 / PID / 诊断，共 3 章 / 10 页 / 9 个控件）。真实 GUI 证据：17 张本地实机截图（未随仓库发布）
 - **P3.9 版本化存档、内容包 schema 3 与公开 API 1.1.0**：每个持久化方块实体都会写入 `data_version`，并通过纯 Java 链从 v1 -> v2 迁移（失败时原始标签保持逐字节不变；更新标签不迁移）；内容包清单可声明物质、官能团、模板、反应（含通道）与路线，采用原子化的先校验后注册；`com.chemical.api` 1.1.0，以及由 `ServiceLoader` 发现的 `DeviceModelProvider` / `PropertyProvider` 扩展。真实服务器上的旧存档往返通过 **41 项检查**
 - **红石自动化**：加热套/搅拌器与泵支持 MANUAL、ANALOG（按 signal/15 缩放）或 SWITCH（通电时应用完整设置值）模式；滴液漏斗有 REDSTONE 加料模式；温度计可输出 20-400 C 的 LINEAR 电平，或带设定点 + 滞回的锁存 SWITCH。比较器/红石粉回路可将 3 L 反应器保持在 65 +/- 0.25 C（+/-0.5 C 断言带）
 - 能量平衡：反应焓 × 热容驱动温度（燃烧/中和使用真实焓），而不是固定步进；RK4 回退在最小步长下也不会凭空产生质量
@@ -198,7 +198,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 ## 游玩循环（创造模式）
 
-1. 用 `/chemical give substance <id> [grams] [purity]` 把试剂装入手持容器（或者直接发一瓶装好的试剂瓶）；常用 id 可用 `python tools/audit_data.py` 或 `/chemical dump substance <id>` 列出。
+1. 用 `/chemical give substance <id> [grams] [purity]` 把试剂装入手持容器（或者直接发一瓶装好的试剂瓶）；常用 id 可用 `/chemical dump substance <id>` 列出。
 2. 放置烧杯，手持试剂瓶右击倒入，空手右击测量，潜行右击密封/解除密封。
 3. 在下方放加热套并组合物质进行反应，例如乙醇 + 乙酸 + 少量硫酸在 70 C 下生成乙酸乙酯（可逆反应会停在平衡点；逆步骤是酸水解）。
 4. 产气时（如发酵）保持未密封并观察泄漏效果；用排水集气法收集到集气瓶中。密封后加压缩机可移动气相平衡。
@@ -237,40 +237,35 @@ gradlew.bat build        :: jar 位于 build\libs
 gradlew.bat runClient    :: 开发客户端
 ```
 
-## 验证（自管理）
+## 验证（本地验证）
 
-```powershell
-powershell -NoProfile -File tools\verify.ps1            :: 审计 + 构建 + 无头自测 + 客户端看门狗
-powershell -NoProfile -File tools\verify.ps1 -SkipClient :: 不启动客户端
-python tools\audit_data.py                              :: 仅数据审计
-python tools\jar_audit.py                               :: 检查 jar 内的模型 / 贴图 / 语言文件 / 配方
-python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
-                                                        :: 语言键完整度 + Java 占位符一致性
-python tools\migrate_legacy_ode.py --check              :: P2 时代的 ODE 迁移检查（见下方说明）
-python tools\tune_catalyst_deactivation.py --check      :: 催化剂失活分级
+公开仓库只保留源码、数据与文档；数据审计、JAR 审计、语言检查、无头/客户端验证与 GUI 实机脚本等**本地验证/美术工具已移出公开仓库**，不随仓库发布。公开仓库中可直接使用的门禁命令只有：
+
+```bat
+gradlew.bat test        :: JUnit 测试
+gradlew.bat build       :: 构建 jar，产物位于 build\libs
 ```
 
-脚本会终止残留的游戏服务器进程，运行无头化学自测（服务器会自行停止），通过反应引擎重放每个文档化实验；客户端冒烟测试则等待主菜单出现后结束游戏——无需人工监督。日志位于 `tools\logs\`。
-当前一次通过的运行会报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`；`./gradlew test` 在 290 个套件中运行 2296 个 JUnit 测试，客户端冒烟测试报告 22 项渲染检查。
-V9-a.1 证据（`verify.ps1 -SkipClient`）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
+`./gradlew test` 在 290 个套件中运行 2296 个 JUnit 测试。2026-12 的一次本地验证运行（含无头服务端自测与客户端冒烟，使用未随仓库发布的本地验证工具）报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)` 与 22 项渲染检查；这些数字是本地验证事实，不代表仓库自带验证脚本。构建产物为 `build/libs/chemical-0.0.1-alpha.jar`。
+V9-a.1 证据（本地验证）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
 带保留条件的已验证项：两个真实游戏客户端（2/8 -> 1/8 -> 2/8，服务端权威流股表）的方块级同步 PASS（放置物在两个窗口中均于 1.06-1.43 s 内可见），以及一次真正的 2 小时干净 6/33 浸泡测试（7326.7 s，每个采样均为 6/6 CONVERGED，TPS 20.000，MSPT 0.652 ms，无 NaN）。该测试中原始 P3.4 产线漂移 -239.685 g 完全来自硫酸催化剂汇（-239.850 g）；非催化漂移为 +0.165 g（PASS）。一次 10 分钟 6/33 旁路运行补充了堆/GC/NIC 数据（堆均值 927.57 MB，YGC +7 / FGC 0，TPS 20，+24,172 rx / +16,928 tx），游戏内内容包热注入现在无需重启即可通过（坏包被拒绝，旧内容保留）。
-仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在 `evidence/p39/ui-fix/`：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；验收摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)）。
+仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在本地（未随仓库发布）：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；验收摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)）。
 
 1.46.0 中的 P4.5 状态：五个新流程设备已在真实客户端中打开并调整；P4.4 ContentPack v3 与 P4.3 B2/B3 数据有自动化与专用服务器证据。P4 的 2 小时浸泡测试与 P4 双客户端运行仍在进行，尚未宣称通过；1.46.0 是发布候选，不是 `RELEASE_VERIFIED`。见 [09 变更与路线](docs/09-changelog-and-roadmap.md)。
 
-> `tools/migrate_legacy_ode.py --check` 是 P2 时代的迁移守卫：其固定基线是 P3.6 之前的 123 条反应 / 116 个顶层 ODE 条目，而 1.46.0 发布 137 条反应 / 130 个顶层 ODE 条目，因此它会报告数量漂移，并把 13 条多通道反应（其 `kinetics` 位于各通道内部）报为缺失。它不属于发布门槛；数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖通道 schema。见 [docs/05 §5.8](docs/05-content-schema.md)。
+> 1.46.0 的数据口径：P2 时代的迁移基线是 P3.6 之前的 123 条反应 / 116 个顶层 ODE 条目，而当前为 137 条反应 / 130 个顶层 ODE 条目（13 条多通道反应的 `kinetics` 位于各通道内部）。P2 时代的迁移检查工具已移出公开仓库，不属于发布门槛；通道 schema 由数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。见 [docs/05 §5.8](docs/05-content-schema.md)。
 
 ## 数据文件
 
 | 内容 | 位置 |
 | --- | --- |
-| 器材 | `assets/chemical/apparatus/builtin.json`（由 `art/data_gen.py` 生成） |
+| 器材 | `assets/chemical/apparatus/builtin.json`（由本地数据生成工具生成，未随公开仓库发布） |
 | 物质 | `data/chemical/substances/builtin.json` |
 | 反应 | `data/chemical/reactions/organic.json` + `p36_multichannel.json`（13 条多通道反应 / 28 条通道） |
 | 聚合物 | `data/chemical/polymer/polyethylene.json` + `polystyrene.json`（描述符） |
 | 世界生成资源 | `data/chemical/worldgen/{configured_feature,placed_feature}/*.json` + `data/chemical/forge/biome_modifier/*.json` + 战利品表/标签；密度在 `config/chemical-common.toml` |
 | 热力学 | `data/chemical/properties/*.json`（第一层 Cp / Antoine / 汽化 / 生成焓）、`properties/binary/*.json`（P3.5 NRTL/理想对）、`properties/solubility/*.json`（P3.5 溶解度表） |
-| 贴图 / 模型 | 由 `art/mcgen.py apparatus` + `art/gen_block_models.py` 生成 |
+| 贴图 / 模型 | 由本地美术工具生成（未随公开仓库发布） |
 | 多方块图案 | `data/<namespace>/multiblocks/*.json`（schema `schema/multiblock_pattern.schema.json`；作者指南：[docs/multiblock-datapacks.md](docs/multiblock-datapacks.md)） |
 
 ## 项目结构
@@ -306,10 +301,7 @@ com.chemical
 复制 `src/main/resources/assets/chemical/lang/en_us.json` 为 `<locale>.json`（小写 `language_region`，例如 `ja_jp.json`），只翻译值，保留每个键和每个占位符（`%s`、`%1$s`、`%d`、`%.1f`、`%%`）。
 新语言需要至少 95% 键覆盖率且占位符错误为零。
 
-```powershell
-python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
-pwsh -File tools\check_lang.ps1   # 通过 PowerShell 包装器执行同样的检查
-```
+语言键完整度与占位符检查工具已随本地验证工具移出公开仓库；提交前请人工核对每个键与占位符在 `en_us` / `zh_cn` 中一一对应。
 
 术语遵循 [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md)（**社区校对中**）。
 不要机器翻译、占位文本或空值；在 PR 中写明译者和审校者。
@@ -346,11 +338,11 @@ Copyright (c) 2026 laoxiaoxu
   P0–P3 完成（208 物质/147 反应/60 元素/8 矿种迁移；reactor/tank/pump/mantle；
   `esterification` 真实 ODE；`/chemical uses`、`/chemical route`；Screen 实机截图）。
   仅 1 条反应接入真实引擎，其余 146 条只做查询，未追平 V19 全量。
-- **V21 收口**：可安装示例内容包 `release/chemical-example-pack-0.1.0.zip` 已完成并验证
+- **V21 收口**：可安装示例内容包（源文件见 [docs/developers/example-pack](docs/developers/example-pack/README.md)，发布 zip 由本地打包、不随仓库发布）已完成并验证
   加载；客户端目视清单已完成。V21 时点的
   V17 testmod addon 未 reobf 导致世界内加载 FAIL、JEI 物质页 `routes:` 行未实机看到，
   均已在 V21.1/V21.2 修复。
-- **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`，。当前 1.20.1 发布候选 jar 以 `release/` 下文件为准。
+- **0.0.1-alpha 尚未发布**：V19-03 真人 30 分钟为 `PENDING_REAL_HUMAN`。当前 1.20.1 发布候选 jar 为本地构建产物 `build/libs/chemical-0.0.1-alpha.jar`（不随仓库发布）。
 - **V21.1 技术收尾**：testmod reobf jar 真实服务端加载 PASS；GuideScreen 英文裁字修复；
   ALARM 0.5s 闪烁；JEI 物质页 `Chemical Substances` 类别仍不可达（按已知限制记录）。
   集成 JUnit 290 套件/2284 测试、SELFTEST 2571+29。

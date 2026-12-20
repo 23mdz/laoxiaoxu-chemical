@@ -21,27 +21,10 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
       - name: JUnit
         shell: pwsh
         run: .\gradlew.bat test --no-daemon
 
-      - name: Data audit
-        shell: pwsh
-        run: python tools/audit_data.py
-
       - name: Build jar
         shell: pwsh
         run: .\gradlew.bat build --no-daemon
-
-      - name: Build and headless verify
-        shell: pwsh
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -SkipClient
-
-      - name: Jar audit
-        shell: pwsh
-        run: python tools/jar_audit.py

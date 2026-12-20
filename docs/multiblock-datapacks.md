@@ -1,6 +1,6 @@
 # 多方块数据包作者指南（V9-a.1，schema 1）
 
-本文说明如何编写/覆盖 `chemical:multiblock_controller` 的结构图案（pattern），以及游戏内如何加载、诊断和验证它们。运行时权威是 `MultiblockPatternJson`，JSON Schema 在 `src/main/resources/schema/multiblock_pattern.schema.json`；`tools/audit_multiblocks.py` 在 `verify.ps1` 中做同一套静态校验。
+本文说明如何编写/覆盖 `chemical:multiblock_controller` 的结构图案（pattern），以及游戏内如何加载、诊断和验证它们。运行时权威是 `MultiblockPatternJson`，JSON Schema 在 `src/main/resources/schema/multiblock_pattern.schema.json`；静态审计脚本已随本地验证工具移出公开仓库。
 
 ## 1. 文件位置与 id
 
@@ -178,11 +178,10 @@
 
 ## 10. 提交前检查清单
 
-1. `python tools/audit_multiblocks.py`（`verify.ps1` 也会跑；`RESULT: OK`）。
-2. `python tools/test_audit_multiblocks.py`（审计回归，36 个用例）。
-3. `GRADLE_OPTS=-Dnet.minecraftforge.gradle.check.certs=false gradlew test`（图案若随模组发布，JUnit 的 `MultiblockAssetsTest` / `MultiblockAuditTest` 会检查内置资产与语言键）。
-4. 十种语言键补齐（`python tools/check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn`）；至少 `en_us` 与 `zh_cn` 要 100% 完整。
-5. 实机：放壳 → 右键组装 → 拆一块壳 → 补回 → 保存退出重进 → 掉落控制器再放置 → `/reload` 覆盖并恢复。自动化覆盖见 `src/selftest/java/com/chemical/debug/MultiblockSelfTest.java`（`verify.ps1` 的 SELFTEST）。
+1. 本地多方块静态审计（未随仓库发布的本地验证工具；`RESULT: OK`）与审计回归（36 个用例）。
+2. `GRADLE_OPTS=-Dnet.minecraftforge.gradle.check.certs=false gradlew test`（图案若随模组发布，JUnit 的 `MultiblockAssetsTest` / `MultiblockAuditTest` 会检查内置资产与语言键）。
+3. 语言键补齐；至少 `en_us` 与 `zh_cn` 要 100% 完整（本地语言检查工具未随仓库发布）。
+4. 实机：放壳 → 右键组装 → 拆一块壳 → 补回 → 保存退出重进 → 掉落控制器再放置 → `/reload` 覆盖并恢复。自动化覆盖见 `src/selftest/java/com/chemical/debug/MultiblockSelfTest.java`（本地 SELFTEST；工具未随仓库发布）。
 
 ## 11. v1 限制
 

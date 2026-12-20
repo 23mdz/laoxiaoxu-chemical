@@ -102,7 +102,8 @@ Minecraft（`CoreNoMinecraftTest` 扫描）；迁移/趋势/快照都不在 ODE 
 | `com.chemical.command` | `/chemical ...` 诊断与运维命令（`/chemistry ...` 为同一命令树的别名）；P3.6 增加 `routes` 与 `vessel channels`，P3.8 增加 `balance [pos]|ui` |
 | `com.chemical.debug` | 自测/性能/集成测试（无头服务端运行）：P3.7 worldgen/polymer/economy、P3.8 controller、P3.9 save migration、P4.0 ionic、P4.1 sandbox、P4.2 process devices 等 |
 | `com.chemical.compat` | 可选 JEI / Create 兼容层 |
-| `art/`、`tools/` | 数据生成、模型生成、审计与验证脚本 |
+
+数据生成、模型生成、审计与验证脚本等本地美术/验证工具已移出公开仓库，不在本仓库发布。
 
 ## 2.3 Tick 生命周期
 

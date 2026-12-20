@@ -15,7 +15,7 @@
 > `line/` 与 `research/` 是文档示例，不是 `ExamplePack.load` 的输入，也不参与 Gradle 构建。
 > `ExampleDevice.java` 同理（见 L3 §8）。
 >
-> V21 起新增可安装内容包：安装源 `pack/`，发布包 `release/chemical-example-pack-0.1.0.zip`
+> V21 起新增可安装内容包：安装源 `pack/`；示例包源文件保留在此，发布 zip 由本地打包、不随仓库发布
 > （解压后顶层目录 `chemical_examplepack/`）。它复制本目录的 `content_pack.json` /
 > `substances.json` / `reactions.json` / `devices.json` / `pack.json`，并新增 `routes.json`、
 > `pack.mcmeta` 与 `pack/README.md`；本目录根仍是 `ExamplePackTest` / `ExamplePackContentTest`
@@ -38,8 +38,8 @@
 
 ## 可安装内容包（V21）
 
-- 安装源：`docs/developers/example-pack/pack/`（`content_pack.json` 在目录根）；发布包
-  `release/chemical-example-pack-0.1.0.zip`（解压后顶层目录 `chemical_examplepack/`）。
+- 安装源：`docs/developers/example-pack/pack/`（`content_pack.json` 在目录根）；示例包源文件保留在此，
+  发布 zip 由本地打包、不随仓库发布（解压后顶层目录 `chemical_examplepack/`）。
 - 安装：把 `chemical_examplepack/` 放到 `<gameDir>/config/chemical/contentpacks/`，使
   `config/chemical/contentpacks/chemical_examplepack/content_pack.json` 存在；单人
   `.minecraft/config/...`、专用服务端 `<server>/config/...`、开发 run `run/config/...`。
@@ -61,8 +61,7 @@
   带包 `273 substances, 148 reactions`）。`/chemical dump substance|reaction <id>` 当前的 id
   参数不接受命名空间冒号，不能查询 `examplepack:*`（参数解析限制，非加载失败）。
 - 设备：`devices.json` 只由 `ExamplePack.load` 读取（`examplepack:demo_heater`），内容包加载器
-  不注册设备；游戏内命令看不到它，验证见 `ExamplePackTest` 与
-  `tools/logs/v21-example-headless.log`。
+  不注册设备；游戏内命令看不到它，验证见 `ExamplePackTest` 与本地 headless 证据（未随仓库发布）。
 - 安装说明与失败诊断详见 [`pack/README.md`](pack/README.md)；V21 验证记录已移出公开仓库。
 
 ## 加载

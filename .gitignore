@@ -23,17 +23,17 @@ run
 
 # Files from Forge MDK
 forge*changelog.txt
-tools/logs/
-tools/logs/
-# local test evidence / user-provided archives / python caches
-tools/gui_test/evidence/
 logs/
 docs/1.zip
-tools/__pycache__/
-art/__pycache__/
 *.log
 .agents/
-release/*.jar
+art/__pycache__/
+
+# Local build products / release artifacts are not tracked
+/release/
+
+# Local promotional recordings (kept outside the public repository)
+/promo/
 
 # evidence screenshots stay local; OS metadata
 design-docs/progress/shots/

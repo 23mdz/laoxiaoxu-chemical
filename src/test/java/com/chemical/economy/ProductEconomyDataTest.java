@@ -65,9 +65,9 @@ class ProductEconomyDataTest
     private static Path projectRoot()
     {
         Path direct = Path.of("").toAbsolutePath().normalize();
-        if (Files.isRegularFile(direct.resolve("tools/verify.ps1"))) return direct;
+        if (Files.isRegularFile(direct.resolve("build.gradle"))) return direct;
         Path parent = direct.getParent();
-        if (parent != null && Files.isRegularFile(parent.resolve("tools/verify.ps1")))
+        if (parent != null && Files.isRegularFile(parent.resolve("build.gradle")))
             return parent;
         throw new IllegalStateException("cannot locate project root from " + direct);
     }
@@ -601,21 +601,12 @@ class ProductEconomyDataTest
     }
 
     @Test
-    void productAuditScriptsAreWiredIntoVerify()
+    void productAuditMetadataDeclaresItsEstimatedProvenance()
     {
-        String verify;
-        try
-        {
-            verify = Files.readString(projectRoot().resolve("tools/verify.ps1"),
-                    StandardCharsets.UTF_8);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException("cannot read tools/verify.ps1", e);
-        }
-        assertTrue(verify.contains("audit_product_uses.py"));
-        assertTrue(verify.contains("audit_product_economy.py"));
-        assertTrue(verify.contains("PRODUCT-USE:"));
-        assertTrue(verify.contains("PRODUCT-ECONOMY:"));
+        JsonObject file = relations();
+        assertEquals(1, file.get("schema").getAsInt(), "product-relations schema");
+        assertEquals("product_relations", file.get("kind").getAsString(), "product-relations kind");
+        assertEquals("ESTIMATED", file.get("status").getAsString(), "product-relations status");
+        assertFalse(file.get("source").getAsString().isBlank(), "product-relations provenance");
     }
 }

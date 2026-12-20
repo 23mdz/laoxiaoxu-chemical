@@ -3,8 +3,8 @@
 适用于 Minecraft 1.20.1 / Forge 47.4.28+ / Chemical 0.0.1-alpha，内容包 schema 3。
 只演示示例冷却液 `C3H8O2` 的液相→气相汽化，不是危险物质合成指南。
 
-本目录（`docs/developers/example-pack/pack/`）是安装源；发布压缩包
-`release/chemical-example-pack-0.1.0.zip` 解压后顶层目录为 `chemical_examplepack/`。
+本目录（`docs/developers/example-pack/pack/`）是安装源；示例包源文件保留在此，发布 zip 由本地打包、
+不随仓库发布（解压后顶层目录为 `chemical_examplepack/`）。
 
 ## 文件
 
@@ -21,7 +21,7 @@
 
 ## 安装（推荐：启动时加载）
 
-把 zip 解压到游戏或服务端的 `config/chemical/contentpacks/` 下，使文件位于：
+把本目录（或本地打包后的 zip 解压结果）放到游戏或服务端的 `config/chemical/contentpacks/` 下，使文件位于：
 
 - 单人：`.minecraft/config/chemical/contentpacks/chemical_examplepack/content_pack.json`
 - 专用服务端：`<server>/config/chemical/contentpacks/chemical_examplepack/content_pack.json`
@@ -73,7 +73,7 @@ content reload: 1 pack(s), 2 substance(s), 1 reaction(s), 0 group(s), 0 template
   `/chemical content routes` 返回 `no content-pack routes loaded`，物质不在运行时表中。
   依据：`docs/05-content-schema.md`（“世界存档的 datapacks/ 不会被扫描”）与
 `docs/developers/V17-L3-开发者指南.md` §9.4。
-- **`mods/`：本 zip 不是 Forge 模组。** 它没有 `META-INF/mods.toml` 和 `@Mod` 主类，放进
+- **`mods/`：本示例包（目录或本地打包的 zip）不是 Forge 模组。** 它没有 `META-INF/mods.toml` 和 `@Mod` 主类，放进
   `mods/` 不会被加载。addon 需要的结构是：jar 根有 `META-INF/mods.toml`（依赖 `chemical`，
   `ordering="AFTER"`）、一个 `@Mod` 类，以及 `data/chemical/content_pack.json` 和它声明的相对
   文件；见 V17-L3 §9.1–§9.5。
@@ -106,8 +106,7 @@ ExamplePack.LoadedPack loaded = ExamplePack.load(Path.of("docs/developers/exampl
 // loaded.deviceIds() == [examplepack:demo_heater]
 ```
 
-V21 探针输出见 `tools/logs/v21-example-headless.log`；服务端证据见
-`tools/logs/v21-example-runserver-{A,B}.log` 与 `tools/logs/v21-example-commands-{A,B}.log`。
+V21 的 headless 探针与服务端证据保存在本地（未随仓库发布）。
 
 ## 失败诊断
 
@@ -120,7 +119,7 @@ V21 探针输出见 `tools/logs/v21-example-headless.log`；服务端证据见
 | `/chemical content reload` 返回 `content directory not found` | 先创建 `config/chemical/content/` 并放入 `chemical_examplepack/` |
 | 应用时报 `substance '...' is already registered` / `reaction '...' is already registered` | 同一 id 被重复安装（例如 `contentpacks` 与 `content` 各放一份，或与其他包冲突）；只保留一份 |
 | `/chemical dump substance examplepack:demo_coolant` 报 `Expected whitespace to end one argument` | 命令参数不接受冒号（本构建已知限制），不代表包失败；改用 `content routes` / `reload` 计数 |
-| 放进 `mods/` 无任何反应或加载错误 | 本 zip 不是 Forge 模组；按上文用 `config/chemical/contentpacks/`，或另做真正的 addon jar |
+| 放进 `mods/` 无任何反应或加载错误 | 本示例包不是 Forge 模组；按上文用 `config/chemical/contentpacks/`，或另做真正的 addon jar |
 
 ## 安全与版本
 

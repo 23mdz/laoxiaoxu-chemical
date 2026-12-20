@@ -109,7 +109,7 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 3. **预热**：全部产线 commit 后跑 5 分钟（JIT/缓存/稳态），期间不采样。
 4. **采样**：稳态后连续 10 分钟，记录：TPS/MSPT 的 P50/P95/P99/max；每线 `flowsheet report` 的 iterations/residual；`jcmd <pid> GC.heap_info` + GC 日志；`[PERF]` 行；每系统预算消耗（`/chemical budgets`）。若加 20 个模拟玩家，同时记录网络包量与区块加载。
 5. **通过条件**：TPS 20 不掉（无 tick 超时）；MSPT P95 在场景预算内且全服预算 2 ms 不被单个系统长期吃满；无崩溃/无 NaN/Inf/无持续 GC 停顿；保存→重启→重进后 20 条线全部恢复且 `CONVERGED`。
-6. **证据**：日志放 `tools/logs/stress-1000/`（`tools/logs/` 已被 `.gitignore` 忽略）；结果回填本文与 [07 测试与性能](07-testing-and-performance.md)；没有实测就保持“未执行”。
+6. **证据**：日志保存在本地（未随仓库发布）；结果回填本文与 [07 测试与性能](07-testing-and-performance.md)；没有实测就保持“未执行”。
 
 ### 4.3 当前状态
 
@@ -137,8 +137,8 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 
 ### 5.2 当前执行方式与工具现实
 
-- **CI 现状**：`.github/workflows/ci.yml` 跑 build/test + `tools/audit_data.py` + `tools/jar_audit.py`；**没有**文档存在性/链接/敏感词检查。release.yml 同。
-- **门禁状态**：清单目前靠人工执行（本文即记录）；**未自动化**。下一步可加一个 `tools/audit_docs.py`：解析 `docs/*.md` 相对链接、校验四份文档存在、扫描敏感词与 JSON 代码块；未做。
+- **CI 现状**：`.github/workflows/ci.yml` 只跑 `gradlew test` + `gradlew build`；**没有**文档存在性/链接/敏感词检查。release.yml 同。本地数据审计/JAR 审计工具已移出公开仓库。
+- **门禁状态**：清单目前靠人工执行（本文即记录）；**未自动化**。下一步可加一个本地文档检查工具：解析 `docs/*.md` 相对链接、校验四份文档存在、扫描敏感词与 JSON 代码块；未做。
 - 写作纪律（design §6.4）：每功能合入必须带对应层文档，术语首次出现给中英对照。“没有文档不合并”目前是评审约定，不是 CI 强制。
 
 ### 5.3 本轮（2026-12-13）实际检查结果
@@ -160,7 +160,7 @@ design-platform-quality §4 的弹性验收 + V5 5.5 的“1000+ 设备 / 20 人
 | 时段 | 动作 | 验收 |
 | --- | --- | --- |
 | 0:00–0:20 | 读 [00 §0.9 玩家手册](00-新手入门.md) §1–§3；读 [02 架构](02-architecture.md) §2.1 分层 | 能说出“数据 → 注册表 → sim/core → 适配 → 世界层”的方向 |
-| 0:20–1:00 | 按 [05 §5.2](05-content-schema.md#52-物质substance) 写一个新物质 JSON（id/formula/state/density/molar_mass/flags） | `python tools/audit_data.py` 的 substances 计数 +1、problems=0 |
+| 0:20–1:00 | 按 [05 §5.2](05-content-schema.md#52-物质substance) 写一个新物质 JSON（id/formula/state/density/molar_mass/flags） | 本地数据审计（工具未随仓库发布）的 substances 计数 +1、problems=0 |
 | 1:00–1:40 | 按 [05 §5.3](05-content-schema.md#53-反应reaction) 加一条 ODE 反应（`kinetics.solver=ode`，inputs/outputs 克数 > 0） | 同上：reactions 计数 +1；`/chemical audit content` 无报错 |
 | 1:40–2:20 | 按 [L2 §1](data-pack-v1-v6.md) 给新物质写一条 `rules.json` 规则（或手写 hazards.json 覆盖） | `/chemical dump substance <id>` 能看到四维等级不再是 UNKNOWN |
 | 2:20–3:00 | 按 [L3 §2](dev-extend-v1-v6.md) 用 `HazardClassifier.applyRulesJson` 在测试里断言一次分类 | `./gradlew test --tests "com.chemical.chemistry.hazard.HazardClassifierTest"` 绿 |

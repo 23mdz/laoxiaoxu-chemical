@@ -157,7 +157,7 @@
 ### 乌洛托品：无冷却失控（5 L NBT 容量）
 
 - 装置：5 L NBT 容量的多颈烧瓶、水 3000 g + 多聚甲醛 180.2 g + 氨水 140.2 g、600 W 电热套。
-- 游戏内仪表盘截图证据：`tools/logs/scenario1_runaway.png`、`tools/logs/scenario1_big.png`。
+- 游戏内仪表盘截图证据保存在本地（未随仓库发布）。
 - 温度 20 → 约 80 °C，`dT/dt` 为正（+0.003 ~ +0.010 K/tick）；日志温度序列
   61.4 → 67.6 → 74.7 → 77.9 → 82.0 → 85.0 °C。
 - `hexamine_oligomer` 从 0 涨到 140.2 g；`urotropine` 从 78 → 129 g 后被 `urotropine_tarring`

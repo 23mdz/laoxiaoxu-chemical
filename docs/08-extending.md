@@ -9,8 +9,8 @@
 1. 在 `data/chemical/substances/` 新建 JSON（数组或 `{"substances":[...]}`）。
 2. 必填：`id/formula/state/molar_mass/density/melting_c/boiling_c`；显示名/颜色/flags 可选但有默认。
 3. `state` 决定 ODE 速率律：`gas` 走分压活度 `a_i = x_i·P/P0`，`solid`/`liquid` 走浓度 `C_i`。
-4. 运行 `python tools/audit_data.py` 检查引用；`/chemical reload`（等价 `/chemistry reload`）热加载；`/chemical give substance <id> [克数] [纯度]` 在游戏内取用。density/molar_mass 必须有正值，否则该条目被记录并跳过。
-5. 新增/改名物质或反应后运行 `python tools/gen_lang.py`：按数据里的 `name_en/name_zh` 补齐缺失的 `chemical.substance.*` / `chemical.reaction.*` 翻译（幂等，保留 UTF-8 无 BOM）。
+4. 用本地数据审计工具检查引用（工具未随仓库发布）；`/chemical reload`（等价 `/chemistry reload`）热加载；`/chemical give substance <id> [克数] [纯度]` 在游戏内取用。density/molar_mass 必须有正值，否则该条目被记录并跳过。
+5. 新增/改名物质或反应后，按数据里的 `name_en/name_zh` 补齐缺失的 `chemical.substance.*` / `chemical.reaction.*` 翻译（原本地语言生成工具已移出公开仓库）。
 
 ## 8.2 加反应（只有 ODE）
 
@@ -60,10 +60,10 @@ P3.4 的连续 CSTR 与 P3.5 的 PFR 直接复用同一份反应 JSON 与 ODE �
 3. `k(298)=k(T)·exp(Ea/R·(1/T−1/298))`。
 4. `A0` 不用写：适配器由 `k(298)` 与 `Ea` 计算。
 5. `ΔH` 用文献/现有 `enthalpy_kj_per_mol`；没有则用 `exotherm × 批热容 / 批摩尔数` 估算（`exotherm` 字段本身已删除，只作为估算公式）。
-6. 运行审计 + JUnit + 无头自测：曲线平滑、无 NaN、质量守恒 ±5 %（见 §8.9）。
+6. 运行本地数据审计 + JUnit + 无头自测：曲线平滑、无 NaN、质量守恒 ±5 %（见 §8.9）。
 
-批量迁移旧数据可以用 `python tools/migrate_legacy_ode.py --check/--recompute/--report`（幂等，
-k0 按 `-ln(0.05)/(duration_ticks×0.5)`）；现成结果见 P2 数据迁移报告。
+批量迁移旧数据曾使用本地迁移工具（`--check/--recompute/--report`，幂等，
+k0 按 `-ln(0.05)/(duration_ticks×0.5)`）；该工具已移出公开仓库，现成结果见 P2 数据迁移报告。
 
 ## 8.3 加器材
 
@@ -155,7 +155,7 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 
 ## 8.9 测试要求
 
-- 纯数据：`audit_data.py`（0 problems / 0 warnings）+ 游戏 `/chemical dump ...`；新增 `op:none` 反应必须
+- 纯数据：本地数据审计（0 problems / 0 warnings）+ 游戏 `/chemical dump ...`；新增 `op:none` 反应必须
   `solver:"ode"`（多通道反应在每个 `channel.kinetics` 里写，不写顶层动力学）。
 - ODE 参数：JUnit 固定/变温曲线 + 质量/能量守恒；催化剂参数补失活半衰期断言；气相反应补压力平衡断言（参考 `KernelPhysicsTest`）。
 - 结构/官能团（P3.6）：新增 `structure` 必须与 `formula`/`molar_mass`/元素计数一致（审计 + `OrganicStructureDataTest`）；
@@ -171,8 +171,8 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 - 新器材/行为：自测（无头）暴露最小用例在 `com.chemical.debug`；新控制/红石逻辑参考 `RedstoneControlTest`。
 - 新流程/产线：至少一条 `ProductionLineSelfTest` 端到端用例（指标、回收对照、守恒、确定性、保存重进、诊断）。
 - 兼容层：无依赖环境启动冒烟 + 条件加载日志。
-- 发布前：`./gradlew test`（779 项/94 套件）、`python tools/audit_data.py`、`tools/verify.ps1 -ClientSeconds 85`
-  （2031 checks + 29 walkthroughs，客户端 22 render checks）全绿；产线/设备/通道/路线/存档/内容包改动
+- 发布前：`./gradlew test`（779 项/94 套件）与本地验证工具（数据审计、`-ClientSeconds 85`；
+  2031 checks + 29 walkthroughs，客户端 22 render checks；本地工具未随仓库发布）全绿；产线/设备/通道/路线/存档/内容包改动
   再加 GUI/专用服务器验收记录。
 
 ## 8.10 P3 流程扩展（unitop / 设备 / 产线）
@@ -239,7 +239,7 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
    无上限用 `—`/本地化“无上限”。
 7. **测试要求**：结构/模板 → `core.sandbox` JUnit + `ReactionTemplateDataTest`；通道 → 解析/条件/守恒/
    分布 JUnit + `P36ChannelSelfTest` ServerLevel；路线 → 数据/算法/命令 JUnit；UI → `ClientRenderSelfTest`。
-   全部改动跑 `audit_data.py` + `gradlew test` + `verify.ps1 -ClientSeconds 85`（779/2031 基线）。
+   全部改动跑本地数据审计 + `gradlew test` + 本地验证（`-ClientSeconds 85`；779/2031 基线；本地工具未随仓库发布）。
 
 ## 8.13 P3.9 扩展点：内容包 v2、公共 API 与存档 schema
 

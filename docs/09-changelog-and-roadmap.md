@@ -66,7 +66,7 @@
 | P3.6 通道累计是右端点快照 | 通道累计/累计产物是会话/引擎快照值，保存重进后重新累计；GUI 通道表是 client update tag，`data get`/RCON 读不到（用 `/chemical vessel channels`） | 已记录为设计边界；跨存档历史累计未实现 |
 | P3.6 route 原料集合语义 | 默认根集合是“数据中不会生成的物种”；需要外部供应的原料要显式传入集合；路线只保证化学计量可达，不保证同一容器能依次满足跨步骤条件 | 运行期条件仍由通道筛选判定；UI/JEI 用默认根集合 |
 | P3.6 GUI/服务器覆盖不足 | 无双真实客户端/跨客户端同步（仅 SLP 2/2）；服务端未做通道累计保存/重启；RouteScreen 长路线/多目标可读性未压测；176 px 面板通道名截断 | 后续 GUI harness 与布局改进 |
-| `migrate_legacy_ode.py --check` 未跟进通道 | 该 P2 检查仍期待 123 反应/116 顶层 ODE，把 13 条通道反应（kinetics 在通道内）报为缺失；不是发布门禁，audit/JUnit 覆盖通道 schema | 后续把脚本改为通道感知或明确标为历史检查 |
+| P2 迁移检查未跟进通道 | 该 P2 检查仍期待 123 反应/116 顶层 ODE，把 13 条通道反应（kinetics 在通道内）报为缺失；不是发布门禁，audit/JUnit 覆盖通道 schema | 后续把工具改为通道感知或明确标为历史检查 |
 | P3.7 GUI：盐链 PASS，回收 fuel FAIL | task-94 原版 1-log 对照 + `salt_from_brine` 取物成功（playerdata salt×2）；`plastic_fuel` 仍未进背包（自动化点击残余，非 serializer）；产品用途/JEI 未完整验证；专用服务器脚本当轮失败 | 盐链已闭环；fuel/产品用途后续 GUI harness 重测（§19） |
 | P3.7 聚合物 Mn/Mw/PDI 是模型值 | DP/PDI 圆整、物性为名义中值，不是 GPC/树脂 datasheet；只覆盖 PE/PS | 显式标 `ESTIMATED` + note；后续接实测数据再改 basis |
 | 双真实客户端只覆盖“在线/断线/重连 + 方块放置同步” | 两个真实窗口 2/8→1/8→2/8 有截图；task-98 方块放置双向 1.06–1.43 s 可见 PASS；双在线区块卸载/恢复、客户端鼠标破坏、背包对比未验证 | 后续 GUI harness 补区块卸载/背包场景 |
@@ -117,7 +117,7 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 5. **求解器**：把 `SolverSelector` 接入 kernel/命令层，实现 BDF2/Radau 并保持确定性/事件重置处理。
 6. **流程能力**：换热网络/水箱+散热器闭环、管道热输运、设备/流股纯度与 pH 条件进入连续 CSTR/PFR；
    把路线浏览器与 flowsheet 规划衔接（当前只做化学计量规划，不自动生成产线）。
-7. **P3.6 后续**：环感知/保护基模板与芳香性扩展；通道累计跨存档持久化；`migrate_legacy_ode.py` 通道感知；
+7. **P3.6 后续**：环感知/保护基模板与芳香性扩展；通道累计跨存档持久化；P2 迁移检查工具通道感知；
    通道表进入 JEI/更多面板。
 8. **验证补齐**：双真实客户端同步、>120 s 长期浸泡、GUI 概览相机、把 P3.5/P3.6 设备/面板/路线屏纳入
    客户端 render checks；泵滑条 20→x→20。
@@ -131,13 +131,13 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 2. **删旧字段**：移除 `steps`、`side_products`、`selectivity`、`thermal_window`、`time_behavior`、
    `over_reaction`、`side_reactions`、`conversion_curve`、`excess_reactant_behavior`、`exotherm`。
 3. **改时长基准**：旧 `duration_ticks` 的 k0 换算用 0.5 s/engine tick（`-ln(0.05)/(duration_ticks×0.5)`）；
-   已有迁移数据用 `python tools/migrate_legacy_ode.py --recompute --write` 覆盖重算。
+   已有迁移数据用当时本地迁移工具的 `--recompute --write` 覆盖重算（该工具已移出公开仓库）。
 4. **催化剂**：给 `catalysts[]` 补 `deactivation_rate_per_s` / `deactivation_energy_kj_per_mol` / `rate_order`；
    高温反应按 P2 催化剂校准 分档。
 5. **可逆反应**：`keq` 仍写浓度基 `K_c`；气相反应不要手算 K_a（适配器换算）。酸水解直接删条目，
    由 `esterification` 逆反应表达。
-6. **验证**（当时数字）：`python tools/migrate_legacy_ode.py --check`（116/116）、`audit_data.py`（0 problems）、
-   `./gradlew test`（241）、`tools/verify.ps1 -SkipClient`（822 checks + 29 walkthroughs）；当前 1.36 数字见 §9.6。
+6. **验证**（当时数字）：本地迁移检查（116/116）、本地数据审计（0 problems）、
+   `./gradlew test`（241）、本地验证（822 checks + 29 walkthroughs，工具未随仓库发布）；当前 1.36 数字见 §9.6。
 7. 逐条数值与人工复核清单见 P2 数据迁移报告；内核方程/催化剂/压力见 [03](03-simulation-kernel.md)。
 
 ## 9.5 迁移指南（1.34 → 1.35）
@@ -145,13 +145,13 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 1. **数据无需迁移**：P3.1/3.2 新增的物质可选字段（`functional_groups`/`structure`/`properties`）与
    `properties/*.json` 都可缺省；旧物质/反应 JSON 原样加载，审计 182/123/0/0。
 2. **守恒门变严**：注册表会对 `op:"none"` 且非 pseudo 的反应做质量/元素/电荷校验，违反条目被拒绝并打日志。
-   旧数据包若有历史配平误差，先跑 `python tools/audit_data.py`（容差 2%，`BALANCE_WHITELIST` 例外）。
+   旧数据包若有历史配平误差，先用本地数据审计检查（容差 2%，`BALANCE_WHITELIST` 例外；工具未随仓库发布）。
 3. **连续设备是新增内容**：5 个方块/物品与 `protective_coating` 走正常注册；旧存档不受影响。
    `protective_coating` 是闪蒸罐/换热器配方材料，生存模式需先跑乙酸乙酯产线（[06 §6.14](06-gameplay-and-instruments.md)）。
 4. **flowsheet 默认 OBSERVE**：放好连续设备后需 `/chemical flowsheet commit true` 才输运；旧管网 pump/pipe
    行为不变。拓扑/参数变化自动重编译/重解。
 5. **旧号迁移**：1.33→1.34 的 kinetics/legacy 迁移仍见 §9.4；1.35 没有删除任何旧 JSON 字段/API。
-6. **验证**（当时数字）：`./gradlew test`（241）、`tools/verify.ps1 -SkipClient`（822 + 29）、产线改动加
+6. **验证**（当时数字）：`./gradlew test`（241）、本地验证（822 + 29，工具未随仓库发布）、产线改动加
    P3 GUI 测试计划 记录；当前 1.36 数字见 §9.6。
 7. P3.4 交付/限制/证据汇总见 P3.4 里程碑报告。
 
@@ -169,8 +169,8 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 5. **API 兼容**：`FlowDevice`/`ThermoApi`/`PortSpec`/`SolveReport` 冻结契约未改；P3.5 新类是新增
    （`core.unitop.pfr`/`distillation`/`separation`、`NrtlActivityModel`、`GammaPhiVleModel`、
    `SolverSelector`），1.35 的调用方不受影响。
-6. **验证**：`./gradlew test`（470，59 套件）、`python tools/audit_data.py`（0/0）、
-   `tools/verify.ps1 -SkipClient`（**1116 checks + 29 walkthroughs**）；GUI/专用服务器记录见
+6. **验证**：`./gradlew test`（470，59 套件）、本地数据审计（0/0）、
+   本地验证（**1116 checks + 29 walkthroughs**，工具未随仓库发布）；GUI/专用服务器记录见
    P3 GUI 测试计划 §17。
 7. P3.5 交付/限制/证据汇总见 P3.5 里程碑报告；热力学数值见
    P3.5 热力学验证记录，精馏冻结值见 P3.5 精馏规格记录。
@@ -195,10 +195,9 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
    `core/sandbox`、`reaction.route`、`species` 结构索引都是新增包/类型；既有 ODE/flow 契约未改。
 8. **P3.7-1 世界生成**：新增矿物/泥炭方块与 worldgen 数据、原料物品；旧存档不回溯生成，新世界/未加载
    区块按配置生成。
-9. **验证**：`./gradlew test`（**600/600，73 套件**）、`python tools/audit_data.py`（182/136/13/28，0/0）、
-   `tools/verify.ps1 -SkipClient`（**1348 checks + 29 walkthroughs**）；GUI/服务器记录见
-   P3 GUI 测试计划 §18。注意 `tools/migrate_legacy_ode.py --check` 是 P2 检查，
-   尚未跟进通道（见 §9.2 限制）。
+9. **验证**：`./gradlew test`（**600/600，73 套件**）、本地数据审计（182/136/13/28，0/0）、
+   本地验证（**1348 checks + 29 walkthroughs**，工具未随仓库发布）；GUI/服务器记录见
+   P3 GUI 测试计划 §18。注意 P2 迁移检查是历史检查，尚未跟进通道（见 §9.2 限制）。
 10. P3.6 交付/限制/证据汇总见 P3.6 里程碑报告；细节见
     [12](12-p3.6-sandbox.md)、P3.6 结构沙盒设计记录、P3.6 多通道数据记录、
     P3.6 路线浏览器记录。P3.7-1 见 P3.7-1 资源世界生成记录。
@@ -217,8 +216,8 @@ StreamTable/TopologyOverlay/Balance 快照、Ponder 第 3 章、真实 GUI 17 �
 5. **API/扩展**：`com.chemical.api` 1.0.0 只增不改；ServiceLoader 文件为
    `META-INF/services/com.chemical.api.DeviceModelProvider` 与
    `.../com.chemical.core.species.SpeciesApi$PropertyProvider`；内容包/存档版本与 API 版本独立演进。
-6. **验证**：`./gradlew test`（**779 项/94 套件**）、`audit_data.py`（182/136/13/28/polymers=2，0/0）、
-   `tools/verify.ps1 -ClientSeconds 85`（**2031 checks + 29 walkthroughs，CLIENT OK 22 render checks**）；
+6. **验证**：`./gradlew test`（**779 项/94 套件**）、本地数据审计（182/136/13/28/polymers=2，0/0）、
+   本地验证（**2031 checks + 29 walkthroughs，CLIENT OK 22 render checks**，工具未随仓库发布）；
    证据见 [07 §7.19](07-testing-and-performance.md) 与 P3.9 最终报告。
 7. 未验证项：P3.7 GUI 回收 fuel/产品用途（盐链 PASS）、双在线区块卸载/恢复/背包对比、
    2 h 本身的 GC 窗口、趋势同步耗时。方块级同步、内容包热注入、reactor 条件 `c25%` 已闭环；

@@ -1,7 +1,7 @@
 # 发布页文案（Modrinth / CurseForge）
 
 > 本文件是 **1.50.0** 的发布页底稿，可直接粘贴到 Modrinth/CurseForge。
-> 截图/GIF 目前只有**占位路径**：仓库不收录大图（`tools/gui_test/evidence/` 被 `.gitignore` 忽略），
+> 截图/GIF 目前只有**占位路径**：仓库不收录大图（本地实机证据未随仓库发布），
 > 发布前需要按「截图与 GIF」一节补 12 张截图 + 3 条 GIF，页面才算“无占位”。
 
 ## 页面元信息
@@ -18,7 +18,7 @@
 | 许可证 | MIT（代码/数据/文档；素材见 `ASSET_NOTICE.txt`） |
 | 源码/主页 | <https://github.com/23mdz/laoxiaoxu-chemical> |
 | 问题追踪 | <https://github.com/23mdz/laoxiaoxu-chemical/issues> |
-| 图标 | `art/logo_128.png`（已入库）/ jar 内 `logo.png` |
+| 图标 | `src/main/resources/logo.png` / jar 内 `logo.png` |
 | 建议分类 | Technology、Utility、Automation（以平台可选项为准） |
 
 ## 短描述（≤150 字符，直接粘贴）
@@ -68,20 +68,20 @@
 
 ### 截图（12 张）
 
-| # | 占位路径 | 拍摄内容 | 建议标题 | 现有本地证据（gitignored，需重拍/裁切） |
+| # | 占位路径 | 拍摄内容 | 建议标题 | 现有本地证据（未随仓库发布，需重拍/裁切） |
 | --- | --- | --- | --- | --- |
-| 1 | `docs/images/store/01-first-experiment.png` | 烧杯 + 盐 + 加热套，第一个实验 | 5 分钟第一个实验 | `tools/gui_test/evidence/p39/ui-fix/reactor-basic-real2.png` |
-| 2 | `docs/images/store/02-reactor-panel.png` | 反应釜面板：T/dT/dt、主副速率、进度 | 实时反应读数 | `tools/gui_test/evidence/p36/10-reactor-basic.png` |
-| 3 | `docs/images/store/03-control.png` | 加热套 + 冷却夹套 + 温度计 + 红石 | 控温闭环 | `tools/gui_test/evidence/p39/ui-fix/reactor-advanced-real.png` |
-| 4 | `docs/images/store/04-distillation.png` | 精馏柱 + 接收瓶液位 | 精馏分离 | `tools/gui_test/evidence/p35/30-distillation-running.png` |
+| 1 | `docs/images/store/01-first-experiment.png` | 烧杯 + 盐 + 加热套，第一个实验 | 5 分钟第一个实验 | 本地实机截图（未随仓库发布） |
+| 2 | `docs/images/store/02-reactor-panel.png` | 反应釜面板：T/dT/dt、主副速率、进度 | 实时反应读数 | 本地实机截图（未随仓库发布） |
+| 3 | `docs/images/store/03-control.png` | 加热套 + 冷却夹套 + 温度计 + 红石 | 控温闭环 | 本地实机截图（未随仓库发布） |
+| 4 | `docs/images/store/04-distillation.png` | 精馏柱 + 接收瓶液位 | 精馏分离 | 本地实机截图（未随仓库发布） |
 | 5 | `docs/images/store/05-hazard-leak.png` | 酸坑/毒性气体/腐蚀现场 | 事故有后果 | 无（V5 需拍） |
 | 6 | `docs/images/store/06-titration.png` | 滴定管 + 指示剂变色 | 滴定与指示剂 | 无（V5 需拍） |
-| 7 | `docs/images/store/07-flowsheet.png` | `/chemical flowsheet` 拓扑与设备表 | 整条产线可见 | `tools/gui_test/evidence/line/27-flowsheet.png` |
-| 8 | `docs/images/store/08-pid-trend.png` | PID 控制器 + 趋势 | PID 自动保温 | `tools/gui_test/evidence/p39/controller-fixed.png` |
+| 7 | `docs/images/store/07-flowsheet.png` | `/chemical flowsheet` 拓扑与设备表 | 整条产线可见 | 本地实机截图（未随仓库发布） |
+| 8 | `docs/images/store/08-pid-trend.png` | PID 控制器 + 趋势 | PID 自动保温 | 本地实机截图（未随仓库发布） |
 | 9 | `docs/images/store/09-polymer.png` | 聚合物产品/建材 | 塑料与聚合物 | 无（V5 需拍） |
-| 10 | `docs/images/store/10-apparatus.png` | 99 件器材总览 | 器材图鉴 | `art/previews/apparatus_sheet.png` |
-| 11 | `docs/images/store/11-multiplayer.png` | 双客户端同屏/同步 | 联机可用 | `tools/gui_test/evidence/p39/dual/01-two-clients.png` |
-| 12 | `docs/images/store/12-content-pack.png` | 内容包/数据驱动面板或路线浏览器 | 数据驱动 | `tools/gui_test/evidence/p36/21-routescreen-basic.png` |
+| 10 | `docs/images/store/10-apparatus.png` | 99 件器材总览 | 器材图鉴 | 本地美术预览（未随仓库发布） |
+| 11 | `docs/images/store/11-multiplayer.png` | 双客户端同屏/同步 | 联机可用 | 本地实机截图（未随仓库发布） |
+| 12 | `docs/images/store/12-content-pack.png` | 内容包/数据驱动面板或路线浏览器 | 数据驱动 | 本地实机截图（未随仓库发布） |
 
 ### GIF（3 条，V5 5.1 要求：爆炸 / 滴定 / 危害）
 
@@ -103,7 +103,7 @@
 4. 启动 Forge 1.20.1 配置；主菜单 → Mods 里应显示 **Chemical 1.50.0**。
 5. 可选：需要物品/反应查询时加装 **JEI 15.20.0.129**（Forge 1.20.1 版）；无 JEI 也能正常玩。
 
-注意：`release/*.jar` 不入库；发布 jar 由 `gradlew build` 生成后放入 `release/` 再上传。
+注意：发布 jar 不入库；由 `gradlew build` 生成（`build/libs/chemical-1.50.0.jar`）后上传。
 
 ## 兼容性
 
@@ -141,8 +141,8 @@
 
 ## 发布前检查清单
 
-- [ ] `gradlew build` 生成 `release/chemical-1.50.0.jar`，并用 `python tools/jar_audit.py` 审计（1.50.0 本地已生成，jar 不入库）
-- [ ] `gradlew test` + `pwsh -File tools/verify.ps1 -SkipClient` 全绿（1.50.0 本地：JUnit 1366/0，SELFTEST 2322+29/0）
+- [ ] `gradlew build` 生成 `build/libs/chemical-1.50.0.jar`，并用本地 JAR 审计（工具未随仓库发布；1.50.0 本地已生成，jar 不入库）
+- [ ] `gradlew test` + 本地验证（工具未随仓库发布）全绿（1.50.0 本地：JUnit 1366/0，SELFTEST 2322+29/0）
 - [ ] 12 张截图 + 3 条 GIF 已放进 `docs/images/store/`（当前 0 条 GIF）
 - [ ] 页面链接可访问（仓库公开后核对 GitHub/issue 链接）
 - [ ] `update.json` 已补齐（仓库根 `update.json`，版本 `0.0.1-alpha`）

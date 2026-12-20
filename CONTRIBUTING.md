@@ -9,11 +9,11 @@ Chemical 是 Forge 1.20.1 的化学仿真模组：数据驱动、纯 Java 内核
 | 需求 | 版本 |
 | --- | --- |
 | JDK | **17**（Forge 1.20.1 硬要求；`gradle.properties` 不绑定本机路径） |
-| Python | 3.11+（仅审计脚本用） |
 | Gradle | 项目自带 wrapper，无需安装 |
 | IDE | IntelliJ IDEA / VS Code 均可；`gradlew genIntellijRuns` 生成运行配置 |
 
 首次构建会下载 Forge/MC 依赖，耗时较长；**不要提交** `build/`、`.gradle/`、`run/` 里的任何生成物。
+数据审计、JAR 审计、语言检查、无头/客户端验证与 GUI 实机脚本等本地验证工具已移出公开仓库，不在本仓库提供。
 
 ```bat
 gradlew.bat build            :: 编译 + 出 jar
@@ -29,22 +29,17 @@ gradlew.bat test             :: JUnit
 | # | 命令 | 通过标准 | 何时必须 |
 | --- | --- | --- | --- |
 | 1 | `.\gradlew.bat test --console=plain` | `BUILD SUCCESSFUL`，0 failures / 0 errors | **每次** |
-| 2 | `python tools/audit_data.py` | `problems=0 warnings=0` | 改数据/内容包/**每次** |
-| 3 | `.\gradlew.bat build --console=plain` | `BUILD SUCCESSFUL` 且 `build/libs/chemical-*.jar` 生成 | **每次** |
-| 4 | `pwsh -File tools/verify.ps1 -SkipClient` | `AUDIT/JAR/GIBBS/ART-LINT/LANG/BUILD/SELFTEST` 全 OK；`SELFTEST` 0 FAIL | 改数据、设备、网络、存档、内核、方块实体、语言文件 |
-| 5 | `python tools/jar_audit.py` | `problems=0 warnings=0`（jar 条目/模型/语言键） | 改注册表/模型/语言/配方 |
-| 6 | `python tools/check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn` | 所有语言 `RESULT: OK`；`en_us`/`zh_cn` 100% 且 0 占位符错误；其他现有语言 ≥95%、0 空值 | 改语言文件/新增语言**每次** |
+| 2 | `.\gradlew.bat build --console=plain` | `BUILD SUCCESSFUL` 且 `build/libs/chemical-*.jar` 生成 | **每次** |
 
-- 只改纯文档时，至少跑 1–6 中的 1（JUnit）并确认改动不涉及构建；改 `.github` 工作流时说明未在 CI 实跑。
+- 只改纯文档时，至少跑 `.\gradlew.bat test` 并确认改动不涉及构建；改 `.github` 工作流时说明未在 CI 实跑。
 - 客户端界面改动额外要求：`gradlew runClient` 实际打开界面截图；只跑无头自检不算 GUI 验收。
 - **不得**通过删除测试、弱化断言、写死返回值来“通过”。测试失败就修实现。
 
-`verify.ps1` 会用 `tools/logs/` 存日志（已被 `.gitignore` 忽略）；`-SkipClient` 跳过客户端启动烟测，
-GUI/渲染改动不能只用 `-SkipClient` 证明。
+数据审计、JAR 审计、语言检查与无头自测由维护者在本地验证工具中执行；这些工具未随公开仓库发布，历史验证数字仅作为本地验证事实。无头自检不能替代真实客户端检查，GUI/渲染改动必须在真实客户端打开界面确认。
 
 ## 数据审计（Data audit）
 
-所有物质/反应/规则 JSON 必须能被 `tools/audit_data.py` 和游戏内加载器接受：
+所有物质/反应/规则 JSON 必须能被游戏内加载器接受，并满足以下约束（维护者会用未随仓库发布的本地数据审计工具复核）：
 
 - 引用必须存在：物质 id、反应产物、通道、催化剂、模板/路线步骤；缺引用 = 拒绝合并。
 - `op:none` 的反应必须 `solver:"ode"`；多通道反应的动力学写在每个 `channel.kinetics` 内，不写顶层。
@@ -52,7 +47,7 @@ GUI/渲染改动不能只用 `-SkipClient` 证明。
   未登记产物必须显式 `UNREGISTERED`，**不得伪造物性**。
 - 热力学/溶解度/VLE 数据只能来自可引用来源，并写 `source`；缺数据要返回失败，不要 clamp 造值。
 - 内容包先全量校验后原子注册；限额（≤256 文件、单文件 ≤1 MiB、≤2000 条目）不得绕过。
-- 审计输出示例（1.50.0 基线）：`substances=208 reactions=138 channel_reactions=13 channels=28
+- 本地数据审计输出示例（1.50.0 基线）：`substances=208 reactions=138 channel_reactions=13 channels=28
   polymers=2 problems=0 warnings=0`。
 
 数据格式见 [05 数据格式](docs/05-content-schema.md)，扩展步骤见 [08 扩展指南](docs/08-extending.md)。
@@ -70,7 +65,7 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
    事故效果只作为可配置（`SafetyRegistry`）的游戏机制存在。
 5. **第三方素材必须有来源与许可**：不得提交从其他模组、Minecraft 本体、网络抓取的贴图/音效/模型/字体；
    自产素材按 `ASSET_NOTICE.txt` 记录；新增第三方素材先更新 ASSET_NOTICE 再合并。
-6. **不提交敏感内容**：jar/二进制（`release/*.jar` 已被忽略）、私钥/令牌、个人信息、真实住址、
+6. **不提交敏感内容**：jar/二进制（发布 jar 由本地构建，不入库）、私钥/令牌、个人信息、真实住址、
    未脱敏日志、用户数据。
 
 违反红线的 PR 会被直接关闭，不进入代码审查。
@@ -88,9 +83,9 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 
 ## 文档与多语言
 
-- 新功能同步更新 `docs/`（索引 `docs/README.md` 由 `art/build_docs.py` 生成，不要手改生成结果）。
+- 新功能同步更新 `docs/`（索引 `docs/README.md` 需手工维护）。
 - 新增 UI 文案：先 `en_us.json` 再 `zh_cn.json`，两文件键必须一一对应；**禁止机器翻译/占位翻译**。
-- 截图证据放 `tools/gui_test/evidence/`（被 ignore，不入库）；需要入库的发布素材放 `docs/images/`（需另开 PR 说明来源）。
+- 截图证据放本地（不入库；公开仓库不收录测试截图）；需要入库的发布素材放 `docs/images/`（需另开 PR 说明来源）。
 - 本文与 [多语言现状](docs/localization.md)、[JEI 现状](docs/jei-integration.md) 是相关口径的参考。
 
 ## 翻译指南（Translations）
@@ -104,26 +99,15 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
   `pt_br.json`、`zh_tw.json`；不要使用 `ja_JP`、`zh-CN` 之类的变体。
 - 复制 `en_us.json` 后只翻译**值**，不改键名、不删键、不新增无关键。`en_us` 与 `zh_cn` 必须保持 **100%** 完整；
   其他新增语言首次提交 **≥95%**，占位符错误与空值必须为 **0**。
-- 缺键在游戏内**回退 `en_us`**（不是崩溃，也不是静默忽略）；`check_lang.py` 会报告缺键（文本模式列前 20 个，
-  `--json` 给全量），低于 `--min` 会退出非 0。不要用英文原文、`TODO` 或空字符串填缺键，宁可留缺并继续补。
+- 缺键在游戏内**回退 `en_us`**（不是崩溃，也不是静默忽略）。不要用英文原文、`TODO` 或空字符串填缺键，宁可留缺并继续补。
 - 不要用机器翻译/占位翻译批量填充；新语言 PR 请注明**译者与审校者**（PR 或 CREDITS），并由能审校的人确认关键界面。
 
 ### 占位符
 
 - Java 格式占位符原样保留：`%s`、`%1$s`、`%d`、`%.1f`、`%n`、`%%` 等；不要翻译、删除、改写或调换参数类型。
-- 需要调整语序时使用定位索引（如 `%2$s … %1$s`）；`check_lang.py --strict-placeholders` 会检查每个参数位置的
-  转换类型与精度，并允许用定位索引的合法重排。`%%` 是字面百分号，不是参数。
+- 需要调整语序时使用定位索引（如 `%2$s … %1$s`）；每个参数位置的转换类型与精度必须一致，并允许用定位索引的合法重排。`%%` 是字面百分号，不是参数。
 - 普通文本中的 `%`（如 `20%,`、`10%;`、`0 %.`）按字面量处理，不需要写成 `%%`；不要为了过检查改坏句子。
-- 自检命令：
-
-  ```powershell
-  python tools/check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
-  python tools/test_check_lang.py            # 检查器自身回归测试
-  pwsh -File tools/check_lang.ps1            # 等价的 PowerShell 包装
-  ```
-
-  `verify.ps1` 会以同样参数跑 `LANG` 阶段（`--min 0.95 --strict-placeholders --require-complete en_us,zh_cn`），
-  日志在 `tools/logs/lang.log`；目录里没有的其他语言不会被强行要求存在。
+- 语言键完整度与占位符检查工具已随本地验证工具移出公开仓库；提交前请人工核对键覆盖率、占位符与空值。
 
 ### 术语
 
@@ -136,9 +120,8 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 
 ### 提交前
 
-1. 跑上节命令与 `python tools/test_check_lang.py`，附真实输出；再跑 `pwsh -File tools/verify.ps1 -SkipClient`，
-   确认 `LANG: OK` 且 `SELFTEST` 0 FAIL。
-2. 新语言至少切一次目标语言检查反应釜/连续设备面板/手册关键界面是否有溢出或未翻译；`-SkipClient` 不能替代目视检查。
+1. 人工核对键覆盖率、占位符与空值，并在 PR 中附上核对结果；本地语言检查工具由维护者另行运行（未随仓库发布）。
+2. 新语言至少切一次目标语言检查反应釜/连续设备面板/手册关键界面是否有溢出或未翻译；无头自检不能替代目视检查。
 3. 同步 `docs/localization.md` 的语言/键数表和 `CREDITS.txt`（如适用）；在 PR 里写清未验证项（例如未逐语言客户端验收）。
 
 ## PR 流程
@@ -146,7 +129,7 @@ Chemical 的定位是**合成器/拟真器，不是合成指南**（设计定调
 1. Fork/分支开发；一个 PR 只做一件事（数据、修复、文档分开）。
 2. Commit message 用祈使句、说明“为什么”，例如 `Fix pump edge flow when tank is empty`。
 3. 填 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)：命令与真实结果、测试证据、影响面、未验证项。
-4. UI 改动附截图；数据改动附 `audit_data.py` 输出；翻译改动附 `check_lang.py` 输出与译者/审校者；API/存档改动附兼容性说明。
+4. UI 改动附截图；数据改动说明本地数据审计结果；翻译改动附人工核对结果与译者/审校者；API/存档改动附兼容性说明。
 5. 维护者可能要求补测试或拆分 PR；不要 force-push 到共享分支。
 
 ## 行为准则

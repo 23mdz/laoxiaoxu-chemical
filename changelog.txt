@@ -26,7 +26,7 @@
 - JUnit `gradlew test`: **1544 tests / 197 suites / 0 failures**.
 - SELFTEST (`runServer -Pselftest`): **2488 checks + 29 walkthroughs / 0 failures**; the
   production jar carries 0 `com/chemical/debug` entries (self-tests moved to `src/selftest/java`).
-- `tools/verify.ps1 -SkipClient`: **exit 0**.
+- Local verification (`-SkipClient`; local tools not shipped with the repository): **exit 0**.
 
 ### V7: inference for missing data (V7.1-V7.6b + use)
 
@@ -212,9 +212,8 @@
   distillation, PID and flow diagnostics pages with their own diagrams and particle holograms.
 - **Verified numbers**: `ControllerSelfTest` **61 checks / 0 failure**; closed loop settles at
   **40.193 °C** (setpoint 40 °C) with a **0.193 °C** band over the last 60 s; 201 trend samples at
-  1 Hz with a 208-sample initial replay. Real GUI: **17 screenshots** in
-  `tools/gui_test/evidence/p39/` (stream table, overlay, guide chapter 3, controller screen,
-  save/re-enter).
+  1 Hz with a 208-sample initial replay. Real GUI: **17 local screenshots** (not shipped with the
+  repository; stream table, overlay, guide chapter 3, controller screen, save/re-enter).
 
 ### P3.9: versioned saves, content pack v2 and a stable public API
 
@@ -243,16 +242,17 @@
   `com.chemical.api` do not reference Minecraft.
 - **Test/verification**: the full `gradlew test` run is **94 suites / 779 tests / 0 failures**
   (660 baseline + 119: save 29, content 47, API 11, p35 1, plus content-reload/trend-bounds/
-  reactor-line/blockentity regression 31 in 5 suites). `tools/verify.ps1 -ClientSeconds 85`:
+  reactor-line/blockentity regression 31 in 5 suites). Local verification (`-ClientSeconds 85`;
+  local tools not shipped with the repository):
   AUDIT/JAR/BUILD OK (JAR 1649 entries), **SELFTEST PASS=2031 FAIL=0 with 29 walkthroughs**,
-  **CLIENT OK 22 render checks**; jar `release/chemical-1.40.0.jar` 2,414,074 B, SHA-256
+  **CLIENT OK 22 render checks**; build jar `build/libs/chemical-1.40.0.jar` 2,414,074 B, SHA-256
   `EE2FA3FB49B5AF944317A025DF73924070257320150BA48E99163F6574D1F991`.
 
 ### Verification summary
 
 | item | 1.40.0 result |
 | --- | --- |
-| version / jar | `1.40.0` / `release/chemical-1.40.0.jar` (2,414,074 B) |
+| version / jar | `1.40.0` / `build/libs/chemical-1.40.0.jar` (2,414,074 B) |
 | JUnit | **779 tests / 94 suites / 0 failures** |
 | headless selftest | **2031 checks / 0 FAIL / 29 walkthroughs** (`AUDIT/JAR/BUILD/SELFTEST` all OK) |
 | client render smoke | **22 checks** (adds the stream table/overlay check) |
@@ -279,7 +279,7 @@
   927.57 MB (428-1472), YGC +7 / FGC 0 / GCT +0.030 s, TPS 20, MSPT 0.849 ms avg /
   1.568 ms max, +24,172 rx / +16,928 tx NIC packets (its 4000 g extract threshold is
   not applicable at 10 min).
-- Post-fix UI screenshots were captured in `tools/gui_test/evidence/p39/ui-fix/` on 2026-12-06:
+- Post-fix UI screenshots were captured locally (not shipped with the repository) on 2026-12-06:
   controller and overlay PASS, reactor basic/advanced layout PASS with the complete
   `T15-95C · c25%` / `T25-110C · c25%` condition text (advanced content intentionally
   2 rows). The old `controller-fixed.png` (inline heater) is superseded, not used.
@@ -294,7 +294,7 @@
   but `/chemical routes p39_diethylamine 6` still does not return the declared pack route from
   the derived raw roots (graph property, not a load failure).
 - The old-save check uses synthetic v1 tags in a real `ServerLevel` with a real on-disk
-  region round-trip, not a genuine 1.35 save folder; a full stop/restart/re-enter was not run.
+  region round-trip, not a genuine 1.35 save folder; a full stop, restart and re-enter was not run.
 - 1.38.0/1.39.0 were not released; no separate jars exist.
 
 ### Compatibility
@@ -386,20 +386,20 @@
 
 - `./gradlew test`: **600/600 in 73 suites** (P3.6 adds 130: sandbox 67, structure data 6, channels 12,
   multi-channel data 9, routes 30, vessel-channels command 6).
-- `tools/verify.ps1 -SkipClient`: AUDIT OK (182/136/13/28, 0/0) / JAR OK (1472 entries) / BUILD OK
+- Local verification (`-SkipClient`; local tools not shipped with the repository): AUDIT OK (182/136/13/28, 0/0) / JAR OK (1472 entries) / BUILD OK
   (`chemical-1.37.0.jar`) / **SELFTEST OK (1348 checks + 29 walkthroughs, 0 FAIL)**, including
   `P36ChannelSelfTest` 70 checks and `WorldgenResourceSelfTest` 160 checks.
 - Client smoke test: **21 render checks** (adds RouteScreen construction and unbounded-condition formatting).
-- Real GUI evidence `tools/gui_test/evidence/p36/` (18 effective screenshots: ReactorScreen basic/advanced/
+- Real GUI evidence kept locally (not shipped with the repository; 18 effective screenshots: ReactorScreen basic/advanced/
   after re-entry, RouteScreen basic/advanced/next target, `/chemical routes` chat output, save/re-entry);
-  dedicated server `evidence/p36/server/` **10 checks / 0 FAIL**, `/chemical routes ethyl_acetate 4` returns
+  dedicated-server evidence kept locally (not shipped with the repository): **10 checks / 0 FAIL**, `/chemical routes ethyl_acetate 4` returns
   12 routes, SLP 2/2. Section 18 of the P3 GUI test plan records the run and unverified items.
 - Known limits: channel cumulative metrics are session/engine snapshot values (restart from the current
   session after save/re-entry, not cross-save history); RCON/data get cannot read the update-tag channel
   table (use `/chemical vessel channels`); route raw-material sets default to data-derived natural roots,
   so externally supplied feeds need an explicit set; route reachability is stoichiometric, not process
   feasibility; no dual real client / long soak tests.
-- Housekeeping: `tools/migrate_legacy_ode.py --check` still targets the P2 baseline (123 reactions,
+- Housekeeping: the P2 migration check (local tool, not shipped with the repository) still targets the P2 baseline (123 reactions,
   116 top-level ODE entries); the 13 channel reactions carry `kinetics` inside each channel, so the check
   now reports them as missing top-level kinetics. It is a historical P2 guard, not part of the release
   gate; the audit and `P36MultiChannelDataTest`/`ReactionChannelTest` cover the channel schema.
@@ -518,7 +518,7 @@
   9086.79 g; crystalliser target 10->5 C -> solid 729.04 g KNO3; dryer duty 120->125 kW -> 300.00 g
   NaCl + 21.95 g water at 85.6 C; column R 2.00->2.25 -> distillate 171.51 g (88.9 wt% ethanol),
   bottoms 886.45 g (45.2 wt%), Qc/Qr ~ -18.15/+18.46 kW. Save/reload restores products and settings.
-- Dedicated server (`run-p35-server-test.ps1`, no client): 5 P3.5 rigs + the P3.4 line = 6 networks /
+- Dedicated server (local test tool not shipped with the repository, no client): 5 P3.5 rigs + the P3.4 line = 6 networks /
   33 devices / 28 edges all CONVERGED; 120 s committed run -> **44 checks / 0 FAIL**, PFR +0.0122 g,
   extractor 0.0000 g, crystalliser 0, dryer open boundary (678.05 g vented), column 0; save + full
   restart restores all holdups; SLP 2/2.
@@ -535,7 +535,7 @@
 
 - `./gradlew test`: **470/470 in 59 suites** (1.35's 241 + 229 P3.5 tests: tier-2 46, PFR 45,
   distillation 36, separation 92, generic `MetricSpecTest` 10).
-- `tools/verify.ps1 -SkipClient`: **SELFTEST: OK (1116 checks + 29 walkthroughs), 0 FAIL**;
+- Local verification (`-SkipClient`; local tools not shipped with the repository): **SELFTEST: OK (1116 checks + 29 walkthroughs), 0 FAIL**;
   suite PASS counts: chemistry 207, container 133, network 101, redstone 54, organic 112, thermal 14,
   integration 20, flowsheet 61, continuous 45, P3.5 devices 141, distillation device 128, production
   line 86, legacy 13, perf 1. Data audit 182 substances / 123 reactions / 0 problems / 0 warnings;
@@ -582,7 +582,7 @@
   (atoms/bonds) and `properties` (value/unit/source/confidence/range/estimate) on 8 substances;
   `chemistry.DataSpeciesCatalog` maps all 182 substances to `SpeciesDescriptor`s and old JSON still
   loads. A mass/element/charge conservation gate (`core/species/impl/ConservationValidator`, 2 %
-  tolerance) now rejects unbalanced reactions in `ReactionRegistry`; `audit_data.py` fails them too.
+  tolerance) now rejects unbalanced reactions in `ReactionRegistry`; the local data audit fails them too.
 - Tier-1 thermodynamics data set `data/chemical/properties/` (index + water/ethanol/ethyl acetate/
   benzene/toluene): liquid Cp, Antoine coefficients, vaporisation enthalpy, formation enthalpy, each
   with source, unit, validity range, confidence, uncertainty and estimate flag. Out-of-range or
@@ -634,12 +634,12 @@
   bounded sink (H2SO4 497.35 -> 493.30 g); fixed-step determinism is exact (delta = 0); save/reload
   restores CSTR holdup/temperature and the product tank; sensitivity to equimolar feed (82.57 wt%),
   72 C (85.91 wt%) and shorter residence time (88.26 wt%) has the physically expected direction.
-- Real-client GUI acceptance (`tools/gui_test/evidence/line/`, 79 screenshots; 8 devices/8 edges,
+- Real-client GUI acceptance (local evidence not shipped with the repository, 79 screenshots; 8 devices/8 edges,
   CONVERGED; CSTR 80->85->80 C, pump 20->50 RPM, flash 5.0 kPa, HX UA 200 W/K verified through the
   GUI; commit transport; save/reload) used the **single-stage** flash version: 2530.18 g product at
   86.19 wt%, Xsp 0.752-0.803, Xov 0.8412. The 92.76 wt% figure is the automated two-stage line and is
   not claimed as a GUI measurement. `ProcessScreen` metrics/labels/20 RPM slider were reverified in
-  `tools/gui_test/evidence/line/reverify/` (27 screenshots).
+  the local evidence set (not shipped with the repository; 27 screenshots).
 
 ### Survival content
 
@@ -653,7 +653,7 @@
 - `./gradlew test`: **241/241** JUnit (203 new P3 tests: 195 pure-Java core tests - species 29,
   thermo 56, stream 19, flowsheet 32, unitop 56, Units 3 - plus 6 `SubstanceIngredientTest` and
   2 `ContinuousRatesApiTest`; 38 pre-P3 tests remain green).
-- `tools/verify.ps1 -SkipClient`: **SELFTEST: OK (822 checks + 29 walkthroughs), 0 FAIL**
+- Local verification (`-SkipClient`; local tools not shipped with the repository): **SELFTEST: OK (822 checks + 29 walkthroughs), 0 FAIL**
   (FlowsheetSelfTest 48, ContinuousUnitSelfTest 45, ProductionLineSelfTest 74; the remaining suites
   are the P2 checks). Data audit 182 substances / 123 reactions / 0 problems / 0 warnings.
 - Client smoke test remains at 19 render checks (historical run; P3.4 did not add checks to
@@ -693,7 +693,7 @@
   too, so charging only the ester + water + acid still starts the reverse step.
 - **Migration report**: the P2 migration report (123/116/7 statistics, 17 category keyword
   rows with Ea/dH, 105 recomputed k0, 34 explicit catalyst entries, 47 manual-review items,
-  unit-operation list); generated by the idempotent `tools/migrate_legacy_ode.py`.
+  unit-operation list); generated by the idempotent local migration tool (not shipped with the repository).
 
 ### Kernel: catalyst deactivation, pressure/gas activity, mass safety
 - **Catalyst deactivation**: `catalysts[]` accepts `deactivation_rate_per_s` (298.15 K reference,
@@ -1422,7 +1422,7 @@ Architecture overhaul in four stages.
 - Reactions accept an optional `selectivity` (0..1) and a `side_products` list: the engine splits the
   converted reactants between the main products (x selectivity) and the side products (x 1-selectivity),
   so a data pack can model byproducts and yield without touching Java
-- `tools/audit_data.py` now checks side-product substance references and atom conservation for the
+- The local data audit now checks side-product substance references and atom conservation for the
   side channel (both product sets must balance against the inputs)
 - 4 new regression checks (70/30 yield split, side product mass, limiting reactant consumed, total
   mass conserved). 229 checks + 27 walkthroughs
@@ -1612,8 +1612,8 @@ Architecture overhaul in four stages.
 
 - Crash tolerance: unknown / legacy substance ids in saved NBT no longer throw (placeholder substance, warning once), so worlds created with older jars or data packs keep loading
 - Vessel reaction engine exceptions are caught and logged once instead of killing the server tick
-- New tools/jar_audit.py: static audit of models, blockstates, textures, lang keys, recipes and advancement icons inside the shipped jar (now part of tools/verify.ps1)
-- tools/verify.ps1 refreshes release/<jar> after every build
+- New local JAR audit (not shipped with the repository): static audit of models, blockstates, textures, lang keys, recipes and advancement icons inside the shipped jar (now part of local verification)
+- The local verification tool copies the built jar to a release filename after every build (the tool and release jars are not part of the public repository)
 - Note: the recipe parse errors seen in the 2026-11-28 crash-info log came from the old chemical-1.0.0 jar (crafting_shaped key strings); the 1.1.x jars load all 14 recipes
 
 ## 1.13.0 (round 17)
@@ -1678,7 +1678,7 @@ Architecture overhaul in four stages.
 - Acid/base flags added to the substance table, so pH readings, litmus, burette rules and titration endpoints work
 - Gas reactions are practically doable: gas vessels (gas generator / Kipp generator / collecting bottle) now go up to 100 L
 - Limewater test scaled to collecting-bottle amounts; leaking gas can now be captured by the connected vessel
-- verify.ps1 reports both unit checks and walkthroughs
+- The local verification tool reports both unit checks and walkthroughs
 
 ## 1.4.0 (round 7/8)
 
@@ -1686,7 +1686,7 @@ Architecture overhaul in four stages.
 - Lime chemistry: CaCO3 calcination, quicklime slaking
 - NO2 + water -> nitric acid, sulfurous acid, CO combustion
 - Chloroethane hydrolysis (substitution) vs elimination, sodium + water
-- Self-managed verification: tools/verify.ps1 (process cleanup, data audit, headless self-test, client watchdog) + tools/audit_data.py
+- Self-managed verification: local verification tools (process cleanup, data audit, headless self-test, client watchdog); these tools are not shipped with the public repository
 - 154 substances / 94 reactions, self-test now 77 checks
 
 ## 1.3.0 (round 6)

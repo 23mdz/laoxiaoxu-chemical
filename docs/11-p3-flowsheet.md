@@ -216,7 +216,7 @@ P3.5 热力学验证记录。
 
 ### GUI 实机读数（与自动化口径分开）
 
-真实客户端（§13/§14，`tools/gui_test/evidence/line/**`）验收的是 **8 方块单级闪蒸**版本：
+真实客户端（本地证据，未随仓库发布）验收的是 **8 方块单级闪蒸**版本：
 产品罐最终 2530.18 g、纯度 **86.19 wt%**、Xsp 成对采样 0.752–0.803、Xov 0.8412；
 保存重进后参数/持留/Holdup 恢复；ProcessScreen 的 metrics/diagnostics 与参数值标签在 §14 复测通过。
 GUI 世界没有重建两级闪蒸，因此 **92.76 wt% 只由 `ProductionLineSelfTest` 自动化口径给出**，
@@ -327,7 +327,7 @@ extract 9086.79 g；crystallizer 温度 10→5 ℃、固体 729.04 g；dryer 热
 +21.95 g 水；distillation R 2→2.25、馏出液 171.51 g（88.9 wt%）；保存重进恢复。专用服务器
 （6 网络/33 设备/28 边，120 s commit）：PFR +0.0122 g、extractor 0.0000 g、crystallizer 0、
 dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保存重启恢复、SLP 2/2。
-证据路径 `tools/gui_test/evidence/p35/**`、记录见 P3 GUI 测试计划 §17。
+证据保存在本地（未随仓库发布），记录见 P3 GUI 测试计划 §17。
 
 ### 11.8.6 P3.5 测试与限制
 
@@ -355,7 +355,7 @@ dryer 开放排空 678.05 g、distillation 0；**44 项检查 / 0 FAIL**，保�
 | 层 | 覆盖 | 结果 |
 | --- | --- | --- |
 | JUnit（`./gradlew test`） | 1.35 的 241 + P3.5 新增 229 + P3.6 新增 130 + P3.7/P3.8 用例 + P3.9 新增 119（save 29、content 47、API 11、p35 1、content reload/回归 31） | **779/779（94 套件）** |
-| 无头自测 `verify.ps1 -SkipClient` | 全部游戏内检查 + 29 条 walkthrough | **2031 checks / 29 WF / 0 FAIL** |
+| 无头自测（本地工具，未随仓库发布） | 全部游戏内检查 + 29 条 walkthrough | **2031 checks / 29 WF / 0 FAIL** |
 | 其中 P3.3/P3.4 | `FlowsheetSelfTest` **61**、`ContinuousUnitSelfTest` **45**、`ProductionLineSelfTest` **86** | 全 PASS |
 | 其中 P3.5 | `P35DevicesSelfTest` **141**、`DistillationDeviceSelfTest` **128** | 全 PASS |
 | 其中 P3.6/P3.7 | `P36ChannelSelfTest` **70**、`WorldgenResourceSelfTest` **160**、`PolymerProductSelfTest` **221**、`SurvivalEconomySelfTest` **303** | 全 PASS |
@@ -380,13 +380,13 @@ P3.5 报告。
 
 ### GUI / 专用服务器证据
 
-- `tools/gui_test/evidence/line/`：79 张截图 + `latest.log` + `run.json` + `world-state.json` +
+- `line/` 本地证据（未随仓库发布）：79 张截图 + `latest.log` + `run.json` + `world-state.json` +
   `measurements.json`；8 设备/8 边的真实 GUI 参数修改、commit 输运、保存重进。
-- `tools/gui_test/evidence/line/reverify/`：27 张截图 + `run.json`；ProcessScreen metrics/diagnostics、
+- `line/reverify/` 本地证据（未随仓库发布）：27 张截图 + `run.json`；ProcessScreen metrics/diagnostics、
   参数当前值、泵 20 RPM 显示三项修复的复测。
-- `tools/gui_test/evidence/p35/`：5 个 P3.5 设备 **51 张有效截图** + `run.json` + `latest.log`；
+- `p35/` 本地证据（未随仓库发布）：5 个 P3.5 设备 **51 张有效截图** + `run.json` + `latest.log`；
   PFR 段数/萃取 K/结晶温度/干燥热负荷/精馏 R 的真实 GUI 修改、commit 输运、保存重进。
-- `tools/gui_test/evidence/p35/server/`：专用服务器 `results.json`（**44/0**）、`rcon-transcript.txt`、
+- `p35/server/` 本地证据（未随仓库发布）：专用服务器 `results.json`（**44/0**）、`rcon-transcript.txt`、
   控制台日志；首轮 2 FAIL 的基线在 `task45-baseline-server/`。
 - 记录与未验证项见 P3 GUI 测试计划 §13/§14/§17。
 

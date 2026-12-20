@@ -5,6 +5,8 @@
 > 适用对象：使用 PCLFE（PCL 的分支启动器）启动 Forge 1.20.1 时，游戏在加载 mod 前就失败的情况。
 >
 > 先说结论：这是**启动器版本配置（profile JSON）的问题**，不是 Chemical 模组的 bug，也不是 Forge 版本范围或 Java 版本的问题。修复入口是启动器生成的 profile JSON，不需要改模组。
+>
+> 自动修复脚本已随本地工具移出公开仓库；本文给出手动修复步骤。
 
 ## 症状
 
@@ -49,40 +51,7 @@
 
 坏 profile 则是在 `id`/`inheritsFrom` 之外**没有顶层 `jar` 字段**。PCLFE 不会把它自动补成该 profile 的 `id`，于是按继承来的 vanilla jar 组装启动参数。Forge 安装器生成的 profile 也可能不显式写 `jar`，所以从别处复制版本目录、或换用 PCLFE 启动时，要特别检查这个字段。
 
-## 自动修复（推荐）
-
-仓库提供脚本 [tools/fix_pclfe_profile.ps1](../tools/fix_pclfe_profile.ps1)。它扫描 PCLFE 的版本目录，只对 **Forge profile** 操作：缺少 `jar` 就补成该 profile 的 `id`，写入前生成备份，写入后重新校验 JSON。
-
-1. 先完全退出游戏和 PCLFE。
-2. 在仓库根目录先预览（默认不写文件）：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\fix_pclfe_profile.ps1 "<PCLFE目录>\.minecraft"
-```
-
-3. 确认预览输出中的 profile 路径、`id` 和 `jar` 目标无误后，再写入：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\fix_pclfe_profile.ps1 "<PCLFE目录>\.minecraft" -Apply
-```
-
-也可以只处理一个 profile JSON：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\fix_pclfe_profile.ps1 "<PCLFE目录>\.minecraft\versions\1.20.1-forge-47.3.19\1.20.1-forge-47.3.19.json" -Apply
-```
-
-脚本行为说明：
-
-- 默认只预览；加 `-Apply` 才写文件。写之前会在原文件旁生成 `.bak-YYYYMMDD-HHmmss` 备份。
-- 只修 Forge profile；vanilla 和其他版本 JSON 会被跳过。
-- 已有 `jar` 且与 `id` 不一致时，脚本不会悄悄覆盖，而是提示需要确认；确认要用 `id` 覆盖时加 `-Force`。
-- 如果同目录缺少 `<id>.jar`，脚本会给出警告并返回失败：说明 Forge 安装不完整，需要重新安装 Forge，而不是只改 JSON。
-- 退出码：`0` 正常（含预览/跳过），`1` 有无效 JSON、未解决问题或写入失败，`2` 缺少路径参数。
-
 ## 手动修复
-
-不想运行脚本时，可以手动改：
 
 1. 关闭游戏和 PCLFE。
 2. 用文本编辑器打开对应 Forge 版本目录下的 `<id>.json`。
@@ -119,7 +88,7 @@ Test-Path (Join-Path (Split-Path $profile) ($j.id + ".jar"))
 
 ## 如果 PCLFE 之后又写坏了 profile
 
-脚本修好的字段可能被启动器重新生成覆盖。确认备份和修复都已生效后仍然复发，建议：
+手动补上的字段可能被启动器重新生成覆盖。确认修改已保存但问题仍然复发，建议：
 
 - 用能正确生成 `jar` 字段的启动器/方式重新安装 Forge（例如通过 Forge 官方安装器或启动器自带的 Forge 安装流程），不要只复制别人的版本目录。
 - 把该 profile JSON（可隐去令牌等敏感信息）和启动日志反馈给启动器；这是启动器生成配置的问题。

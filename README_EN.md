@@ -19,7 +19,7 @@ Later you can build **continuous production lines** from pumps, pipes, CSTRs, an
 
 It does not require chemistry knowledge. The first experiment needs only: a beaker, water, salt, and a heating mantle.
 
-> Screenshots are local in `tools/gui_test/evidence/` (the directory is ignored by `.gitignore` and not shipped with the repository);
+> Screenshots are kept locally with the in-game evidence (not shipped with the repository);
 > acceptance summaries are in [07 Testing and Performance](docs/07-testing-and-performance.md).
 
 ## What Can It Do
@@ -43,7 +43,7 @@ It does not require chemistry knowledge. The first experiment needs only: a beak
 
 **Java**: Forge 47.3.19 is tested on Java 17 and Java 18; Forge 47.4.29 is tested on Java 17. Java 17 is recommended, Java 18 also works, and Java 19+ is untested. In PCL and similar launchers, select Java 17 or 18. The client and server must install the **same version**.
 
-> With PCLFE, a Forge profile missing its top-level `jar` field can load the vanilla and Forge modules twice and prevent any mod from loading. This is a launcher profile issue, not a mod bug; see [PCLFE notes (Chinese)](docs/PCLFE-说明.md) and run [tools/fix_pclfe_profile.ps1](tools/fix_pclfe_profile.ps1) to repair it.
+> With PCLFE, a Forge profile missing its top-level `jar` field can load the vanilla and Forge modules twice and prevent any mod from loading. This is a launcher profile issue, not a mod bug; see [PCLFE notes (Chinese)](docs/PCLFE-说明.md) for the manual repair steps.
 
 ## 5-Minute Quick Start
 
@@ -88,7 +88,7 @@ In interfaces: stream table `R` refresh, `A` basic/advanced, `B` overlay, `Esc` 
 | Multiblock `MultiblockScreen` | Right-click an unformed controller with an empty hand / once formed, sneak-right-click or use the config wand | Status, maturity, size, ports, capacity/trays, diagnostics (up to 32, with world coordinates); assemble/disassemble/next pattern/read-only check; scroll to page through diagnostics |
 | Lab manual `GuideScreen` | Right-click `chemical:lab_manual` | 5 chapters, 20 pages; arrow keys to turn pages; particle preview; Routes |
 
-Screenshots are local in `tools/gui_test/evidence/p39/` (not shipped with the repository).
+Screenshots are local in-game evidence (not shipped with the repository).
 
 ## 10 Mini Experiments
 
@@ -118,7 +118,7 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 - Survival economy: [docs/13-p3.7-economy.md](docs/13-p3.7-economy.md)
 - Historical milestones and acceptance summary: [docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md)
 
-> Screenshots are all local in `tools/gui_test/evidence/**` (`.gitignore`d, not shipped with the repository);
+> Screenshots are all kept locally with the in-game evidence (not shipped with the repository);
 > the corresponding acceptance summary is in [docs/09-changelog-and-roadmap.md](docs/09-changelog-and-roadmap.md).
 
 ## Technical Details (Developers / Data Pack Authors)
@@ -139,7 +139,7 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 - **P3.7-1 resource world generation (also released in 1.37.0)**: salt ore/halite, limestone, sulfur ore, and peat blocks generate in the Overworld; raw-material and preprocessing chains (salt -> brine/salt, limestone -> CaO/CO2, sulfur -> SO2/H2SO4 feedstock, biomass -> sugar/ethanol feedstock) close the survival entry loop
 - **P3.7 polymers and survival economy**: a pure-Java polymer descriptor model (PE/PS: DP/PDI, model Mn/Mw, Tg, density, mechanics, processing, recycling) plus ten product items and one placeable insulation block; nine alternative machine/building-material recipes consume these products, and three closed recycling routes (mechanical regrinding, pyrolysis fuel, PS solvent recovery) are strictly mass/element conserving. `SurvivalEconomySelfTest` closed three complete chains on a real server: biomass -> ethanol -> ethyl acetate -> coating, salt/limestone/sulfur -> brine/salt/CaO/SO2/H2SO4/HCl, and ethanol -> ethylene -> polyethylene (800.0 g) -> product/recycling (**303 checks, chains A/B/C all true**)
 - **P3.8 trend recording and PID controller**: fixed-capacity, zero-allocation `TrendRecorder`, subscription-only `TrendService` (bounded initial/incremental batches, 200 samples per packet, lossy resync after 400), and a `controller` block with discrete PID (anti-windup, derivative on measurement, bumpless auto/manual switching, sensor fault latch) outputting an analog 0-15 redstone signal. A real block loop through a heating mantle stabilized at **40.193 C** (setpoint 40 C, recent 60 s band **0.193 C**, 61 checks)
-- **P3.8 process visualization**: an immutable `BalanceSnapshot` feeds `StreamTableScreen` (Streams / Devices / Balance pages, basic/advanced), the `TopologyOverlay` HUD (`B` key, 12 devices / 6 streams / expires after 5 s), and `/chemical balance [pos]|ui`; the lab manual gained chapter 3 (distillation / PID / diagnostics, 3 chapters / 10 pages / 9 widgets in total). Real GUI evidence: 17 screenshots in `tools/gui_test/evidence/p39/`
+- **P3.8 process visualization**: an immutable `BalanceSnapshot` feeds `StreamTableScreen` (Streams / Devices / Balance pages, basic/advanced), the `TopologyOverlay` HUD (`B` key, 12 devices / 6 streams / expires after 5 s), and `/chemical balance [pos]|ui`; the lab manual gained chapter 3 (distillation / PID / diagnostics, 3 chapters / 10 pages / 9 widgets in total). Real GUI evidence: 17 local in-game screenshots (not shipped with the repository)
 - **P3.9 versioned saves, content pack schema 3, and public API 1.1.0**: every persistent block entity writes `data_version` and migrates along the pure-Java chain from v1 -> v2 (on failure the original tag stays byte-for-byte unchanged; newer tags are not migrated); content pack manifests can declare substances, functional groups, templates, reactions (with channels), and routes, using validate-then-register atomically; `com.chemical.api` 1.1.0, plus `DeviceModelProvider` / `PropertyProvider` extensions discovered via `ServiceLoader`. An old-save round trip on a real server passed **41 checks**
 - **Redstone automation**: heating mantles/stirrers and pumps support MANUAL, ANALOG (scaled by signal/15), or SWITCH (apply the full setting value when powered) modes; dropping funnels have a REDSTONE dosing mode; thermometers can output a 20-400 C LINEAR level or a latched SWITCH with setpoint + hysteresis. A comparator/redstone-dust loop holds a 3 L reactor at 65 +/- 0.25 C (+/-0.5 C assertion band)
 - Energy balance: reaction enthalpy × heat capacity drives temperature (combustion/neutralization use real enthalpies) instead of a fixed step; the RK4 fallback does not create mass out of thin air even at the minimum step size
@@ -198,7 +198,7 @@ Public extension surface for third-party mods (API `1.1.0`, content pack schema 
 
 ## Gameplay Loop (Creative Mode)
 
-1. Use `/chemical give substance <id> [grams] [purity]` to fill the held container with a reagent (or directly receive a filled reagent bottle); common ids can be listed with `python tools/audit_data.py` or `/chemical dump substance <id>`.
+1. Use `/chemical give substance <id> [grams] [purity]` to fill the held container with a reagent (or directly receive a filled reagent bottle); common ids can be listed with `/chemical dump substance <id>`.
 2. Place a beaker, right-click with a reagent bottle to pour in, right-click with an empty hand to measure, sneak-right-click to seal/unseal.
 3. Place a heating mantle underneath and combine substances to react, e.g. ethanol + acetic acid + a little sulfuric acid at 70 C produces ethyl acetate (the reversible reaction stops at equilibrium; the reverse step is acid hydrolysis).
 4. While gas is produced (e.g. fermentation), keep it unsealed and watch the leak effect; collect it into a gas jar by water displacement. After sealing, add a compressor to shift the gas-phase equilibrium.
@@ -237,40 +237,35 @@ gradlew.bat build        :: jar is in build\libs
 gradlew.bat runClient    :: development client
 ```
 
-## Verification (Self-Managed)
+## Verification (Local Verification)
 
-```powershell
-powershell -NoProfile -File tools\verify.ps1            :: audit + build + headless self-test + client watchdog
-powershell -NoProfile -File tools\verify.ps1 -SkipClient :: do not launch the client
-python tools\audit_data.py                              :: data audit only
-python tools\jar_audit.py                               :: check models / textures / lang files / recipes inside the jar
-python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
-                                                        :: language key completeness + Java placeholder consistency
-python tools\migrate_legacy_ode.py --check              :: P2-era ODE migration check (see note below)
-python tools\tune_catalyst_deactivation.py --check      :: catalyst deactivation grades
+The public repository keeps only source code, data, and documentation; the data audit, JAR audit, language check, headless/client verification, and GUI in-game scripts are **local verification/art tools that have been moved out of the public repository** and are not shipped with it. The only gate commands available directly in the public repository are:
+
+```bat
+gradlew.bat test        :: JUnit tests
+gradlew.bat build       :: build the jar into build\libs
 ```
 
-The scripts terminate leftover game server processes, run the headless chemistry self-test (the server stops itself), and replay every documented experiment through the reaction engine; the client smoke test waits for the main menu and then ends the game — no manual supervision needed. Logs are in `tools\logs\`.
-A current passing run reports `SELFTEST: OK (2571 checks + 29 walkthroughs)`; `./gradlew test` runs 2296 JUnit tests across 290 suites, and the client smoke test reports 22 render checks.
-V9-a.1 evidence (`verify.ps1 -SkipClient`): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
+`./gradlew test` runs 2296 JUnit tests across 290 suites. A local verification run in 2026-12 (headless server self-test plus client smoke test, using local verification tools not shipped with the repository) reported `SELFTEST: OK (2571 checks + 29 walkthroughs)` and 22 render checks; these numbers are local verification facts and do not imply that the repository ships verification scripts. The build artifact is `build/libs/chemical-0.0.1-alpha.jar`.
+V9-a.1 evidence (local verification): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
 Verified with stated caveats: block-level sync PASS with two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table) (placed objects were visible in both windows within 1.06-1.43 s), and a genuine 2-hour clean 6/33 soak test (7326.7 s, every sample 6/6 CONVERGED, TPS 20.000, MSPT 0.652 ms, no NaN). In that test the original P3.4 line's drift of -239.685 g came entirely from the sulfuric acid catalyst sink (-239.850 g); non-catalytic drift was +0.165 g (PASS). A 10-minute 6/33 bypass run added heap/GC/NIC data (mean heap 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx); in-game content pack hot-injection now passes without a restart (bad packs are rejected and old content is kept).
-Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are in `evidence/p39/ui-fix/`: controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; acceptance summary in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)).
+Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are local (not shipped with the repository): controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; acceptance summary in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)).
 
 P4.5 status in 1.46.0: the five new process devices have been opened and adjusted in a real client; P4.4 ContentPack v3 and P4.3 B2/B3 data have automated and dedicated-server evidence. The P4 2-hour soak test and the P4 dual-client run are still in progress and are not yet claimed to pass; 1.46.0 is a release candidate, not `RELEASE_VERIFIED`. See [09 changelog and roadmap](docs/09-changelog-and-roadmap.md).
 
-> `tools/migrate_legacy_ode.py --check` is a P2-era migration guard: its fixed baseline is the pre-P3.6 123 reactions / 116 top-level ODE entries, while 1.46.0 ships 137 reactions / 130 top-level ODE entries, so it reports a count drift and flags the 13 multi-channel reactions (whose `kinetics` live inside each channel) as missing. It is not a release gate; the data audit and JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` cover the channel schema. See [docs/05 §5.8](docs/05-content-schema.md).
+> 1.46.0 data baseline: the P2-era migration baseline is the pre-P3.6 123 reactions / 116 top-level ODE entries, while the current data has 137 reactions / 130 top-level ODE entries (the 13 multi-channel reactions keep `kinetics` inside each channel). The P2-era migration check tool has been moved out of the public repository and is not a release gate; the channel schema is covered by the data audit and JUnit `P36MultiChannelDataTest`/`ReactionChannelTest`. See [docs/05 §5.8](docs/05-content-schema.md).
 
 ## Data Files
 
 | Content | Location |
 | --- | --- |
-| Apparatus | `assets/chemical/apparatus/builtin.json` (generated by `art/data_gen.py`) |
+| Apparatus | `assets/chemical/apparatus/builtin.json` (generated by local data tooling not shipped with the public repository) |
 | Substances | `data/chemical/substances/builtin.json` |
 | Reactions | `data/chemical/reactions/organic.json` + `p36_multichannel.json` (13 multi-channel reactions / 28 channels) |
 | Polymers | `data/chemical/polymer/polyethylene.json` + `polystyrene.json` (descriptors) |
 | Worldgen resources | `data/chemical/worldgen/{configured_feature,placed_feature}/*.json` + `data/chemical/forge/biome_modifier/*.json` + loot tables/tags; density in `config/chemical-common.toml` |
 | Thermodynamics | `data/chemical/properties/*.json` (layer-one Cp / Antoine / vaporization / enthalpy of formation), `properties/binary/*.json` (P3.5 NRTL/ideal pairs), `properties/solubility/*.json` (P3.5 solubility tables) |
-| Textures / models | Generated by `art/mcgen.py apparatus` + `art/gen_block_models.py` |
+| Textures / models | Generated by local art tooling (not shipped with the public repository) |
 | Multiblock patterns | `data/<namespace>/multiblocks/*.json` (schema `schema/multiblock_pattern.schema.json`; author guide: [docs/multiblock-datapacks.md](docs/multiblock-datapacks.md)) |
 
 ## Project Structure
@@ -306,10 +301,7 @@ com.chemical
 Copy `src/main/resources/assets/chemical/lang/en_us.json` to `<locale>.json` (lowercase `language_region`, e.g. `ja_jp.json`), translate values only, and keep every key and every placeholder (`%s`, `%1$s`, `%d`, `%.1f`, `%%`).
 A new language needs at least 95% key coverage and zero placeholder errors.
 
-```powershell
-python tools\check_lang.py --min 0.95 --strict-placeholders --require-complete en_us,zh_cn
-pwsh -File tools\check_lang.ps1   # same check via the PowerShell wrapper
-```
+The language-key completeness and placeholder checker has been moved out of the public repository with the other local verification tools; before submitting, verify manually that every key and placeholder matches between `en_us` and `zh_cn`.
 
 Terminology follows [LANG-GLOSSARY.md](docs/developers/LANG-GLOSSARY.md) (**community proofreading in progress**).
 No machine translation, placeholder text, or empty values; state the translator and reviewer in your PR.
@@ -346,11 +338,11 @@ See [LICENSE.txt](LICENSE.txt) for the full text. The MIT License covers source 
   P0–P3 complete (208 substances/147 reactions/60 elements/8 ore types migrated; reactor/tank/pump/mantle;
   `esterification` real ODE; `/chemical uses`, `/chemical route`; live Screen screenshots).
   Only 1 reaction is wired to the real engine; the other 146 are query-only, not yet matching V19 in full.
-- **V21 wrap-up**: the installable example content pack `release/chemical-example-pack-0.1.0.zip` is complete and verified
+- **V21 wrap-up**: the installable example content pack (source files in [docs/developers/example-pack](docs/developers/example-pack/README.md); the release zip is built locally and not shipped with the repository) is complete and verified
   to load; the client visual checklist is complete. At V21, the
   V17 testmod addon not being reobf'd caused an in-world loading FAIL, and the JEI substance page `routes:` line was not seen in-game;
   both were fixed in V21.1/V21.2.
-- **0.0.1-alpha not yet released**: V19-03 human 30 minutes is `PENDING_REAL_HUMAN`; The current 1.20.1 release candidate jar is the file under `release/`.
+- **0.0.1-alpha not yet released**: V19-03 human 30 minutes is `PENDING_REAL_HUMAN`. The current 1.20.1 release candidate jar is the local build artifact `build/libs/chemical-0.0.1-alpha.jar` (not shipped with the repository).
 - **V21.1 technical wrap-up**: testmod reobf jar loads on a real server PASS; GuideScreen English text truncation fixed;
   ALARM 0.5s blinking; the JEI substance page `Chemical Substances` category is still unreachable (recorded as a known limitation).
   Integrated JUnit 290 suites/2284 tests, SELFTEST 2571+29.

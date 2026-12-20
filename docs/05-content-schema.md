@@ -303,38 +303,29 @@ P2 迁移报告。
 | `fuming_nitric_acid` | 60 kJ | 5e-3 L/mol/s | 0 |
 | `urotropine_synthesis` | 60 kJ | 0.01 L/mol/s | −745 kJ/mol |
 
-迁移/校准工具（都幂等，可重复运行）：
+P2 时代的迁移/校准工具（迁移检查、P2 迁移报告、催化剂失活分级与数据审计）已随本地验证工具移出公开仓库。
 
-```powershell
-python tools/migrate_legacy_ode.py --check   # P2-era guard: expects 123/116, not channel-aware (see note)
-python tools/migrate_legacy_ode.py --report  # 重新生成 P2 迁移报告（历史文档，已移出公开仓库）
-python tools/tune_catalyst_deactivation.py --check --report
-python tools/audit_data.py                   # 0 problems / 0 warnings
-```
-
-> P3.6 的 13 条多通道反应把 `kinetics` 放在 `channels[]` 内，`migrate_legacy_ode.py --check` 仍按 P2 的
-> “每条反应都有顶层 kinetics”统计（并固定期待 123 反应/116 顶层 ODE），因此现在会报 15 个问题
+> P3.6 的 13 条多通道反应把 `kinetics` 放在 `channels[]` 内，P2 迁移检查仍按
+> “每条反应都有顶层 kinetics”统计（并固定期待 123 反应/116 顶层 ODE），因此历史报告中会出现 15 个问题
 > （137/130 计数不符 + 13 条通道反应“缺顶层 kinetics”）。它是 P2 历史守卫，不是 1.37.0 的发布门禁；
-> 通道 schema 由 `audit_data.py` 与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。
-> 脚本改为通道感知前不要把它当作当前数据的验收命令。
+> 通道 schema 由数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。
+> 该检查改为通道感知前不是当前数据的验收命令。
 
 ## 5.9 审计
 
-```
-python tools/audit_data.py
-```
+数据审计脚本已随本地验证工具移出公开仓库；以下为审计规则与历史结果。
 
 检查：JSON 可解析、id 唯一、原子守恒（`BALANCE_WHITELIST` 例外）、引用存在、op 合法；
 P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失活参数在安全范围。P3 起同时检查
 物质的可选 `functional_groups/structure/properties`（结构原子/键引用有效、property 数值有限/范围合法）
 以及反应的**质量-元素-电荷守恒**（与 `core/species/impl/ConservationValidator` 同一容差 2%）。
 P3.6 起对 `channels` 逐通道检查结构/守恒/动力学/conditions/provenance（见 §5.4.1）；P3.7 起还校验聚合物
-描述符（公式/摩尔质量/密度/DP/PDI/估算 note）；P4.0 起可用 `audit_data.py --ionic` 校验离子描述符/
+描述符（公式/摩尔质量/密度/DP/PDI/估算 note）；P4.0 起本地数据审计还校验离子描述符/
 电解质/酸碱平衡。当前结果：
 **208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings**；
 P4.0 离子审计：**24 substances / 24 descriptors / 0 problems**；
-`jar_audit.py`：**1647 entries / 99 apparatus / 60 placeable / 0 problems / 0 warnings**（1.40.0 实测；
-1.46.0 待最终 `verify.ps1` 重跑）。
+本地 JAR 审计：**1647 entries / 99 apparatus / 60 placeable / 0 problems / 0 warnings**（1.40.0 实测；
+1.46.0 待最终本地验证重跑）。
 
 ## 5.10 P3 热力学数据（properties，schema 1）与守恒门
 
@@ -356,7 +347,7 @@ P3.1 把物质内容 schema 扩到 v2（新增可选 `functional_groups/structur
 
 **守恒门**：`core/species/impl/ConservationValidator` 对反应两侧做总质量、逐元素、形式电荷三项校验
 （默认相对容差 2%），数据加载路径（`ReactionRegistry`）拒绝违反的条目并写 `Rejecting reaction …`；
-`audit_data.py` 用同一容差复算，`BALANCE_WHITELIST` 只保留历史已核对的例外。`op!="none"` 单元操作与
+本地数据审计用同一容差复算，`BALANCE_WHITELIST` 只保留历史已核对的例外。`op!="none"` 单元操作与
 `evaporate_water`/`dry_contents` 两条纯消耗 pseudo 反应不参与化学计量守恒门。
 
 ## 5.11 P3.5 二元 VLE 与溶解度数据
@@ -422,7 +413,7 @@ P3.5 新增两类热力学数据文件，均由对应的纯 Java 加载器严格
 | `crosslink_fraction` / `glass_transition_celsius` / `density_g_per_cm3` | 交联/Tg/密度，范围校验 |
 | `mechanical` / `processing` / `recycling` / `note` | 力学（强度/伸长/模量+依据）、加工方式、回收路线、说明 |
 
-- Mn/Mw 由 DP×重复单元质量与 PDI 计算；`audit_data.py` 重算并拒绝“无 note 的估算”冒充测量。
+- Mn/Mw 由 DP×重复单元质量与 PDI 计算；本地数据审计会重算并拒绝“无 note 的估算”冒充测量。
 - 出厂两份数据：PE（DP 1200、PDI 4.0、Mn 33665、Mw 134659、Tg −120 °C、0.94 g/cm³）、
   PS（DP 800、PDI 2.2、Mn 83322、Mw 183308、Tg 100 °C、1.05 g/cm³）。
 - 内容包/配置追加：`config/chemical/polymer/*.json`；坏文件记录并跳过，不修复。
