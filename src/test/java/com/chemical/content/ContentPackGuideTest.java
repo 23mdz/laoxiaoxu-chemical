@@ -661,7 +661,7 @@ class ContentPackGuideTest
         Path data = ContentPackTestSupport.DATA_CHEMICAL;
         assertTrue(Files.isRegularFile(data.resolve("content_pack.json")),
                 "the mod ships data/chemical/content_pack.json");
-        ContentPack pack = ContentPack.load(data);
+        ContentPack pack = ContentPack.load(data, PackIdentity.Source.BASE_OFFICIAL);
         assertEquals(4, pack.manifest().schemaVersion());
         assertEquals(1, pack.guides().size(), "the built-in pack declares one guide");
         ContentPackLoadReport report = pack.apply();

@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-25
 
 ## 5.1 目录布局
 
@@ -13,15 +13,17 @@ src/main/resources/data/chemical/
   properties/binary/*.json P3.5 二元 NRTL/ideal 数据（index + 4 pair）
   properties/solubility/*.json P3.5 溶解度数据（index + NaCl/KNO3/蔗糖）
   reactions/*.json         反应（{"reactions":[...]}）
-  content_pack.json        内置内容包清单（schema 4；声明只读 guides）
+  content_pack.json        内置内容包清单（schema 4；显式 pack_id=chemical_official 与 version=1.0.0；声明只读 guides）
   guides/*.json            只读玩家指南（schema 4；当前 lab_manual.json）
   acidity/ thermo/ safety/ azeotropes/ passivation/ indicators/ rules/
                            规则表；rules/ 内为 decomposition.json 与 solubility_rules.json
 assets/chemical/apparatus/builtin.json   器材定义（99 件）
-config/chemical/**       用户覆盖（物质/反应/规则/器材）与 content_pack.json
+config/chemical/**       用户覆盖（物质/反应/规则/器材）、content_pack.json 与 content_packs.json 控制面
 ```
 
 默认内容也是内容包：可被 `content_pack.json` 删除/覆盖，也可被其他模组的 jar 内 `data/chemical/**` 替换。
+**P3a 范围**：控制面与 pack identity 目前只覆盖带内容清单的 pack 和官方 guide；207 种非水物质、137 条反应、
+99 件器材等官方 gameplay 仍由既有加载器直接载入，**尚未**迁入 `chemical_official` 的加载边界（P3b，见 §5.7.5/§5.7.6）。
 **注意**：世界存档的 `datapacks/` 不会被扫描；用户改内容请改 `config/chemical/**` 或另装内容包模组。
 
 ## 5.2 物质（substance）
@@ -215,11 +217,14 @@ P2 数据迁移记录（已移出公开仓库）。
 ### 5.7.1 v1 清单（语义不变）
 
 ```json
-{"schema_version": 1, "disabled": ["water"], "removed": ["some_reaction"]}
+{"schema_version": 1, "disabled": ["some_substance"], "removed": ["some_reaction"]}
 ```
 
 - 来源：各模组 jar 内 `data/chemical/content_pack.json` + `config/chemical/content_pack.json`，按顺序合并（id 并集）。
 - `schema_version` 大于当前（1.46.0 为 **4**）会拒绝并告警；v1 声明 `content` 段会被拒绝。
+- **核心保护（P3a）**：`water` 是 core 保留 id；`disabled`/`removed` 里写 `water` 只产生有界诊断并被忽略，
+  不会删除水，也不会让 water 不可用。旧清单仍可解析，但“禁用水”不再生效（ADR-001 D2 的有意例外；
+  core 集当前为 `{water}`，其余官方内容的迁移是 P3b，尚未完成）。
 - 删除后旧容器保留 id+质量，面板 missing；`/chemical vessel export|clear` 处理。
 - 同 id JSON 文件按加载顺序覆盖（内置 → config → 内容包模组）。世界存档 `datapacks/` 不参与。
 - 游戏内获取试剂：`/chemical give substance <id> [克数] [纯度]`（填充手持容器或发放试剂瓶）。
@@ -306,16 +311,88 @@ schema 4 只新增一个只读 content kind：`guides`。schema 1–3 的清单�
   把 guide 计为 `guide(s)`。内置 `data/chemical/content_pack.json` 为 schema 4，声明
   `guides/lab_manual.json`（id `chemical_lab_manual`、version 1、当前 5 章 20 页）：`title_key` 用
   `chemical.lab_manual.title`，章节/页/行键用现有 `chemical.guide.*`；10 个语言文件均已含这些键。
-- 指南只读：数据本身不带进度、触发或网络同步字段，客户端不因此向服务端发包、也不改变玩法状态。
-  默认入口 `GuideLauncher` 优先打开内置 `chemical_lab_manual`（否则首个可用 guide）到
-  `ContentGuideScreen`；画面只提供章节/翻页/关闭，并在客户端本地 `config/chemical/guide-progress.json`
-  记录翻页/完成状态（不上传、不锁定内容）。无可用/损坏的 guide 数据时回退旧 `GuideScreen`。
+- 指南只读：guide 文件本身不带进度、触发或网络同步字段，客户端不会因加载数据而向服务端发包。
+  入口状态机（P2a/P2b，ADR-001 D3/D6）：至少一个可用 guide 且内容匹配 → `ContentGuideScreen`；
+  显式禁用（manifest `disabled`/`removed` 命中 guide id、控制面 `disabled_guides`、或
+  `guide.enabled=false`）→ 清晰 `DISABLED` 空态；guide 分区校验失败 → `ERROR` 空态；
+  已声明 guides 但筛完为空 → `EMPTY` 空态。**只有**对端/当前构建从未声明 guide 能力/协议
+  （`LEGACY_FALLBACK`）才使用旧 `GuideScreen`；空/坏数据不再回退旧手册。服务端通过可选
+  `chemical:guide` 通道下发 `GuideState`、启用 guide 列表（id/version/page count/digest）与
+  进度快照；客户端本地 `config/chemical/guide-progress.json` 只在无 guide 通道的 legacy/local
+  环境使用，新服务器以服务器进度为准（详见 [API 契约 §5.2](developers/API-CONTRACT-v1.md) 与 ADR-001 §8）。
 - `guides` 只能出现在 schema 4 清单；schema 2/3 清单声明会报
   `content kind 'guides' requires schema_version >= 4`。schema 4 清单仍可只声明 schema 2/3 种类。
   schema 5+ 在 `ContentPack.load` 报 `content pack schema 5 is newer than supported schema 4`；
   `SchemaVersion.contentPack(5)` 与 `migrationPlan(5)` 抛 `UNSUPPORTED_SCHEMA`。
 - `ExamplePack.load` 当前按 `SchemaVersion` 接受 schema 4，但仍只解析 substances/reactions；
   guides 支持后续（见 V17 L3 §5.3/§13）。
+
+### 5.7.5 pack identity（schema 4 加性字段，P1a/P3a）
+
+schema 4 清单可选声明两个加性字段（**同时出现或同时不出现**；旧 schema 1–4 不写仍按原语义加载）：
+
+```json
+{
+  "schema_version": 4,
+  "pack_id": "chemical_official",
+  "version": "1.0.0",
+  "content": { "guides": ["guides/lab_manual.json"] }
+}
+```
+
+- `pack_id`：符合 `[a-z][a-z0-9_.-]{1,64}` 的稳定 id，不是 `NamespacedId`（不含冒号，不授予内容命名空间）；
+  `version`：严格 SemVer `MAJOR.MINOR.PATCH`，与 mod/API/guide 的整数 `version` 相互独立。只出现一个字段 → 整包拒绝并报 `pack_id`/`version` 诊断。
+- 保留值：`chemical_official` 只允许 base 官方来源声明，`config_root` 只允许 `config/chemical/content_pack.json`；
+  第三方（mod jar/config 目录）显式声明会按 `PackIdentity` 规则拒绝，不能冒用。`mod_*`/`dir_*` 只用于推导身份。
+- 旧包未声明身份时按来源确定性推导（不重写文件）：base 官方 → `chemical_official`，mod jar → `mod_<modid>`，
+  `config/chemical/contentpacks/<name>` 与热重载 `config/chemical/content` → `dir_<name>`，config 根清单 → `config_root`；
+  版本缺省 `0.0.0` 且 `legacy_identity=true`。清洗/超长时追加确定性 `_<sha256-prefix>`，只影响 `pack_id`，不改内容 id。
+- 同一 `pack_id` 多候选：来源优先级 `config 根 > config 目录 > mod jar > base 官方`，同优先级取 SemVer 高者，
+  同版本同摘要去重、同版本不同摘要冲突且不激活（P1a 规则，见 `ContentPackLoadPlan`）。
+- **内置官方清单**（`data/chemical/content_pack.json`）在 P3a 显式声明 `pack_id=chemical_official`、
+  `version=1.0.0`；guide 进度键的 `pack_id` 因此延续为 `chemical_official`（与旧推导身份一致，旧进度键不迁移）。
+  旧官方/第三方无字段包仍走推导路径。第三方不得声明 `chemical_official`/`config_root`（P3a 复用既有拒绝规则，测试覆盖）。
+- **P3a 未完成**：`chemical_official` 目前只拥有官方 guide 清单的加载边界；207 非水物质、137 反应、99 器材、
+  元素表等仍由既有加载器装载。不得把“禁用 `chemical_official`”理解为已禁用这些 gameplay 数据（P3b）。
+
+### 5.7.6 控制面 `config/chemical/content_packs.json`（schema 1，P3a）
+
+```json
+{
+  "schema_version": 1,
+  "disabled_packs": ["chemical_official"],
+  "disabled_guides": ["chemical_lab_manual"],
+  "guide": { "enabled": false }
+}
+```
+
+- 路径 `config/chemical/content_packs.json`（与既有 config 约定一致，`FMLPaths.CONFIGDIR`）。
+  字段全部可选：缺省 `disabled_packs=[]`、`disabled_guides=[]`、`guide.enabled=true`。**缺失文件**等同于默认值。
+- **安全降级**：坏 JSON、非对象、字段类型错误、未知字段、`schema_version` 非 1 或无法解析时绝不抛异常/阻止启动：
+  受影响字段（未知 schema 时整个文件）被忽略，回退默认值并记录**有界**诊断（文件 > 64 KiB 直接忽略；
+  `disabled_packs`/`disabled_guides` 各最多 256 项；诊断最多 24 条，超出显示省略计数）。诊断进入日志与加载报告 warning，不是 error。
+- id 校验：`disabled_packs` 用 `PackIdentity` 语法，`disabled_guides` 用 guide id 规则（非空、<=128 字符）；
+  非法/重复项忽略并报诊断。`disabled_guides` 中的 core id（当前 `water`）同样只报诊断且无效。
+- `disabled_packs`：在加载身份选择计划中把该 `pack_id` 的所有候选标为 `DISABLED`（不激活、不报 error、不应用该包的清单删除项）。
+  被禁用包的内容不会加载；若其清单声明了 `guides`，环境仍被视为“有 guide 能力”，所以官方 pack 被禁用且无其他 guide 时
+  解析为 `EMPTY`（不是旧 `GuideScreen`）。`loadDirectory` 与热重载命令也拒绝应用被控制面禁用的 pack，避免绕过计划。
+  **范围**：仅覆盖带内容清单的已声明 pack（包括官方 guide pack）；不迁移官方 gameplay provider，不禁用 207 物质/137 反应/99 器材。
+- `disabled_guides`：与 P2a 的“manifest `disabled`/`removed` 命中 guide id”走同一显式禁用路径；仍有可用 guide 时
+  `AVAILABLE`，全部被禁用时 `DISABLED`（不是旧 fallback），服务端授权返回 `GUIDE_DISABLED`。
+- `guide.enabled=false`：guide 系统显式关闭。**服务器侧（单人集成服务器或专用服务器）**关闭时，服务端
+  `installedGuides()` 为空、hello 状态 `DISABLED`、所有已声明 guide 的写入/导入被拒绝；客户端显示 `DISABLED` 空态，
+  不读/写/发送进度。单人＝集成服务器，服务端与客户端读同一文件；专用服务器权威，客户端本地
+  `guide.enabled=false`/`disabled_guides` 不会覆盖服务器已宣告的 `AVAILABLE` 状态（P2b hello 优先），
+  只在其未连接/legacy 时作为本地显示/禁用开关生效。
+  即使服务器 hello 为 `LEGACY_FALLBACK`，本地显式禁用（`guide.enabled=false` 或命中 guide 的
+  `disabled_guides`/manifest 禁用）也优先显示 `DISABLED` 空态，不打开旧 `GuideScreen`。
+  客户端本地 `disabled_packs` 若移除了服务器仍启用的官方 guide pack，则客户端因缺少本地 guide 正文而显示
+  `EMPTY`/不可用——这是 guide 正文不随进度协议同步造成的**内容不一致**，不是客户端状态覆盖服务器；
+  服务端替换官方内容时客户端仍需安装匹配的替代内容（ADR-001 §3.1）。
+- **未验证**：真实专用服务器的跨端网络行为（客户端/服务端混合版本、断线重连、实际 hello/snapshot 往返）未在 P3a 中用真实双端验证；
+  协议未新增消息/字段，只复用现有 `GuideState.EMPTY/DISABLED` 与 `GUIDE_DISABLED` 授权结果。
+- **未做**：官方 gameplay provider 的 `chemical_official` 化（P3b）、一般内容包/资源网络同步、208 所有权目录的“当前是否可用”查询 API、
+  通过控制面直接删除任意内容 id（当前只有 pack/guide 开关）。P3 完整解耦尚未完成。
 
 ## 5.8 ODE 迁移状态与样板参数
 

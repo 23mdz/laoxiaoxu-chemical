@@ -157,6 +157,27 @@ default void tick(TickContext);      // 默认空实现；失败用 FlowsheetApi
 - `SchemaVersion.Kind.API` 的 `api()` = `api 1.1.0`（V17.1）；不同轨道之间不兼容（kind 不同）。
 - 存档 schema 不在本类重定义：既有 `com.chemical.core.save.SaveSchema`（`LEGACY_VERSION=1`、每类 `currentVersion`、`data_version`）与 `MigrationRegistry` 继续负责逐版本迁移和拒绝未来版本（`FUTURE_VERSION`）；V17 不改存档键/版本号。
 
+### 5.3 P3a 控制面、官方 identity 与 water 保护（加性）
+
+- 内容包清单 schema 4 的可选 `pack_id`/`version` 与 `ContentControlPlane` 不改变 `SchemaVersion` 映射、`CURRENT_SCHEMA=4`、
+  既有内容 id 或 API 表面；它们是加性元数据/管理输入。语义与字段见 [05 §5.7.5–§5.7.6](../05-content-schema.md)。
+- 内置 `data/chemical/content_pack.json` 显式声明 `pack_id=chemical_official`、`version=1.0.0`；旧无字段清单仍按 P1a
+  确定性推导（base 官方 → `chemical_official`，mod jar → `mod_<modid>`，config 目录 → `dir_<name>`，config 根 → `config_root`），
+  不重写文件。`chemical_official`/`config_root` 保留值规则不变：第三方显式声明被拒绝，不能冒用。
+- 控制面 `config/chemical/content_packs.json`（schema 1）支持 `disabled_packs`、`disabled_guides`、`guide.enabled`。
+  文件缺失/损坏/未知字段/未知 schema 安全降级为默认值并有界诊断，不阻止启动；坏文件不会意外禁用内容。
+  `disabled_packs` 只过滤带内容清单的已声明 pack，不禁用官方 gameplay provider（207 非水物质/137 反应/99 器材仍由既有加载器装载）。
+- `disabled_guides` 与 P2a 的 manifest `disabled`/`removed` 命中 guide id 走同一显式禁用路径；服务器侧
+  `guide.enabled=false` 使客户端进入 `DISABLED` 空态（不读/写/发送进度）、服务端 catalog 为空并拒绝写入/旧进度导入。
+  单人＝集成服务器；专用服务器状态权威，客户端本地 guide 开关不覆盖服务器 `AVAILABLE`（服务器关闭时通过 hello
+  的 `DISABLED` 状态生效）。未新增协议消息或字段，复用既有
+  `GuideState.EMPTY/DISABLED` 与 `GuideAckStatus.GUIDE_DISABLED`。
+- **water 保护**：core 集当前为 `{water}`；manifest `disabled`/`removed` 或控制面 `disabled_guides` 中的 `water`
+  只产生有界诊断且无效，water 仍可用，运行时 id/化学/所有权 208 均不变。P3a **不**增加“当前是否由启用内容提供”的
+  只读可用性查询 API（P3b）；`ChemicalApi.substances()` 仍是 208 条所有权目录。
+- **P3a 未完成**：官方 gameplay provider 的 `chemical_official` 边界迁移（P3b）、一般内容包/资源网络同步、
+  真实专用服务器双端网络验证、完整 P3 解耦均未完成；本文档不声称已实现。
+
 ## 6. 错误码表
 
 | `ApiContractException.Code` | 触发示例 |
@@ -205,7 +226,8 @@ V17.1 的验证记录属于内部开发文档，不随公开仓库发布。
    “devices are not blocks”；没有公开入口把 addon 端口/设备接入本体世界内端口/管网。
 3. 不把所有权注册表接入 `SubstanceManager`；运行时物质仍由内容包加载，没有公开 API 从代码
    注册运行时物质。V17.1 的 208 条预注册只在所有权层；内容包对内置物质的删除/替换不会同步
-   删除所有权定义。
+   删除所有权定义。P3a 的 `water` 保护只作用于内容加载路径（禁用水请求无效），不改变这条所有权边界；
+   禁用 `chemical_official` 不会减少 208 条所有权，也不会禁用尚未迁移的官方 gameplay 数据。
 4. 不迁移内置**运行时**物质 id 到 `chemical:*`；V17.1 只在所有权层预注册
    `chemical:<id>`。历史 un-namespaced 运行时数据、旧内容包与新增 namespaced 示例同时成立。
 5. 不改存档 schema/键，不重写 `SaveSchema`/`MigrationRegistry`；V17 的 schema 映射只覆盖

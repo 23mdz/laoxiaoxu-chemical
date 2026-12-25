@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,6 +46,27 @@ class PackIdentityLoadPlanTest
         assertTrue(result.warnings().isEmpty());
         assertTrue(result.errors().isEmpty());
         assertFalse(result.hasErrors());
+    }
+
+    @Test
+    void controlPlaneDisabledPackIdIsNotActivated()
+    {
+        List<ContentPackLoadPlan.Candidate> candidates = List.of(
+                candidate(dir("config"), PackIdentity.Source.CONFIG_PACK,
+                        "disabled_pack", "1.0.0", "config"),
+                candidate(dir("mod"), PackIdentity.Source.MOD_JAR,
+                        "disabled_pack", "2.0.0", "mod"));
+
+        ContentPackLoadPlan.Result result =
+                ContentPackLoadPlan.plan(candidates, Set.of("disabled_pack"));
+
+        assertTrue(result.active().isEmpty());
+        assertFalse(result.hasErrors(), "a disabled pack must not block startup");
+        assertEquals(1, result.warnings().size(), "one bounded warning per disabled pack id");
+        for (ContentPackLoadPlan.Resolution resolution : result.resolutions())
+            assertEquals(ContentPackLoadPlan.Outcome.DISABLED, resolution.outcome());
+        assertTrue(ContentPackLoadPlan.plan(candidates, Set.of()).active().stream()
+                .allMatch(item -> item.identity().packId().equals("disabled_pack")));
     }
 
     @Test

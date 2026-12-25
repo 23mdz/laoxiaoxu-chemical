@@ -7,6 +7,7 @@ import com.chemical.content.ContentPackLoader;
 import com.chemical.content.ContentPackManifest;
 import com.chemical.content.ContentPackRegistry;
 import com.chemical.content.ContentPackRuntime;
+import com.chemical.content.ContentControlPlane;
 import com.chemical.content.PackIdentity;
 import com.chemical.core.guide.GuideAckStatus;
 import com.chemical.core.guide.GuideCatalog;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -97,5 +99,40 @@ class GuideCatalogRuntimeTest
         assertTrue(ContentPackRuntime.guideDisabledIds().contains("chemical_lab_manual"));
         assertTrue(ContentPackRuntime.isGuideDisabled("chemical_lab_manual"));
         assertFalse(ContentPackRuntime.isGuideDisabled("unknown_guide"));
+    }
+
+    @Test
+    void controlPlaneDisabledGuideUsesTheSameExplicitDisablePath()
+    {
+        ContentPack builtIn = ContentPack.load(builtInData(), PackIdentity.Source.BASE_OFFICIAL);
+        assertTrue(builtIn.apply().success());
+        ContentPackRuntime.setControlPlane(
+                ContentControlPlane.of(List.of(), List.of("chemical_lab_manual"), true));
+
+        GuideCatalog catalog = GuideServer.catalog();
+        assertEquals(GuideState.DISABLED, catalog.state());
+        assertTrue(catalog.guides().isEmpty());
+        assertEquals(GuideAckStatus.GUIDE_DISABLED, catalog.authorize(
+                new GuideProgressKey("chemical_official", "chemical_lab_manual", 1)).status());
+        assertTrue(ContentPackRuntime.guideDisabledSignal());
+        assertTrue(ContentPackRuntime.guideDisabledIds().contains("chemical_lab_manual"));
+    }
+
+    @Test
+    void guideEnabledFalseDisablesTheWholeSystemAndRefusesAuthorization()
+    {
+        ContentPack builtIn = ContentPack.load(builtInData(), PackIdentity.Source.BASE_OFFICIAL);
+        assertTrue(builtIn.apply().success());
+        ContentPackRuntime.setControlPlane(
+                ContentControlPlane.of(List.of(), List.of(), false));
+
+        GuideCatalog catalog = GuideServer.catalog();
+        assertEquals(GuideState.DISABLED, catalog.state());
+        assertTrue(catalog.guides().isEmpty());
+        assertEquals(GuideAckStatus.GUIDE_DISABLED, catalog.authorize(
+                new GuideProgressKey("chemical_official", "chemical_lab_manual", 1)).status());
+        assertTrue(ContentPackRuntime.installedGuides().isEmpty());
+        assertTrue(ContentPackRuntime.guideDeclared(),
+                "the system is disabled, not an old environment without guide support");
     }
 }

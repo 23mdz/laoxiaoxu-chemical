@@ -1,6 +1,7 @@
 package com.chemical.client;
 
 import com.chemical.content.ContentPack;
+import com.chemical.content.ContentControlPlane;
 import com.chemical.content.ContentPackGuide;
 import com.chemical.content.ContentPackRegistry;
 import com.chemical.content.ContentPackRuntime;
@@ -10,6 +11,7 @@ import com.chemical.core.guide.GuideProgressEntry;
 import com.chemical.core.guide.GuideProgressKey;
 import com.chemical.core.guide.GuideState;
 import com.chemical.guide.GuideNetwork;
+import com.chemical.guide.GuideServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -153,5 +155,72 @@ class GuideServerModeClientTest
         assertEquals(1, stored.get(0).guideVersion());
         assertEquals(2, stored.get(0).entry().lastPage());
         assertTrue(Files.isRegularFile(file));
+    }
+
+    @Test
+    void clientLocalGuideControlsDoNotOverrideServerAvailableState()
+    {
+        ContentPack builtIn = ContentPack.load(builtInData(), PackIdentity.Source.BASE_OFFICIAL);
+        assertTrue(builtIn.apply().success());
+        ContentPackRuntime.InstalledGuide installed = ContentPackRuntime.installedGuides().get(0);
+        ContentPackGuide guide = installed.guide();
+        GuideNetwork.GuideHelloS2C.GuideInfo info = new GuideNetwork.GuideHelloS2C.GuideInfo(
+                installed.packId(), guide.id(), guide.version(), guide.totalPages(),
+                guide.contentDigest());
+
+        // Client-local control plane says the guide system is disabled.
+        ContentPackRuntime.setControlPlane(
+                ContentControlPlane.of(List.of(), List.of("chemical_lab_manual"), false));
+        assertEquals(GuideLauncher.State.DISABLED, GuideLauncher.state());
+        assertTrue(GuideLauncher.availableGuides().isEmpty());
+
+        // The dedicated server is authoritative: its hello reports AVAILABLE.
+        GuideClientSync.acceptHello(new GuideNetwork.GuideHelloS2C(
+                GuideNetwork.PROTOCOL_VERSION, GuideState.AVAILABLE, 1L, false, List.of(info)));
+        assertEquals(GuideLauncher.State.AVAILABLE, GuideLauncher.state(),
+                "the client-local guide switch must not override the server state");
+        assertEquals(1, GuideLauncher.availableGuides().size());
+    }
+
+    @Test
+    void guideEnabledFalseIsDisabledNotEmptyOrLegacy()
+    {
+        ContentPack builtIn = ContentPack.load(builtInData(), PackIdentity.Source.BASE_OFFICIAL);
+        assertTrue(builtIn.apply().success());
+        ContentPackRuntime.setControlPlane(
+                ContentControlPlane.of(List.of(), List.of(), false));
+
+        assertEquals(GuideLauncher.State.DISABLED, GuideLauncher.state());
+        assertTrue(GuideLauncher.availableGuides().isEmpty());
+        assertTrue(GuideLauncher.state() != GuideLauncher.State.LEGACY_FALLBACK);
+        assertEquals(GuideState.DISABLED, GuideServer.catalog().state());
+    }
+
+    @Test
+    void localGuideSystemDisableWinsOverLegacyServerFallback()
+    {
+        ContentPackRuntime.setControlPlane(
+                ContentControlPlane.of(List.of(), List.of(), false));
+        GuideClientSync.acceptHello(new GuideNetwork.GuideHelloS2C(
+                GuideNetwork.PROTOCOL_VERSION, GuideState.LEGACY_FALLBACK, 1L, false, List.of()));
+
+        assertEquals(GuideLauncher.State.DISABLED, GuideLauncher.state());
+        assertTrue(GuideLauncher.state() != GuideLauncher.State.LEGACY_FALLBACK,
+                "an explicit disable must never open the old GuideScreen");
+    }
+
+    @Test
+    void locallyDisabledGuideWinsOverLegacyServerFallback()
+    {
+        ContentPack builtIn = ContentPack.load(builtInData(), PackIdentity.Source.BASE_OFFICIAL);
+        assertTrue(builtIn.apply().success());
+        ContentPackRuntime.setControlPlane(
+                ContentControlPlane.of(List.of(), List.of("chemical_lab_manual"), true));
+        GuideClientSync.acceptHello(new GuideNetwork.GuideHelloS2C(
+                GuideNetwork.PROTOCOL_VERSION, GuideState.LEGACY_FALLBACK, 1L, false, List.of()));
+
+        assertEquals(GuideLauncher.State.DISABLED, GuideLauncher.state());
+        assertTrue(GuideLauncher.state() != GuideLauncher.State.LEGACY_FALLBACK,
+                "a P2a explicit guide disable must not be bypassed by a legacy server state");
     }
 }

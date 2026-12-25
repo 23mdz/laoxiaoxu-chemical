@@ -259,7 +259,10 @@ public final class GuideClientSync
         if (store == null || store.isReadOnly()) return;
 
         List<GuideNetwork.GuideLegacyImportC2S.Entry> imports = new ArrayList<>();
-        for (ContentPackRuntime.InstalledGuide installed : ContentPackRuntime.installedGuides())
+        // The server hello is authoritative; a client-local control-plane guide
+        // switch must not suppress the one-time import the server allowed.
+        for (ContentPackRuntime.InstalledGuide installed
+                : ContentPackRuntime.installedGuidesIgnoringControlPlane())
         {
             ContentPackGuide guide = installed.guide();
             GuideClientSession.HelloGuide hello;

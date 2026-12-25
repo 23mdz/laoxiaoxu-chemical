@@ -164,7 +164,33 @@ public final class GuidePickerScreen extends Screen
     {
         int index = page * PAGE_SIZE + slot;
         if (index < 0 || index >= guides.size()) return;
-        Minecraft.getInstance().setScreen(new ContentGuideScreen(guides.get(index)));
+        ContentPackGuide guide = guides.get(index);
+        if (!GuideLauncher.availableGuides().contains(guide))
+        {
+            // The guide was disabled/removed while the picker was open; choose
+            // again from the current runtime instead of opening stale content.
+            GuideLauncher.open();
+            return;
+        }
+        Minecraft.getInstance().setScreen(new ContentGuideScreen(guide));
+    }
+
+    @Override
+    public void tick()
+    {
+        super.tick();
+        // P3a: keep the picker in sync with guide.enabled / disabled_guides /
+        // content reloads; a changed list re-enters the state chooser.
+        List<ContentPackGuide> current;
+        try
+        {
+            current = GuideLauncher.availableGuides();
+        }
+        catch (RuntimeException e)
+        {
+            current = List.of();
+        }
+        if (!current.equals(guides)) GuideLauncher.open();
     }
 
     // ------------------------------------------------------------- render

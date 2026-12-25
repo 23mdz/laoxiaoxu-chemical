@@ -54,8 +54,19 @@ public final class GuideLauncher
         {
             if (override == State.AVAILABLE)
                 return availableGuides().isEmpty() ? State.EMPTY : State.AVAILABLE;
+            // Explicit disable still wins over a legacy server fallback
+            // (ADR-001 D3 supplement: an explicit disable must never fall back
+            // to the old GuideScreen). Other server states and an AVAILABLE
+            // server remain authoritative and are handled here/above.
+            if (override == State.LEGACY_FALLBACK
+                    && (!ContentPackRuntime.guideSystemEnabled()
+                    || ContentPackRuntime.guideDisabledSignal()))
+                return State.DISABLED;
             return override;
         }
+        // A local control-plane guide disable is explicit and wins over content
+        // errors and the legacy fallback, but only when no server state is known.
+        if (!ContentPackRuntime.guideSystemEnabled()) return State.DISABLED;
         List<ContentPackGuide> guides;
         try
         {
@@ -69,7 +80,8 @@ public final class GuideLauncher
         {
             return resolve(guides, ContentPackRuntime.guideDeclared(),
                     ContentPackRuntime.guideDisabledSignal(),
-                    ContentPackRuntime.guideRejected());
+                    ContentPackRuntime.guideRejected(),
+                    ContentPackRuntime.guideSystemEnabled());
         }
         catch (RuntimeException e)
         {
@@ -86,6 +98,18 @@ public final class GuideLauncher
     static State resolve(List<ContentPackGuide> usableGuides, boolean guideDeclared,
                          boolean guideDisabled, boolean guideError)
     {
+        return resolve(usableGuides, guideDeclared, guideDisabled, guideError, true);
+    }
+
+    /**
+     * P3a extension of the pure resolver: a control-plane
+     * {@code guide.enabled=false} always resolves to DISABLED (explicit disable
+     * wins over every other state and over the legacy fallback).
+     */
+    static State resolve(List<ContentPackGuide> usableGuides, boolean guideDeclared,
+                         boolean guideDisabled, boolean guideError, boolean guideSystemEnabled)
+    {
+        if (!guideSystemEnabled) return State.DISABLED;
         if (usableGuides != null && !usableGuides.isEmpty()) return State.AVAILABLE;
         if (guideDisabled) return State.DISABLED;
         if (guideError) return State.ERROR;
@@ -96,7 +120,13 @@ public final class GuideLauncher
     /** All installed guides that can be displayed, in runtime order. */
     public static List<ContentPackGuide> availableGuides()
     {
-        List<ContentPackGuide> guides = ContentPackRuntime.guides();
+        // P3a: once a server guide state is known, the server's guide set is
+        // authoritative; local control-plane guide switches must not hide a
+        // guide the server announced as AVAILABLE. P2b's hello/digest matching
+        // still filters this list.
+        List<ContentPackGuide> guides = GuideClientSync.stateOverride() != null
+                ? ContentPackRuntime.guidesIgnoringControlPlane()
+                : ContentPackRuntime.guides();
         if (guides == null || guides.isEmpty()) return List.of();
         List<ContentPackGuide> usable = new ArrayList<>();
         for (ContentPackGuide guide : guides)

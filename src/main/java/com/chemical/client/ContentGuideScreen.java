@@ -59,6 +59,8 @@ public final class ContentGuideScreen extends Screen
 
     private final GuideBookView view;
     private GuideProgressStore progressStore;
+    /** Set when a reload/disable makes this open screen stale; suppress its final save. */
+    private boolean progressWritesSuppressed;
     private boolean progressRestored;
     private boolean closeProgressSaved;
     private int panelX;
@@ -246,6 +248,7 @@ public final class ContentGuideScreen extends Screen
      */
     private void saveCurrentProgress(boolean closing)
     {
+        if (progressWritesSuppressed) return;
         if (GuideClientSync.progressMode() == GuideClientSession.Mode.SERVER)
         {
             sendServerProgress(closing);
@@ -342,6 +345,26 @@ public final class ContentGuideScreen extends Screen
     public void tick()
     {
         super.tick();
+        // P3a: guide.enabled=false / disabled_guides / a reload can remove the
+        // current guide while this screen is open. Leave the screen through the
+        // same state chooser instead of keeping a stale guide interactive.
+        boolean available;
+        try
+        {
+            available = GuideLauncher.availableGuides().contains(view.guide());
+        }
+        catch (RuntimeException e)
+        {
+            available = false;
+        }
+        if (!available)
+        {
+            // The screen is being left because its guide is no longer enabled;
+            // removed() must not save progress for stale content.
+            progressWritesSuppressed = true;
+            GuideLauncher.open();
+            return;
+        }
         syncServerPage();
     }
 

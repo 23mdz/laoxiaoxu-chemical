@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,6 +41,10 @@ import java.util.TreeMap;
  * returned as {@link Outcome} diagnostics. Content id conflicts between
  * <em>different</em> pack ids and rollback on failure belong to the loader
  * transaction (P1b) and are not decided here.</p>
+ *
+ * <p>P3a: {@link #plan(List, Collection)} first excludes pack ids disabled by the
+ * control plane ({@link Outcome#DISABLED}) before any priority/version decision;
+ * a disabled pack never blocks startup.</p>
  */
 public final class ContentPackLoadPlan
 {
@@ -53,12 +58,21 @@ public final class ContentPackLoadPlan
         /** Same pack id, source priority, version and content digest as the active candidate. */
         DUPLICATE,
         /** Same pack id, source priority and version but a different content digest. */
-        CONFLICT
+        CONFLICT,
+        /** The pack id is disabled by the control plane; no candidate is loaded. */
+        DISABLED
     }
 
     /** One discovered pack candidate. */
-    public record Candidate(Path directory, PackIdentity identity, String digest)
+    public record Candidate(Path directory, PackIdentity identity, String digest,
+                            boolean guideDeclared)
     {
+        /** Backward-compatible constructor for candidates without manifest metadata. */
+        public Candidate(Path directory, PackIdentity identity, String digest)
+        {
+            this(directory, identity, digest, false);
+        }
+
         public Candidate
         {
             if (directory == null)
@@ -132,8 +146,25 @@ public final class ContentPackLoadPlan
      */
     public static Result plan(List<Candidate> candidates)
     {
+        return plan(candidates, Set.of());
+    }
+
+    /**
+     * Selects active candidates while filtering pack ids disabled by the control
+     * plane. A disabled pack id is decided before source priority/version
+     * selection: every candidate of that id receives the {@link Outcome#DISABLED}
+     * disposition, no candidate is activated, and one bounded warning is
+     * reported. No error is raised, so a conflicting/disabled pack cannot block
+     * startup.
+     */
+    public static Result plan(List<Candidate> candidates, Collection<String> disabledPackIds)
+    {
         if (candidates == null || candidates.isEmpty())
             return new Result(List.of(), List.of(), List.of());
+        Set<String> disabled = new LinkedHashSet<>();
+        if (disabledPackIds != null)
+            for (String id : disabledPackIds)
+                if (id != null && !id.isBlank()) disabled.add(id.trim());
         Map<String, List<Candidate>> groups = new TreeMap<>();
         for (Candidate candidate : candidates)
         {
@@ -149,6 +180,16 @@ public final class ContentPackLoadPlan
         {
             List<Candidate> sorted = new ArrayList<>(group.getValue());
             sorted.sort(ORDER);
+            if (disabled.contains(group.getKey()))
+            {
+                for (Candidate candidate : sorted)
+                    resolutions.add(new Resolution(candidate, Outcome.DISABLED,
+                            "disabled by config/chemical/content_packs.json control plane"));
+                warnings.add("pack_id '" + group.getKey()
+                        + "' is disabled by config/chemical/content_packs.json; "
+                        + sorted.size() + " candidate(s) not loaded");
+                continue;
+            }
             int topPriority = sorted.get(0).identity().source().priority();
             List<Candidate> priorityGroup = new ArrayList<>();
             for (Candidate candidate : sorted)
@@ -256,7 +297,8 @@ public final class ContentPackLoadPlan
         {
             throw new ContentPackException(List.of("content_pack.json: " + message(e)));
         }
-        return new Candidate(base, identity, digest(base, data));
+        return new Candidate(base, identity, digest(base, data),
+                data.manifest().content().containsKey(ContentPackManifest.GUIDES));
     }
 
     /**

@@ -122,6 +122,12 @@ public final class ContentReload
             try
             {
                 ContentPack pack = ContentPack.load(packDir);
+                if (ContentPackRuntime.controlPlane().isPackDisabled(pack.packId()))
+                {
+                    warnings.add(packDir.getFileName() + ": pack '" + pack.packId()
+                            + "' is disabled by config/chemical/content_packs.json; skipped");
+                    continue;
+                }
                 packs.add(pack);
                 warnings.addAll(pack.warnings());
             }

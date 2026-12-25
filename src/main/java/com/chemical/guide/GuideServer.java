@@ -20,6 +20,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Server-authoritative guide progress for P2b (ADR-001 D6, §8).
@@ -162,9 +163,17 @@ public final class GuideServer
                         guide == null ? "?" : guide.id(), e.getMessage());
             }
         }
-        return GuideCatalog.of(guides, ContentPackRuntime.guideDeclaredIds(),
-                ContentPackRuntime.guideDisabledIds(), ContentPackRuntime.guideDeclared(),
-                ContentPackRuntime.guideRejected(), ContentPackRuntime.guideDisabledSignal());
+        Set<String> declaredIds = ContentPackRuntime.guideDeclaredIds();
+        // P3a: guide.enabled=false closes the whole system; every declared guide
+        // authorizes as GUIDE_DISABLED (not unknown) and the hello advertises
+        // DISABLED. The control-plane disabled_guides list uses the same
+        // explicit-disable path as a manifest disabled/removed guide id.
+        boolean systemDisabled = !ContentPackRuntime.guideSystemEnabled();
+        Set<String> disabledIds = systemDisabled
+                ? declaredIds : ContentPackRuntime.guideDisabledIds();
+        return GuideCatalog.of(guides, declaredIds, disabledIds,
+                ContentPackRuntime.guideDeclared(), ContentPackRuntime.guideRejected(),
+                systemDisabled || ContentPackRuntime.guideDisabledSignal());
     }
 
     // ------------------------------------------------------------- updates
@@ -232,7 +241,8 @@ public final class GuideServer
         LoadedData loaded = load(player);
         GuideProgressModel model = loaded.model();
         GuideCatalog catalog = catalog();
-        if (!legacyImportEnabled || model.isReadOnly())
+        if (!legacyImportEnabled || model.isReadOnly()
+                || catalog.state() != GuideState.AVAILABLE)
         {
             sendImportAck(player, false, false, 0, 0);
             sendSnapshot(player, catalog, model);

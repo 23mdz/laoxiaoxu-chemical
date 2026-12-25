@@ -103,6 +103,32 @@ public final class ContentPackLoader
         ContentPackLoadReport.Builder combined = ContentPackLoadReport.builder("content-packs");
         ContentPackManifest merged = ContentPackManifest.empty();
         lastPlan = new ContentPackLoadPlan.Result(List.of(), List.of(), List.of());
+        // P3a: the control plane is administrative input and is read before any
+        // candidate is planned. A missing/broken file degrades to defaults; it
+        // can never prevent startup.
+        ContentControlPlane control = ContentControlPlane.defaults();
+        try
+        {
+            Path controlFile = FMLPaths.CONFIGDIR.get().resolve("chemical")
+                    .resolve(ContentControlPlane.FILE_NAME);
+            control = ContentControlPlane.read(controlFile);
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            combined.warning("control plane: cannot resolve config path: " + e);
+        }
+        ContentPackRuntime.setControlPlane(control);
+        ContentPackRuntime.setDisabledPackGuideDeclarations(List.of());
+        for (String diagnostic : control.diagnostics())
+        {
+            ChemicalMod.LOGGER.warn("Content control plane: {}", diagnostic);
+            combined.warning("control plane: " + diagnostic);
+        }
+        if (!control.disabledPacks().isEmpty() || !control.disabledGuides().isEmpty()
+                || !control.guideEnabled())
+            ChemicalMod.LOGGER.info("Content control plane: disabled packs={}, disabled guides={},"
+                            + " guide.enabled={}", control.disabledPacks(), control.disabledGuides(),
+                    control.guideEnabled());
         Set<Path> seen = new LinkedHashSet<>();
         Map<Path, PackDir> manifestDirs = new LinkedHashMap<>();
         List<ContentPackManifest> deletionOnly = new ArrayList<>();
@@ -118,9 +144,13 @@ public final class ContentPackLoader
                 if (!Files.isRegularFile(manifest) || !seen.add(manifest)) continue;
                 ContentPackManifest read = read(manifest, combined);
                 merged = ContentPackManifest.merge(merged, read);
-                if (read.hasContent() && dir.getParent() != null)
+                if (read.hasContent())
                 {
-                    Path packDir = dir.getParent();
+                    // The manifest and all payload paths are relative to
+                    // data/chemical (P3a fix: the P1a change passed the parent
+                    // data/ directory, so the built-in and mod packs were never
+                    // discoverable in a real game).
+                    Path packDir = dir;
                     String modId = mod.getModId();
                     PackIdentity.Source source = ChemicalMod.MODID.equals(modId)
                             ? PackIdentity.Source.BASE_OFFICIAL : PackIdentity.Source.MOD_JAR;
@@ -152,8 +182,10 @@ public final class ContentPackLoader
             combined.schemaVersion(merged.schemaVersion());
             for (ContentPackManifest manifest : deletionOnly)
             {
-                apply(manifest);
-                for (String id : manifest.allIds()) combined.removed(id);
+                // P3a: core ids are protected; only effective ids are removed.
+                CoreContent.Filtered filtered = CoreContent.filter(manifest.allIds());
+                apply(manifest, combined);
+                for (String id : filtered.ids()) combined.removed(id);
             }
 
             Path packsDir = configDir.resolve("contentpacks");
@@ -175,7 +207,8 @@ public final class ContentPackLoader
 
             if (!combined.hasErrors())
                 ChemicalMod.LOGGER.info("Content pack: {} ids disabled/removed (schema {}, {} content pack(s))",
-                        merged.allIds().size(), merged.schemaVersion(), LOADED_PACKS.size());
+                        CoreContent.filter(merged.allIds()).ids().size(), merged.schemaVersion(),
+                        LOADED_PACKS.size());
             else
                 ChemicalMod.LOGGER.warn("Content packs loaded with problems: {}", combined.build().summary());
         }
@@ -213,10 +246,20 @@ public final class ContentPackLoader
                 // The normal load path reports the same manifest/content problem.
             }
         }
-        ContentPackLoadPlan.Result plan = ContentPackLoadPlan.plan(probes);
+        ContentPackLoadPlan.Result plan = ContentPackLoadPlan.plan(probes,
+                ContentPackRuntime.controlPlane().disabledPacks());
         lastPlan = plan;
         for (String warning : plan.warnings()) combined.warning(warning);
         for (String error : plan.errors()) combined.error(error);
+        // P3a: a pack disabled by the control plane is not loaded, but if its
+        // manifest declared guides the environment still counts as
+        // guide-capable (EMPTY instead of the legacy GuideScreen fallback).
+        List<String> disabledGuideDecls = new ArrayList<>();
+        for (ContentPackLoadPlan.Resolution resolution : plan.resolutions())
+            if (resolution.outcome() == ContentPackLoadPlan.Outcome.DISABLED
+                    && resolution.candidate().guideDeclared())
+                disabledGuideDecls.add(resolution.candidate().identity().packId());
+        ContentPackRuntime.setDisabledPackGuideDeclarations(disabledGuideDecls);
         Set<Path> activePaths = new LinkedHashSet<>();
         for (ContentPackLoadPlan.Candidate active : plan.active())
             activePaths.add(active.directory());
@@ -281,6 +324,18 @@ public final class ContentPackLoader
         PackIdentity.Source resolvedSource =
                 source == null ? PackIdentity.Source.CONFIG_PACK : source;
         String packId = failurePackId(directory, resolvedSource, sourceName);
+        // The control plane is keyed by the actual pack identity (explicit
+        // pack_id when present, otherwise the deterministic legacy derivation).
+        String declaredId = declaredPackId(directory, resolvedSource, sourceName);
+        String effectiveId = declaredId == null ? packId : declaredId;
+        if (ContentPackRuntime.controlPlane().isPackDisabled(effectiveId))
+        {
+            String message = "content pack '" + effectiveId
+                    + "' is disabled by config/chemical/content_packs.json; not loaded";
+            ChemicalMod.LOGGER.info("{}", message);
+            lastReport = failure(effectiveId, List.of(message));
+            return lastReport;
+        }
 
         AppliedPack previous = activeAppliedByDirectory(normalizedDirectoryOrNull(directory));
         if (previous == null)
@@ -384,8 +439,19 @@ public final class ContentPackLoader
     {
         ContentPackLoadReport.Builder report = ContentPackLoadReport.builder(pack.packId())
                 .schemaVersion(pack.manifest().schemaVersion()).identity(pack.identity());
+        // P3a: core ids in a manifest disabled/removed list are ineffective and
+        // only produce a bounded warning.
+        CoreContent.Filtered filtered = CoreContent.filter(pack.manifest().allIds());
+        if (!filtered.protectedIds().isEmpty())
+        {
+            String warning = CoreContent.diagnostic(
+                    "content pack '" + pack.packId() + "' manifest disabled/removed",
+                    filtered.protectedIds());
+            ChemicalMod.LOGGER.warn("{}", warning);
+            report.warning(warning);
+        }
         ContentPackTransaction.Deletions deletions =
-                ContentPackTransaction.Deletions.capture(pack.manifest().allIds());
+                ContentPackTransaction.Deletions.capture(filtered.ids());
         ContentPackLoadReport applied = null;
         boolean appliedOk = false;
         try
@@ -407,7 +473,7 @@ public final class ContentPackLoader
         }
         report.merge(applied);
         if (!appliedOk) return report.build();
-        for (String id : pack.manifest().allIds()) report.removed(id);
+        for (String id : filtered.ids()) report.removed(id);
         recordApplied(pack, deletions);
         lastReport = report.build();
         return lastReport;
@@ -428,12 +494,30 @@ public final class ContentPackLoader
     /** Applies a manifest (deletions; also used by self-tests and the game entry point). */
     public static void apply(ContentPackManifest manifest)
     {
+        apply(manifest, null);
+    }
+
+    /**
+     * P3a: applies a deletion-only manifest while protecting core ids. The
+     * optional report receives the same bounded core diagnostic; the public
+     * entry point only logs it.
+     */
+    private static void apply(ContentPackManifest manifest, ContentPackLoadReport.Builder report)
+    {
         if (manifest == null) return;
+        CoreContent.Filtered filtered = CoreContent.filter(manifest.allIds());
+        if (!filtered.protectedIds().isEmpty())
+        {
+            String warning = CoreContent.diagnostic("manifest disabled/removed",
+                    filtered.protectedIds());
+            ChemicalMod.LOGGER.warn("Content pack manifest: {}", warning);
+            if (report != null) report.warning(warning);
+        }
         // P2a: deletion-only manifests keep their old content-deletion
         // semantics; ids matching a declared guide become explicit guide
         // disable signals (no new manifest field).
-        ContentPackRuntime.recordDisabledIds(manifest.allIds());
-        for (String id : manifest.allIds())
+        ContentPackRuntime.recordDisabledIds(filtered.ids());
+        for (String id : filtered.ids())
         {
             SubstanceManager.remove(id);
             ReactionRegistry.remove(id);

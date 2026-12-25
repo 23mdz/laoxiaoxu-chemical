@@ -133,9 +133,83 @@ public final class ContentPackRuntime
     }
 
     private static volatile State current = State.empty();
+    /**
+     * P3a control plane read from {@code config/chemical/content_packs.json}.
+     * It is kept outside {@link State} because it is administrative input, not
+     * a pack contribution; snapshots never roll it back. Tests and the loader
+     * set it explicitly.
+     */
+    private static volatile ContentControlPlane controlPlane = ContentControlPlane.defaults();
+    /**
+     * P3a: pack ids disabled by the control plane whose manifest declares a
+     * guides section. Their content is not loaded, but the environment still
+     * counts as guide-capable so "official pack disabled" resolves to EMPTY
+     * instead of the legacy {@code GuideScreen} fallback.
+     */
+    private static volatile Set<String> disabledPackGuideDeclarations = Set.of();
 
     private ContentPackRuntime()
     {
+    }
+
+    /**
+     * P3a: replaces the active control plane. The loader calls this after
+     * reading {@code config/chemical/content_packs.json}; tests call it
+     * directly. Only the guide-relevant fields change the runtime generation
+     * (so a server hello/snapshot is refreshed); pack selection is applied by
+     * the loader's plan.
+     */
+    public static synchronized void setControlPlane(ContentControlPlane plane)
+    {
+        ContentControlPlane next = plane == null ? ContentControlPlane.defaults() : plane;
+        ContentControlPlane previous = controlPlane;
+        controlPlane = next;
+        boolean changed = !previous.disabledPacks().equals(next.disabledPacks())
+                || !previous.disabledGuides().equals(next.disabledGuides())
+                || previous.guideEnabled() != next.guideEnabled();
+        if (changed)
+        {
+            State state = current;
+            current = new State(state.packs(), state.guidePacks(), state.rootDisabledIds(),
+                    state.generation() + 1, state.ionicGeneration());
+        }
+    }
+
+    /** The active control plane (defaults when no file was read). */
+    public static ContentControlPlane controlPlane()
+    {
+        return controlPlane;
+    }
+
+    /** P3a: true when the control plane enables the guide system (default). */
+    public static boolean guideSystemEnabled()
+    {
+        return controlPlane.guideEnabled();
+    }
+
+    /**
+     * P3a: records which control-plane-disabled packs declare guides. Called by
+     * the loader's plan phase; replacing the set bumps the generation when it
+     * changes.
+     */
+    public static synchronized void setDisabledPackGuideDeclarations(Collection<String> packIds)
+    {
+        Set<String> next = new LinkedHashSet<>();
+        if (packIds != null)
+            for (String id : packIds)
+                if (id != null && !id.isBlank()) next.add(id.trim());
+        Set<String> copy = Set.copyOf(next);
+        if (copy.equals(disabledPackGuideDeclarations)) return;
+        disabledPackGuideDeclarations = copy;
+        State state = current;
+        current = new State(state.packs(), state.guidePacks(), state.rootDisabledIds(),
+                state.generation() + 1, state.ionicGeneration());
+    }
+
+    /** P3a: pack ids of disabled packs whose manifest declared guides. */
+    public static Set<String> disabledPackGuideDeclarations()
+    {
+        return disabledPackGuideDeclarations;
     }
 
     /**
@@ -186,12 +260,22 @@ public final class ContentPackRuntime
     public static synchronized List<ContentPackGuide> guides()
     {
         syncWithIonicCatalog();
-        Set<String> disabled = disabledIds(current);
-        Map<String, ContentPackGuide> merged = new LinkedHashMap<>();
-        for (PackContent content : current.packs().values())
-            for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
-                if (!disabled.contains(entry.getKey())) merged.put(entry.getKey(), entry.getValue());
-        return List.copyOf(merged.values());
+        if (!controlPlane.guideEnabled()) return List.of();
+        return mergeGuides(current, disabledIds(current));
+    }
+
+    /**
+     * P3a: the server-authoritative display view. It ignores the local control
+     * plane's guide switches (and lets the server hello decide) while still
+     * applying manifest-level guide disable/removal. Client code uses it only
+     * when a server guide state is already known, so a client-local
+     * {@code guide.enabled=false} or {@code disabled_guides} cannot hide guides
+     * the server announced as AVAILABLE.
+     */
+    public static synchronized List<ContentPackGuide> guidesIgnoringControlPlane()
+    {
+        syncWithIonicCatalog();
+        return mergeGuides(current, manifestDisabledIds(current));
     }
 
     /**
@@ -202,14 +286,19 @@ public final class ContentPackRuntime
     public static synchronized List<InstalledGuide> installedGuides()
     {
         syncWithIonicCatalog();
-        Set<String> disabled = disabledIds(current);
-        Map<String, InstalledGuide> merged = new LinkedHashMap<>();
-        for (PackContent content : current.packs().values())
-            for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
-                if (!disabled.contains(entry.getKey()))
-                    merged.put(entry.getKey(),
-                            new InstalledGuide(content.identity(), entry.getValue()));
-        return List.copyOf(merged.values());
+        if (!controlPlane.guideEnabled()) return List.of();
+        return mergeInstalledGuides(current, disabledIds(current));
+    }
+
+    /**
+     * P3a: same as {@link #installedGuides()} but ignores the local control
+     * plane's guide switches. Used by the client only while a server guide
+     * state is authoritative (for example the one-time legacy import).
+     */
+    public static synchronized List<InstalledGuide> installedGuidesIgnoringControlPlane()
+    {
+        syncWithIonicCatalog();
+        return mergeInstalledGuides(current, manifestDisabledIds(current));
     }
 
     /**
@@ -253,6 +342,7 @@ public final class ContentPackRuntime
     {
         if (guideId == null || guideId.isBlank()) return Optional.empty();
         syncWithIonicCatalog();
+        if (!controlPlane.guideEnabled()) return Optional.empty();
         if (disabledIds(current).contains(guideId.trim())) return Optional.empty();
         String normalized = guideId.trim();
         for (PackContent content : current.packs().values())
@@ -272,6 +362,7 @@ public final class ContentPackRuntime
     public static synchronized boolean guideDeclared()
     {
         syncWithIonicCatalog();
+        if (!disabledPackGuideDeclarations.isEmpty()) return true;
         for (GuideInfo info : current.guidePacks().values())
             if (info.declared()) return true;
         for (PackContent content : current.packs().values())
@@ -438,7 +529,9 @@ public final class ContentPackRuntime
         Map<Path, PackContent> packs = new LinkedHashMap<>(state.packs());
         Map<Path, GuideInfo> guidePacks = new LinkedHashMap<>(state.guidePacks());
 
-        Set<String> manifestIds = new LinkedHashSet<>(pack.manifest().allIds());
+        // P3a: core ids in a manifest disabled/removed list are diagnostic-only.
+        CoreContent.Filtered manifestFilter = CoreContent.filter(pack.manifest().allIds());
+        Set<String> manifestIds = new LinkedHashSet<>(manifestFilter.ids());
         Set<String> disabled = disabledIds(state);
         disabled.addAll(manifestIds);
         boolean declared = pack.guideDeclared();
@@ -447,6 +540,10 @@ public final class ContentPackRuntime
 
         List<String> warnings = new ArrayList<>();
         List<String> errors = new ArrayList<>();
+        if (!manifestFilter.protectedIds().isEmpty())
+            warnings.add(CoreContent.diagnostic(
+                    "content pack '" + pack.identity().packId() + "' manifest disabled/removed",
+                    manifestFilter.protectedIds()));
         boolean rejected = !pack.guideProblems().isEmpty();
         if (rejected) errors.addAll(pack.guideProblems());
 
@@ -458,7 +555,7 @@ public final class ContentPackRuntime
                 if (disabled.contains(guide.id()))
                 {
                     warnings.add("guide '" + guide.id()
-                            + "' is disabled by a manifest disabled/removed list");
+                            + "' is disabled by a manifest disabled/removed list or the control plane");
                     continue;
                 }
                 candidates.add(guide);
@@ -524,11 +621,15 @@ public final class ContentPackRuntime
     static synchronized void recordDisabledIds(Collection<String> ids)
     {
         if (ids == null || ids.isEmpty()) return;
+        // P3a: core ids can never be disabled, even when a caller missed the
+        // loader-side filter.
+        List<String> effective = CoreContent.filter(ids).ids();
+        if (effective.isEmpty()) return;
         syncWithIonicCatalog();
         State state = current;
         Set<String> root = new LinkedHashSet<>(state.rootDisabledIds());
         boolean changed = false;
-        for (String id : ids)
+        for (String id : effective)
             if (id != null && !id.isBlank()) changed |= root.add(id);
         if (!changed) return;
         current = new State(state.packs(), state.guidePacks(), Set.copyOf(root),
@@ -565,9 +666,15 @@ public final class ContentPackRuntime
     {
         syncWithIonicCatalog();
         State state = current;
+        ContentControlPlane previousControl = controlPlane;
+        boolean hadGuideControls = previousControl != null
+                && (!previousControl.disabledGuides().isEmpty() || !previousControl.guideEnabled());
+        boolean hadGuideDeclarations = !disabledPackGuideDeclarations.isEmpty();
+        controlPlane = ContentControlPlane.defaults();
+        disabledPackGuideDeclarations = Set.of();
         if (!samePublished(Map.of())) IonicRegistry.setPublished(List.of());
         boolean had = !state.packs().isEmpty() || !state.guidePacks().isEmpty()
-                || !state.rootDisabledIds().isEmpty();
+                || !state.rootDisabledIds().isEmpty() || hadGuideControls || hadGuideDeclarations;
         current = new State(Map.of(), Map.of(), Set.of(), had ? state.generation() + 1
                 : state.generation(), IonicRegistry.generation());
     }
@@ -660,7 +767,38 @@ public final class ContentPackRuntime
     {
         Set<String> disabled = new LinkedHashSet<>(state.rootDisabledIds());
         for (GuideInfo info : state.guidePacks().values()) disabled.addAll(info.disabledIds());
-        return disabled;
+        ContentControlPlane plane = controlPlane;
+        if (plane != null) disabled.addAll(plane.disabledGuides());
+        // P3a: a core id can never be disabled through any path.
+        return new LinkedHashSet<>(CoreContent.filter(disabled).ids());
+    }
+
+    /** Manifest-level disabled ids only, ignoring the control plane's guide switches. */
+    private static Set<String> manifestDisabledIds(State state)
+    {
+        Set<String> disabled = new LinkedHashSet<>(state.rootDisabledIds());
+        for (GuideInfo info : state.guidePacks().values()) disabled.addAll(info.disabledIds());
+        return new LinkedHashSet<>(CoreContent.filter(disabled).ids());
+    }
+
+    private static List<ContentPackGuide> mergeGuides(State state, Set<String> disabled)
+    {
+        Map<String, ContentPackGuide> merged = new LinkedHashMap<>();
+        for (PackContent content : state.packs().values())
+            for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
+                if (!disabled.contains(entry.getKey())) merged.put(entry.getKey(), entry.getValue());
+        return List.copyOf(merged.values());
+    }
+
+    private static List<InstalledGuide> mergeInstalledGuides(State state, Set<String> disabled)
+    {
+        Map<String, InstalledGuide> merged = new LinkedHashMap<>();
+        for (PackContent content : state.packs().values())
+            for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
+                if (!disabled.contains(entry.getKey()))
+                    merged.put(entry.getKey(),
+                            new InstalledGuide(content.identity(), entry.getValue()));
+        return List.copyOf(merged.values());
     }
 
     private static Map<String, ReactionTemplate> mergeTemplates(State state)

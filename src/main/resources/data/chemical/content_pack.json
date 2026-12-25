@@ -1,5 +1,7 @@
 {
   "schema_version": 4,
+  "pack_id": "chemical_official",
+  "version": "1.0.0",
   "disabled": [],
   "removed": [],
   "content": {

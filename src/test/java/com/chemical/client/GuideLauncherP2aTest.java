@@ -7,6 +7,7 @@ import com.chemical.content.ContentPackLoader;
 import com.chemical.content.ContentPackManifest;
 import com.chemical.content.ContentPackRegistry;
 import com.chemical.content.ContentPackRuntime;
+import com.chemical.content.PackIdentity;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,7 +115,7 @@ class GuideLauncherP2aTest
     void explicitDisableOfTheBuiltInGuideShowsDisabledStateNotLegacy() throws IOException
     {
         Path data = Path.of("src/main/resources/data/chemical").toAbsolutePath().normalize();
-        ContentPack builtIn = ContentPack.load(data);
+        ContentPack builtIn = ContentPack.load(data, PackIdentity.Source.BASE_OFFICIAL);
         ContentPackLoadReport applied = builtIn.apply();
         assertTrue(applied.success(), applied.summary());
         assertEquals(GuideLauncher.State.AVAILABLE, GuideLauncher.state());
@@ -178,7 +179,7 @@ class GuideLauncherP2aTest
     void thirdPartyGuideStaysVisibleAndSelectableNextToTheBuiltInManual() throws IOException
     {
         Path data = Path.of("src/main/resources/data/chemical").toAbsolutePath().normalize();
-        ContentPack builtIn = ContentPack.load(data);
+        ContentPack builtIn = ContentPack.load(data, PackIdentity.Source.BASE_OFFICIAL);
         assertTrue(builtIn.apply().success());
         Path thirdParty = writePack("third_party_pack", """
                 {"schema_version":4,"content":{"guides":["guides.json"]}}
@@ -230,5 +231,16 @@ class GuideLauncherP2aTest
         GuideEmptyScreen screen = new GuideEmptyScreen(state);
         assertEquals(1, screen.buildControlsForTest());
         assertEquals("chemical.guide.select.empty", screen.messageKeyForTest());
+    }
+
+    @Test
+    void controlPlaneGuideDisableWinsOverUsableGuidesAndLegacyFallback()
+    {
+        ContentPackGuide usable = guide("usable_guide");
+        assertEquals(GuideLauncher.State.DISABLED,
+                GuideLauncher.resolve(List.of(usable), false, false, false, false));
+        assertEquals(GuideLauncher.State.DISABLED,
+                GuideLauncher.resolve(List.of(), false, false, false, false),
+                "explicit disable must not fall back to the legacy screen");
     }
 }
