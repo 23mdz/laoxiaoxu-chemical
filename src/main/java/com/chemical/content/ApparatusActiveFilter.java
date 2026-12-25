@@ -3,24 +3,24 @@ package com.chemical.content;
 import com.chemical.apparatus.ApparatusRegistry;
 
 /**
- * P3b-2 internal test-only switch for the official-apparatus active view.
+ * P3b-2/P3b-5a active-view filter for official apparatus.
  *
- * <p>This is deliberately <em>not</em> a player-facing control: no config key,
- * command, network message or {@code com.chemical.api} entry reaches it, and
- * {@code disabled_packs: [chemical_official]} does not drive it. It exists only
- * so tests can exercise the boundary where official apparatus definitions are
- * absent from the active catalog while their Forge registration shell and old
- * NBT keep working. The default is off: the active catalog holds all 107
- * bundled apparatus types.</p>
+ * <p>P3b-5a wires the administrative control plane into this filter:
+ * {@code disabled_packs: ["chemical_official"]} hides every apparatus id owned
+ * by the official provider, while an empty (or absent) entry keeps all 107
+ * bundled apparatus types active. {@link ContentPackRuntime} applies the switch
+ * at startup, hot reload and whenever the control plane changes. There is no
+ * player-facing command, network message or {@code com.chemical.api} entry;
+ * the internal test setter below remains for focused boundary tests.</p>
  *
- * <p>Enabling it installs a {@link ApparatusRegistry} active-view exclusion
- * predicate that asks {@link ContentOwnership#provider} for each id; every id
- * owned by the {@code chemical_official} provider is hidden from the active view
- * (lookups, families, variants, sorted listings and
- * {@link ContentAvailability#present}), while the registration shell, the
- * family/alias metadata and old-item fallbacks stay intact. User-visible
- * control plane and guide semantics are untouched: the control plane still
- * reports official content as enabled unless its own config disables it.</p>
+ * <p>The filter hides matching ids from the active view (lookups, families,
+ * variants, sorted listings and {@link ContentAvailability#present}) while the
+ * registration shell, family/alias metadata and old-item fallbacks stay
+ * intact. {@link ContentAvailability#enabled} continues to follow the control
+ * plane; the predicate only changes the active view.</p>
+ *
+ * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
+ * gates are still missing (P3b-5b), so this class does not make P3 complete.</p>
  */
 public final class ApparatusActiveFilter
 {
@@ -29,18 +29,32 @@ public final class ApparatusActiveFilter
     }
 
     /**
-     * Installs or clears the internal official-apparatus active filter.
-     * {@code false} restores the default state (everything active).
+     * Internal test seam: installs or clears the official-apparatus active
+     * filter. {@code false} restores the default state (everything active)
+     * when the control plane does not disable the official pack.
      */
     public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
     {
-        ApparatusRegistry.setActiveExclusionForTests(enabled
+        applyControlPlane(enabled);
+    }
+
+    /**
+     * P3b-5a production path: installs (when {@code hideOfficial}) or clears the
+     * provider-based exclusion predicate. Package-private: only
+     * {@link OfficialContentGate} drives it from the control plane.
+     */
+    static synchronized void applyControlPlane(boolean hideOfficial)
+    {
+        ApparatusRegistry.setActiveExclusionForTests(hideOfficial
                 ? id -> ContentOwnership.provider(ContentOwnership.Kind.APPARATUS, id)
                         == ContentOwnership.Provider.OFFICIAL
                 : null);
     }
 
-    /** True when the internal official-apparatus active filter is installed. */
+    /**
+     * True when the official-apparatus active filter is installed, whether by
+     * the control plane (P3b-5a) or by the internal test seam.
+     */
     public static boolean isOfficialFilterEnabledForTests()
     {
         return ApparatusRegistry.hasActiveExclusionForTests();

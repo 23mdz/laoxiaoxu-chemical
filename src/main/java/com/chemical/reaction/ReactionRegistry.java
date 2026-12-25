@@ -60,9 +60,11 @@ public final class ReactionRegistry
      */
     private static final Set<String> PLATFORM_PSEUDO_IDS = Set.of("dry_contents", "evaporate_water");
     /**
-     * P3b-3 internal test hook: non-null hides matching ids from the active
-     * view only. Never populated from config, command or network; null by
-     * default.
+     * P3b-3/P3b-5a active-view exclusion: non-null hides matching ids from the
+     * active view only. Installed from the administrative control plane
+     * ({@code disabled_packs: ["chemical_official"]}) through
+     * {@code ReactionActiveFilter}, or by the internal test seam; never read
+     * from a command or network message. Null by default.
      */
     private static volatile Predicate<String> activeExclusionForTests;
     private static volatile boolean builtinLoaded = false;
@@ -85,21 +87,21 @@ public final class ReactionRegistry
     }
 
     /**
-     * P3b-3 internal test hook: installs (or clears, with {@code null}) the
-     * active-view exclusion predicate. The predicate receives a reaction id and
-     * returns true when that id must be hidden from lookups, listings,
-     * candidate queries and producer/consumer queries. The raw table, priority
-     * index and {@link #snapshot()} stay complete, so content-pack rollback and
-     * old NBT keep seeing the original definitions. Platform operation
-     * reactions ({@code op != none}) and the two pseudo reactions are never
-     * hidden. Default (null) keeps every reaction active.
+     * Installs (or clears, with {@code null}) the active-view exclusion
+     * predicate. The predicate receives a reaction id and returns true when
+     * that id must be hidden from lookups, listings, candidate queries and
+     * producer/consumer queries. The raw table, priority index and
+     * {@link #snapshot()} stay complete, so content-pack rollback and old NBT
+     * keep seeing the original definitions. Platform operation reactions
+     * ({@code op != none}) and the two pseudo reactions are never hidden.
+     * Default (null) keeps every reaction active.
      */
     public static synchronized void setActiveExclusionForTests(Predicate<String> exclusion)
     {
         activeExclusionForTests = exclusion;
     }
 
-    /** P3b-3 internal test hook: true when an active-view exclusion is installed. */
+    /** True when an active-view exclusion is installed (control plane or test seam). */
     public static boolean hasActiveExclusionForTests()
     {
         return activeExclusionForTests != null;

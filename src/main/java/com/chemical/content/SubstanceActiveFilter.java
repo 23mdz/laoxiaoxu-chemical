@@ -3,16 +3,16 @@ package com.chemical.content;
 import com.chemical.chemistry.SubstanceManager;
 
 /**
- * P3b-4 internal test-only switch for the official-substance active view.
+ * P3b-4/P3b-5a active-view filter for official substances.
  *
- * <p>This is deliberately <em>not</em> a player-facing control: no config key,
- * command, network message or {@code com.chemical.api} entry reaches it, and
- * {@code disabled_packs: [chemical_official]} does not drive it. It exists only
- * so tests can exercise the boundary where the 207 official non-water substance
- * definitions are absent from the active catalog while the raw table, the 60
- * element records, the 62 element-derived core substance records, old NBT and
- * the user control plane keep working. The default is off: the active catalog
- * holds all 208 authored substances plus the 62 element-derived records.</p>
+ * <p>P3b-5a wires the administrative control plane into this filter:
+ * {@code disabled_packs: ["chemical_official"]} hides the 207 official
+ * non-water substance definitions from the active catalog, while an empty (or
+ * absent) entry keeps all 208 authored substances plus the 62 element-derived
+ * records active. {@link ContentPackRuntime} applies the switch at startup,
+ * hot reload and whenever the control plane changes. There is no
+ * player-facing command, network message or {@code com.chemical.api} entry;
+ * the internal test setter below remains for focused boundary tests.</p>
  *
  * <p>Enabling it installs a {@link SubstanceManager} active-view exclusion
  * predicate that asks {@link ContentOwnership#provider} for each id; every id
@@ -24,7 +24,11 @@ import com.chemical.chemistry.SubstanceManager;
  * stay intact. Old container/item NBT tooltips degrade to the existing
  * placeholder instead of throwing, and chemistry/reaction paths skip sources
  * that reference a hidden substance rather than changing stoichiometry or
- * kinetics. User-visible control plane and guide semantics are untouched.</p>
+ * kinetics. {@link ContentAvailability#enabled} continues to follow the
+ * control plane; the predicate only changes the active view.</p>
+ *
+ * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
+ * gates are still missing (P3b-5b), so this class does not make P3 complete.</p>
  */
 public final class SubstanceActiveFilter
 {
@@ -33,18 +37,32 @@ public final class SubstanceActiveFilter
     }
 
     /**
-     * Installs or clears the internal official-substance active filter.
-     * {@code false} restores the default state (everything active).
+     * Internal test seam: installs or clears the official-substance active
+     * filter. {@code false} restores the default state (everything active)
+     * when the control plane does not disable the official pack.
      */
     public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
     {
-        SubstanceManager.setActiveExclusionForTests(enabled
+        applyControlPlane(enabled);
+    }
+
+    /**
+     * P3b-5a production path: installs (when {@code hideOfficial}) or clears the
+     * provider-based exclusion predicate. Package-private: only
+     * {@link OfficialContentGate} drives it from the control plane.
+     */
+    static synchronized void applyControlPlane(boolean hideOfficial)
+    {
+        SubstanceManager.setActiveExclusionForTests(hideOfficial
                 ? id -> ContentOwnership.provider(ContentOwnership.Kind.SUBSTANCE, id)
                         == ContentOwnership.Provider.OFFICIAL
                 : null);
     }
 
-    /** True when the internal official-substance active filter is installed. */
+    /**
+     * True when the official-substance active filter is installed, whether by
+     * the control plane (P3b-5a) or by the internal test seam.
+     */
     public static boolean isOfficialFilterEnabledForTests()
     {
         return SubstanceManager.hasActiveExclusionForTests();

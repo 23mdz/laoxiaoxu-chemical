@@ -35,11 +35,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * P3b-2 apparatus active-filter slice. The internal, test-only switch hides
- * official apparatus from the active catalog by provider ownership while the
- * registration shell (107 types, 71 non-family legacy variants), family/alias
- * metadata and old-NBT fallbacks stay complete. Default state, user control
- * plane and visible-entry rules must stay unchanged.
+ * P3b-2 apparatus active-filter slice, including the P3b-5a control-plane
+ * switch. The official-apparatus filter hides official apparatus from the
+ * active catalog by provider ownership while the registration shell (107
+ * types, 71 non-family legacy variants), family/alias metadata and old-NBT
+ * fallbacks stay complete. Default state, the control plane and visible-entry
+ * rules stay consistent.
  */
 class ApparatusActiveFilterTest
 {
@@ -211,23 +212,39 @@ class ApparatusActiveFilterTest
     }
 
     @Test
-    void userControlPlaneCannotTriggerTheInternalHalfFilter()
+    void disabledOfficialPackDrivesTheActiveFilterAndReEnableRestores() throws IOException
     {
         ContentPackRuntime.setControlPlane(ContentControlPlane.of(
                 List.of(PackIdentity.BASE_OFFICIAL_ID), List.of(), true));
         assertTrue(ContentPackRuntime.controlPlane().isPackDisabled(PackIdentity.BASE_OFFICIAL_ID));
-        assertFalse(ApparatusActiveFilter.isOfficialFilterEnabledForTests(),
-                "disabled_packs never installs the internal active filter");
-        assertEquals(107, ApparatusRegistry.all().size(),
-                "disabling the official pack alone leaves the active apparatus catalog intact");
+        assertTrue(ApparatusActiveFilter.isOfficialFilterEnabledForTests(),
+                "P3b-5a: disabled_packs drives the official apparatus active filter");
+        assertTrue(ApparatusRegistry.all().isEmpty());
+        assertTrue(ApparatusRegistry.families().isEmpty());
+        assertEquals(107, ApparatusRegistry.registrationCatalog().size(),
+                "the Forge registration shell keeps every item/block id");
+        Set<String> families = familyIds();
+        assertEquals(71, ApparatusRegistry.registrationCatalog().stream()
+                .filter(type -> !families.contains(type.id())).count(),
+                "71 non-family legacy variants stay registered");
+        assertEquals("beaker", ApparatusRegistry.getOrFallback("round_flask").id(),
+                "old NBT ids resolve through the registration shell, never throw");
 
         ContentAvailability.Status beaker =
                 ContentAvailability.status(ContentOwnership.Kind.APPARATUS, "beaker");
-        assertTrue(beaker.present(), "the P3b-0/P3b-1 gap is unchanged");
+        assertEquals(ContentOwnership.Provider.OFFICIAL, beaker.provider());
+        assertFalse(beaker.present(), "the active view hides official apparatus");
         assertFalse(beaker.enabled());
         assertFalse(beaker.available());
-        assertTrue(ContentPackRuntime.guideSystemEnabled(),
-                "guide semantics are untouched by the apparatus slice");
+        assertEquals(107, ContentOwnership.officialIds(ContentOwnership.Kind.APPARATUS).size(),
+                "ownership is unchanged by the active filter");
+
+        ContentPackRuntime.setControlPlane(ContentControlPlane.defaults());
+        assertFalse(ApparatusActiveFilter.isOfficialFilterEnabledForTests());
+        assertEquals(107, ApparatusRegistry.all().size());
+        assertEquals(36, ApparatusRegistry.families().size());
+        assertTrue(ApparatusRegistry.get("beaker").isPresent());
+        assertTrue(ApparatusRegistry.get("hydrometer").isPresent());
     }
 
     @Test

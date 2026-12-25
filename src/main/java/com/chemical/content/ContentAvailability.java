@@ -25,41 +25,25 @@ import java.util.Objects;
  *   <li>{@link Status#available()} - {@code present && enabled}.</li>
  * </ul>
  *
- * <p>Defaults are all enabled and (once loaded) present. P3a/P3b-1 deliberately
- * keep loading the 207 non-water official substances, 147 reactions and the 99
- * apparatus variants (107 types) through the existing loaders even when
- * {@code chemical_official} is disabled, so in that configuration official content remains
- * {@code present=true} while {@code enabled=false} and {@code available=false}.
- * This query only reports that state; it is not consulted by gameplay, guide or
- * loader code and never flips behaviour. Disabling or re-enabling content stays
- * the loader's job (P3b-2 and later).</p>
+ * <p>Defaults are all enabled and (once loaded) present. P3b-5a wires
+ * {@code disabled_packs: ["chemical_official"]} into the three active-view
+ * filters, so with the official pack disabled the 207 non-water substances,
+ * 147 reactions and 107 apparatus types are absent from the active view:
+ * {@code present=false}, {@code enabled=false}, {@code available=false}.
+ * {@code water}, the 60 elements, the 62 element-derived substance records,
+ * external/replacement content and the apparatus registration shell stay
+ * present. Ownership (208 authored ids, 207 official + water) is unchanged.
+ * This query only reports state and never flips behaviour.</p>
  *
- * <p>P3b-2 note: {@link #present} is read from the runtime tables' active view.
- * When the internal test-only official-apparatus active filter
- * ({@code ApparatusActiveFilter}) is installed, a filtered apparatus id is
- * reported as {@code present=false} while {@code enabled} still reflects the
- * unchanged user control plane; external config entries never install that
- * filter. All other kinds and the default configuration are unaffected.</p>
+ * <p>P3b-2/P3b-3/P3b-4 note: {@link #present} is read from the runtime tables'
+ * active view. The official-apparatus, official-reaction/sandbox and
+ * official-substance filters report filtered ids as {@code present=false}
+ * while {@code enabled} still follows the control plane. Their internal test
+ * setters remain for focused boundary tests, but P3b-5a also installs those
+ * same filters from the administrative control plane.</p>
  *
- * <p>P3b-3 note: the same rule now covers
- * {@link ContentOwnership.Kind#REACTION}. When the internal test-only official
- * reaction/sandbox filter ({@code ReactionActiveFilter}) is installed, an
- * official reaction id hidden from the {@code ReactionRegistry} active view is
- * reported as {@code present=false} while its {@code provider} stays
- * {@code OFFICIAL} and {@code enabled} still follows the unchanged control
- * plane. Platform operation/pseudo reactions stay present, and the filter is
- * never installed by user configuration.</p>
- *
- * <p>P3b-4 note: the same rule covers
- * {@link ContentOwnership.Kind#SUBSTANCE}. When the internal test-only official
- * substance filter ({@code SubstanceActiveFilter}) is installed, an official
- * non-water substance hidden from the {@code SubstanceManager} active view is
- * reported as {@code present=false} while its {@code provider} stays
- * {@code OFFICIAL} and {@code enabled} still follows the unchanged control
- * plane. {@code water}, the 62 element-derived substance records, elements and
- * external/replacement pack substances stay present; ownership (208 authored
- * ids, 207 official + water) is unchanged, and the filter is never installed by
- * user configuration.</p>
+ * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
+ * gates are still missing (P3b-5b), so this query does not make P3 complete.</p>
  *
  * <p>Like {@link ContentOwnership}, this type is not part of the stable
  * {@code com.chemical.api} 1.1.0 surface; exposing it there is an additive

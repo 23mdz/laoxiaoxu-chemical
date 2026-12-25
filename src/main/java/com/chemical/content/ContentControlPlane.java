@@ -41,11 +41,21 @@ import java.util.Set;
  * <p>The control plane is an administrative input, not a content pack. In
  * single-player the integrated server and client read the same file; on a
  * dedicated server its value is authoritative and is advertised to clients
- * through the existing guide state/hello protocol. The control plane only
- * filters declared content packs and guides; the official gameplay provider
- * (the 207 non-water substances, reactions and apparatus loaded by their
- * existing registries) is not migrated in P3a, so disabling
- * {@code chemical_official} does not disable that gameplay data.</p>
+ * through the existing guide state/hello protocol. P3b-5a wires
+ * {@code disabled_packs: ["chemical_official"]} into the three active-view
+ * filters: the 207 non-water substances, 147 reactions and 107 apparatus types
+ * become absent from the active view while water, the 60 elements, the 62
+ * element-derived substances, the registration shell and old saves stay
+ * intact. The official pack and its guide declaration are still filtered by
+ * the loader plan, and with the guide system enabled the guide state resolves
+ * to EMPTY (never the legacy fallback). Gameplay content is not synchronized
+ * to clients: each side reads its own control plane (D1), while
+ * dedicated-server guide state remains server-authoritative (D6).</p>
+ *
+ * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
+ * gates are not implemented yet (P3b-5b), so disabled official items may still
+ * be obtainable through official recipes or drops. This is deliberately not a
+ * claim that P3 is complete.</p>
  */
 public record ContentControlPlane(int schemaVersion,
                                   List<String> disabledPacks,

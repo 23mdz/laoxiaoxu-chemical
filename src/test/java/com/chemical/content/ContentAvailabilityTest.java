@@ -32,9 +32,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * P3b-0 read-only availability: present (runtime table), enabled (control
  * plane) and available (both) are separate facts. Defaults report loaded
- * core/official/external content as available; disabling the official pack in
- * the P3a control plane leaves gameplay present but marks official content
- * disabled, while core content and external packs stay enabled.
+ * core/official/external content as available; P3b-5a wires
+ * {@code disabled_packs: ["chemical_official"]} into the active-view filters,
+ * so disabling the official pack makes official content absent from the active
+ * view and disabled, while core content and external packs stay enabled.
  */
 class ContentAvailabilityTest
 {
@@ -156,7 +157,7 @@ class ContentAvailabilityTest
     }
 
     @Test
-    void disabledOfficialPackKeepsGameplayPresentButMarksOfficialDisabled() throws IOException
+    void disabledOfficialPackHidesOfficialActiveViewButKeepsRawTableAndCore() throws IOException
     {
         Map<String, Boolean> owned = ContentPackTestSupport.ensureSubstances("ethanol", "water");
         try
@@ -164,13 +165,15 @@ class ContentAvailabilityTest
             ContentPackRuntime.setControlPlane(ContentControlPlane.of(
                     List.of(PackIdentity.BASE_OFFICIAL_ID), List.of(), true));
             assertTrue(ContentPackRuntime.controlPlane().isPackDisabled(PackIdentity.BASE_OFFICIAL_ID));
-            assertTrue(SubstanceManager.get("ethanol").isPresent(),
-                    "P3a keeps loading official gameplay when chemical_official is disabled");
+            assertFalse(SubstanceManager.get("ethanol").isPresent(),
+                    "P3b-5a: the active view hides official substances");
+            assertTrue(SubstanceManager.isRegistered("ethanol"),
+                    "the raw table keeps the official definition for re-enabling");
 
             ContentAvailability.Status ethanol =
                     ContentAvailability.status(ContentOwnership.Kind.SUBSTANCE, "ethanol");
             assertEquals(ContentOwnership.Provider.OFFICIAL, ethanol.provider());
-            assertTrue(ethanol.present(), "loaded content is still present");
+            assertFalse(ethanol.present(), "the active view hides official content");
             assertFalse(ethanol.enabled(), "the control plane reports official content disabled");
             assertFalse(ethanol.available());
 

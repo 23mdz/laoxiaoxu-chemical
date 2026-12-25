@@ -118,6 +118,16 @@ public final class ContentPackLoader
             combined.warning("control plane: cannot resolve config path: " + e);
         }
         ContentPackRuntime.setControlPlane(control);
+        String switchError = ContentPackRuntime.controlPlaneSwitchError();
+        if (!switchError.isEmpty())
+        {
+            // P3b-5a: the official active-view switch is all-or-nothing; on
+            // failure the previous control plane and active view were kept.
+            ChemicalMod.LOGGER.warn("Content control plane: cannot apply the official content"
+                    + " switch (previous control plane kept): {}", switchError);
+            combined.warning("control plane: cannot apply the official content switch"
+                    + " (previous control plane kept): " + switchError);
+        }
         ContentPackRuntime.setDisabledPackGuideDeclarations(List.of());
         for (String diagnostic : control.diagnostics())
         {
@@ -571,9 +581,10 @@ public final class ContentPackLoader
             boolean present = false;
             for (String id : entry.substanceIds())
             {
-                // P3b-4: raw-table presence, not the internal test active
-                // view, so ownership resolution never re-enters the substance
-                // active-filter predicate.
+                // P3b-4/P3b-5a: raw-table presence, not the active view
+                // (including the control-plane official filter), so ownership
+                // resolution never re-enters the substance active-filter
+                // predicate.
                 if (SubstanceManager.isRegistered(id))
                 {
                     present = true;
@@ -584,9 +595,10 @@ public final class ContentPackLoader
             {
                 for (String id : entry.reactionIds())
                 {
-                    // P3b-3: raw-table presence, not the internal test active
-                    // view, so ownership resolution never re-enters the
-                    // reaction active-filter predicate.
+                    // P3b-3/P3b-5a: raw-table presence, not the active view
+                    // (including the control-plane official filter), so
+                    // ownership resolution never re-enters the reaction
+                    // active-filter predicate.
                     if (ReactionRegistry.isRegistered(id))
                     {
                         present = true;

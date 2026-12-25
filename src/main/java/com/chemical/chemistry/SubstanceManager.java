@@ -39,9 +39,12 @@ public final class SubstanceManager
     /** Optional P3 data (functional groups / structure / properties), keyed by substance id. */
     private static final Map<String, SpeciesExtras> EXTRAS = new HashMap<>();
     /**
-     * P3b-4 internal test hook: non-null hides matching ids from the active
-     * view only. Never populated from config, command, network or user content
-     * pack; null by default (every registered substance stays active).
+     * P3b-4/P3b-5a active-view exclusion: non-null hides matching ids from the
+     * active view only. Installed from the administrative control plane
+     * ({@code disabled_packs: ["chemical_official"]}) through
+     * {@code SubstanceActiveFilter}, or by the internal test seam; never read
+     * from a command, network message or user content pack. Null by default
+     * (every registered substance stays active).
      */
     private static volatile Predicate<String> activeExclusionForTests;
     private static volatile boolean builtinLoaded = false;
@@ -51,20 +54,19 @@ public final class SubstanceManager
     }
 
     /**
-     * P3b-4 internal test hook: installs (or clears, with {@code null}) the
-     * active-view exclusion predicate. The predicate receives a substance id
-     * and returns true when that id must be hidden from lookups, formula
-     * resolution, listings, fallbacks and P3 metadata-derived catalogs. The raw
-     * table, the element table, snapshots, content-pack rollback and old NBT
-     * keep seeing the original definitions. Default (null) keeps every
-     * substance active.
+     * Installs (or clears, with {@code null}) the active-view exclusion
+     * predicate. The predicate receives a substance id and returns true when
+     * that id must be hidden from lookups, formula resolution, listings,
+     * fallbacks and P3 metadata-derived catalogs. The raw table, the element
+     * table, snapshots, content-pack rollback and old NBT keep seeing the
+     * original definitions. Default (null) keeps every substance active.
      */
     public static synchronized void setActiveExclusionForTests(Predicate<String> exclusion)
     {
         activeExclusionForTests = exclusion;
     }
 
-    /** P3b-4 internal test hook: true when an active-view exclusion is installed. */
+    /** True when an active-view exclusion is installed (control plane or test seam). */
     public static boolean hasActiveExclusionForTests()
     {
         return activeExclusionForTests != null;
@@ -82,10 +84,10 @@ public final class SubstanceManager
     }
 
     /**
-     * True when the internal test filter currently hides this id. Auxiliary
+     * True when the active-view filter currently hides this id. Auxiliary
      * official tables that are keyed by substance id use this to hide their own
-     * rows for hidden substances; with no filter installed (the default and
-     * every production path) nothing is hidden.
+     * rows for hidden substances; with no filter installed (the default)
+     * nothing is hidden.
      */
     public static boolean isHiddenByActiveFilter(String id)
     {

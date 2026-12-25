@@ -141,6 +141,13 @@ public final class ContentPackRuntime
      */
     private static volatile ContentControlPlane controlPlane = ContentControlPlane.defaults();
     /**
+     * P3b-5a: bounded text of the most recent failed official-filter switch.
+     * Empty after a successful switch. On failure the previous control plane is
+     * kept and every active-view filter is rolled back, so a bad switch can
+     * never leave a half-filtered active view.
+     */
+    private static volatile String controlPlaneSwitchError = "";
+    /**
      * P3a: pack ids disabled by the control plane whose manifest declares a
      * guides section. Their content is not loaded, but the environment still
      * counts as guide-capable so "official pack disabled" resolves to EMPTY
@@ -158,10 +165,26 @@ public final class ContentPackRuntime
      * directly. Only the guide-relevant fields change the runtime generation
      * (so a server hello/snapshot is refreshed); pack selection is applied by
      * the loader's plan.
+     *
+     * <p>P3b-5a: also applies {@code disabled_packs:
+     * ["chemical_official"]} to the three active-view filters before adopting
+     * the plane. Application is all-or-nothing; on failure every filter is
+     * rolled back, the previous control plane is kept and
+     * {@link #controlPlaneSwitchError()} records a bounded reason.</p>
      */
     public static synchronized void setControlPlane(ContentControlPlane plane)
     {
         ContentControlPlane next = plane == null ? ContentControlPlane.defaults() : plane;
+        // P3b-5a: the official active-view switch is all-or-nothing. If any
+        // filter cannot be installed, roll the filters back and keep the
+        // previous control plane so availability, guides and active views stay
+        // consistent.
+        if (!OfficialContentGate.apply(next))
+        {
+            controlPlaneSwitchError = OfficialContentGate.lastApplyError();
+            return;
+        }
+        controlPlaneSwitchError = "";
         ContentControlPlane previous = controlPlane;
         controlPlane = next;
         boolean changed = !previous.disabledPacks().equals(next.disabledPacks())
@@ -179,6 +202,27 @@ public final class ContentPackRuntime
     public static ContentControlPlane controlPlane()
     {
         return controlPlane;
+    }
+
+    /**
+     * P3b-5a: bounded text of the last failed official-filter switch; empty
+     * when the last switch applied (or none failed yet).
+     */
+    public static String controlPlaneSwitchError()
+    {
+        return controlPlaneSwitchError;
+    }
+
+    /**
+     * P3b-5a: true when the control plane disables the bundled official pack
+     * ({@code disabled_packs: ["chemical_official"]}). The guide launcher uses
+     * this so an explicit official-content disable wins over the legacy
+     * GuideScreen fallback instead of showing the old official manual.
+     */
+    public static boolean officialContentDisabled()
+    {
+        ContentControlPlane plane = controlPlane;
+        return plane != null && plane.isPackDisabled(PackIdentity.BASE_OFFICIAL_ID);
     }
 
     /** P3a: true when the control plane enables the guide system (default). */
@@ -261,21 +305,21 @@ public final class ContentPackRuntime
     {
         syncWithIonicCatalog();
         if (!controlPlane.guideEnabled()) return List.of();
-        return mergeGuides(current, disabledIds(current));
+        return mergeGuides(current, disabledIds(current), true);
     }
 
     /**
      * P3a: the server-authoritative display view. It ignores the local control
-     * plane's guide switches (and lets the server hello decide) while still
-     * applying manifest-level guide disable/removal. Client code uses it only
-     * when a server guide state is already known, so a client-local
-     * {@code guide.enabled=false} or {@code disabled_guides} cannot hide guides
-     * the server announced as AVAILABLE.
+     * plane's pack/guide switches (and lets the server hello decide) while
+     * still applying manifest-level guide disable/removal. Client code uses it
+     * only when a server guide state is already known, so a client-local
+     * {@code guide.enabled=false}, {@code disabled_guides} or disabled
+     * official pack cannot hide guides the server announced as AVAILABLE.
      */
     public static synchronized List<ContentPackGuide> guidesIgnoringControlPlane()
     {
         syncWithIonicCatalog();
-        return mergeGuides(current, manifestDisabledIds(current));
+        return mergeGuides(current, manifestDisabledIds(current), false);
     }
 
     /**
@@ -287,7 +331,7 @@ public final class ContentPackRuntime
     {
         syncWithIonicCatalog();
         if (!controlPlane.guideEnabled()) return List.of();
-        return mergeInstalledGuides(current, disabledIds(current));
+        return mergeInstalledGuides(current, disabledIds(current), true);
     }
 
     /**
@@ -298,7 +342,7 @@ public final class ContentPackRuntime
     public static synchronized List<InstalledGuide> installedGuidesIgnoringControlPlane()
     {
         syncWithIonicCatalog();
-        return mergeInstalledGuides(current, manifestDisabledIds(current));
+        return mergeInstalledGuides(current, manifestDisabledIds(current), false);
     }
 
     /**
@@ -347,6 +391,7 @@ public final class ContentPackRuntime
         String normalized = guideId.trim();
         for (PackContent content : current.packs().values())
         {
+            if (officialPackDisabledByControlPlane(content.identity())) continue;
             ContentPackGuide guide = content.guides().get(normalized);
             if (guide != null) return Optional.of(guide);
         }
@@ -362,6 +407,10 @@ public final class ContentPackRuntime
     public static synchronized boolean guideDeclared()
     {
         syncWithIonicCatalog();
+        // P3b-5a: the bundled build declares the official guide. Disabling the
+        // official pack is an explicit new-environment state (EMPTY), never the
+        // legacy GuideScreen fallback, even before/without a reload.
+        if (officialContentDisabled()) return true;
         if (!disabledPackGuideDeclarations.isEmpty()) return true;
         for (GuideInfo info : current.guidePacks().values())
             if (info.declared()) return true;
@@ -671,6 +720,10 @@ public final class ContentPackRuntime
                 && (!previousControl.disabledGuides().isEmpty() || !previousControl.guideEnabled());
         boolean hadGuideDeclarations = !disabledPackGuideDeclarations.isEmpty();
         controlPlane = ContentControlPlane.defaults();
+        controlPlaneSwitchError = "";
+        // P3b-5a: reset is the explicit test/reload hook; the active-view
+        // filters go back to the default all-active state with the plane.
+        OfficialContentGate.apply(controlPlane);
         disabledPackGuideDeclarations = Set.of();
         if (!samePublished(Map.of())) IonicRegistry.setPublished(List.of());
         boolean had = !state.packs().isEmpty() || !state.guidePacks().isEmpty()
@@ -781,24 +834,50 @@ public final class ContentPackRuntime
         return new LinkedHashSet<>(CoreContent.filter(disabled).ids());
     }
 
-    private static List<ContentPackGuide> mergeGuides(State state, Set<String> disabled)
+    private static List<ContentPackGuide> mergeGuides(State state, Set<String> disabled,
+                                                      boolean respectDisabledPacks)
     {
         Map<String, ContentPackGuide> merged = new LinkedHashMap<>();
         for (PackContent content : state.packs().values())
+        {
+            if (respectDisabledPacks && officialPackDisabledByControlPlane(content.identity()))
+                continue;
             for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
                 if (!disabled.contains(entry.getKey())) merged.put(entry.getKey(), entry.getValue());
+        }
         return List.copyOf(merged.values());
     }
 
-    private static List<InstalledGuide> mergeInstalledGuides(State state, Set<String> disabled)
+    private static List<InstalledGuide> mergeInstalledGuides(State state, Set<String> disabled,
+                                                            boolean respectDisabledPacks)
     {
         Map<String, InstalledGuide> merged = new LinkedHashMap<>();
         for (PackContent content : state.packs().values())
+        {
+            if (respectDisabledPacks && officialPackDisabledByControlPlane(content.identity()))
+                continue;
             for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
                 if (!disabled.contains(entry.getKey()))
                     merged.put(entry.getKey(),
                             new InstalledGuide(content.identity(), entry.getValue()));
+        }
         return List.copyOf(merged.values());
+    }
+
+    /**
+     * P3b-5a: true only when the control plane disables the official
+     * {@code chemical_official} pack that contributed this guide. The local
+     * (respecting) guide views skip those guides so disabling the official
+     * pack resolves to EMPTY instead of a stale guide, while external pack
+     * disable semantics stay with the loader plan (unchanged). The
+     * server-authoritative ignoring views deliberately do not consult the
+     * local control plane.
+     */
+    private static boolean officialPackDisabledByControlPlane(PackIdentity identity)
+    {
+        return identity != null
+                && PackIdentity.BASE_OFFICIAL_ID.equals(identity.packId())
+                && officialContentDisabled();
     }
 
     private static Map<String, ReactionTemplate> mergeTemplates(State state)

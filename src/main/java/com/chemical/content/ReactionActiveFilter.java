@@ -5,19 +5,21 @@ import com.chemical.reaction.ReactionRegistry;
 import com.chemical.reaction.route.RouteChainRegistry;
 import com.chemical.reaction.sandbox.VesselSandboxRunner;
 
+import java.util.function.Predicate;
+
 /**
- * P3b-3 internal test-only switch for the official reaction/sandbox active
- * view.
+ * P3b-3/P3b-5a active-view filter for official reactions and the bundled
+ * sandbox/template/chain data.
  *
- * <p>This is deliberately <em>not</em> a player-facing control: no config key,
- * command, network message or {@code com.chemical.api} entry reaches it, and
- * {@code disabled_packs: [chemical_official]} does not drive it. It exists only
- * so tests can exercise the boundary where official reaction definitions and
- * the bundled official sandbox/template/chain data are absent from the active
- * catalogs while the raw tables, platform operations, old NBT and the user
- * control plane stay intact. The default is off: the active catalog holds all
- * 147 bundled reactions, 20 sandbox templates, 40 reaction-family templates
- * and the authored route chains.</p>
+ * <p>P3b-5a wires the administrative control plane into this filter:
+ * {@code disabled_packs: ["chemical_official"]} hides official reaction
+ * definitions and the bundled official sandbox/template/chain data, while an
+ * empty (or absent) entry keeps all 147 bundled reactions, 20 sandbox
+ * templates, 40 reaction-family templates and the authored route chains
+ * active. {@link ContentPackRuntime} applies the switch at startup, hot reload
+ * and whenever the control plane changes. There is no player-facing command,
+ * network message or {@code com.chemical.api} entry; the internal test setter
+ * below remains for focused boundary tests.</p>
  *
  * <p>Enabling it installs the {@link ReactionRegistry} active-view exclusion
  * predicate that asks {@link ContentOwnership#provider} for each id; every id
@@ -35,6 +37,9 @@ import com.chemical.reaction.sandbox.VesselSandboxRunner;
  *
  * <p>All other kinds and the default configuration are unaffected. Passing
  * {@code false} clears every gate and restores the default catalog.</p>
+ *
+ * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
+ * gates are still missing (P3b-5b), so this class does not make P3 complete.</p>
  */
 public final class ReactionActiveFilter
 {
@@ -43,21 +48,90 @@ public final class ReactionActiveFilter
     }
 
     /**
-     * Installs or clears the internal official reaction/sandbox active filter.
-     * {@code false} restores the default state (everything active).
+     * Internal test seam: installs or clears the official reaction/sandbox
+     * active filter. {@code false} restores the default state (everything
+     * active) when the control plane does not disable the official pack.
      */
     public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
     {
-        ReactionRegistry.setActiveExclusionForTests(enabled
-                ? id -> ContentOwnership.provider(ContentOwnership.Kind.REACTION, id)
-                        == ContentOwnership.Provider.OFFICIAL
-                : null);
-        VesselSandboxRunner.setOfficialFilterEnabledForTests(enabled);
-        RouteChainRegistry.setOfficialFilterEnabledForTests(enabled);
-        ReactionTemplateRegistry.setOfficialFilterEnabledForTests(enabled);
+        applyControlPlane(enabled);
     }
 
-    /** True when the internal official reaction/sandbox active filter is installed. */
+    /**
+     * P3b-5a production path: installs (when {@code hideOfficial}) or clears
+     * every reaction/sandbox/template/chain gate. Package-private: only
+     * {@link OfficialContentGate} drives it from the control plane. The four
+     * underlying flags are restored together if a partial install throws.
+     */
+    static synchronized void applyControlPlane(boolean hideOfficial)
+    {
+        boolean reaction = ReactionRegistry.hasActiveExclusionForTests();
+        boolean sandbox = VesselSandboxRunner.isOfficialFilterEnabledForTests();
+        boolean chains = RouteChainRegistry.isOfficialFilterEnabledForTests();
+        boolean templates = ReactionTemplateRegistry.isOfficialFilterEnabledForTests();
+        try
+        {
+            ReactionRegistry.setActiveExclusionForTests(officialExclusion(hideOfficial));
+            VesselSandboxRunner.setOfficialFilterEnabledForTests(hideOfficial);
+            RouteChainRegistry.setOfficialFilterEnabledForTests(hideOfficial);
+            ReactionTemplateRegistry.setOfficialFilterEnabledForTests(hideOfficial);
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            restore(reaction, sandbox, chains, templates);
+            throw e;
+        }
+    }
+
+    private static Predicate<String> officialExclusion(boolean enabled)
+    {
+        return enabled
+                ? id -> ContentOwnership.provider(ContentOwnership.Kind.REACTION, id)
+                        == ContentOwnership.Provider.OFFICIAL
+                : null;
+    }
+
+    private static void restore(boolean reaction, boolean sandbox, boolean chains,
+                                boolean templates)
+    {
+        try
+        {
+            ReactionRegistry.setActiveExclusionForTests(officialExclusion(reaction));
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // best effort
+        }
+        try
+        {
+            VesselSandboxRunner.setOfficialFilterEnabledForTests(sandbox);
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // best effort
+        }
+        try
+        {
+            RouteChainRegistry.setOfficialFilterEnabledForTests(chains);
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // best effort
+        }
+        try
+        {
+            ReactionTemplateRegistry.setOfficialFilterEnabledForTests(templates);
+        }
+        catch (RuntimeException | LinkageError ignored)
+        {
+            // best effort
+        }
+    }
+
+    /**
+     * True when the official reaction/sandbox active filter is installed,
+     * whether by the control plane (P3b-5a) or by the internal test seam.
+     */
     public static boolean isOfficialFilterEnabledForTests()
     {
         return ReactionRegistry.hasActiveExclusionForTests();

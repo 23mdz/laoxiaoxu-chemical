@@ -57,9 +57,9 @@ public final class VesselSandboxRunner
     public static final double STEP_SECONDS = 0.05;
     /** Upper bound accepted by the debug command (20 steps per second). */
     public static final int MAX_SECONDS = 600;
-    /** Diagnostic returned instead of a step while the internal official filter is installed. */
+    /** Diagnostic returned instead of a step while the official sandbox filter is installed. */
     private static final String FILTERED_DIAGNOSTIC =
-            "sandbox unavailable: official sandbox content is filtered (internal test switch)";
+            "sandbox unavailable: official sandbox content is filtered (official content disabled)";
 
     private static final String CAPABILITY_RESOURCE = "/data/chemical/capabilities/ions.json";
     private static final String TEMPLATE_RESOURCE = "/data/chemical/templates/sandbox.json";
@@ -194,9 +194,11 @@ public final class VesselSandboxRunner
     /** Bundled templates, parsed once; content-pack templates are layered on top. */
     private static List<ReactionTemplate> bundledTemplates;
     /**
-     * P3b-3 internal test hook: true hides the bundled official sandbox
-     * capability/template data and disables every run entry point. Never read
-     * from config; false by default.
+     * P3b-3/P3b-5a active-view filter: true hides the bundled official sandbox
+     * capability/template data and disables every run entry point. Installed
+     * from the administrative control plane ({@code disabled_packs:
+     * ["chemical_official"]}) through {@code ReactionActiveFilter}, or from the
+     * internal test seam; false by default.
      */
     private static volatile boolean officialFilterEnabledForTests;
 
@@ -205,12 +207,12 @@ public final class VesselSandboxRunner
     }
 
     /**
-     * P3b-3 internal test hook: installs or clears the official sandbox active
-     * filter. When enabled the runner exposes no templates and every
-     * {@link #run} / {@link #stepOnce} call returns an unchanged result with a
-     * {@code filtered} diagnostic; the cached runtime is dropped so nothing
-     * pre-built from the bundled capability/template resources survives.
-     * {@code false} restores the default behaviour.
+     * Installs or clears the official sandbox active filter. When enabled the
+     * runner exposes no templates and every {@link #run} / {@link #stepOnce}
+     * call returns an unchanged result with a {@code filtered} diagnostic; the
+     * cached runtime is dropped so nothing pre-built from the bundled
+     * capability/template resources survives. {@code false} restores the
+     * default behaviour.
      */
     public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
     {
@@ -222,7 +224,7 @@ public final class VesselSandboxRunner
         }
     }
 
-    /** True when the internal official sandbox filter is installed. */
+    /** True when the official sandbox filter is installed (control plane or test seam). */
     public static boolean isOfficialFilterEnabledForTests()
     {
         return officialFilterEnabledForTests;

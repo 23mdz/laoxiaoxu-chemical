@@ -49,14 +49,17 @@ import java.util.stream.Stream;
  * 107 bundled types (99 variants + 8 family-only ids, 71 of them non-family
  * legacy variants) and all of them stay active and visible.</p>
  *
- * <p>P3b-2 adds an internal, test-only active-view exclusion hook
- * ({@link #setActiveExclusionForTests(Predicate)}). It is never read from a
- * config file, command or network message and is null by default (everything
- * active). When installed, matching ids disappear from every active lookup,
- * family/variant view and sorted listing, while {@code REGISTRATION}, the
- * family/alias metadata and every Forge registration stay complete. Visible
- * entry points (creative tab, JEI, commands, route advice) use
- * {@link ApparatusVisibility} to hide the same ids.</p>
+ * <p>P3b-2 adds the active-view exclusion hook
+ * ({@link #setActiveExclusionForTests(Predicate)}). P3b-5a installs it from
+ * the administrative control plane ({@code disabled_packs:
+ * ["chemical_official"]}) through {@code ApparatusActiveFilter}, and the
+ * internal test seam installs it directly; it is never read from a command or
+ * network message and is null by default (everything active). When installed,
+ * matching ids disappear from every active lookup, family/variant view and
+ * sorted listing, while {@code REGISTRATION}, the family/alias metadata and
+ * every Forge registration stay complete. Visible entry points (creative tab,
+ * JEI, commands, route advice) use {@link ApparatusVisibility} to hide the
+ * same ids.</p>
  */
 public final class ApparatusRegistry
 {
@@ -73,8 +76,9 @@ public final class ApparatusRegistry
     private static final Map<String, Alias> ALIASES = new LinkedHashMap<>();
     private static volatile boolean builtinLoaded = false;
     /**
-     * P3b-2 internal test hook: non-null hides matching ids from the active
-     * view only. Never populated from config; null by default.
+     * P3b-2/P3b-5a active-view exclusion: non-null hides matching ids from the
+     * active view only. Installed from the administrative control plane or the
+     * internal test seam; null by default.
      */
     private static volatile Predicate<String> activeExclusionForTests;
 
@@ -98,12 +102,12 @@ public final class ApparatusRegistry
     }
 
     /**
-     * P3b-2 internal test hook: installs (or clears, with {@code null}) the
-     * active-view exclusion predicate. The predicate receives an apparatus id
-     * and returns true when that id must be hidden from lookups, families,
-     * variants and sorted listings. The registration shell, family metadata and
-     * aliases are never touched, and the port table is rebuilt so derived state
-     * follows the active view. Default (null) keeps every type active.
+     * Installs (or clears, with {@code null}) the active-view exclusion
+     * predicate. The predicate receives an apparatus id and returns true when
+     * that id must be hidden from lookups, families, variants and sorted
+     * listings. The registration shell, family metadata and aliases are never
+     * touched, and the port table is rebuilt so derived state follows the
+     * active view. Default (null) keeps every type active.
      */
     public static synchronized void setActiveExclusionForTests(Predicate<String> exclusion)
     {
@@ -111,7 +115,7 @@ public final class ApparatusRegistry
         PortRegistry.rebuildFromApparatus();
     }
 
-    /** P3b-2 internal test hook: true when an active-view exclusion is installed. */
+    /** True when an active-view exclusion is installed (control plane or test seam). */
     public static boolean hasActiveExclusionForTests()
     {
         return activeExclusionForTests != null;

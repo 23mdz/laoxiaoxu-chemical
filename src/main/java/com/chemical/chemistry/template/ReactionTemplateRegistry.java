@@ -98,8 +98,9 @@ public final class ReactionTemplateRegistry
     private static volatile Map<String, ReactionFamilyTemplate> templates = Map.of();
     private static volatile boolean loaded;
     /**
-     * P3b-3 internal test hook: true hides the bundled official template
-     * catalog from every query. Never read from config; false by default.
+     * P3b-3/P3b-5a active-view filter: true hides the bundled official template
+     * catalog from every query. Installed from the administrative control plane
+     * or the internal test seam; false by default.
      */
     private static volatile boolean officialFilterEnabledForTests;
 
@@ -167,17 +168,18 @@ public final class ReactionTemplateRegistry
     }
 
     /**
-     * P3b-3 internal test hook: installs or clears the official-catalog filter
-     * for the bundled templates. Loading and conservation checks keep their raw
-     * table, but {@link #all}, {@link #find} and {@link #producing} report
-     * nothing while the filter is installed.
+     * Installs or clears the official-catalog filter for the bundled templates
+     * (control-plane {@code chemical_official} disable or the internal test
+     * seam). Loading and conservation checks keep their raw table, but
+     * {@link #all}, {@link #find} and {@link #producing} report nothing while
+     * the filter is installed.
      */
     public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
     {
         officialFilterEnabledForTests = enabled;
     }
 
-    /** True when the internal official-catalog filter is installed. */
+    /** True when the official-catalog filter is installed (control plane or test seam). */
     public static boolean isOfficialFilterEnabledForTests()
     {
         return officialFilterEnabledForTests;

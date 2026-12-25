@@ -26,6 +26,12 @@ import java.util.List;
  * screen. Without the optional guide channel (old server/legacy environment)
  * the P2a local behavior and {@link GuideProgressStore} remain active. A
  * pending hello or channel-less peer therefore never blocks opening guides.</p>
+ *
+ * <p>P3b-5a: when the local control plane disables
+ * {@code chemical_official}, an explicit official-content disable wins over a
+ * legacy server fallback: the launcher resolves to EMPTY and never opens the
+ * old hard-coded official manual. Gameplay content itself is not synchronized
+ * between client and server (D1).</p>
  */
 public final class GuideLauncher
 {
@@ -62,6 +68,12 @@ public final class GuideLauncher
                     && (!ContentPackRuntime.guideSystemEnabled()
                     || ContentPackRuntime.guideDisabledSignal()))
                 return State.DISABLED;
+            // P3b-5a: disabling the official pack also disables the old
+            // hard-coded official manual; an explicit official-content disable
+            // must never fall back to it (ADR-001 D1/D3 "not the old manual").
+            if (override == State.LEGACY_FALLBACK
+                    && ContentPackRuntime.officialContentDisabled())
+                return State.EMPTY;
             return override;
         }
         // A local control-plane guide disable is explicit and wins over content

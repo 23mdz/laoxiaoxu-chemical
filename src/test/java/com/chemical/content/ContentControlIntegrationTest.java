@@ -29,10 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * P3a: control-plane integration with the loader plan, guide runtime, server
- * catalog and the core water protection. No claim is made here that disabling
- * {@code chemical_official} disables the official gameplay provider; that
- * migration is P3b and the 207 non-water substances/reactions/apparatus stay
- * with their existing loaders.
+ * catalog and the core water protection. P3b-5a wires
+ * {@code disabled_packs: ["chemical_official"]} into the active-view filters
+ * (see {@code OfficialContentGateTest} and the P3b-5a integration test); this
+ * class keeps the P3a plan/guide/core-protection assertions. Recipe, loot and
+ * world-generation entry gates are still P3b-5b, so P3 is not complete.
  */
 class ContentControlIntegrationTest
 {
