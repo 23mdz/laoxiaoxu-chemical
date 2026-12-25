@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "명시적 분배 K를 사용하는 단순화된 교차 흐름 추출기.",
   "chemical.process.info.crystallizer": "용해도 표 기반 냉각/증발 결정화기; 고체 및 모액 출구.",
   "chemical.process.info.dryer": "대류 건조기: 열 부하가 가장 휘발성인 성분을 증발시키며, 건조 고체 출구.",
+  "chemical.process.tooltip.open": "마우스 오른쪽 버튼으로 장치 패널을 엽니다.",
   "block.chemical.distillation_column": "평형 증류탑",
   "item.chemical.distillation_column": "평형 증류탑",
   "chemical.process.title.distillation": "평형 증류탑",

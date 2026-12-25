@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "Simplified cross-current extractor with an explicit distribution K.",
   "chemical.process.info.crystallizer": "Solubility-table cooling/evaporative crystalliser; solid and mother liquor outlets.",
   "chemical.process.info.dryer": "Convective dryer: duty evaporates the most volatile component, dried solid outlet.",
+  "chemical.process.tooltip.open": "Right-click to open the device panel.",
   "block.chemical.distillation_column": "Equilibrium Distillation Column",
   "item.chemical.distillation_column": "Equilibrium Distillation Column",
   "chemical.process.title.distillation": "Equilibrium Distillation Column",

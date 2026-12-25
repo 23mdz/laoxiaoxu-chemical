@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "分配係数 K を明示的に使う簡易クロスカレント抽出器。",
   "chemical.process.info.crystallizer": "溶解度表を用いた冷却/蒸発晶析装置。固体と母液の出口がある。",
   "chemical.process.info.dryer": "対流乾燥機: 熱負荷で最も揮発性の高い成分を蒸発させ、乾燥固体を排出する。",
+  "chemical.process.tooltip.open": "右クリックで装置パネルを開く。",
   "block.chemical.distillation_column": "平衡蒸留塔",
   "item.chemical.distillation_column": "平衡蒸留塔",
   "chemical.process.title.distillation": "平衡蒸留塔",

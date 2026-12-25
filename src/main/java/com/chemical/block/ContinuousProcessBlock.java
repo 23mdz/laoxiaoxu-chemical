@@ -10,6 +10,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -66,6 +69,24 @@ public class ContinuousProcessBlock extends BaseEntityBlock
         return be == null
                 ? BlockDrops.self(state)
                 : BlockDrops.selfWithData(state, ITEM_DATA, be.saveProcessData());
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level,
+                                List<Component> tooltip, TooltipFlag flag)
+    {
+        super.appendHoverText(stack, level, tooltip, flag);
+        tooltip.add(Component.translatable("chemical.process.tooltip.open"));
+        switch (kind)
+        {
+            case PFR -> tooltip.add(Component.translatable("chemical.process.info.pfr"));
+            case EXTRACTOR -> tooltip.add(Component.translatable("chemical.process.info.extractor"));
+            case CRYSTALLIZER -> tooltip.add(Component.translatable("chemical.process.info.crystallizer"));
+            case DRYER -> tooltip.add(Component.translatable("chemical.process.info.dryer"));
+            default ->
+            {
+            }
+        }
     }
 
     @Override

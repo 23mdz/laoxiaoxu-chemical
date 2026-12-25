@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "Extracteur à courants croisés simplifié avec un coefficient de partage K explicite.",
   "chemical.process.info.crystallizer": "Cristalliseur par refroidissement/évaporation à table de solubilité ; sorties solide et liqueur mère.",
   "chemical.process.info.dryer": "Sécheur convectif : la puissance évapore le composant le plus volatil, sortie de solide séché.",
+  "chemical.process.tooltip.open": "Clic droit pour ouvrir le panneau de l'appareil.",
   "block.chemical.distillation_column": "Colonne de distillation à l'équilibre",
   "item.chemical.distillation_column": "Colonne de distillation à l'équilibre",
   "chemical.process.title.distillation": "Colonne de distillation à l'équilibre",

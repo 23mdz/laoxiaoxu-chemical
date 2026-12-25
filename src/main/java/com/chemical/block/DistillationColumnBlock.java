@@ -64,6 +64,7 @@ public class DistillationColumnBlock extends P35ProcessBlock
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level,
                                 List<Component> tooltip, TooltipFlag flag)
     {
+        super.appendHoverText(stack, level, tooltip, flag);
         tooltip.add(Component.translatable("chemical.process.info.distillation"));
         tooltip.add(Component.translatable("chemical.process.info.distillation_ports"));
         tooltip.add(Component.translatable("chemical.process.info.distillation_modes"));

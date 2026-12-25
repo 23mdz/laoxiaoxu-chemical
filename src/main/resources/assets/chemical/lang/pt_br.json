@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "Extrator de corrente cruzada simplificado com um K de distribuição explícito.",
   "chemical.process.info.crystallizer": "Cristalizador de resfriamento/evaporação com tabela de solubilidade; saídas de sólido e licor-mãe.",
   "chemical.process.info.dryer": "Secador convectivo: a carga evapora o componente mais volátil, saída de sólido seco.",
+  "chemical.process.tooltip.open": "Clique com o botão direito para abrir o painel do dispositivo.",
   "block.chemical.distillation_column": "Coluna de Destilação em Equilíbrio",
   "item.chemical.distillation_column": "Coluna de Destilação em Equilíbrio",
   "chemical.process.title.distillation": "Coluna de Destilação em Equilíbrio",

@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "简化错流萃取器，使用显式分配系数 K。",
   "chemical.process.info.crystallizer": "基于溶解度数据表的冷却/蒸发结晶器，固体与母液两出口。",
   "chemical.process.info.dryer": "对流干燥器：热负荷蒸发最易挥发组分，输出干固体。",
+  "chemical.process.tooltip.open": "右键打开设备面板。",
   "block.chemical.distillation_column": "平衡级精馏塔",
   "item.chemical.distillation_column": "平衡级精馏塔",
   "chemical.process.title.distillation": "平衡级精馏塔",

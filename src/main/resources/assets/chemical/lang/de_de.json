@@ -1149,6 +1149,7 @@
   "chemical.process.info.extractor": "Vereinfachter Kreuzstromextraktor mit explizitem Verteilungskoeffizienten K.",
   "chemical.process.info.crystallizer": "Löslichkeitstabellen-Kühl-/Verdampfungskristallisator; Auslässe für Feststoff und Mutterlauge.",
   "chemical.process.info.dryer": "Konvektionstrockner: Wärmelast verdampft die flüchtigste Komponente, Auslass für getrockneten Feststoff.",
+  "chemical.process.tooltip.open": "Rechtsklick zum Öffnen des Gerätemenüs.",
   "block.chemical.distillation_column": "Gleichgewichts-Destillationskolonne",
   "item.chemical.distillation_column": "Gleichgewichts-Destillationskolonne",
   "chemical.process.title.distillation": "Gleichgewichts-Destillationskolonne",
