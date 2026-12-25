@@ -1,13 +1,21 @@
 package com.chemical.block;
 
+import com.chemical.content.OfficialEntryGate;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 import net.minecraft.world.level.levelgen.placement.RepeatingPlacement;
+
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Repeat placement whose count is resolved at generation time from the mineral
@@ -43,6 +51,39 @@ public final class ResourceDensityPlacement extends RepeatingPlacement
     public String resource()
     {
         return resource;
+    }
+
+    /**
+     * P3b-5b: every bundled official placed feature uses this modifier, and
+     * all of them live in the {@code chemical} namespace. While the official
+     * pack is disabled, skip placement only when the placed feature currently
+     * being evaluated is official; a third-party placed feature that also uses
+     * {@code chemical:resource_density} keeps its normal density.
+     *
+     * <p>The check reads the live control plane, so disabling/re-enabling the
+     * official pack applies to newly generated chunks without a world restart
+     * (existing chunks keep their blocks).</p>
+     */
+    @Override
+    public Stream<BlockPos> getPositions(PlacementContext context, RandomSource random, BlockPos pos)
+    {
+        if (context != null && OfficialEntryGate.officialContentDisabled())
+        {
+            Optional<PlacedFeature> top = context.topFeature();
+            if (top.isPresent())
+            {
+                MinecraftServer server = context.getLevel() == null ? null
+                        : context.getLevel().getServer();
+                if (server != null)
+                {
+                    ResourceLocation id = server.registryAccess()
+                            .registryOrThrow(Registries.PLACED_FEATURE)
+                            .getKey(top.get());
+                    if (OfficialEntryGate.blocksWorldgenFeature(id)) return Stream.empty();
+                }
+            }
+        }
+        return super.getPositions(context, random, pos);
     }
 
     @Override

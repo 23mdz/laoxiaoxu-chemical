@@ -225,6 +225,9 @@ public class ChemicalMod
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onPlayerLogout);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onAddReloadListener);
+        // P3b-5b: official loot-table entry gate (disabled chemical_official).
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                com.chemical.content.OfficialEntryGate::onLootTableLoad);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
                 com.chemical.apparatus.multiblock.MultiblockEvents::onBlockBreak);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
@@ -493,6 +496,10 @@ public class ChemicalMod
     {
         event.addListener(new com.chemical.chemistry.MineralReloadListener());
         event.addListener(new com.chemical.apparatus.multiblock.MultiblockReloadListener());
+        // P3b-5b: appended after the vanilla listeners, so it filters the
+        // freshly loaded RecipeManager after recipes have been applied.
+        event.addListener(com.chemical.content.OfficialEntryGate.newRecipeReloadListener(
+                event.getServerResources().getRecipeManager()));
     }
 
     private void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event)

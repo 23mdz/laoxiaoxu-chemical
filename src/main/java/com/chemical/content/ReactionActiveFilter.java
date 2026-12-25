@@ -38,8 +38,9 @@ import java.util.function.Predicate;
  * <p>All other kinds and the default configuration are unaffected. Passing
  * {@code false} clears every gate and restores the default catalog.</p>
  *
- * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
- * gates are still missing (P3b-5b), so this class does not make P3 complete.</p>
+ * <p>P3b-5b adds the recipe, loot-table and world-generation entry gates in
+ * {@link OfficialEntryGate}; this class only covers the active reaction/sandbox
+ * view. P3 still needs the real dedicated-server/client verification (P5).</p>
  */
 public final class ReactionActiveFilter
 {

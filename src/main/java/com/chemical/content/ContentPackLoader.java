@@ -7,9 +7,11 @@ import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.forgespi.language.IModFileInfo;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -117,7 +119,11 @@ public final class ContentPackLoader
         {
             combined.warning("control plane: cannot resolve config path: " + e);
         }
+        boolean officialBefore = ContentPackRuntime.officialContentDisabled();
         ContentPackRuntime.setControlPlane(control);
+        boolean officialAfter = ContentPackRuntime.officialContentDisabled();
+        if (officialBefore != officialAfter)
+            reloadServerResourcesForOfficialSwitch(combined);
         String switchError = ContentPackRuntime.controlPlaneSwitchError();
         if (!switchError.isEmpty())
         {
@@ -229,6 +235,42 @@ public final class ContentPackLoader
         }
         lastReport = combined.build();
         return lastReport;
+    }
+
+    /**
+     * P3b-5b: recipes and loot tables are loaded by the server's datapack reload
+     * path, not by this loader. When the official-pack switch changes on a live
+     * server, re-run that reload so the recipe listener and the loot-table load
+     * hook recompute their entries from the new control plane and connected
+     * clients receive the updated recipe packet. There is no server yet during
+     * mod construction; the first server resource load after that already reads
+     * the new control plane on its own.
+     */
+    private static void reloadServerResourcesForOfficialSwitch(ContentPackLoadReport.Builder combined)
+    {
+        MinecraftServer server;
+        try
+        {
+            server = ServerLifecycleHooks.getCurrentServer();
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            server = null;
+        }
+        if (server == null) return;
+        try
+        {
+            ChemicalMod.LOGGER.info("Content control plane: official content switch changed;"
+                    + " reloading server data so official recipes and loot tables follow");
+            server.reloadResources(server.getPackRepository().getSelectedIds());
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            ChemicalMod.LOGGER.warn("Content control plane: cannot reload server data after the"
+                    + " official content switch: {}", e.toString());
+            combined.warning("control plane: cannot reload server data after the official"
+                    + " content switch: " + e);
+        }
     }
 
     /**

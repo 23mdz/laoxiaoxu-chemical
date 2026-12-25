@@ -32,8 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * catalog and the core water protection. P3b-5a wires
  * {@code disabled_packs: ["chemical_official"]} into the active-view filters
  * (see {@code OfficialContentGateTest} and the P3b-5a integration test); this
- * class keeps the P3a plan/guide/core-protection assertions. Recipe, loot and
- * world-generation entry gates are still P3b-5b, so P3 is not complete.
+ * class keeps the P3a plan/guide/core-protection assertions. P3b-5b covers the
+ * recipe, loot and world-generation entry gates in {@code OfficialEntryGateTest};
+ * P3 still needs the real dedicated-server/client verification (P5).
  */
 class ContentControlIntegrationTest
 {

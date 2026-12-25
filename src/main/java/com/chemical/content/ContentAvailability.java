@@ -42,8 +42,10 @@ import java.util.Objects;
  * setters remain for focused boundary tests, but P3b-5a also installs those
  * same filters from the administrative control plane.</p>
  *
- * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
- * gates are still missing (P3b-5b), so this query does not make P3 complete.</p>
+ * <p>P3b-5b adds the recipe, loot-table and world-generation entry gates in
+ * {@link OfficialEntryGate}. Those entries follow the same control plane but
+ * are not part of this query; P3 still needs the real dedicated-server/client
+ * verification (P5).</p>
  *
  * <p>Like {@link ContentOwnership}, this type is not part of the stable
  * {@code com.chemical.api} 1.1.0 surface; exposing it there is an additive

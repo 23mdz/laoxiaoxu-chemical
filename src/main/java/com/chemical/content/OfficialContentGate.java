@@ -18,10 +18,10 @@ package com.chemical.content;
  * half-filtered active view. The caller keeps the previous control plane in
  * that case.</p>
  *
- * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
- * gates are deliberately still missing (P3b-5b), so disabling the official
- * pack does not yet stop official items being obtained through those authored
- * entry points, and P3 is not claimed complete.</p>
+ * <p>P3b-5b adds the recipe, loot-table and world-generation entry gates in
+ * {@link OfficialEntryGate}, reading the same control plane; this class remains
+ * the all-or-nothing switch for the three active-view filters. P3 is still not
+ * claimed complete until the real dedicated-server/client verification (P5).</p>
  */
 final class OfficialContentGate
 {

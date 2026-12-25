@@ -48,8 +48,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * official substances/reactions/apparatus, keeps water, the 60 elements, the
  * 62 element-derived substances, the registration shell and old-NBT fallbacks,
  * resolves the official guide to EMPTY, and restores everything on re-enable.
- * Recipe, loot and world-generation entry gates are still P3b-5b, so this test
- * makes no claim that P3 is complete.
+ * P3b-5b covers the recipe, loot and world-generation entry gates in
+ * {@code OfficialEntryGateTest}; this test still makes no claim that P3 is
+ * complete, because the real dedicated-server/client verification is pending.
  */
 class OfficialContentControlSwitchTest
 {

@@ -52,10 +52,11 @@ import java.util.Set;
  * to clients: each side reads its own control plane (D1), while
  * dedicated-server guide state remains server-authoritative (D6).</p>
  *
- * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
- * gates are not implemented yet (P3b-5b), so disabled official items may still
- * be obtainable through official recipes or drops. This is deliberately not a
- * claim that P3 is complete.</p>
+ * <p>P3b-5b adds the matching entry gates for official recipes, block loot
+ * tables and world generation (see {@link OfficialEntryGate}); they read this
+ * same control plane, so a failed/malformed switch cannot half-gate them. P3
+ * still needs the real dedicated-server/client verification (P5); this class
+ * does not claim that P3 is complete.</p>
  */
 public record ContentControlPlane(int schemaVersion,
                                   List<String> disabledPacks,

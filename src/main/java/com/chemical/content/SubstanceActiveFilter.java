@@ -27,8 +27,9 @@ import com.chemical.chemistry.SubstanceManager;
  * kinetics. {@link ContentAvailability#enabled} continues to follow the
  * control plane; the predicate only changes the active view.</p>
  *
- * <p>P3b-5a is not the whole P3 slice: recipe, loot and world-generation entry
- * gates are still missing (P3b-5b), so this class does not make P3 complete.</p>
+ * <p>P3b-5b adds the recipe, loot-table and world-generation entry gates in
+ * {@link OfficialEntryGate}; this class only covers the active substance view.
+ * P3 still needs the real dedicated-server/client verification (P5).</p>
  */
 public final class SubstanceActiveFilter
 {
