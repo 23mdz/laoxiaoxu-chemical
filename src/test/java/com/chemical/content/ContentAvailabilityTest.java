@@ -295,6 +295,66 @@ class ContentAvailabilityTest
         }
     }
 
+    @Test
+    void internalSubstanceFilterKeepsOwnershipStableAndHidesOfficialActiveView() throws IOException
+    {
+        Map<String, Boolean> owned = ContentPackTestSupport.ensureSubstances(
+                "water", "ethanol", "sodium_chloride");
+        SubstanceActiveFilter.setOfficialFilterEnabledForTests(true);
+        try
+        {
+            assertTrue(SubstanceManager.snapshot().byId().containsKey("ethanol"),
+                    "the raw table keeps the official definition");
+            ContentAvailability.Status hidden =
+                    ContentAvailability.status(ContentOwnership.Kind.SUBSTANCE, "ethanol");
+            assertEquals(ContentOwnership.Provider.OFFICIAL, hidden.provider(),
+                    "ownership is resolved from the raw table, not the filtered active view");
+            assertFalse(hidden.present(), "the internal filter hides the active substance");
+            assertTrue(hidden.enabled(), "the user control plane is unchanged");
+            assertFalse(hidden.available());
+            assertEquals(ContentOwnership.Provider.OFFICIAL,
+                    ContentOwnership.provider(ContentOwnership.Kind.SUBSTANCE, "sodium_chloride"));
+            assertFalse(ContentAvailability.present(
+                    ContentOwnership.Kind.SUBSTANCE, "sodium_chloride"));
+
+            ContentAvailability.Status water =
+                    ContentAvailability.status(ContentOwnership.Kind.SUBSTANCE, "water");
+            assertEquals(ContentOwnership.Provider.CORE, water.provider());
+            assertTrue(water.present());
+            assertTrue(water.available());
+            assertEquals(208, ChemicalApi.substances().size(),
+                    "the 208-entry ownership catalogue is unchanged");
+            assertEquals(207, ContentOwnership.officialIds(ContentOwnership.Kind.SUBSTANCE).size());
+            assertTrue(ContentOwnership.providers(ContentOwnership.Kind.SUBSTANCE).keySet()
+                    .containsAll(ContentOwnership.officialIds(ContentOwnership.Kind.SUBSTANCE)),
+                    "ownership still lists all 207 official substances after the active filter");
+
+            String externalId = "p3b_filter_external_substance";
+            cleanupSubstances.add(externalId);
+            Path dir = writePack("internal_filter_external_substance",
+                    """
+                    {"schema_version":4,"pack_id":"p3b_filter_external_substance","version":"1.0.0",
+                     "content":{"substances":["substances.json"]}}
+                    """,
+                    "substances.json", "[{\"id\":\"" + externalId
+                            + "\",\"name_en\":\"External\",\"name_zh\":\"External\","
+                            + "\"formula\":\"Xx2\",\"state\":\"solid\",\"color\":\"#112233\","
+                            + "\"density\":1.0,\"molar_mass\":10.0}]");
+            assertTrue(ContentPackLoader.loadDirectory(dir).success(),
+                    "substance-only content pack must apply");
+            ContentAvailability.Status external =
+                    ContentAvailability.status(ContentOwnership.Kind.SUBSTANCE, externalId);
+            assertEquals(ContentOwnership.Provider.EXTERNAL, external.provider());
+            assertTrue(external.present(), "external pack substances stay active under the filter");
+            assertTrue(external.available());
+        }
+        finally
+        {
+            SubstanceActiveFilter.setOfficialFilterEnabledForTests(false);
+            ContentPackTestSupport.release(owned);
+        }
+    }
+
     private String registerFirstBundledReaction(String fileName) throws IOException
     {
         Path file = ContentPackTestSupport.DATA_CHEMICAL.resolve("reactions").resolve(fileName);

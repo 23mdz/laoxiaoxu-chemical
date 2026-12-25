@@ -361,6 +361,40 @@ public final class OdeReactionAdapter
         return sources;
     }
 
+    /**
+     * P3b-4: when the active substance view hides a definition (the internal
+     * test official filter), drop every kinetic step that references it instead
+     * of compiling a {@link ReactionSpec} with missing species (which would
+     * throw in {@link ReactionNetwork}). The remaining steps keep their exact
+     * stoichiometry and kinetics; when nothing remains the caller returns
+     * {@code null} / an empty map and the engine resets as for any other
+     * unsupported reaction. With no active filter installed this is a no-op,
+     * so the default path is unchanged.
+     */
+    private static List<Source> activeSources(List<Source> sources)
+    {
+        if (sources.isEmpty() || !SubstanceManager.hasActiveExclusionForTests()) return sources;
+        List<Source> active = new ArrayList<>(sources.size());
+        for (Source source : sources)
+            if (allParticipantsActive(source)) active.add(source);
+        return active;
+    }
+
+    private static boolean allParticipantsActive(Source source)
+    {
+        for (Reaction.Amount input : source.inputs())
+            if (SubstanceManager.get(input.id()).isEmpty()) return false;
+        for (Reaction.Amount output : source.outputs())
+            if (SubstanceManager.get(output.id()).isEmpty()) return false;
+        for (Reaction.Catalyst catalyst : source.catalysts())
+            if (SubstanceManager.get(catalyst.id()).isEmpty()) return false;
+        Reaction.Kinetics kinetics = source.kinetics();
+        if (kinetics != null)
+            for (String id : kinetics.orders().keySet())
+                if (SubstanceManager.get(id).isEmpty()) return false;
+        return true;
+    }
+
     /** Invalidates every cached kernel (data reload). */
     public static void clearCache()
     {
@@ -394,7 +428,7 @@ public final class OdeReactionAdapter
     {
         if (container == null || reactions == null || reactions.isEmpty() || primary == null) return null;
 
-        List<Source> sources = sources(container, reactions, container.getTemperature());
+        List<Source> sources = activeSources(sources(container, reactions, container.getTemperature()));
         if (sources.isEmpty()) return null;
         Source primarySource = primarySource(sources, primary);
 
@@ -575,7 +609,7 @@ public final class OdeReactionAdapter
         if (container == null || reactions == null || reactions.isEmpty()) return Map.of();
         if (!Double.isFinite(temperatureK) || temperatureK <= 0.0) return Map.of();
 
-        List<Source> sources = sources(container, reactions, temperatureK - 273.15);
+        List<Source> sources = activeSources(sources(container, reactions, temperatureK - 273.15));
         if (sources.isEmpty()) return Map.of();
 
         Set<String> ids = new LinkedHashSet<>(container.getContents().keySet());

@@ -52,17 +52,23 @@ public final class DecompositionRegistry
 
     public static Optional<Rule> get(String substanceId)
     {
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return Optional.empty();
         return Optional.ofNullable(TABLE.get(substanceId));
     }
 
     public static java.util.Collection<Rule> all()
     {
-        return List.copyOf(TABLE.values());
+        List<Rule> active = new ArrayList<>(TABLE.size());
+        for (Rule rule : TABLE.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(rule.substance())) active.add(rule);
+        return List.copyOf(active);
     }
 
     /** Cheap guard for the per-tick engine pass. */
     public static boolean isEmpty()
     {
+        for (Rule rule : TABLE.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(rule.substance())) return false;
         return TABLE.isEmpty();
     }
 

@@ -40,16 +40,22 @@ public final class AcidityRegistry
 
     public static Optional<Entry> get(String substanceId)
     {
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return Optional.empty();
         return Optional.ofNullable(TABLE.get(substanceId));
     }
 
     public static java.util.Collection<Entry> all()
     {
-        return java.util.List.copyOf(TABLE.values());
+        java.util.List<Entry> active = new java.util.ArrayList<>(TABLE.size());
+        for (Entry entry : TABLE.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(entry.substance())) active.add(entry);
+        return java.util.List.copyOf(active);
     }
 
     public static boolean isEmpty()
     {
+        for (Entry entry : TABLE.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(entry.substance())) return false;
         return TABLE.isEmpty();
     }
 

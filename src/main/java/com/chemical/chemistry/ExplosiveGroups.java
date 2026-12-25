@@ -125,6 +125,7 @@ public final class ExplosiveGroups
     public static Resolved resolve(String substanceId)
     {
         if (substanceId == null || substanceId.isBlank()) return unknown(null);
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return unknown(substanceId);
         ensureLoaded();
         Group group = GROUPS.get(substanceId);
         if (group != null)
@@ -152,6 +153,7 @@ public final class ExplosiveGroups
 
     public static Optional<Group> get(String substanceId)
     {
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return Optional.empty();
         ensureLoaded();
         return Optional.ofNullable(GROUPS.get(substanceId));
     }
@@ -159,12 +161,17 @@ public final class ExplosiveGroups
     public static Collection<Group> all()
     {
         ensureLoaded();
-        return java.util.List.copyOf(GROUPS.values());
+        java.util.List<Group> active = new java.util.ArrayList<>(GROUPS.size());
+        for (Group group : GROUPS.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(group.substance())) active.add(group);
+        return java.util.List.copyOf(active);
     }
 
     public static boolean isEmpty()
     {
         ensureLoaded();
+        for (Group group : GROUPS.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(group.substance())) return false;
         return GROUPS.isEmpty();
     }
 

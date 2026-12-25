@@ -264,7 +264,7 @@ public final class ContentOwnership
                 case SUBSTANCE ->
                 {
                     if (pack.substanceIds().contains(normalized)
-                            && SubstanceManager.get(normalized).isPresent())
+                            && SubstanceManager.isRegistered(normalized))
                         return pack.packId();
                 }
                 case REACTION ->

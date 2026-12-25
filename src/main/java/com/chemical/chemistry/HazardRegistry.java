@@ -193,6 +193,9 @@ public final class HazardRegistry
     public static int rawLevel(String substanceId, Dimension dimension)
     {
         if (substanceId == null || dimension == null) return 0;
+        // P3b-4: a hidden official substance loses its hazard annotation and
+        // flag fallback, exactly like an unknown id.
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return 0;
         Snapshot table = table();
         Map<Dimension, Integer> annotated = table.levels().get(substanceId);
         if (annotated != null) return annotated.getOrDefault(dimension, 0);
@@ -211,7 +214,8 @@ public final class HazardRegistry
     /** SDS / GHS provenance of an annotated substance; empty when unknown. */
     public static Optional<String> source(String substanceId)
     {
-        if (substanceId == null) return Optional.empty();
+        if (substanceId == null || SubstanceManager.isHiddenByActiveFilter(substanceId))
+            return Optional.empty();
         String source = table().sources().get(substanceId);
         return source == null || source.isBlank() ? Optional.empty() : Optional.of(source);
     }
@@ -219,13 +223,14 @@ public final class HazardRegistry
     /** Annotation confidence in 0..1; 0 when the substance is not annotated. */
     public static double confidence(String substanceId)
     {
-        if (substanceId == null) return 0.0;
+        if (substanceId == null || SubstanceManager.isHiddenByActiveFilter(substanceId)) return 0.0;
         return table().confidences().getOrDefault(substanceId, 0.0);
     }
 
     public static boolean isAnnotated(String substanceId)
     {
-        return substanceId != null && table().levels().containsKey(substanceId);
+        return substanceId != null && !SubstanceManager.isHiddenByActiveFilter(substanceId)
+                && table().levels().containsKey(substanceId);
     }
 
     /**
@@ -237,6 +242,7 @@ public final class HazardRegistry
     public static boolean hasFlag(String substanceId, String flag)
     {
         if (substanceId == null || flag == null) return false;
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return false;
         Set<String> flags = table().flags().get(substanceId);
         return flags != null && flags.contains(flag.trim().toLowerCase(Locale.ROOT));
     }
@@ -244,12 +250,18 @@ public final class HazardRegistry
     /** Ids that carry explicit hazard levels (snapshot, iteration-safe). */
     public static Set<String> annotatedIds()
     {
-        return Set.copyOf(table().levels().keySet());
+        Set<String> active = new java.util.LinkedHashSet<>();
+        for (String id : table().levels().keySet())
+            if (!SubstanceManager.isHiddenByActiveFilter(id)) active.add(id);
+        return Set.copyOf(active);
     }
 
     public static int annotatedCount()
     {
-        return table().levels().size();
+        int count = 0;
+        for (String id : table().levels().keySet())
+            if (!SubstanceManager.isHiddenByActiveFilter(id)) count++;
+        return count;
     }
 
     /**
@@ -266,7 +278,8 @@ public final class HazardRegistry
      */
     public static HazardAssessment assessment(String substanceId)
     {
-        if (substanceId == null) return HazardAssessment.UNKNOWN;
+        if (substanceId == null || SubstanceManager.isHiddenByActiveFilter(substanceId))
+            return HazardAssessment.UNKNOWN;
         Snapshot table = table();
         Substance substance = table.substances().get(substanceId);
         SpeciesExtras extras = table.extras().get(substanceId);
@@ -282,7 +295,8 @@ public final class HazardRegistry
     /** Assessment of an explicit substance, using the handwritten table by its id. */
     public static HazardAssessment assessment(Substance substance)
     {
-        if (substance == null) return HazardAssessment.UNKNOWN;
+        if (substance == null || SubstanceManager.isHiddenByActiveFilter(substance.id()))
+            return HazardAssessment.UNKNOWN;
         Snapshot table = table();
         SpeciesExtras extras = table.extras().get(substance.id());
         if (extras == null) extras = SubstanceManager.extras(substance.id()).orElse(SpeciesExtras.EMPTY);
@@ -304,7 +318,10 @@ public final class HazardRegistry
     /** Ids the classifier can resolve from the shipped substance catalog. */
     public static Set<String> assessmentIds()
     {
-        return Set.copyOf(table().substances().keySet());
+        Set<String> active = new java.util.LinkedHashSet<>();
+        for (String id : table().substances().keySet())
+            if (!SubstanceManager.isHiddenByActiveFilter(id)) active.add(id);
+        return Set.copyOf(active);
     }
 
     public static synchronized void loadBuiltin()

@@ -9,6 +9,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -42,12 +43,19 @@ public final class AzeotropeRegistry
 
     public static Optional<Azeotrope> get(String substanceId)
     {
+        // P3b-4: the internal active filter hides rows keyed by a hidden
+        // official substance, matching the SubstanceManager active view.
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return Optional.empty();
         return Optional.ofNullable(AZEOTROPES.get(substanceId));
     }
 
     public static java.util.Collection<Azeotrope> all()
     {
-        return java.util.List.copyOf(AZEOTROPES.values());
+        java.util.List<Azeotrope> active = new ArrayList<>(AZEOTROPES.size());
+        for (Azeotrope azeotrope : AZEOTROPES.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(azeotrope.substance()))
+                active.add(azeotrope);
+        return java.util.List.copyOf(active);
     }
 
     public static synchronized void loadBuiltin()

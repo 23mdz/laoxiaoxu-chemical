@@ -50,6 +50,17 @@ import java.util.Objects;
  * plane. Platform operation/pseudo reactions stay present, and the filter is
  * never installed by user configuration.</p>
  *
+ * <p>P3b-4 note: the same rule covers
+ * {@link ContentOwnership.Kind#SUBSTANCE}. When the internal test-only official
+ * substance filter ({@code SubstanceActiveFilter}) is installed, an official
+ * non-water substance hidden from the {@code SubstanceManager} active view is
+ * reported as {@code present=false} while its {@code provider} stays
+ * {@code OFFICIAL} and {@code enabled} still follows the unchanged control
+ * plane. {@code water}, the 62 element-derived substance records, elements and
+ * external/replacement pack substances stay present; ownership (208 authored
+ * ids, 207 official + water) is unchanged, and the filter is never installed by
+ * user configuration.</p>
+ *
  * <p>Like {@link ContentOwnership}, this type is not part of the stable
  * {@code com.chemical.api} 1.1.0 surface; exposing it there is an additive
  * MINOR change tracked for a later slice.</p>

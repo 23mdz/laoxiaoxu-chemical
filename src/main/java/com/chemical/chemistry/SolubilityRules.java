@@ -38,19 +38,24 @@ public final class SolubilityRules
 
     public static Optional<Rule> get(String substanceId)
     {
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return Optional.empty();
         return Optional.ofNullable(TABLE.get(substanceId));
     }
 
     /** Unknown salts are treated as soluble (no rule, no precipitate). */
     public static boolean isInsoluble(String substanceId)
     {
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return false;
         Rule rule = TABLE.get(substanceId);
         return rule != null && !rule.soluble();
     }
 
     public static java.util.Collection<Rule> all()
     {
-        return java.util.List.copyOf(TABLE.values());
+        java.util.List<Rule> active = new java.util.ArrayList<>(TABLE.size());
+        for (Rule rule : TABLE.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(rule.substance())) active.add(rule);
+        return java.util.List.copyOf(active);
     }
 
     public static synchronized void loadBuiltin()

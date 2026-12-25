@@ -1,12 +1,17 @@
 package com.chemical.item;
 
+import com.chemical.api.Substance;
+import com.chemical.api.SubstanceState;
 import com.chemical.chemistry.FormulaParser;
+import com.chemical.chemistry.SubstanceManager;
+import com.chemical.content.SubstanceActiveFilter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -82,5 +87,56 @@ class RawMaterialTooltipFallbackTest
                 List.of("polyethylene"), 0, "chemical.polymer.hint.p3b_missing_product");
         assertTrue(PolymerProducts.compositionLines(onlyMissing).isEmpty());
         assertTrue(onlyMissing.elementMoles(1).isEmpty());
+    }
+
+    @Test
+    void internalOfficialFilterHidesTooltipDefinitionsAndRestoresThem()
+    {
+        SubstanceManager.Snapshot before = SubstanceManager.snapshot();
+        try
+        {
+            SubstanceManager.register(new Substance("sodium_chloride", "NaCl",
+                    "Sodium Chloride", "氯化钠", SubstanceState.SOLID, 0xFFFFFFFF,
+                    2.16, 58.44, 801.0, 1465.0, Set.of()));
+            SubstanceManager.register(new Substance("polyethylene", "C2H4",
+                    "Polyethylene", "聚乙烯", SubstanceState.SOLID, 0xFFFFFFFF,
+                    0.95, 28.05, 115.0, 130.0, Set.of()));
+            RawMaterials.Content salt = RawMaterials.Content.of("sodium_chloride", 20.0);
+            RawMaterials.Content polymer = RawMaterials.Content.of("polyethylene", 100.0);
+            assertEquals("NaCl", salt.resolvedFormula());
+            assertEquals("C2H4", polymer.resolvedFormula());
+
+            SubstanceActiveFilter.setOfficialFilterEnabledForTests(true);
+            assertTrue(SubstanceManager.get("sodium_chloride").isEmpty(),
+                    "the official definition is hidden from the active view");
+            assertEquals("", salt.resolvedFormula(),
+                    "the raw-material tooltip omits a hidden definition instead of throwing");
+            assertTrue(RawMaterials.tooltipLines(salt).isEmpty());
+            assertEquals(0.0, salt.molarMass(), 0.0);
+            assertEquals(0.0, salt.molesPerItem(), 0.0);
+
+            PolymerProducts.Product product = new PolymerProducts.Product(
+                    "p3b4_filtered_product", PolymerProducts.Kind.PLASTIC,
+                    List.of(RawMaterials.Content.of("sodium_chloride", 100.0),
+                            RawMaterials.Content.formula("C2H4", 50.0)),
+                    List.of("polyethylene"), 0, "chemical.polymer.hint.p3b4_filtered_product");
+            Component expected = Component.translatable("chemical.raw_material.content",
+                    "C2H4", "50").withStyle(ChatFormatting.DARK_GRAY);
+            assertEquals(List.of(expected), PolymerProducts.compositionLines(product),
+                    "only the explicitly formula-bearing component keeps its tooltip line");
+            assertEquals("polyethylene", PolymerProducts.feedstockName(product),
+                    "a hidden polymer feedstock falls back to the placeholder name, not a throw");
+
+            SubstanceActiveFilter.setOfficialFilterEnabledForTests(false);
+            assertEquals("NaCl", salt.resolvedFormula());
+            assertFalse(RawMaterials.tooltipLines(salt).isEmpty());
+            assertEquals(58.44, salt.molarMass(), 1.0e-9);
+            assertFalse(polymer.resolvedFormula().isEmpty());
+        }
+        finally
+        {
+            SubstanceActiveFilter.setOfficialFilterEnabledForTests(false);
+            SubstanceManager.restore(before);
+        }
     }
 }

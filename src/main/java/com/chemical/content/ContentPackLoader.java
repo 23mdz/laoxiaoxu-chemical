@@ -571,7 +571,10 @@ public final class ContentPackLoader
             boolean present = false;
             for (String id : entry.substanceIds())
             {
-                if (SubstanceManager.get(id).isPresent())
+                // P3b-4: raw-table presence, not the internal test active
+                // view, so ownership resolution never re-enters the substance
+                // active-filter predicate.
+                if (SubstanceManager.isRegistered(id))
                 {
                     present = true;
                     break;
@@ -600,7 +603,7 @@ public final class ContentPackLoader
     private static boolean isActive(AppliedPack entry)
     {
         for (String id : entry.substanceIds())
-            if (SubstanceManager.get(id).isPresent()) return true;
+            if (SubstanceManager.isRegistered(id)) return true;
         for (String id : entry.reactionIds())
             if (ReactionRegistry.isRegistered(id)) return true;
         return entry.directory() != null && ContentPackRuntime.isApplied(entry.directory());
@@ -776,7 +779,7 @@ public final class ContentPackLoader
     private static boolean stillRegistered(Set<String> ids)
     {
         for (String id : ids)
-            if (SubstanceManager.get(id).isEmpty() && !ReactionRegistry.isRegistered(id)) return false;
+            if (!SubstanceManager.isRegistered(id) && !ReactionRegistry.isRegistered(id)) return false;
         return true;
     }
 

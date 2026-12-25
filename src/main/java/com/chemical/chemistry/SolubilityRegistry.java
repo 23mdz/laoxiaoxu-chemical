@@ -9,6 +9,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -46,12 +47,19 @@ public final class SolubilityRegistry
 
     public static Optional<Solubility> get(String substanceId)
     {
+        // P3b-4: the internal active filter hides rows keyed by a hidden
+        // official substance, matching the SubstanceManager active view.
+        if (SubstanceManager.isHiddenByActiveFilter(substanceId)) return Optional.empty();
         return Optional.ofNullable(TABLE.get(substanceId));
     }
 
     public static java.util.Collection<Solubility> all()
     {
-        return java.util.List.copyOf(TABLE.values());
+        java.util.List<Solubility> active = new ArrayList<>(TABLE.size());
+        for (Solubility solubility : TABLE.values())
+            if (!SubstanceManager.isHiddenByActiveFilter(solubility.substance()))
+                active.add(solubility);
+        return java.util.List.copyOf(active);
     }
 
     public static synchronized void loadBuiltin()

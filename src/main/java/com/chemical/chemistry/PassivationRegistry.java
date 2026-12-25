@@ -43,7 +43,12 @@ public final class PassivationRegistry
 
     public static List<Rule> all()
     {
-        return List.copyOf(RULES);
+        List<Rule> active = new ArrayList<>(RULES.size());
+        for (Rule rule : RULES)
+            if (!SubstanceManager.isHiddenByActiveFilter(rule.metal())
+                    && !SubstanceManager.isHiddenByActiveFilter(rule.acid()))
+                active.add(rule);
+        return List.copyOf(active);
     }
 
     /**
@@ -54,6 +59,8 @@ public final class PassivationRegistry
     {
         for (Rule rule : RULES)
         {
+            if (SubstanceManager.isHiddenByActiveFilter(rule.metal())
+                    || SubstanceManager.isHiddenByActiveFilter(rule.acid())) continue;
             if (container.getMass(rule.metal()) <= 0) continue;
             if (container.getMass(rule.acid()) <= 0) continue;
             if (temperature > rule.maxTemperature()) continue;

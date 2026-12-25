@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -37,10 +38,64 @@ public final class SubstanceManager
     private static final Map<String, Substance> BY_FORMULA = new HashMap<>();
     /** Optional P3 data (functional groups / structure / properties), keyed by substance id. */
     private static final Map<String, SpeciesExtras> EXTRAS = new HashMap<>();
+    /**
+     * P3b-4 internal test hook: non-null hides matching ids from the active
+     * view only. Never populated from config, command, network or user content
+     * pack; null by default (every registered substance stays active).
+     */
+    private static volatile Predicate<String> activeExclusionForTests;
     private static volatile boolean builtinLoaded = false;
 
     private SubstanceManager()
     {
+    }
+
+    /**
+     * P3b-4 internal test hook: installs (or clears, with {@code null}) the
+     * active-view exclusion predicate. The predicate receives a substance id
+     * and returns true when that id must be hidden from lookups, formula
+     * resolution, listings, fallbacks and P3 metadata-derived catalogs. The raw
+     * table, the element table, snapshots, content-pack rollback and old NBT
+     * keep seeing the original definitions. Default (null) keeps every
+     * substance active.
+     */
+    public static synchronized void setActiveExclusionForTests(Predicate<String> exclusion)
+    {
+        activeExclusionForTests = exclusion;
+    }
+
+    /** P3b-4 internal test hook: true when an active-view exclusion is installed. */
+    public static boolean hasActiveExclusionForTests()
+    {
+        return activeExclusionForTests != null;
+    }
+
+    /**
+     * Raw-table membership that ignores the internal active-view filter. Used by
+     * ownership resolution and content-pack tracking so asking "is this id
+     * registered" never re-enters the filter predicate. Gameplay queries must use
+     * {@link #get(String)} / {@link #all()}.
+     */
+    public static synchronized boolean isRegistered(String id)
+    {
+        return id != null && BY_ID.containsKey(id);
+    }
+
+    /**
+     * True when the internal test filter currently hides this id. Auxiliary
+     * official tables that are keyed by substance id use this to hide their own
+     * rows for hidden substances; with no filter installed (the default and
+     * every production path) nothing is hidden.
+     */
+    public static boolean isHiddenByActiveFilter(String id)
+    {
+        return excludedFromActiveForTests(id);
+    }
+
+    private static boolean excludedFromActiveForTests(String id)
+    {
+        Predicate<String> exclusion = activeExclusionForTests;
+        return exclusion != null && id != null && exclusion.test(id);
     }
 
     public static synchronized void register(Substance s)
@@ -65,13 +120,18 @@ public final class SubstanceManager
     /** Optional P3 species data loaded from {@code functional_groups}/{@code structure}/{@code properties}. */
     public static Optional<SpeciesExtras> extras(String id)
     {
+        if (id == null || excludedFromActiveForTests(id)) return Optional.empty();
         return Optional.ofNullable(EXTRAS.get(id));
     }
 
     /** Snapshot of every loaded extras record (empty for legacy-only substances). */
     public static Map<String, SpeciesExtras> allExtras()
     {
-        return Map.copyOf(EXTRAS);
+        if (activeExclusionForTests == null) return Map.copyOf(EXTRAS);
+        Map<String, SpeciesExtras> active = new HashMap<>(EXTRAS.size());
+        for (Map.Entry<String, SpeciesExtras> entry : EXTRAS.entrySet())
+            if (!excludedFromActiveForTests(entry.getKey())) active.put(entry.getKey(), entry.getValue());
+        return Map.copyOf(active);
     }
 
     /** Ids deleted by a content pack; they resolve to a placeholder again. */
@@ -79,7 +139,10 @@ public final class SubstanceManager
 
     public static Optional<Substance> get(String id)
     {
-        return Optional.ofNullable(BY_ID.get(id));
+        if (id == null) return Optional.empty();
+        Substance substance = BY_ID.get(id);
+        return substance != null && !excludedFromActiveForTests(id)
+                ? Optional.of(substance) : Optional.empty();
     }
 
     /** Deletes a registered substance (content pack / disable list). */
@@ -108,29 +171,43 @@ public final class SubstanceManager
      */
     public static Substance getOrFallback(String id)
     {
-        Substance known = BY_ID.get(id);
+        String key = id == null ? "" : id;
+        Substance known = get(key).orElse(null);
         if (known != null) return known;
-        com.chemical.chemistry.MissingReferences.record(id);
-        if (WARNED_UNKNOWN.add(id))
-            ChemicalMod.LOGGER.warn("Unknown substance '{}' in a container - using a placeholder", id);
-        return FALLBACKS.computeIfAbsent(id, key -> new Substance(
-                key, "", key, key, SubstanceState.LIQUID, 0xFF9AA8B8,
+        com.chemical.chemistry.MissingReferences.record(key);
+        if (WARNED_UNKNOWN.add(key))
+            ChemicalMod.LOGGER.warn("Unknown substance '{}' in a container - using a placeholder", key);
+        return FALLBACKS.computeIfAbsent(key, fallbackId -> new Substance(
+                fallbackId, "", fallbackId, fallbackId, SubstanceState.LIQUID, 0xFF9AA8B8,
                 1.0, 18.0, 0, 100, Set.of("placeholder")));
     }
 
     public static Optional<Substance> byFormula(String formula)
     {
-        return Optional.ofNullable(BY_FORMULA.get(normalizeFormula(formula)));
+        if (formula == null) return Optional.empty();
+        String key = normalizeFormula(formula);
+        Substance owner = BY_FORMULA.get(key);
+        if (owner == null) return Optional.empty();
+        if (!excludedFromActiveForTests(owner.id())) return Optional.of(owner);
+        // The raw formula index keeps the original owner, so a hidden official
+        // definition can shadow an active core substance with the same formula.
+        for (Substance candidate : sorted())
+            if (key.equals(normalizeFormula(candidate.formula()))) return Optional.of(candidate);
+        return Optional.empty();
     }
 
     public static Collection<Substance> all()
     {
-        return List.copyOf(BY_ID.values());
+        if (activeExclusionForTests == null) return List.copyOf(BY_ID.values());
+        List<Substance> active = new ArrayList<>(BY_ID.size());
+        for (Substance substance : BY_ID.values())
+            if (!excludedFromActiveForTests(substance.id())) active.add(substance);
+        return List.copyOf(active);
     }
 
     public static List<Substance> sorted()
     {
-        var list = new ArrayList<>(BY_ID.values());
+        var list = new ArrayList<>(all());
         list.sort(Comparator.comparing(Substance::id));
         return list;
     }

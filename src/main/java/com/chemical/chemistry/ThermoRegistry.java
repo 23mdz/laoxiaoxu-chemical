@@ -40,7 +40,9 @@ public final class ThermoRegistry
     public static double specificHeat(String substanceId, SubstanceState state)
     {
         Double known = TABLE.get(substanceId);
-        if (known != null) return known;
+        // P3b-4: a hidden official substance loses its authored row and falls
+        // back to the same state default as an unknown substance.
+        if (known != null && !SubstanceManager.isHiddenByActiveFilter(substanceId)) return known;
         return switch (state)
         {
             case GAS -> GAS_DEFAULT;
@@ -51,11 +53,16 @@ public final class ThermoRegistry
 
     public static java.util.Collection<String> entries()
     {
-        return java.util.List.copyOf(TABLE.keySet());
+        java.util.List<String> active = new java.util.ArrayList<>(TABLE.size());
+        for (String id : TABLE.keySet())
+            if (!SubstanceManager.isHiddenByActiveFilter(id)) active.add(id);
+        return java.util.List.copyOf(active);
     }
 
     public static boolean isEmpty()
     {
+        for (String id : TABLE.keySet())
+            if (!SubstanceManager.isHiddenByActiveFilter(id)) return false;
         return TABLE.isEmpty();
     }
 
