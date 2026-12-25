@@ -52,7 +52,7 @@
 | 要教人玩/搭服务器/看多人验收 | [00 §0.10 P7 教学与多人手册](00-新手入门.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) → [07 测试与性能](07-testing-and-performance.md) |
 | 刚玩 V1–V6 新内容 | [00 §0.9 玩家手册](00-新手入门.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
 | 要改 V1–V6 新数据/写扩展 | [L2 数据格式](data-pack-v1-v6.md) → [L3 扩展指南](dev-extend-v1-v6.md) → [平台质量](quality-platform.md) |
-| 要做无机离子/沙盒/ContentPack v3 | [05 §5.7.3/§5.9](05-content-schema.md) → [09 变更与路线](09-changelog-and-roadmap.md) |
+| 要做无机离子/沙盒/ContentPack v3/v4 | [05 §5.7.3–§5.7.4/§5.9](05-content-schema.md) → [09 变更与路线](09-changelog-and-roadmap.md) |
 | 要写数据包/加反应 | [05 数据格式](05-content-schema.md) → [08 扩展指南](08-extending.md) |
 | 要改内核/调性能 | [03 仿真内核](03-simulation-kernel.md) → [07 测试与性能](07-testing-and-performance.md) |
 | 要改管网/装置/红石 | [04 装置与管网](04-apparatus-network.md) → [03 仿真内核](03-simulation-kernel.md) |
@@ -68,7 +68,7 @@
 | [02-architecture.md](02-architecture.md) | 分层、包结构、tick 生命周期、注册/重载/同步边界 |
 | [03-simulation-kernel.md](03-simulation-kernel.md) | `com.chemical.sim`：状态向量、质量作用/Arrhenius、能量方程、RK4 自适应、零分配、催化剂失活、压力耦合、隐式求解器预研、P3 分层/单位/求解器、P3.5 tier-2 热力学/PFR/精馏/分离、P3.6 通道如何编译进 ODE 网络、P4.1 沙盒网络、JUnit |
 | [04-apparatus-network.md](04-apparatus-network.md) | 容器、器材、端口/密封、管道节点、流量规则、蒸馏/过滤/分离、仪器、红石控制、连续设备（P3.4 5 个 + P3.5 5 个 + P4.2 5 个）与流程命令、P3.6 通道面板同步、`vessel channels`/`routes` 命令、同步 |
-| [05-content-schema.md](05-content-schema.md) | 物质/反应/器材/规则/content_pack 的 JSON 字段、结构/官能团、反应通道（计量/动力学/条件/催化剂）、催化剂失活字段、ODE 迁移状态、P3 properties/守恒门、P3.5 二元 VLE/溶解度数据、通道审计、ContentPack v3（P4.4） |
+| [05-content-schema.md](05-content-schema.md) | 物质/反应/器材/规则/content_pack 的 JSON 字段、结构/官能团、反应通道（计量/动力学/条件/催化剂）、催化剂失活字段、ODE 迁移状态、P3 properties/守恒门、P3.5 二元 VLE/溶解度数据、通道审计、ContentPack v3/v4（P4.4；v4 只读 guides） |
 | [06-gameplay-and-instruments.md](06-gameplay-and-instruments.md) | 操作流程、配置手杖、控温/蒸馏/结晶实验、红石闭环、控压、安全与诊断、实验手册、P3.4/P3.5/P4.2 连续设备操作、P3.6 通道面板/路线屏/路线命令 |
 | [07-testing-and-performance.md](07-testing-and-performance.md) | 测试分层、命令、JUnit 明细、性能预算与实测（P3.5 P95 0.448 ms）、进游戏验收清单、P2/P3.4/P3.5/P3.6/P3.7/P3.8/P3.9 新测试与校准、1.40.0 验证、P4/1.46.0 验证（§7.20） |
 | [08-extending.md](08-extending.md) | 加物质/结构/官能团/ODE 反应/通道/催化剂/压力/器材/节点行为/op/内容包/unitop 设备/路线扩展；P3.9 公共 API/SPI/内容包 v2/存档 schema 扩展；API 稳定性与测试要求 |

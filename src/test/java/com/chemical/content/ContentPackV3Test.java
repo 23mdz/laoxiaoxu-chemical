@@ -209,19 +209,23 @@ class ContentPackV3Test
     {
         Map<String, List<String>> content = new LinkedHashMap<>();
         for (String kind : ContentPackManifest.CONTENT_KINDS)
+        {
+            if (ContentPackManifest.V4_CONTENT_KINDS.contains(kind)) continue;
             content.put(kind, List.of(kind + suffix));
+        }
         return content;
     }
 
     // -------------------------------------------------------- manifest tests --
 
     @Test
-    void currentSchemaIsThree()
+    void currentSchemaIsFour()
     {
-        assertEquals(3, ContentPackManifest.CURRENT_SCHEMA);
-        assertEquals(3, ContentPackManifest.empty().schemaVersion());
-        assertEquals(10, ContentPackManifest.CONTENT_KINDS.size());
+        assertEquals(4, ContentPackManifest.CURRENT_SCHEMA);
+        assertEquals(4, ContentPackManifest.empty().schemaVersion());
+        assertEquals(11, ContentPackManifest.CONTENT_KINDS.size());
         assertEquals(5, ContentPackManifest.V3_CONTENT_KINDS.size());
+        assertEquals(1, ContentPackManifest.V4_CONTENT_KINDS.size());
     }
 
     @Test
@@ -252,7 +256,10 @@ class ContentPackV3Test
         assertTrue(manifest.isSupported());
         assertTrue(manifest.hasContent());
         for (String kind : ContentPackManifest.CONTENT_KINDS)
+        {
+            if (ContentPackManifest.V4_CONTENT_KINDS.contains(kind)) continue;
             assertEquals(List.of(kind + ".json"), manifest.contentPaths(kind), kind);
+        }
     }
 
     @Test
@@ -266,8 +273,9 @@ class ContentPackV3Test
     @Test
     void futureSchemaIsParsedButUnsupported()
     {
-        ContentPackManifest manifest = parse("{\"schema_version\":4}");
-        assertEquals(4, manifest.schemaVersion());
+        int future = ContentPackManifest.CURRENT_SCHEMA + 1;
+        ContentPackManifest manifest = parse("{\"schema_version\":" + future + "}");
+        assertEquals(future, manifest.schemaVersion());
         assertFalse(manifest.isSupported());
     }
 

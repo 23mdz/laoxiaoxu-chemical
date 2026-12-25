@@ -112,7 +112,7 @@ NetworkNodeBehaviorRegistry.register(new NetworkNodeBehavior() {
 ```
 
 - 可来自任意模组 jar 的 `data/chemical/content_pack.json` 或 `config/chemical/content_pack.json`；按顺序合并。
-- `schema_version` 大于当前会被拒绝。
+- `schema_version` 大于当前上限（4）会被拒绝；schema 4 只新增只读 `guides`，schema 5+ 才拒绝。
 - 删除后旧存档安全（missing 标记 + 导出/清除）。
 - `/chemical audit content` 报告引用缺失。
 
@@ -251,6 +251,8 @@ P3 的 core 是**冻结契约**，扩展点有意留了三层：
   官能团用 `{"patterns":[...]}`；模板/路线用内容包小格式。
 - 校验是**先全量后原子注册**：任一引用/数值/步骤错误 → 整包拒绝且无残留；报告最多 64 条。
 - 不要用 v1 清单写 `content` 段（会被明确拒绝）；不要依赖 `datapacks/` 目录。
+- 现状（1.46.0）：内容包 schema 上限为 4；schema 3 追加五类，schema 4 追加只读 `guides`
+  （字段与限额见 [05 §5.7.3–§5.7.4](05-content-schema.md)）。
 
 ### 8.13.2 公共 API 与 ServiceLoader
 

@@ -13,6 +13,8 @@ src/main/resources/data/chemical/
   properties/binary/*.json P3.5 二元 NRTL/ideal 数据（index + 4 pair）
   properties/solubility/*.json P3.5 溶解度数据（index + NaCl/KNO3/蔗糖）
   reactions/*.json         反应（{"reactions":[...]}）
+  content_pack.json        内置内容包清单（schema 4；声明只读 guides）
+  guides/*.json            只读玩家指南（schema 4；当前 lab_manual.json）
   acidity/ thermo/ safety/ azeotropes/ passivation/ indicators/ rules/
                            规则表；rules/ 内为 decomposition.json 与 solubility_rules.json
 assets/chemical/apparatus/builtin.json   器材定义（99 件）
@@ -217,7 +219,7 @@ P2 数据迁移记录（已移出公开仓库）。
 ```
 
 - 来源：各模组 jar 内 `data/chemical/content_pack.json` + `config/chemical/content_pack.json`，按顺序合并（id 并集）。
-- `schema_version` 大于当前（P3.9 为 **2**）会拒绝并告警；v1 声明 `content` 段会被拒绝。
+- `schema_version` 大于当前（1.46.0 为 **4**）会拒绝并告警；v1 声明 `content` 段会被拒绝。
 - 删除后旧容器保留 id+质量，面板 missing；`/chemical vessel export|clear` 处理。
 - 同 id JSON 文件按加载顺序覆盖（内置 → config → 内容包模组）。世界存档 `datapacks/` 不参与。
 - 游戏内获取试剂：`/chemical give substance <id> [克数] [纯度]`（填充手持容器或发放试剂瓶）。
@@ -241,7 +243,7 @@ P2 数据迁移记录（已移出公开仓库）。
 
 - 路径相对 manifest 所在目录；只允许 `.json` 普通文件；绝对路径、盘符、`..`、控制字符、
   realpath 符号链接逃逸都被拒绝。
-- 多个 manifest 的删除列表与内容路径按序并集去重；未来 schema 在 loader 层拒绝并记录，不影响启动。
+- 多个 manifest 的删除列表与内容路径按序并集去重；schema_version 大于当前上限（4）的清单在 loader 层拒绝并记录，不会按旧格式误读，也不影响启动。
 - 载荷复用既有公开加载 API：substances 同 `builtin.json` 条目（`SubstanceManager.parseSubstance`
   + `DataSpeciesCatalog.parseExtras`）、functional groups 同 `PatternJson` 的 `{"patterns":[...]}`、
   reactions 同 `{"reactions":[...]}`（完整支持 `channels`）；templates/routes 为内容包小格式。
@@ -257,7 +259,7 @@ P2 数据迁移记录（已移出公开仓库）。
 
 ### 5.7.3 v3 清单（P4.4，1.46.0）
 
-`ContentPackManifest.CURRENT_SCHEMA = 3`。v3 在 v2 五类之上新增五个 content kind：
+1.46.0 的 `ContentPackManifest.CURRENT_SCHEMA = 4`（schema 4 见 §5.7.4）；v3 在 v2 五类之上新增五个 content kind：
 
 ```json
 {
@@ -272,12 +274,48 @@ P2 数据迁移记录（已移出公开仓库）。
 }
 ```
 
-- v2 清单**不得**声明 v3 新键（报 `content kind '...' requires schema_version >= 3`）；v1/v2 语义不变。
+- v2 清单**不得**声明 v3 新键（报 `content kind '...' requires schema_version >= 3`）；v3 清单不得声明 schema 4 的 `guides`（报 `content kind 'guides' requires schema_version >= 4`）；schema 1–3 语义不变。
 - 五类沿用各自的严格 JSON 校验（离子 `IonicJsonLoader`、酸碱平衡 schema、模板/链小格式），
   路径/限额/原子注册规则与 v2 相同；与 bundled/base 离子或已有模板/链 id 冲突时批量拒绝并保留旧状态。
 - 运行时 overlay：`electrolytes` → `IonicRegistry`，`sandbox_templates` → `VesselSandboxRunner` 模板叠加，
   `chains` → `ContentPackRuntime` 查询；`ionic_reactions`/`equilibria` 目前只校验和计数、尚无运行时消费者。
   完整字段与测试见 ContentPack v3。
+
+### 5.7.4 v4 清单（只读 guides，1.46.0）
+
+schema 4 只新增一个只读 content kind：`guides`。schema 1–3 的清单与内容语义不变；schema 5+ 才拒绝。
+
+```json
+{
+  "schema_version": 4,
+  "content": {
+    "guides": ["guides/lab_manual.json"]
+  }
+}
+```
+
+- guide 文件格式为 `{"schema":1,"guides":[...]}`：`schema` 可省略，存在时必须是整数 `1`；不接受裸数组；
+  文档级与 guide/章/页内的未知字段都会被拒绝。
+- 每个 guide 的字段：`id`（包内及已应用包之间唯一，非空）、`version`（整数，>= 1）、
+  `title_key`（标题翻译键，非空）、`chapters`（1..8 章）。每章含 `title_key` 与 `pages`（1..32 页）；
+  每页含 `title_key` 与 `line_keys`（1..8 行）。每 guide 总页数 <= 128。所有标题/行文本字段都是翻译键，
+  不是字面文本；加载器校验非空，不解析翻译文件。
+- 限额：除上述结构限额外，路径/单文件 1 MiB/内容条目等沿用 v2 规则；仍先全量校验再原子注册。
+  guide id 在包内或已应用包之间重复时整包拒绝并保留旧状态。
+- 运行时 overlay：`guides` → `ContentPackRuntime.guides()` / `findGuide(id)`；`ContentPackLoadReport`
+  把 guide 计为 `guide(s)`。内置 `data/chemical/content_pack.json` 为 schema 4，声明
+  `guides/lab_manual.json`（id `chemical_lab_manual`、version 1、当前 5 章 20 页）：`title_key` 用
+  `chemical.lab_manual.title`，章节/页/行键用现有 `chemical.guide.*`；10 个语言文件均已含这些键。
+- 指南只读：数据本身不带进度、触发或网络同步字段，客户端不因此向服务端发包、也不改变玩法状态。
+  默认入口 `GuideLauncher` 优先打开内置 `chemical_lab_manual`（否则首个可用 guide）到
+  `ContentGuideScreen`；画面只提供章节/翻页/关闭，并在客户端本地 `config/chemical/guide-progress.json`
+  记录翻页/完成状态（不上传、不锁定内容）。无可用/损坏的 guide 数据时回退旧 `GuideScreen`。
+- `guides` 只能出现在 schema 4 清单；schema 2/3 清单声明会报
+  `content kind 'guides' requires schema_version >= 4`。schema 4 清单仍可只声明 schema 2/3 种类。
+  schema 5+ 在 `ContentPack.load` 报 `content pack schema 5 is newer than supported schema 4`；
+  `SchemaVersion.contentPack(5)` 与 `migrationPlan(5)` 抛 `UNSUPPORTED_SCHEMA`。
+- `ExamplePack.load` 当前按 `SchemaVersion` 接受 schema 4，但仍只解析 substances/reactions；
+  guides 支持后续（见 V17 L3 §5.3/§13）。
 
 ## 5.8 ODE 迁移状态与样板参数
 

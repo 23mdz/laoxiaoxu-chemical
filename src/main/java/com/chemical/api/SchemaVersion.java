@@ -19,13 +19,13 @@ import java.util.Locale;
  * {@code n} (1..{@link #CONTENT_PACK_MAX}) becomes version
  * {@code 1.(n-1).0} of kind {@code CONTENT_PACK}. Every shipped schema
  * therefore shares major 1 ("schema v1") while history stays distinguishable:
- * schema 1 = 1.0.0, schema 2 = 1.1.0, schema 3 = 1.2.0. Unknown, zero,
- * negative and future integers are rejected with code
+ * schema 1 = 1.0.0, schema 2 = 1.1.0, schema 3 = 1.2.0, schema 4 = 1.3.0.
+ * Unknown, zero, negative and future integers are rejected with code
  * {@code UNSUPPORTED_SCHEMA} instead of being reinterpreted.</p>
  *
  * <p>Migration is transparent at load time:
  * {@code com.chemical.content.ContentPackManifest} still
- * parses schema 1, 2 and 3 with their original meaning, so no manifest rewrite
+ * parses schema 1, 2, 3 and 4 with their original meaning, so no manifest rewrite
  * is required. {@link #migrationPlan(int)} returns the ordered semantic steps
  * between the schemas for diagnostics and developer documentation; it does not
  * mutate any file. Applying the legacy 2→3 additions is additive and optional
@@ -60,7 +60,7 @@ public final class SchemaVersion
      * types, and {@code SchemaVersionTest} asserts the two constants stay
      * equal (the content layer owns the number).
      */
-    public static final int CONTENT_PACK_MAX = 3;
+    public static final int CONTENT_PACK_MAX = 4;
 
     private SchemaVersion()
     {
@@ -206,11 +206,16 @@ public final class SchemaVersion
             case 1 -> List.of(
                     "schema 1: deletion-only manifest ({disabled, removed}); no content section",
                     "schema 2: optional content section adds substances, functional_groups, reaction_templates, reactions, routes",
-                    "schema 3: optional schema-3 kinds add ionic_reactions, electrolytes, equilibria, sandbox_templates, chains");
+                    "schema 3: optional schema-3 kinds add ionic_reactions, electrolytes, equilibria, sandbox_templates, chains",
+                    "schema 4: optional guides kind adds read-only player guides (translation keys only)");
             case 2 -> List.of(
                     "schema 2: those kinds are read as before",
-                    "schema 3: optional schema-3 kinds add ionic_reactions, electrolytes, equilibria, sandbox_templates, chains");
-            case 3 -> List.of();
+                    "schema 3: optional schema-3 kinds add ionic_reactions, electrolytes, equilibria, sandbox_templates, chains",
+                    "schema 4: optional guides kind adds read-only player guides (translation keys only)");
+            case 3 -> List.of(
+                    "schema 3: those kinds are read as before",
+                    "schema 4: optional guides kind adds read-only player guides (translation keys only)");
+            case 4 -> List.of();
             default -> List.of();
         };
         return new Migration(from, to, steps);

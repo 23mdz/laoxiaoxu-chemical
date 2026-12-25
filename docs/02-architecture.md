@@ -98,7 +98,7 @@ Minecraft（`CoreNoMinecraftTest` 扫描）；迁移/趋势/快照都不在 ODE 
 | `com.chemical.item` | 器材物品、玻璃仪器、配置手杖、实验手册（`LabManualItem`） |
 | `com.chemical.interaction` | 倒液/舀取/滴定/附件装配等交互 |
 | `com.chemical.client` / `menu` / `network` | 界面（含 `GuideScreen` 三章手册、`ProcessScreen` 连续设备面板、`StreamTableScreen` 流股/设备/平衡三页、`TopologyOverlay` HUD、`ControllerScreen`、`PourScreen` 倒入量）、菜单（`ProcessMenu` 参数按钮/当前值、`ControllerMenu` 参数按钮）、网络包（C2S 设置/红石/流股快照请求；S2C 趋势批次/流股快照；其余 BE 状态走 update tag） |
-| `com.chemical.content` | `content_pack.json`（P3.9 schema v2；P4.4 schema v3 追加 ionic_reactions/electrolytes/equilibria/sandbox_templates/chains）、`ContentPackManifest`/`ContentPackLoader`/`ContentPackRegistry`、引用校验、缺失引用、原子注册与有界 `ContentPackLoadReport` |
+| `com.chemical.content` | `content_pack.json`（P3.9 schema v2；P4.4 schema v3 追加 ionic_reactions/electrolytes/equilibria/sandbox_templates/chains；schema 4 追加只读 guides）、`ContentPackManifest`/`ContentPackLoader`/`ContentPackRegistry`、引用校验、缺失引用、原子注册与有界 `ContentPackLoadReport` |
 | `com.chemical.command` | `/chemical ...` 诊断与运维命令（`/chemistry ...` 为同一命令树的别名）；P3.6 增加 `routes` 与 `vessel channels`，P3.8 增加 `balance [pos]|ui` |
 | `com.chemical.debug` | 自测/性能/集成测试（无头服务端运行）：P3.7 worldgen/polymer/economy、P3.8 controller、P3.9 save migration、P4.0 ionic、P4.1 sandbox、P4.2 process devices 等 |
 | `com.chemical.compat` | 可选 JEI / Create 兼容层 |

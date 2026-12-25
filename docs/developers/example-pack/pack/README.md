@@ -1,6 +1,7 @@
 # Chemical 示例内容包 0.1.0（chemical_examplepack）
 
-适用于 Minecraft 1.20.1 / Forge 47.4.28+ / Chemical 0.0.1-alpha，内容包 schema 3。
+适用于 Minecraft 1.20.1 / Forge 47.4.28+ / Chemical 0.0.1-alpha，内容包 schema 3
+（当前 `content_pack.json` 上限为 4；schema 4 只新增只读 `guides`，本示例保持 schema 3）。
 只演示示例冷却液 `C3H8O2` 的液相→气相汽化，不是危险物质合成指南。
 
 本目录（`docs/developers/example-pack/pack/`）是安装源；示例包源文件保留在此，发布 zip 由本地打包、
@@ -114,7 +115,7 @@ V21 的 headless 探针与服务端证据保存在本地（未随仓库发布）
 | --- | --- |
 | 日志 `Content pack: 0 ids disabled/removed (schema 3, 0 content pack(s))` | 清单不在扫描位置：确认在 `config/chemical/contentpacks/<目录>/content_pack.json`（直接子目录，不能多套一层）；mods/ 或 world/datapacks/ 不会生效 |
 | 日志 `Rejected content pack <dir>: missing content_pack.json in <dir>` | 该目录根没有 `content_pack.json`，或 zip 解压出了多余的顶层目录 |
-| 日志 `Rejected content pack ...` 带 schema/路径/引用错误 | 内容校验失败；按问题行修正 JSON。schema 4+ 会被拒绝；清单路径不得是绝对路径或含 `..` |
+| 日志 `Rejected content pack ...` 带 schema/路径/引用错误 | 内容校验失败；按问题行修正 JSON。schema 5+ 会被拒绝（schema 4 只新增只读 `guides`）；清单路径不得是绝对路径或含 `..` |
 | `/chemical content routes` 返回 `no content-pack routes loaded` | 包未应用；先确认上面的启动日志。若只装了本包且检查命令时机早于加载，重试或重启 |
 | `/chemical content reload` 返回 `content directory not found` | 先创建 `config/chemical/content/` 并放入 `chemical_examplepack/` |
 | 应用时报 `substance '...' is already registered` / `reaction '...' is already registered` | 同一 id 被重复安装（例如 `contentpacks` 与 `content` 各放一份，或与其他包冲突）；只保留一份 |
@@ -125,4 +126,6 @@ V21 的 headless 探针与服务端证据保存在本地（未随仓库发布）
 
 - 示例仅使用 `solvent` 标签且不含毒性/易燃/爆炸标志的虚构冷却液，不做危险合成指南。
 - `pack.json` 的 `api_version` 保持 `1.0.0`（兼容性示例）；当前 API 为 `1.1.0`，仍可通过
-  `requireCompatible(1.0.0)`。内容包 schema 为 3。
+  `requireCompatible(1.0.0)`。本示例内容包 schema 为 3。
+- 当前清单上限为 schema 4；`ExamplePack.load` 按版本接受 schema 4，但仍只解析
+  substances/reactions（guides 支持后续）。schema 5+ 才会被拒绝。

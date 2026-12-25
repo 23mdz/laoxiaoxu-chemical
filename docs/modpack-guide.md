@@ -23,8 +23,8 @@
 | 位置 | 说明 |
 | --- | --- |
 | `config/chemical/**` | 用户覆盖：`substances/`、`reactions/`、`apparatus/`、`rules/`、`acidity/`、`azeotropes/`、`solubility/`、`passivation/`、`indicators/`、`thermo/`、`safety.json`、`glossary/` 等（按目录/文件名合并） |
-| `config/chemical/content_pack.json` | 单文件清单（v1/v2/v3） |
-| `config/chemical/contentpacks/<name>/content_pack.json` | 一个目录一个内容包（推荐；v2/v3 的 `content` 路径相对清单目录） |
+| `config/chemical/content_pack.json` | 单文件清单（v1/v2/v3/v4） |
+| `config/chemical/contentpacks/<name>/content_pack.json` | 一个目录一个内容包（推荐；v2/v3/v4 的 `content` 路径相对清单目录） |
 | 其他模组 jar 的 `data/chemical/content_pack.json` + 同级文件 | 整合包模组可把自己的数据打进 jar |
 | **世界存档 `datapacks/`** | **不会被扫描**（[05 §5.1](05-content-schema.md)、[09 §9.2](09-changelog-and-roadmap.md)）；不要用原版数据包机制分发内容 |
 
@@ -35,8 +35,10 @@
 | v1 | `disabled` / `removed` 名单 | 删除/禁用内置内容；旧语义不变 |
 | v2 | `content` 段：substances / functional_groups / reaction_templates / reactions / routes | P3.9 起 |
 | v3 | v2 + ionic_reactions / electrolytes / equilibria / sandbox_templates / chains | 1.46 起；`ionic_reactions`/`equilibria` 目前只校验，无运行时消费者 |
+| v4 | v3 + guides（只读玩家指南，文本为翻译键） | 1.46 起；内置实验手册 `chemical_lab_manual`；guides 只读 |
 
 - 校验是**先全量、后原子注册**：任一引用/数值/步骤错误 → 整包拒绝，旧内容保留；报告最多 64 条。
+- 当前上限为 schema 4；schema 5+ 清单被加载器拒绝并记录（不按旧格式误读）。`guides` 只读数据，不带进度/触发/网络同步字段。
 - 限额：每包 ≤256 个文件、单文件 ≤1 MiB、内容条目 ≤2000。
 - 删除内容后旧存档安全：容器里缺物质会标 missing，可 `/chemical vessel export|clear`。
 

@@ -108,8 +108,9 @@ ExamplePack.LoadedPack pack = ExamplePack.load(Path.of("docs/developers/example-
   所有权限制。步骤见 L3 §12，运行方式见 [`line/README.md`](line/README.md)。
 - `research/`：addon 自建研究记录的最小 JSON 形状；Chemical 没有研究扩展点，加载/校验/持久化
   由 addon 自己负责。步骤与边界见 L3 §11，细节见 [`research/README.md`](research/README.md)。
-- Schema 迁移与升级往返（`schema_version` 1/2/3、4+ 拒绝、`pack.json` 与 `content_pack.json`
-  双文件一致）见 L3 §13。
+- Schema 迁移与升级往返（`schema_version` 1/2/3/4、5+ 拒绝；schema 4 只新增只读 `guides`；
+  `ExamplePack.load` 当前按版本接受 4 但仍只解析 substances/reactions，guides 支持后续；
+  `pack.json` 与 `content_pack.json` 双文件一致）见 L3 §13。
 
 完整契约见
 [`API-CONTRACT-v1.md`](../API-CONTRACT-v1.md)，L3 步骤见

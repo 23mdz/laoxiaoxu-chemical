@@ -38,6 +38,8 @@ public final class ContentPackLoadReport
     public static final String SANDBOX_TEMPLATES = ContentPackManifest.SANDBOX_TEMPLATES;
     /** Schema 3 kind: validated sandbox template chains (no runtime registry yet). */
     public static final String CHAINS = ContentPackManifest.CHAINS;
+    /** Schema 4 kind: read-only player guides installed in the runtime registry. */
+    public static final String GUIDES = ContentPackManifest.GUIDES;
 
     private final String packId;
     private final int schemaVersion;
@@ -167,6 +169,9 @@ public final class ContentPackLoadReport
                     .append(loadedCount(EQUILIBRIA)).append(" equilibrium(s), ")
                     .append(loadedCount(SANDBOX_TEMPLATES)).append(" sandbox template(s), ")
                     .append(loadedCount(CHAINS)).append(" chain(s)");
+        int guides = loadedCount(GUIDES);
+        if (guides > 0)
+            text.append(", ").append(guides).append(" guide(s)");
         if (!removedIds.isEmpty()) text.append(", ").append(removedIds.size()).append(" removed");
         if (!errors.isEmpty())
         {

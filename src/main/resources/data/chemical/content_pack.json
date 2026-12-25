@@ -1,0 +1,10 @@
+{
+  "schema_version": 4,
+  "disabled": [],
+  "removed": [],
+  "content": {
+    "guides": [
+      "guides/lab_manual.json"
+    ]
+  }
+}

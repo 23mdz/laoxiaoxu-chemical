@@ -114,9 +114,9 @@ class ExamplePackTest
     @Test
     void unknownSchemaVersionIsRejectedBeforeAnyRegistration() throws IOException
     {
-        Path copy = ExamplePackTestSupport.copyTo(temp.resolve("schema4"));
+        Path copy = ExamplePackTestSupport.copyTo(temp.resolve("schema5"));
         ExamplePackTestSupport.replaceText(copy.resolve("pack.json"),
-                "\"schema_version\": 3", "\"schema_version\": 4");
+                "\"schema_version\": 3", "\"schema_version\": 5");
         ApiContractException error = assertThrows(ApiContractException.class,
                 () -> ExamplePack.load(copy));
         assertEquals(ApiContractException.Code.UNSUPPORTED_SCHEMA, error.code());

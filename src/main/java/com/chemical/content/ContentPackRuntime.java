@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Runtime registry of the schema 3 content kinds (P4.4-2).
+ * Runtime registry of the schema 3 and schema 4 content kinds (P4.4-2).
  *
  * <p>Whereas {@link ContentPackRegistry} is a read-only snapshot of the most
  * recently applied pack, this registry owns the <em>effective</em> runtime
@@ -30,6 +30,9 @@ import java.util.Optional;
  *   <li>{@code chains}: kept for runtime queries (command/diagnostic/test); a
  *       chain always exposes its ordered step ids through
  *       {@link #chainSteps(String)} and {@link #describeChains()}.</li>
+ *   <li>{@code guides}: read-only player guides merged across applied packs and
+ *       queried by a command/diagnostic or the client guide screen; guides
+ *       carry no progress, trigger or network state.</li>
  * </ul>
  *
  * <p>Installation is atomic per pack: every duplicate check runs before
@@ -47,18 +50,20 @@ import java.util.Optional;
 public final class ContentPackRuntime
 {
     /**
-     * Sandbox templates, electrolytes and chains contributed by one applied
-     * pack, keyed by id. A pack with no schema 3 content is not tracked.
+     * Sandbox templates, electrolytes, chains and guides contributed by one
+     * applied pack, keyed by id. A pack with none of this content is not tracked.
      */
     private record PackContent(Map<String, ReactionTemplate> sandboxTemplates,
                                Map<String, IonicDescriptor> electrolytes,
-                               Map<String, ContentPackChain> chains)
+                               Map<String, ContentPackChain> chains,
+                               Map<String, ContentPackGuide> guides)
     {
         PackContent
         {
             sandboxTemplates = immutableMap(sandboxTemplates);
             electrolytes = immutableMap(electrolytes);
             chains = immutableMap(chains);
+            guides = immutableMap(guides);
         }
     }
 
@@ -126,6 +131,29 @@ public final class ContentPackRuntime
         return Optional.empty();
     }
 
+    /** Applied read-only guides in application order. */
+    public static synchronized List<ContentPackGuide> guides()
+    {
+        syncWithIonicCatalog();
+        Map<String, ContentPackGuide> merged = new LinkedHashMap<>();
+        for (PackContent content : current.packs().values())
+            merged.putAll(content.guides());
+        return List.copyOf(merged.values());
+    }
+
+    /** One applied guide by id; empty when no such guide is installed. */
+    public static synchronized Optional<ContentPackGuide> findGuide(String guideId)
+    {
+        if (guideId == null || guideId.isBlank()) return Optional.empty();
+        syncWithIonicCatalog();
+        for (PackContent content : current.packs().values())
+        {
+            ContentPackGuide guide = content.guides().get(guideId);
+            if (guide != null) return Optional.of(guide);
+        }
+        return Optional.empty();
+    }
+
     /** Ordered step ids of one applied chain; empty when the chain is unknown. */
     public static Optional<List<String>> chainSteps(String chainId)
     {
@@ -158,9 +186,9 @@ public final class ContentPackRuntime
     }
 
     /**
-     * Installs one validated pack's schema 3 runtime content atomically.
+     * Installs one validated pack's schema 3/4 runtime content atomically.
      *
-     * <p>Duplicate template/chain/electrolyte ids against other packs and
+     * <p>Duplicate template/chain/electrolyte/guide ids against other packs and
      * electrolyte ids that would shadow the bundled catalog are rejected before
      * anything is published; a failure therefore leaves the previous snapshot
      * and the ionic catalog unchanged. Re-installing the same pack directory
@@ -183,6 +211,8 @@ public final class ContentPackRuntime
             templates.put(template.id(), template);
         Map<String, ContentPackChain> chains = new LinkedHashMap<>();
         for (ContentPackChain chain : pack.chains()) chains.put(chain.id(), chain);
+        Map<String, ContentPackGuide> guides = new LinkedHashMap<>();
+        for (ContentPackGuide guide : pack.guides()) guides.put(guide.id(), guide);
         Map<String, IonicDescriptor> electrolytes = new LinkedHashMap<>();
         for (IonicDescriptor descriptor : pack.electrolytes())
             electrolytes.put(descriptor.id().value(), descriptor);
@@ -196,6 +226,9 @@ public final class ContentPackRuntime
             for (String id : chains.keySet())
                 if (other.chains().containsKey(id))
                     throw duplicate("chain", id, entry.getKey());
+            for (String id : guides.keySet())
+                if (other.guides().containsKey(id))
+                    throw duplicate("guide", id, entry.getKey());
             for (String id : electrolytes.keySet())
                 if (other.electrolytes().containsKey(id))
                     throw duplicate("electrolyte", id, entry.getKey());
@@ -209,9 +242,10 @@ public final class ContentPackRuntime
             // catalog untouched; the runtime snapshot is not touched either.
             IonicRegistry.setPublished(overlay.values());
 
-        boolean hasContent = !templates.isEmpty() || !chains.isEmpty() || !electrolytes.isEmpty();
+        boolean hasContent = !templates.isEmpty() || !chains.isEmpty() || !electrolytes.isEmpty()
+                || !guides.isEmpty();
         if (directory != null && hasContent)
-            packs.put(directory, new PackContent(templates, electrolytes, chains));
+            packs.put(directory, new PackContent(templates, electrolytes, chains, guides));
 
         if (packs.equals(state.packs()))
         {

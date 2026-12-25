@@ -25,10 +25,10 @@ import java.util.Set;
  * <p>Two information tiers keep the panel readable and extensible:</p>
  * <ul>
  *   <li><b>basic</b> (default): status, the first few live metrics and the last
- *       diagnostics;</li>
+ *       diagnostics as a reason plus next step ({@link ProcessDiagnosticText});</li>
  *   <li><b>advanced</b> (toggle button): every metric row, the holdup level bar
- *       with its colour feedback, the temperature colour chip and the port
- *       convention of the device.</li>
+ *       with its colour feedback, the temperature colour chip, the port
+ *       convention of the device and the complete raw diagnostic lines.</li>
  * </ul>
  *
  * <p>The parameter buttons send vanilla menu-button clicks, so no custom packet
@@ -430,21 +430,8 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         }
         drawLevelBar(graphics, be);
         if (showAdvanced) drawConventions(graphics, be);
-        y = topPos + imageHeight - 30;
-        List<String> diagnostics = be.diagnostics();
-        if (diagnostics.isEmpty())
-        {
-            graphics.drawString(font, Component.translatable("chemical.process.no_diagnostics"),
-                    leftPos + 8, y, 0x808090, false);
-        }
-        else
-        {
-            for (int index = 0; index < diagnostics.size() && index < 2; index++)
-            {
-                graphics.drawString(font, Component.literal(diagnostics.get(index)),
-                        leftPos + 8, y + index * 10, 0xE89090, false);
-            }
-        }
+        drawDiagnostics(graphics, be, leftPos + 8, topPos + imageHeight - 20,
+                topPos + parameterColumnBottom, topPos + imageHeight - 30, 2);
     }
 
     /** Curated basic rows of the distillation column. */
@@ -514,7 +501,8 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
                     infoX, y + 2, 0x808090, infoWidth);
         }
         drawLevelBar(graphics, be, leftPos + 8, topPos + 156);
-        drawDiagnostics(graphics, be, leftPos + 8, topPos + 202);
+        drawDiagnostics(graphics, be, leftPos + 8, topPos + imageHeight - 10,
+                topPos + 164, topPos + 202, 3);
         if (showAdvanced)
         {
             drawClipped(graphics, Component.translatable("chemical.process.ports.distillation").getString(),
@@ -571,18 +559,45 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         return y;
     }
 
-    /** Diagnostics block of the distillation panel (three lines, clipped). */
-    private void drawDiagnostics(GuiGraphics graphics, ContinuousProcessBlockEntity be, int x, int y)
+    /**
+     * Local diagnostics block of both process panels. The basic tier shows a
+     * reason plus next step per diagnostic (reason lines warm, next-step lines
+     * muted); the advanced tier shows the complete raw technical line. At most
+     * {@code maxEntries} diagnostics are shown (2 generic / 3 distillation).
+     * The basic block grows upward from {@code basicBottomY} (the start of its
+     * last line) but never above {@code basicMinTop}, so it stays below the
+     * parameter column and level bar; advanced and the empty state keep their
+     * original anchor {@code advancedY}.
+     */
+    private void drawDiagnostics(GuiGraphics graphics, ContinuousProcessBlockEntity be,
+                                 int x, int basicBottomY, int basicMinTop, int advancedY,
+                                 int maxEntries)
     {
-        java.util.List<String> diagnostics = be.diagnostics();
+        List<String> diagnostics = be.diagnostics();
         if (diagnostics.isEmpty())
         {
             drawClipped(graphics, Component.translatable("chemical.process.no_diagnostics").getString(),
-                    x, y, 0x808090, imageWidth - 16);
+                    x, advancedY, 0x808090, imageWidth - 16);
             return;
         }
-        for (int index = 0; index < diagnostics.size() && index < 3; index++)
-            drawClipped(graphics, diagnostics.get(index), x, y + index * 10, 0xE89090, imageWidth - 16);
+        if (showAdvanced)
+        {
+            List<Component> lines = ProcessDiagnosticText.advancedLines(diagnostics, maxEntries);
+            for (int index = 0; index < lines.size(); index++)
+                drawClipped(graphics, lines.get(index).getString(), x, advancedY + index * 10,
+                        0xE89090, imageWidth - 16);
+            return;
+        }
+        List<Component> lines = ProcessDiagnosticText.basicLines(diagnostics, maxEntries);
+        if (lines.isEmpty()) return;
+        int start = Math.max(basicMinTop, basicBottomY - (lines.size() - 1) * 10);
+        for (int index = 0; index < lines.size(); index++)
+        {
+            // even lines are the reason, odd lines the next step
+            boolean reason = (index & 1) == 0;
+            drawClipped(graphics, lines.get(index).getString(), x, start + index * 10,
+                    reason ? 0xE89090 : 0xA8B8C0, imageWidth - 16);
+        }
     }
 
     /** Draws a font-clipped single line (metric values may exceed the panel). */

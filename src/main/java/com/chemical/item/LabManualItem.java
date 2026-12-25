@@ -10,11 +10,12 @@ import net.minecraft.world.level.Level;
 /**
  * Lab manual: a Ponder-style tutorial book.
  *
- * <p>Right-click opens the client guide screen. The server only acknowledges
- * the click (there is no menu and no synchronization): the whole tutorial is
- * client-side. The client GUI class is referenced from a method that is only
- * executed on the physical client, so a dedicated server never resolves or
- * loads {@code com.chemical.client.GuideScreen}.</p>
+ * <p>Right-click opens the client guide screen through {@code GuideLauncher}:
+ * a data-driven guide when one is installed, otherwise the legacy
+ * {@code GuideScreen}. The server only acknowledges the click (there is no
+ * menu and no synchronization): the whole tutorial is client-side. The client
+ * GUI classes are referenced from a method that is only executed on the
+ * physical client, so a dedicated server never resolves or loads them.</p>
  */
 public class LabManualItem extends Item
 {
@@ -38,6 +39,6 @@ public class LabManualItem extends Item
     /** Kept separate so the dedicated server never touches the client GUI. */
     private static void openGuide()
     {
-        com.chemical.client.GuideScreen.open();
+        com.chemical.client.GuideLauncher.open();
     }
 }

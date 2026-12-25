@@ -75,8 +75,9 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   `SandboxReactionNetwork`/`MassActionKinetics`/`SandboxRuntime`（在 `ReactionEngine` 内按容器 opt-in，可回退）；
   P4.2 新增 **5 个流程设备**（压缩机、吸收塔、气体分离、焙烧炉、电解槽）及 core 模型、`ProcessUnits` 适配、
   方块、GUI 与 ServerLevel 自测；P4.3 提供皂化、氯碱、石灰、硫酸沙盒数据链与专用服务器单步证据；P4.4
-  ContentPack schema v3 新增 `ionic_reactions`/`electrolytes`/`equilibria`/`sandbox_templates`/`chains`，运行时
-  overlay 覆盖 templates/electrolytes/chains（`ionic_reactions`/`equilibria` 目前只校验、未消费）。**1.46.0 是
+  ContentPack schema v3 新增 `ionic_reactions`/`electrolytes`/`equilibria`/`sandbox_templates`/`chains`，
+  schema 4 追加只读 `guides`（内置实验手册 `chemical_lab_manual`）；运行时 overlay 覆盖
+  templates/electrolytes/chains/guides（`ionic_reactions`/`equilibria` 目前只校验、未消费）。**1.46.0 是
   release candidate**：2 h soak 与双客户端验收未完成，不得标 `RELEASE_VERIFIED`
   （见 [09 变更与路线](09-changelog-and-roadmap.md)）。
 - **试剂获取**：`/chemical give substance <id> [克数] [纯度]` 填充手持容器或直接发放试剂瓶；所有方块被破坏时都会掉落自身（容器保留内容物）。
@@ -133,6 +134,6 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   内容包 v1 语义不变（v1 声明 `content` 段被拒绝）；API 只增不改。1.38.0/1.39.0 未单独发行
   （见 [09 §9.8](09-changelog-and-roadmap.md) 与 P3.9 本地验证记录（未随仓库发布））。
 - 1.46.0 是 **P4 无机化学与通用沙盒里程碑（发布候选）**：P4.0–P4.4（离子/电解质、12 类无机模型与
-  20 条沙盒模板、5 个流程设备、皂化/氯碱/石灰/硫酸数据链、ContentPack v3）。当前口径：208 物质 /
+  20 条沙盒模板、5 个流程设备、皂化/氯碱/石灰/硫酸数据链、ContentPack v3/v4）。当前口径：208 物质 /
   137 反应（130 ODE + 7 单元操作）/ 13 通道反应 / 28 通道 / 20 模板 / 5 设备 / 895 JUnit（119 套件）/
   2091 SELFTEST；2 h soak 与双客户端未完成（见 [09 变更与路线](09-changelog-and-roadmap.md)）。

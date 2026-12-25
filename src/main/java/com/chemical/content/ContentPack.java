@@ -36,7 +36,7 @@ import java.util.Set;
 
 /**
  * One standalone content pack: a directory holding {@code content_pack.json}
- * (schema 1/2/3, see {@link ContentPackManifest}) plus the declared payload files.
+ * (schema 1/2/3/4, see {@link ContentPackManifest}) plus the declared payload files.
  *
  * <p>{@link #load(Path)} performs the whole validation (paths, sizes, JSON,
  * entry limits, duplicate ids, cross references, route chains, reaction
@@ -71,6 +71,11 @@ import java.util.Set;
  *   <li>{@code chains}: {@link ContentPackChain} ordered template lists whose
  *       target must be produced by the last declared template.</li>
  * </ul>
+ *
+ * <p>Schema 4 adds one read-only kind: {@code guides} are {@link ContentPackGuide}
+ * documents whose text fields are translation keys; they carry no progress,
+ * trigger or network state and are only inspected through
+ * {@link ContentPackRuntime}.</p>
  */
 public final class ContentPack
 {
@@ -105,6 +110,7 @@ public final class ContentPack
     private final List<ContentPackIonicReaction> ionicReactions;
     private final List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates;
     private final List<ContentPackChain> chains;
+    private final List<ContentPackGuide> guides;
     private final List<String> warnings;
 
     private ContentPack(Path directory, String packId, ContentPackManifest manifest,
@@ -114,7 +120,7 @@ public final class ContentPack
                         List<ContentPackEquilibrium> equilibria,
                         List<ContentPackIonicReaction> ionicReactions,
                         List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
-                        List<ContentPackChain> chains,
+                        List<ContentPackChain> chains, List<ContentPackGuide> guides,
                         List<String> warnings)
     {
         this.directory = directory;
@@ -130,6 +136,7 @@ public final class ContentPack
         this.ionicReactions = List.copyOf(ionicReactions);
         this.sandboxTemplates = List.copyOf(sandboxTemplates);
         this.chains = List.copyOf(chains);
+        this.guides = List.copyOf(guides);
         this.warnings = List.copyOf(warnings);
     }
 
@@ -233,6 +240,8 @@ public final class ContentPack
         List<ContentPackChain> chains = parseChains(
                 files.get(ContentPackManifest.CHAINS), sandboxTemplates, knownSubstances, problems);
         if (problems.has()) throw problems.exception();
+        List<ContentPackGuide> guides = parseGuides(files.get(ContentPackManifest.GUIDES), problems);
+        if (problems.has()) throw problems.exception();
 
         List<String> warnings = new ArrayList<>();
         boolean anyFile = false;
@@ -242,7 +251,8 @@ public final class ContentPack
         else if (!anyFile)
             warnings.add("manifest declares a content section without any file");
         return new ContentPack(base, packId, manifest, substances, patterns, templates, reactions,
-                routes, electrolytes, equilibria, ionicReactions, sandboxTemplates, chains, warnings);
+                routes, electrolytes, equilibria, ionicReactions, sandboxTemplates, chains, guides,
+                warnings);
     }
 
     /**
@@ -298,6 +308,7 @@ public final class ContentPack
             report.count(ContentPackLoadReport.IONIC_REACTIONS, ionicReactions.size());
             report.count(ContentPackLoadReport.SANDBOX_TEMPLATES, sandboxTemplates.size());
             report.count(ContentPackLoadReport.CHAINS, chains.size());
+            report.count(ContentPackLoadReport.GUIDES, guides.size());
         }
         catch (RuntimeException e)
         {
@@ -377,6 +388,12 @@ public final class ContentPack
     public List<ContentPackChain> chains()
     {
         return chains;
+    }
+
+    /** Read-only player guides declared by the pack (schema 4). */
+    public List<ContentPackGuide> guides()
+    {
+        return guides;
     }
 
     public List<String> warnings()
@@ -1291,8 +1308,62 @@ public final class ContentPack
         return chains;
     }
 
+    private static List<ContentPackGuide> parseGuides(List<Path> files, Problems problems)
+    {
+        List<ContentPackGuide> guides = new ArrayList<>();
+        if (files.isEmpty()) return guides;
+        Set<String> ids = new LinkedHashSet<>();
+        int entries = 0;
+        for (Path file : files)
+        {
+            String text = readText(file, problems);
+            if (text == null) continue;
+            JsonElement root = parseJson(file, text, problems);
+            if (root == null) continue;
+            JsonArray array;
+            try
+            {
+                array = documentEntries(root, ContentPackManifest.GUIDES, file);
+            }
+            catch (ContentPackException e)
+            {
+                problems.add(e.getMessage());
+                continue;
+            }
+            if (entries + array.size() > MAX_CONTENT_ENTRIES)
+            {
+                problems.add("content pack declares more than " + MAX_CONTENT_ENTRIES + " guides");
+                return guides;
+            }
+            entries += array.size();
+            for (int i = 0; i < array.size(); i++)
+            {
+                String where = file.getFileName() + ": guides[" + i + "]";
+                if (!array.get(i).isJsonObject())
+                {
+                    problems.add(where + " must be a JSON object");
+                    continue;
+                }
+                try
+                {
+                    ContentPackGuide guide = ContentPackGuide.parse(
+                            array.get(i).getAsJsonObject(), where);
+                    if (!ids.add(guide.id()))
+                        throw new IllegalArgumentException("duplicate guide id '" + guide.id()
+                                + "' inside the pack");
+                    guides.add(guide);
+                }
+                catch (RuntimeException e)
+                {
+                    problems.add(where + " rejected: " + message(e));
+                }
+            }
+        }
+        return guides;
+    }
+
     /**
-     * Reads one schema 3 declaration document {@code {"schema":1,"<key>":[...]}}.
+     * Reads one schema 3/4 declaration document {@code {"schema":1,"<key>":[...]}}.
      * Unlike the v2 kinds a bare array is not accepted; unknown document fields
      * are rejected so a typo cannot silently hide a declaration.
      */

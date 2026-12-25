@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "guides": [
+    {
+      "id": "chemical_lab_manual",
+      "version": 1,
+      "title_key": "chemical.lab_manual.title",
+      "chapters": [
+        {
+          "title_key": "chemical.guide.chapter.1",
+          "pages": [
+            {
+              "title_key": "chemical.guide.page.1.1.title",
+              "line_keys": [
+                "chemical.guide.page.1.1.line.1",
+                "chemical.guide.page.1.1.line.2",
+                "chemical.guide.page.1.1.line.3",
+                "chemical.guide.page.1.1.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.1.2.title",
+              "line_keys": [
+                "chemical.guide.page.1.2.line.1",
+                "chemical.guide.page.1.2.line.2",
+                "chemical.guide.page.1.2.line.3",
+                "chemical.guide.page.1.2.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.1.3.title",
+              "line_keys": [
+                "chemical.guide.page.1.3.line.1",
+                "chemical.guide.page.1.3.line.2",
+                "chemical.guide.page.1.3.line.3",
+                "chemical.guide.page.1.3.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.1.4.title",
+              "line_keys": [
+                "chemical.guide.page.1.4.line.1",
+                "chemical.guide.page.1.4.line.2",
+                "chemical.guide.page.1.4.line.3",
+                "chemical.guide.page.1.4.line.4"
+              ]
+            }
+          ]
+        },
+        {
+          "title_key": "chemical.guide.chapter.2",
+          "pages": [
+            {
+              "title_key": "chemical.guide.page.2.1.title",
+              "line_keys": [
+                "chemical.guide.page.2.1.line.1",
+                "chemical.guide.page.2.1.line.2",
+                "chemical.guide.page.2.1.line.3",
+                "chemical.guide.page.2.1.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.2.2.title",
+              "line_keys": [
+                "chemical.guide.page.2.2.line.1",
+                "chemical.guide.page.2.2.line.2",
+                "chemical.guide.page.2.2.line.3",
+                "chemical.guide.page.2.2.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.2.3.title",
+              "line_keys": [
+                "chemical.guide.page.2.3.line.1",
+                "chemical.guide.page.2.3.line.2",
+                "chemical.guide.page.2.3.line.3",
+                "chemical.guide.page.2.3.line.4"
+              ]
+            }
+          ]
+        },
+        {
+          "title_key": "chemical.guide.chapter.3",
+          "pages": [
+            {
+              "title_key": "chemical.guide.page.3.1.title",
+              "line_keys": [
+                "chemical.guide.page.3.1.line.1",
+                "chemical.guide.page.3.1.line.2",
+                "chemical.guide.page.3.1.line.3",
+                "chemical.guide.page.3.1.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.3.2.title",
+              "line_keys": [
+                "chemical.guide.page.3.2.line.1",
+                "chemical.guide.page.3.2.line.2",
+                "chemical.guide.page.3.2.line.3",
+                "chemical.guide.page.3.2.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.3.3.title",
+              "line_keys": [
+                "chemical.guide.page.3.3.line.1",
+                "chemical.guide.page.3.3.line.2",
+                "chemical.guide.page.3.3.line.3",
+                "chemical.guide.page.3.3.line.4"
+              ]
+            }
+          ]
+        },
+        {
+          "title_key": "chemical.guide.chapter.4",
+          "pages": [
+            {
+              "title_key": "chemical.guide.page.4.1.title",
+              "line_keys": [
+                "chemical.guide.page.4.1.line.1",
+                "chemical.guide.page.4.1.line.2",
+                "chemical.guide.page.4.1.line.3",
+                "chemical.guide.page.4.1.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.4.2.title",
+              "line_keys": [
+                "chemical.guide.page.4.2.line.1",
+                "chemical.guide.page.4.2.line.2",
+                "chemical.guide.page.4.2.line.3",
+                "chemical.guide.page.4.2.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.4.3.title",
+              "line_keys": [
+                "chemical.guide.page.4.3.line.1",
+                "chemical.guide.page.4.3.line.2",
+                "chemical.guide.page.4.3.line.3",
+                "chemical.guide.page.4.3.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.4.4.title",
+              "line_keys": [
+                "chemical.guide.page.4.4.line.1",
+                "chemical.guide.page.4.4.line.2",
+                "chemical.guide.page.4.4.line.3",
+                "chemical.guide.page.4.4.line.4"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.4.5.title",
+              "line_keys": [
+                "chemical.guide.page.4.5.line.1",
+                "chemical.guide.page.4.5.line.2",
+                "chemical.guide.page.4.5.line.3",
+                "chemical.guide.page.4.5.line.4"
+              ]
+            }
+          ]
+        },
+        {
+          "title_key": "chemical.guide.chapter.5",
+          "pages": [
+            {
+              "title_key": "chemical.guide.page.5.1.title",
+              "line_keys": [
+                "chemical.guide.page.5.1.line.1",
+                "chemical.guide.page.5.1.line.2"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.5.2.title",
+              "line_keys": [
+                "chemical.guide.page.5.2.line.1",
+                "chemical.guide.page.5.2.line.2"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.5.3.title",
+              "line_keys": [
+                "chemical.guide.page.5.3.line.1",
+                "chemical.guide.page.5.3.line.2"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.5.4.title",
+              "line_keys": [
+                "chemical.guide.page.5.4.line.1",
+                "chemical.guide.page.5.4.line.2"
+              ]
+            },
+            {
+              "title_key": "chemical.guide.page.5.5.title",
+              "line_keys": [
+                "chemical.guide.page.5.5.line.1",
+                "chemical.guide.page.5.5.line.2"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

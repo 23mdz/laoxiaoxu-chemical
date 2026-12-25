@@ -46,10 +46,12 @@ import java.util.Set;
  * returns false; the loader rejects it instead of misreading a future format.
  * A schema 1 manifest must not carry a {@code content} section (rejected by
  * {@link #parse(JsonObject)}) so old files keep their exact meaning. A schema 2
- * manifest must not declare a schema 3 kind; only schema 3 (and later) may. The
- * merged manifest of a v2 and a v3 declaration keeps the lower schema version
- * (the pre-v3 merge rule) even though it may then carry schema 3 paths: only
- * files actually declared are gated by their own {@code schema_version}.</p>
+ * manifest must not declare a schema 3 kind; only schema 3 (and later) may
+ * declare schema 3 kinds, and only schema 4 (and later) may declare the schema 4
+ * {@code guides} kind. The merged manifest of a v2 and a v3 declaration keeps
+ * the lower schema version (the pre-v3 merge rule) even though it may then carry
+ * schema 3 paths: only files actually declared are gated by their own
+ * {@code schema_version}.</p>
  *
  * <p>Schema 3 adds five P4 content kinds, each payload file relative to the
  * manifest's own directory:</p>
@@ -66,6 +68,17 @@ import java.util.Set;
  * }
  * </pre>
  *
+ * <p>Schema 4 adds one read-only content kind, each payload file relative to
+ * the manifest's own directory:</p>
+ * <pre>
+ * {
+ *   "schema_version": 4,
+ *   "content": {
+ *     "guides": ["guides/lab_manual.json"]
+ *   }
+ * }
+ * </pre>
+ *
  * <p>Content paths are validated lexically here: relative, not absolute, no
  * {@code ..} segment and no control characters. Filesystem-level containment
  * (symlink escape, existence, size) is enforced by {@link ContentPack}.</p>
@@ -76,7 +89,7 @@ public record ContentPackManifest(int schemaVersion,
                                   Map<String, List<String>> content)
 {
     /** Current manifest format version. */
-    public static final int CURRENT_SCHEMA = 3;
+    public static final int CURRENT_SCHEMA = 4;
 
     /** Content section key for substance entries (same format as {@code builtin.json}). */
     public static final String SUBSTANCES = "substances";
@@ -98,15 +111,19 @@ public record ContentPackManifest(int schemaVersion,
     public static final String SANDBOX_TEMPLATES = "sandbox_templates";
     /** Content section key for ordered sandbox template chains (schema 3). */
     public static final String CHAINS = "chains";
+    /** Content section key for read-only player guides (schema 4). */
+    public static final String GUIDES = "guides";
 
     /** Every content kind a manifest may declare, in canonical order. */
     public static final List<String> CONTENT_KINDS =
             List.of(SUBSTANCES, FUNCTIONAL_GROUPS, REACTION_TEMPLATES, REACTIONS, ROUTES,
-                    IONIC_REACTIONS, ELECTROLYTES, EQUILIBRIA, SANDBOX_TEMPLATES, CHAINS);
+                    IONIC_REACTIONS, ELECTROLYTES, EQUILIBRIA, SANDBOX_TEMPLATES, CHAINS, GUIDES);
 
     /** Content kinds introduced by schema 3; a schema 1/2 manifest must not declare them. */
     public static final List<String> V3_CONTENT_KINDS =
             List.of(IONIC_REACTIONS, ELECTROLYTES, EQUILIBRIA, SANDBOX_TEMPLATES, CHAINS);
+    /** Content kinds introduced by schema 4; an older manifest must not declare them. */
+    public static final List<String> V4_CONTENT_KINDS = List.of(GUIDES);
 
     public ContentPackManifest
     {
@@ -226,6 +243,9 @@ public record ContentPackManifest(int schemaVersion,
             if (version < 3 && V3_CONTENT_KINDS.contains(kind))
                 throw new IllegalArgumentException("content kind '" + kind
                         + "' requires schema_version >= 3, got " + version);
+            if (version < 4 && V4_CONTENT_KINDS.contains(kind))
+                throw new IllegalArgumentException("content kind '" + kind
+                        + "' requires schema_version >= 4, got " + version);
             content.put(kind, parsePaths(entry.getValue(), "content." + kind));
         }
         return content;

@@ -52,7 +52,7 @@ class SchemaVersionTest
     @Test
     void unknownContentPackSchemaIsRejected()
     {
-        for (int bad : new int[]{0, -1, 4, 99})
+        for (int bad : new int[]{0, -1, 5, 99})
         {
             ApiContractException error = assertThrows(ApiContractException.class,
                     () -> SchemaVersion.contentPack(bad), "schema " + bad);
@@ -62,7 +62,7 @@ class SchemaVersionTest
             assertFalse(SchemaVersion.isKnownContentPackSchema(bad));
         }
         ApiContractException future = assertThrows(ApiContractException.class,
-                () -> SchemaVersion.migrationPlan(4));
+                () -> SchemaVersion.migrationPlan(5));
         assertEquals(ApiContractException.Code.UNSUPPORTED_SCHEMA, future.code());
     }
 
@@ -73,16 +73,22 @@ class SchemaVersionTest
         assertEquals(SchemaVersion.contentPack(1), fromOne.from());
         assertEquals(SchemaVersion.contentPackCurrent(), fromOne.to());
         assertTrue(fromOne.changesVersion());
-        assertEquals(3, fromOne.steps().size());
+        assertEquals(4, fromOne.steps().size());
         assertTrue(fromOne.steps().get(0).contains("schema 1"), fromOne.steps().toString());
         assertTrue(fromOne.steps().get(1).contains("schema 2"), fromOne.steps().toString());
         assertTrue(fromOne.steps().get(2).contains("schema 3"), fromOne.steps().toString());
+        assertTrue(fromOne.steps().get(3).contains("schema 4"), fromOne.steps().toString());
 
         SchemaVersion.Migration fromTwo = SchemaVersion.migrationPlan(2);
         assertTrue(fromTwo.changesVersion());
-        assertEquals(2, fromTwo.steps().size());
+        assertEquals(3, fromTwo.steps().size());
 
-        SchemaVersion.Migration current = SchemaVersion.migrationPlan(3);
+        SchemaVersion.Migration fromThree = SchemaVersion.migrationPlan(3);
+        assertTrue(fromThree.changesVersion());
+        assertEquals(2, fromThree.steps().size());
+        assertTrue(fromThree.steps().get(1).contains("schema 4"), fromThree.steps().toString());
+
+        SchemaVersion.Migration current = SchemaVersion.migrationPlan(4);
         assertFalse(current.changesVersion());
         assertTrue(current.steps().isEmpty());
     }

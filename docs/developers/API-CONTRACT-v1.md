@@ -148,10 +148,12 @@ default void tick(TickContext);      // 默认空实现；失败用 FlowsheetApi
 | `1` | `content_pack 1.0.0` | 只有 `disabled`/`removed`，无 `content` 段 |
 | `2` | `content_pack 1.1.0` | 增加 `content`：substances / functional_groups / reaction_templates / reactions / routes |
 | `3` | `content_pack 1.2.0` | 增加 schema 3 种类：ionic_reactions / electrolytes / equilibria / sandbox_templates / chains |
+| `4` | `content_pack 1.3.0` | 增加 schema 4 只读种类：guides（只读玩家指南，文本为翻译键） |
 
-- `SchemaVersion.CONTENT_PACK_MAX = 3` 与 `ContentPackManifest.CURRENT_SCHEMA` 是镜像关系；因为公开 API 包的 import 规则，常量在 `SchemaVersion` 中单独声明，`SchemaVersionTest` 断言两者相等（若内容层改版本常量而不同步，测试失败）。
-- `SchemaVersion.contentPack(n)` 对 `0`、负数和 `4` 及以上抛 `UNSUPPORTED_SCHEMA`，`field="schema_version"`，消息给出支持范围与修复建议；`ContentPackManifest` 对未来 schema 仍保持 `isSupported()==false`，加载器拒绝而不是按旧格式误读。
-- `SchemaVersion.migrationPlan(n)` 返回 `from`/`to`/有序语义步骤；`n=1` 三步、`n=2` 两步、`n=3` 空步骤；未知版本同样拒绝。迁移在加载时透明：既有 `ContentPackManifest` 继续按 1/2/3 的原始语义解析，不需要改写文件；`migrationPlan` 只描述升级语义，不修改文件。
+- `SchemaVersion.CONTENT_PACK_MAX = 4` 与 `ContentPackManifest.CURRENT_SCHEMA` 是镜像关系；因为公开 API 包的 import 规则，常量在 `SchemaVersion` 中单独声明，`SchemaVersionTest` 断言两者相等（若内容层改版本常量而不同步，测试失败）。
+- `SchemaVersion.contentPack(n)` 对 `0`、负数和 `5` 及以上抛 `UNSUPPORTED_SCHEMA`，`field="schema_version"`，消息给出支持范围与修复建议；`ContentPackManifest` 对未来 schema（5+）仍保持 `isSupported()==false`，加载器拒绝而不是按旧格式误读。
+- `SchemaVersion.migrationPlan(n)` 返回 `from`/`to`/有序语义步骤；`n=1` 四步、`n=2` 三步、`n=3` 两步、`n=4` 空步骤；未知版本同样拒绝。迁移在加载时透明：既有 `ContentPackManifest` 继续按 1/2/3/4 的原始语义解析，不需要改写文件；`migrationPlan` 只描述升级语义，不修改文件。
+- schema 4 只新增只读 `guides`；schema 1–3 语义不变，schema 2/3 清单不得声明 `guides`。guide 文件字段、结构限额与内置内容见 [05 §5.7.4](../05-content-schema.md)。
 - `SchemaVersion.Kind.API` 的 `api()` = `api 1.1.0`（V17.1）；不同轨道之间不兼容（kind 不同）。
 - 存档 schema 不在本类重定义：既有 `com.chemical.core.save.SaveSchema`（`LEGACY_VERSION=1`、每类 `currentVersion`、`data_version`）与 `MigrationRegistry` 继续负责逐版本迁移和拒绝未来版本（`FUTURE_VERSION`）；V17 不改存档键/版本号。
 
@@ -163,7 +165,7 @@ default void tick(TickContext);      // 默认空实现；失败用 FlowsheetApi
 | `INVALID_OWNER` | `Definition`/`Descriptor` 的 owner 不是 id 的 namespace；pack 内容用了别家 namespace；`DeviceSpi.modelId()` 不在设备 owner / `chemical` 命名空间 |
 | `INVALID_VERSION` | `ApiVersion.parse("1.2")`、求解器 `version="v1"` |
 | `UNSUPPORTED_API_VERSION` | `requireCompatible("2.0.0")` 或要求比当前更高的 MINOR |
-| `UNSUPPORTED_SCHEMA` | `SchemaVersion.contentPack(4)` / `migrationPlan(0)` |
+| `UNSUPPORTED_SCHEMA` | `SchemaVersion.contentPack(5)` / `migrationPlan(0)` |
 | `DUPLICATE_ID` | 重复注册物质/设备/求解器，或示例包内重复 id |
 | `NOT_OWNED` | 非 owner 更新/删除物质、删除设备/求解器；公开 `register` 注册 `owner="chemical"` 基础（V17.1 保留命名空间） |
 | `UNKNOWN_ID` | 扩展/更新/删除未知物质、未知设备/求解器、示例包声明了未注册求解器；设备声明的 `modelId` 未注册（`field=device.modelId`） |
@@ -189,6 +191,8 @@ default void tick(TickContext);      // 默认空实现；失败用 FlowsheetApi
 公开加载路径：`com.chemical.content.ExamplePack.load(Path)` 校验 API/版本/schema、所有权、设备与求解器后注册到 `ChemicalApi` 三个 registry，并返回 `LoadedPack(packId, owner, contentPackSchema, apiVersion, substanceIds, deviceIds, recipeIds, solverId, warnings)`；也支持传入独立的三个 registry。加载失败会回滚已注册的物质/设备（例如设备与既有 id 冲突时，先注册的物质被移除）。配方只返回 id，化学计量/动力学校验仍由 `ContentPack` 完成；`ExamplePackContentTest` 直接用真实 `ContentPack.load` 加载同一目录，确认它是真实内容包而非平行格式。
 
 V17.1：`ChemicalApi.substances()` 初始已有 208 条内置 `chemical:*` 定义（`ExamplePackTest` 断言加载后为 210）；`ExamplePack.load` 不写 `SubstanceManager`、只对跨包引用记 warning；`devices.json` 声明 `model_id` 时模型必须先注册（否则 `UNKNOWN_ID`）。`ExamplePack` 仍是内容层示例/测试加载器，不在稳定公开表面声明中（R-I6）。
+
+`ExamplePack.load` 当前按 `SchemaVersion` 接受 1..4 的 schema 版本号，但仍只读取 `content.substances` 与 `content.reactions`：schema 3 的五类与 schema 4 的 `guides` 不由它解析（`guides` 由游戏内 `ContentPack` 读取；`ExamplePack` 的 guides 支持留待后续）。
 
 ## 8. 非目标与边界（V17 / V17.1）
 

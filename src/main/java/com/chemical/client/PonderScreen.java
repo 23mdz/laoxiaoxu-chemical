@@ -275,7 +275,7 @@ public final class PonderScreen extends Screen
     @Override
     public void onClose()
     {
-        Minecraft.getInstance().setScreen(new GuideScreen());
+        GuideLauncher.open();
     }
 
     // ---------------------------------------------------------------- render
