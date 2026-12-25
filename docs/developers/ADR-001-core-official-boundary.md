@@ -1,12 +1,12 @@
 # ADR-001：Core / Official 解耦与兼容契约
 
-- **状态**：Accepted（设计基线；**实现按 §1.8 分片推进**：P0、P1a/P1b、P2a/P2b、P3a、P3b-0/P3b-1、P4a/P4b-1 已落地，P3b-2..5、P4b-2、P5 验证未完成）
+- **状态**：Accepted（设计基线；**实现已落地至 P4b-2b，状态见 §1.8 / §11.5**：P0、P1a/P1b、P2a/P2b、P3a、P3b-0..5b、P4a、P4b-1、P4b-2a/2b 已实现并有 JUnit/数据审计/本地 dev-server smoke 证据；P5 的真实客户端、专用服务器、双端、无 addon 客户端、reobf 服务器与在线重载验收未验证）
 - **日期**：2026-12-25
 - **基线**：`01ccb43`（`main`；写文档前工作树干净）
 - **范围**：core（平台）与 official（官方内容）的逻辑边界、pack identity/装载事务、Guide 状态与服务器进度、water 核心契约、World Device SPI、兼容矩阵、P0–P5 分阶段计划。
 - **非范围**：不拆独立 JAR；不改运行时 ID、存档键或化学行为；不改 Forge/API 版本；不改 Java 代码、数据、模型路由、Forge 配置、promo、`design-docs`；不 commit/push。
 - **决策来源**：本任务已批准的 7 项决定；本 ADR 把决定落成可验收的契约，并对已发现的实现缺口做最小必要设计。
-- **实现状态同步**：2026-12-26（见 §1.8；本轮只同步文档，未重跑构建/客户端/专用服务器）
+- **实现状态同步**：2026-12-26（见 §1.8 与 §11.5；当前仓库 JUnit 基线 **346 套件 / 2710 测试 / 0 失败**，SELFTEST **2571 checks + 29 walkthroughs / 0 失败**；真实客户端/专用服务器/双端仍未验证）
 
 ## 0. 决策摘要
 
@@ -73,32 +73,50 @@
 ### 1.7 证据边界（明确未验证）
 
 - 未验证：真实客户端/专用服务器上的 guide 网络同步、断线重连、多人同账号并发、旧本地进度导入。
-- 未验证：真实世界中的第三方方块/BE/菜单/网络/存档生命周期（现有 testindustry JUnit 只覆盖注册、端口、NBT 等局部，不等于世界生命周期）。
+- 未验证：真实世界中的第三方方块/BE/菜单/网络/存档生命周期与客户端 GUI；P4b-2b 的 JUnit 与本地 dev-server smoke 只覆盖服务端注册/放置/生命周期/action，不等于客户端/双端验收。
 - 未验证：Forge 1.20.1 下“缺少可选通道”的握手行为与客户端/服务端混合基础版本；当前 `mods.toml` 未设置 `displayTest`，默认 `MATCH_VERSION` 会拒绝不同本体版本连接（见 §11.3）。
-- 未验证：官方包拆分后的完整计数、配方/worldgen/方块注册保持、旧存档读取与热重载回滚；这些是 P3/P5 的验收项，不是本轮结论。
+- 未验证：真实专用服务器上的配方/掉落表/worldgen 禁用与恢复、旧存档实机读取与在线热重载回滚；JUnit 已覆盖官方计数与入口决策，但不等于真实双端。
 
-### 1.8 实现状态（2026-12-26 同步）
+### 1.8 实现状态（2026-12-26 终态同步）
 
-> 本节只记录**截至 2026-12-26** 的落地范围；§10 的计划、`[未来]` 标记与停止线保持不变。本轮只同步文档并只读运行 `tools/audit_data.py`；未重跑 Gradle、客户端、专用服务器或 GUI 验证。
+> 本节记录**截至 2026-12-26** 的落地范围；§10 保留原始阶段计划与验收停止线。当前仓库 JUnit 基线 **346 套件 / 2710 测试 / 0 失败**，SELFTEST **2571 checks + 29 walkthroughs / 0 失败**；真实客户端、专用服务器、双端、无 addon 客户端、reobf 服务器与在线热重载仍未验证（P5）。
 
 **锁定基线**（仓库实际数据与 `ContentBaselineCountsTest`）：208 种物质所有权（官方 207 种非水物质 + `water`）；60 个元素、62 条元素派生物质（60 个元素记录 + 2 个额外同素异形体）；**147 条反应**（140 条 ODE 化学 + 7 条单元操作；其中 13 条多通道 / 28 通道；20 个根反应文件、40 个反应模板）；99 个器材变体、36 个器材族、71 个 legacy 变体类型、107 个 apparatus 类型；内置 guide 1 本 / 5 章 20 页。`python tools/audit_data.py` 当前输出 `substances=208 reactions=147 channel_reactions=13 channels=28 polymers=2 problems=0 warnings=0`。旧文档的 137 条反应是少计 10 条 legacy 反应的错误口径（基线 `01ccb43` 实际也为 147 条）；本次按事实校正，未删除任何反应。
 
-**已落地**（按提交）：
+**已落地**（按阶段与提交）：
 
 - P0：本 ADR（`8a1e0dc`）。
 - P1a：pack identity、显式 `pack_id`/`version` 与确定性加载计划（`5ac5263`）；P1b：应用与热重载事务/回滚（`9701177`）。
 - P2a：guide 分区失败隔离、`EMPTY/DISABLED` 显式状态与旧 `GuideScreen` fallback 收窄（`f0795e5`）；P2b：服务器权威 guide 进度同步（`9f841f6`）。
 - P3a：`ContentControlPlane`、官方清单 identity 与 `water` 核心保护（`0c12c93`）。
-- P3b-0：只读 provider ownership/availability 查询 `ContentOwnership`/`ContentAvailability`（`b2711a4`）。查询目前在 `com.chemical.content`，**不是** `com.chemical.api` 1.1.0 稳定表面，也不改变加载/禁用行为。
+- P3b-0：只读 provider ownership/availability 查询 `ContentOwnership`/`ContentAvailability`（`b2711a4`）。查询目前在 `com.chemical.content`，**不是** `com.chemical.api` 1.1.0 稳定表面；P3b-0 自身不改变加载/禁用行为（禁用由 P3b-5a 接通）。
 - P3b-1：`CoreContent` 的 core 保护扩展到 60 个元素与 62 条元素派生物质，官方注册壳与物品/NBT fallback 硬化（`2166d44`）。
+- P3b-2：官方 apparatus 活动视图过滤（`e81c86f`）；P3b-3：官方 reaction/sandbox/route/template 门禁（`70aba77`）；P3b-4：官方 substance 及伴随注册表门禁（`f585898`）。
+- P3b-5a：`content_packs.json` 的 `disabled_packs: ["chemical_official"]` 驱动三个活动视图过滤器与 guide（`b190694`）；P3b-5b：官方 recipe/loot/worldgen 入口门禁（`417fe06`）。
 - P4a：`com.chemical.world.api` 契约层（`968e83e`）：`WorldDeviceSpi`、两阶段 `WorldDeviceRegistry`、版本化 NBT 信封、action codec/envelope 与 Forge 绑定探针。**不**注册 Forge 对象、不 tick、不发包。
-- P4b-1：世界设备运行时基底（`df4501c`）：`WorldDeviceBlock`/`WorldDeviceBlockEntity`、`WorldDeviceRuntime` 生命周期回调、服务端 tick、故障隔离与 P4a NBT 信封接入；`ChemicalMod` 在 common setup 绑定期调用 `WorldDevices.bind`。仍未接菜单、网络 action、testindustry 示例与真实 Forge 放置验收。
+- P4b-1：世界设备运行时基底（`df4501c`）：`WorldDeviceBlock`/`WorldDeviceBlockEntity`、`WorldDeviceRuntime` 生命周期回调、服务端 tick、故障隔离与 P4a NBT 信封接入；`ChemicalMod` 在 common setup 绑定期调用 `WorldDevices.bind`。
+- P4b-2a：菜单授权与动作通道（`324cc34`）：`WorldDeviceMenus`/`WorldDeviceMenuRules` 的服务端校验、可选的 `chemical:world_devices` 通道与最小 S2C ack（见下）。
+- P4b-2b：`testindustry` 自有命名空间的世界设备示例与本地 dev-server smoke（`-Ptestindustry` + `CHEMICAL_TEST_INDUSTRY_SMOKE`）（`9550540`）。
 
-**未完成**：
+**用户可见语义与限制（当前实现）**：
 
-- P3b-2..5：官方 apparatus/reaction/sandbox/substance provider 的 `chemical_official` 化、入口门禁与最终切换；禁用 `chemical_official` 仍不会禁用已加载的 207 种非水物质、147 条反应和 99 个器材变体。
-- P4b-2：菜单、网络 action 通道、客户端缺 addon 行为、testindustry 最小示例与跨 mod/Forge 生命周期测试；Forge 绑定探针和真实放置仍需服务器/客户端上下文验证。
-- 所有真实客户端、专用服务器与 GUI/联机验证（P5）；本轮没有新增这类验证证据。
+- 唯一管理员入口是 `config/chemical/content_packs.json`（schema 1）。`disabled_packs: ["chemical_official"]` 时：
+  - 活动视图隐藏 207 种官方非水物质；保留 `water`、60 元素表与 62 条元素派生物质（活动物质记录 63 条）。
+  - 隐藏 107 个 apparatus 类型及其 family/variant 活动视图；注册壳仍保留 107 个 Forge id、71 个 legacy 变体与旧 NBT fallback。
+  - 147 条官方反应中隐藏 138 条；7 条单元操作 + 2 条平台伪反应（`dry_contents`/`evaporate_water`）保留，所有权仍为 147 条。
+  - guide 解析为 `EMPTY`（有 guide 能力但无可用正文），不是 `DISABLED`，也不回退旧 `GuideScreen`。
+  - 所有权与 API 目录不变（208 物质 / 147 反应 / 107 器材类型）；Forge 注册、运行时 ID、旧存档 NBT、数据文件不删除、不改写；重新启用即恢复活动视图。
+  - 内部 `*ActiveFilter.setOfficialFilterEnabledForTests` 等只是测试缝，不是玩家命令、网络消息或 `com.chemical.api` 入口。
+- **入口门禁（P3b-5b）**：禁用官方包时阻挡 `chemical:*` 的 171 个配方、5 张方块掉落表与 8 个 worldgen JSON（4 configured + 4 placed）。worldgen 只拦截官方 placed feature（使用 `chemical:resource_density` 的官方 feature）；外部 namespace 的配方/掉落/placed feature 不受影响。配方门禁是服务器资源 reload 监听器，**需要服务器 reload** 才生效/恢复；已进入物品栏或存档的物品不删除；不改变方块注册。
+- **查询与 API 边界**：`ContentOwnership`/`ContentAvailability` 与入口门禁位于 `com.chemical.content`，**不是** `com.chemical.api` 1.1.0 稳定表面；API 版本仍为 1.1.0，内容包 schema 仍为 4。
+- 控制面切换是 all-or-nothing：过滤器安装失败会恢复原状态并保留旧控制面；坏控制面文件按默认值安全降级（见 `05` §5.7.6）。
+
+**世界设备与 P5 缺口**：
+
+- P4a 契约层、P4b-1 运行时基底、P4b-2a 菜单/动作通道、P4b-2b `testindustry` 示例均已落地；JUnit 与本地 dev-server smoke 覆盖注册、放置、生命周期与 action。
+- 动作通道只返回**逐请求的最小 S2C ack**；没有完整状态广播、update tags 或快照同步（小整数状态走原版 `ContainerData` 或 addon 自建包）。主通道与 guide 通道协议不变。
+- **未验证（P5）**：真实客户端 GUI/菜单交互、专用服务器、双客户端、无 addon 客户端、reobf 服务器、在线（不重启）reload/热重载、混合基础版本与旧存档实机读取；dev-server smoke 不等同客户端 GUI，JUnit 不等同真实双端。
+- 仍未做：一般内容包/资源的跨端网络同步、通过控制面直接删除任意内容 id、运行时卸载 Forge 注册/资源；不拆 JAR（逻辑边界不等于物理拆分）。**不宣称“已全解耦”或“真实游戏已验证”**。
 
 ## 2. 边界、owner 与依赖图
 
@@ -569,7 +587,7 @@ WorldDevices.register(new WorldDeviceSpi.Descriptor(
 
 > 阶段依赖：P0 → P1 → P2 → P3 → P4 → P5。P2 的进度键依赖 P1 的 pack identity；P3 依赖 P2 的 guide 状态/事务；P4/P5 依赖 P1 的 loader 事务。每阶段独立提交测试与文档，未过停止线不进入下一阶段。
 
-> **实现状态**：本节保留 2026-12-25 的原始阶段计划与验收停止线；截至 2026-12-26 的已落地切片和未完成项见 §1.8，未列为已落地的条目仍为计划。
+> **实现状态**：本节保留 2026-12-25 的原始阶段计划与验收停止线；P0–P4b-2b 已落地，实现状态、兼容矩阵与剩余缺口见 §1.8 与 §11.5。P5 的真实客户端/专用服务器验收仍未通过，不得标 `RELEASE_VERIFIED`。
 
 ### P0：ADR 与文档索引（本轮）
 
@@ -632,7 +650,7 @@ WorldDevices.register(new WorldDeviceSpi.Descriptor(
 
 ## 11. 兼容矩阵
 
-> 行中的“现状”=`01ccb43` 的实现口径；“目标”=`[未来]` 阶段实现后的契约。所有目标行为在 P5 之前均为未验证设计。
+> 表中“现状”列保留 `01ccb43` 审计基线的口径，作为历史对照；“目标行为”是 P1–P5 的设计契约；**当前已落地实现、用户可见语义与缺口见 §11.5**。真实客户端/专用服务器相关行为在 P5 之前仍未验证。
 
 ### 11.1 内容包与身份
 
@@ -702,6 +720,26 @@ WorldDevices.register(new WorldDeviceSpi.Descriptor(
 | 第三方旧 BlockEntity（未 adopt world SPI） | 完全不动其 NBT/生命周期；继续自写 adapter |
 | 第三方 adopt world SPI | 使用自己的 DeferredRegister + base BE/runtime；平台保留其 NBT 信封；旧数据适配由 addon 负责 |
 
+### 11.5 当前实现兼容矩阵（2026-12-26 终态同步，P5 未验证）
+
+> 本表是 §11.1–§11.4 的“当前实现”对照；“已落地”只指仓库 JUnit、数据审计与本地 dev-server smoke 证据，不等于真实客户端/专用服务器验收。
+
+| 场景 | 当前实现 | 验证状态与缺口 |
+| --- | --- | --- |
+| 默认（未禁用官方包） | 208 所有权、270 活动物质记录（208 + 62 条元素派生）、60 元素、147 反应、107 器材类型、1 本 guide；配方/掉落/worldgen 默认不删改 | JUnit（`ContentBaselineCountsTest` 等）与 `tools/audit_data.py`；真实客户端未在本次验证 |
+| `disabled_packs: ["chemical_official"]` | 活动视图：63 物质（`water` + 62 条元素派生）、9 反应（7 单元操作 + 2 伪反应）、0 器材/family、guide=`EMPTY`；所有权与目录不变（208/147/107），注册壳保留 107 id 与 71 legacy 变体 | JUnit（`OfficialContentControlSwitchTest`、`OfficialContentGateTest`、`ContentAvailabilityTest`）；真实专用服务器/双端未验证 |
+| 重新启用官方包 | 活动视图随控制面恢复；配方/掉落需服务器 reload 重新载入；worldgen 对新区块读取实时控制面，已生成区块的方块保留 | JUnit；真实在线 reload/热重载未验证 |
+| 坏控制面/切换失败 | 坏 JSON/未知字段按默认值 + 有界诊断；过滤器安装失败回滚全部过滤器并保留旧控制面 | JUnit（`ContentControlPlaneTest`、`OfficialContentGateTest`）；真实服务器启动未验证 |
+| 官方入口门禁 | 171 配方、5 掉落表、8 worldgen 条目（仅 `chemical` 命名空间）被门禁；外部 namespace 不受影响；已获得物品不删除；配方需服务器 reload | JUnit（`OfficialEntryGateTest`）；真实专用服务器 reload 未验证 |
+| Guide（P2a/P2b） | 新环境四态；官方包禁用→`EMPTY`；显式 guide 禁用→`DISABLED`；服务器权威进度、旧本地导入与冲突规则 | JUnit；真实客户端/专用服务器/断线重连/双客户端未验证 |
+| 旧存档/旧 NBT | 官方方块/物品/注册壳保留；缺失定义 NBT 与物品 tooltip 走 fallback；不删存档、不改 ID | JUnit（`LegacyNbtMissingDefinitionTest`、`RawMaterialTooltipFallbackTest` 等）；真实旧存档读取未验证 |
+| World Device：两端都有 addon + 匹配基础版本 | P4a 契约 + P4b-1 运行时 + P4b-2a 菜单/动作通道 + P4b-2b 示例；注册/放置/生命周期/action 由本地 dev-server smoke 覆盖 | JUnit + 本地 dev-server smoke；**客户端 GUI、双客户端、专用服务器、reobf、无 addon 客户端、在线 reload 未验证** |
+| World Device：一端缺 addon/基础版本不匹配 | 无跨端契约；按 Forge 默认缺失方块/菜单行为处理；`mods.toml` 未放宽 `displayTest` | 未验证（NV-1）；不得宣称支持 |
+| 动作通道协议不同/通道缺失 | 独立可选通道 `chemical:world_devices`，仅 exact protocol 对端收发；不占用既有主/guide 通道 id；仅最小 S2C ack | JUnit（`WorldDeviceActionNetworkTest` 等）；真实握手/混合版本未验证 |
+| API/内容包 schema | API 1.1.0；内容包 schema 4；P3b 查询与门禁均在 `com.chemical.content` 内部，不新增公开 API | JUnit/契约测试；公开 API 兼容性不由真实客户端验证 |
+
+**仍未验证的总清单（P5）**：真实客户端、专用服务器、双端、无 addon 客户端、reobf 服务器、在线 reload/热重载、混合基础版本与旧存档实机；任何“真实游戏已验证/完整解耦”的表述都不成立。dev-server smoke 仅验证服务端注册/放置/生命周期/action，不等同客户端 GUI；P4 动作通道仅最小 S2C ack，无完整状态广播。
+
 ## 12. 需技术验证项与风险
 
 ### 12.1 需技术验证（NV）
@@ -740,6 +778,7 @@ WorldDevices.register(new WorldDeviceSpi.Descriptor(
 ## 13. 本轮交付与后续文档同步
 
 - 本轮只新增本 ADR 并更新 `docs/README.md`（及根 README 的开发者链接，如已加）；不修改代码/数据/IDs/存档/模型路由/版本/Forge/promo/`design-docs`，不 commit/push。
+- 2026-12-26 终态同步：P0–P4b-2b 的实现状态、用户可见语义、兼容矩阵与 P5 缺口已同步到 §1.8、§11.5、`API-CONTRACT-v1.md` §5.4、`05-content-schema.md` 与文档索引；P5 真实客户端验收仍未完成。
 - 实现阶段必须同步的文档：
   - P1：`05-content-schema.md` §5.7（新增 `pack_id/version`、优先级、旧包推导、事务语义）；`08-extending.md`（pack 作者）；`07-testing-and-performance.md`（新测试）。
   - P2：`05-content-schema.md` §5.7.4（guide 分区/状态/旧本地进度导入/服务器存储）；`06-gameplay-and-instruments.md`（空态/禁用行为）；`07`（协议/授权/重连测试）；`09`（已知限制/行为变化）。

@@ -190,11 +190,11 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 ### Addon 开发
 
-面向第三方模组的公开扩展面（API `1.1.0`，内容包 schema 3）：
+面向第三方模组的公开扩展面（API `1.1.0`，内容包 schema 4）：
 
 - [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md)：从零注册物质/设备/求解器、`DeviceSpi` 端口与 `modelId` 绑定、方块/BE/GUI/NBT、addon 研究记录、headless 产线、schema 迁移。
-- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新；P3b/P4a 实现状态见 §5.4）。
-- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md)：core/official 逻辑解耦、pack identity/loader 事务、guide 服务器进度、世界设备 SPI 的边界契约与兼容矩阵（设计基线；P0–P4b-1 部分切片已落地，状态见 ADR §1.8）。
+- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新；P3b/P4 实现状态与剩余缺口见 §5.4）。
+- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md)：core/official 逻辑解耦、pack identity/loader 事务、guide 服务器进度、世界设备 SPI 的边界契约与兼容矩阵（设计基线；P0–P4b-2b 已落地，P5 真实客户端/专用服务器验收未验证；实现状态与兼容矩阵见 ADR §1.8/§11.5）。
 - [docs/developers/example-pack/](docs/developers/example-pack/)：只读示例包；`line/` 是 V17.1 产线示例，`research/` 是 addon 自建研究 JSON。
 
 ## 游玩循环（创造模式）
@@ -248,7 +248,7 @@ gradlew.bat build       :: 构建 jar，产物位于 build\libs
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient   :: 审计 + 无头自测
 ```
 
-`./gradlew test` 在 290 个套件中运行 2296 个 JUnit 测试。`verify.ps1 -SkipClient` 在干净仓库退出 0，报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`，以及 AUDIT / JAR / ART-LINT 等门禁全部 OK；CI 与 Release 也运行同一条 verify。构建产物为 `build/libs/chemical-0.0.1-alpha.jar`。
+`./gradlew test` 在 346 个套件中运行 2710 个 JUnit 测试。`verify.ps1 -SkipClient` 在干净仓库退出 0，报告 `SELFTEST: OK (2571 checks + 29 walkthroughs)`，以及 AUDIT / JAR / ART-LINT 等门禁全部 OK；CI 与 Release 也运行同一条 verify。构建产物为 `build/libs/chemical-0.0.1-alpha.jar`。
 V9-a.1 证据（本地验证）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36 个 Python 审计测试）、5 个新 JUnit 套件，以及世界内的 `MultiblockSelfTest`（place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` 数据包覆盖）。本轮无头运行未执行客户端冒烟、JEI 渲染和菜单点击测试。
 带保留条件的已验证项：两个真实游戏客户端（2/8 -> 1/8 -> 2/8，服务端权威流股表）的方块级同步 PASS（放置物在两个窗口中均于 1.06-1.43 s 内可见），以及一次真正的 2 小时干净 6/33 浸泡测试（7326.7 s，每个采样均为 6/6 CONVERGED，TPS 20.000，MSPT 0.652 ms，无 NaN）。该测试中原始 P3.4 产线漂移 -239.685 g 完全来自硫酸催化剂汇（-239.850 g）；非催化漂移为 +0.165 g（PASS）。一次 10 分钟 6/33 旁路运行补充了堆/GC/NIC 数据（堆均值 927.57 MB，YGC +7 / FGC 0，TPS 20，+24,172 rx / +16,928 tx），游戏内内容包热注入现在无需重启即可通过（坏包被拒绝，旧内容保留）。
 仍未验证：P3.7 在 GUI 中取出合成塑料燃料（在 task-94 配方诊断后盐链本身已通过：playerdata salt x2；`/give` 证明物品存在，但普通结果槽点击仍然失败；产物用途/JEI 未完全验证）、双客户端在线时的区块卸载/重载、2 小时专项 GC 窗口，以及趋势同步时序。修复后的 UI 截图在本地（未随仓库发布）：controller/overlay PASS，反应器条件文本现在完整显示为 `T15-95C · c25%` / `T25-110C · c25%`（高级内容按设计为 2 行；验收摘要见 [09 变更与路线](docs/09-changelog-and-roadmap.md)）。

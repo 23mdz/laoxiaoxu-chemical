@@ -190,11 +190,11 @@ From easy to hard, each covers "where to click, what you see, and what to do if 
 
 ### Addon Development
 
-Public extension surface for third-party mods (API `1.1.0`, content pack schema 3):
+Public extension surface for third-party mods (API `1.1.0`, content pack schema 4):
 
 - [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md): register substances/devices/solvers from scratch, `DeviceSpi` ports and `modelId` binding, block/BE/GUI/NBT, addon research records, headless production lines, schema migration.
-- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md): public API contract, error codes, scope, and non-goals (V17.1 update; P3b/P4a implementation status in §5.4).
-- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md): core/official logical decoupling, pack identity/loader transactions, server-authoritative guide progress, and the world device SPI boundary contract and compatibility matrix (design baseline; some P0–P4b-1 slices are implemented, status in ADR §1.8).
+- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md): public API contract, error codes, scope, and non-goals (V17.1 update; P3b/P4 implementation status and remaining gaps in §5.4).
+- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md): core/official logical decoupling, pack identity/loader transactions, server-authoritative guide progress, and the world device SPI boundary contract and compatibility matrix (design baseline; P0–P4b-2b implemented and P5 real-client/dedicated-server verification unverified; implementation status and compatibility matrix in ADR §1.8/§11.5).
 - [docs/developers/example-pack/](docs/developers/example-pack/): read-only example pack; `line/` is the V17.1 production-line example, `research/` is an addon's custom research JSON.
 
 ## Gameplay Loop (Creative Mode)
@@ -248,7 +248,7 @@ gradlew.bat build       :: build the jar into build\libs
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 -SkipClient   :: audits + headless self-test
 ```
 
-`./gradlew test` runs 2296 JUnit tests across 290 suites. `verify.ps1 -SkipClient` exits 0 in a clean checkout and reports `SELFTEST: OK (2571 checks + 29 walkthroughs)` with AUDIT / JAR / ART-LINT all OK; CI and Release run the same verify command. The build artifact is `build/libs/chemical-0.0.1-alpha.jar`.
+`./gradlew test` runs 2710 JUnit tests across 346 suites. `verify.ps1 -SkipClient` exits 0 in a clean checkout and reports `SELFTEST: OK (2571 checks + 29 walkthroughs)` with AUDIT / JAR / ART-LINT all OK; CI and Release run the same verify command. The build artifact is `build/libs/chemical-0.0.1-alpha.jar`.
 V9-a.1 evidence (local verification): `MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK` (36 Python audit tests), 5 new JUnit suites, and the in-world `MultiblockSelfTest` (place -> form -> break -> BROKEN -> replace -> recover -> save/unload/reload -> drop/place -> `/reload` data pack override). This round's headless run did not execute client smoke, JEI rendering, or menu click tests.
 Verified with stated caveats: block-level sync PASS with two real game clients (2/8 -> 1/8 -> 2/8, server-authoritative stream table) (placed objects were visible in both windows within 1.06-1.43 s), and a genuine 2-hour clean 6/33 soak test (7326.7 s, every sample 6/6 CONVERGED, TPS 20.000, MSPT 0.652 ms, no NaN). In that test the original P3.4 line's drift of -239.685 g came entirely from the sulfuric acid catalyst sink (-239.850 g); non-catalytic drift was +0.165 g (PASS). A 10-minute 6/33 bypass run added heap/GC/NIC data (mean heap 927.57 MB, YGC +7 / FGC 0, TPS 20, +24,172 rx / +16,928 tx); in-game content pack hot-injection now passes without a restart (bad packs are rejected and old content is kept).
 Still unverified: taking synthesized plastic fuel out in the P3.7 GUI (after the task-94 recipe diagnosis the salt chain itself passed: playerdata salt x2; `/give` proves the item exists, but normal result-slot clicking still fails; product uses/JEI are not fully verified), chunk unload/reload with both clients online, a dedicated 2-hour GC window, and trend sync timing. Fixed UI screenshots are local (not shipped with the repository): controller/overlay PASS, and the reactor condition text now displays fully as `T15-95C · c25%` / `T25-110C · c25%` (advanced content is 2 lines by design; acceptance summary in [09 changelog and roadmap](docs/09-changelog-and-roadmap.md)).

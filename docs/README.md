@@ -1,6 +1,6 @@
 # Chemical 文档库
 
-> **测试口径（2026-12-19）**：本文件是文档总索引，内容以仓库根 `README.md` 为准；当前测试基线为 JUnit **2296 tests / 290 suites**、SELFTEST **2571 checks + 29 walkthroughs**。
+> **测试口径（2026-12-26）**：本文件是文档总索引，内容以仓库根 `README.md` 为准；当前测试基线为 JUnit **2710 tests / 346 suites**、SELFTEST **2571 checks + 29 walkthroughs**。
 
 > **第一次玩？** 先看 [00 新手入门](00-新手入门.md)，10 分钟装好并做完第一个实验。
 >
@@ -14,7 +14,7 @@
   压缩机/吸收塔/气体分离/焙烧炉/电解槽）、
   4 种资源方块 + 6 种原料物品（P3.7）、10 个聚合物产品 + 1 个建筑方块（P3.7）、1 个 PID 控制器方块（P3.8）
   与 25 种分子结构 / 28 种官能团标注（P3.6）**
-- 验证状态：**2571 项游戏内检查 + 29 条流程 + 2296 项 JUnit（290 套件）** 全通过；P4.0 离子审计 24/24、
+- 验证状态：**2571 项游戏内检查 + 29 条流程 + 2710 项 JUnit（346 套件）** 全通过（含 P3b 官方边界/P4b 世界设备测试）；P4.0 离子审计 24/24、
   P4.2 五设备真实 GUI、P4.3 专用服务器单步证据；P3.7 economy 303、P3.8 controller 61、
   P3.9 合成旧 tag+磁盘 round-trip 41、1.40.0 的 22 项渲染与双客户端真实截图 02–04、
   17 张 P3.9 GUI 截图；1.40.0 的 2 h soak（7326.7 s，6/6 每样本，催化剂 sink 口径）与 10 min heap/GC/NIC
@@ -79,9 +79,9 @@
 | [12-p3.6-sandbox.md](12-p3.6-sandbox.md) | P3.6：结构沙盒（规范图/价态/守恒/官能团匹配/模板/变换/登记映射）、反应通道与 28 通道数据、路线发现/命令/JEI/RouteScreen/vessel channels、测试证据与限制 |
 | [13-p3.7-economy.md](13-p3.7-economy.md) | P3.7：资源 worldgen/预处理、聚合物描述符、10 产品 + 绝缘方块、三条回收闭环、生存三链读数、GUI 部分通过与限制 |
 | [14-p3.8-visualization.md](14-p3.8-visualization.md) | P3.8：TrendRecorder/TrendService、PID 控制器与 40.193 °C 闭环、StreamTable/Overlay/Balance 快照、Ponder 第 3 章、17 张 GUI 证据与限制 |
-| [developers/ADR-001-core-official-boundary.md](developers/ADR-001-core-official-boundary.md) | **ADR-001 边界契约**：core/official 逻辑解耦、pack identity/装载事务、guide 状态与服务器进度、water 核心、世界设备 SPI、兼容矩阵与 P0–P5 计划（设计基线；P0–P4b-1 部分切片已落地，状态见 ADR §1.8） |
+| [developers/ADR-001-core-official-boundary.md](developers/ADR-001-core-official-boundary.md) | **ADR-001 边界契约**：core/official 逻辑解耦、pack identity/装载事务、guide 状态与服务器进度、water 核心、世界设备 SPI、兼容矩阵与 P0–P5 计划（设计基线；P0–P4b-2b 已落地，P5 真实客户端/专用服务器验收未验证；实现状态与兼容矩阵见 ADR §1.8/§11.5） |
 | [developers/V17-L3-开发者指南.md](developers/V17-L3-开发者指南.md) | **L3 开发者指南**：从零注册物质/设备/求解器、`DeviceSpi`、方块/BE/GUI/NBT、addon 研究记录、headless 产线 |
-| [developers/API-CONTRACT-v1.md](developers/API-CONTRACT-v1.md) | 公开 API 契约、错误码、scope 与非目标（P3b/P4a 实现状态见 §5.4） |
+| [developers/API-CONTRACT-v1.md](developers/API-CONTRACT-v1.md) | 公开 API 契约、错误码、scope 与非目标（P3b/P4 实现状态与剩余缺口见 §5.4） |
 | [developers/LANG-GLOSSARY.md](developers/LANG-GLOSSARY.md) | 中英术语表（社区校对中） |
 | [developers/example-pack/](developers/example-pack/README.md) | 只读示例内容包（`line/` 产线示例、`research/` 研究 JSON） |
 

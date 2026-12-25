@@ -59,8 +59,8 @@
 - **生存内容**：盐/石灰/硫、生物质、塑料三条链；10 个聚合物产品 + 1 个建筑方块；资源 worldgen 可调节密度。
 - **教学**：Ponder 式实验手册（5 章 20 页；前 3 章 10 页为核心教学）、粒子全息预览、反应路线浏览器、JEI 只读信息页。
 - **数据驱动**：内置内容也是内容包；`content_pack.json` v1/v2/v3/v4（v4 只读 `guides`）；内容包可加/删内容，校验原子化。
-- **稳定 API**：`com.chemical.api` 1.0.0 + `DeviceModelProvider`/`PropertyProvider` SPI；无硬依赖。
-- **质量基线（1.50.0 本地实测）**：JUnit 1366 项 / 176 套件 0 失败；无头服务器 2322 项检查 + 29 条流程 0 失败；数据审计 208 物质 / 138 反应 / 0 problems（该次实测为历史记录；当前仓库 `tools/audit_data.py` 为 208 物质 / 147 反应 / 0 problems，见 [05 §5.9](05-content-schema.md)）。
+- **稳定 API**：`com.chemical.api` 1.1.0 + `DeviceModelProvider`/`PropertyProvider` SPI；无硬依赖。
+- **质量基线（当前仓库 2026-12-26 本地实测；发布前按目标版本重跑）**：JUnit 2710 项 / 346 套件 0 失败；无头服务器 2571 项检查 + 29 条流程 0 失败；数据审计 208 物质 / 147 反应 / 0 problems（发布前必须按目标版本重跑并更新本行；见 [05 §5.9](05-content-schema.md)）。
 
 ## 截图与 GIF（占位路径，发布前补齐）
 
@@ -142,7 +142,7 @@
 ## 发布前检查清单
 
 - [ ] `gradlew build` 生成 `build/libs/chemical-1.50.0.jar`，并用本地 JAR 审计（使用当时的本地工具；1.50.0 本地已生成，jar 不入库）
-- [ ] `gradlew test` + 本地验证（使用当时的本地工具）全绿（1.50.0 本地：JUnit 1366/0，SELFTEST 2322+29/0）
+- [ ] `gradlew test` + 本地验证（使用当时的本地工具）全绿（当前仓库基线：JUnit 2710/346 套件/0，SELFTEST 2571+29/0；1.50.0 发布前重跑并更新）
 - [ ] 12 张截图 + 3 条 GIF 已放进 `docs/images/store/`（当前 0 条 GIF）
 - [ ] 页面链接可访问（仓库公开后核对 GitHub/issue 链接）
 - [ ] `update.json` 已补齐（仓库根 `update.json`，版本 `0.0.1-alpha`）

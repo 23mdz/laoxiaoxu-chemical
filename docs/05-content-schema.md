@@ -24,10 +24,12 @@ config/chemical/**       用户覆盖（物质/反应/规则/器材）、content
 ```
 
 默认内容也是内容包：可被 `content_pack.json` 删除/覆盖，也可被其他模组的 jar 内 `data/chemical/**` 替换。
-**P3a/P3b 状态**：控制面与 pack identity 目前覆盖带内容清单的 pack 和官方 guide；P3b-0 增加只读所有权/可用性查询
-（`com.chemical.content.ContentOwnership`/`ContentAvailability`，不在公开 API 表面），P3b-1 把 core 保护扩展到
-`water`、60 个元素与 62 条元素派生物质。207 种非水物质、147 条反应、99 个器材变体（107 个 apparatus 类型）等官方
-gameplay 仍由既有加载器直接载入，**尚未**迁入 `chemical_official` 的加载边界（P3b-2..5，见 §5.7.5/§5.7.6 与 ADR-001 §1.8）。
+**P3b/P4 状态（2026-12-26）**：`chemical_official` 的禁用现在同时作用于官方内容的活动视图与入口门禁（见 §5.7.6）。
+默认启用时所有权 208 条、活动物质记录 270 条（208 + 62 条元素派生记录）、60 元素、147 条反应、107 个器材类型、
+99 个器材变体与 1 本 guide；禁用后活动视图保留 `water` + 62 条元素派生物质（63 条）、60 元素表、
+7 条单元操作 + 2 条平台伪反应、107 个注册壳与 71 个 legacy 变体，guide 为 `EMPTY`；官方 171 个配方、
+5 张掉落表、8 个 worldgen JSON 在入口处门禁。`ContentOwnership`/`ContentAvailability` 查询位于 `com.chemical.content`，
+不在 `com.chemical.api` 1.1.0 稳定表面；真实客户端/专用服务器/双端/在线重载仍属 P5 未验证项。
 **注意**：世界存档的 `datapacks/` 不会被扫描；用户改内容请改 `config/chemical/**` 或另装内容包模组。
 
 ## 5.2 物质（substance）
@@ -228,7 +230,7 @@ P2 数据迁移记录（已移出公开仓库）。
 - `schema_version` 大于当前（1.46.0 为 **4**）会拒绝并告警；v1 声明 `content` 段会被拒绝。
 - **核心保护（P3a/P3b-1）**：`water`、60 个元素符号与 62 条元素派生物质是 core 保留 id；`disabled`/`removed`
   里写 core id 只产生有界诊断并被忽略，不会删除/禁用。旧清单仍可解析，但“禁用水”不再生效（ADR-001 D2 的有意例外；
-  core 集自 P3b-1 起为 `water` + 60 个元素 + 62 条元素派生物质，其余官方 gameplay 的迁移是 P3b-2..5，尚未完成）。
+  core 集自 P3b-1 起为 `water` + 60 个元素 + 62 条元素派生物质；其余官方内容由 P3b-2..5 的活动视图过滤与入口门禁处理，见 §5.7.6）。
 - 删除后旧容器保留 id+质量，面板 missing；`/chemical vessel export|clear` 处理。
 - 同 id JSON 文件按加载顺序覆盖（内置 → config → 内容包模组）。世界存档 `datapacks/` 不参与。
 - 游戏内获取试剂：`/chemical give substance <id> [克数] [纯度]`（填充手持容器或发放试剂瓶）。
@@ -356,10 +358,11 @@ schema 4 清单可选声明两个加性字段（**同时出现或同时不出现
 - **内置官方清单**（`data/chemical/content_pack.json`）在 P3a 显式声明 `pack_id=chemical_official`、
   `version=1.0.0`；guide 进度键的 `pack_id` 因此延续为 `chemical_official`（与旧推导身份一致，旧进度键不迁移）。
   旧官方/第三方无字段包仍走推导路径。第三方不得声明 `chemical_official`/`config_root`（P3a 复用既有拒绝规则，测试覆盖）。
-- **P3b 状态（2026-12-26）**：P3b-0 已实现只读 provider ownership/availability 查询（`com.chemical.content`，
-  未公开 API）；P3b-1 已把 core 保护扩展到 `water`、60 个元素与 62 条元素派生物质，并硬化官方注册壳与 fallback。
-  `chemical_official` 目前仍只拥有官方 guide 清单的加载边界；207 非水物质、147 反应、99 器材变体（107 类型）
-  仍由既有加载器装载，P3b-2..5 未完成。不得把“禁用 `chemical_official`”理解为已禁用这些 gameplay 数据。
+- **P3b/P4 状态（2026-12-26）**：P3b-0 的只读 ownership/availability 查询位于 `com.chemical.content`（未公开 API）；
+  P3b-1 core 保护扩展；P3b-2 器材、P3b-3 反应/沙盒/路线/模板、P3b-4 物质与伴随注册表活动视图过滤已落地；
+  P3b-5a 控制面驱动这些过滤器与 guide，P3b-5b 门禁 171 配方/5 掉落表/8 worldgen。`disabled_packs: ["chemical_official"]`
+  已真正隐藏官方活动视图并使 guide 为 `EMPTY`，但所有权、Forge 注册壳、71 个 legacy 变体与旧 NBT fallback 保留；
+  真实双端验证仍属 P5。
 
 ### 5.7.6 控制面 `config/chemical/content_packs.json`（schema 1，P3a）
 
@@ -380,9 +383,15 @@ schema 4 清单可选声明两个加性字段（**同时出现或同时不出现
 - id 校验：`disabled_packs` 用 `PackIdentity` 语法，`disabled_guides` 用 guide id 规则（非空、<=128 字符）；
   非法/重复项忽略并报诊断。命中 `CoreContent` 的 core 保留 id（`water`、60 个元素与 62 条元素派生物质）同样只报诊断且无效。
 - `disabled_packs`：在加载身份选择计划中把该 `pack_id` 的所有候选标为 `DISABLED`（不激活、不报 error、不应用该包的清单删除项）。
-  被禁用包的内容不会加载；若其清单声明了 `guides`，环境仍被视为“有 guide 能力”，所以官方 pack 被禁用且无其他 guide 时
+  被禁用包通过内容清单加载的内容不会加载；若其清单声明了 `guides`，环境仍被视为“有 guide 能力”，所以官方 pack 被禁用且无其他 guide 时
   解析为 `EMPTY`（不是旧 `GuideScreen`）。`loadDirectory` 与热重载命令也拒绝应用被控制面禁用的 pack，避免绕过计划。
-  **范围**：仅覆盖带内容清单的已声明 pack（包括官方 guide pack）；不迁移官方 gameplay provider，不禁用 207 物质/147 反应/99 器材变体（107 类型）。
+  **范围**：除加载计划外，`disabled_packs` 自 P3b-5a 起驱动官方内容的活动视图过滤（物质/反应/器材/guide）与 P3b-5b 入口门禁；
+  不删除 Forge 注册、运行时 ID、旧 NBT 或存档，也不改写数据文件；活动视图计数见 §5.1 与 ADR-001 §1.8。
+- **P3b-5b 入口门禁**：禁用官方包时，官方 `chemical:*` 的 171 个配方、5 张方块掉落表、8 个 worldgen JSON（4 configured + 4 placed）
+  在入口处被门禁；worldgen 只拦截官方 placed feature（`chemical:resource_density` 使用方），外部 namespace 不受影响；
+  已进入物品栏/存档的物品不删除；配方门禁依赖服务器资源 reload 监听器，**需要服务器 reload** 才生效/恢复；
+  worldgen 对新区块读取实时控制面，已生成区块的方块保留。唯一管理员入口是 `config/chemical/content_packs.json`；
+  `*ActiveFilter` 的 test setter 只是内部测试缝，不是命令、网络或 API 入口。
 - `disabled_guides`：与 P2a 的“manifest `disabled`/`removed` 命中 guide id”走同一显式禁用路径；仍有可用 guide 时
   `AVAILABLE`，全部被禁用时 `DISABLED`（不是旧 fallback），服务端授权返回 `GUIDE_DISABLED`。
 - `guide.enabled=false`：guide 系统显式关闭。**服务器侧（单人集成服务器或专用服务器）**关闭时，服务端
@@ -395,11 +404,11 @@ schema 4 清单可选声明两个加性字段（**同时出现或同时不出现
   客户端本地 `disabled_packs` 若移除了服务器仍启用的官方 guide pack，则客户端因缺少本地 guide 正文而显示
   `EMPTY`/不可用——这是 guide 正文不随进度协议同步造成的**内容不一致**，不是客户端状态覆盖服务器；
   服务端替换官方内容时客户端仍需安装匹配的替代内容（ADR-001 §3.1）。
-- **未验证**：真实专用服务器的跨端网络行为（客户端/服务端混合版本、断线重连、实际 hello/snapshot 往返）未在 P3a 中用真实双端验证；
-  协议未新增消息/字段，只复用现有 `GuideState.EMPTY/DISABLED` 与 `GUIDE_DISABLED` 授权结果。
-- **未做**：官方 gameplay provider 的 `chemical_official` 化（P3b-2..5）、一般内容包/资源网络同步、
-  通过控制面直接删除任意内容 id（当前只有 pack/guide 开关）。只读所有权/可用性查询已在 `com.chemical.content`
-  实现（P3b-0），但未公开为 `com.chemical.api` API；P3 完整解耦尚未完成。
+- **未验证**：真实专用服务器的跨端网络行为（客户端/服务端混合版本、断线重连、实际 hello/snapshot 往返）未在 P3a/P3b 中用真实双端验证；
+  guide 协议未新增消息/字段，只复用现有 `GuideState.EMPTY/DISABLED` 与 `GUIDE_DISABLED` 授权结果。
+- **仍未做/限制**：一般内容包/资源的跨端网络同步、通过控制面直接删除任意内容 id（当前只有 pack/guide 开关）、
+  运行时卸载 Forge 注册/资源（逻辑过滤不等于卸载）。只读所有权/可用性查询在 `com.chemical.content`（P3b-0），
+  未公开为 `com.chemical.api` API；真实客户端/专用服务器/双端/在线重载仍属 P5 未验证项。
 
 ## 5.8 ODE 迁移状态与样板参数
 

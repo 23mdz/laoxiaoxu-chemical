@@ -135,5 +135,6 @@ Chemistry 是一个 **Forge 1.20.1 的“半拟真化学实验”模组**：玩�
   （见 [09 §9.8](09-changelog-and-roadmap.md) 与 P3.9 本地验证记录（未随仓库发布））。
 - 1.46.0 是 **P4 无机化学与通用沙盒里程碑（发布候选）**：P4.0–P4.4（离子/电解质、12 类无机模型与
   20 条沙盒模板、5 个流程设备、皂化/氯碱/石灰/硫酸数据链、ContentPack v3/v4）。当前口径：208 物质 /
-  147 反应（140 ODE + 7 单元操作）/ 13 通道反应 / 28 通道 / 20 模板 / 5 设备 / 895 JUnit（119 套件）/
-  2091 SELFTEST；2 h soak 与双客户端未完成（见 [09 变更与路线](09-changelog-and-roadmap.md)）。
+  147 反应（140 ODE + 7 单元操作）/ 13 通道反应 / 28 通道 / 20 模板 / 5 设备 / 346 套件、2710 JUnit /
+  2571 SELFTEST；P3b 官方边界与 P4b 世界设备实现/缺口见 [ADR-001 §1.8](developers/ADR-001-core-official-boundary.md)；
+  2 h soak 与双客户端未完成（见 [09 变更与路线](09-changelog-and-roadmap.md)）。

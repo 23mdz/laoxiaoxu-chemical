@@ -2,18 +2,20 @@
 
 [文档库首页](README.md) · 上一章：[06 玩法与仪器](06-gameplay-and-instruments.md) · 下一章：[08 扩展指南](08-extending.md)
 
-> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-06
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-26（P3b/P4b 实现状态与测试基线同步）
 
 ## 7.1 测试分层
 
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
-| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API + content reload/trend bounds/reactor line/blockentity；P4 ionic/sandbox/ContentPack v3/process devices | **895/895（119 套件）** |
+| JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API + content reload/trend bounds/reactor line/blockentity；P4 ionic/sandbox/ContentPack v3/process devices；P3b 官方边界/活动视图/入口门禁；P4 world device 契约/运行时/菜单/动作网络/testindustry 示例 | **2710/2710（346 套件）** |
 | 数据审计 | `tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物、P4 离子 | 208 substances / 147 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings；离子 24/24 |
-| 构建 + JAR 审计 | `./gradlew build` + `tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.40.0 实测：1649 entries / 99 apparatus / 60 placeable；1.46.0 待最终本地验证） |
-| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (2091 checks + 29 walkthroughs)** | 全过 |
+| 构建 + JAR 审计 | `./gradlew build` + `tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 历史 1.40.0 实测：1649 entries / 99 apparatus / 60 placeable；本次文档同步未重跑构建/JAR 审计 |
+| 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (2571 checks + 29 walkthroughs)** | 全过 |
 | 客户端冒烟 | 本地客户端冒烟工具（未随仓库发布） | 主菜单 + 22 项渲染 | 全过（1.40.0 发布跑；1.46.0 五设备 GUI 见 §7.20） |
 | 游戏内验收 | [§7.5](#75-进游戏验收清单) | 仪器/面板/反应曲线/红石闭环/连续产线/P3.5 设备/P3.6 通道与路线/P4.1 沙盒/P4.2 五设备 | 人工 + 本地工具辅助（未随仓库发布） |
+
+> **P3b/P4b 增量（2026-12-26）**：当前 346 套件/2710 测试包含官方边界测试（`ContentOwnershipTest`、`ContentAvailabilityTest`、`ContentControlPlaneTest`、`ContentControlIntegrationTest`、`OfficialContentGateTest`、`OfficialEntryGateTest`、`ApparatusActiveFilterTest`、`ReactionActiveFilterTest`、`SubstanceActiveFilterTest`、`SubstanceFilterReactionSafetyTest`）与 `world/api`、`world/network` 的 `WorldDevice*Test`、`TestIndustryWorldDevice*Test`。P5 真实客户端/专用服务器验收仍未验证；本地 dev-server smoke（`-Ptestindustry` + `CHEMICAL_TEST_INDUSTRY_SMOKE`）覆盖服务端注册/放置/生命周期/action，不等同客户端 GUI。
 
 ## 7.2 关键命令
 
@@ -26,7 +28,7 @@
 
 数据审计、JAR 审计、语言检查、艺术样式检查与无头验证脚本位于 `tools/`（`tools/verify.ps1 -SkipClient` 串起全部门禁）；GUI 实机、基准、证据与历史报告脚本不随仓库发布。下文历史记录中的命令与输出仅作为历史验证事实保留。
 
-## 7.3 JUnit 明细（P3.6 基线 600 项；1.46.0 合计 895/119）
+## 7.3 JUnit 历史分段明细（P3.6 基线 600 项；当前合计 346 套件/2710 测试，见 §7.1）
 
 | 测试类 | 数量 | 断言 |
 | --- | ---: | --- |
@@ -128,7 +130,7 @@
 ## 7.6 回归策略
 
 - 每次改动跑完整本地验证（JUnit、构建，以及当时的数据审计/无头自测工具）；旧检查不得删除，只能新增或按实测校准阈值并记录理由。
-- 数据/内核变更要同时跑：JUnit（895/119 套件）、本地数据审计、2091 项自测；曾依赖 legacy 行为的测试已在
+- 数据/内核变更要同时跑：JUnit（346 套件/2710 测试）、本地数据审计、2571 项自测；曾依赖 legacy 行为的测试已在
   P2 迁移，改动数据 schema 时同步 [05](05-content-schema.md)。P2 历史门禁（未随仓库发布）尚未跟进通道数据（见 §7.18 注），不要把它的 FAIL 当成 1.37.0 数据错误。
 - 性能回退 >20% 需要定位：网络重建、ODE 网络规模（催化剂/气相物种数）、同步包量、渲染、flowsheet 求解/固定步。
   1.34.0 的 20 反应器数字比 1.33.0 高（21.79 vs 10.89 µs/tick/reactor，含催化剂/压力路径），仍在 2 ms 预算内；
