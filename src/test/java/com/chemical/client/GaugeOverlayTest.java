@@ -56,4 +56,15 @@ class GaugeOverlayTest
         int top = GaugeOverlay.panelY(1080, 4);
         assertTrue(top + GaugeOverlay.panelHeight(4) <= 1080 - 40);
     }
+
+    @Test
+    void safetyRowsWithActionsGrowThePanelUpwards()
+    {
+        // UX-017: two always-visible statuses become four safety lines (message
+        // plus action each), plus the three readings: seven lines in total.
+        assertEquals(76, GaugeOverlay.panelHeight(7));
+        assertEquals(1080 - 40 - 76, GaugeOverlay.panelY(1080, 7));
+        int top = GaugeOverlay.panelY(1080, 7);
+        assertTrue(top + GaugeOverlay.panelHeight(7) <= 1080 - 40);
+    }
 }

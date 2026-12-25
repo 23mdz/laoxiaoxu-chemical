@@ -28,11 +28,13 @@ import java.util.List;
  * the contents. P2.9b anchors the panel to the bottom-left corner (see
  * {@link #panelY(int)}), clear of the top-left {@link TopologyOverlay}.</p>
  *
- * <p>V10.2: the same snapshot is also run through
+ * <p>V10.2/UX-017: the same snapshot is also run through
  * {@link DeviceDiagnostics}. Always-visible safety rows (overpressure, poisoning,
- * any critical status) are rendered above the three readings, translated from
- * the {@link DeviceStatus#messageKey()} and clipped to the panel, and grow the
- * panel upwards so the reading block stays anchored above the hotbar.</p>
+ * any critical status) are rendered above the three readings as a message row
+ * ("what happened", {@link DeviceStatus#messageKey()}) immediately followed by
+ * its action row ("what to do", {@link DeviceStatus#actionKey()}), both clipped
+ * to the panel, and grow the panel upwards so the reading block stays anchored
+ * above the hotbar.</p>
  *
  * <p>Client-only and strictly read-only: it reads the block entity snapshot the
  * server already syncs (attachments and container NBT) plus
@@ -97,8 +99,9 @@ public final class GaugeOverlay
         if (container == null) return;
         double pressure = PressureModel.pressureKpa(container);
         List<DeviceStatus> statuses = DeviceDiagnostics.inspect(observation(container));
-        List<String> lines = new ArrayList<>(GaugeFormat.safetyLines(statuses, status ->
-                Component.translatable(status.messageKey()).getString()));
+        List<String> lines = new ArrayList<>(GaugeFormat.safetyLines(statuses,
+                status -> Component.translatable(status.messageKey()).getString(),
+                status -> Component.translatable(status.actionKey()).getString()));
         int safetyCount = lines.size();
         lines.addAll(GaugeFormat.lines(container, pressure));
         render(graphics, minecraft, lines, safetyCount);

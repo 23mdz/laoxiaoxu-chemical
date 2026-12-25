@@ -8,6 +8,7 @@ import com.chemical.container.SimpleChemicalContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -107,6 +108,66 @@ class GaugeFormatV10Test
         assertTrue(GaugeFormat.safetyLines(List.of()).isEmpty());
         assertTrue(GaugeFormat.safetyLines(List.of(
                 status(DeviceKind.REACTOR, FaultKind.BLOCKED, Severity.WARNING))).isEmpty());
+    }
+
+    @Test
+    void safetyLinesWithActionsShowWhatHappenedThenWhatToDo()
+    {
+        List<DeviceStatus> statuses = List.of(
+                status(DeviceKind.REACTOR, FaultKind.OVERPRESSURE, Severity.CRITICAL),
+                status(DeviceKind.PUMP, FaultKind.BLOCKED, Severity.WARNING),
+                status(DeviceKind.ABSORBER, FaultKind.POISONED, Severity.CRITICAL),
+                status(DeviceKind.REACTOR, FaultKind.STARVED, Severity.WARNING));
+        assertEquals(List.of(
+                        "chemical.diagnostic.reactor.overpressure",
+                        "chemical.diagnostic.reactor.overpressure.action",
+                        "chemical.diagnostic.absorber.poisoned",
+                        "chemical.diagnostic.absorber.poisoned.action"),
+                GaugeFormat.safetyLines(statuses,
+                        DeviceStatus::messageKey, DeviceStatus::actionKey));
+    }
+
+    @Test
+    void safetyLinesWithActionsAreDeduplicatedAndNullSafe()
+    {
+        DeviceStatus overpressure = status(DeviceKind.REACTOR, FaultKind.OVERPRESSURE,
+                Severity.CRITICAL);
+        assertEquals(List.of(
+                        "chemical.diagnostic.reactor.overpressure",
+                        "chemical.diagnostic.reactor.overpressure.action"),
+                GaugeFormat.safetyLines(List.of(overpressure, overpressure),
+                        DeviceStatus::messageKey, DeviceStatus::actionKey));
+        assertTrue(GaugeFormat.safetyLines(null,
+                DeviceStatus::messageKey, DeviceStatus::actionKey).isEmpty());
+        assertTrue(GaugeFormat.safetyLines(List.of(),
+                DeviceStatus::messageKey, DeviceStatus::actionKey).isEmpty());
+        assertTrue(GaugeFormat.safetyLines(List.of(overpressure),
+                null, DeviceStatus::actionKey).isEmpty());
+        assertTrue(GaugeFormat.safetyLines(List.of(
+                        status(DeviceKind.REACTOR, FaultKind.BLOCKED, Severity.WARNING)),
+                DeviceStatus::messageKey, DeviceStatus::actionKey).isEmpty());
+        // A missing action translator still renders the message rows.
+        assertEquals(List.of("chemical.diagnostic.reactor.overpressure"),
+                GaugeFormat.safetyLines(List.of(overpressure),
+                        DeviceStatus::messageKey, null));
+    }
+
+    @Test
+    void safetyRowsWithActionsAreRenderedBeforeTheThreeReadings()
+    {
+        SimpleChemicalContainer container = new SimpleChemicalContainer(1_000);
+        container.setTemperature(85.0);
+        container.getContents().put("water", 100.0);
+        container.setPurity("water", 1.0);
+        List<String> lines = new ArrayList<>(GaugeFormat.safetyLines(
+                List.of(status(DeviceKind.REACTOR, FaultKind.OVERPRESSURE,
+                        Severity.CRITICAL)),
+                DeviceStatus::messageKey, DeviceStatus::actionKey));
+        lines.addAll(GaugeFormat.lines(container, 150.0));
+        assertEquals(List.of(
+                "chemical.diagnostic.reactor.overpressure",
+                "chemical.diagnostic.reactor.overpressure.action",
+                "T  85.0 \u00b0C", "P  150 kPa", "\u7eaf\u5ea6 100%"), lines);
     }
 
     @Test

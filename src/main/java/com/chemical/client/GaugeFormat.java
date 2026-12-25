@@ -32,7 +32,8 @@ import java.util.function.ToDoubleFunction;
  * {@link DeviceStatus} rows, filtered to
  * {@link DeviceStatus#alwaysVisible()} (pressure/poisoning/any critical) and
  * always rendered before the three readings, so a hazard can never be pushed
- * off the first disclosure layer.</p>
+ * off the first disclosure layer. UX-017 adds a message/action overload so an
+ * always-visible row can show "what happened" followed by "what to do".</p>
  * <p>Unavailable readings fall back to {@code --}: an empty container has no
  * purity, and a non-finite temperature/pressure is treated as unavailable
  * instead of rendering {@code NaN}.</p>
@@ -118,6 +119,36 @@ public final class GaugeFormat
             lines.add(line);
         }
         return List.copyOf(lines);
+    }
+
+    /**
+     * UX-017: always-visible status rows as message/action pairs. Each kept
+     * status contributes its {@code messageKey} text ("what happened") and then
+     * its {@code actionKey} text ("what to do"); hidden rows stay out of the
+     * gauge panel. Lines are still filtered for blanks and deduplicated, so an
+     * action can never repeat either a message or another action. The
+     * two-argument overload above keeps its message-only behaviour.
+     */
+    public static List<String> safetyLines(List<DeviceStatus> statuses,
+                                           Function<DeviceStatus, String> message,
+                                           Function<DeviceStatus, String> action)
+    {
+        if (statuses == null || statuses.isEmpty() || message == null) return List.of();
+        List<String> lines = new ArrayList<>(statuses.size() * 2);
+        for (DeviceStatus status : statuses)
+        {
+            if (status == null || !status.alwaysVisible()) continue;
+            addLine(lines, message.apply(status));
+            if (action != null) addLine(lines, action.apply(status));
+        }
+        return List.copyOf(lines);
+    }
+
+    /** Appends one safety line unless it is blank or already shown. */
+    private static void addLine(List<String> lines, String line)
+    {
+        if (line == null || line.isBlank() || lines.contains(line)) return;
+        lines.add(line);
     }
 
     /** Pure fallback text of one safety row, e.g. {@code ! reactor OVERPRESSURE}. */
