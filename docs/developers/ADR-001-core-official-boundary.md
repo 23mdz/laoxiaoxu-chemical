@@ -1,11 +1,12 @@
 # ADR-001：Core / Official 解耦与兼容契约
 
-- **状态**：Accepted（设计基线；**实现尚未开始**，本 ADR 只落文档）
+- **状态**：Accepted（设计基线；**实现按 §1.8 分片推进**：P0、P1a/P1b、P2a/P2b、P3a、P3b-0/P3b-1、P4a/P4b-1 已落地，P3b-2..5、P4b-2、P5 验证未完成）
 - **日期**：2026-12-25
 - **基线**：`01ccb43`（`main`；写文档前工作树干净）
 - **范围**：core（平台）与 official（官方内容）的逻辑边界、pack identity/装载事务、Guide 状态与服务器进度、water 核心契约、World Device SPI、兼容矩阵、P0–P5 分阶段计划。
 - **非范围**：不拆独立 JAR；不改运行时 ID、存档键或化学行为；不改 Forge/API 版本；不改 Java 代码、数据、模型路由、Forge 配置、promo、`design-docs`；不 commit/push。
 - **决策来源**：本任务已批准的 7 项决定；本 ADR 把决定落成可验收的契约，并对已发现的实现缺口做最小必要设计。
+- **实现状态同步**：2026-12-26（见 §1.8；本轮只同步文档，未重跑构建/客户端/专用服务器）
 
 ## 0. 决策摘要
 
@@ -27,9 +28,9 @@
 
 - `[E]` 发布单元只有一个 mod：`META-INF/mods.toml` 的 `modId="${mod_id}"`、`version="${mod_version}"`（见 [mods.toml](../../src/main/resources/META-INF/mods.toml#L21)）；`build.gradle` 只有单一 `main` 源集产出本体。平台代码与官方玩法代码同处 `src/main/java/com/chemical`，官方数据同处 `src/main/resources/data/chemical`。没有第二个 JAR、没有独立官方包构建产物。
 - `[E]` 本体自带 `data/chemical/content_pack.json`，schema 4、只声明了 `guides`（见 [content_pack.json](../../src/main/resources/data/chemical/content_pack.json#L2)）。其余官方物质/反应/器材等仍由本体自己的加载器从固定 `data/chemical` 目录读取，不是内容包载荷。也就是说：**现在只有“指南”拥有内容包清单身份，其他官方内容没有 pack 身份**。
-- `[E]` 内容规模（仓库文档口径）：208 种物质、137 条反应、99 件器材（60 件可放置）、15 台连续设备等，见 [docs/README.md](../README.md)。其中 `208` 的所有权常量在 [BuiltinSubstances.java](../../src/main/java/com/chemical/api/BuiltinSubstances.java#L23)，`ChemicalApi.BUILTIN_SUBSTANCE_COUNT` 引用它（[ChemicalApi.java](../../src/main/java/com/chemical/api/ChemicalApi.java#L85)）。
+- `[E]` 内容规模（仓库实际数据；2026-12-25 审计时仓库文档误记 137，基线 `01ccb43` 实际即 147）：208 种物质、147 条反应（140 条 ODE 化学 + 7 条单元操作；13 条多通道 / 28 通道；20 个根反应文件、40 个反应模板）、99 个器材变体（60 件可放置）、15 台连续设备等，见 [docs/README.md](../README.md) 与 §1.8。其中 `208` 的所有权常量在 [BuiltinSubstances.java](../../src/main/java/com/chemical/api/BuiltinSubstances.java#L23)，`ChemicalApi.BUILTIN_SUBSTANCE_COUNT` 引用它（[ChemicalApi.java](../../src/main/java/com/chemical/api/ChemicalApi.java#L85)）。
 - `[E]` `API` 的 208 条只是在**所有权层**预注册为 `chemical:<id>`；运行时表仍按历史不带命名空间的 id（如 `water`）工作；公开 `register` 拒绝 `owner="chemical"`。见 [API-CONTRACT-v1.md](API-CONTRACT-v1.md)。内容包删除/替换内置物质不会同步删除所有权定义（同文件 §8.3）。
-- `[E]` 60 个元素、99 个器材变体（36 个器材族）是当前本体数据：`ElementRegistryTest` 断言 60（[ElementRegistryTest.java](../../src/test/java/com/chemical/chemistry/ElementRegistryTest.java#L40)）；`LegacyApparatusNbtMigrationTest` 断言 99 个 legacy id 与 99 个变体（[LegacyApparatusNbtMigrationTest.java](../../src/test/java/com/chemical/apparatus/LegacyApparatusNbtMigrationTest.java#L264)）。
+- `[E]` 60 个元素、62 条元素派生物质（60 个元素记录 + 2 个额外同素异形体）、99 个器材变体（36 个器材族、71 个 legacy 变体类型、107 个 apparatus 类型）是当前本体数据：`ElementRegistryTest` 断言 60（[ElementRegistryTest.java](../../src/test/java/com/chemical/chemistry/ElementRegistryTest.java#L40)）；`ContentBaselineCountsTest` 断言 62 条元素派生物质与 99/36/71/107 器材基线（[ContentBaselineCountsTest.java](../../src/test/java/com/chemical/content/ContentBaselineCountsTest.java#L47-L99)）；`LegacyApparatusNbtMigrationTest` 断言 99 个 legacy id 与 99 个变体（[LegacyApparatusNbtMigrationTest.java](../../src/test/java/com/chemical/apparatus/LegacyApparatusNbtMigrationTest.java#L264)）。
 
 ### 1.2 Guide 与旧 GuideScreen
 
@@ -76,6 +77,29 @@
 - 未验证：Forge 1.20.1 下“缺少可选通道”的握手行为与客户端/服务端混合基础版本；当前 `mods.toml` 未设置 `displayTest`，默认 `MATCH_VERSION` 会拒绝不同本体版本连接（见 §11.3）。
 - 未验证：官方包拆分后的完整计数、配方/worldgen/方块注册保持、旧存档读取与热重载回滚；这些是 P3/P5 的验收项，不是本轮结论。
 
+### 1.8 实现状态（2026-12-26 同步）
+
+> 本节只记录**截至 2026-12-26** 的落地范围；§10 的计划、`[未来]` 标记与停止线保持不变。本轮只同步文档并只读运行 `tools/audit_data.py`；未重跑 Gradle、客户端、专用服务器或 GUI 验证。
+
+**锁定基线**（仓库实际数据与 `ContentBaselineCountsTest`）：208 种物质所有权（官方 207 种非水物质 + `water`）；60 个元素、62 条元素派生物质（60 个元素记录 + 2 个额外同素异形体）；**147 条反应**（140 条 ODE 化学 + 7 条单元操作；其中 13 条多通道 / 28 通道；20 个根反应文件、40 个反应模板）；99 个器材变体、36 个器材族、71 个 legacy 变体类型、107 个 apparatus 类型；内置 guide 1 本 / 5 章 20 页。`python tools/audit_data.py` 当前输出 `substances=208 reactions=147 channel_reactions=13 channels=28 polymers=2 problems=0 warnings=0`。旧文档的 137 条反应是少计 10 条 legacy 反应的错误口径（基线 `01ccb43` 实际也为 147 条）；本次按事实校正，未删除任何反应。
+
+**已落地**（按提交）：
+
+- P0：本 ADR（`8a1e0dc`）。
+- P1a：pack identity、显式 `pack_id`/`version` 与确定性加载计划（`5ac5263`）；P1b：应用与热重载事务/回滚（`9701177`）。
+- P2a：guide 分区失败隔离、`EMPTY/DISABLED` 显式状态与旧 `GuideScreen` fallback 收窄（`f0795e5`）；P2b：服务器权威 guide 进度同步（`9f841f6`）。
+- P3a：`ContentControlPlane`、官方清单 identity 与 `water` 核心保护（`0c12c93`）。
+- P3b-0：只读 provider ownership/availability 查询 `ContentOwnership`/`ContentAvailability`（`b2711a4`）。查询目前在 `com.chemical.content`，**不是** `com.chemical.api` 1.1.0 稳定表面，也不改变加载/禁用行为。
+- P3b-1：`CoreContent` 的 core 保护扩展到 60 个元素与 62 条元素派生物质，官方注册壳与物品/NBT fallback 硬化（`2166d44`）。
+- P4a：`com.chemical.world.api` 契约层（`968e83e`）：`WorldDeviceSpi`、两阶段 `WorldDeviceRegistry`、版本化 NBT 信封、action codec/envelope 与 Forge 绑定探针。**不**注册 Forge 对象、不 tick、不发包。
+- P4b-1：世界设备运行时基底（`df4501c`）：`WorldDeviceBlock`/`WorldDeviceBlockEntity`、`WorldDeviceRuntime` 生命周期回调、服务端 tick、故障隔离与 P4a NBT 信封接入；`ChemicalMod` 在 common setup 绑定期调用 `WorldDevices.bind`。仍未接菜单、网络 action、testindustry 示例与真实 Forge 放置验收。
+
+**未完成**：
+
+- P3b-2..5：官方 apparatus/reaction/sandbox/substance provider 的 `chemical_official` 化、入口门禁与最终切换；禁用 `chemical_official` 仍不会禁用已加载的 207 种非水物质、147 条反应和 99 个器材变体。
+- P4b-2：菜单、网络 action 通道、客户端缺 addon 行为、testindustry 最小示例与跨 mod/Forge 生命周期测试；Forge 绑定探针和真实放置仍需服务器/客户端上下文验证。
+- 所有真实客户端、专用服务器与 GUI/联机验证（P5）；本轮没有新增这类验证证据。
+
 ## 2. 边界、owner 与依赖图
 
 ### 2.1 术语
@@ -100,7 +124,7 @@
 | API、核心化学内核、求解器/单位/端口契约、Guide 引擎/状态机/协议、内容装载与事务 | core（`chemical` 命名空间） | `com.chemical.api` 保持 Minecraft-free；运行时 ID/存档键不改 |
 | `water` 运行时 ID、其最小定义、泵/冷却/流程中的水契约 | core | 保留历史 ID `water`；所有权别名 `chemical:water`；不可被 pack 删除/重定义 |
 | 60 个元素表 | core | 本 ADR 的边界解释：元素表是公式/守恒的内核校验契约，不是“具体物质”；是否包化需另立 ADR（见 §4） |
-| 207 种非水物质、137 条反应、99 件器材内容/定义、路线/模板、官方指南/教程/示例、官方配方/表现/资源 | official pack（`chemical_official`） | P3 前仍由本体既有加载器读取；P3 起必须能按官方 pack 统一启用/禁用/替换 |
+| 207 种非水物质、147 条反应、99 件器材内容/定义、路线/模板、官方指南/教程/示例、官方配方/表现/资源 | official pack（`chemical_official`） | P3 前仍由本体既有加载器读取；P3 起必须能按官方 pack 统一启用/禁用/替换 |
 | 官方方块/物品/BE 的 Java 注册类 | base JAR 的平台/官方实现代码（P3 不拆 JAR） | 逻辑解耦不等于热卸载 Forge 注册；禁用官方 pack 时不得破坏旧存档的方块存在性 |
 | 第三方物质/反应/内容/设备/方块/菜单/网络动作/存档 | 第三方 mod 自己的命名空间与 `pack_id` | 不得占用 `chemical` 或 `chemical_official`；不得注册到其他 mod 的命名空间 |
 | 服务器管理员配置（禁用 pack/guide、旧进度导入） | 部署方（config） | 通过显式控制面生效；guide 状态由服务器对客户端广播 |
@@ -194,7 +218,7 @@
 
 ### 4.2 官方内容边界
 
-- **官方 pack 拥有**：除 `water` 外的 207 种官方的具体物质、全部 137 条官方反应、99 件器材的官方定义/内容（36 族/99 变体的数据、可放置表现与配方）、官方路线/模板、官方指南/教程/示例、官方配方/战利品/世界生成/资源表现等。
+- **官方 pack 拥有**：除 `water` 外的 207 种官方的具体物质、全部 147 条官方反应、99 件器材的官方定义/内容（36 族/99 变体的数据、可放置表现与配方）、官方路线/模板、官方指南/教程/示例、官方配方/战利品/世界生成/资源表现等。
 - **core 保留**：`water`、60 元素表、内核/端口/求解器/单位/API、Guide 引擎、世界设备基底、内容装载/事务。
   - 元素表留在 core 是**边界解释**：元素符号/原子量/守恒校验是平台化学契约，不是“具体物质”；如果把 60 元素也包化，必须先另立 ADR 处理 water 的公式/守恒自包含与元素注册表为空时的 API 语义，不能在本 ADR 中顺手改。
 - **官方方块/物品的 Java 注册**：P3 只做逻辑 owner 化/控制面与数据绑定；Forge 注册本身仍在 base JAR。禁用官方 pack 时官方方块/物品/BE 仍能加载旧存档，但不提供官方配方/内容入口；官方机器在缺少定义时走 `getOrFallback`/空态/占位，不得崩溃。重新启用恢复。
@@ -545,6 +569,8 @@ WorldDevices.register(new WorldDeviceSpi.Descriptor(
 
 > 阶段依赖：P0 → P1 → P2 → P3 → P4 → P5。P2 的进度键依赖 P1 的 pack identity；P3 依赖 P2 的 guide 状态/事务；P4/P5 依赖 P1 的 loader 事务。每阶段独立提交测试与文档，未过停止线不进入下一阶段。
 
+> **实现状态**：本节保留 2026-12-25 的原始阶段计划与验收停止线；截至 2026-12-26 的已落地切片和未完成项见 §1.8，未列为已落地的条目仍为计划。
+
 ### P0：ADR 与文档索引（本轮）
 
 - **工作**：新增本 ADR；更新 `docs/README.md` 索引；在根 README 的 Addon 开发列表加链接（如需要）。
@@ -575,9 +601,9 @@ WorldDevices.register(new WorldDeviceSpi.Descriptor(
 
 ### P3：官方内容包拆分（water core / 其余官方包化）
 
-- **范围**：官方 pack 逻辑 owner 化：207 种其他物质、137 条反应、99 件器材内容/定义、官方指南/教程/示例、官方路线/模板、配方/资源/worldgen 的官方归属与禁用开关；`water`+60 元素表仍 core；所有官方内容默认行为/ID 不变；旧存档中的官方方块/物品仍能加载；官方 pack 禁用/重新启用的加载与 UI 空态；P1/P2 的控制面、事务、guide 状态与进度键贯通。
+- **范围**：官方 pack 逻辑 owner 化：207 种其他物质、147 条反应、99 件器材内容/定义、官方指南/教程/示例、官方路线/模板、配方/资源/worldgen 的官方归属与禁用开关；`water`+60 元素表仍 core；所有官方内容默认行为/ID 不变；旧存档中的官方方块/物品仍能加载；官方 pack 禁用/重新启用的加载与 UI 空态；P1/P2 的控制面、事务、guide 状态与进度键贯通。
 - **测试/验收**：
-  - 默认：208 物质/60 元素/137 反应/99 器材/内置 guide 的计数、ID、行为与基线一致；
+  - 默认：208 物质/60 元素/62 元素派生物质/147 反应/99 器材变体（107 个 apparatus 类型）/内置 guide 的计数、ID、行为与基线一致；
   - 禁官方 pack：无官方非水物质/反应/器材入口；`water` 与 pump/冷却/水流程正常；旧存档可进入；guide=EMPTY；无崩溃；
   - 重新启用恢复；替换包按 D1/D5 生效且旧 ID 兼容；
   - ownership 208 查询仍为 208，运行时可用性符合官方启用状态；

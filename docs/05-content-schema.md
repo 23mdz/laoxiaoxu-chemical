@@ -2,7 +2,7 @@
 
 [文档库首页](README.md) · 上一章：[04 装置与管网](04-apparatus-network.md) · 下一章：[06 玩法与仪器](06-gameplay-and-instruments.md)
 
-> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-25
+> 适用版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`　最后更新：2026-12-26
 
 ## 5.1 目录布局
 
@@ -12,18 +12,22 @@ src/main/resources/data/chemical/
   properties/*.json        P3 tier-1 热力学（index.json + 每物种 Cp/Antoine/汽化焓/生成焓）
   properties/binary/*.json P3.5 二元 NRTL/ideal 数据（index + 4 pair）
   properties/solubility/*.json P3.5 溶解度数据（index + NaCl/KNO3/蔗糖）
-  reactions/*.json         反应（{"reactions":[...]}）
+  reactions/*.json         反应（{"reactions":[...]}；template_conditions.json 为模板条件表）
+  reactions/templates/*.json 反应模板（40 个；index.json 为目录）
   content_pack.json        内置内容包清单（schema 4；显式 pack_id=chemical_official 与 version=1.0.0；声明只读 guides）
   guides/*.json            只读玩家指南（schema 4；当前 lab_manual.json）
   acidity/ thermo/ safety/ azeotropes/ passivation/ indicators/ rules/
                            规则表；rules/ 内为 decomposition.json 与 solubility_rules.json
-assets/chemical/apparatus/builtin.json   器材定义（99 件）
+assets/chemical/apparatus/builtin.json   器材定义（99 个变体；60 件可放置）
+assets/chemical/apparatus/families.json  器材族（36 族 / 99 变体；与 builtin 合并后共 107 个 apparatus 类型）
 config/chemical/**       用户覆盖（物质/反应/规则/器材）、content_pack.json 与 content_packs.json 控制面
 ```
 
 默认内容也是内容包：可被 `content_pack.json` 删除/覆盖，也可被其他模组的 jar 内 `data/chemical/**` 替换。
-**P3a 范围**：控制面与 pack identity 目前只覆盖带内容清单的 pack 和官方 guide；207 种非水物质、137 条反应、
-99 件器材等官方 gameplay 仍由既有加载器直接载入，**尚未**迁入 `chemical_official` 的加载边界（P3b，见 §5.7.5/§5.7.6）。
+**P3a/P3b 状态**：控制面与 pack identity 目前覆盖带内容清单的 pack 和官方 guide；P3b-0 增加只读所有权/可用性查询
+（`com.chemical.content.ContentOwnership`/`ContentAvailability`，不在公开 API 表面），P3b-1 把 core 保护扩展到
+`water`、60 个元素与 62 条元素派生物质。207 种非水物质、147 条反应、99 个器材变体（107 个 apparatus 类型）等官方
+gameplay 仍由既有加载器直接载入，**尚未**迁入 `chemical_official` 的加载边界（P3b-2..5，见 §5.7.5/§5.7.6 与 ADR-001 §1.8）。
 **注意**：世界存档的 `datapacks/` 不会被扫描；用户改内容请改 `config/chemical/**` 或另装内容包模组。
 
 ## 5.2 物质（substance）
@@ -222,9 +226,9 @@ P2 数据迁移记录（已移出公开仓库）。
 
 - 来源：各模组 jar 内 `data/chemical/content_pack.json` + `config/chemical/content_pack.json`，按顺序合并（id 并集）。
 - `schema_version` 大于当前（1.46.0 为 **4**）会拒绝并告警；v1 声明 `content` 段会被拒绝。
-- **核心保护（P3a）**：`water` 是 core 保留 id；`disabled`/`removed` 里写 `water` 只产生有界诊断并被忽略，
-  不会删除水，也不会让 water 不可用。旧清单仍可解析，但“禁用水”不再生效（ADR-001 D2 的有意例外；
-  core 集当前为 `{water}`，其余官方内容的迁移是 P3b，尚未完成）。
+- **核心保护（P3a/P3b-1）**：`water`、60 个元素符号与 62 条元素派生物质是 core 保留 id；`disabled`/`removed`
+  里写 core id 只产生有界诊断并被忽略，不会删除/禁用。旧清单仍可解析，但“禁用水”不再生效（ADR-001 D2 的有意例外；
+  core 集自 P3b-1 起为 `water` + 60 个元素 + 62 条元素派生物质，其余官方 gameplay 的迁移是 P3b-2..5，尚未完成）。
 - 删除后旧容器保留 id+质量，面板 missing；`/chemical vessel export|clear` 处理。
 - 同 id JSON 文件按加载顺序覆盖（内置 → config → 内容包模组）。世界存档 `datapacks/` 不参与。
 - 游戏内获取试剂：`/chemical give substance <id> [克数] [纯度]`（填充手持容器或发放试剂瓶）。
@@ -352,8 +356,10 @@ schema 4 清单可选声明两个加性字段（**同时出现或同时不出现
 - **内置官方清单**（`data/chemical/content_pack.json`）在 P3a 显式声明 `pack_id=chemical_official`、
   `version=1.0.0`；guide 进度键的 `pack_id` 因此延续为 `chemical_official`（与旧推导身份一致，旧进度键不迁移）。
   旧官方/第三方无字段包仍走推导路径。第三方不得声明 `chemical_official`/`config_root`（P3a 复用既有拒绝规则，测试覆盖）。
-- **P3a 未完成**：`chemical_official` 目前只拥有官方 guide 清单的加载边界；207 非水物质、137 反应、99 器材、
-  元素表等仍由既有加载器装载。不得把“禁用 `chemical_official`”理解为已禁用这些 gameplay 数据（P3b）。
+- **P3b 状态（2026-12-26）**：P3b-0 已实现只读 provider ownership/availability 查询（`com.chemical.content`，
+  未公开 API）；P3b-1 已把 core 保护扩展到 `water`、60 个元素与 62 条元素派生物质，并硬化官方注册壳与 fallback。
+  `chemical_official` 目前仍只拥有官方 guide 清单的加载边界；207 非水物质、147 反应、99 器材变体（107 类型）
+  仍由既有加载器装载，P3b-2..5 未完成。不得把“禁用 `chemical_official`”理解为已禁用这些 gameplay 数据。
 
 ### 5.7.6 控制面 `config/chemical/content_packs.json`（schema 1，P3a）
 
@@ -372,11 +378,11 @@ schema 4 清单可选声明两个加性字段（**同时出现或同时不出现
   受影响字段（未知 schema 时整个文件）被忽略，回退默认值并记录**有界**诊断（文件 > 64 KiB 直接忽略；
   `disabled_packs`/`disabled_guides` 各最多 256 项；诊断最多 24 条，超出显示省略计数）。诊断进入日志与加载报告 warning，不是 error。
 - id 校验：`disabled_packs` 用 `PackIdentity` 语法，`disabled_guides` 用 guide id 规则（非空、<=128 字符）；
-  非法/重复项忽略并报诊断。`disabled_guides` 中的 core id（当前 `water`）同样只报诊断且无效。
+  非法/重复项忽略并报诊断。命中 `CoreContent` 的 core 保留 id（`water`、60 个元素与 62 条元素派生物质）同样只报诊断且无效。
 - `disabled_packs`：在加载身份选择计划中把该 `pack_id` 的所有候选标为 `DISABLED`（不激活、不报 error、不应用该包的清单删除项）。
   被禁用包的内容不会加载；若其清单声明了 `guides`，环境仍被视为“有 guide 能力”，所以官方 pack 被禁用且无其他 guide 时
   解析为 `EMPTY`（不是旧 `GuideScreen`）。`loadDirectory` 与热重载命令也拒绝应用被控制面禁用的 pack，避免绕过计划。
-  **范围**：仅覆盖带内容清单的已声明 pack（包括官方 guide pack）；不迁移官方 gameplay provider，不禁用 207 物质/137 反应/99 器材。
+  **范围**：仅覆盖带内容清单的已声明 pack（包括官方 guide pack）；不迁移官方 gameplay provider，不禁用 207 物质/147 反应/99 器材变体（107 类型）。
 - `disabled_guides`：与 P2a 的“manifest `disabled`/`removed` 命中 guide id”走同一显式禁用路径；仍有可用 guide 时
   `AVAILABLE`，全部被禁用时 `DISABLED`（不是旧 fallback），服务端授权返回 `GUIDE_DISABLED`。
 - `guide.enabled=false`：guide 系统显式关闭。**服务器侧（单人集成服务器或专用服务器）**关闭时，服务端
@@ -391,14 +397,15 @@ schema 4 清单可选声明两个加性字段（**同时出现或同时不出现
   服务端替换官方内容时客户端仍需安装匹配的替代内容（ADR-001 §3.1）。
 - **未验证**：真实专用服务器的跨端网络行为（客户端/服务端混合版本、断线重连、实际 hello/snapshot 往返）未在 P3a 中用真实双端验证；
   协议未新增消息/字段，只复用现有 `GuideState.EMPTY/DISABLED` 与 `GUIDE_DISABLED` 授权结果。
-- **未做**：官方 gameplay provider 的 `chemical_official` 化（P3b）、一般内容包/资源网络同步、208 所有权目录的“当前是否可用”查询 API、
-  通过控制面直接删除任意内容 id（当前只有 pack/guide 开关）。P3 完整解耦尚未完成。
+- **未做**：官方 gameplay provider 的 `chemical_official` 化（P3b-2..5）、一般内容包/资源网络同步、
+  通过控制面直接删除任意内容 id（当前只有 pack/guide 开关）。只读所有权/可用性查询已在 `com.chemical.content`
+  实现（P3b-0），但未公开为 `com.chemical.api` API；P3 完整解耦尚未完成。
 
 ## 5.8 ODE 迁移状态与样板参数
 
 **迁移完成（P2-A）**：P3.6 前是 123 条反应 = **116 条 ODE 化学 + 7 条单元操作**；P3.6 新增 13 条多通道
-反应（28 通道）后为 136 条；P4 数据增补后 **1.46.0 当前为 137 条 = 130 条 ODE 化学 + 7 条单元操作**
-（多通道仍为 13 条 / 28 通道）。130 条 ODE 反应全部 `solver:"ode"`（多通道反应则在每个通道内声明
+反应（28 通道）后为 136 条；P4 数据增补后 **当前仓库为 147 条 = 140 条 ODE 化学 + 7 条单元操作**
+（多通道仍为 13 条 / 28 通道；旧文档写的 137/130 少计 10 条 legacy 反应，已校正）。140 条 ODE 反应全部 `solver:"ode"`（多通道反应则在每个通道内声明
 `solver:"ode"`）；legacy 路径与字段已删除。k0 的时间基准是
 **0.5 s/engine tick**（`OdeReactionAdapter.DT_SECONDS`，迁移工具 `--recompute` 覆盖 105 条）；重复的
 不可逆酸水解条目已删除，酸水解由可逆 `esterification` 的逆反应表达。P2 迁移逐条表、类别关键词/参数表
@@ -422,7 +429,8 @@ P2 时代的迁移/校准工具（迁移检查、迁移记录、催化剂失活�
 
 > P3.6 的 13 条多通道反应把 `kinetics` 放在 `channels[]` 内，P2 迁移检查仍按
 > “每条反应都有顶层 kinetics”统计（并固定期待 123 反应/116 顶层 ODE），因此历史报告中会出现 15 个问题
-> （137/130 计数不符 + 13 条通道反应“缺顶层 kinetics”）。它是 P2 历史守卫，不是 1.37.0 的发布门禁；
+> （历史口径 137/130 计数不符 + 13 条通道反应“缺顶层 kinetics”；当前仓库为 147 条 / 140 条 ODE，见 §5.8）。
+> 它是 P2 历史守卫，不是 1.37.0 的发布门禁；
 > 通道 schema 由数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。
 > 该检查改为通道感知前不是当前数据的验收命令。
 
@@ -437,7 +445,7 @@ P2 后还强制 `op:"none"` 反应必须 `solver:"ode"`、速率/活化能/失�
 P3.6 起对 `channels` 逐通道检查结构/守恒/动力学/conditions/provenance（见 §5.4.1）；P3.7 起还校验聚合物
 描述符（公式/摩尔质量/密度/DP/PDI/估算 note）；P4.0 起本地数据审计还校验离子描述符/
 电解质/酸碱平衡。当前结果：
-**208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings**；
+**208 substances / 147 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings**（2026-12-26 只读复核）；
 P4.0 离子审计：**24 substances / 24 descriptors / 0 problems**；
 本地 JAR 审计：**1647 entries / 99 apparatus / 60 placeable / 0 problems / 0 warnings**（1.40.0 实测；
 1.46.0 待最终本地验证重跑）。

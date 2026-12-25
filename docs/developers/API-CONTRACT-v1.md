@@ -7,6 +7,7 @@ API 版本：`1.1.0`（`com.chemical.api.ApiVersion`；`1.0.0` 的 additive MINO
 对应任务：17-01 B 型所有权契约、17-02 设备/求解器 SPI、17-04 示例包公开机制、17-05 Schema/API 版本与迁移；
 V17.1 增补（内部验收记录 R-I1～R-I5 与 1.0.0→1.1.0 的范围定调，见 §9）。17-03 独立测试模组、
 17-06 第三方开发者体验验收与 V17.1 内部验收记录属于内部开发文档，不随公开仓库发布。
+实现状态同步：2026-12-26（P3b/P4a 切片见 §5.4；本轮只同步文档，未重跑构建/客户端/专用服务器）。
 
 ## 0. 公开表面与入口
 
@@ -166,17 +167,42 @@ default void tick(TickContext);      // 默认空实现；失败用 FlowsheetApi
   不重写文件。`chemical_official`/`config_root` 保留值规则不变：第三方显式声明被拒绝，不能冒用。
 - 控制面 `config/chemical/content_packs.json`（schema 1）支持 `disabled_packs`、`disabled_guides`、`guide.enabled`。
   文件缺失/损坏/未知字段/未知 schema 安全降级为默认值并有界诊断，不阻止启动；坏文件不会意外禁用内容。
-  `disabled_packs` 只过滤带内容清单的已声明 pack，不禁用官方 gameplay provider（207 非水物质/137 反应/99 器材仍由既有加载器装载）。
+  `disabled_packs` 只过滤带内容清单的已声明 pack，不禁用官方 gameplay provider（207 非水物质/147 反应/99 器材变体仍由既有加载器装载）。
 - `disabled_guides` 与 P2a 的 manifest `disabled`/`removed` 命中 guide id 走同一显式禁用路径；服务器侧
   `guide.enabled=false` 使客户端进入 `DISABLED` 空态（不读/写/发送进度）、服务端 catalog 为空并拒绝写入/旧进度导入。
   单人＝集成服务器；专用服务器状态权威，客户端本地 guide 开关不覆盖服务器 `AVAILABLE`（服务器关闭时通过 hello
   的 `DISABLED` 状态生效）。未新增协议消息或字段，复用既有
   `GuideState.EMPTY/DISABLED` 与 `GuideAckStatus.GUIDE_DISABLED`。
-- **water 保护**：core 集当前为 `{water}`；manifest `disabled`/`removed` 或控制面 `disabled_guides` 中的 `water`
-  只产生有界诊断且无效，water 仍可用，运行时 id/化学/所有权 208 均不变。P3a **不**增加“当前是否由启用内容提供”的
-  只读可用性查询 API（P3b）；`ChemicalApi.substances()` 仍是 208 条所有权目录。
-- **P3a 未完成**：官方 gameplay provider 的 `chemical_official` 边界迁移（P3b）、一般内容包/资源网络同步、
-  真实专用服务器双端网络验证、完整 P3 解耦均未完成；本文档不声称已实现。
+- **water 保护**：P3a 时 core 集为 `{water}`；P3b-1 扩展到 `water` + 60 个元素 + 62 条元素派生物质（§5.4）。
+  manifest `disabled`/`removed` 或控制面 `disabled_guides` 中的 core id 只产生有界诊断且无效，water 仍可用，运行时 id/化学/所有权 208 均不变。P3a **不**增加“当前是否由启用内容提供”的
+  只读可用性查询 API；`ChemicalApi.substances()` 仍是 208 条所有权目录。P3b-0 已在 `com.chemical.content` 增加
+  `ContentAvailability` 只读查询，但不属于 `com.chemical.api` 1.1.0 稳定表面（§5.4）。
+- **P3a 未完成**：官方 gameplay provider 的 `chemical_official` 边界迁移（P3b-2..5）、一般内容包/资源网络同步、
+  真实专用服务器双端网络验证、完整 P3 解耦均未完成；本文档不声称已实现。P3b-0/P3b-1 的已落地范围见 §5.4。
+
+### 5.4 P3b/P4 实现状态（2026-12-26 同步）
+
+- **P3b-0（已落地，`b2711a4`）**：只读 provider ownership/availability 查询 `com.chemical.content.ContentOwnership`、
+  `ContentAvailability`（`status`/`present`/`enabled`/`available`）。provider 按来源分为 core / official / external，
+  可用性只读且不参与加载或玩法。**这些类型不在 `com.chemical.api` 1.1.0 稳定表面内**；公开化属于后续加性变更。
+  `ChemicalApi.substances()` 仍是 208 条所有权目录。
+- **P3b-1（已落地，`2166d44`）**：core 保护集扩展为 `water` + 60 个元素 + 62 条元素派生物质（60 个元素记录 +
+  2 个额外同素异形体），并硬化官方注册壳、缺失定义的旧 NBT 与物品 tooltip fallback。控制面禁用
+  `chemical_official` 仍**不会**禁用已加载的 207 种非水物质、147 条反应和 99 个器材变体。
+- **P3b-2..5（未完成）**：官方 apparatus/reaction/sandbox/substance provider 的 `chemical_official` 化、
+  入口门禁与最终切换；`disabled_packs` 的语义仍未延伸到这些 gameplay 数据。
+- **P4a（已落地，`968e83e`）**：`com.chemical.world.api` 契约层——`WorldDeviceSpi`、两阶段 `WorldDeviceRegistry`、
+  版本化 `WorldDeviceNbt` 信封、`WorldDeviceActionCodec`/`WorldDeviceActionEnvelope` 与 Forge 绑定探针。
+  该包**不**注册 Forge 对象、不 tick、不发送网络包；`com.chemical.api` 的 `DeviceSpi` 与 API 版本 `1.1.0` 未变。
+- **P4b-1（已落地，`df4501c`）**：世界设备运行时基底——`WorldDeviceBlock`/`WorldDeviceBlockEntity`、
+  `WorldDeviceRuntime` 回调、服务端 tick、故障隔离、P4a NBT 信封保存/加载；common setup 绑定设备。
+  仍未接菜单、网络 action、客户端缺 addon 行为与可运行第三方示例；Forge 绑定探针/真实放置仍需服务器上下文验证。
+- **P4b-2（未完成）**：菜单、网络 action 通道、testindustry 最小示例、跨 mod/Forge 生命周期与真实双端验证。
+- **未验证**：所有真实客户端、专用服务器、GUI/联机与混合版本验证。相关 JUnit 与 `tools/audit_data.py` 结果
+  不等于这些验证。
+- **锁定基线**：见 ADR-001 §1.8；`ContentBaselineCountsTest` 锁定 208 ownership、60 elements、62 element
+  substances、99 variants、36 families、71 legacy variants、107 apparatus types、147 reactions（20 个根文件、
+  40 个模板）、guide 5 章 20 页。
 
 ## 6. 错误码表
 

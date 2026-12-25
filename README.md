@@ -26,7 +26,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 - **玻璃仪器**：99 件器材，烧杯/烧瓶/试管/冷凝管/分液漏斗/滴定管/研钵/天平，60 件可放置。
 - **真实物质**：208 种物质，有密度、摩尔质量、熔沸点、颜色、危险性。
-- **化学反应**：137 条反应/操作，包括酯化、皂化、硝化、氧化、发酵、聚合、沉淀、电解、燃烧。
+- **化学反应**：147 条反应/操作，包括酯化、皂化、硝化、氧化、发酵、聚合、沉淀、电解、燃烧。
 - **连续设备**：15 个流程方块：CSTR、闪蒸罐、换热器、储罐、加热器、PFR、萃取器、结晶器、干燥器、精馏塔，以及 P4 的压缩机、吸收塔、气体分离、焙烧炉、电解槽。
 - **自动控制**：泵、管道、红石、温度计开关、PID 过程控制器。
 - **生存内容**：盐/石灰/硫、生物质、塑料三条链；聚合物产品可做设备、建材、回收。
@@ -125,7 +125,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 - 99 件数据驱动的实验室器材（试管、烧瓶、滴定管、冷凝管、漏斗、天平、电解槽等）；每个容器都可放置，另有 10 个连续流程方块（P3.4：CSTR、真空闪蒸罐、换热器、过程储罐、管道加热器；P3.5：PFR、萃取器、结晶器、干燥器、平衡精馏塔），带自制模型/贴图与实时 ProcessScreen 指标；P4.2 新增 process_compressor、process_absorber、process_gas_separation、process_roaster 与 process_electrolyzer，并提供 ProcessScreen 控制
 - 208 种有化学属性的物质（固态 / 液态 / 气态，密度、摩尔质量、熔点/沸点、危险性）
-- 137 条真实反应/操作（130 条连续 ODE 反应 + 7 条单元操作，包含 **13 个多通道反应体系、共 28 条通道**），受纯度（assay）、温度、压力与容器标记约束：酯化（可逆，酸水解是其逆步骤）、酯交换、Claisen 缩合、肽键、皂化、氧化、发酵、卤化、消除/水解、硝化、磺化、Friedel-Crafts 烷基化/酰基化、还原、Kolbe-Schmitt、碘量法、聚合、沉淀（溶解度规则）、金属置换、电解与精炼、热分解、气体制备、燃烧、沉淀、王水、接触法制硫酸、石灰化学、蒸馏、分级蒸馏、回流、分馏、过滤、萃取、溶解与冷却结晶
+- 147 条真实反应/操作（140 条连续 ODE 反应 + 7 条单元操作，包含 **13 个多通道反应体系、共 28 条通道**；20 个根反应文件 / 40 个反应模板），受纯度（assay）、温度、压力与容器标记约束：酯化（可逆，酸水解是其逆步骤）、酯交换、Claisen 缩合、肽键、皂化、氧化、发酵、卤化、消除/水解、硝化、磺化、Friedel-Crafts 烷基化/酰基化、还原、Kolbe-Schmitt、碘量法、聚合、沉淀（溶解度规则）、金属置换、电解与精炼、热分解、气体制备、燃烧、沉淀、王水、接触法制硫酸、石灰化学、蒸馏、分级蒸馏、回流、分馏、过滤、萃取、溶解与冷却结晶
 - **化学反应现在一律是连续 ODE**（P2）：旧的一次性结算引擎已移除；每条化学计量反应都必须声明 `kinetics.solver = "ode"`，并与容器内的其他反应一起积分。单元操作保留单独的持续时间节拍
 - **催化剂失活**：催化剂作为速率定律中的浓度参与，并按一级动力学衰减（以 298.15 K 为锚点；`deactivation_rate_per_s` / `deactivation_energy_kj_per_mol` / `rate_order`），因此高温运行会缓慢损失活性，直到补充更多催化剂
 - **压力耦合**：气相物质使用无量纲活度 `a_i = x_i P / P0`；气压始终计入，压缩机在此基础上再加 +200 kPa。加压按勒夏特列原理移动气相平衡（3A->B 转化率在 0/100/300 kPa 下为 0.50/0.70/0.83；A->2B 为 0.30/0.22/0.16）
@@ -193,8 +193,8 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 面向第三方模组的公开扩展面（API `1.1.0`，内容包 schema 3）：
 
 - [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md)：从零注册物质/设备/求解器、`DeviceSpi` 端口与 `modelId` 绑定、方块/BE/GUI/NBT、addon 研究记录、headless 产线、schema 迁移。
-- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新）。
-- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md)：core/official 逻辑解耦、pack identity/loader 事务、guide 服务器进度、世界设备 SPI 的边界契约与兼容矩阵（设计基线，未实现）。
+- [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新；P3b/P4a 实现状态见 §5.4）。
+- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md)：core/official 逻辑解耦、pack identity/loader 事务、guide 服务器进度、世界设备 SPI 的边界契约与兼容矩阵（设计基线；P0–P4b-1 部分切片已落地，状态见 ADR §1.8）。
 - [docs/developers/example-pack/](docs/developers/example-pack/)：只读示例包；`line/` 是 V17.1 产线示例，`research/` 是 addon 自建研究 JSON。
 
 ## 游玩循环（创造模式）
@@ -255,7 +255,7 @@ V9-a.1 证据（本地验证）：`MULTIBLOCK: OK` + `MULTIBLOCK-TESTS: OK`（36
 
 1.46.0 中的 P4.5 状态：五个新流程设备已在真实客户端中打开并调整；P4.4 ContentPack v3 与 P4.3 B2/B3 数据有自动化与专用服务器证据。P4 的 2 小时浸泡测试与 P4 双客户端运行仍在进行，尚未宣称通过；1.46.0 是发布候选，不是 `RELEASE_VERIFIED`。见 [09 变更与路线](docs/09-changelog-and-roadmap.md)。
 
-> 1.46.0 的数据口径：P2 时代的迁移基线是 P3.6 之前的 123 条反应 / 116 个顶层 ODE 条目，而当前为 137 条反应 / 130 个顶层 ODE 条目（13 条多通道反应的 `kinetics` 位于各通道内部）。P2 时代的迁移检查工具已移出公开仓库，不属于发布门槛；通道 schema 由数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。见 [docs/05 §5.8](docs/05-content-schema.md)。
+> 1.46.0 的数据口径：P2 时代的迁移基线是 P3.6 之前的 123 条反应 / 116 个顶层 ODE 条目，而当前仓库为 147 条反应（140 条 ODE 化学 + 7 条单元操作；13 条多通道反应的 `kinetics` 位于各通道内部；20 个根反应文件 / 40 个反应模板）。此前文档写的 137/130 少计 10 条 legacy 反应，已校正；P2 时代的迁移检查工具已移出公开仓库，不属于发布门槛；通道 schema 由数据审计与 JUnit `P36MultiChannelDataTest`/`ReactionChannelTest` 覆盖。见 [docs/05 §5.8](docs/05-content-schema.md)。
 
 ## 数据文件
 

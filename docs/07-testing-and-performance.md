@@ -9,7 +9,7 @@
 | 层 | 命令 | 覆盖 | 当前 |
 | --- | --- | --- | --- |
 | JUnit（纯 Java） | `./gradlew test` | 内核数学、自适应、注入、守恒、性能/分配、催化剂/压力/可逆、隐式刚性；P3 species/thermo/stream/flowsheet/unitop；P3.5 tier-2/PFR/精馏/分离；P3.6 sandbox/通道/路线；P3.7 polymer；P3.8 telemetry；P3.9 save/content/API + content reload/trend bounds/reactor line/blockentity；P4 ionic/sandbox/ContentPack v3/process devices | **895/895（119 套件）** |
-| 数据审计 | `tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物、P4 离子 | 208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings；离子 24/24 |
+| 数据审计 | `tools/audit_data.py` | JSON、引用、原子/质量/电荷守恒、op、ODE 必填字段、P3 properties、P3.6 结构/通道、P3.7 聚合物、P4 离子 | 208 substances / 147 reactions / 13 channel reactions / 28 channels / polymers=2 / 0 problems / 0 warnings；离子 24/24 |
 | 构建 + JAR 审计 | `./gradlew build` + `tools/jar_audit.py` | 编译、jar 条目、资源/注册 | 通过（1.40.0 实测：1649 entries / 99 apparatus / 60 placeable；1.46.0 待最终本地验证） |
 | 无头服务端自测 | `tools/verify.ps1 -SkipClient` | **SELFTEST: OK (2091 checks + 29 walkthroughs)** | 全过 |
 | 客户端冒烟 | 本地客户端冒烟工具（未随仓库发布） | 主菜单 + 22 项渲染 | 全过（1.40.0 发布跑；1.46.0 五设备 GUI 见 §7.20） |
@@ -121,7 +121,7 @@
 34. **P3.6 路线**：手册标题栏 `Routes` 打开 `RouteScreen`，目标切换/基础高级切换正常；
     `/chemical routes ethyl_acetate 4` 返回多步路线（专用服务器实测 12 条），无路线/未知目标有提示；
     条件无上限显示 `—`，不出现 `Double.MAX_VALUE`；可选 JEI 有 “Reaction Routes” 类别且 JEI 缺失不崩。
-35. **P3.6 数据/结构**：本地数据审计报 208/137/13/28、0/0；物质结构-分子式一致、
+35. **P3.6 数据/结构**：本地数据审计报 208/147/13/28、0/0；物质结构-分子式一致、
     葡萄糖/果糖规范键不同；未登记模板产物无物性；`P36ChannelSelfTest` 70 项覆盖选择性/中毒/中间体/
     持久化（专用服务器 leg 用 `/chemical vessel channels` 读通道）。
 
@@ -572,7 +572,7 @@ P3.9 GUI/多人本地验证记录（未随仓库发布） §3。
 
 ## 7.20 1.46.0 验证数字（P4.0–P4.4，发布候选）
 
-- 数据审计：**208 substances / 137 reactions / 13 channel reactions / 28 channels / polymers=2 /
+- 数据审计：**208 substances / 147 reactions / 13 channel reactions / 28 channels / polymers=2 /
   0 problems / 0 warnings**；离子审计 **24 substances / 24 descriptors / 0 problems**。
 - `SELFTEST`：**2091 checks + 29 walkthroughs, 0 FAIL**。
 - `./gradlew test`：**895/895，119 个套件，0 failed**（相对 1.40.0 的 779/94 套件新增 116 项/25 套件）。

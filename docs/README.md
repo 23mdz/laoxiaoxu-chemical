@@ -9,7 +9,7 @@
 
 - 当前版本：`chemical-1.46.0（Forge 1.20.1-47.4.28，Java 17）`，**release candidate**（2 h soak 与
   双客户端联机验收进行中，未标 `RELEASE_VERIFIED`）
-- 内容规模：**208 种物质、137 条反应（130 条 ODE 化学 + 7 条单元操作；其中 13 条多通道反应 / 28 个通道）、
+- 内容规模：**208 种物质、147 条反应（140 条 ODE 化学 + 7 条单元操作；其中 13 条多通道反应 / 28 个通道；20 个根反应文件 / 40 个反应模板）、
   20 条沙盒模板、99 件器材（60 件可放置）、15 个连续流程设备（P3.4 5 个 + P3.5 5 个 + P4.2 5 个：
   压缩机/吸收塔/气体分离/焙烧炉/电解槽）、
   4 种资源方块 + 6 种原料物品（P3.7）、10 个聚合物产品 + 1 个建筑方块（P3.7）、1 个 PID 控制器方块（P3.8）
@@ -79,9 +79,9 @@
 | [12-p3.6-sandbox.md](12-p3.6-sandbox.md) | P3.6：结构沙盒（规范图/价态/守恒/官能团匹配/模板/变换/登记映射）、反应通道与 28 通道数据、路线发现/命令/JEI/RouteScreen/vessel channels、测试证据与限制 |
 | [13-p3.7-economy.md](13-p3.7-economy.md) | P3.7：资源 worldgen/预处理、聚合物描述符、10 产品 + 绝缘方块、三条回收闭环、生存三链读数、GUI 部分通过与限制 |
 | [14-p3.8-visualization.md](14-p3.8-visualization.md) | P3.8：TrendRecorder/TrendService、PID 控制器与 40.193 °C 闭环、StreamTable/Overlay/Balance 快照、Ponder 第 3 章、17 张 GUI 证据与限制 |
-| [developers/ADR-001-core-official-boundary.md](developers/ADR-001-core-official-boundary.md) | **ADR-001 边界契约**：core/official 逻辑解耦、pack identity/装载事务、guide 状态与服务器进度、water 核心、世界设备 SPI、兼容矩阵与 P0–P5 计划（设计基线，实现未开始） |
+| [developers/ADR-001-core-official-boundary.md](developers/ADR-001-core-official-boundary.md) | **ADR-001 边界契约**：core/official 逻辑解耦、pack identity/装载事务、guide 状态与服务器进度、water 核心、世界设备 SPI、兼容矩阵与 P0–P5 计划（设计基线；P0–P4b-1 部分切片已落地，状态见 ADR §1.8） |
 | [developers/V17-L3-开发者指南.md](developers/V17-L3-开发者指南.md) | **L3 开发者指南**：从零注册物质/设备/求解器、`DeviceSpi`、方块/BE/GUI/NBT、addon 研究记录、headless 产线 |
-| [developers/API-CONTRACT-v1.md](developers/API-CONTRACT-v1.md) | 公开 API 契约、错误码、scope 与非目标 |
+| [developers/API-CONTRACT-v1.md](developers/API-CONTRACT-v1.md) | 公开 API 契约、错误码、scope 与非目标（P3b/P4a 实现状态见 §5.4） |
 | [developers/LANG-GLOSSARY.md](developers/LANG-GLOSSARY.md) | 中英术语表（社区校对中） |
 | [developers/example-pack/](developers/example-pack/README.md) | 只读示例内容包（`line/` 产线示例、`research/` 研究 JSON） |
 
