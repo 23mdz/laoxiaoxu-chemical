@@ -249,6 +249,52 @@ class ContentAvailabilityTest
         assertFalse(after.available());
     }
 
+    @Test
+    void internalReactionFilterKeepsOwnershipStableAndDoesNotRecurseWithActivePackTracking()
+            throws IOException
+    {
+        Map<String, Boolean> owned = ContentPackTestSupport.ensureSubstances(
+                "water", "ethanol", "sodium_hypochlorite", "hydrochloric_acid",
+                "chlorine", "sodium_chloride");
+        ReactionActiveFilter.setOfficialFilterEnabledForTests(true);
+        try
+        {
+            String officialId = registerFirstBundledReaction("bleach_acid.json");
+            ContentAvailability.Status hidden =
+                    ContentAvailability.status(ContentOwnership.Kind.REACTION, officialId);
+            assertEquals(ContentOwnership.Provider.OFFICIAL, hidden.provider(),
+                    "ownership is resolved from the raw table, not the filtered active view");
+            assertFalse(hidden.present(), "the internal filter hides the active reaction");
+            assertTrue(hidden.enabled(), "the user control plane is unchanged");
+            assertFalse(hidden.available());
+
+            String externalId = "p3b_filter_external_reaction";
+            cleanupReactions.add(externalId);
+            Path dir = writePack("internal_filter_external_reaction",
+                    """
+                    {"schema_version":4,"pack_id":"p3b_filter_external_reaction","version":"1.0.0",
+                     "content":{"reactions":["reactions.json"]}}
+                    """,
+                    "reactions.json", "{\"reactions\":[{\"id\":\"" + externalId
+                            + "\",\"name_en\":\"External\",\"name_zh\":\"External\",\"op\":\"none\","
+                            + "\"kinetics\":{\"solver\":\"ode\",\"rate_constant_per_s\":0.01}}]}");
+            assertTrue(ContentPackLoader.loadDirectory(dir).success(),
+                    "reaction-only content pack must apply");
+            ContentAvailability.Status external =
+                    ContentAvailability.status(ContentOwnership.Kind.REACTION, externalId);
+            assertEquals(ContentOwnership.Provider.EXTERNAL, external.provider());
+            assertTrue(external.present(), "an external pack reaction stays active under the filter");
+            assertTrue(external.available());
+            assertEquals(ContentOwnership.Provider.EXTERNAL,
+                    ContentOwnership.provider(ContentOwnership.Kind.REACTION, externalId));
+        }
+        finally
+        {
+            ReactionActiveFilter.setOfficialFilterEnabledForTests(false);
+            ContentPackTestSupport.release(owned);
+        }
+    }
+
     private String registerFirstBundledReaction(String fileName) throws IOException
     {
         Path file = ContentPackTestSupport.DATA_CHEMICAL.resolve("reactions").resolve(fileName);

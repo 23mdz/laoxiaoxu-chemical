@@ -265,7 +265,10 @@ public class ReactionEngine
         Reaction reaction = refreshMatch(container);
         if (reaction == null)
         {
-            if (!host.sandboxEnabled())
+            // P3b-3: the internal official-content filter gates both the runner
+            // entry points and this per-tick fallback check, so a filtered
+            // official sandbox can never be reached from the engine.
+            if (!host.sandboxEnabled() || !VesselSandboxRunner.isAvailable())
             {
                 reset();
                 lastReactionId = null;

@@ -57,6 +57,9 @@ public final class VesselSandboxRunner
     public static final double STEP_SECONDS = 0.05;
     /** Upper bound accepted by the debug command (20 steps per second). */
     public static final int MAX_SECONDS = 600;
+    /** Diagnostic returned instead of a step while the internal official filter is installed. */
+    private static final String FILTERED_DIAGNOSTIC =
+            "sandbox unavailable: official sandbox content is filtered (internal test switch)";
 
     private static final String CAPABILITY_RESOURCE = "/data/chemical/capabilities/ions.json";
     private static final String TEMPLATE_RESOURCE = "/data/chemical/templates/sandbox.json";
@@ -190,9 +193,49 @@ public final class VesselSandboxRunner
     private static long runtimeGeneration = -1L;
     /** Bundled templates, parsed once; content-pack templates are layered on top. */
     private static List<ReactionTemplate> bundledTemplates;
+    /**
+     * P3b-3 internal test hook: true hides the bundled official sandbox
+     * capability/template data and disables every run entry point. Never read
+     * from config; false by default.
+     */
+    private static volatile boolean officialFilterEnabledForTests;
 
     private VesselSandboxRunner()
     {
+    }
+
+    /**
+     * P3b-3 internal test hook: installs or clears the official sandbox active
+     * filter. When enabled the runner exposes no templates and every
+     * {@link #run} / {@link #stepOnce} call returns an unchanged result with a
+     * {@code filtered} diagnostic; the cached runtime is dropped so nothing
+     * pre-built from the bundled capability/template resources survives.
+     * {@code false} restores the default behaviour.
+     */
+    public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
+    {
+        officialFilterEnabledForTests = enabled;
+        if (enabled)
+        {
+            runtime = null;
+            runtimeGeneration = -1L;
+        }
+    }
+
+    /** True when the internal official sandbox filter is installed. */
+    public static boolean isOfficialFilterEnabledForTests()
+    {
+        return officialFilterEnabledForTests;
+    }
+
+    /**
+     * False while the internal official filter is installed. The per-tick
+     * {@code ReactionEngine} fallback checks this explicitly in addition to
+     * the entry-point guards here, so the fallback cannot bypass the filter.
+     */
+    public static boolean isAvailable()
+    {
+        return !officialFilterEnabledForTests;
     }
 
     /**
@@ -203,12 +246,14 @@ public final class VesselSandboxRunner
      */
     public static synchronized List<ReactionTemplate> templates()
     {
+        if (officialFilterEnabledForTests) return List.of();
         return List.copyOf(effectiveTemplates().values());
     }
 
     /** One effective template by id (bundled or content pack); empty when unknown. */
     public static synchronized Optional<ReactionTemplate> findTemplate(String templateId)
     {
+        if (officialFilterEnabledForTests) return Optional.empty();
         if (templateId == null || templateId.isBlank()) return Optional.empty();
         return Optional.ofNullable(effectiveTemplates().get(templateId));
     }
@@ -252,6 +297,8 @@ public final class VesselSandboxRunner
     {
         if (container == null)
             throw new IllegalArgumentException("container is required");
+        if (officialFilterEnabledForTests)
+            return new Result(0, 0.0, Map.of(), Map.of(), List.of(FILTERED_DIAGNOSTIC));
 
         List<String> diagnostics = new ArrayList<>();
         Map<String, Double> molarMassById = new LinkedHashMap<>();
@@ -444,6 +491,8 @@ public final class VesselSandboxRunner
 
     private static synchronized SandboxRuntime runtime()
     {
+        if (officialFilterEnabledForTests)
+            throw new IllegalStateException("sandbox is unavailable while official content is filtered");
         long generation = ContentPackRuntime.generation();
         if (runtime == null || runtimeGeneration != generation)
         {
@@ -464,6 +513,7 @@ public final class VesselSandboxRunner
      */
     private static Map<String, ReactionTemplate> effectiveTemplates()
     {
+        if (officialFilterEnabledForTests) return Map.of();
         Map<String, ReactionTemplate> merged = new LinkedHashMap<>();
         for (ReactionTemplate template : bundledTemplates()) merged.put(template.id(), template);
         for (ReactionTemplate template : ContentPackRuntime.sandboxTemplates().values())

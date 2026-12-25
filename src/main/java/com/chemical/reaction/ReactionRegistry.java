@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -52,6 +53,18 @@ public final class ReactionRegistry
     private static final List<Reaction> NO_INPUTS = new ArrayList<>();
     /** id -> position in {@link #PRIORITY}, so candidates can be restored in priority order. */
     private static final Map<String, Integer> ORDER = new HashMap<>();
+    /**
+     * P3b-3: the two pure-consumption pseudo reactions. They are platform
+     * container mechanics, not authored official chemistry, so the internal
+     * official-reaction active filter never hides them.
+     */
+    private static final Set<String> PLATFORM_PSEUDO_IDS = Set.of("dry_contents", "evaporate_water");
+    /**
+     * P3b-3 internal test hook: non-null hides matching ids from the active
+     * view only. Never populated from config, command or network; null by
+     * default.
+     */
+    private static volatile Predicate<String> activeExclusionForTests;
     private static volatile boolean builtinLoaded = false;
 
     private ReactionRegistry()
@@ -69,6 +82,60 @@ public final class ReactionRegistry
     public static synchronized void remove(String id)
     {
         if (REACTIONS.remove(id) != null) rebuildPriority();
+    }
+
+    /**
+     * P3b-3 internal test hook: installs (or clears, with {@code null}) the
+     * active-view exclusion predicate. The predicate receives a reaction id and
+     * returns true when that id must be hidden from lookups, listings,
+     * candidate queries and producer/consumer queries. The raw table, priority
+     * index and {@link #snapshot()} stay complete, so content-pack rollback and
+     * old NBT keep seeing the original definitions. Platform operation
+     * reactions ({@code op != none}) and the two pseudo reactions are never
+     * hidden. Default (null) keeps every reaction active.
+     */
+    public static synchronized void setActiveExclusionForTests(Predicate<String> exclusion)
+    {
+        activeExclusionForTests = exclusion;
+    }
+
+    /** P3b-3 internal test hook: true when an active-view exclusion is installed. */
+    public static boolean hasActiveExclusionForTests()
+    {
+        return activeExclusionForTests != null;
+    }
+
+    /**
+     * Raw-table membership that ignores the internal active-view filter. Used
+     * by ownership resolution ({@code ContentOwnership.activePackOwner}) so
+     * asking "which provider owns this id" never re-enters the filter predicate
+     * and ownership stays unchanged while the filter is installed. Gameplay
+     * queries must use {@link #get(String)} / {@link #all()}.
+     */
+    public static synchronized boolean isRegistered(String id)
+    {
+        return id != null && REACTIONS.containsKey(id);
+    }
+
+    /** True for the seven unit operations and the two platform pseudo reactions. */
+    public static boolean isPlatformOperationOrPseudo(Reaction reaction)
+    {
+        if (reaction == null) return false;
+        return reaction.isOperation() || PLATFORM_PSEUDO_IDS.contains(reaction.id());
+    }
+
+    /** Id form of {@link #isPlatformOperationOrPseudo(Reaction)}. */
+    public static boolean isPlatformOperationOrPseudo(String id)
+    {
+        return id != null && isPlatformOperationOrPseudo(REACTIONS.get(id));
+    }
+
+    private static boolean excludedFromActiveForTests(String id)
+    {
+        Predicate<String> exclusion = activeExclusionForTests;
+        if (exclusion == null || id == null || !exclusion.test(id)) return false;
+        Reaction reaction = REACTIONS.get(id);
+        return reaction == null || !isPlatformOperationOrPseudo(reaction);
     }
 
     private static void rebuildPriority()
@@ -166,6 +233,8 @@ public final class ReactionRegistry
             }
         candidates.addAll(NO_INPUTS);
         List<Reaction> result = new ArrayList<>(candidates);
+        if (activeExclusionForTests != null)
+            result.removeIf(reaction -> excludedFromActiveForTests(reaction.id()));
         result.sort(Comparator.comparingInt(r -> ORDER.getOrDefault(r.id(), Integer.MAX_VALUE)));
         return result;
     }
@@ -175,7 +244,8 @@ public final class ReactionRegistry
     {
         List<Reaction> result = new ArrayList<>();
         for (Reaction reaction : PRIORITY)
-            if (produces(reaction, substanceId)) result.add(reaction);
+            if (!excludedFromActiveForTests(reaction.id()) && produces(reaction, substanceId))
+                result.add(reaction);
         return result;
     }
 
@@ -184,7 +254,8 @@ public final class ReactionRegistry
     {
         List<Reaction> result = new ArrayList<>();
         for (Reaction reaction : PRIORITY)
-            if (consumes(reaction, substanceId)) result.add(reaction);
+            if (!excludedFromActiveForTests(reaction.id()) && consumes(reaction, substanceId))
+                result.add(reaction);
         return result;
     }
 
@@ -216,11 +287,19 @@ public final class ReactionRegistry
 
     public static Optional<Reaction> get(String id)
     {
+        if (excludedFromActiveForTests(id)) return Optional.empty();
         return Optional.ofNullable(REACTIONS.get(id));
     }
 
     public static Collection<Reaction> all()
     {
+        if (activeExclusionForTests != null)
+        {
+            List<Reaction> active = new ArrayList<>(PRIORITY.size());
+            for (Reaction reaction : PRIORITY)
+                if (!excludedFromActiveForTests(reaction.id())) active.add(reaction);
+            return java.util.Collections.unmodifiableList(active);
+        }
         // a read-only view of the backing list: copying the whole table on every
         // caller (the engine's candidate scan) was measurable garbage
         return java.util.Collections.unmodifiableList(PRIORITY);

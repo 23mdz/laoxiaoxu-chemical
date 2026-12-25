@@ -97,6 +97,11 @@ public final class ReactionTemplateRegistry
     /** Immutable snapshot: readers never observe a half-built table. */
     private static volatile Map<String, ReactionFamilyTemplate> templates = Map.of();
     private static volatile boolean loaded;
+    /**
+     * P3b-3 internal test hook: true hides the bundled official template
+     * catalog from every query. Never read from config; false by default.
+     */
+    private static volatile boolean officialFilterEnabledForTests;
 
     private ReactionTemplateRegistry()
     {
@@ -162,6 +167,23 @@ public final class ReactionTemplateRegistry
     }
 
     /**
+     * P3b-3 internal test hook: installs or clears the official-catalog filter
+     * for the bundled templates. Loading and conservation checks keep their raw
+     * table, but {@link #all}, {@link #find} and {@link #producing} report
+     * nothing while the filter is installed.
+     */
+    public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
+    {
+        officialFilterEnabledForTests = enabled;
+    }
+
+    /** True when the internal official-catalog filter is installed. */
+    public static boolean isOfficialFilterEnabledForTests()
+    {
+        return officialFilterEnabledForTests;
+    }
+
+    /**
      * Parses one document and merges its templates into the table. A single
      * template object and a {@code {"schema":1,"templates":[...]}} bundle are
      * both accepted; a duplicate id replaces the earlier entry.
@@ -188,6 +210,7 @@ public final class ReactionTemplateRegistry
     /** Every registered template, sorted by id. */
     public static List<ReactionFamilyTemplate> all()
     {
+        if (officialFilterEnabledForTests) return List.of();
         ensureLoaded();
         return List.copyOf(templates.values());
     }
@@ -195,6 +218,7 @@ public final class ReactionTemplateRegistry
     /** Looks one template up by id; empty when unknown. */
     public static Optional<ReactionFamilyTemplate> find(String id)
     {
+        if (officialFilterEnabledForTests) return Optional.empty();
         ensureLoaded();
         String key = ReactionFamilyTemplate.normalizeToken(id);
         if (key.isEmpty()) return Optional.empty();
@@ -204,6 +228,7 @@ public final class ReactionTemplateRegistry
     /** Templates whose authored products name the given substance id, sorted by id. */
     public static List<ReactionFamilyTemplate> producing(String substanceId)
     {
+        if (officialFilterEnabledForTests) return List.of();
         ensureLoaded();
         String wanted = ReactionFamilyTemplate.normalizeToken(substanceId);
         if (wanted.isEmpty()) return List.of();

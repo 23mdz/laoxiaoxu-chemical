@@ -270,7 +270,7 @@ public final class ContentOwnership
                 case REACTION ->
                 {
                     if (pack.reactionIds().contains(normalized)
-                            && ReactionRegistry.get(normalized).isPresent())
+                            && ReactionRegistry.isRegistered(normalized))
                         return pack.packId();
                 }
                 default ->

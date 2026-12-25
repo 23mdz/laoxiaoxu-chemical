@@ -41,6 +41,15 @@ import java.util.Objects;
  * unchanged user control plane; external config entries never install that
  * filter. All other kinds and the default configuration are unaffected.</p>
  *
+ * <p>P3b-3 note: the same rule now covers
+ * {@link ContentOwnership.Kind#REACTION}. When the internal test-only official
+ * reaction/sandbox filter ({@code ReactionActiveFilter}) is installed, an
+ * official reaction id hidden from the {@code ReactionRegistry} active view is
+ * reported as {@code present=false} while its {@code provider} stays
+ * {@code OFFICIAL} and {@code enabled} still follows the unchanged control
+ * plane. Platform operation/pseudo reactions stay present, and the filter is
+ * never installed by user configuration.</p>
+ *
  * <p>Like {@link ContentOwnership}, this type is not part of the stable
  * {@code com.chemical.api} 1.1.0 surface; exposing it there is an additive
  * MINOR change tracked for a later slice.</p>

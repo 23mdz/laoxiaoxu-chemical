@@ -60,6 +60,11 @@ public final class RouteChainRegistry
     private static volatile List<Chain> chains = List.of();
     private static volatile Map<String, Chain> byId = Map.of();
     private static volatile boolean loaded;
+    /**
+     * P3b-3 internal test hook: true hides the bundled authored chain catalog
+     * from every query. Never read from config; false by default.
+     */
+    private static volatile boolean officialFilterEnabledForTests;
 
     private RouteChainRegistry()
     {
@@ -255,9 +260,28 @@ public final class RouteChainRegistry
         return ensureLoaded();
     }
 
+    /**
+     * P3b-3 internal test hook: installs or clears the official-catalog filter
+     * for the bundled chains. The raw table still loads for rollback/tests,
+     * but {@link #count}, {@link #all}, {@link #find}, {@link #forTarget},
+     * {@link #containing} and {@link #startingFrom} report nothing while the
+     * filter is installed.
+     */
+    public static synchronized void setOfficialFilterEnabledForTests(boolean enabled)
+    {
+        officialFilterEnabledForTests = enabled;
+    }
+
+    /** True when the internal official-catalog filter is installed. */
+    public static boolean isOfficialFilterEnabledForTests()
+    {
+        return officialFilterEnabledForTests;
+    }
+
     /** Number of authored chains. */
     public static int count()
     {
+        if (officialFilterEnabledForTests) return 0;
         ensureLoaded();
         return chains.size();
     }
@@ -265,6 +289,7 @@ public final class RouteChainRegistry
     /** Every chain, sorted by id. */
     public static List<Chain> all()
     {
+        if (officialFilterEnabledForTests) return List.of();
         ensureLoaded();
         return List.copyOf(chains);
     }
@@ -272,6 +297,7 @@ public final class RouteChainRegistry
     /** Looks one chain up by id; empty when unknown. */
     public static Optional<Chain> find(String id)
     {
+        if (officialFilterEnabledForTests) return Optional.empty();
         ensureLoaded();
         String key = normalizeToken(id);
         if (key.isEmpty()) return Optional.empty();
@@ -281,6 +307,7 @@ public final class RouteChainRegistry
     /** Chains whose final product is the given substance id, sorted by id. */
     public static List<Chain> forTarget(String target)
     {
+        if (officialFilterEnabledForTests) return List.of();
         ensureLoaded();
         String wanted = normalizeToken(target);
         if (wanted.isEmpty()) return List.of();
@@ -293,6 +320,7 @@ public final class RouteChainRegistry
     /** Chains that mention the given substance anywhere (path node or co-reactant), sorted by id. */
     public static List<Chain> containing(String substanceId)
     {
+        if (officialFilterEnabledForTests) return List.of();
         ensureLoaded();
         String wanted = normalizeToken(substanceId);
         if (wanted.isEmpty()) return List.of();
@@ -305,6 +333,7 @@ public final class RouteChainRegistry
     /** Chains whose first substrate is the given substance, sorted by id. */
     public static List<Chain> startingFrom(String substanceId)
     {
+        if (officialFilterEnabledForTests) return List.of();
         ensureLoaded();
         String wanted = normalizeToken(substanceId);
         if (wanted.isEmpty()) return List.of();
