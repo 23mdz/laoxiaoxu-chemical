@@ -139,6 +139,12 @@ public final class ContentPackRegistry
         current = Entry.empty();
     }
 
+    /** Restores a previously captured entry (content-pack transaction rollback). */
+    static synchronized void restore(Entry entry)
+    {
+        current = entry == null ? Entry.empty() : entry;
+    }
+
     public static Entry entry()
     {
         return current;

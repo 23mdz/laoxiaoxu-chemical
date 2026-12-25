@@ -300,6 +300,12 @@ public final class ContentPack
         for (String warning : warnings) report.warning(warning);
         List<String> registeredSubstances = new ArrayList<>();
         List<String> registeredReactions = new ArrayList<>();
+        // P1b: the runtime and inspectable registry can still be mutated after
+        // the global tables (for example when a runtime id duplicates another
+        // pack); snapshot both so a failure restores the previous pack state.
+        ContentPackRuntime.Snapshot runtimeSnapshot = ContentPackRuntime.snapshot();
+        ContentPackRegistry.Entry registrySnapshot = ContentPackRegistry.entry();
+        boolean applied = false;
         try
         {
             for (LoadedSubstance loaded : substances)
@@ -342,13 +348,24 @@ public final class ContentPack
             report.count(ContentPackLoadReport.SANDBOX_TEMPLATES, sandboxTemplates.size());
             report.count(ContentPackLoadReport.CHAINS, chains.size());
             report.count(ContentPackLoadReport.GUIDES, guides.size());
+            applied = true;
         }
-        catch (RuntimeException e)
+        catch (RuntimeException | LinkageError e)
         {
-            for (String id : registeredReactions) ReactionRegistry.remove(id);
-            for (String id : registeredSubstances) SubstanceManager.remove(id);
             report.success(false);
             report.error("content pack '" + identity.packId() + "' failed to apply: " + message(e));
+        }
+        finally
+        {
+            // Roll back on any failure, including Errors that are not caught
+            // above: the transaction must never leave a half-applied pack.
+            if (!applied)
+            {
+                for (String id : registeredReactions) ReactionRegistry.remove(id);
+                for (String id : registeredSubstances) SubstanceManager.remove(id);
+                ContentPackRuntime.restore(runtimeSnapshot);
+                ContentPackRegistry.restore(registrySnapshot);
+            }
         }
         return report.build();
     }

@@ -185,6 +185,40 @@ public final class IonicRegistry
         return catalog;
     }
 
+    /**
+     * Immutable snapshot of the base catalog and the content-pack overlay. Used
+     * by the content-pack transaction rollback (ADR-001 D4/P1b).
+     */
+    public record Snapshot(Map<SpeciesId, IonicDescriptor> base,
+                           Map<SpeciesId, IonicDescriptor> published)
+    {
+        public Snapshot
+        {
+            base = Collections.unmodifiableMap(new LinkedHashMap<>(base));
+            published = Collections.unmodifiableMap(new LinkedHashMap<>(published));
+        }
+    }
+
+    /** Captures the base catalog and the current overlay. */
+    public static synchronized Snapshot snapshot()
+    {
+        Map<SpeciesId, IonicDescriptor> baseMap = new LinkedHashMap<>();
+        for (IonicDescriptor descriptor : base.all()) baseMap.put(descriptor.id(), descriptor);
+        return new Snapshot(baseMap, published);
+    }
+
+    /** Restores a snapshot taken by {@link #snapshot()} and bumps the revision. */
+    public static synchronized void restore(Snapshot snapshot)
+    {
+        if (snapshot == null) return;
+        base = new IonicCatalog.MapIonicCatalog(snapshot.base().values());
+        published = snapshot.published();
+        Map<SpeciesId, IonicDescriptor> merged = new LinkedHashMap<>(snapshot.base());
+        merged.putAll(snapshot.published());
+        catalog = new IonicCatalog.MapIonicCatalog(merged.values());
+        generation++;
+    }
+
     /** Replaces the base catalog; a full load invalidates every pack overlay. */
     private static void publishBase(IonicCatalog next)
     {

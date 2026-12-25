@@ -792,6 +792,35 @@ public final class ReactionRegistry
         return out;
     }
 
+    /**
+     * Immutable snapshot of the reaction table plus its load flag, used by the
+     * content-pack transaction rollback (ADR-001 D4/P1b). Derived indexes are
+     * rebuilt by {@link #restore(Snapshot)}.
+     */
+    public record Snapshot(Map<String, Reaction> reactions, boolean builtinLoaded)
+    {
+        public Snapshot
+        {
+            reactions = Map.copyOf(reactions);
+        }
+    }
+
+    /** Captures the current reaction table. */
+    public static synchronized Snapshot snapshot()
+    {
+        return new Snapshot(REACTIONS, builtinLoaded);
+    }
+
+    /** Restores a snapshot taken by {@link #snapshot()}, rebuilding every index. */
+    public static synchronized void restore(Snapshot snapshot)
+    {
+        if (snapshot == null) return;
+        REACTIONS.clear();
+        REACTIONS.putAll(snapshot.reactions());
+        builtinLoaded = snapshot.builtinLoaded();
+        rebuildPriority();
+    }
+
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
     {

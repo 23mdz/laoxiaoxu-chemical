@@ -287,6 +287,62 @@ public final class ContentPackRuntime
                 : state.generation() + 1, IonicRegistry.generation());
     }
 
+    /** Opaque snapshot of the runtime pack state (ADR-001 D4/P1b). */
+    static final class Snapshot
+    {
+        private final State state;
+
+        private Snapshot(State state)
+        {
+            this.state = state;
+        }
+    }
+
+    /** Captures the current runtime state (after reconciling the ionic catalog). */
+    static synchronized Snapshot snapshot()
+    {
+        syncWithIonicCatalog();
+        return new Snapshot(current);
+    }
+
+    /**
+     * Restores a snapshot taken by {@link #snapshot()}: pack contributions and
+     * the ionic overlay both go back to the captured state. Used by the
+     * content-pack transaction rollback.
+     */
+    static synchronized void restore(Snapshot snapshot)
+    {
+        if (snapshot == null) return;
+        State target = snapshot.state;
+        State state = current;
+        Map<String, IonicDescriptor> overlay = new LinkedHashMap<>();
+        for (PackContent content : target.packs().values()) overlay.putAll(content.electrolytes());
+        if (!samePublished(overlay)) IonicRegistry.setPublished(overlay.values());
+        long generation = target.packs().equals(state.packs())
+                ? state.generation() : state.generation() + 1;
+        current = new State(target.packs(), generation, IonicRegistry.generation());
+    }
+
+    /**
+     * Removes one pack directory's runtime contribution and republishes the
+     * remaining electrolyte overlay. Used before applying a replacement version
+     * of the same pack; a failure is rolled back by the caller's snapshot.
+     */
+    static synchronized void uninstall(Path directory)
+    {
+        if (directory == null) return;
+        syncWithIonicCatalog();
+        State state = current;
+        Path normalized = directory.toAbsolutePath().normalize();
+        if (!state.packs().containsKey(normalized)) return;
+        Map<Path, PackContent> packs = new LinkedHashMap<>(state.packs());
+        packs.remove(normalized);
+        Map<String, IonicDescriptor> overlay = new LinkedHashMap<>();
+        for (PackContent content : packs.values()) overlay.putAll(content.electrolytes());
+        if (!samePublished(overlay)) IonicRegistry.setPublished(overlay.values());
+        current = new State(packs, state.generation() + 1, IonicRegistry.generation());
+    }
+
     /**
      * Detects an external full reset of the ionic catalog (the hot-reload path
      * calls {@link IonicRegistry#loadBuiltin()}) and drops the pack

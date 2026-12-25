@@ -388,6 +388,43 @@ public final class SubstanceManager
             o.getAsJsonArray("flags").forEach(f -> flags.add(f.getAsString()));
         return new Substance(id, formula, nameEn, nameZh, state, color, density, molarMass, melting, boiling, flags);
     }
+    /**
+     * Immutable snapshot of the registered substance table (ids, formula index
+     * and P3 extras). Used by the content-pack loader transaction to restore the
+     * previous state after a failed apply (ADR-001 D4/P1b).
+     */
+    public record Snapshot(Map<String, Substance> byId,
+                           Map<String, Substance> byFormula,
+                           Map<String, SpeciesExtras> extras,
+                           boolean builtinLoaded)
+    {
+        public Snapshot
+        {
+            byId = Map.copyOf(byId);
+            byFormula = Map.copyOf(byFormula);
+            extras = Map.copyOf(extras);
+        }
+    }
+
+    /** Captures the current substance table without touching caches or diagnostics. */
+    public static synchronized Snapshot snapshot()
+    {
+        return new Snapshot(BY_ID, BY_FORMULA, EXTRAS, builtinLoaded);
+    }
+
+    /** Restores a snapshot taken by {@link #snapshot()} (rollback path only). */
+    public static synchronized void restore(Snapshot snapshot)
+    {
+        if (snapshot == null) return;
+        BY_ID.clear();
+        BY_ID.putAll(snapshot.byId());
+        BY_FORMULA.clear();
+        BY_FORMULA.putAll(snapshot.byFormula());
+        EXTRAS.clear();
+        EXTRAS.putAll(snapshot.extras());
+        builtinLoaded = snapshot.builtinLoaded();
+    }
+
     /** Clears cached data and reloads builtin + config tables (for /chemistry reload). */
     public static synchronized void reload()
     {

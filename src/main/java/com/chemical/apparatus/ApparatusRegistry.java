@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -68,6 +69,49 @@ public final class ApparatusRegistry
     {
         TYPES.remove(id);
         com.chemical.apparatus.PortRegistry.rebuildFromApparatus();
+    }
+
+    /**
+     * Immutable snapshot of the apparatus tables (types, families, aliases and
+     * the load flag), used by the content-pack transaction rollback
+     * (ADR-001 D4/P1b).
+     */
+    public record Snapshot(Map<String, ApparatusType> types,
+                           Map<String, List<String>> familyVariants,
+                           Map<String, Alias> aliases,
+                           boolean builtinLoaded)
+    {
+        public Snapshot
+        {
+            types = Map.copyOf(types);
+            Map<String, List<String>> families = new LinkedHashMap<>();
+            if (familyVariants != null)
+                for (Map.Entry<String, List<String>> entry : familyVariants.entrySet())
+                    families.put(entry.getKey(), List.copyOf(entry.getValue()));
+            familyVariants = Collections.unmodifiableMap(families);
+            aliases = Map.copyOf(aliases);
+        }
+    }
+
+    /** Captures the current apparatus tables. */
+    public static synchronized Snapshot snapshot()
+    {
+        return new Snapshot(TYPES, FAMILY_VARIANTS, ALIASES, builtinLoaded);
+    }
+
+    /** Restores a snapshot taken by {@link #snapshot()} and rebuilds the port view. */
+    public static synchronized void restore(Snapshot snapshot)
+    {
+        if (snapshot == null) return;
+        TYPES.clear();
+        TYPES.putAll(snapshot.types());
+        FAMILY_VARIANTS.clear();
+        for (Map.Entry<String, List<String>> entry : snapshot.familyVariants().entrySet())
+            FAMILY_VARIANTS.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+        ALIASES.clear();
+        ALIASES.putAll(snapshot.aliases());
+        builtinLoaded = snapshot.builtinLoaded();
+        PortRegistry.rebuildFromApparatus();
     }
 
     /** Reloads the apparatus table from disk (blocks/items stay frozen). */

@@ -3,6 +3,7 @@ package com.chemical.content;
 import com.chemical.ChemicalMod;
 import com.chemical.apparatus.ApparatusRegistry;
 import com.chemical.chemistry.SubstanceManager;
+import com.chemical.reaction.Reaction;
 import com.chemical.reaction.ReactionRegistry;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,8 +25,8 @@ import java.util.stream.Stream;
 
 /**
  * Collects {@code content_pack.json} manifests from every loaded mod (mod jar
- * resources) plus {@code config/chemical/content_pack.json}, merges their
- * deletion lists and applies them, then loads standalone pack directories
+ * resources) plus {@code config/chemical/content_pack.json}, applies
+ * deletion-only manifests, and then loads standalone pack directories
  * (schema 2, see {@link ContentPack}) from:
  *
  * <ul>
@@ -41,6 +43,14 @@ import java.util.stream.Stream;
  * atomic load path without any Minecraft/FML access, used by tests and by the
  * game entry point. Manifests from a schema newer than
  * {@link ContentPackManifest#CURRENT_SCHEMA} are rejected without crashing.</p>
+ *
+ * <p>P1b: a content manifest's {@code disabled}/{@code removed} list is part of
+ * that pack's transaction. It is applied immediately before the pack's own
+ * validation/registration and restored when any step fails; a shadowed or
+ * conflicting candidate never applies its deletion list. Reloading a pack
+ * directory (or a higher-version candidate with the same {@code pack_id})
+ * removes the previous contribution only inside a whole-state snapshot, so a
+ * failed replacement keeps the previously applied version.</p>
  */
 public final class ContentPackLoader
 {
@@ -51,6 +61,13 @@ public final class ContentPackLoader
             new ContentPackLoadPlan.Result(List.of(), List.of(), List.of());
     /** Packs applied by the game entry point, so a second load call is a no-op until a reload. */
     private static final Map<Path, Set<String>> LOADED_PACKS = new LinkedHashMap<>();
+    /**
+     * Packs applied through {@link #loadDirectory}, keyed by their normalized
+     * directory. A later load of the same pack id (hot reload/version
+     * replacement) removes the previous contribution inside a transaction and
+     * restores it when the new version fails (ADR-001 D4/P1b).
+     */
+    private static final Map<Path, AppliedPack> APPLIED = new LinkedHashMap<>();
 
     private ContentPackLoader()
     {
@@ -88,6 +105,7 @@ public final class ContentPackLoader
         lastPlan = new ContentPackLoadPlan.Result(List.of(), List.of(), List.of());
         Set<Path> seen = new LinkedHashSet<>();
         Map<Path, PackDir> manifestDirs = new LinkedHashMap<>();
+        List<ContentPackManifest> deletionOnly = new ArrayList<>();
         try
         {
             for (var mod : ModList.get().getMods())
@@ -109,6 +127,14 @@ public final class ContentPackLoader
                     manifestDirs.put(packDir.toAbsolutePath().normalize(),
                             new PackDir(packDir, source, modId));
                 }
+                else if (!read.hasContent())
+                {
+                    // Deletion-only manifests have no own content transaction:
+                    // keep their old semantics (apply their list before packs)
+                    // while content manifests apply their deletions inside
+                    // loadDirectory, so a rejected pack never deletes content.
+                    deletionOnly.add(read);
+                }
             }
             Path configDir = FMLPaths.CONFIGDIR.get().resolve("chemical");
             Path config = configDir.resolve("content_pack.json");
@@ -119,11 +145,16 @@ public final class ContentPackLoader
                 if (read.hasContent())
                     manifestDirs.put(configDir.toAbsolutePath().normalize(),
                             new PackDir(configDir, PackIdentity.Source.CONFIG_ROOT, null));
+                else
+                    deletionOnly.add(read);
             }
             lastManifest = merged;
             combined.schemaVersion(merged.schemaVersion());
-            apply(merged);
-            for (String id : merged.allIds()) combined.removed(id);
+            for (ContentPackManifest manifest : deletionOnly)
+            {
+                apply(manifest);
+                for (String id : manifest.allIds()) combined.removed(id);
+            }
 
             Path packsDir = configDir.resolve("contentpacks");
             List<PackDir> candidates = new ArrayList<>();
@@ -140,38 +171,7 @@ public final class ContentPackLoader
                 }
             }
             candidates.addAll(manifestDirs.values());
-
-            Set<Path> planned = new LinkedHashSet<>();
-            List<ContentPackLoadPlan.Candidate> probes = new ArrayList<>();
-            for (PackDir candidate : candidates)
-            {
-                Path normalized = candidate.directory().toAbsolutePath().normalize();
-                if (!Files.isRegularFile(normalized.resolve("content_pack.json"))) continue;
-                try
-                {
-                    probes.add(ContentPackLoadPlan.probe(normalized, candidate.source(),
-                            candidate.sourceName()));
-                    planned.add(normalized);
-                }
-                catch (RuntimeException | LinkageError e)
-                {
-                    // The normal load path reports the same manifest/content problem.
-                }
-            }
-            ContentPackLoadPlan.Result plan = ContentPackLoadPlan.plan(probes);
-            lastPlan = plan;
-            for (String warning : plan.warnings()) combined.warning(warning);
-            for (String error : plan.errors()) combined.error(error);
-            Set<Path> activePaths = new LinkedHashSet<>();
-            for (ContentPackLoadPlan.Candidate active : plan.active())
-                activePaths.add(active.directory());
-            for (PackDir candidate : candidates)
-            {
-                Path normalized = candidate.directory().toAbsolutePath().normalize();
-                if (planned.contains(normalized) && !activePaths.contains(normalized)) continue;
-                loadGamePack(candidate.directory(), candidate.source(), candidate.sourceName(),
-                        combined);
-            }
+            loadCandidates(candidates, combined);
 
             if (!combined.hasErrors())
                 ChemicalMod.LOGGER.info("Content pack: {} ids disabled/removed (schema {}, {} content pack(s))",
@@ -182,6 +182,72 @@ public final class ContentPackLoader
         catch (Exception | LinkageError e)
         {
             ChemicalMod.LOGGER.error("Bad content pack manifest", e);
+            combined.error("content pack loading failed: " + e);
+        }
+        lastReport = combined.build();
+        return lastReport;
+    }
+
+    /**
+     * Probes every candidate, runs the identity selection plan and loads only
+     * the selected candidates. A candidate that is shadowed, deduplicated or in
+     * conflict is never loaded (its manifest deletions stay unapplied).
+     */
+    private static void loadCandidates(List<PackDir> candidates,
+                                       ContentPackLoadReport.Builder combined)
+    {
+        Set<Path> planned = new LinkedHashSet<>();
+        List<ContentPackLoadPlan.Candidate> probes = new ArrayList<>();
+        for (PackDir candidate : candidates)
+        {
+            Path normalized = candidate.directory().toAbsolutePath().normalize();
+            if (!Files.isRegularFile(normalized.resolve("content_pack.json"))) continue;
+            try
+            {
+                probes.add(ContentPackLoadPlan.probe(normalized, candidate.source(),
+                        candidate.sourceName()));
+                planned.add(normalized);
+            }
+            catch (RuntimeException | LinkageError e)
+            {
+                // The normal load path reports the same manifest/content problem.
+            }
+        }
+        ContentPackLoadPlan.Result plan = ContentPackLoadPlan.plan(probes);
+        lastPlan = plan;
+        for (String warning : plan.warnings()) combined.warning(warning);
+        for (String error : plan.errors()) combined.error(error);
+        Set<Path> activePaths = new LinkedHashSet<>();
+        for (ContentPackLoadPlan.Candidate active : plan.active())
+            activePaths.add(active.directory());
+        for (PackDir candidate : candidates)
+        {
+            Path normalized = candidate.directory().toAbsolutePath().normalize();
+            if (planned.contains(normalized) && !activePaths.contains(normalized)) continue;
+            loadGamePack(candidate.directory(), candidate.source(), candidate.sourceName(),
+                    combined);
+        }
+    }
+
+    /**
+     * Headless test seam for the candidate phase of {@link #loadAndApply()}:
+     * probes, plans and loads the given config-pack directories exactly like the
+     * startup loader. Never throws; returns the aggregated report.
+     */
+    static ContentPackLoadReport loadPlanned(Path... directories)
+    {
+        ContentPackLoadReport.Builder combined = ContentPackLoadReport.builder("content-packs");
+        List<PackDir> candidates = new ArrayList<>();
+        if (directories != null)
+            for (Path directory : directories)
+                if (directory != null)
+                    candidates.add(new PackDir(directory, PackIdentity.Source.CONFIG_PACK, null));
+        try
+        {
+            loadCandidates(candidates, combined);
+        }
+        catch (Exception | LinkageError e)
+        {
             combined.error("content pack loading failed: " + e);
         }
         lastReport = combined.build();
@@ -215,49 +281,133 @@ public final class ContentPackLoader
         PackIdentity.Source resolvedSource =
                 source == null ? PackIdentity.Source.CONFIG_PACK : source;
         String packId = failurePackId(directory, resolvedSource, sourceName);
-        ContentPack pack;
-        try
+
+        AppliedPack previous = activeAppliedByDirectory(normalizedDirectoryOrNull(directory));
+        if (previous == null)
+            previous = activeAppliedByPackId(declaredPackId(directory, resolvedSource, sourceName));
+        if (previous == null)
         {
-            pack = ContentPack.load(directory, resolvedSource, sourceName);
-        }
-        catch (ContentPackException e)
-        {
-            ChemicalMod.LOGGER.warn("Rejected content pack {}: {}", directory, e.getMessage());
-            lastReport = failure(packId, e.problems());
-            return lastReport;
-        }
-        catch (RuntimeException | LinkageError e)
-        {
-            ChemicalMod.LOGGER.error("Bad content pack {}", directory, e);
-            lastReport = failure(packId, List.of("content pack load failed: " + e));
-            return lastReport;
+            ContentPack pack;
+            try
+            {
+                pack = ContentPack.load(directory, resolvedSource, sourceName);
+            }
+            catch (ContentPackException e)
+            {
+                ChemicalMod.LOGGER.warn("Rejected content pack {}: {}", directory, e.getMessage());
+                lastReport = failure(packId, e.problems());
+                return lastReport;
+            }
+            catch (RuntimeException | LinkageError e)
+            {
+                ChemicalMod.LOGGER.error("Bad content pack {}", directory, e);
+                lastReport = failure(packId, List.of("content pack load failed: " + e));
+                return lastReport;
+            }
+            ContentPackLoadReport built = applyTransactional(pack);
+            publish(built);
+            return built;
         }
 
-        ContentPackLoadReport.Builder report = ContentPackLoadReport.builder(pack.packId())
-                .schemaVersion(pack.manifest().schemaVersion()).identity(pack.identity());
+        // P1b: hot reload / version replacement. The previous contribution is
+        // taken out first so the new version can parse and register the same
+        // ids; any failure restores the whole previous content state (global
+        // tables, runtime, registry and loader tracking).
+        ContentPackTransaction.GlobalSnapshot before = ContentPackTransaction.captureGlobal();
         try
         {
-            for (String id : pack.manifest().allIds())
+            removeContribution(previous);
+            ContentPack pack;
+            try
             {
-                SubstanceManager.remove(id);
-                ReactionRegistry.remove(id);
-                ApparatusRegistry.remove(id);
-                report.removed(id);
+                pack = ContentPack.load(directory, resolvedSource, sourceName);
             }
-            report.merge(pack.apply());
+            catch (ContentPackException e)
+            {
+                ContentPackTransaction.restoreGlobal(before);
+                ChemicalMod.LOGGER.warn("Rejected content pack {}: {}", directory, e.getMessage());
+                lastReport = failure(packId, e.problems());
+                return lastReport;
+            }
+            catch (RuntimeException | LinkageError e)
+            {
+                ContentPackTransaction.restoreGlobal(before);
+                ChemicalMod.LOGGER.error("Bad content pack {}", directory, e);
+                lastReport = failure(packId, List.of("content pack load failed: " + e));
+                return lastReport;
+            }
+            restoreOldDeletions(previous, pack);
+            ContentPackLoadReport built = applyTransactional(pack);
+            if (!built.success())
+            {
+                ContentPackTransaction.restoreGlobal(before);
+                ChemicalMod.LOGGER.warn("Content pack {} rejected; previous version restored: {}",
+                        directory, built.summary());
+                lastReport = built;
+                return built;
+            }
+            Path previousDirectory = normalizedDirectory(previous.directory());
+            if (previousDirectory != null
+                    && !previousDirectory.equals(normalizedDirectory(pack.directory())))
+            {
+                APPLIED.remove(previousDirectory);
+                LOADED_PACKS.remove(previousDirectory);
+            }
+            publish(built);
+            return built;
         }
         catch (RuntimeException | LinkageError e)
         {
-            ChemicalMod.LOGGER.error("Content pack {} failed to apply", directory, e);
-            report.error("content pack apply failed: " + e);
+            ContentPackTransaction.restoreGlobal(before);
+            ChemicalMod.LOGGER.error("Content pack {} failed to replace the previous version", directory, e);
+            lastReport = failure(packId, List.of("content pack apply failed: " + e));
+            return lastReport;
         }
-        ContentPackLoadReport built = report.build();
-        if (built.success())
-            ChemicalMod.LOGGER.info("Content pack applied: {}", built.summary());
-        else
-            ChemicalMod.LOGGER.warn("Content pack rejected: {}", built.summary());
-        lastReport = built;
-        return built;
+        catch (Error e)
+        {
+            ContentPackTransaction.restoreGlobal(before);
+            throw e;
+        }
+    }
+
+    /**
+     * Applies one validated pack with its manifest deletions as one transaction:
+     * deletions are applied after the snapshot, the pack's own registrations and
+     * runtime/registry changes are rolled back by {@link ContentPack#apply()},
+     * and a failure restores the deleted entries. A successful application is
+     * recorded so a later reload of the same pack id replaces it.
+     */
+    static ContentPackLoadReport applyTransactional(ContentPack pack)
+    {
+        ContentPackLoadReport.Builder report = ContentPackLoadReport.builder(pack.packId())
+                .schemaVersion(pack.manifest().schemaVersion()).identity(pack.identity());
+        ContentPackTransaction.Deletions deletions =
+                ContentPackTransaction.Deletions.capture(pack.manifest().allIds());
+        ContentPackLoadReport applied = null;
+        boolean appliedOk = false;
+        try
+        {
+            deletions.remove();
+            applied = pack.apply();
+            appliedOk = applied.success();
+        }
+        catch (RuntimeException | LinkageError e)
+        {
+            report.error("content pack apply failed: " + e);
+            return report.build();
+        }
+        finally
+        {
+            // Also covers Errors thrown by the pack apply: the manifest
+            // deletions must never survive a failed transaction.
+            if (!appliedOk) deletions.restore();
+        }
+        report.merge(applied);
+        if (!appliedOk) return report.build();
+        for (String id : pack.manifest().allIds()) report.removed(id);
+        recordApplied(pack, deletions);
+        lastReport = report.build();
+        return lastReport;
     }
 
     /** Applies one already validated pack atomically. */
@@ -281,6 +431,184 @@ public final class ContentPackLoader
             SubstanceManager.remove(id);
             ReactionRegistry.remove(id);
             ApparatusRegistry.remove(id);
+        }
+    }
+
+    private static void publish(ContentPackLoadReport built)
+    {
+        if (built.success())
+            ChemicalMod.LOGGER.info("Content pack applied: {}", built.summary());
+        else
+            ChemicalMod.LOGGER.warn("Content pack rejected: {}", built.summary());
+        lastReport = built;
+    }
+
+    /** Active contribution previously loaded from exactly this directory. */
+    private static AppliedPack activeAppliedByDirectory(Path directory)
+    {
+        if (directory == null) return null;
+        AppliedPack same = APPLIED.get(directory);
+        return same != null && isActive(same) ? same : null;
+    }
+
+    /** Active contribution of another directory that shares the pack id. */
+    private static AppliedPack activeAppliedByPackId(String packId)
+    {
+        if (packId == null || packId.isBlank()) return null;
+        AppliedPack match = null;
+        for (AppliedPack entry : APPLIED.values())
+            if (entry.packId().equals(packId) && isActive(entry)) match = entry;
+        return match;
+    }
+
+    /** A pack is active while part of its registration or runtime content is still present. */
+    private static boolean isActive(AppliedPack entry)
+    {
+        for (String id : entry.substanceIds())
+            if (SubstanceManager.get(id).isPresent()) return true;
+        for (String id : entry.reactionIds())
+            if (ReactionRegistry.get(id).isPresent()) return true;
+        return entry.directory() != null && ContentPackRuntime.isApplied(entry.directory());
+    }
+
+    /** Removes the previous version's contribution before applying its replacement. */
+    private static void removeContribution(AppliedPack previous)
+    {
+        for (String id : previous.substanceIds()) SubstanceManager.remove(id);
+        for (String id : previous.reactionIds()) ReactionRegistry.remove(id);
+        ContentPackRuntime.uninstall(previous.directory());
+    }
+
+    /**
+     * Undoes what the previous version deleted, except ids the replacing pack
+     * itself claims (its own deletion list or content). Runs after the new pack
+     * parsed successfully and before its apply/deletions.
+     */
+    private static void restoreOldDeletions(AppliedPack previous, ContentPack replacement)
+    {
+        Set<String> claimed = new LinkedHashSet<>(replacement.manifest().allIds());
+        for (ContentPack.LoadedSubstance loaded : replacement.substances()) claimed.add(loaded.id());
+        for (Reaction reaction : replacement.reactions()) claimed.add(reaction.id());
+        previous.deletions().restoreIfAbsentExcept(claimed);
+    }
+
+    /**
+     * Best-effort {@code pack_id} read from a candidate's manifest, used only
+     * to find a previously applied version when the normal load validation
+     * rejects the candidate because of that version's own registered ids.
+     */
+    private static String declaredPackId(Path directory, PackIdentity.Source source, String sourceName)
+    {
+        if (directory == null) return null;
+        try
+        {
+            Path base = directory.toRealPath();
+            Path manifestFile = base.resolve("content_pack.json");
+            if (!Files.isRegularFile(manifestFile)) return null;
+            JsonElement root = JsonParser.parseString(Files.readString(manifestFile));
+            if (root == null || !root.isJsonObject()) return null;
+            ContentPackManifest manifest = ContentPackManifest.parse(root.getAsJsonObject());
+            if (!manifest.isSupported()) return null;
+            String resolvedName = sourceName == null || sourceName.isBlank()
+                    ? (base.getFileName() == null ? base.toString() : base.getFileName().toString())
+                    : sourceName;
+            return PackIdentity.resolve(manifest, source, resolvedName).packId();
+        }
+        catch (Exception | LinkageError e)
+        {
+            return null;
+        }
+    }
+
+    private static void recordApplied(ContentPack pack, ContentPackTransaction.Deletions deletions)
+    {
+        List<String> substanceIds = new ArrayList<>();
+        for (ContentPack.LoadedSubstance loaded : pack.substances()) substanceIds.add(loaded.id());
+        List<String> reactionIds = new ArrayList<>();
+        for (Reaction reaction : pack.reactions()) reactionIds.add(reaction.id());
+        Path directory = normalizedDirectory(pack.directory());
+        APPLIED.put(directory, new AppliedPack(pack.packId(), directory,
+                substanceIds, reactionIds, deletions));
+    }
+
+    private static Path normalizedDirectory(Path directory)
+    {
+        try
+        {
+            return directory.toAbsolutePath().normalize();
+        }
+        catch (RuntimeException e)
+        {
+            return directory;
+        }
+    }
+
+    private static Path normalizedDirectoryOrNull(Path directory)
+    {
+        if (directory == null) return null;
+        try
+        {
+            return directory.toAbsolutePath().normalize();
+        }
+        catch (RuntimeException e)
+        {
+            return null;
+        }
+    }
+
+    /** Captures the loader's own bookkeeping for the whole-loader rollback path. */
+    static LoaderSnapshot captureLoader()
+    {
+        return new LoaderSnapshot(APPLIED, LOADED_PACKS, lastManifest, lastReport, lastPlan);
+    }
+
+    /** Restores bookkeeping captured by {@link #captureLoader()}. */
+    static void restoreLoader(LoaderSnapshot snapshot)
+    {
+        if (snapshot == null) return;
+        APPLIED.clear();
+        APPLIED.putAll(snapshot.applied());
+        LOADED_PACKS.clear();
+        for (Map.Entry<Path, Set<String>> entry : snapshot.loaded().entrySet())
+            LOADED_PACKS.put(entry.getKey(), new LinkedHashSet<>(entry.getValue()));
+        lastManifest = snapshot.lastManifest();
+        lastReport = snapshot.lastReport();
+        lastPlan = snapshot.lastPlan();
+    }
+
+    /** Test hook: forgets the in-memory applied-pack bookkeeping. */
+    static void clearTrackingForTests()
+    {
+        APPLIED.clear();
+        LOADED_PACKS.clear();
+    }
+
+    /** One applied pack's contribution, used to replace or remove it transactionally. */
+    record AppliedPack(String packId, Path directory, List<String> substanceIds,
+                       List<String> reactionIds, ContentPackTransaction.Deletions deletions)
+    {
+        AppliedPack
+        {
+            packId = packId == null ? "" : packId;
+            substanceIds = substanceIds == null ? List.of() : List.copyOf(substanceIds);
+            reactionIds = reactionIds == null ? List.of() : List.copyOf(reactionIds);
+            if (deletions == null) deletions = ContentPackTransaction.Deletions.capture(List.of());
+        }
+    }
+
+    /** Opaque snapshot of the loader's static bookkeeping. */
+    record LoaderSnapshot(Map<Path, AppliedPack> applied, Map<Path, Set<String>> loaded,
+                          ContentPackManifest lastManifest, ContentPackLoadReport lastReport,
+                          ContentPackLoadPlan.Result lastPlan)
+    {
+        LoaderSnapshot
+        {
+            applied = applied == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(applied));
+            Map<Path, Set<String>> loadedCopy = new LinkedHashMap<>();
+            if (loaded != null)
+                for (Map.Entry<Path, Set<String>> entry : loaded.entrySet())
+                    loadedCopy.put(entry.getKey(), Set.copyOf(entry.getValue()));
+            loaded = Collections.unmodifiableMap(loadedCopy);
         }
     }
 

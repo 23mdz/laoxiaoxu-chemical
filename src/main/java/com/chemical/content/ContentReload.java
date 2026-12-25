@@ -138,6 +138,11 @@ public final class ContentReload
         if (!errors.isEmpty())
             return failure(base, errors, warnings);
 
+        // P1b: the data reloader and the pack applications form one batch. The
+        // whole-state snapshot before the reloader lets a failed apply restore
+        // the content that was live before the reload (global tables, runtime,
+        // registry and the loader's bookkeeping).
+        ContentPackTransaction.GlobalSnapshot before = ContentPackTransaction.captureGlobal();
         if (dataReloader != null)
         {
             try
@@ -146,8 +151,14 @@ public final class ContentReload
             }
             catch (RuntimeException | LinkageError e)
             {
+                ContentPackTransaction.restoreGlobal(before);
                 errors.add("data reload failed before registering content packs: " + message(e));
                 return new Result(base, false, false, 0, 0, 0, 0, 0, 0, 0, errors, warnings);
+            }
+            catch (Error e)
+            {
+                ContentPackTransaction.restoreGlobal(before);
+                throw e;
             }
         }
 
@@ -160,17 +171,27 @@ public final class ContentReload
         int applied = 0;
         for (ContentPack pack : packs)
         {
-            // same ordering as the boot-time loader: manifest deletions first,
-            // then the pack's own substances/reactions (the pack was validated,
-            // so a failed apply is an internal error, reported below)
-            for (String id : pack.manifest().allIds())
+            // same deletion-then-register ordering as the boot-time loader, but
+            // inside one pack transaction: a failed apply rolls its deletions
+            // back; any failure rolls the whole batch back below.
+            ContentPackLoadReport report;
+            try
             {
-                com.chemical.chemistry.SubstanceManager.remove(id);
-                com.chemical.reaction.ReactionRegistry.remove(id);
-                com.chemical.apparatus.ApparatusRegistry.remove(id);
-                removed++;
+                report = ContentPackLoader.applyTransactional(pack);
             }
-            ContentPackLoadReport report = ContentPackLoader.apply(pack);
+            catch (RuntimeException | LinkageError e)
+            {
+                ContentPackTransaction.restoreGlobal(before);
+                errors.add(pack.packId() + ": content pack apply failed: " + message(e));
+                warnings.add("content reload rolled back: previous content restored");
+                return new Result(base, false, false, 0, 0, 0, 0, 0, 0, 0,
+                        bounded(errors), bounded(warnings));
+            }
+            catch (Error e)
+            {
+                ContentPackTransaction.restoreGlobal(before);
+                throw e;
+            }
             substances += report.loadedCount(ContentPackLoadReport.SUBSTANCES);
             reactions += report.loadedCount(ContentPackLoadReport.REACTIONS);
             patterns += report.loadedCount(ContentPackLoadReport.FUNCTIONAL_GROUPS);
@@ -186,6 +207,13 @@ public final class ContentReload
             {
                 applied++;
             }
+        }
+        if (!errors.isEmpty())
+        {
+            ContentPackTransaction.restoreGlobal(before);
+            warnings.add("content reload rolled back: previous content restored");
+            return new Result(base, false, false, 0, 0, 0, 0, 0, 0, 0,
+                    bounded(errors), bounded(warnings));
         }
         return new Result(base, dataReloader != null, errors.isEmpty(), applied,
                 substances, reactions, patterns, templates, routes, removed, errors, warnings);
