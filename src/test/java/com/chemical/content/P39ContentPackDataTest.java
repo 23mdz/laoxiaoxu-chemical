@@ -95,7 +95,7 @@ class P39ContentPackDataTest
     {
         assertTrue(report.success(), report.summary());
         assertFalse(report.hasErrors(), report.summary());
-        assertEquals("p39", report.packId());
+        assertEquals("dir_p39", report.packId());
         assertEquals(2, report.schemaVersion());
         assertEquals(4, report.loadedCount(ContentPackLoadReport.SUBSTANCES));
         assertEquals(2, report.loadedCount(ContentPackLoadReport.FUNCTIONAL_GROUPS));
@@ -110,7 +110,7 @@ class P39ContentPackDataTest
     @Test
     void registryExposesPackOnlyContent()
     {
-        assertEquals("p39", ContentPackRegistry.packId());
+        assertEquals("dir_p39", ContentPackRegistry.packId());
         assertEquals(2, ContentPackRegistry.schemaVersion());
         assertEquals(Set.copyOf(PACK_SUBSTANCES), ContentPackRegistry.substanceIds());
         assertEquals(Set.copyOf(PACK_REACTIONS), ContentPackRegistry.reactionIds());

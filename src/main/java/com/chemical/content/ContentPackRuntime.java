@@ -56,7 +56,8 @@ public final class ContentPackRuntime
     private record PackContent(Map<String, ReactionTemplate> sandboxTemplates,
                                Map<String, IonicDescriptor> electrolytes,
                                Map<String, ContentPackChain> chains,
-                               Map<String, ContentPackGuide> guides)
+                               Map<String, ContentPackGuide> guides,
+                               PackIdentity identity)
     {
         PackContent
         {
@@ -64,6 +65,7 @@ public final class ContentPackRuntime
             electrolytes = immutableMap(electrolytes);
             chains = immutableMap(chains);
             guides = immutableMap(guides);
+            if (identity == null) throw new IllegalArgumentException("pack identity is required");
         }
     }
 
@@ -186,6 +188,18 @@ public final class ContentPackRuntime
     }
 
     /**
+     * Resolved identity of an applied pack that contributed schema 3/4 runtime
+     * content; empty when no such pack is installed at that directory.
+     */
+    public static synchronized Optional<PackIdentity> identityOf(Path directory)
+    {
+        if (directory == null) return Optional.empty();
+        syncWithIonicCatalog();
+        PackContent content = current.packs().get(directory.toAbsolutePath().normalize());
+        return content == null ? Optional.empty() : Optional.of(content.identity());
+    }
+
+    /**
      * Installs one validated pack's schema 3/4 runtime content atomically.
      *
      * <p>Duplicate template/chain/electrolyte/guide ids against other packs and
@@ -245,7 +259,8 @@ public final class ContentPackRuntime
         boolean hasContent = !templates.isEmpty() || !chains.isEmpty() || !electrolytes.isEmpty()
                 || !guides.isEmpty();
         if (directory != null && hasContent)
-            packs.put(directory, new PackContent(templates, electrolytes, chains, guides));
+            packs.put(directory, new PackContent(templates, electrolytes, chains, guides,
+                    pack.identity()));
 
         if (packs.equals(state.packs()))
         {

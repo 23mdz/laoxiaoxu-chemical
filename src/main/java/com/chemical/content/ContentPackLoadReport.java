@@ -42,6 +42,7 @@ public final class ContentPackLoadReport
     public static final String GUIDES = ContentPackManifest.GUIDES;
 
     private final String packId;
+    private final PackIdentity identity;
     private final int schemaVersion;
     private final boolean success;
     private final List<String> appliedSubstanceIds;
@@ -52,12 +53,14 @@ public final class ContentPackLoadReport
     private final List<String> errors;
     private final boolean truncated;
 
-    private ContentPackLoadReport(String packId, int schemaVersion, boolean success,
+    private ContentPackLoadReport(String packId, PackIdentity identity, int schemaVersion,
+                                  boolean success,
                                   List<String> appliedSubstanceIds, List<String> appliedReactionIds,
                                   List<String> removedIds, Map<String, Integer> loadedCounts,
                                   List<String> warnings, List<String> errors, boolean truncated)
     {
-        this.packId = packId;
+        this.identity = identity;
+        this.packId = identity == null ? packId : identity.packId();
         this.schemaVersion = schemaVersion;
         this.success = success;
         this.appliedSubstanceIds = appliedSubstanceIds;
@@ -96,6 +99,37 @@ public final class ContentPackLoadReport
     public String packId()
     {
         return packId;
+    }
+
+    /**
+     * Resolved pack identity of a single-pack report; {@code null} for the
+     * aggregate startup report and for failures before a manifest/identity was
+     * resolved.
+     */
+    public PackIdentity identity()
+    {
+        return identity;
+    }
+
+    /**
+     * Resolved version text (legacy packs use {@code "0.0.0"}); empty when the
+     * report has no resolved identity.
+     */
+    public String version()
+    {
+        return identity == null ? "" : identity.versionText();
+    }
+
+    /** True when the pack identity was derived because the manifest declared none. */
+    public boolean legacyIdentity()
+    {
+        return identity != null && identity.legacyIdentity();
+    }
+
+    /** Source of a resolved identity; {@code null} when no identity was resolved. */
+    public PackIdentity.Source source()
+    {
+        return identity == null ? null : identity.source();
     }
 
     public int schemaVersion()
@@ -186,6 +220,7 @@ public final class ContentPackLoadReport
     public static final class Builder
     {
         private final String packId;
+        private PackIdentity identity;
         private int schemaVersion;
         private boolean success = true;
         private final Set<String> appliedSubstanceIds = new LinkedHashSet<>();
@@ -203,6 +238,13 @@ public final class ContentPackLoadReport
         public Builder schemaVersion(int value)
         {
             this.schemaVersion = value;
+            return this;
+        }
+
+        /** Attaches the resolved identity (its pack id becomes the report pack id). */
+        public Builder identity(PackIdentity value)
+        {
+            this.identity = value;
             return this;
         }
 
@@ -286,7 +328,8 @@ public final class ContentPackLoadReport
             truncated |= warnings.size() > MAX_REPORT_ENTRIES;
             List<String> errorList = bounded(errors);
             truncated |= errors.size() > MAX_REPORT_ENTRIES;
-            return new ContentPackLoadReport(packId, schemaVersion, success && errorList.isEmpty(),
+            return new ContentPackLoadReport(packId, identity, schemaVersion,
+                    success && errorList.isEmpty(),
                     appliedSubstances, appliedReactions, removed,
                     Collections.unmodifiableMap(new LinkedHashMap<>(loadedCounts)),
                     warningList, errorList, truncated);

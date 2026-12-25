@@ -38,11 +38,12 @@ public final class ContentPackRegistry
                         Map<String, ContentPackRoute> routes,
                         Map<String, IonicDescriptor> electrolytes,
                         Map<String, ContentPackEquilibrium> equilibria,
-                        Map<String, com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
+                         Map<String, com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
                         Map<String, ContentPackIonicReaction> ionicReactions,
                         Map<String, ContentPackChain> chains,
                         Set<String> substanceIds,
-                        Set<String> reactionIds)
+                        Set<String> reactionIds,
+                        PackIdentity identity)
     {
         public Entry
         {
@@ -63,12 +64,34 @@ public final class ContentPackRegistry
                     : Collections.unmodifiableSet(new LinkedHashSet<>(substanceIds));
             reactionIds = reactionIds == null ? Set.of()
                     : Collections.unmodifiableSet(new LinkedHashSet<>(reactionIds));
+            if (identity != null && !identity.packId().equals(packId))
+                throw new IllegalArgumentException("entry pack id must match its identity");
+        }
+
+        /** Pre-identity constructor kept for source compatibility (identity is null). */
+        public Entry(String packId,
+                     Path directory,
+                     int schemaVersion,
+                     Map<String, FunctionalGroupPattern> patterns,
+                     Map<String, ReactionTemplate> templates,
+                     Map<String, ContentPackRoute> routes,
+                     Map<String, IonicDescriptor> electrolytes,
+                     Map<String, ContentPackEquilibrium> equilibria,
+                     Map<String, com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
+                     Map<String, ContentPackIonicReaction> ionicReactions,
+                     Map<String, ContentPackChain> chains,
+                     Set<String> substanceIds,
+                     Set<String> reactionIds)
+        {
+            this(packId, directory, schemaVersion, patterns, templates, routes, electrolytes,
+                    equilibria, sandboxTemplates, ionicReactions, chains, substanceIds,
+                    reactionIds, null);
         }
 
         public static Entry empty()
         {
             return new Entry("", null, 0, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                    Map.of(), Map.of(), Map.of(), Set.of(), Set.of());
+                    Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), null);
         }
 
         public boolean loaded()
@@ -107,7 +130,7 @@ public final class ContentPackRegistry
         for (com.chemical.reaction.Reaction reaction : pack.reactions()) reactionIds.add(reaction.id());
         current = new Entry(pack.packId(), pack.directory(), pack.manifest().schemaVersion(),
                 patterns, templates, routes, electrolytes, equilibria, sandboxTemplates,
-                ionicReactions, chains, substanceIds, reactionIds);
+                ionicReactions, chains, substanceIds, reactionIds, pack.identity());
     }
 
     /** Forgets the current snapshot (does not unregister the global entries). */
@@ -129,6 +152,26 @@ public final class ContentPackRegistry
     public static String packId()
     {
         return current.packId();
+    }
+
+    /** Resolved identity of the most recently applied pack; null when none is loaded. */
+    public static PackIdentity identity()
+    {
+        return current.identity();
+    }
+
+    /** Resolved version text of the snapshot; empty when none is loaded. */
+    public static String version()
+    {
+        PackIdentity identity = current.identity();
+        return identity == null ? "" : identity.versionText();
+    }
+
+    /** True when the snapshot's identity was derived from a legacy manifest. */
+    public static boolean legacyIdentity()
+    {
+        PackIdentity identity = current.identity();
+        return identity != null && identity.legacyIdentity();
     }
 
     public static int schemaVersion()

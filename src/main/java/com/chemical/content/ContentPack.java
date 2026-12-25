@@ -98,7 +98,7 @@ public final class ContentPack
             ContentPackManifest.ROUTES, "routes");
 
     private final Path directory;
-    private final String packId;
+    private final PackIdentity identity;
     private final ContentPackManifest manifest;
     private final List<LoadedSubstance> substances;
     private final List<FunctionalGroupPattern> patterns;
@@ -113,7 +113,7 @@ public final class ContentPack
     private final List<ContentPackGuide> guides;
     private final List<String> warnings;
 
-    private ContentPack(Path directory, String packId, ContentPackManifest manifest,
+    private ContentPack(Path directory, PackIdentity identity, ContentPackManifest manifest,
                         List<LoadedSubstance> substances, List<FunctionalGroupPattern> patterns,
                         List<ReactionTemplate> templates, List<Reaction> reactions,
                         List<ContentPackRoute> routes, List<IonicDescriptor> electrolytes,
@@ -124,7 +124,8 @@ public final class ContentPack
                         List<String> warnings)
     {
         this.directory = directory;
-        this.packId = packId;
+        if (identity == null) throw new IllegalArgumentException("pack identity must not be null");
+        this.identity = identity;
         this.manifest = manifest;
         this.substances = List.copyOf(substances);
         this.patterns = List.copyOf(patterns);
@@ -161,6 +162,25 @@ public final class ContentPack
      * is thrown and the global tables are unchanged.
      */
     public static ContentPack load(Path directory)
+    {
+        return load(directory, PackIdentity.Source.CONFIG_PACK, null);
+    }
+
+    /**
+     * Loads a pack from a known source (used by the startup/hot-reload paths to
+     * derive the legacy identity exactly as ADR-001 D5 requires).
+     */
+    public static ContentPack load(Path directory, PackIdentity.Source source)
+    {
+        return load(directory, source, null);
+    }
+
+    /**
+     * Loads a pack from a known source; {@code sourceName} is the mod id for
+     * {@link PackIdentity.Source#MOD_JAR} and the directory name otherwise
+     * (defaulting to the directory basename when absent).
+     */
+    public static ContentPack load(Path directory, PackIdentity.Source source, String sourceName)
     {
         Problems problems = new Problems();
         if (directory == null)
@@ -202,11 +222,24 @@ public final class ContentPack
         if (!manifest.isSupported())
             throw new ContentPackException(List.of("content pack schema " + manifest.schemaVersion()
                     + " is newer than supported schema " + ContentPackManifest.CURRENT_SCHEMA));
+        PackIdentity.Source resolvedSource =
+                source == null ? PackIdentity.Source.CONFIG_PACK : source;
+        String resolvedSourceName = sourceName == null || sourceName.isBlank()
+                ? (base.getFileName() == null ? base.toString() : base.getFileName().toString())
+                : sourceName;
+        PackIdentity identity;
+        try
+        {
+            identity = PackIdentity.resolve(manifest, resolvedSource, resolvedSourceName);
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new ContentPackException(List.of(MANIFEST_FILE + ": " + message(e)));
+        }
 
         Map<String, List<Path>> files = resolveFiles(base, manifest, problems);
         if (problems.has()) throw problems.exception();
 
-        String packId = base.getFileName() == null ? base.toString() : base.getFileName().toString();
         List<LoadedSubstance> substances = parseSubstances(files.get(ContentPackManifest.SUBSTANCES), problems);
         if (problems.has()) throw problems.exception();
         List<FunctionalGroupPattern> patterns =
@@ -250,7 +283,7 @@ public final class ContentPack
             warnings.add("manifest declares no content section: deletion-only pack");
         else if (!anyFile)
             warnings.add("manifest declares a content section without any file");
-        return new ContentPack(base, packId, manifest, substances, patterns, templates, reactions,
+        return new ContentPack(base, identity, manifest, substances, patterns, templates, reactions,
                 routes, electrolytes, equilibria, ionicReactions, sandboxTemplates, chains, guides,
                 warnings);
     }
@@ -262,8 +295,8 @@ public final class ContentPack
      */
     public ContentPackLoadReport apply()
     {
-        ContentPackLoadReport.Builder report = ContentPackLoadReport.builder(packId)
-                .schemaVersion(manifest.schemaVersion());
+        ContentPackLoadReport.Builder report = ContentPackLoadReport.builder(identity.packId())
+                .schemaVersion(manifest.schemaVersion()).identity(identity);
         for (String warning : warnings) report.warning(warning);
         List<String> registeredSubstances = new ArrayList<>();
         List<String> registeredReactions = new ArrayList<>();
@@ -315,7 +348,7 @@ public final class ContentPack
             for (String id : registeredReactions) ReactionRegistry.remove(id);
             for (String id : registeredSubstances) SubstanceManager.remove(id);
             report.success(false);
-            report.error("content pack '" + packId + "' failed to apply: " + message(e));
+            report.error("content pack '" + identity.packId() + "' failed to apply: " + message(e));
         }
         return report.build();
     }
@@ -327,7 +360,13 @@ public final class ContentPack
 
     public String packId()
     {
-        return packId;
+        return identity.packId();
+    }
+
+    /** Resolved pack identity (explicit manifest fields or deterministic legacy derivation). */
+    public PackIdentity identity()
+    {
+        return identity;
     }
 
     public ContentPackManifest manifest()

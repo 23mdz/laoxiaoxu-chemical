@@ -175,6 +175,37 @@ public final class ExamplePack
                     "pack.json declares schema " + legacySchema + " but " + contentPackName
                             + " declares " + contentSchema,
                     "keep both schema_version fields identical");
+        if (contentPack.has("pack_id") && !contentPack.get("pack_id").isJsonNull())
+        {
+            JsonElement declaredElement = contentPack.get("pack_id");
+            if (!declaredElement.isJsonPrimitive()
+                    || !declaredElement.getAsJsonPrimitive().isString())
+                throw new ApiContractException(ApiContractException.Code.INVALID_PACK,
+                        contentPackName, contentPackName + ":pack_id",
+                        "pack_id must be a string", "use a lowercase pack id such as 'chemical_examplepack'");
+            String declared = declaredElement.getAsString();
+            if (contentSchema < 4)
+                throw new ApiContractException(ApiContractException.Code.INVALID_PACK,
+                        declared, contentPackName + ":pack_id",
+                        "pack_id requires content pack schema 4, got " + contentSchema,
+                        "bump schema_version to 4 or remove pack_id");
+            try
+            {
+                PackIdentity.of(declared, "0.0.0", PackIdentity.Source.CONFIG_PACK);
+            }
+            catch (IllegalArgumentException error)
+            {
+                throw new ApiContractException(ApiContractException.Code.INVALID_PACK,
+                        declared, contentPackName + ":pack_id", error.getMessage(),
+                        "use a lowercase pack id that is not a reserved id or prefix");
+            }
+            if (!declared.equals(packId))
+                throw new ApiContractException(ApiContractException.Code.INVALID_PACK,
+                        declared, contentPackName + ":pack_id",
+                        "content pack pack_id '" + declared
+                                + "' does not match pack.json pack_id '" + packId + "'",
+                        "keep pack.json pack_id and the content manifest pack_id identical");
+        }
         List<String> substanceFiles = contentStringList(contentPack, "substances", contentPackName);
         List<String> reactionFiles = contentStringList(contentPack, "reactions", contentPackName);
 

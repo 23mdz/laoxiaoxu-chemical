@@ -10,6 +10,7 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.forgespi.language.IModFileInfo;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -46,6 +47,8 @@ public final class ContentPackLoader
     private static ContentPackManifest lastManifest = ContentPackManifest.empty();
     private static ContentPackLoadReport lastReport =
             ContentPackLoadReport.builder("none").build();
+    private static ContentPackLoadPlan.Result lastPlan =
+            new ContentPackLoadPlan.Result(List.of(), List.of(), List.of());
     /** Packs applied by the game entry point, so a second load call is a no-op until a reload. */
     private static final Map<Path, Set<String>> LOADED_PACKS = new LinkedHashMap<>();
 
@@ -65,6 +68,16 @@ public final class ContentPackLoader
     }
 
     /**
+     * Identity selection plan of the most recent {@link #loadAndApply()} call:
+     * which candidate of each pack id was selected, shadowed, deduplicated or
+     * rejected as a conflict. Empty before the first call.
+     */
+    public static ContentPackLoadPlan.Result lastPlan()
+    {
+        return lastPlan;
+    }
+
+    /**
      * Reads and applies every manifest and content pack; safe to call on every
      * reload. Never throws: failures end up in the returned report and the log.
      */
@@ -72,8 +85,9 @@ public final class ContentPackLoader
     {
         ContentPackLoadReport.Builder combined = ContentPackLoadReport.builder("content-packs");
         ContentPackManifest merged = ContentPackManifest.empty();
+        lastPlan = new ContentPackLoadPlan.Result(List.of(), List.of(), List.of());
         Set<Path> seen = new LinkedHashSet<>();
-        Map<Path, ContentPackManifest> manifestDirs = new LinkedHashMap<>();
+        Map<Path, PackDir> manifestDirs = new LinkedHashMap<>();
         try
         {
             for (var mod : ModList.get().getMods())
@@ -87,7 +101,14 @@ public final class ContentPackLoader
                 ContentPackManifest read = read(manifest, combined);
                 merged = ContentPackManifest.merge(merged, read);
                 if (read.hasContent() && dir.getParent() != null)
-                    manifestDirs.put(dir.toAbsolutePath().normalize(), read);
+                {
+                    Path packDir = dir.getParent();
+                    String modId = mod.getModId();
+                    PackIdentity.Source source = ChemicalMod.MODID.equals(modId)
+                            ? PackIdentity.Source.BASE_OFFICIAL : PackIdentity.Source.MOD_JAR;
+                    manifestDirs.put(packDir.toAbsolutePath().normalize(),
+                            new PackDir(packDir, source, modId));
+                }
             }
             Path configDir = FMLPaths.CONFIGDIR.get().resolve("chemical");
             Path config = configDir.resolve("content_pack.json");
@@ -96,7 +117,8 @@ public final class ContentPackLoader
                 ContentPackManifest read = read(config, combined);
                 merged = ContentPackManifest.merge(merged, read);
                 if (read.hasContent())
-                    manifestDirs.put(configDir.toAbsolutePath().normalize(), read);
+                    manifestDirs.put(configDir.toAbsolutePath().normalize(),
+                            new PackDir(configDir, PackIdentity.Source.CONFIG_ROOT, null));
             }
             lastManifest = merged;
             combined.schemaVersion(merged.schemaVersion());
@@ -104,16 +126,52 @@ public final class ContentPackLoader
             for (String id : merged.allIds()) combined.removed(id);
 
             Path packsDir = configDir.resolve("contentpacks");
+            List<PackDir> candidates = new ArrayList<>();
             if (Files.isDirectory(packsDir))
             {
                 try (Stream<Path> children = Files.list(packsDir))
                 {
                     for (Path packDir : children.filter(Files::isDirectory).sorted().toList())
-                        loadGamePack(packDir, combined);
+                        candidates.add(new PackDir(packDir, PackIdentity.Source.CONFIG_PACK, null));
+                }
+                catch (IOException e)
+                {
+                    combined.error("cannot list content pack directory " + packsDir + ": " + e);
                 }
             }
-            for (Path manifestDir : manifestDirs.keySet())
-                loadGamePack(manifestDir, combined);
+            candidates.addAll(manifestDirs.values());
+
+            Set<Path> planned = new LinkedHashSet<>();
+            List<ContentPackLoadPlan.Candidate> probes = new ArrayList<>();
+            for (PackDir candidate : candidates)
+            {
+                Path normalized = candidate.directory().toAbsolutePath().normalize();
+                if (!Files.isRegularFile(normalized.resolve("content_pack.json"))) continue;
+                try
+                {
+                    probes.add(ContentPackLoadPlan.probe(normalized, candidate.source(),
+                            candidate.sourceName()));
+                    planned.add(normalized);
+                }
+                catch (RuntimeException | LinkageError e)
+                {
+                    // The normal load path reports the same manifest/content problem.
+                }
+            }
+            ContentPackLoadPlan.Result plan = ContentPackLoadPlan.plan(probes);
+            lastPlan = plan;
+            for (String warning : plan.warnings()) combined.warning(warning);
+            for (String error : plan.errors()) combined.error(error);
+            Set<Path> activePaths = new LinkedHashSet<>();
+            for (ContentPackLoadPlan.Candidate active : plan.active())
+                activePaths.add(active.directory());
+            for (PackDir candidate : candidates)
+            {
+                Path normalized = candidate.directory().toAbsolutePath().normalize();
+                if (planned.contains(normalized) && !activePaths.contains(normalized)) continue;
+                loadGamePack(candidate.directory(), candidate.source(), candidate.sourceName(),
+                        combined);
+            }
 
             if (!combined.hasErrors())
                 ChemicalMod.LOGGER.info("Content pack: {} ids disabled/removed (schema {}, {} content pack(s))",
@@ -137,11 +195,30 @@ public final class ContentPackLoader
      */
     public static ContentPackLoadReport loadDirectory(Path directory)
     {
-        String packId = directory == null ? "<null>" : String.valueOf(directory.getFileName());
+        return loadDirectory(directory, PackIdentity.Source.CONFIG_PACK, null);
+    }
+
+    /** Loads one pack directory from a known source. */
+    public static ContentPackLoadReport loadDirectory(Path directory, PackIdentity.Source source)
+    {
+        return loadDirectory(directory, source, null);
+    }
+
+    /**
+     * Loads one pack directory from a known source; {@code sourceName} is the
+     * mod id for {@link PackIdentity.Source#MOD_JAR} and the directory name
+     * otherwise (the directory basename when absent).
+     */
+    public static ContentPackLoadReport loadDirectory(Path directory, PackIdentity.Source source,
+                                                      String sourceName)
+    {
+        PackIdentity.Source resolvedSource =
+                source == null ? PackIdentity.Source.CONFIG_PACK : source;
+        String packId = failurePackId(directory, resolvedSource, sourceName);
         ContentPack pack;
         try
         {
-            pack = ContentPack.load(directory);
+            pack = ContentPack.load(directory, resolvedSource, sourceName);
         }
         catch (ContentPackException e)
         {
@@ -157,7 +234,7 @@ public final class ContentPackLoader
         }
 
         ContentPackLoadReport.Builder report = ContentPackLoadReport.builder(pack.packId())
-                .schemaVersion(pack.manifest().schemaVersion());
+                .schemaVersion(pack.manifest().schemaVersion()).identity(pack.identity());
         try
         {
             for (String id : pack.manifest().allIds())
@@ -207,7 +284,8 @@ public final class ContentPackLoader
         }
     }
 
-    private static void loadGamePack(Path directory, ContentPackLoadReport.Builder combined)
+    private static void loadGamePack(Path directory, PackIdentity.Source source, String sourceName,
+                                     ContentPackLoadReport.Builder combined)
     {
         Path normalized;
         try
@@ -222,7 +300,7 @@ public final class ContentPackLoader
         if (!Files.isDirectory(normalized)) return;
         Set<String> previous = LOADED_PACKS.get(normalized);
         if (previous != null && !previous.isEmpty() && stillRegistered(previous)) return;
-        ContentPackLoadReport report = loadDirectory(normalized);
+        ContentPackLoadReport report = loadDirectory(normalized, source, sourceName);
         combined.merge(report);
         if (report.success())
         {
@@ -273,5 +351,20 @@ public final class ContentPackLoader
         ContentPackLoadReport.Builder builder = ContentPackLoadReport.builder(packId);
         for (String problem : problems) builder.error(problem);
         return builder.build();
+    }
+
+    private static String failurePackId(Path directory, PackIdentity.Source source, String sourceName)
+    {
+        if (directory == null) return "<null>";
+        String name = sourceName == null || sourceName.isBlank()
+                ? (directory.getFileName() == null
+                        ? directory.toString() : directory.getFileName().toString())
+                : sourceName;
+        return PackIdentity.derive(source, name).packId();
+    }
+
+    /** A discovered pack directory plus the identity source it was found from. */
+    private record PackDir(Path directory, PackIdentity.Source source, String sourceName)
+    {
     }
 }

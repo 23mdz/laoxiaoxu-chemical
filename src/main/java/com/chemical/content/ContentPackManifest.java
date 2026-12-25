@@ -79,6 +79,21 @@ import java.util.Set;
  * }
  * </pre>
  *
+ * <p>Schema 4 also adds the optional, additive pack identity metadata
+ * {@code pack_id} and {@code version} (both or neither, see
+ * {@link PackIdentity}):</p>
+ * <pre>
+ * {
+ *   "schema_version": 4,
+ *   "pack_id": "chemical_official",
+ *   "version": "1.0.0",
+ *   "content": { "guides": ["guides/lab_manual.json"] }
+ * }
+ * </pre>
+ * Older schema 1-3 manifests keep their exact meaning and must not carry the
+ * identity fields; a manifest without them gets a deterministic legacy identity
+ * derived from its source instead of being rewritten.
+ *
  * <p>Content paths are validated lexically here: relative, not absolute, no
  * {@code ..} segment and no control characters. Filesystem-level containment
  * (symlink escape, existence, size) is enforced by {@link ContentPack}.</p>
@@ -86,7 +101,9 @@ import java.util.Set;
 public record ContentPackManifest(int schemaVersion,
                                   List<String> disabled,
                                   List<String> removed,
-                                  Map<String, List<String>> content)
+                                  Map<String, List<String>> content,
+                                  String packId,
+                                  String version)
 {
     /** Current manifest format version. */
     public static final int CURRENT_SCHEMA = 4;
@@ -140,17 +157,33 @@ public record ContentPackManifest(int schemaVersion,
             }
         }
         content = Collections.unmodifiableMap(copy);
+        if ((packId == null) != (version == null))
+            throw new IllegalArgumentException("pack_id/version must be declared together");
+        if (packId != null)
+        {
+            if (schemaVersion < 4)
+                throw new IllegalArgumentException("pack identity fields 'pack_id'/'version'"
+                        + " require schema_version >= 4, got " + schemaVersion);
+            PackIdentity.validateDeclaredFields(packId, version);
+        }
     }
 
     /** Schema 1 compatible constructor (no content section). */
     public ContentPackManifest(int schemaVersion, List<String> disabled, List<String> removed)
     {
-        this(schemaVersion, disabled, removed, Map.of());
+        this(schemaVersion, disabled, removed, Map.of(), null, null);
+    }
+
+    /** Schema 2/3/4 compatible constructor without explicit pack identity. */
+    public ContentPackManifest(int schemaVersion, List<String> disabled, List<String> removed,
+                               Map<String, List<String>> content)
+    {
+        this(schemaVersion, disabled, removed, content, null, null);
     }
 
     public static ContentPackManifest empty()
     {
-        return new ContentPackManifest(CURRENT_SCHEMA, List.of(), List.of(), Map.of());
+        return new ContentPackManifest(CURRENT_SCHEMA, List.of(), List.of(), Map.of(), null, null);
     }
 
     /**
@@ -183,7 +216,27 @@ public record ContentPackManifest(int schemaVersion,
                 throw new IllegalArgumentException("a content section requires schema_version >= 2, got " + version);
             content = parseContent(o.get("content"), version);
         }
-        return new ContentPackManifest(version, list(o, "disabled"), list(o, "removed"), content);
+        String packId = null;
+        String versionText = null;
+        boolean hasPackId = o.has("pack_id") && !o.get("pack_id").isJsonNull();
+        boolean hasVersion = o.has("version") && !o.get("version").isJsonNull();
+        if (hasPackId || hasVersion)
+        {
+            if (version < 4)
+                throw new IllegalArgumentException("pack identity fields 'pack_id'/'version'"
+                        + " require schema_version >= 4, got " + version);
+            if (!hasPackId)
+                throw new IllegalArgumentException("pack_id/version: 'pack_id' is required when"
+                        + " 'version' is present");
+            if (!hasVersion)
+                throw new IllegalArgumentException("pack_id/version: 'version' is required when"
+                        + " 'pack_id' is present");
+            packId = text(o.get("pack_id"), "pack_id");
+            versionText = text(o.get("version"), "version");
+            PackIdentity.validateDeclaredFields(packId, versionText);
+        }
+        return new ContentPackManifest(version, list(o, "disabled"), list(o, "removed"), content,
+                packId, versionText);
     }
 
     /**
@@ -207,8 +260,10 @@ public record ContentPackManifest(int schemaVersion,
             paths.addAll(b.contentPaths(kind));
             if (!paths.isEmpty()) content.put(kind, List.copyOf(paths));
         }
+        // The merged manifest is a deletion-list aggregate, not one pack, so it
+        // carries no pack identity; each candidate keeps its own identity.
         return new ContentPackManifest(Math.min(a.schemaVersion, b.schemaVersion),
-                List.copyOf(disabled), List.copyOf(removed), content);
+                List.copyOf(disabled), List.copyOf(removed), content, null, null);
     }
 
     public boolean isSupported()
@@ -220,6 +275,12 @@ public record ContentPackManifest(int schemaVersion,
     public boolean hasContent()
     {
         return !content.isEmpty();
+    }
+
+    /** True when the manifest declares explicit pack identity metadata. */
+    public boolean hasIdentity()
+    {
+        return packId != null;
     }
 
     /** Declared relative paths of one content kind, in declaration order. */
@@ -315,6 +376,13 @@ public record ContentPackManifest(int schemaVersion,
         for (var element : array)
             if (element.isJsonPrimitive()) ids.add(element.getAsString());
         return List.copyOf(ids);
+    }
+
+    private static String text(JsonElement element, String where)
+    {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException(where + " must be a string");
+        return element.getAsString();
     }
 
     public List<String> allIds()
