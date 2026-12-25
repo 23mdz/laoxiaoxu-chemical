@@ -22,6 +22,11 @@ public final class TestIndustryIds
     /** New solver owned by the addon. */
     public static final String SOLVER_SINGLE_PASS = MOD_ID + ":single_pass";
 
+    /** Block/item/block-entity/menu path of the minimal world-device example. */
+    public static final String WORLD_DEVICE_EXAMPLE = MOD_ID + ":example_device";
+    /** Action id owned by the example world device (same namespace as its device id). */
+    public static final String WORLD_DEVICE_ACTION_SET_LEVEL = MOD_ID + ":set_level";
+
     /** Device model ids (the {@code DeviceModelProvider} grammar has no colon). */
     public static final String MODEL_RETORT = MOD_ID + ".retort";
     /** Feed model id. */

@@ -7,5 +7,11 @@
   "gui.chemical_test_industry.retort.batches": "完成批次",
   "gui.chemical_test_industry.retort.temperature": "温度",
   "gui.chemical_test_industry.retort.research": "研究",
-  "gui.chemical_test_industry.retort.cycle_mode": "切换模式"
+  "gui.chemical_test_industry.retort.cycle_mode": "切换模式",
+  "block.chemical_test_industry.example_device": "世界设备示例",
+  "item.chemical_test_industry.example_device": "世界设备示例",
+  "container.chemical_test_industry.example_device": "世界设备示例",
+  "gui.chemical_test_industry.example_device.level": "等级",
+  "gui.chemical_test_industry.example_device.ticks": "服务端刻数",
+  "gui.chemical_test_industry.example_device.set_level": "下一等级"
 }

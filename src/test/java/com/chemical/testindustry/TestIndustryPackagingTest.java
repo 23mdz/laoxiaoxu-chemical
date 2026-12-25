@@ -41,6 +41,9 @@ class TestIndustryPackagingTest
             assertTrue(names.contains("assets/chemical_test_industry/blockstates/retort.json"));
             assertTrue(names.contains("assets/chemical_test_industry/models/block/retort.json"));
             assertTrue(names.contains("assets/chemical_test_industry/models/item/retort.json"));
+            assertTrue(names.contains("assets/chemical_test_industry/blockstates/example_device.json"));
+            assertTrue(names.contains("assets/chemical_test_industry/models/block/example_device.json"));
+            assertTrue(names.contains("assets/chemical_test_industry/models/item/example_device.json"));
             assertTrue(names.contains("data/chemical/content_pack.json"),
                     "content pack manifest must sit where Chemical's mod scan looks");
             assertTrue(names.contains("data/chemical/substances.json"));
@@ -49,6 +52,13 @@ class TestIndustryPackagingTest
             assertTrue(names.contains("com/chemical/testindustry/TestIndustryMod.class"));
             assertTrue(names.contains("com/chemical/testindustry/block/RetortBlockEntity.class"));
             assertTrue(names.contains("com/chemical/testindustry/client/RetortScreen.class"));
+            assertTrue(names.contains("com/chemical/testindustry/world/WorldDeviceExample.class"));
+            assertTrue(names.contains(
+                    "com/chemical/testindustry/world/WorldDeviceExampleBlockEntity.class"));
+            assertTrue(names.contains(
+                    "com/chemical/testindustry/world/WorldDeviceExampleActionCodec.class"));
+            assertTrue(names.contains(
+                    "com/chemical/testindustry/client/WorldDeviceExampleScreen.class"));
             assertFalse(names.contains("com/chemical/api/ChemicalApi.class"),
                     "the addon jar must not bundle Chemical classes");
             assertFalse(names.stream().anyMatch(name -> name.startsWith("com/chemical/core/")),

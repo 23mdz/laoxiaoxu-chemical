@@ -18,10 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 17-03/17-06 import-boundary evidence: every addon source file is scanned.
- * The addon may import only the public Chemical API, the pure-Java core
- * {@code *Api} contracts, JDK/Forge/Minecraft classes and the JSON/logging
- * helpers bundled with Minecraft; any internal Chemical implementation import
- * fails the suite.
+ * The addon may import only the public Chemical API, the documented public
+ * world-device surface (P4 {@code com.chemical.world.api} contracts/base and
+ * the {@code WorldDeviceActionNetwork} entry point of the optional action
+ * channel), the pure-Java core {@code *Api} contracts, JDK/Forge/Minecraft
+ * classes and the JSON/logging helpers bundled with Minecraft; any internal
+ * Chemical implementation import fails the suite.
  */
 class TestIndustryImportBoundaryTest
 {
@@ -31,6 +33,10 @@ class TestIndustryImportBoundaryTest
             Pattern.compile("com\\.chemical\\.[A-Za-z0-9_.]+");
     private static final Pattern CORE_API_TYPE =
             Pattern.compile("com\\.chemical\\.core(?:\\.[a-z0-9_]+)+\\.[A-Za-z0-9_]*Api(?:\\.[A-Za-z0-9_]+)*");
+    private static final Pattern WORLD_API =
+            Pattern.compile("com\\.chemical\\.world\\.api(?:\\.[A-Za-z0-9_]+)*");
+    private static final Pattern WORLD_ACTION_CHANNEL =
+            Pattern.compile("com\\.chemical\\.world\\.network\\.WorldDeviceActionNetwork(?:\\.[A-Za-z0-9_]+)*");
 
     @Test
     void addonSourcesUseOnlyPublicApiAndForgeClasses() throws IOException
@@ -86,6 +92,8 @@ class TestIndustryImportBoundaryTest
         if (reference.equals("com.chemical.api")) return true;
         if (reference.equals("com.chemical.testindustry")
                 || reference.startsWith("com.chemical.testindustry.")) return true;
+        if (WORLD_API.matcher(reference).matches()) return true;
+        if (WORLD_ACTION_CHANNEL.matcher(reference).matches()) return true;
         return CORE_API_TYPE.matcher(reference).matches();
     }
 
