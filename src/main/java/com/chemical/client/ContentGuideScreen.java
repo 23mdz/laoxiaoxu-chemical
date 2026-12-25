@@ -1,6 +1,9 @@
 package com.chemical.client;
 
 import com.chemical.content.ContentPackGuide;
+import com.chemical.core.guide.GuideClientSession;
+import com.chemical.core.guide.GuideIntent;
+import com.chemical.core.guide.GuideProgressEntry;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,16 +20,21 @@ import java.util.List;
  *
  * <p>Layout: chapter buttons in the left column, one page panel showing the
  * chapter title, page title, page number and wrapped text lines, and a footer
- * with previous/next/close. Previous/next also cross chapter boundaries. The
- * screen keeps a client-local progress entry per guide id/version in
- * {@link GuideProgressStore} (last flat page, whether the last page was
- * reached, whether the guide was closed before that): opening restores the
- * saved page, page turns and closing save it, and reaching the last page marks
- * the guide completed. Progress never locks content, never forces a tutorial
- * and sends no packet; a missing or damaged progress file is ignored so the
- * guide always opens. Closing is the vanilla "back to the game" behaviour and
- * the caller falls back to the legacy {@link GuideScreen} when no usable guide
- * is installed.</p>
+ * with previous/next/close. Previous/next also cross chapter boundaries.</p>
+ *
+ * <p>P2b (ADR-001 D6): progress comes from the server snapshot when the guide
+ * channel is active; navigation/closing send actions and the mirror is updated
+ * only by the server ack (a conflict follows the authoritative page). When the
+ * peer has no guide channel — or the server explicitly reports the legacy
+ * guide system — the client-local {@link GuideProgressStore} remains the
+ * active store exactly as in P2a: opening restores the saved page, page turns
+ * and closing save it, and reaching the last page marks the guide completed.
+ * Pending/mismatched/unavailable server states are read-only; they never fall
+ * back to the local file. Progress never locks content, never forces a tutorial
+ * and never gates gameplay. A missing or damaged progress file is ignored so
+ * the guide always opens. Closing is the vanilla "back to the game" behaviour
+ * and the caller falls back to the legacy {@link GuideScreen} only when no
+ * usable guide is installed.</p>
  *
  * <p>All labels come from the guide's translation keys plus the existing
  * {@code chemical.guide.page/prev/next/close} keys; this screen is headless
@@ -162,6 +170,7 @@ public final class ContentGuideScreen extends Screen
 
     void selectChapter(int index)
     {
+        syncServerPage();
         view.selectChapter(index);
         saveCurrentProgress(false);
         updateControls();
@@ -169,6 +178,7 @@ public final class ContentGuideScreen extends Screen
 
     void turnPage(int delta)
     {
+        syncServerPage();
         if (delta < 0) view.previousPage();
         else view.nextPage();
         saveCurrentProgress(false);
@@ -201,6 +211,21 @@ public final class ContentGuideScreen extends Screen
         progressRestored = true;
         try
         {
+            GuideClientSession.Mode mode = GuideClientSync.progressMode();
+            if (mode == GuideClientSession.Mode.SERVER)
+            {
+                if (GuideClientSync.isServerProgress(view.guide()))
+                {
+                    view.selectFlatPage(GuideClientSync.entry(
+                            view.guideId(), view.guideVersion()).lastPage());
+                    GuideClientSync.clearServerPageRefresh(view.guideId(), view.guideVersion());
+                }
+                return;
+            }
+            if (mode == GuideClientSession.Mode.PENDING
+                    || mode == GuideClientSession.Mode.MISMATCH
+                    || mode == GuideClientSession.Mode.UNAVAILABLE)
+                return; // read-only defaults; local file is not the authority
             if (progressStore == null) progressStore = GuideProgressStore.loadDefault();
             GuideProgressStore.Entry saved =
                     progressStore.entry(view.guideId(), view.guideVersion());
@@ -221,6 +246,14 @@ public final class ContentGuideScreen extends Screen
      */
     private void saveCurrentProgress(boolean closing)
     {
+        if (GuideClientSync.progressMode() == GuideClientSession.Mode.SERVER)
+        {
+            sendServerProgress(closing);
+            return;
+        }
+        if (GuideClientSync.progressMode() != GuideClientSession.Mode.LOCAL
+                && GuideClientSync.progressMode() != GuideClientSession.Mode.LEGACY)
+            return; // pending/mismatch/unavailable: never write the local file
         if (progressStore == null) return;
         try
         {
@@ -237,6 +270,50 @@ public final class ContentGuideScreen extends Screen
         {
             // progress is an optional convenience; it must never block navigation
         }
+    }
+
+    /**
+     * P2b server mode: derive the player's intent from the current page and
+     * send one action. The stored/mirrored progress changes only when the
+     * server ack arrives. Page and flags follow the action contract, so the
+     * server can validate them without trusting arbitrary client state.
+     */
+    private void sendServerProgress(boolean closing)
+    {
+        try
+        {
+            String guideId = view.guideId();
+            int guideVersion = view.guideVersion();
+            if (!GuideClientSync.isServerProgress(view.guide())) return;
+            GuideProgressEntry current = GuideClientSync.entry(guideId, guideVersion);
+            GuideIntent.Plan plan = GuideIntent.plan(
+                    current, view.flatPageIndex(), view.totalPages(), closing);
+            if (!plan.changed()) return;
+            GuideClientSync.requestAction(guideId, guideVersion, plan.action(),
+                    plan.lastPage(), plan.completed(), plan.skipped());
+        }
+        catch (RuntimeException e)
+        {
+            // server progress is an optional convenience; it must never block
+            // navigation or closing the screen
+        }
+    }
+
+    /**
+     * Applies a server page refresh caused by a conflict or a login/reload
+     * snapshot. The authoritative page wins; the player's next interaction
+     * uses the fresh revision from the mirror.
+     */
+    private void syncServerPage()
+    {
+        if (!progressRestored
+                || GuideClientSync.progressMode() != GuideClientSession.Mode.SERVER
+                || !GuideClientSync.isServerProgress(view.guide()))
+            return;
+        int page = GuideClientSync.takeServerPageRefresh(view.guideId(), view.guideVersion());
+        if (page < 0) return;
+        view.selectFlatPage(page);
+        updateControls();
     }
 
     /** Saves the closing (skip) signal once, from both close paths. */
@@ -262,6 +339,13 @@ public final class ContentGuideScreen extends Screen
     }
 
     @Override
+    public void tick()
+    {
+        super.tick();
+        syncServerPage();
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers)
     {
         if (keyCode == GLFW.GLFW_KEY_LEFT)
@@ -282,6 +366,7 @@ public final class ContentGuideScreen extends Screen
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)
     {
+        syncServerPage();
         renderBackground(graphics);
         drawPanel(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);

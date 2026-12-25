@@ -93,6 +93,26 @@ public final class ContentPackRuntime
         }
     }
 
+    /**
+     * P2b: one enabled guide together with the identity of the pack that
+     * contributed it. The server progress key is {@code (pack_id, guide_id,
+     * guide_version)} (ADR-001 D6); the plain guide list does not carry its
+     * owning pack, so the sync layer reads this view instead.
+     */
+    public record InstalledGuide(PackIdentity identity, ContentPackGuide guide)
+    {
+        public InstalledGuide
+        {
+            if (identity == null || guide == null)
+                throw new IllegalArgumentException("installed guide requires identity and guide");
+        }
+
+        public String packId()
+        {
+            return identity.packId();
+        }
+    }
+
     /** Effective runtime state: pack contributions in application order. */
     private record State(Map<Path, PackContent> packs,
                          Map<Path, GuideInfo> guidePacks,
@@ -172,6 +192,60 @@ public final class ContentPackRuntime
             for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
                 if (!disabled.contains(entry.getKey())) merged.put(entry.getKey(), entry.getValue());
         return List.copyOf(merged.values());
+    }
+
+    /**
+     * P2b: enabled guides with their pack identity, in application order. This
+     * is the server's authoritative enabled-guide catalog for progress
+     * authorization and hello messages; disabled guides are absent.
+     */
+    public static synchronized List<InstalledGuide> installedGuides()
+    {
+        syncWithIonicCatalog();
+        Set<String> disabled = disabledIds(current);
+        Map<String, InstalledGuide> merged = new LinkedHashMap<>();
+        for (PackContent content : current.packs().values())
+            for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
+                if (!disabled.contains(entry.getKey()))
+                    merged.put(entry.getKey(),
+                            new InstalledGuide(content.identity(), entry.getValue()));
+        return List.copyOf(merged.values());
+    }
+
+    /**
+     * P2b: every guide id declared by a loaded pack (installed, rejected or
+     * explicitly disabled). Used to tell "disabled guide" from "unknown guide"
+     * without consulting client state.
+     */
+    public static synchronized Set<String> guideDeclaredIds()
+    {
+        syncWithIonicCatalog();
+        Set<String> declared = new LinkedHashSet<>();
+        for (GuideInfo info : current.guidePacks().values()) declared.addAll(info.declaredIds());
+        for (PackContent content : current.packs().values()) declared.addAll(content.guides().keySet());
+        return Set.copyOf(declared);
+    }
+
+    /**
+     * P2b: declared guide ids covered by a manifest {@code disabled}/{@code
+     * removed} list. Other content ids in the same lists are not reported.
+     */
+    public static synchronized Set<String> guideDisabledIds()
+    {
+        syncWithIonicCatalog();
+        Set<String> declared = new LinkedHashSet<>();
+        for (GuideInfo info : current.guidePacks().values()) declared.addAll(info.declaredIds());
+        for (PackContent content : current.packs().values()) declared.addAll(content.guides().keySet());
+        Set<String> disabled = disabledIds(current);
+        disabled.retainAll(declared);
+        return Set.copyOf(disabled);
+    }
+
+    /** P2b: whether one guide id was explicitly disabled by a manifest list. */
+    public static synchronized boolean isGuideDisabled(String guideId)
+    {
+        if (guideId == null || guideId.isBlank()) return false;
+        return guideDisabledIds().contains(guideId.trim());
     }
 
     /** One applied guide by id; empty when no such guide is installed. */

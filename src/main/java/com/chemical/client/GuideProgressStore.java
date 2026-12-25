@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -20,11 +22,17 @@ import java.util.TreeMap;
  *
  * <p>One entry per guide version stores the last flat page, whether the last
  * page was reached ({@code completed}), and whether the player closed the guide
- * before reaching it ({@code skipped}). The data lives in
- * {@code config/chemical/guide-progress.json} and is purely a read-only
- * convenience for {@link ContentGuideScreen}: it never unlocks or locks
- * content, never forces a tutorial, and is never written to a save or sent over
- * the network, so gameplay and multiplayer state are unchanged.</p>
+ * before reaching it ({@code skipped}).</p>
+ *
+ * <p>P2b (ADR-001 D6): this file is the <em>local</em> authority only when no
+ * guide channel is present (old server, legacy environment) or the server
+ * explicitly says the legacy guide system is active. When a current server
+ * sends the hello/snapshot protocol, {@link GuideClientSync} keeps the server
+ * mirror in memory and sends actions; this file is then never written from
+ * server data and remains untouched as a read-only backup. A one-time import
+ * of these entries may be uploaded only when the server hello allows it; the
+ * server refuses to overwrite existing entries and this file is never deleted
+ * or modified by that import. Gameplay is never gated by either store.</p>
  *
  * <p>On disk the layout is versioned and additive:</p>
  * <pre>{@code
@@ -157,6 +165,24 @@ public final class GuideProgressStore
         if (versions == null) return DEFAULT;
         Entry entry = versions.get(guideVersion);
         return entry == null ? DEFAULT : entry;
+    }
+
+    /** One stored guide version, used by the conservative legacy import path. */
+    public record Stored(String guideId, int guideVersion, Entry entry)
+    {
+    }
+
+    /**
+     * Immutable list of every stored entry in guide-id/version order. The
+     * legacy import reads this view but never writes the file.
+     */
+    public synchronized List<Stored> storedEntries()
+    {
+        List<Stored> result = new ArrayList<>();
+        for (Map.Entry<String, Map<Integer, Entry>> guide : guides.entrySet())
+            for (Map.Entry<Integer, Entry> version : guide.getValue().entrySet())
+                result.add(new Stored(guide.getKey(), version.getKey(), version.getValue()));
+        return List.copyOf(result);
     }
 
     /**

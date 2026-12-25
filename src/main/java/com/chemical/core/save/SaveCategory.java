@@ -34,6 +34,12 @@ public record SaveCategory(String id)
      * state, base kind) plus the reused process container/settings payload.
      */
     public static final SaveCategory MULTIBLOCK = new SaveCategory("multiblock");
+    /**
+     * P2b per-player guide progress (ADR-001 D6). Stored in the player's Forge
+     * persistent data, not in a block entity; the category exists so the same
+     * SaveSchema/MigrationRegistry contract covers this additive player tag.
+     */
+    public static final SaveCategory GUIDE_PROGRESS = new SaveCategory("guide_progress");
 
     public SaveCategory
     {

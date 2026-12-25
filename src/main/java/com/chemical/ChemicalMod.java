@@ -137,6 +137,9 @@ public class ChemicalMod
                         com.chemical.menu.MultiblockMenu::fromBuffer));
 
         com.chemical.network.ChemicalNetwork.init();
+        // P2b: optional guide channel + server progress listeners (ADR-001 D6).
+        com.chemical.guide.GuideNetwork.init();
+        com.chemical.guide.GuideServer.install();
 
         // BE types resolve their block arrays lazily, at registration time
         ChemicalRegistries.VESSEL_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("vessel",

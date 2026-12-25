@@ -4,6 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -112,6 +115,73 @@ public record ContentPackGuide(String id, int version, String titleKey, List<Cha
                 if (page == null)
                     throw new IllegalArgumentException("chapter '" + titleKey + "' has a null page");
         }
+    }
+
+    /** Total pages across all chapters (the server's progress page bound). */
+    public int totalPages()
+    {
+        int total = 0;
+        for (Chapter chapter : chapters)
+            total += chapter.pages().size();
+        return total;
+    }
+
+    /**
+     * Stable content digest used by the P2b guide hello/sync (ADR-001 §8.3,
+     * NV-6). It covers the id, version, title and every chapter/page/line text
+     * key, never the pack identity: two sides that install the same guide
+     * content compute the same value, and any content or page-count change
+     * produces a different one. The first 8 bytes of SHA-256 form the long
+     * carried on the wire (collisions are theoretically possible but this is
+     * only a mismatch detector for non-gameplay progress, not an integrity
+     * boundary).
+     */
+    public long contentDigest()
+    {
+        try
+        {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            feedString(digest, "chemical-guide-v1");
+            feedString(digest, id);
+            feedInt(digest, version);
+            feedString(digest, titleKey);
+            feedInt(digest, chapters.size());
+            for (Chapter chapter : chapters)
+            {
+                feedString(digest, chapter.titleKey());
+                feedInt(digest, chapter.pages().size());
+                for (Page page : chapter.pages())
+                {
+                    feedString(digest, page.titleKey());
+                    feedInt(digest, page.lineKeys().size());
+                    for (String line : page.lineKeys()) feedString(digest, line);
+                }
+            }
+            byte[] hash = digest.digest();
+            long value = 0L;
+            for (int index = 0; index < 8; index++)
+                value = (value << 8) | (hash[index] & 0xFFL);
+            return value;
+        }
+        catch (NoSuchAlgorithmException e)
+        {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    private static void feedString(MessageDigest digest, String value)
+    {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        feedInt(digest, bytes.length);
+        digest.update(bytes);
+    }
+
+    private static void feedInt(MessageDigest digest, int value)
+    {
+        digest.update((byte) (value >>> 24));
+        digest.update((byte) (value >>> 16));
+        digest.update((byte) (value >>> 8));
+        digest.update((byte) value);
     }
 
     /** One page: a translated title and at least one translated text line. */

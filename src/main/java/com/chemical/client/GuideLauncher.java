@@ -19,9 +19,13 @@ import java.util.List;
  * {@code disabled}/{@code removed} list matching a guide id also produce the
  * empty state, never the legacy screen.</p>
  *
- * <p>The runtime guide list is populated by the common content-pack load, so
- * no client network sync is needed. Writing progress stays client-local in
- * {@link GuideProgressStore}.</p>
+ * <p>The runtime guide list is populated by the common content-pack load. P2b
+ * (ADR-001 D6): when a current server has sent its hello, the server state and
+ * its matching guide set (id/version/page count/digest) override the local
+ * view; a protocol mismatch shows ERROR instead of falling back to the old
+ * screen. Without the optional guide channel (old server/legacy environment)
+ * the P2a local behavior and {@link GuideProgressStore} remain active. A
+ * pending hello or channel-less peer therefore never blocks opening guides.</p>
  */
 public final class GuideLauncher
 {
@@ -45,6 +49,13 @@ public final class GuideLauncher
     /** Current state derived from the loaded content packs. */
     public static State state()
     {
+        State override = GuideClientSync.stateOverride();
+        if (override != null)
+        {
+            if (override == State.AVAILABLE)
+                return availableGuides().isEmpty() ? State.EMPTY : State.AVAILABLE;
+            return override;
+        }
         List<ContentPackGuide> guides;
         try
         {
@@ -89,7 +100,7 @@ public final class GuideLauncher
         if (guides == null || guides.isEmpty()) return List.of();
         List<ContentPackGuide> usable = new ArrayList<>();
         for (ContentPackGuide guide : guides)
-            if (usable(guide)) usable.add(guide);
+            if (usable(guide) && GuideClientSync.isAvailable(guide)) usable.add(guide);
         return List.copyOf(usable);
     }
 

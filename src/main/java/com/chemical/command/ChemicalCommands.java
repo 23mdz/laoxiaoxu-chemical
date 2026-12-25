@@ -1417,6 +1417,9 @@ public final class ChemicalCommands
                 source.sendFailure(Component.literal("  no error detail reported"));
             return 0;
         }
+        // P2b: guide enable/disable/content changes require a fresh hello and
+        // progress snapshot for every online player (ADR-001 D6).
+        com.chemical.guide.GuideServer.resyncAll(source.getServer());
         source.sendSuccess(() -> Component.literal(
                 "content reload: " + result.summary() + " from " + directory), false);
         for (String warning : result.warnings())
@@ -1508,6 +1511,8 @@ public final class ChemicalCommands
         com.chemical.chemistry.quality.BudgetRegistry.reload();
         // V6: challenge switches are data too, so /chemical reload re-reads them
         ChallengeMode.reload();
+        // P2b: content reload can change the enabled guide set/versions.
+        com.chemical.guide.GuideServer.resyncAll(source.getServer());
         source.sendSuccess(() -> Component.literal(
                 "reloaded data tables: " + com.chemical.chemistry.SubstanceManager.all().size()
                         + " substances, " + com.chemical.reaction.ReactionRegistry.all().size()
