@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.Logger;
@@ -215,6 +216,7 @@ public class ChemicalMod
         registerCreativeTab();
 
         bus.addListener(this::clientSetup);
+        bus.addListener(ChemicalMod::commonSetup);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelTick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::onLevelUnload);
@@ -339,6 +341,37 @@ public class ChemicalMod
             // P2.9: world-in gauge readout on the crosshair (client-only, read-only)
             com.chemical.client.GaugeOverlay.install();
         });
+    }
+
+    /**
+     * P4b-1: bind declared world devices after the Forge registries freeze and
+     * before any world tick. Add-ons declare their world devices during mod
+     * construction (the declaration phase); failing devices stay unavailable
+     * and never crash the game.
+     */
+    private static void commonSetup(FMLCommonSetupEvent event)
+    {
+        event.enqueueWork(ChemicalMod::bindWorldDevices);
+    }
+
+    private static void bindWorldDevices()
+    {
+        com.chemical.world.api.WorldDeviceRegistry.BindReport report =
+                com.chemical.world.api.WorldDevices.bind(
+                        com.chemical.world.api.ForgeWorldDeviceBindingProbe.INSTANCE);
+        for (com.chemical.world.api.WorldDeviceRegistry.Entry entry : report.entries())
+        {
+            if (!entry.bound())
+            {
+                LOGGER.warn("World device {} unavailable: {} ({})",
+                        entry.id(), entry.failure(), entry.failureMessage());
+            }
+        }
+        if (report.bound() > 0 || report.unavailable() > 0)
+        {
+            LOGGER.info("World devices bound: {}, unavailable: {}",
+                    report.bound(), report.unavailable());
+        }
     }
 
     /** Runs the reference validator once after loading and logs the result. */

@@ -1,12 +1,22 @@
 /**
- * Minecraft-facing World Device SPI (ADR-001 D7, P4a).
+ * Minecraft-facing World Device SPI (ADR-001 D7, P4a contracts and P4b-1
+ * runtime base).
  *
  * <p>This package is the contract layer of the world device SPI. It owns the
  * namespaced world-device id, the two-phase registry (declaration and binding
  * validation), the versioned NBT envelope and the action codec/envelope
- * contracts. It deliberately does <em>not</em> register blocks, items, block
- * entities or menus, does not tick devices and does not send network packets;
- * those runtime pieces are P4b.</p>
+ * contracts, plus the P4b-1 runtime base ({@link com.chemical.world.api.WorldDeviceBlock},
+ * {@link com.chemical.world.api.WorldDeviceBlockEntity},
+ * {@link com.chemical.world.api.WorldDeviceRuntime} and its transient context).
+ * The base owns the server tick, lifecycle callbacks, exception isolation and
+ * envelope persistence. The platform still does <em>not</em> register blocks,
+ * items, block entities or menus, and does not send network packets; menus,
+ * network actions and the minimal add-on example remain P4b-2.</p>
+ *
+ * <p>The base mod binds declared devices in common setup, after the Forge
+ * registries freeze and before any world tick; add-ons declare their
+ * descriptors during mod construction. A device whose binding fails stays
+ * unavailable and never crashes the game.</p>
  *
  * <p>The older pure-Java {@code com.chemical.api.DeviceSpi} stays unchanged
  * and headless add-ons can keep using it. A world device may optionally bind
