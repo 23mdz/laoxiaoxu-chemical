@@ -87,8 +87,13 @@ class ContentOwnershipTest
         assertTrue(core.contains("water"));
         assertTrue(core.containsAll(SubstanceLayersRegistry.substances().keySet()));
         assertEquals(60, ContentOwnership.coreIds(ContentOwnership.Kind.ELEMENT).size());
-        assertEquals(Set.of("water"), CoreContent.CORE_IDS,
-                "P3b-0 must not widen the P3a deletion protection");
+        assertTrue(CoreContent.CORE_IDS.containsAll(core),
+                "P3b-1 protects water plus every element-derived substance record");
+        assertTrue(CoreContent.CORE_IDS.containsAll(
+                        ContentOwnership.coreIds(ContentOwnership.Kind.ELEMENT)),
+                "P3b-1 protects the 60 element symbols too");
+        assertEquals(1 + 60 + 62, CoreContent.CORE_IDS.size(),
+                "water plus 60 elements plus 62 element substances");
     }
 
     @Test

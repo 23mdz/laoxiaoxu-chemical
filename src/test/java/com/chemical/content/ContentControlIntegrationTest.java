@@ -1,5 +1,7 @@
 package com.chemical.content;
 
+import com.chemical.api.Substance;
+import com.chemical.api.SubstanceState;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.client.GuideLauncher;
 import com.chemical.core.guide.GuideAckStatus;
@@ -18,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -237,6 +240,72 @@ class ContentControlIntegrationTest
         finally
         {
             ContentPackTestSupport.release(owned);
+        }
+    }
+
+    /**
+     * P3b-1: element symbols and element-derived runtime substances join water
+     * in the core set. A deletion-only manifest and a content-pack transaction
+     * can neither remove the registered records nor turn them into guide
+     * disable signals, and both report one bounded core-id warning.
+     */
+    @Test
+    void elementCoreIdsSurviveDeletionOnlyAndPackTransactions() throws IOException
+    {
+        Map<String, Boolean> ownedWater = ContentPackTestSupport.ensureSubstances("water");
+        List<String> added = new java.util.ArrayList<>();
+        try
+        {
+            if (SubstanceManager.get("element_fe").isEmpty())
+            {
+                SubstanceManager.register(new Substance("element_fe", "Fe", "Iron", "铁",
+                        SubstanceState.SOLID, 0xFF808080, 7.874, 55.845, 1538.0, 2862.0,
+                        Set.of("element")));
+                added.add("element_fe");
+            }
+            if (SubstanceManager.get("carbon_graphite").isEmpty())
+            {
+                SubstanceManager.register(new Substance("carbon_graphite", "C", "Graphite", "石墨",
+                        SubstanceState.SOLID, 0xFF333333, 2.267, 12.011, 3550.0, 4027.0,
+                        Set.of("element")));
+                added.add("carbon_graphite");
+            }
+
+            ContentPackLoader.apply(ContentPackManifest.parse(JsonParser.parseString(
+                    "{\"schema_version\":1,\"disabled\":[\"Fe\",\"H\",\"element_fe\","
+                            + "\"carbon_graphite\"],\"removed\":[\"element_fe\",\"water\"]}")
+                    .getAsJsonObject()));
+            assertTrue(SubstanceManager.get("water").isPresent(),
+                    "water must survive a manifest deletion request");
+            assertTrue(SubstanceManager.get("element_fe").isPresent(),
+                    "an element_* runtime substance must survive a manifest deletion request");
+            assertTrue(SubstanceManager.get("carbon_graphite").isPresent(),
+                    "an explicit element profile must survive a manifest deletion request");
+            assertFalse(ContentPackRuntime.isGuideDisabled("element_fe"));
+            assertFalse(ContentPackRuntime.isGuideDisabled("Fe"));
+
+            Path dir = guidePack("element_deleter",
+                    guideManifest("element_deleter", "element_guide",
+                            "\"disabled\":[\"Fe\",\"element_fe\",\"carbon_graphite\",\"water\"],"),
+                    "element_guide");
+            ContentPackLoadReport report = ContentPackLoader.loadPlanned(dir);
+            assertFalse(report.hasErrors(), report.summary());
+            assertTrue(SubstanceManager.get("water").isPresent(),
+                    "water must survive a content-pack deletion transaction");
+            assertTrue(SubstanceManager.get("element_fe").isPresent(),
+                    "element_fe must survive a content-pack deletion transaction");
+            assertTrue(SubstanceManager.get("carbon_graphite").isPresent(),
+                    "carbon_graphite must survive a content-pack deletion transaction");
+            assertTrue(report.warnings().stream()
+                            .anyMatch(w -> w.contains("core id") && w.contains("element_fe")),
+                    report.warnings().toString());
+            assertTrue(ContentPackRuntime.findGuide("element_guide").isPresent(),
+                    "the pack's own guide still applies");
+        }
+        finally
+        {
+            for (String id : added) SubstanceManager.remove(id);
+            ContentPackTestSupport.release(ownedWater);
         }
     }
 

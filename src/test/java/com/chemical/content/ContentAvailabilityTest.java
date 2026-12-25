@@ -23,7 +23,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -208,7 +207,10 @@ class ContentAvailabilityTest
             assertEquals(208, ChemicalApi.BUILTIN_SUBSTANCE_COUNT);
             assertEquals(208, ChemicalApi.substances().size(),
                     "disabling the official pack must not shrink the 208-entry ownership catalogue");
-            assertEquals(Set.of("water"), CoreContent.CORE_IDS);
+            assertEquals(1 + 60 + 62, CoreContent.CORE_IDS.size(),
+                    "P3b-1 protects water, the 60 elements and the 62 element substances");
+            assertTrue(CoreContent.CORE_IDS.contains("water"));
+            assertTrue(CoreContent.CORE_IDS.contains("element_fe"));
         }
         finally
         {

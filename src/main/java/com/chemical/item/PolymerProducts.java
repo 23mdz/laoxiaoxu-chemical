@@ -230,15 +230,32 @@ public final class PolymerProducts
             tooltip.add(Component.translatable("chemical.polymer.feedstock", feedstock)
                     .withStyle(ChatFormatting.GRAY));
         }
-        for (RawMaterials.Content component : product.components())
-            tooltip.add(Component.translatable("chemical.raw_material.content",
-                            component.resolvedFormula(), formatGrams(component.gramsPerItem()))
-                    .withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.addAll(compositionLines(product));
         if (product.burnTicks() > 0)
             tooltip.add(Component.translatable("chemical.polymer.fuel_value",
                             String.format(Locale.ROOT, "%.1f", product.burnTicks() / 20.0))
                     .withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable(product.hintKey()).withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /**
+     * Tooltip lines of the declared composition. P3b-1: a component whose
+     * substance definition is missing (or whose formula is blank) is omitted
+     * instead of throwing; resolved components keep the historical line.
+     */
+    static List<Component> compositionLines(Product product)
+    {
+        if (product == null) return List.of();
+        List<Component> lines = new ArrayList<>();
+        for (RawMaterials.Content component : product.components())
+        {
+            String formula = component.resolvedFormula();
+            if (formula == null || formula.isBlank()) continue;
+            lines.add(Component.translatable("chemical.raw_material.content",
+                            formula, formatGrams(component.gramsPerItem()))
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return lines;
     }
 
     /** Feedstock substance name for logs / docs (English name, id fallback). */

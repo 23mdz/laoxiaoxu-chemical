@@ -36,10 +36,27 @@ import java.util.stream.Stream;
  * so legacy gameplay behaviour is untouched; {@link #getOrAlias(String)} is the
  * family-facing lookup, while {@link #variantsOf(String)} still exposes the
  * legacy variant types.</p>
+ *
+ * <p>P3b-1 splits the table into two views. The <em>active</em> catalog is
+ * {@link #TYPES}: lookups, families, variants, creative tabs and gameplay only
+ * ever see it, and a content-pack deletion may remove an id from it. The
+ * <em>registration</em> catalog is a separate append-only record of every type
+ * loaded since the last reload; it is what {@link #registrationCatalog()} feeds
+ * to the base-JAR Forge registration in {@code ChemicalMod}, so a disabled or
+ * deleted apparatus definition never loses its item/block registration and old
+ * saves keep loading. In the default state the two catalogs contain the same
+ * 107 bundled types (99 variants + 8 family-only ids, 71 of them non-family
+ * legacy variants) and all of them stay active and visible.</p>
  */
 public final class ApparatusRegistry
 {
     private static final Map<String, ApparatusType> TYPES = new HashMap<>();
+    /**
+     * Every type ever registered since the last {@link #clearTables()} /
+     * {@link #reload()}, including types deactivated by a content-pack deletion.
+     * Never touched by {@link #remove(String)}; this is the registration shell.
+     */
+    private static final Map<String, ApparatusType> REGISTRATION = new LinkedHashMap<>();
     /** family id -> legacy variant ids, in families.json order. */
     private static final Map<String, List<String>> FAMILY_VARIANTS = new LinkedHashMap<>();
     /** legacy apparatus id -> family + variant, from aliases.json. */
@@ -62,9 +79,14 @@ public final class ApparatusRegistry
     public static synchronized void register(ApparatusType t)
     {
         TYPES.put(t.id(), t);
+        REGISTRATION.put(t.id(), t);
     }
 
-    /** Deletes a registered apparatus (content pack / disable list). */
+    /**
+     * Deletes a registered apparatus from the active catalog (content pack /
+     * disable list). The registration catalog keeps the type, because Forge
+     * items/blocks cannot be unregistered and old saves must still resolve.
+     */
     public static synchronized void remove(String id)
     {
         TYPES.remove(id);
@@ -72,13 +94,14 @@ public final class ApparatusRegistry
     }
 
     /**
-     * Immutable snapshot of the apparatus tables (types, families, aliases and
-     * the load flag), used by the content-pack transaction rollback
+     * Immutable snapshot of the apparatus tables (types, families, aliases, the
+     * registration shell and the load flag), used by the content-pack transaction rollback
      * (ADR-001 D4/P1b).
      */
     public record Snapshot(Map<String, ApparatusType> types,
                            Map<String, List<String>> familyVariants,
                            Map<String, Alias> aliases,
+                           Map<String, ApparatusType> registered,
                            boolean builtinLoaded)
     {
         public Snapshot
@@ -90,13 +113,14 @@ public final class ApparatusRegistry
                     families.put(entry.getKey(), List.copyOf(entry.getValue()));
             familyVariants = Collections.unmodifiableMap(families);
             aliases = Map.copyOf(aliases);
+            registered = registered == null ? Map.of() : Map.copyOf(registered);
         }
     }
 
     /** Captures the current apparatus tables. */
     public static synchronized Snapshot snapshot()
     {
-        return new Snapshot(TYPES, FAMILY_VARIANTS, ALIASES, builtinLoaded);
+        return new Snapshot(TYPES, FAMILY_VARIANTS, ALIASES, REGISTRATION, builtinLoaded);
     }
 
     /** Restores a snapshot taken by {@link #snapshot()} and rebuilds the port view. */
@@ -110,6 +134,8 @@ public final class ApparatusRegistry
             FAMILY_VARIANTS.put(entry.getKey(), new ArrayList<>(entry.getValue()));
         ALIASES.clear();
         ALIASES.putAll(snapshot.aliases());
+        REGISTRATION.clear();
+        REGISTRATION.putAll(snapshot.registered());
         builtinLoaded = snapshot.builtinLoaded();
         PortRegistry.rebuildFromApparatus();
     }
@@ -127,6 +153,7 @@ public final class ApparatusRegistry
     static synchronized void clearTables()
     {
         TYPES.clear();
+        REGISTRATION.clear();
         FAMILY_VARIANTS.clear();
         ALIASES.clear();
     }
@@ -202,10 +229,31 @@ public final class ApparatusRegistry
         if (known.isPresent()) return known.get();
         if (hasId && WARNED_UNKNOWN.add(id))
             com.chemical.ChemicalMod.LOGGER.warn("Unknown apparatus '{}' in item data - using a fallback", id);
-        ApparatusType beaker = TYPES.get("beaker");
+        // P3b-1: an empty active table (all definitions disabled/deleted) used to
+        // throw. Prefer the bundled beaker from the registration shell, then a
+        // deterministic first active/registered type, then a fixed placeholder.
+        ApparatusType fallback = fallbackFrom(TYPES);
+        if (fallback != null) return fallback;
+        fallback = fallbackFrom(REGISTRATION);
+        return fallback != null ? fallback : PLACEHOLDER;
+    }
+
+    /** Stable placeholder used only when no apparatus type is known at all. */
+    public static final String PLACEHOLDER_ID = "__placeholder";
+    /** Never-null neutral type for UI/rendering when the registries are empty. */
+    public static final ApparatusType PLACEHOLDER = new ApparatusType(
+            PLACEHOLDER_ID, "Unknown Apparatus", "未知器材", "tube", 0, List.of(), List.of(),
+            0xFF9A9A9A, "unknown apparatus placeholder", 1.0, PortType.GROUND_JOINT, List.of());
+
+    /** Beaker first, then the lexicographically smallest id (never HashMap order). */
+    private static ApparatusType fallbackFrom(Map<String, ApparatusType> types)
+    {
+        ApparatusType beaker = types.get("beaker");
         if (beaker != null) return beaker;
-        return TYPES.values().stream().findFirst()
-                .orElseThrow(() -> new IllegalStateException("no apparatus registered"));
+        ApparatusType first = null;
+        for (ApparatusType type : types.values())
+            if (first == null || type.id().compareTo(first.id()) < 0) first = type;
+        return first;
     }
 
     /**
@@ -290,6 +338,20 @@ public final class ApparatusRegistry
         var list = new ArrayList<>(TYPES.values());
         list.sort(Comparator.comparing(ApparatusType::id));
         return list;
+    }
+
+    /**
+     * P3b-1 Forge-registration view: every type loaded since the last reload,
+     * including types a content pack removed from the active catalog. Sorted by
+     * id so the registration order matches the former {@code sorted()} loop.
+     * By default this is the same 107 bundled types as the active catalog, and
+     * every one of them is active and visible.
+     */
+    public static synchronized List<ApparatusType> registrationCatalog()
+    {
+        var list = new ArrayList<>(REGISTRATION.values());
+        list.sort(Comparator.comparing(ApparatusType::id));
+        return List.copyOf(list);
     }
 
     public static synchronized void loadBuiltin()

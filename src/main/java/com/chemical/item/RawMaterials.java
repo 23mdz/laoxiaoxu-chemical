@@ -1,5 +1,6 @@
 package com.chemical.item;
 
+import com.chemical.api.Substance;
 import com.chemical.chemistry.FormulaParser;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.container.IChemicalContainer;
@@ -62,12 +63,25 @@ public final class RawMaterials
         public String resolvedFormula()
         {
             if (formula != null) return formula;
-            return SubstanceManager.getOrThrow(substanceId).formula();
+            if (substanceId == null) return "";
+            // P3b-1: a missing definition (disabled/official content or an old
+            // save id) must not crash tooltips or element accounting. The empty
+            // formula is omitted from tooltips and contributes no elements.
+            return SubstanceManager.get(substanceId).map(Substance::formula).orElse("");
         }
 
         public double molarMass()
         {
-            return FormulaParser.parse(resolvedFormula()).molarMass();
+            String resolved = resolvedFormula();
+            if (resolved == null || resolved.isBlank()) return 0.0;
+            try
+            {
+                return FormulaParser.parse(resolved).molarMass();
+            }
+            catch (RuntimeException e)
+            {
+                return 0.0;
+            }
         }
 
         /** Moles of this component in one item. */
@@ -146,15 +160,26 @@ public final class RawMaterials
         List<Content> contents = of(stack);
         if (contents.isEmpty()) return;
         for (Content content : contents)
-        {
-            tooltip.add(Component.translatable("chemical.raw_material.content",
-                            content.resolvedFormula(), formatGrams(content.gramsPerItem()))
-                    .withStyle(ChatFormatting.GRAY));
-        }
+            tooltip.addAll(tooltipLines(content));
         var key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String hintKey = key == null ? null : HINT_KEYS.get(key.getPath());
         if (hintKey != null)
             tooltip.add(Component.translatable(hintKey).withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /**
+     * Tooltip lines of one declared component. P3b-1: a component whose
+     * substance definition is missing (or whose formula is blank) is omitted;
+     * the text for a resolved component is exactly the historical line.
+     */
+    static List<Component> tooltipLines(Content content)
+    {
+        if (content == null) return List.of();
+        String formula = content.resolvedFormula();
+        if (formula == null || formula.isBlank()) return List.of();
+        return List.of(Component.translatable("chemical.raw_material.content",
+                        formula, formatGrams(content.gramsPerItem()))
+                .withStyle(ChatFormatting.GRAY));
     }
 
     /** Elements (symbol -> moles) contributed by {@code count} items. */
@@ -176,8 +201,9 @@ public final class RawMaterials
             String substanceId = entry.getKey();
             Double grams = entry.getValue();
             if (grams == null || !(grams > 0.0)) continue;
-            if (!SubstanceManager.get(substanceId).isPresent()) continue;
-            addElements(total, SubstanceManager.getOrThrow(substanceId).formula(), grams);
+            String formula = SubstanceManager.get(substanceId).map(Substance::formula).orElse(null);
+            if (formula == null || formula.isBlank()) continue;
+            addElements(total, formula, grams);
         }
         return total;
     }

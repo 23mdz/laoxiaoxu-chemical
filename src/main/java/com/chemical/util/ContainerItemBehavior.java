@@ -241,12 +241,24 @@ public final class ContainerItemBehavior
     /**
      * Creates a stack of the apparatus with the given capacity variant,
      * regardless of whether it is registered as glassware or as a block item.
+     * P3b-1: a missing item (deleted/unknown apparatus) resolves to
+     * {@link ItemStack#EMPTY} instead of throwing, so legacy NBT and command
+     * paths keep working when an official definition is unavailable.
      */
     public static ItemStack makeStack(String apparatusId, int capacity)
     {
-        Item item = com.chemical.ChemicalRegistries.apparatusItem(apparatusId);
-        if (item == null)
-            throw new IllegalStateException("apparatus not registered: " + apparatusId);
+        return makeStack(apparatusId, capacity,
+                com.chemical.ChemicalRegistries.apparatusItem(apparatusId));
+    }
+
+    /**
+     * Package-private seam for the missing-item guard: the public method
+     * resolves the Forge item first (which needs the game bootstrap), while
+     * tests can call this overload directly with {@code item == null}.
+     */
+    static ItemStack makeStack(String apparatusId, int capacity, Item item)
+    {
+        if (item == null) return ItemStack.EMPTY;
         var type = com.chemical.apparatus.ApparatusRegistry.getOrFallback(apparatusId);
         ItemStack stack = new ItemStack(item);
         stack.getOrCreateTag();

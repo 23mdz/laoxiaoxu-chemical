@@ -25,14 +25,14 @@ import java.util.Objects;
  *   <li>{@link Status#available()} - {@code present && enabled}.</li>
  * </ul>
  *
- * <p>Defaults are all enabled and (once loaded) present. P3a deliberately keeps
- * loading the 207 non-water official substances, 147 reactions and the 99
+ * <p>Defaults are all enabled and (once loaded) present. P3a/P3b-1 deliberately
+ * keep loading the 207 non-water official substances, 147 reactions and the 99
  * apparatus variants (107 types) through the existing loaders even when
  * {@code chemical_official} is disabled, so in that configuration official content remains
  * {@code present=true} while {@code enabled=false} and {@code available=false}.
  * This query only reports that state; it is not consulted by gameplay, guide or
  * loader code and never flips behaviour. Disabling or re-enabling content stays
- * the loader's job (P3b-1 and later).</p>
+ * the loader's job (P3b-2 and later).</p>
  *
  * <p>Like {@link ContentOwnership}, this type is not part of the stable
  * {@code com.chemical.api} 1.1.0 surface; exposing it there is an additive

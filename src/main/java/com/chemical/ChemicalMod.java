@@ -91,7 +91,9 @@ public class ChemicalMod
         com.chemical.content.ContentPackLoader.loadAndApply();
         logContentProblems();
 
-        for (ApparatusType t : ApparatusRegistry.sorted())
+        // P3b-1: Forge registration uses the registration shell, not the active
+        // catalog, so a disabled/deleted definition keeps its item/block ids.
+        for (ApparatusType t : ApparatusRegistry.registrationCatalog())
             ChemicalRegistries.registerApparatus(t);
         ChemicalRegistries.registerGenericApparatus();
         ChemicalRegistries.registerMachines();
