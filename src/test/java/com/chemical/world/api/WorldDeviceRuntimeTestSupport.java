@@ -84,6 +84,7 @@ final class WorldDeviceRuntimeTestSupport
         int unloadCalls;
         int removedCalls;
         int menuCalls;
+        int actionCalls;
         CompoundTag payload = new CompoundTag();
         CompoundTag loadedData;
         int loadedVersion = -1;
@@ -102,6 +103,8 @@ final class WorldDeviceRuntimeTestSupport
         RuntimeException unloadError;
         RuntimeException removedError;
         RuntimeException menuError;
+        RuntimeException actionError;
+        WorldDeviceActionEnvelope seenAction;
 
         @Override
         public void onPlaced(WorldDeviceContext context)
@@ -203,6 +206,19 @@ final class WorldDeviceRuntimeTestSupport
             if (menuError != null)
             {
                 throw menuError;
+            }
+        }
+
+        @Override
+        public void onAction(WorldDeviceActionEnvelope envelope, WorldDeviceContext context)
+        {
+            events.add("onAction");
+            actionCalls++;
+            seenAction = envelope;
+            capture(context);
+            if (actionError != null)
+            {
+                throw actionError;
             }
         }
 

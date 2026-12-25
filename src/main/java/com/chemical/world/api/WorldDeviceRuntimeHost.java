@@ -83,6 +83,15 @@ final class WorldDeviceRuntimeHost
         return tickDisabled;
     }
 
+    /** True while the device is bound and the runtime is READY or ACTIVE. */
+    boolean usable()
+    {
+        return device != null
+                && (state == WorldDeviceLifecycle.READY
+                        || state == WorldDeviceLifecycle.ACTIVE)
+                && !tickDisabled;
+    }
+
     WorldDeviceSpi device()
     {
         return device;
@@ -353,7 +362,7 @@ final class WorldDeviceRuntimeHost
         onRemoved();
     }
 
-    /** Menu placeholder (P4b-2 pre-checks are not part of this slice). */
+    /** Menu-open callback, called by the platform menu helper after its checks. */
     void onMenuOpened()
     {
         if (state != WorldDeviceLifecycle.READY && state != WorldDeviceLifecycle.ACTIVE)
@@ -373,6 +382,45 @@ final class WorldDeviceRuntimeHost
         catch (RuntimeException error)
         {
             record(WorldDeviceFailure.Kind.ON_MENU_OPENED_CALLBACK_FAILED, describe(error));
+        }
+        finally
+        {
+            context.close();
+        }
+    }
+
+    /**
+     * Dispatches one already-validated action envelope to the runtime. Any
+     * {@link RuntimeException} from {@code onAction} is recorded and isolated;
+     * the device keeps ticking.
+     *
+     * @return true only when the runtime callback completed without throwing
+     */
+    boolean onAction(WorldDeviceActionEnvelope envelope)
+    {
+        if (envelope == null || !deviceId.equals(envelope.deviceId()))
+        {
+            return false;
+        }
+        if (state != WorldDeviceLifecycle.READY && state != WorldDeviceLifecycle.ACTIVE)
+        {
+            return false;
+        }
+        WorldDeviceRuntime runtime = ensureRuntime();
+        if (runtime == null)
+        {
+            return false;
+        }
+        WorldDeviceContext context = newContext();
+        try
+        {
+            runtime.onAction(envelope, context);
+            return true;
+        }
+        catch (RuntimeException error)
+        {
+            record(WorldDeviceFailure.Kind.ACTION_CALLBACK_FAILED, describe(error));
+            return false;
         }
         finally
         {

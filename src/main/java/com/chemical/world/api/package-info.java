@@ -1,6 +1,6 @@
 /**
- * Minecraft-facing World Device SPI (ADR-001 D7, P4a contracts and P4b-1
- * runtime base).
+ * Minecraft-facing World Device SPI (ADR-001 D7, P4a contracts, P4b-1
+ * runtime base and P4b-2a menu helper).
  *
  * <p>This package is the contract layer of the world device SPI. It owns the
  * namespaced world-device id, the two-phase registry (declaration and binding
@@ -9,9 +9,20 @@
  * {@link com.chemical.world.api.WorldDeviceBlockEntity},
  * {@link com.chemical.world.api.WorldDeviceRuntime} and its transient context).
  * The base owns the server tick, lifecycle callbacks, exception isolation and
- * envelope persistence. The platform still does <em>not</em> register blocks,
- * items, block entities or menus, and does not send network packets; menus,
- * network actions and the minimal add-on example remain P4b-2.</p>
+ * envelope persistence. {@link com.chemical.world.api.WorldDeviceMenus} adds
+ * the P4b-2a menu path: it validates distance, {@code mayInteract}, online
+ * state and device availability, opens an add-on-created menu and invokes
+ * {@code onMenuOpened} only after a successful open. The add-on still registers
+ * and owns its {@code MenuType} and client screen, and the platform still does
+ * <em>not</em> register blocks, items, block entities or menus.</p>
+ *
+ * <p>The optional world-device action channel lives in
+ * {@code com.chemical.world.network}
+ * ({@link com.chemical.world.network.WorldDeviceActionNetwork}); it carries
+ * bounded C2S action intents through the P4a envelope/codec checks and returns
+ * only a minimal S2C acknowledgement/reject code. It deliberately does not
+ * implement a full state broadcast or mirror, and the minimal add-on example
+ * remains P4b-2.</p>
  *
  * <p>The base mod binds declared devices in common setup, after the Forge
  * registries freeze and before any world tick; add-ons declare their

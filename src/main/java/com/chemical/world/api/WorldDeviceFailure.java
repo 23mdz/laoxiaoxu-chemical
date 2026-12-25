@@ -42,6 +42,8 @@ public record WorldDeviceFailure(Kind kind, String message)
         ON_REMOVED_CALLBACK_FAILED,
         /** The runtime {@code onMenuOpened} callback threw. */
         ON_MENU_OPENED_CALLBACK_FAILED,
+        /** The runtime {@code onAction} callback threw; the action is rejected. */
+        ACTION_CALLBACK_FAILED,
         /** Stored NBT was left untouched (legacy, future, mismatched or malformed). */
         LOAD_PRESERVED,
         /** A save was refused and the stored NBT was left untouched. */

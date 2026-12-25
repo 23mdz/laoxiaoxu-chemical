@@ -141,6 +141,12 @@ public abstract class WorldDeviceBlockEntity extends BlockEntity
         return Optional.ofNullable(host.device());
     }
 
+    /** True while the device is bound and its runtime is READY or ACTIVE. */
+    public final boolean usable()
+    {
+        return host.usable();
+    }
+
     /**
      * Server tick entry point. Client-side calls are ignored. Forge installs
      * this through {@link WorldDeviceBlock#getTicker}.
@@ -167,13 +173,32 @@ public abstract class WorldDeviceBlockEntity extends BlockEntity
     }
 
     /**
-     * Placeholder entry point for the P4b-2 menu path. The P4b-2 platform
-     * menu helper calls this only after its distance/interaction checks; this
-     * slice performs no validation and only forwards the callback.
+     * Menu-open callback entry point. The platform menu helper
+     * ({@link WorldDeviceMenus#openMenu}) calls this only after its
+     * distance/interaction/availability checks and a successful add-on menu
+     * open; the runtime callback is isolated by the host.
      */
     public final void notifyMenuOpened()
     {
         host.onMenuOpened();
+    }
+
+    /**
+     * Dispatches one server-validated action envelope to the runtime. The
+     * network dispatcher performs the online/distance/permission/ownership/
+     * version/rate checks first; this method only re-checks that the envelope
+     * targets this device and that the device is READY or ACTIVE.
+     *
+     * @return true only when the runtime {@code onAction} callback completed
+     *         without throwing; failures are recorded and isolated
+     */
+    public final boolean notifyAction(WorldDeviceActionEnvelope envelope)
+    {
+        if (envelope == null || !deviceId.equals(envelope.deviceId()))
+        {
+            return false;
+        }
+        return host.onAction(envelope);
     }
 
     /** Called by {@link WorldDeviceBlock#setPlacedBy}; not part of the add-on API. */

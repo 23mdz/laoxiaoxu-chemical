@@ -143,6 +143,8 @@ public class ChemicalMod
         // P2b: optional guide channel + server progress listeners (ADR-001 D6).
         com.chemical.guide.GuideNetwork.init();
         com.chemical.guide.GuideServer.install();
+        // P4b-2a: optional world-device action channel (ADR-001 D7, §9.4).
+        com.chemical.world.network.WorldDeviceActionNetwork.init();
 
         // BE types resolve their block arrays lazily, at registration time
         ChemicalRegistries.VESSEL_BLOCK_ENTITY = ChemicalRegistries.BLOCK_ENTITIES.register("vessel",

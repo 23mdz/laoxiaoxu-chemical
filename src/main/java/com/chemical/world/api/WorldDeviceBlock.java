@@ -30,9 +30,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * </ul>
  *
  * <p>The block renders as {@link RenderShape#MODEL} by default; an add-on can
- * override {@link #getRenderShape} if it needs another shape. Menus,
- * networking and client screens belong to the add-on (P4b-2 wires the platform
- * menu helper).</p>
+ * override {@link #getRenderShape} if it needs another shape. The add-on still
+ * owns and registers its menu type and client screen; P4b-2a adds the platform
+ * menu helper ({@link WorldDeviceMenus#openMenu}) and the optional action
+ * channel in {@code com.chemical.world.network}.</p>
  */
 public abstract class WorldDeviceBlock extends BaseEntityBlock
 {

@@ -36,7 +36,8 @@ class WorldDeviceArchitectureTest
             "WorldDeviceValidation.java",
             "WorldDeviceBindingProbe.java",
             "WorldDeviceResources.java",
-            "WorldDeviceActionCodec.java");
+            "WorldDeviceActionCodec.java",
+            "WorldDeviceMenuRules.java");
 
     @Test
     void coreAndApiSourcesDoNotDependOnTheWorldPackage() throws IOException

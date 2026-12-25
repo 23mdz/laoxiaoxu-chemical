@@ -22,9 +22,9 @@ import net.minecraft.nbt.CompoundTag;
  * exception reach the server tick or chunk save path. Failure of a data or
  * tick callback ({@code load}, {@code onLoad}, {@code onPlaced}, {@code tick},
  * {@code save}, {@code onUnload}) disables the runtime for that block entity
- * and preserves the stored NBT. A failure of the menu placeholder only records
- * the failure; the device keeps ticking. The runtime is created lazily, only
- * after the block entity resolves a bound descriptor.</p>
+ * and preserves the stored NBT. A failure of the menu or action callback only
+ * records the failure; the device keeps ticking. The runtime is created
+ * lazily, only after the block entity resolves a bound descriptor.</p>
  */
 public interface WorldDeviceRuntime
 {
@@ -87,11 +87,33 @@ public interface WorldDeviceRuntime
     }
 
     /**
-     * Placeholder for the P4b-2 menu path: called by the platform only after
-     * the menu pre-check. A failure is isolated and recorded but does not
-     * disable the device.
+     * Called after the platform menu pre-check and a successful add-on menu
+     * open ({@link WorldDeviceMenus#openMenu}). A failure is isolated and
+     * recorded but does not disable the device.
      */
     default void onMenuOpened(WorldDeviceContext context)
+    {
+    }
+
+    /**
+     * Called for one server-validated action envelope (P4b-2a).
+     *
+     * <p>The platform has already checked the online player, interaction
+     * distance, {@code mayInteract}, the bound/usable device at the position,
+     * the action owner namespace, the registered codec version and the payload
+     * limit (at most 8 KiB) before this callback runs. The payload is only a
+     * client intent: decode it with the device's own codec and apply your own
+     * server-side rules; never trust it as final state. The platform does not
+     * call {@link WorldDeviceActionCodec#decode(byte[])} for you.</p>
+     *
+     * <p>An exception is isolated and recorded as
+     * {@link WorldDeviceFailure.Kind#ACTION_CALLBACK_FAILED}; the device keeps
+     * ticking and the server sends a callback-failure acknowledgement.</p>
+     *
+     * @param envelope validated action envelope owned by this device
+     * @param context  transient callback context, valid only during this call
+     */
+    default void onAction(WorldDeviceActionEnvelope envelope, WorldDeviceContext context)
     {
     }
 }
