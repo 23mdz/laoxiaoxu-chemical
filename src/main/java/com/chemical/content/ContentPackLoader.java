@@ -338,7 +338,10 @@ public final class ContentPackLoader
             }
             restoreOldDeletions(previous, pack);
             ContentPackLoadReport built = applyTransactional(pack);
-            if (!built.success())
+            // P2a: only a rejected gameplay partition restores the previous
+            // version. A rejected guides partition is already empty in the new
+            // contribution and must not roll gameplay back.
+            if (!built.gameplayApplied())
             {
                 ContentPackTransaction.restoreGlobal(before);
                 ChemicalMod.LOGGER.warn("Content pack {} rejected; previous version restored: {}",
@@ -389,7 +392,7 @@ public final class ContentPackLoader
         {
             deletions.remove();
             applied = pack.apply();
-            appliedOk = applied.success();
+            appliedOk = applied.gameplayApplied();
         }
         catch (RuntimeException | LinkageError e)
         {
@@ -426,6 +429,10 @@ public final class ContentPackLoader
     public static void apply(ContentPackManifest manifest)
     {
         if (manifest == null) return;
+        // P2a: deletion-only manifests keep their old content-deletion
+        // semantics; ids matching a declared guide become explicit guide
+        // disable signals (no new manifest field).
+        ContentPackRuntime.recordDisabledIds(manifest.allIds());
         for (String id : manifest.allIds())
         {
             SubstanceManager.remove(id);
@@ -438,6 +445,9 @@ public final class ContentPackLoader
     {
         if (built.success())
             ChemicalMod.LOGGER.info("Content pack applied: {}", built.summary());
+        else if (built.gameplayApplied())
+            ChemicalMod.LOGGER.warn("Content pack applied with rejected guides ({}): {}",
+                    built.statusLabel(), built.summary());
         else
             ChemicalMod.LOGGER.warn("Content pack rejected: {}", built.summary());
         lastReport = built;
@@ -630,7 +640,7 @@ public final class ContentPackLoader
         if (previous != null && !previous.isEmpty() && stillRegistered(previous)) return;
         ContentPackLoadReport report = loadDirectory(normalized, source, sourceName);
         combined.merge(report);
-        if (report.success())
+        if (report.gameplayApplied())
         {
             Set<String> ids = new LinkedHashSet<>(report.appliedSubstanceIds());
             ids.addAll(report.appliedReactionIds());

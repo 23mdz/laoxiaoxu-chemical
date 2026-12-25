@@ -6,11 +6,15 @@ import com.chemical.core.reaction.sandbox.ReactionTemplate;
 import com.chemical.core.species.SpeciesApi.SpeciesId;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Runtime registry of the schema 3 and schema 4 content kinds (P4.4-2).
@@ -35,12 +39,15 @@ import java.util.Optional;
  *       carry no progress, trigger or network state.</li>
  * </ul>
  *
- * <p>Installation is atomic per pack: every duplicate check runs before
- * anything is published, and an exception leaves the previous state (and the
- * ionic catalog) untouched; the caller {@link ContentPack#apply()} then rolls
- * its substance/reaction registrations back. Across packs the ids are unique,
- * while re-applying the same pack directory replaces that pack's own
- * contribution (the hot-reload path re-runs the loader).</p>
+ * <p>Gameplay installation ({@link #installGameplay(ContentPack)}) is atomic:
+ * every duplicate check runs before anything is published, and an exception
+ * leaves the previous state (and the ionic catalog) untouched; the caller
+ * {@link ContentPack#apply()} then rolls its substance/reaction registrations
+ * back. P2a: guides are installed by the independent
+ * {@link #installGuides(ContentPack)} sub-transaction, which never rolls
+ * gameplay back. Across packs gameplay ids and guide ids are unique, while
+ * re-applying the same pack directory replaces that pack's own contribution
+ * (the hot-reload path re-runs the loader).</p>
  *
  * <p>The registry notices a full ionic-catalog load ({@link IonicRegistry#loadBuiltin()}
  * or {@link IonicRegistry#loadDirectory(Path)}) through {@link IonicRegistry#generation()}
@@ -69,17 +76,39 @@ public final class ContentPackRuntime
         }
     }
 
+    /**
+     * P2a guide-partition bookkeeping for one pack: whether it declared a
+     * guides section, whether that partition was rejected, the ids it declared
+     * and the manifest ids it asked to disable. Kept even when no guide was
+     * installed so the client can tell "guide system present, nothing usable"
+     * apart from an old environment without a guide system.
+     */
+    private record GuideInfo(boolean declared, boolean rejected,
+                             Set<String> declaredIds, Set<String> disabledIds)
+    {
+        GuideInfo
+        {
+            declaredIds = Set.copyOf(declaredIds == null ? Set.of() : declaredIds);
+            disabledIds = Set.copyOf(disabledIds == null ? Set.of() : disabledIds);
+        }
+    }
+
     /** Effective runtime state: pack contributions in application order. */
-    private record State(Map<Path, PackContent> packs, long generation, long ionicGeneration)
+    private record State(Map<Path, PackContent> packs,
+                         Map<Path, GuideInfo> guidePacks,
+                         Set<String> rootDisabledIds,
+                         long generation, long ionicGeneration)
     {
         State
         {
             packs = Collections.unmodifiableMap(new LinkedHashMap<>(packs));
+            guidePacks = Collections.unmodifiableMap(new LinkedHashMap<>(guidePacks));
+            rootDisabledIds = Collections.unmodifiableSet(new LinkedHashSet<>(rootDisabledIds));
         }
 
         static State empty()
         {
-            return new State(Map.of(), 0L, -1L);
+            return new State(Map.of(), Map.of(), Set.of(), 0L, -1L);
         }
     }
 
@@ -137,9 +166,11 @@ public final class ContentPackRuntime
     public static synchronized List<ContentPackGuide> guides()
     {
         syncWithIonicCatalog();
+        Set<String> disabled = disabledIds(current);
         Map<String, ContentPackGuide> merged = new LinkedHashMap<>();
         for (PackContent content : current.packs().values())
-            merged.putAll(content.guides());
+            for (Map.Entry<String, ContentPackGuide> entry : content.guides().entrySet())
+                if (!disabled.contains(entry.getKey())) merged.put(entry.getKey(), entry.getValue());
         return List.copyOf(merged.values());
     }
 
@@ -148,12 +179,57 @@ public final class ContentPackRuntime
     {
         if (guideId == null || guideId.isBlank()) return Optional.empty();
         syncWithIonicCatalog();
+        if (disabledIds(current).contains(guideId.trim())) return Optional.empty();
+        String normalized = guideId.trim();
         for (PackContent content : current.packs().values())
         {
-            ContentPackGuide guide = content.guides().get(guideId);
+            ContentPackGuide guide = content.guides().get(normalized);
             if (guide != null) return Optional.of(guide);
         }
         return Optional.empty();
+    }
+
+    /**
+     * P2a: true when at least one loaded pack declared a guides content section
+     * (even when the partition was rejected or every guide was disabled). The
+     * client uses this to distinguish a new environment with no usable guides
+     * from an old environment that never had the guide system.
+     */
+    public static synchronized boolean guideDeclared()
+    {
+        syncWithIonicCatalog();
+        for (GuideInfo info : current.guidePacks().values())
+            if (info.declared()) return true;
+        for (PackContent content : current.packs().values())
+            if (!content.guides().isEmpty()) return true;
+        return false;
+    }
+
+    /** P2a: true when some pack's guides partition was rejected. */
+    public static synchronized boolean guideRejected()
+    {
+        syncWithIonicCatalog();
+        for (GuideInfo info : current.guidePacks().values())
+            if (info.rejected()) return true;
+        return false;
+    }
+
+    /**
+     * P2a: true when an existing manifest's {@code disabled}/{@code removed}
+     * list names a declared guide id, i.e. an explicit guide disable signal.
+     */
+    public static synchronized boolean guideDisabledSignal()
+    {
+        syncWithIonicCatalog();
+        Set<String> disabled = disabledIds(current);
+        if (disabled.isEmpty()) return false;
+        for (GuideInfo info : current.guidePacks().values())
+            for (String id : info.declaredIds())
+                if (disabled.contains(id)) return true;
+        for (PackContent content : current.packs().values())
+            for (String id : content.guides().keySet())
+                if (disabled.contains(id)) return true;
+        return false;
     }
 
     /** Ordered step ids of one applied chain; empty when the chain is unknown. */
@@ -200,9 +276,11 @@ public final class ContentPackRuntime
     }
 
     /**
-     * Installs one validated pack's schema 3/4 runtime content atomically.
+     * Installs one validated pack's gameplay (schema 3) runtime content
+     * atomically. P2a: guides are installed by the independent
+     * {@link #installGuides(ContentPack)} sub-transaction.
      *
-     * <p>Duplicate template/chain/electrolyte/guide ids against other packs and
+     * <p>Duplicate template/chain/electrolyte ids against other packs and
      * electrolyte ids that would shadow the bundled catalog are rejected before
      * anything is published; a failure therefore leaves the previous snapshot
      * and the ionic catalog unchanged. Re-installing the same pack directory
@@ -210,7 +288,7 @@ public final class ContentPackRuntime
      *
      * @throws IllegalArgumentException when an id is already installed
      */
-    static synchronized void install(ContentPack pack)
+    static synchronized void installGameplay(ContentPack pack)
     {
         if (pack == null) throw new IllegalArgumentException("pack is required");
         syncWithIonicCatalog();
@@ -218,15 +296,18 @@ public final class ContentPackRuntime
         State state = current;
         Path directory = pack.directory() == null ? null : pack.directory().toAbsolutePath().normalize();
         Map<Path, PackContent> packs = new LinkedHashMap<>(state.packs());
-        if (directory != null) packs.remove(directory);
+        Map<Path, GuideInfo> guidePacks = new LinkedHashMap<>(state.guidePacks());
+        if (directory != null)
+        {
+            packs.remove(directory);
+            guidePacks.remove(directory);
+        }
 
         Map<String, ReactionTemplate> templates = new LinkedHashMap<>();
         for (ReactionTemplate template : pack.sandboxTemplates())
             templates.put(template.id(), template);
         Map<String, ContentPackChain> chains = new LinkedHashMap<>();
         for (ContentPackChain chain : pack.chains()) chains.put(chain.id(), chain);
-        Map<String, ContentPackGuide> guides = new LinkedHashMap<>();
-        for (ContentPackGuide guide : pack.guides()) guides.put(guide.id(), guide);
         Map<String, IonicDescriptor> electrolytes = new LinkedHashMap<>();
         for (IonicDescriptor descriptor : pack.electrolytes())
             electrolytes.put(descriptor.id().value(), descriptor);
@@ -240,9 +321,6 @@ public final class ContentPackRuntime
             for (String id : chains.keySet())
                 if (other.chains().containsKey(id))
                     throw duplicate("chain", id, entry.getKey());
-            for (String id : guides.keySet())
-                if (other.guides().containsKey(id))
-                    throw duplicate("guide", id, entry.getKey());
             for (String id : electrolytes.keySet())
                 if (other.electrolytes().containsKey(id))
                     throw duplicate("electrolyte", id, entry.getKey());
@@ -256,20 +334,151 @@ public final class ContentPackRuntime
             // catalog untouched; the runtime snapshot is not touched either.
             IonicRegistry.setPublished(overlay.values());
 
-        boolean hasContent = !templates.isEmpty() || !chains.isEmpty() || !electrolytes.isEmpty()
-                || !guides.isEmpty();
+        boolean hasContent = !templates.isEmpty() || !chains.isEmpty() || !electrolytes.isEmpty();
         if (directory != null && hasContent)
-            packs.put(directory, new PackContent(templates, electrolytes, chains, guides,
+            packs.put(directory, new PackContent(templates, electrolytes, chains, Map.of(),
                     pack.identity()));
 
-        if (packs.equals(state.packs()))
+        boolean changed = !packs.equals(state.packs()) || !guidePacks.equals(state.guidePacks());
+        current = new State(packs, guidePacks, state.rootDisabledIds(),
+                changed ? state.generation() + 1 : state.generation(), IonicRegistry.generation());
+    }
+
+    /**
+     * P2a: installs one pack's guides as an independent sub-transaction.
+     *
+     * <p>The guide partition is all-or-nothing per pack: a bad guide document,
+     * a duplicate guide id inside the pack or a guide id already installed by
+     * another pack rejects the whole guides partition while leaving gameplay
+     * (and every other pack) untouched. Explicitly disabled guide ids are
+     * skipped with a warning. The returned result never rolls gameplay back.</p>
+     */
+    static synchronized GuideInstallResult installGuides(ContentPack pack)
+    {
+        if (pack == null)
+            return new GuideInstallResult(false, 0, List.of(), List.of("pack is required"));
+        syncWithIonicCatalog();
+
+        State state = current;
+        Path directory = pack.directory() == null ? null : pack.directory().toAbsolutePath().normalize();
+        Map<Path, PackContent> packs = new LinkedHashMap<>(state.packs());
+        Map<Path, GuideInfo> guidePacks = new LinkedHashMap<>(state.guidePacks());
+
+        Set<String> manifestIds = new LinkedHashSet<>(pack.manifest().allIds());
+        Set<String> disabled = disabledIds(state);
+        disabled.addAll(manifestIds);
+        boolean declared = pack.guideDeclared();
+        Set<String> declaredIds = new LinkedHashSet<>(pack.declaredGuideIds());
+        for (ContentPackGuide guide : pack.guides()) declaredIds.add(guide.id());
+
+        List<String> warnings = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        boolean rejected = !pack.guideProblems().isEmpty();
+        if (rejected) errors.addAll(pack.guideProblems());
+
+        List<ContentPackGuide> candidates = new ArrayList<>();
+        if (declared)
         {
-            // nothing new (empty v1/v2 pack or an identical re-application of
-            // the same pack): keep the snapshot, only refresh the ionic revision
-            current = new State(packs, state.generation(), IonicRegistry.generation());
-            return;
+            for (ContentPackGuide guide : pack.guides())
+            {
+                if (disabled.contains(guide.id()))
+                {
+                    warnings.add("guide '" + guide.id()
+                            + "' is disabled by a manifest disabled/removed list");
+                    continue;
+                }
+                candidates.add(guide);
+            }
         }
-        current = new State(packs, state.generation() + 1, IonicRegistry.generation());
+
+        if (!rejected)
+        {
+            Set<String> duplicates = new LinkedHashSet<>();
+            for (ContentPackGuide guide : candidates)
+            {
+                for (Map.Entry<Path, PackContent> entry : packs.entrySet())
+                {
+                    if (directory != null && directory.equals(entry.getKey())) continue;
+                    if (entry.getValue().guides().containsKey(guide.id())
+                            && duplicates.add(guide.id()))
+                        errors.add("duplicate guide id '" + guide.id()
+                                + "' (already installed by content pack " + entry.getKey() + ")");
+                }
+            }
+            if (!duplicates.isEmpty()) rejected = true;
+        }
+        if (rejected) candidates = List.of();
+
+        if (directory != null)
+        {
+            Map<String, ContentPackGuide> installed = new LinkedHashMap<>();
+            for (ContentPackGuide guide : candidates) installed.put(guide.id(), guide);
+            PackContent existing = packs.get(directory);
+            if (!installed.isEmpty())
+            {
+                packs.put(directory, existing == null
+                        ? new PackContent(Map.of(), Map.of(), Map.of(), installed, pack.identity())
+                        : new PackContent(existing.sandboxTemplates(), existing.electrolytes(),
+                                existing.chains(), installed, existing.identity()));
+            }
+            else if (existing != null && !existing.guides().isEmpty())
+            {
+                packs.put(directory, new PackContent(existing.sandboxTemplates(),
+                        existing.electrolytes(), existing.chains(), Map.of(), existing.identity()));
+            }
+            PackContent content = packs.get(directory);
+            if (content != null && content.guides().isEmpty()
+                    && content.sandboxTemplates().isEmpty()
+                    && content.electrolytes().isEmpty() && content.chains().isEmpty())
+                packs.remove(directory);
+            guidePacks.put(directory, new GuideInfo(declared, rejected, declaredIds, manifestIds));
+        }
+
+        boolean changed = !packs.equals(state.packs()) || !guidePacks.equals(state.guidePacks());
+        current = new State(packs, guidePacks, state.rootDisabledIds(),
+                changed ? state.generation() + 1 : state.generation(), IonicRegistry.generation());
+        return new GuideInstallResult(!rejected, candidates.size(),
+                List.copyOf(warnings), List.copyOf(errors));
+    }
+
+    /**
+     * P2a: records the disabled/removed ids of a deletion-only manifest. Any id
+     * that matches a declared guide id becomes an explicit guide disable signal.
+     * This keeps the old deletion-only manifest behaviour and does not touch
+     * gameplay content.
+     */
+    static synchronized void recordDisabledIds(Collection<String> ids)
+    {
+        if (ids == null || ids.isEmpty()) return;
+        syncWithIonicCatalog();
+        State state = current;
+        Set<String> root = new LinkedHashSet<>(state.rootDisabledIds());
+        boolean changed = false;
+        for (String id : ids)
+            if (id != null && !id.isBlank()) changed |= root.add(id);
+        if (!changed) return;
+        current = new State(state.packs(), state.guidePacks(), Set.copyOf(root),
+                state.generation() + 1, IonicRegistry.generation());
+    }
+
+    /**
+     * Legacy combined install: gameplay then guides. A rejected guides
+     * partition still leaves gameplay installed and throws for the old
+     * all-or-nothing contract; {@link ContentPack#apply()} uses the two split
+     * methods instead.
+     */
+    static synchronized void install(ContentPack pack)
+    {
+        installGameplay(pack);
+        GuideInstallResult result = installGuides(pack);
+        if (!result.applied())
+            throw new IllegalArgumentException(String.join("; ", result.errors()));
+    }
+
+    /** Result of the independent guides sub-transaction (P2a). */
+    record GuideInstallResult(boolean applied, int installedCount,
+                              List<String> warnings, List<String> errors)
+    {
     }
 
     /**
@@ -283,8 +492,10 @@ public final class ContentPackRuntime
         syncWithIonicCatalog();
         State state = current;
         if (!samePublished(Map.of())) IonicRegistry.setPublished(List.of());
-        current = new State(Map.of(), state.packs().isEmpty() ? state.generation()
-                : state.generation() + 1, IonicRegistry.generation());
+        boolean had = !state.packs().isEmpty() || !state.guidePacks().isEmpty()
+                || !state.rootDisabledIds().isEmpty();
+        current = new State(Map.of(), Map.of(), Set.of(), had ? state.generation() + 1
+                : state.generation(), IonicRegistry.generation());
     }
 
     /** Opaque snapshot of the runtime pack state (ADR-001 D4/P1b). */
@@ -319,8 +530,11 @@ public final class ContentPackRuntime
         for (PackContent content : target.packs().values()) overlay.putAll(content.electrolytes());
         if (!samePublished(overlay)) IonicRegistry.setPublished(overlay.values());
         long generation = target.packs().equals(state.packs())
+                && target.guidePacks().equals(state.guidePacks())
+                && target.rootDisabledIds().equals(state.rootDisabledIds())
                 ? state.generation() : state.generation() + 1;
-        current = new State(target.packs(), generation, IonicRegistry.generation());
+        current = new State(target.packs(), target.guidePacks(), target.rootDisabledIds(),
+                generation, IonicRegistry.generation());
     }
 
     /**
@@ -334,13 +548,18 @@ public final class ContentPackRuntime
         syncWithIonicCatalog();
         State state = current;
         Path normalized = directory.toAbsolutePath().normalize();
-        if (!state.packs().containsKey(normalized)) return;
+        boolean hadPack = state.packs().containsKey(normalized);
+        boolean hadGuide = state.guidePacks().containsKey(normalized);
+        if (!hadPack && !hadGuide) return;
         Map<Path, PackContent> packs = new LinkedHashMap<>(state.packs());
         packs.remove(normalized);
+        Map<Path, GuideInfo> guidePacks = new LinkedHashMap<>(state.guidePacks());
+        guidePacks.remove(normalized);
         Map<String, IonicDescriptor> overlay = new LinkedHashMap<>();
         for (PackContent content : packs.values()) overlay.putAll(content.electrolytes());
         if (!samePublished(overlay)) IonicRegistry.setPublished(overlay.values());
-        current = new State(packs, state.generation() + 1, IonicRegistry.generation());
+        current = new State(packs, guidePacks, state.rootDisabledIds(),
+                state.generation() + 1, IonicRegistry.generation());
     }
 
     /**
@@ -354,11 +573,20 @@ public final class ContentPackRuntime
         State state = current;
         if (state.ionicGeneration() < 0L)
         {
-            current = new State(state.packs(), state.generation(), generation);
+            current = new State(state.packs(), state.guidePacks(), state.rootDisabledIds(),
+                    state.generation(), generation);
             return;
         }
         if (state.ionicGeneration() == generation) return;
-        current = new State(Map.of(), state.generation() + 1, generation);
+        current = new State(Map.of(), Map.of(), Set.of(), state.generation() + 1, generation);
+    }
+
+    /** Union of every explicit disabled/removed manifest id known to the runtime. */
+    private static Set<String> disabledIds(State state)
+    {
+        Set<String> disabled = new LinkedHashSet<>(state.rootDisabledIds());
+        for (GuideInfo info : state.guidePacks().values()) disabled.addAll(info.disabledIds());
+        return disabled;
     }
 
     private static Map<String, ReactionTemplate> mergeTemplates(State state)

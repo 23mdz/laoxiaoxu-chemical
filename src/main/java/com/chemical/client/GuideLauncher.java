@@ -4,50 +4,138 @@ import com.chemical.content.ContentPackGuide;
 import com.chemical.content.ContentPackRuntime;
 import net.minecraft.client.Minecraft;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Chooses the client guide screen for the existing lab-manual entry points.
+ * Chooses the client guide entry point for the lab-manual item.
  *
- * <p>When a usable content-pack guide is installed (the built-in
- * {@code chemical_lab_manual} is preferred, otherwise the first usable guide),
- * the data-driven {@link ContentGuideScreen} opens. Missing, empty, broken or
- * unreadable guide data falls back to the legacy hard-coded {@link GuideScreen}
- * so the manual and the rest of the game stay usable. The runtime guide list is
- * populated by the common content-pack load, so no client network sync is
- * needed.</p>
+ * <p>P2a (ADR-001 D3 without server-authoritative progress): the old
+ * hard-coded {@link GuideScreen} is only the legacy fallback for an environment
+ * that never declared a guide system. When guides are installed, a guide
+ * picker (or the single guide directly) opens; when the guide system is
+ * present but nothing is usable, a clear empty/error screen opens instead of
+ * the old manual. Explicit disable signals from a manifest's
+ * {@code disabled}/{@code removed} list matching a guide id also produce the
+ * empty state, never the legacy screen.</p>
+ *
+ * <p>The runtime guide list is populated by the common content-pack load, so
+ * no client network sync is needed. Writing progress stays client-local in
+ * {@link GuideProgressStore}.</p>
  */
 public final class GuideLauncher
 {
     /** Id of the built-in lab-manual guide declared by the mod's content pack. */
     public static final String MANUAL_GUIDE_ID = "chemical_lab_manual";
 
+    /** Client entry state subset of the ADR-001 D3 state machine (P2a). */
+    public enum State
+    {
+        AVAILABLE,
+        EMPTY,
+        DISABLED,
+        ERROR,
+        LEGACY_FALLBACK
+    }
+
     private GuideLauncher()
     {
+    }
+
+    /** Current state derived from the loaded content packs. */
+    public static State state()
+    {
+        List<ContentPackGuide> guides;
+        try
+        {
+            guides = availableGuides();
+        }
+        catch (RuntimeException e)
+        {
+            return State.ERROR;
+        }
+        try
+        {
+            return resolve(guides, ContentPackRuntime.guideDeclared(),
+                    ContentPackRuntime.guideDisabledSignal(),
+                    ContentPackRuntime.guideRejected());
+        }
+        catch (RuntimeException e)
+        {
+            return guides.isEmpty() ? State.ERROR : State.AVAILABLE;
+        }
+    }
+
+    /**
+     * Pure resolver used by the screen chooser and headless tests: usable
+     * guides win; otherwise an explicit disable signal, then a guide-partition
+     * error, then a declared-but-empty guide system; only a completely
+     * undeclared environment falls back to the legacy screen.
+     */
+    static State resolve(List<ContentPackGuide> usableGuides, boolean guideDeclared,
+                         boolean guideDisabled, boolean guideError)
+    {
+        if (usableGuides != null && !usableGuides.isEmpty()) return State.AVAILABLE;
+        if (guideDisabled) return State.DISABLED;
+        if (guideError) return State.ERROR;
+        if (guideDeclared) return State.EMPTY;
+        return State.LEGACY_FALLBACK;
+    }
+
+    /** All installed guides that can be displayed, in runtime order. */
+    public static List<ContentPackGuide> availableGuides()
+    {
+        List<ContentPackGuide> guides = ContentPackRuntime.guides();
+        if (guides == null || guides.isEmpty()) return List.of();
+        List<ContentPackGuide> usable = new ArrayList<>();
+        for (ContentPackGuide guide : guides)
+            if (usable(guide)) usable.add(guide);
+        return List.copyOf(usable);
     }
 
     /** Opens the best available guide screen from the lab-manual entry points. */
     public static void open()
     {
-        try
+        State state = state();
+        if (state == State.LEGACY_FALLBACK)
         {
-            ContentPackGuide guide = chooseGuide(ContentPackRuntime.guides());
-            if (guide != null)
+            Minecraft.getInstance().setScreen(new GuideScreen());
+            return;
+        }
+        if (state == State.AVAILABLE)
+        {
+            List<ContentPackGuide> guides;
+            try
             {
-                Minecraft.getInstance().setScreen(new ContentGuideScreen(guide));
+                guides = availableGuides();
+            }
+            catch (RuntimeException e)
+            {
+                Minecraft.getInstance().setScreen(new GuideEmptyScreen(State.ERROR));
                 return;
             }
+            if (guides.size() == 1)
+            {
+                Minecraft.getInstance().setScreen(new ContentGuideScreen(guides.get(0)));
+                return;
+            }
+            if (!guides.isEmpty())
+            {
+                Minecraft.getInstance().setScreen(new GuidePickerScreen(guides));
+                return;
+            }
+            Minecraft.getInstance().setScreen(new GuideEmptyScreen(State.EMPTY));
+            return;
         }
-        catch (RuntimeException e)
-        {
-            // Broken guide data must never block the manual: use the legacy screen.
-        }
-        Minecraft.getInstance().setScreen(new GuideScreen());
+        Minecraft.getInstance().setScreen(new GuideEmptyScreen(state));
     }
 
     /**
      * Picks the built-in manual guide when present, otherwise the first usable
-     * guide; returns null when the list has no usable guide.
+     * guide; returns null when the list has no usable guide. Kept for callers
+     * that open one selected guide; the picker is used whenever more than one
+     * guide is installed so the built-in manual never shadows third-party
+     * guides.
      */
     static ContentPackGuide chooseGuide(List<ContentPackGuide> guides)
     {

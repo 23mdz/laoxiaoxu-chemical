@@ -1,5 +1,6 @@
 package com.chemical.content;
 
+import com.chemical.chemistry.SubstanceManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -27,14 +28,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Covers manifest gating (schema 1-3 keep their meaning and reject the
  * schema 4 kind), valid/empty/broken/missing guide files, per-guide limits,
- * duplicate ids inside and across packs, atomic failure without touching
- * previously applied guides, and the built-in 5-chapter/20-page lab manual
- * matching the existing {@code chemical.guide.*} keys.</p>
+ * duplicate ids inside and across packs, P2a isolation (a bad guide only
+ * empties the guides partition, gameplay stays applied, earlier guides are
+ * untouched), explicit disabling through the existing disabled/removed list,
+ * and the built-in 5-chapter/20-page lab manual matching the existing
+ * {@code chemical.guide.*} keys.</p>
  */
 class ContentPackGuideTest
 {
     private static final String GUIDE_ID = "test_guide";
     private static int counter;
+    private static int substanceCounter;
+    private final List<String> cleanupSubstances = new ArrayList<>();
 
     @TempDir
     Path temp;
@@ -43,6 +48,9 @@ class ContentPackGuideTest
     @AfterEach
     void cleanup()
     {
+        for (String id : cleanupSubstances) SubstanceManager.remove(id);
+        cleanupSubstances.clear();
+        ContentPackLoader.clearTrackingForTests();
         ContentPackRuntime.reset();
         ContentPackRegistry.reset();
     }
@@ -90,6 +98,25 @@ class ContentPackGuideTest
     private static String firstError(ContentPackLoadReport report)
     {
         return String.join(" | ", report.errors());
+    }
+
+    private static String firstWarning(ContentPackLoadReport report)
+    {
+        return String.join(" | ", report.warnings());
+    }
+
+    private static String substanceJson(String id)
+    {
+        return "{\"id\":\"" + id + "\",\"name_en\":\"" + id + "\",\"name_zh\":\"" + id
+                + "\",\"formula\":\"H2O\",\"state\":\"liquid\",\"color\":\"#112233\","
+                + "\"density\":1.0,\"molar_mass\":18.0}";
+    }
+
+    private String nextSubstanceId()
+    {
+        String id = "p2a_guide_sub_" + (++substanceCounter);
+        cleanupSubstances.add(id);
+        return id;
     }
 
     private static JsonObject page(String titleKey, String... lineKeys)
@@ -245,42 +272,55 @@ class ContentPackGuideTest
     // --------------------------------------------------------- broken guides --
 
     @Test
-    void malformedGuideJsonIsRejectedAtomically() throws IOException
+    void malformedGuideJsonOnlyRejectsTheGuidePartition() throws IOException
     {
-        Path dir = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                        List.of("guides.json"))),
-                Map.of("guides.json", "{\"schema\":1,\"guides\":["));
+        String substance = nextSubstanceId();
+        Path dir = writePack(manifest(4, Map.of(
+                        ContentPackManifest.SUBSTANCES, List.of("substances.json"),
+                        ContentPackManifest.GUIDES, List.of("guides.json"))),
+                Map.of("substances.json", "[" + substanceJson(substance) + "]",
+                        "guides.json", "{\"schema\":1,\"guides\":["));
         ContentPackLoadReport report = load(dir);
 
+        // P2a (ADR-001 D4): the bad guide empties only the guides partition;
+        // the same pack's gameplay content still lands.
         assertFalse(report.success(), report.summary());
-        assertTrue(firstError(report).contains("invalid JSON"), firstError(report));
+        assertTrue(report.gameplayApplied(), report.summary());
+        assertTrue(report.appliedGameplayOnly(), report.summary());
+        assertEquals(ContentPackLoadReport.GuideStatus.REJECTED, report.guideStatus());
+        assertTrue(SubstanceManager.get(substance).isPresent(), "gameplay substance must be applied");
         assertTrue(ContentPackRuntime.guides().isEmpty());
+        assertTrue(ContentPackRuntime.guideDeclared());
+        assertTrue(ContentPackRuntime.guideRejected());
+        assertTrue(firstWarning(report).contains("invalid JSON"), firstWarning(report));
+        assertTrue(report.errors().isEmpty(), "guide errors are warnings, not gameplay errors");
     }
 
     @Test
-    void unknownDocumentFieldsAndWrongDocumentSchemaAreRejected() throws IOException
+    void unknownDocumentFieldsAndWrongDocumentSchemaOnlyRejectGuides() throws IOException
     {
-        Path extraField = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                        List.of("guides.json"))),
-                Map.of("guides.json", "{\"schema\":1,\"guides\":[],\"extra\":true}"));
-        ContentPackLoadReport first = load(extraField);
-        assertFalse(first.success(), first.summary());
-        assertTrue(firstError(first).contains("unknown document field"), firstError(first));
-
-        Path wrongSchema = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                        List.of("guides.json"))),
-                Map.of("guides.json", "{\"schema\":2,\"guides\":[]}"));
-        ContentPackLoadReport second = load(wrongSchema);
-        assertFalse(second.success(), second.summary());
-        assertTrue(firstError(second).contains("unsupported document schema"),
-                firstError(second));
-
-        Path missingArray = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                        List.of("guides.json"))),
-                Map.of("guides.json", "{\"schema\":1}"));
-        ContentPackLoadReport third = load(missingArray);
-        assertFalse(third.success(), third.summary());
-        assertTrue(firstError(third).contains("missing 'guides' array"), firstError(third));
+        List<String> documents = List.of(
+                "{\"schema\":1,\"guides\":[],\"extra\":true}",
+                "{\"schema\":2,\"guides\":[]}",
+                "{\"schema\":1}");
+        List<String> expected = List.of("unknown document field", "unsupported document schema",
+                "missing 'guides' array");
+        for (int i = 0; i < documents.size(); i++)
+        {
+            String substance = nextSubstanceId();
+            Path dir = writePack(manifest(4, Map.of(
+                            ContentPackManifest.SUBSTANCES, List.of("substances.json"),
+                            ContentPackManifest.GUIDES, List.of("guides.json"))),
+                    Map.of("substances.json", "[" + substanceJson(substance) + "]",
+                            "guides.json", documents.get(i)));
+            ContentPackLoadReport report = load(dir);
+            assertFalse(report.success(), report.summary());
+            assertTrue(report.appliedGameplayOnly(), report.summary());
+            assertEquals(ContentPackLoadReport.GuideStatus.REJECTED, report.guideStatus());
+            assertTrue(SubstanceManager.get(substance).isPresent(),
+                    "gameplay substance must be applied for " + expected.get(i));
+            assertTrue(firstWarning(report).contains(expected.get(i)), firstWarning(report));
+        }
     }
 
     @Test
@@ -410,14 +450,21 @@ class ContentPackGuideTest
         for (int i = 0; i < variants.size(); i++)
         {
             String label = labels.get(i);
+            String substance = nextSubstanceId();
             try
             {
-                Path dir = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                                List.of("guides.json"))),
-                        Map.of("guides.json", guidesDocument(variants.get(i))));
+                Path dir = writePack(manifest(4, Map.of(
+                                ContentPackManifest.SUBSTANCES, List.of("substances.json"),
+                                ContentPackManifest.GUIDES, List.of("guides.json"))),
+                        Map.of("substances.json", "[" + substanceJson(substance) + "]",
+                                "guides.json", guidesDocument(variants.get(i))));
                 ContentPackLoadReport report = load(dir);
                 assertFalse(report.success(), label + ": " + report.summary());
-                assertTrue(firstError(report).contains("guides[0]"), label + ": " + firstError(report));
+                assertTrue(report.appliedGameplayOnly(), label + ": " + report.summary());
+                assertTrue(SubstanceManager.get(substance).isPresent(),
+                        label + ": gameplay must still apply");
+                assertTrue(firstWarning(report).contains("guides[0]"),
+                        label + ": " + firstWarning(report));
             }
             catch (IOException e)
             {
@@ -425,20 +472,24 @@ class ContentPackGuideTest
             }
         }
         assertTrue(ContentPackRuntime.guides().isEmpty());
-        assertFalse(ContentPackRegistry.loaded());
+        assertTrue(ContentPackRegistry.loaded(), "the gameplay partition was applied");
     }
 
     @Test
-    void missingGuideFileIsRejectedAtomically() throws IOException
+    void missingGuideFileOnlyRejectsTheGuidePartition() throws IOException
     {
-        Path dir = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                        List.of("guides/missing.json"))),
-                Map.of());
+        String substance = nextSubstanceId();
+        Path dir = writePack(manifest(4, Map.of(
+                        ContentPackManifest.SUBSTANCES, List.of("substances.json"),
+                        ContentPackManifest.GUIDES, List.of("guides/missing.json"))),
+                Map.of("substances.json", "[" + substanceJson(substance) + "]"));
         ContentPackLoadReport report = load(dir);
 
         assertFalse(report.success(), report.summary());
-        assertTrue(firstError(report).contains("content file not found"), firstError(report));
-        assertFalse(ContentPackRegistry.loaded());
+        assertTrue(report.appliedGameplayOnly(), report.summary());
+        assertEquals(ContentPackLoadReport.GuideStatus.REJECTED, report.guideStatus());
+        assertTrue(SubstanceManager.get(substance).isPresent(), "gameplay substance must be applied");
+        assertTrue(firstWarning(report).contains("content file not found"), firstWarning(report));
         assertTrue(ContentPackRuntime.guides().isEmpty());
     }
 
@@ -449,7 +500,6 @@ class ContentPackGuideTest
     {
         Path good = simplePack("stable_guide", "chemical.guide.stable.line");
         assertTrue(load(good).success());
-        String packId = ContentPackRegistry.packId();
         assertEquals(List.of("chemical.guide.stable.line"),
                 ContentPackRuntime.findGuide("stable_guide").orElseThrow()
                         .chapters().get(0).pages().get(0).lineKeys());
@@ -463,10 +513,12 @@ class ContentPackGuideTest
                 Map.of("guides.json", guidesDocument(bad)));
         ContentPackLoadReport failed = load(badGuide);
         assertFalse(failed.success(), failed.summary());
-        assertEquals(packId, ContentPackRegistry.packId());
+        assertTrue(failed.appliedGameplayOnly(), failed.summary());
+        assertEquals(ContentPackLoadReport.GuideStatus.REJECTED, failed.guideStatus());
         assertEquals(List.of("chemical.guide.stable.line"),
                 ContentPackRuntime.findGuide("stable_guide").orElseThrow()
                         .chapters().get(0).pages().get(0).lineKeys());
+        String packIdAfterBad = ContentPackRegistry.packId();
 
         // A future schema version is rejected before reading the guide file.
         Path future = writePack(manifest(5, Map.of(ContentPackManifest.GUIDES,
@@ -476,19 +528,25 @@ class ContentPackGuideTest
                                 "chemical.guide.test.l"))))));
         ContentPackLoadReport futureReport = load(future);
         assertFalse(futureReport.success(), futureReport.summary());
+        assertEquals(ContentPackLoadReport.GameplayStatus.REJECTED,
+                futureReport.gameplayStatus());
         assertTrue(firstError(futureReport).contains("newer than supported schema"),
                 firstError(futureReport));
-        assertEquals(packId, ContentPackRegistry.packId());
+        assertEquals(packIdAfterBad, ContentPackRegistry.packId(),
+                "a rejected manifest must not replace the registry snapshot");
         assertEquals(1, ContentPackRuntime.guides().size());
         assertTrue(ContentPackRuntime.findGuide("future_guide").isEmpty());
     }
 
     @Test
-    void duplicateGuideIdsInsideOnePackAreRejected() throws IOException
+    void duplicateGuideIdsInsideOnePackOnlyRejectGuides() throws IOException
     {
-        Path dir = writePack(manifest(4, Map.of(ContentPackManifest.GUIDES,
-                        List.of("first.json", "second.json"))),
-                Map.of("first.json", guidesDocument(guide("dup_guide",
+        String substance = nextSubstanceId();
+        Path dir = writePack(manifest(4, Map.of(
+                        ContentPackManifest.SUBSTANCES, List.of("substances.json"),
+                        ContentPackManifest.GUIDES, List.of("first.json", "second.json"))),
+                Map.of("substances.json", "[" + substanceJson(substance) + "]",
+                        "first.json", guidesDocument(guide("dup_guide",
                                 chapter("chemical.guide.test.c", page("chemical.guide.test.p",
                                         "chemical.guide.test.l")))),
                         "second.json", guidesDocument(guide("dup_guide",
@@ -497,29 +555,102 @@ class ContentPackGuideTest
         ContentPackLoadReport report = load(dir);
 
         assertFalse(report.success(), report.summary());
-        assertTrue(firstError(report).contains("duplicate guide id 'dup_guide'"),
-                firstError(report));
-        assertFalse(ContentPackRegistry.loaded());
+        assertTrue(report.appliedGameplayOnly(), report.summary());
+        assertTrue(SubstanceManager.get(substance).isPresent(), "gameplay substance must be applied");
+        assertTrue(firstWarning(report).contains("duplicate guide id 'dup_guide'"),
+                firstWarning(report));
         assertTrue(ContentPackRuntime.guides().isEmpty());
     }
 
     @Test
-    void duplicateGuideIdsAcrossPacksAreRejectedAtomically() throws IOException
+    void duplicateGuideIdsAcrossPacksOnlyRejectTheLaterGuides() throws IOException
     {
         Path first = simplePack("shared_guide", "chemical.guide.first.line");
         assertTrue(load(first).success());
-        String packId = ContentPackRegistry.packId();
 
-        Path second = simplePack("shared_guide", "chemical.guide.second.line");
+        String substance = nextSubstanceId();
+        Path second = writePack(manifest(4, Map.of(
+                        ContentPackManifest.SUBSTANCES, List.of("substances.json"),
+                        ContentPackManifest.GUIDES, List.of("guides.json"))),
+                Map.of("substances.json", "[" + substanceJson(substance) + "]",
+                        "guides.json", guidesDocument(guide("shared_guide",
+                                chapter("chemical.guide.test.c", page("chemical.guide.test.p",
+                                        "chemical.guide.second.line"))))));
         ContentPackLoadReport report = load(second);
 
         assertFalse(report.success(), report.summary());
-        assertTrue(firstError(report).contains("duplicate guide id 'shared_guide'"),
-                firstError(report));
-        assertEquals(packId, ContentPackRegistry.packId());
+        assertTrue(report.appliedGameplayOnly(), report.summary());
+        assertEquals(ContentPackLoadReport.GuideStatus.REJECTED, report.guideStatus());
+        assertTrue(SubstanceManager.get(substance).isPresent(), "second pack gameplay must apply");
+        assertTrue(firstWarning(report).contains("duplicate guide id 'shared_guide'"),
+                firstWarning(report));
         assertEquals(List.of("chemical.guide.first.line"),
                 ContentPackRuntime.findGuide("shared_guide").orElseThrow()
                         .chapters().get(0).pages().get(0).lineKeys());
+    }
+
+    // --------------------------------------------------- explicit disabling --
+
+    @Test
+    void manifestDisabledListMatchingGuideIdDisablesItAndSignalsState() throws IOException
+    {
+        Path dir = writePack("""
+                {"schema_version":4,"disabled":["p2a_disabled_guide"],
+                 "content":{"guides":["guides.json"]}}
+                """,
+                Map.of("guides.json", guidesDocument(guide("p2a_disabled_guide",
+                        chapter("chemical.guide.test.c", page("chemical.guide.test.p",
+                                "chemical.guide.test.l"))))));
+        ContentPackLoadReport report = load(dir);
+
+        assertTrue(report.success(), report.summary());
+        assertEquals(ContentPackLoadReport.GuideStatus.APPLIED, report.guideStatus());
+        assertEquals(0, report.loadedCount(ContentPackLoadReport.GUIDES));
+        assertTrue(ContentPackRuntime.guides().isEmpty(), "disabled guide must not be installed");
+        assertTrue(ContentPackRuntime.guideDeclared(), "the guides section is still declared");
+        assertTrue(ContentPackRuntime.guideDisabledSignal());
+        assertFalse(ContentPackRuntime.guideRejected());
+        assertTrue(firstWarning(report).contains("disabled"), firstWarning(report));
+    }
+
+    @Test
+    void crossPackDisabledListMatchingGuideIdHidesGuideButKeepsGameplay() throws IOException
+    {
+        Path first = simplePack("p2a_shared_disable_guide", "chemical.guide.shared.line");
+        assertTrue(load(first).success());
+        assertEquals(1, ContentPackRuntime.guides().size());
+
+        String substance = nextSubstanceId();
+        Path second = writePack("""
+                {"schema_version":4,"disabled":["p2a_shared_disable_guide"],
+                 "content":{"substances":["substances.json"]}}
+                """,
+                Map.of("substances.json", "[" + substanceJson(substance) + "]"));
+        ContentPackLoadReport report = load(second);
+
+        assertTrue(report.success(), report.summary());
+        assertEquals(ContentPackLoadReport.GuideStatus.NONE, report.guideStatus());
+        assertTrue(SubstanceManager.get(substance).isPresent(), "gameplay must still apply");
+        assertTrue(ContentPackRuntime.guides().isEmpty(), "disabled guide must be hidden");
+        assertTrue(ContentPackRuntime.findGuide("p2a_shared_disable_guide").isEmpty());
+        assertTrue(ContentPackRuntime.guideDeclared());
+        assertTrue(ContentPackRuntime.guideDisabledSignal());
+    }
+
+    @Test
+    void deletionOnlyRemovedListMatchingGuideIdDisablesAnInstalledGuide() throws IOException
+    {
+        Path first = simplePack("p2a_removed_guide", "chemical.guide.removed.line");
+        assertTrue(load(first).success());
+        assertEquals(1, ContentPackRuntime.guides().size());
+
+        ContentPackLoader.apply(ContentPackManifest.parse(JsonParser.parseString(
+                "{\"schema_version\":1,\"removed\":[\"p2a_removed_guide\"]}")
+                .getAsJsonObject()));
+
+        assertTrue(ContentPackRuntime.guides().isEmpty());
+        assertTrue(ContentPackRuntime.guideDeclared());
+        assertTrue(ContentPackRuntime.guideDisabledSignal());
     }
 
     // -------------------------------------------------- built-in lab manual --

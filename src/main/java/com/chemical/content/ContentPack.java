@@ -75,7 +75,9 @@ import java.util.Set;
  * <p>Schema 4 adds one read-only kind: {@code guides} are {@link ContentPackGuide}
  * documents whose text fields are translation keys; they carry no progress,
  * trigger or network state and are only inspected through
- * {@link ContentPackRuntime}.</p>
+ * {@link ContentPackRuntime}. P2a (ADR-001 D4): guides form an independent
+ * sub-transaction. Guide parsing/resolution problems reject only the guides
+ * partition and never the same pack's gameplay content.</p>
  */
 public final class ContentPack
 {
@@ -111,6 +113,15 @@ public final class ContentPack
     private final List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates;
     private final List<ContentPackChain> chains;
     private final List<ContentPackGuide> guides;
+    /**
+     * P2a: guide-partition problems. They are kept apart from the pack's
+     * gameplay problems so a broken guide can only reject the guides partition.
+     */
+    private final List<String> guideProblems;
+    /** True when the manifest declares a guides content section (even an empty one). */
+    private final boolean guideDeclared;
+    /** Best-effort guide ids parsed from the declaration; used for disable signals. */
+    private final Set<String> declaredGuideIds;
     private final List<String> warnings;
 
     private ContentPack(Path directory, PackIdentity identity, ContentPackManifest manifest,
@@ -121,6 +132,8 @@ public final class ContentPack
                         List<ContentPackIonicReaction> ionicReactions,
                         List<com.chemical.core.reaction.sandbox.ReactionTemplate> sandboxTemplates,
                         List<ContentPackChain> chains, List<ContentPackGuide> guides,
+                        List<String> guideProblems, boolean guideDeclared,
+                        Set<String> declaredGuideIds,
                         List<String> warnings)
     {
         this.directory = directory;
@@ -138,6 +151,9 @@ public final class ContentPack
         this.sandboxTemplates = List.copyOf(sandboxTemplates);
         this.chains = List.copyOf(chains);
         this.guides = List.copyOf(guides);
+        this.guideProblems = List.copyOf(guideProblems);
+        this.guideDeclared = guideDeclared;
+        this.declaredGuideIds = Set.copyOf(declaredGuideIds);
         this.warnings = List.copyOf(warnings);
     }
 
@@ -157,9 +173,10 @@ public final class ContentPack
     }
 
     /**
-     * Parses and validates the whole pack. Nothing is registered; on any
-     * problem a {@link ContentPackException} carrying the bounded problem list
-     * is thrown and the global tables are unchanged.
+     * Parses and validates the pack. Nothing is registered. Manifest/identity
+     * and gameplay problems throw a {@link ContentPackException} carrying the
+     * bounded problem list; guide-partition problems are instead kept in
+     * {@link #guideProblems()} and leave gameplay intact (P2a).
      */
     public static ContentPack load(Path directory)
     {
@@ -237,7 +254,8 @@ public final class ContentPack
             throw new ContentPackException(List.of(MANIFEST_FILE + ": " + message(e)));
         }
 
-        Map<String, List<Path>> files = resolveFiles(base, manifest, problems);
+        Problems guideProblems = new Problems();
+        Map<String, List<Path>> files = resolveFiles(base, manifest, problems, guideProblems);
         if (problems.has()) throw problems.exception();
 
         List<LoadedSubstance> substances = parseSubstances(files.get(ContentPackManifest.SUBSTANCES), problems);
@@ -273,8 +291,16 @@ public final class ContentPack
         List<ContentPackChain> chains = parseChains(
                 files.get(ContentPackManifest.CHAINS), sandboxTemplates, knownSubstances, problems);
         if (problems.has()) throw problems.exception();
-        List<ContentPackGuide> guides = parseGuides(files.get(ContentPackManifest.GUIDES), problems);
-        if (problems.has()) throw problems.exception();
+        Set<String> declaredGuideIds = new LinkedHashSet<>();
+        List<ContentPackGuide> parsedGuides =
+                parseGuides(files.get(ContentPackManifest.GUIDES), guideProblems, declaredGuideIds);
+        // P2a (ADR-001 D4): guides are an independent sub-transaction. Any
+        // guide-partition problem empties only this partition; gameplay and
+        // the manifest's identity were already validated above.
+        boolean guideDeclared = manifest.content().containsKey(ContentPackManifest.GUIDES);
+        List<ContentPackGuide> guides = guideProblems.has() ? List.of() : parsedGuides;
+        List<String> guideProblemList = guideProblems.has()
+                ? new ArrayList<>(guideProblems.exception().problems()) : List.of();
 
         List<String> warnings = new ArrayList<>();
         boolean anyFile = false;
@@ -285,13 +311,17 @@ public final class ContentPack
             warnings.add("manifest declares a content section without any file");
         return new ContentPack(base, identity, manifest, substances, patterns, templates, reactions,
                 routes, electrolytes, equilibria, ionicReactions, sandboxTemplates, chains, guides,
+                guideProblemList, guideDeclared, declaredGuideIds,
                 warnings);
     }
 
     /**
-     * Registers the validated content atomically and makes it visible through
-     * {@link ContentPackRegistry}. On failure everything registered by this
-     * call is rolled back.
+     * Registers the validated content and makes it visible through
+     * {@link ContentPackRegistry}. The gameplay partition is the main
+     * transaction: a gameplay failure rolls everything registered by this call
+     * back. The guides partition is a separate sub-transaction: a guide failure
+     * only empties the guides partition and is reported as
+     * {@code APPLIED_GAMEPLAY_ONLY} while gameplay stays applied.
      */
     public ContentPackLoadReport apply()
     {
@@ -305,7 +335,10 @@ public final class ContentPack
         // pack); snapshot both so a failure restores the previous pack state.
         ContentPackRuntime.Snapshot runtimeSnapshot = ContentPackRuntime.snapshot();
         ContentPackRegistry.Entry registrySnapshot = ContentPackRegistry.entry();
-        boolean applied = false;
+        // P2a (ADR-001 D4): gameplay is the main transaction. The guide
+        // partition runs only after gameplay committed, and a rejected guide
+        // partition never rolls gameplay back.
+        boolean gameplayApplied = false;
         try
         {
             for (LoadedSubstance loaded : substances)
@@ -326,10 +359,10 @@ public final class ContentPack
                 ReactionRegistry.register(reaction);
                 registeredReactions.add(reaction.id());
             }
-            // schema 3 runtime first: it can still fail (duplicate ids against
+            // schema 3 gameplay runtime first: it can still fail (duplicate ids against
             // another applied pack) and must leave the inspectable registry
             // untouched in that case; the caller rolls the global tables back
-            ContentPackRuntime.install(this);
+            ContentPackRuntime.installGameplay(this);
             ContentPackRegistry.install(this);
             for (String id : registeredSubstances) report.appliedSubstance(id);
             for (String id : registeredReactions) report.appliedReaction(id);
@@ -347,19 +380,53 @@ public final class ContentPack
             report.count(ContentPackLoadReport.IONIC_REACTIONS, ionicReactions.size());
             report.count(ContentPackLoadReport.SANDBOX_TEMPLATES, sandboxTemplates.size());
             report.count(ContentPackLoadReport.CHAINS, chains.size());
-            report.count(ContentPackLoadReport.GUIDES, guides.size());
-            applied = true;
+            gameplayApplied = true;
+            report.gameplayStatus(ContentPackLoadReport.GameplayStatus.APPLIED);
+
+            // guides are a separate sub-transaction: failures are recorded as
+            // warnings and only empty the guides partition.
+            try
+            {
+                ContentPackRuntime.GuideInstallResult guideResult =
+                        ContentPackRuntime.installGuides(this);
+                for (String warning : guideResult.warnings()) report.warning(warning);
+                if (!guideResult.applied())
+                {
+                    report.guideStatus(ContentPackLoadReport.GuideStatus.REJECTED);
+                    report.success(false);
+                    for (String error : guideResult.errors())
+                        report.warning("guides partition rejected: " + error);
+                    report.warning("guides partition rejected; gameplay applied (APPLIED_GAMEPLAY_ONLY)");
+                }
+                else if (guideDeclared)
+                {
+                    report.guideStatus(ContentPackLoadReport.GuideStatus.APPLIED);
+                    report.count(ContentPackLoadReport.GUIDES, guideResult.installedCount());
+                }
+                else
+                {
+                    report.guideStatus(ContentPackLoadReport.GuideStatus.NONE);
+                }
+            }
+            catch (RuntimeException | LinkageError e)
+            {
+                report.guideStatus(ContentPackLoadReport.GuideStatus.REJECTED);
+                report.success(false);
+                report.warning("guides partition rejected: " + message(e));
+                report.warning("guides partition rejected; gameplay applied (APPLIED_GAMEPLAY_ONLY)");
+            }
         }
         catch (RuntimeException | LinkageError e)
         {
             report.success(false);
+            report.gameplayStatus(ContentPackLoadReport.GameplayStatus.REJECTED);
             report.error("content pack '" + identity.packId() + "' failed to apply: " + message(e));
         }
         finally
         {
             // Roll back on any failure, including Errors that are not caught
             // above: the transaction must never leave a half-applied pack.
-            if (!applied)
+            if (!gameplayApplied)
             {
                 for (String id : registeredReactions) ReactionRegistry.remove(id);
                 for (String id : registeredSubstances) SubstanceManager.remove(id);
@@ -452,6 +519,27 @@ public final class ContentPack
         return guides;
     }
 
+    /**
+     * P2a: problems of the guides partition. Non-empty means the pack's guides
+     * were not accepted; the pack's gameplay content is unaffected.
+     */
+    public List<String> guideProblems()
+    {
+        return guideProblems;
+    }
+
+    /** True when this pack's manifest declares the schema 4 guides section. */
+    public boolean guideDeclared()
+    {
+        return guideDeclared;
+    }
+
+    /** Best-effort ids parsed from the guide declarations (for disable signals). */
+    public Set<String> declaredGuideIds()
+    {
+        return declaredGuideIds;
+    }
+
     public List<String> warnings()
     {
         return warnings;
@@ -462,37 +550,36 @@ public final class ContentPack
     // ------------------------------------------------------------------
 
     private static Map<String, List<Path>> resolveFiles(Path base, ContentPackManifest manifest,
-                                                         Problems problems)
+                                                         Problems problems, Problems guideProblems)
     {
         Map<String, List<Path>> byKind = new LinkedHashMap<>();
+        for (String kind : ContentPackManifest.CONTENT_KINDS) byKind.put(kind, new ArrayList<>());
         Set<Path> seen = new LinkedHashSet<>();
-        int totalDeclared = 0;
+
+        int gameplayFiles = 0;
         for (String kind : ContentPackManifest.CONTENT_KINDS)
-            totalDeclared += manifest.contentPaths(kind).size();
-        if (totalDeclared > MAX_FILES_PER_PACK)
+            if (!ContentPackManifest.GUIDES.equals(kind))
+                gameplayFiles += manifest.contentPaths(kind).size();
+        List<String> guidePaths = manifest.contentPaths(ContentPackManifest.GUIDES);
+        if (gameplayFiles > MAX_FILES_PER_PACK)
         {
             // Fail before any filesystem work so the reason is not crowded out by
             // per-file errors in the bounded problem list.
-            problems.add("content pack declares " + totalDeclared + " files, more than the "
+            problems.add("content pack declares " + gameplayFiles + " gameplay files, more than the "
                     + MAX_FILES_PER_PACK + " file limit");
-            Map<String, List<Path>> empty = new LinkedHashMap<>();
-            for (String kind : ContentPackManifest.CONTENT_KINDS) empty.put(kind, List.of());
-            return empty;
+            return freezeFiles(byKind);
         }
-        int declared = 0;
-        outer:
+        boolean guideOverLimit = gameplayFiles + guidePaths.size() > MAX_FILES_PER_PACK;
+        if (guideOverLimit)
+            guideProblems.add("content pack declares " + (gameplayFiles + guidePaths.size())
+                    + " files, more than the " + MAX_FILES_PER_PACK + " file limit (guides)");
+
         for (String kind : ContentPackManifest.CONTENT_KINDS)
         {
-            List<Path> resolved = new ArrayList<>();
-            byKind.put(kind, resolved);
+            if (ContentPackManifest.GUIDES.equals(kind)) continue;
+            List<Path> resolved = byKind.get(kind);
             for (String relative : manifest.contentPaths(kind))
             {
-                declared++;
-                if (declared > MAX_FILES_PER_PACK)
-                {
-                    problems.add("content pack declares more than " + MAX_FILES_PER_PACK + " files");
-                    break outer;
-                }
                 if (!relative.toLowerCase(Locale.ROOT).endsWith(".json"))
                 {
                     problems.add("content file must be a .json file: " + relative);
@@ -514,6 +601,40 @@ public final class ContentPack
                 }
             }
         }
+        // P2a: guide file resolution belongs to the guides sub-transaction. A
+        // missing, escaping or colliding guide path rejects only the guides,
+        // never the gameplay content of the same pack.
+        if (!guideOverLimit)
+        {
+            List<Path> resolved = byKind.get(ContentPackManifest.GUIDES);
+            for (String relative : guidePaths)
+            {
+                if (!relative.toLowerCase(Locale.ROOT).endsWith(".json"))
+                {
+                    guideProblems.add("content file must be a .json file: " + relative);
+                    continue;
+                }
+                try
+                {
+                    Path file = resolveContentFile(base, relative);
+                    if (!seen.add(file))
+                    {
+                        guideProblems.add("content file declared more than once: " + relative);
+                        continue;
+                    }
+                    resolved.add(file);
+                }
+                catch (ContentPackException e)
+                {
+                    guideProblems.add(e.getMessage());
+                }
+            }
+        }
+        return freezeFiles(byKind);
+    }
+
+    private static Map<String, List<Path>> freezeFiles(Map<String, List<Path>> byKind)
+    {
         Map<String, List<Path>> frozen = new LinkedHashMap<>();
         for (String kind : ContentPackManifest.CONTENT_KINDS)
             frozen.put(kind, List.copyOf(byKind.getOrDefault(kind, List.of())));
@@ -1364,7 +1485,8 @@ public final class ContentPack
         return chains;
     }
 
-    private static List<ContentPackGuide> parseGuides(List<Path> files, Problems problems)
+    private static List<ContentPackGuide> parseGuides(List<Path> files, Problems problems,
+                                                       Set<String> declaredIds)
     {
         List<ContentPackGuide> guides = new ArrayList<>();
         if (files.isEmpty()) return guides;
@@ -1400,13 +1522,25 @@ public final class ContentPack
                     problems.add(where + " must be a JSON object");
                     continue;
                 }
+                // Best-effort id capture for disable signals even when the entry
+                // is rejected: an explicit disabled/removed id must be able to
+                // match a declared guide.
+                JsonObject raw = array.get(i).getAsJsonObject();
+                JsonElement rawId = raw.get("id");
+                if (rawId != null && rawId.isJsonPrimitive()
+                        && rawId.getAsJsonPrimitive().isString())
+                {
+                    String declared = rawId.getAsString().trim();
+                    if (!declared.isEmpty()) declaredIds.add(declared);
+                }
                 try
                 {
                     ContentPackGuide guide = ContentPackGuide.parse(
-                            array.get(i).getAsJsonObject(), where);
+                            raw, where);
                     if (!ids.add(guide.id()))
                         throw new IllegalArgumentException("duplicate guide id '" + guide.id()
                                 + "' inside the pack");
+                    declaredIds.add(guide.id());
                     guides.add(guide);
                 }
                 catch (RuntimeException e)
