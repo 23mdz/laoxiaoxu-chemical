@@ -519,8 +519,11 @@ public class ChemicalMod
                 .title(Component.translatable("itemGroup.chemical"))
                 .icon(() ->
                 {
-                    Item icon = ChemicalRegistries.apparatusItem("reagent_bottle");
-                    if (icon != null) return GlasswareItem.createStack("reagent_bottle", 500);
+                    if (ApparatusRegistry.get("reagent_bottle").isPresent())
+                    {
+                        Item icon = ChemicalRegistries.apparatusItem("reagent_bottle");
+                        if (icon != null) return GlasswareItem.createStack("reagent_bottle", 500);
+                    }
                     return new ItemStack(Items.GLASS_BOTTLE);
                 })
                 .displayItems((params, output) ->

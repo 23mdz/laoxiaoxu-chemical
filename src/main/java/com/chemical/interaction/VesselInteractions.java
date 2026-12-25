@@ -274,7 +274,7 @@ public final class VesselInteractions
     private static InteractionResult measureDensity(Level level, Player player, VesselBlockEntity vessel, ItemStack held)
     {
         String id = apparatusIdOf(held);
-        if (!id.equals("hydrometer") && !id.equals("saccharimeter")) return null;
+        if (!com.chemical.apparatus.ApparatusInteractionRules.isDensityInstrument(id)) return null;
         String densest = densestLiquid(vessel.getContainer());
         if (densest == null)
         {
@@ -671,7 +671,9 @@ public final class VesselInteractions
     private static InteractionResult grind(Level level, BlockPos pos, Player player,
                                            VesselBlockEntity vessel, ItemStack held)
     {
-        if (!held.isEmpty() || !"mortar".equals(vessel.getApparatusId())) return null;
+        if (!held.isEmpty()
+                || !com.chemical.apparatus.ApparatusInteractionRules.isMortar(vessel.getApparatusId()))
+            return null;
         IChemicalContainer container = vessel.getContainer();
         int ground = 0;
         for (String id : new java.util.ArrayList<>(container.getContents().keySet()))
@@ -725,11 +727,7 @@ public final class VesselInteractions
      */
     private static boolean isIndicator(ItemStack held)
     {
-        return switch (apparatusIdOf(held))
-        {
-            case "litmus_paper", "phenolphthalein", "methyl_orange" -> true;
-            default -> false;
-        };
+        return com.chemical.apparatus.ApparatusInteractionRules.isIndicator(apparatusIdOf(held));
     }
 
     /**
@@ -764,13 +762,13 @@ public final class VesselInteractions
 
     private static boolean isBurette(String apparatusId)
     {
-        return apparatusId.equals("burette") || apparatusId.endsWith("_burette");
+        return com.chemical.apparatus.ApparatusInteractionRules.isBurette(apparatusId);
     }
 
     /** Attachments that act as the vessel's dropping funnel reservoir. */
     private static boolean isDosingFunnel(String apparatusId)
     {
-        return "drop_funnel".equals(apparatusId) || "pressure_equalizing_funnel".equals(apparatusId);
+        return com.chemical.apparatus.ApparatusInteractionRules.isDosingFunnel(apparatusId);
     }
 
     private record pHResult(String key)
@@ -890,4 +888,3 @@ public final class VesselInteractions
         return best;
     }
 }
-

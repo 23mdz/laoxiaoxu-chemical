@@ -3,7 +3,7 @@ package com.chemical.compat.jei;
 import com.chemical.ChemicalRegistries;
 import com.chemical.api.Substance;
 import com.chemical.apparatus.ApparatusRegistry;
-import com.chemical.apparatus.ApparatusType;
+import com.chemical.apparatus.ApparatusVisibility;
 import com.chemical.chemistry.HazardRegistry;
 import com.chemical.chemistry.SubstanceManager;
 import com.chemical.chemistry.hazard.HazardAssessment;
@@ -46,11 +46,9 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Optional JEI integration (stage 6). The class is only loaded when JEI is
@@ -81,31 +79,30 @@ public class ChemicalJeiPlugin implements IModPlugin
     }
 
     /**
-     * P1.8b: JEI lists one entry per apparatus family. Every registered
-     * apparatus id that is not a family id is a legacy variant whose item is
-     * kept for old saves and recipes but must not clutter the ingredient list;
-     * those stacks are removed at runtime. The 36 family entries and the
-     * recipe categories are left untouched.
+     * P1.8b/P3b-2: JEI lists one entry per active apparatus family. Every
+     * registration-shell apparatus id that is not an active family id - the 71
+     * legacy variants, a pack-removed family, and every official type hidden by
+     * the internal P3b-2 filter - is removed at runtime. An empty active family
+     * set therefore removes every apparatus stack instead of leaking the legacy
+     * items. The active family entries and the recipe categories are left
+     * untouched.
      */
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime)
     {
-        Set<String> familyIds = new HashSet<>();
-        for (ApparatusType family : ApparatusRegistry.families()) familyIds.add(family.id());
-
         List<ItemStack> legacyStacks = new ArrayList<>();
-        for (ApparatusType type : ApparatusRegistry.sorted())
+        for (String id : ApparatusVisibility.hiddenRegistrationIds())
         {
-            if (familyIds.contains(type.id())) continue;
-            Item item = ChemicalRegistries.apparatusItem(type.id());
-            if (item != null) legacyStacks.add(new ItemStack(item));
+            Item item = ChemicalRegistries.apparatusItem(id);
+            if (item == null || item instanceof com.chemical.item.GenericApparatusItem) continue;
+            legacyStacks.add(new ItemStack(item));
         }
         // JEI rejects an empty removal and removing nothing would be pointless.
         if (!legacyStacks.isEmpty())
         {
             runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, legacyStacks);
             com.chemical.ChemicalMod.LOGGER.info("JEI: removed {} legacy apparatus items, {} family items remain",
-                    legacyStacks.size(), familyIds.size());
+                    legacyStacks.size(), ApparatusVisibility.activeFamilyIds().size());
         }
         // V21.2: one-time diagnostic. The substance category has no slots, so
         // its only entry point is the catalyst list; log what JEI really kept.
@@ -129,6 +126,12 @@ public class ChemicalJeiPlugin implements IModPlugin
         // family (JEI keeps family items visible) plus the legacy reagent bottle.
         for (String apparatusId : SubstancePageAccess.catalystApparatusIds())
         {
+            if (ApparatusRegistry.get(apparatusId).isEmpty())
+            {
+                com.chemical.ChemicalMod.LOGGER.info(
+                        "JEI V21.2: substance catalyst apparatus '{}' is not active; skipped", apparatusId);
+                continue;
+            }
             Item catalyst = ChemicalRegistries.apparatusItem(apparatusId);
             if (catalyst == null)
             {
@@ -161,6 +164,7 @@ public class ChemicalJeiPlugin implements IModPlugin
                     "JEI V21.2 diagnostic: substance catalysts visible={} all={}", visible, all);
             for (String apparatusId : SubstancePageAccess.catalystApparatusIds())
             {
+                if (ApparatusRegistry.get(apparatusId).isEmpty()) continue;
                 Item item = ChemicalRegistries.apparatusItem(apparatusId);
                 if (item == null) continue;
                 ItemStack stack = new ItemStack(item);

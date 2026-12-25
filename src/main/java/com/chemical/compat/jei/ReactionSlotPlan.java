@@ -123,6 +123,10 @@ public final class ReactionSlotPlan
     {
         if (slot == null || slot.id() == null || slot.id().isEmpty())
             return ItemStack.EMPTY;
+        // P3b-2: the representative reagent bottle is an official apparatus;
+        // when it is not in the active catalog the page degrades to text.
+        if (com.chemical.apparatus.ApparatusRegistry.get(REPRESENTATIVE_APPARATUS).isEmpty())
+            return ItemStack.EMPTY;
         try
         {
             // Existing helper: per-id item when registered, generic apparatus otherwise.

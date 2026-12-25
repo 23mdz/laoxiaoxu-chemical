@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -47,6 +48,15 @@ import java.util.stream.Stream;
  * saves keep loading. In the default state the two catalogs contain the same
  * 107 bundled types (99 variants + 8 family-only ids, 71 of them non-family
  * legacy variants) and all of them stay active and visible.</p>
+ *
+ * <p>P3b-2 adds an internal, test-only active-view exclusion hook
+ * ({@link #setActiveExclusionForTests(Predicate)}). It is never read from a
+ * config file, command or network message and is null by default (everything
+ * active). When installed, matching ids disappear from every active lookup,
+ * family/variant view and sorted listing, while {@code REGISTRATION}, the
+ * family/alias metadata and every Forge registration stay complete. Visible
+ * entry points (creative tab, JEI, commands, route advice) use
+ * {@link ApparatusVisibility} to hide the same ids.</p>
  */
 public final class ApparatusRegistry
 {
@@ -62,6 +72,11 @@ public final class ApparatusRegistry
     /** legacy apparatus id -> family + variant, from aliases.json. */
     private static final Map<String, Alias> ALIASES = new LinkedHashMap<>();
     private static volatile boolean builtinLoaded = false;
+    /**
+     * P3b-2 internal test hook: non-null hides matching ids from the active
+     * view only. Never populated from config; null by default.
+     */
+    private static volatile Predicate<String> activeExclusionForTests;
 
     /** One row of aliases.json: the legacy id is {@code variant} of {@code family}. */
     public record Alias(String family, String variant)
@@ -80,6 +95,53 @@ public final class ApparatusRegistry
     {
         TYPES.put(t.id(), t);
         REGISTRATION.put(t.id(), t);
+    }
+
+    /**
+     * P3b-2 internal test hook: installs (or clears, with {@code null}) the
+     * active-view exclusion predicate. The predicate receives an apparatus id
+     * and returns true when that id must be hidden from lookups, families,
+     * variants and sorted listings. The registration shell, family metadata and
+     * aliases are never touched, and the port table is rebuilt so derived state
+     * follows the active view. Default (null) keeps every type active.
+     */
+    public static synchronized void setActiveExclusionForTests(Predicate<String> exclusion)
+    {
+        activeExclusionForTests = exclusion;
+        PortRegistry.rebuildFromApparatus();
+    }
+
+    /** P3b-2 internal test hook: true when an active-view exclusion is installed. */
+    public static boolean hasActiveExclusionForTests()
+    {
+        return activeExclusionForTests != null;
+    }
+
+    /** True when an apparatus id has a Forge registration shell (loaded at least once). */
+    public static synchronized boolean hasRegistrationShell(String id)
+    {
+        return id != null && REGISTRATION.containsKey(id);
+    }
+
+    private static boolean excludedFromActiveForTests(String id)
+    {
+        Predicate<String> exclusion = activeExclusionForTests;
+        return exclusion != null && exclusion.test(id);
+    }
+
+    private static ApparatusType activeType(String id)
+    {
+        if (id == null || id.isEmpty()) return null;
+        ApparatusType type = TYPES.get(id);
+        return type != null && !excludedFromActiveForTests(id) ? type : null;
+    }
+
+    private static List<ApparatusType> activeValues()
+    {
+        List<ApparatusType> out = new ArrayList<>(TYPES.size());
+        for (ApparatusType type : TYPES.values())
+            if (!excludedFromActiveForTests(type.id())) out.add(type);
+        return out;
     }
 
     /**
@@ -167,8 +229,7 @@ public final class ApparatusRegistry
      */
     public static Optional<ApparatusType> get(String id)
     {
-        if (id == null || id.isEmpty()) return Optional.empty();
-        return Optional.ofNullable(TYPES.get(id));
+        return Optional.ofNullable(activeType(id));
     }
 
     /**
@@ -182,7 +243,7 @@ public final class ApparatusRegistry
         Alias alias = ALIASES.get(id);
         if (alias != null)
         {
-            ApparatusType family = TYPES.get(alias.family());
+            ApparatusType family = activeType(alias.family());
             if (family != null) return Optional.of(family);
         }
         return get(id);
@@ -207,7 +268,7 @@ public final class ApparatusRegistry
     {
         if (variant != null && !variant.isEmpty())
         {
-            ApparatusType exact = TYPES.get(variant);
+            ApparatusType exact = activeType(variant);
             if (exact != null) return exact;
         }
         return getOrFallback(apparatusId);
@@ -232,7 +293,7 @@ public final class ApparatusRegistry
         // P3b-1: an empty active table (all definitions disabled/deleted) used to
         // throw. Prefer the bundled beaker from the registration shell, then a
         // deterministic first active/registered type, then a fixed placeholder.
-        ApparatusType fallback = fallbackFrom(TYPES);
+        ApparatusType fallback = fallbackFromActive();
         if (fallback != null) return fallback;
         fallback = fallbackFrom(REGISTRATION);
         return fallback != null ? fallback : PLACEHOLDER;
@@ -253,6 +314,20 @@ public final class ApparatusRegistry
         ApparatusType first = null;
         for (ApparatusType type : types.values())
             if (first == null || type.id().compareTo(first.id()) < 0) first = type;
+        return first;
+    }
+
+    /** Active-view fallback: beaker first, then the lexicographically smallest active id. */
+    private static ApparatusType fallbackFromActive()
+    {
+        ApparatusType beaker = activeType("beaker");
+        if (beaker != null) return beaker;
+        ApparatusType first = null;
+        for (ApparatusType type : TYPES.values())
+        {
+            if (excludedFromActiveForTests(type.id())) continue;
+            if (first == null || type.id().compareTo(first.id()) < 0) first = type;
+        }
         return first;
     }
 
@@ -282,7 +357,7 @@ public final class ApparatusRegistry
         List<ApparatusType> out = new ArrayList<>(ids.size());
         for (String id : ids)
         {
-            ApparatusType type = TYPES.get(id);
+            ApparatusType type = activeType(id);
             if (type != null) out.add(type);
         }
         return List.copyOf(out);
@@ -322,7 +397,7 @@ public final class ApparatusRegistry
         List<ApparatusType> out = new ArrayList<>(FAMILY_VARIANTS.size());
         for (String family : FAMILY_VARIANTS.keySet())
         {
-            ApparatusType type = TYPES.get(family);
+            ApparatusType type = activeType(family);
             if (type != null) out.add(type);
         }
         return List.copyOf(out);
@@ -330,12 +405,12 @@ public final class ApparatusRegistry
 
     public static Collection<ApparatusType> all()
     {
-        return List.copyOf(TYPES.values());
+        return List.copyOf(activeValues());
     }
 
     public static List<ApparatusType> sorted()
     {
-        var list = new ArrayList<>(TYPES.values());
+        var list = activeValues();
         list.sort(Comparator.comparing(ApparatusType::id));
         return list;
     }

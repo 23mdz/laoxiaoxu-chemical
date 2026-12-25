@@ -183,7 +183,24 @@ public final class RouteEquipment
         if (step.conditions().maxPressureKpa() < AMBIENT_PRESSURE_KPA) ids.add("pump");
         if (step.conditions().phase() == Reaction.ChannelConditions.Phase.GAS)
             ids.add("gas_bottle");
-        return List.copyOf(ids);
+        // P3b-2: an apparatus id whose active definition is gone (pack deletion
+        // or the internal official active filter) must not be advertised as
+        // usable equipment; unknown vessel flags are not shell ids and survive.
+        List<String> active = new ArrayList<>(ids.size());
+        for (String id : ids)
+            if (apparatusActiveOrUnknown(id)) active.add(id);
+        return List.copyOf(active);
+    }
+
+    /**
+     * True when the id is not a known apparatus registration shell, or it still
+     * has an active definition. Pure-Java unit tests that never load apparatus
+     * data see an empty shell and therefore keep the legacy mapping unchanged.
+     */
+    private static boolean apparatusActiveOrUnknown(String id)
+    {
+        return !com.chemical.apparatus.ApparatusRegistry.hasRegistrationShell(id)
+                || com.chemical.apparatus.ApparatusRegistry.get(id).isPresent();
     }
 
     /** Aggregated apparatus requirement of a route, deterministic order. */

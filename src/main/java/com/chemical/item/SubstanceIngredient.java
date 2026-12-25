@@ -88,6 +88,10 @@ public final class SubstanceIngredient extends AbstractIngredient
     @Override
     public ItemStack[] getItems()
     {
+        // P3b-2: the representative filled reagent bottle only exists while
+        // that apparatus has an active definition; otherwise show no item.
+        if (com.chemical.apparatus.ApparatusRegistry.get(REPRESENTATIVE_APPARATUS).isEmpty())
+            return new ItemStack[0];
         ItemStack[] cached = displayItems;
         if (cached == null)
         {

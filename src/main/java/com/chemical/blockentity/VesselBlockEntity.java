@@ -388,7 +388,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     public boolean hasDosingFunnel()
     {
         for (String attachment : attachments)
-            if ("drop_funnel".equals(attachment) || "pressure_equalizing_funnel".equals(attachment))
+            if (com.chemical.apparatus.ApparatusInteractionRules.isDosingFunnel(attachment))
                 return true;
         return false;
     }
@@ -396,7 +396,8 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
     /** True when a valve is mounted on this vessel. */
     public boolean hasValve()
     {
-        return attachments.contains("valve");
+        return attachments.contains("valve")
+                && com.chemical.apparatus.ApparatusRegistry.get("valve").isPresent();
     }
 
     /** Open valve: false isolates the vessel from the pipe network. */
@@ -998,7 +999,7 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
 
     public boolean isAlcoholLamp()
     {
-        return "alcohol_lamp".equals(resolveApparatusId());
+        return com.chemical.apparatus.ApparatusInteractionRules.isAlcoholLamp(resolveApparatusId());
     }
 
     public boolean isLampHeated()
@@ -1041,6 +1042,9 @@ public class VesselBlockEntity extends BlockEntity implements NetworkNode,
      */
     public boolean hasAttachment(String apparatusId)
     {
+        // P3b-2: a mounted id whose active definition is gone (pack deletion or
+        // the internal official active filter) grants no special behaviour.
+        if (com.chemical.apparatus.ApparatusRegistry.get(apparatusId).isEmpty()) return false;
         return hasAttachment(attachments, apparatusId);
     }
 

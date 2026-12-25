@@ -94,7 +94,11 @@ public final class GaugeOverlay
         if (minecraft == null || minecraft.player == null || minecraft.level == null) return;
         if (minecraft.screen != null || minecraft.options.hideGui) return;
         VesselBlockEntity vessel = lookedAtVessel(minecraft, event.getPartialTick());
-        if (vessel == null || !GaugeFormat.hasTemperatureGauge(vessel.getAttachments())) return;
+        // P3b-2: use the active-definition-aware attachment check so a saved
+        // thermometer whose definition is gone hides the HUD readout instead of
+        // leaking the inactive official apparatus on the client.
+        if (vessel == null || !(vessel.hasAttachment("thermometer") || vessel.hasAttachment("gauge")))
+            return;
         IChemicalContainer container = vessel.getContainer();
         if (container == null) return;
         double pressure = PressureModel.pressureKpa(container);

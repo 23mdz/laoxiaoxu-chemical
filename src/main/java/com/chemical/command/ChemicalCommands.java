@@ -1361,6 +1361,12 @@ public final class ChemicalCommands
         net.minecraft.world.item.ItemStack targetStack = held;
         if (!intoHand)
         {
+            if (com.chemical.apparatus.ApparatusRegistry.get("reagent_bottle").isEmpty())
+            {
+                source.sendFailure(Component.literal(
+                        "no active container apparatus for " + id + " (provide a container in hand)"));
+                return 0;
+            }
             targetStack = com.chemical.ChemicalRegistries.apparatusStack("reagent_bottle", 500);
             container = targetStack.getCapability(ChemicalContainerCapability.CAPABILITY).orElse(null);
             if (container == null)
