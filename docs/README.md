@@ -49,6 +49,7 @@
 | 要做生存经济/聚合物/回收 | [13 P3.7 聚合物/产品/生存经济](13-p3.7-economy.md) → [05 数据格式](05-content-schema.md) → [07 测试与性能](07-testing-and-performance.md) |
 | 要做过程控制/流程可视化 | [14 P3.8 趋势/PID/可视化](14-p3.8-visualization.md) → [04 装置与管网](04-apparatus-network.md) → [07 测试与性能](07-testing-and-performance.md) |
 | 要做存档/内容包/API | [05 §5.7/§5.13](05-content-schema.md) → [08 §8.13](08-extending.md) → [开发者指南](developers/V17-L3-开发者指南.md) |
+| 要做 core/official 边界、pack identity、guide 服务器同步或世界设备 SPI | [ADR-001](developers/ADR-001-core-official-boundary.md) → [API 契约](developers/API-CONTRACT-v1.md) |
 | 要教人玩/搭服务器/看多人验收 | [00 §0.10 P7 教学与多人手册](00-新手入门.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) → [07 测试与性能](07-testing-and-performance.md) |
 | 刚玩 V1–V6 新内容 | [00 §0.9 玩家手册](00-新手入门.md) → [06 玩法与仪器](06-gameplay-and-instruments.md) |
 | 要改 V1–V6 新数据/写扩展 | [L2 数据格式](data-pack-v1-v6.md) → [L3 扩展指南](dev-extend-v1-v6.md) → [平台质量](quality-platform.md) |
@@ -78,6 +79,7 @@
 | [12-p3.6-sandbox.md](12-p3.6-sandbox.md) | P3.6：结构沙盒（规范图/价态/守恒/官能团匹配/模板/变换/登记映射）、反应通道与 28 通道数据、路线发现/命令/JEI/RouteScreen/vessel channels、测试证据与限制 |
 | [13-p3.7-economy.md](13-p3.7-economy.md) | P3.7：资源 worldgen/预处理、聚合物描述符、10 产品 + 绝缘方块、三条回收闭环、生存三链读数、GUI 部分通过与限制 |
 | [14-p3.8-visualization.md](14-p3.8-visualization.md) | P3.8：TrendRecorder/TrendService、PID 控制器与 40.193 °C 闭环、StreamTable/Overlay/Balance 快照、Ponder 第 3 章、17 张 GUI 证据与限制 |
+| [developers/ADR-001-core-official-boundary.md](developers/ADR-001-core-official-boundary.md) | **ADR-001 边界契约**：core/official 逻辑解耦、pack identity/装载事务、guide 状态与服务器进度、water 核心、世界设备 SPI、兼容矩阵与 P0–P5 计划（设计基线，实现未开始） |
 | [developers/V17-L3-开发者指南.md](developers/V17-L3-开发者指南.md) | **L3 开发者指南**：从零注册物质/设备/求解器、`DeviceSpi`、方块/BE/GUI/NBT、addon 研究记录、headless 产线 |
 | [developers/API-CONTRACT-v1.md](developers/API-CONTRACT-v1.md) | 公开 API 契约、错误码、scope 与非目标 |
 | [developers/LANG-GLOSSARY.md](developers/LANG-GLOSSARY.md) | 中英术语表（社区校对中） |

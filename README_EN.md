@@ -194,6 +194,7 @@ Public extension surface for third-party mods (API `1.1.0`, content pack schema 
 
 - [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md): register substances/devices/solvers from scratch, `DeviceSpi` ports and `modelId` binding, block/BE/GUI/NBT, addon research records, headless production lines, schema migration.
 - [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md): public API contract, error codes, scope, and non-goals (V17.1 update).
+- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md): core/official logical decoupling, pack identity/loader transactions, server-authoritative guide progress, and the world device SPI boundary contract and compatibility matrix (design baseline, not implemented).
 - [docs/developers/example-pack/](docs/developers/example-pack/): read-only example pack; `line/` is the V17.1 production-line example, `research/` is an addon's custom research JSON.
 
 ## Gameplay Loop (Creative Mode)

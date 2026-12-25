@@ -194,6 +194,7 @@ Chemical 是一个 **Forge 1.20.1 的化学实验模组**。
 
 - [V17-L3-开发者指南.md](docs/developers/V17-L3-开发者指南.md)：从零注册物质/设备/求解器、`DeviceSpi` 端口与 `modelId` 绑定、方块/BE/GUI/NBT、addon 研究记录、headless 产线、schema 迁移。
 - [API-CONTRACT-v1.md](docs/developers/API-CONTRACT-v1.md)：公开 API 契约、错误码、scope 与非目标（V17.1 更新）。
+- [ADR-001-core-official-boundary.md](docs/developers/ADR-001-core-official-boundary.md)：core/official 逻辑解耦、pack identity/loader 事务、guide 服务器进度、世界设备 SPI 的边界契约与兼容矩阵（设计基线，未实现）。
 - [docs/developers/example-pack/](docs/developers/example-pack/)：只读示例包；`line/` 是 V17.1 产线示例，`research/` 是 addon 自建研究 JSON。
 
 ## 游玩循环（创造模式）
