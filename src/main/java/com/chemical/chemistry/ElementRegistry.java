@@ -164,8 +164,12 @@ public final class ElementRegistry
         }
     }
 
-    /** A JSON document together with the label used in load errors. */
-    record JsonDocument(String source, String json)
+    /**
+     * A JSON document together with the label used in load errors. Public so
+     * the P3b-0 content-ownership source catalog can share the bundled
+     * resource reader without duplicating Forge mod-file/classpath handling.
+     */
+    public record JsonDocument(String source, String json)
     {
     }
 
@@ -463,7 +467,7 @@ public final class ElementRegistry
      * are reported in {@code errors} and skipped; a missing directory throws so
      * the caller can decide whether that is fatal.
      */
-    static List<JsonDocument> readClasspathDocuments(String directory, List<String> errors) throws IOException
+    public static List<JsonDocument> readClasspathDocuments(String directory, List<String> errors) throws IOException
     {
         Path forgeDirectory = forgeResourceDirectory(directory);
         if (forgeDirectory != null)

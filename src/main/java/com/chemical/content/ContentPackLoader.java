@@ -555,6 +555,44 @@ public final class ContentPackLoader
         return match;
     }
 
+    /**
+     * P3b-0 read-only snapshot: applied packs that still contribute at least
+     * one registered substance or reaction id. Used by the provider-ownership
+     * query so a replacement pack is classified by source. It changes no
+     * loader state and deliberately does not call
+     * {@link ContentPackRuntime#isApplied(Path)}, which may sync the ionic
+     * catalogue; runtime presence is checked directly on the global tables.
+     */
+    static List<AppliedPack> activeAppliedPacks()
+    {
+        List<AppliedPack> active = new ArrayList<>();
+        for (AppliedPack entry : APPLIED.values())
+        {
+            boolean present = false;
+            for (String id : entry.substanceIds())
+            {
+                if (SubstanceManager.get(id).isPresent())
+                {
+                    present = true;
+                    break;
+                }
+            }
+            if (!present)
+            {
+                for (String id : entry.reactionIds())
+                {
+                    if (ReactionRegistry.get(id).isPresent())
+                    {
+                        present = true;
+                        break;
+                    }
+                }
+            }
+            if (present) active.add(entry);
+        }
+        return List.copyOf(active);
+    }
+
     /** A pack is active while part of its registration or runtime content is still present. */
     private static boolean isActive(AppliedPack entry)
     {
