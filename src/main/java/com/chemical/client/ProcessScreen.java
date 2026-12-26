@@ -9,8 +9,10 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -214,6 +216,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         double value = be == null ? 0.0 : ProcessMenu.parameterValue(be, parameter);
         Button label = Button.builder(ProcessMenu.parameterLabel(parameter, labelKey, value), b -> { })
                 .bounds(leftPos + 8, y, 100, 18).build();
+        fittedLabelParameters.add(parameter);
         parameterLabels.put(parameter, label);
         addRenderableWidget(label);
         addRenderableWidget(Button.builder(Component.literal("-"), b -> click(parameter * 2))
@@ -231,6 +234,7 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         double value = be == null ? 0.0 : ProcessMenu.parameterValue(be, parameter);
         Button label = Button.builder(ProcessMenu.parameterLabel(parameter, labelKey, value), b -> { })
                 .bounds(leftPos + 8, y, 104, 16).build();
+        fittedLabelParameters.add(parameter);
         parameterLabels.put(parameter, label);
         addRenderableWidget(label);
         addRenderableWidget(Button.builder(Component.literal("-"), b -> click(parameter * 2))
@@ -590,14 +594,26 @@ public class ProcessScreen extends AbstractContainerScreen<ProcessMenu>
         }
         List<Component> lines = ProcessDiagnosticText.basicLines(diagnostics, maxEntries);
         if (lines.isEmpty()) return;
-        int start = Math.max(basicMinTop, basicBottomY - (lines.size() - 1) * 10);
+        // A next-step line can be wider than the panel. Wrap every basic row
+        // with the same font so the complete advice remains readable; the
+        // reason/next colour alternation follows the original diagnostic row,
+        // not the wrapped fragment.
+        List<FormattedCharSequence> fragments = new ArrayList<>();
+        List<Integer> colours = new ArrayList<>();
         for (int index = 0; index < lines.size(); index++)
         {
-            // even lines are the reason, odd lines the next step
-            boolean reason = (index & 1) == 0;
-            drawClipped(graphics, lines.get(index).getString(), x, start + index * 10,
-                    reason ? 0xE89090 : 0xA8B8C0, imageWidth - 16);
+            int colour = (index & 1) == 0 ? 0xE89090 : 0xA8B8C0;
+            for (FormattedCharSequence fragment : font.split(lines.get(index), imageWidth - 16))
+            {
+                fragments.add(fragment);
+                colours.add(colour);
+            }
         }
+        if (fragments.isEmpty()) return;
+        int start = Math.max(basicMinTop, basicBottomY - (fragments.size() - 1) * 10);
+        for (int index = 0; index < fragments.size(); index++)
+            graphics.drawString(font, fragments.get(index), x, start + index * 10,
+                    colours.get(index), false);
     }
 
     /** Draws a font-clipped single line (metric values may exceed the panel). */
