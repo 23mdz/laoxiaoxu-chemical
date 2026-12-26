@@ -1605,5 +1605,6 @@
   "chemical.guide.page.5.5.line.1": "A formed controller opens the process menu with an empty hand; sneak-click or use the config wand for assembly, ports and diagnostics.",
   "chemical.guide.page.5.5.line.2": "Breaking a shell block turns it Broken (contents kept); replace the block to recover. Feed is front/input and product right/output; diagnostics name the missing or wrong block.",
   "chemical.guide.short.5.5": "Forming and Diagnostics",
-  "chemical.multiblock.ui.report_line": "Report: %s: %s: %s"
+  "chemical.multiblock.ui.report_line": "Report: %s: %s: %s",
+  "chemical.hud.purity": "純度"
 }

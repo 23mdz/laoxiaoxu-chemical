@@ -1,9 +1,13 @@
 package com.chemical.client;
 
 import com.chemical.container.SimpleChemicalContainer;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +15,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -105,6 +110,49 @@ class GaugeFormatTest
         container.setPurity("salt", 0.5);
         assertEquals(List.of("T  85.0 \u00b0C", "P  150 kPa", "\u7eaf\u5ea6 63%"),
                 GaugeFormat.lines(container, 150.0));
+    }
+
+    @Test
+    void purityLabelCanBeLocalizedByTheHud()
+    {
+        assertEquals("Purity 63%", GaugeFormat.purityLine(0.625, "Purity"));
+        assertEquals("\u7eaf\u5ea6 63%", GaugeFormat.purityLine(0.625, "\u7eaf\u5ea6"));
+
+        SimpleChemicalContainer container = new SimpleChemicalContainer(1_000);
+        container.setTemperature(85.0);
+        container.getContents().put("water", 100.0);
+        container.getContents().put("salt", 300.0);
+        container.setPurity("water", 1.0);
+        container.setPurity("salt", 0.5);
+        assertEquals(List.of("T  85.0 \u00b0C", "P  150 kPa", "Purity 63%"),
+                GaugeFormat.lines(container, 150.0, "Purity"));
+    }
+
+    @Test
+    void everyLanguageDefinesTheHudPurityLabel() throws IOException
+    {
+        List<String> languages = List.of("en_us", "zh_cn", "zh_tw", "de_de", "es_es",
+                "fr_fr", "ja_jp", "ko_kr", "pt_br", "ru_ru");
+        for (String language : languages)
+        {
+            String value = languageValue(language, "chemical.hud.purity");
+            assertNotNull(value, language);
+            assertFalse(value.isBlank(), language);
+        }
+        assertEquals("Purity", languageValue("en_us", "chemical.hud.purity"));
+        assertEquals("\u7eaf\u5ea6", languageValue("zh_cn", "chemical.hud.purity"));
+    }
+
+    private static String languageValue(String language, String key) throws IOException
+    {
+        String resource = "/assets/chemical/lang/" + language + ".json";
+        try (InputStream in = GaugeFormatTest.class.getResourceAsStream(resource))
+        {
+            assertNotNull(in, resource);
+            String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return JsonParser.parseString(json).getAsJsonObject()
+                    .get(key).getAsString();
+        }
     }
 
     @Test

@@ -1605,5 +1605,6 @@
   "chemical.guide.page.5.5.line.1": "成型后空手右键打开过程菜单；潜行右键或使用配置棒打开组装、端口与诊断界面。",
   "chemical.guide.page.5.5.line.2": "破坏外壳方块会转为损坏并保留内容物，补回方块自动恢复；进料口在前/输入，出料口在右/输出；诊断会指出缺失或错误的方块。",
   "chemical.guide.short.5.5": "成型与诊断",
-  "chemical.multiblock.ui.report_line": "报告：%s：%s：%s"
+  "chemical.multiblock.ui.report_line": "报告：%s：%s：%s",
+  "chemical.hud.purity": "纯度"
 }

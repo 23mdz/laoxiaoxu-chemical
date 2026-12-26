@@ -77,6 +77,15 @@ public final class GaugeFormat
                 purityLine(container));
     }
 
+    /** The three display lines with a caller-localized purity label. */
+    public static List<String> lines(IChemicalContainer container, double pressureKpa,
+                                     String purityLabel)
+    {
+        return List.of(temperatureLine(container.getTemperature()),
+                pressureLine(pressureKpa),
+                purityLine(container, purityLabel));
+    }
+
     /**
      * V10.2: always-visible safety lines (top) followed by the three readings.
      * Safety lines are deduplicated by their formatted text so a refresh can
@@ -205,16 +214,29 @@ public final class GaugeFormat
         return String.format(Locale.ROOT, "%.2f kPa", Math.max(0.0, kpa));
     }
 
-    /** {@code 纯度 xx%}, or {@code 纯度 --} when the container is empty. */
+    /** {@code <label> xx%} using the default purity label, or {@code <label> --} when empty. */
     public static String purityLine(IChemicalContainer container)
     {
         return purityLine(averagePurity(container));
     }
 
-    /** {@code 纯度 xx%}, or {@code 纯度 --} when the average is NaN. */
+    /** {@code <label> xx%} using a caller-localized label. */
+    public static String purityLine(IChemicalContainer container, String purityLabel)
+    {
+        return purityLine(averagePurity(container), purityLabel);
+    }
+
+    /** {@code <label> xx%}, or {@code <label> --} when the average is NaN. */
     public static String purityLine(double averagePurity)
     {
         return PURITY_LABEL + " " + purity(averagePurity);
+    }
+
+    /** {@code <label> xx%}, or {@code <label> --} when the average is NaN. */
+    public static String purityLine(double averagePurity, String purityLabel)
+    {
+        String label = purityLabel == null || purityLabel.isBlank() ? PURITY_LABEL : purityLabel;
+        return label + " " + purity(averagePurity);
     }
 
     /**

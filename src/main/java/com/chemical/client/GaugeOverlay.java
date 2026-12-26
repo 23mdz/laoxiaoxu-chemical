@@ -110,7 +110,8 @@ public final class GaugeOverlay
                 status -> Component.translatable(status.messageKey()).getString(),
                 status -> Component.translatable(status.actionKey()).getString()));
         int safetyCount = lines.size();
-        lines.addAll(GaugeFormat.lines(container, pressure));
+        lines.addAll(GaugeFormat.lines(container, pressure,
+                Component.translatable("chemical.hud.purity").getString()));
         render(graphics, minecraft, lines, safetyCount);
     }
 
