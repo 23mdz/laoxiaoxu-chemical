@@ -42,14 +42,14 @@ import java.util.List;
  */
 public final class ContentGuideScreen extends Screen
 {
-    private static final int PANEL_WIDTH = 360;
+    private static final int PANEL_WIDTH = 408;
     private static final int PANEL_HEIGHT = 242;
     private static final int CONTENT_TOP = 28;
     private static final int CHAPTER_X = 8;
-    private static final int CHAPTER_WIDTH = 120;
+    private static final int CHAPTER_WIDTH = 168;
     private static final int CHAPTER_HEIGHT = 18;
     private static final int CHAPTER_STEP = 20;
-    private static final int PAGE_X = 136;
+    private static final int PAGE_X = 184;
     private static final int PAGE_WIDTH = 216;
     private static final int PAGE_HEIGHT = 178;
     private static final int FOOTER_TOP = 214;
@@ -120,6 +120,31 @@ public final class ContentGuideScreen extends Screen
     List<String> currentLineKeysForTest()
     {
         return view.currentLineKeys();
+    }
+
+    static int chapterXForTest()
+    {
+        return CHAPTER_X;
+    }
+
+    static int chapterWidthForTest()
+    {
+        return CHAPTER_WIDTH;
+    }
+
+    static int pageXForTest()
+    {
+        return PAGE_X;
+    }
+
+    static int pageWidthForTest()
+    {
+        return PAGE_WIDTH;
+    }
+
+    static int panelWidthForTest()
+    {
+        return PANEL_WIDTH;
     }
 
     // ------------------------------------------------------------- layout

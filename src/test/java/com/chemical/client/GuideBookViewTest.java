@@ -1,9 +1,12 @@
 package com.chemical.client;
 
 import com.chemical.content.ContentPackGuide;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -157,6 +160,35 @@ class GuideBookViewTest
     }
 
     @Test
+    void chapterColumnCoversTheLongestEnglishTitleAndStaysClearOfThePagePanel() throws IOException
+    {
+        int chapterX = ContentGuideScreen.chapterXForTest();
+        int chapterWidth = ContentGuideScreen.chapterWidthForTest();
+        int pageX = ContentGuideScreen.pageXForTest();
+        int pageWidth = ContentGuideScreen.pageWidthForTest();
+        int panelWidth = ContentGuideScreen.panelWidthForTest();
+
+        // The old 120 px column clipped "Lesson 4: Apparatus Families" in the
+        // real client (measured ~142 px, plus ~12 px for the active "> " prefix).
+        assertTrue(chapterWidth > 120, "chapter column must be wider than the clipping 120 px");
+        assertTrue(chapterWidth >= 164,
+                "chapter column must fit the ~142 px longest en_us title plus the ~12 px active prefix");
+        assertTrue(pageX - (chapterX + chapterWidth) >= 8,
+                "left column and page panel keep at least 8 px apart");
+        assertTrue(panelWidth - (pageX + pageWidth) >= 8,
+                "page panel stays at least 8 px inside the panel");
+
+        String longest = longestEnglishChapterTitle();
+        assertFalse(longest.isEmpty(), "en_us.json must define guide chapters");
+        // Headless budget without real font rendering: 5 px per character (the
+        // measured ~142 px / 28 chars is ~5.1 px) plus the active prefix and padding.
+        int budget = longest.length() * 5 + 14 + 8;
+        assertTrue(chapterWidth >= budget,
+                "\"" + longest + "\" (" + longest.length()
+                        + " chars) needs at least " + budget + " px, got " + chapterWidth);
+    }
+
+    @Test
     void flatPageIndexMapsChaptersAndSelectFlatPageClamps()
     {
         GuideBookView view = new GuideBookView(twoChapterGuide());
@@ -286,5 +318,39 @@ class GuideBookViewTest
         screen.closeProgress();
         assertEquals(broken, Files.readString(file, StandardCharsets.UTF_8),
                 "a damaged progress file is left untouched");
+    }
+
+    private static String longestEnglishChapterTitle() throws IOException
+    {
+        Path file = Path.of("src", "main", "resources", "assets", "chemical", "lang", "en_us.json");
+        if (!Files.isRegularFile(file))
+        {
+            Path current = Path.of("").toAbsolutePath();
+            while (current != null)
+            {
+                Path candidate = current.resolve(
+                        "src/main/resources/assets/chemical/lang/en_us.json");
+                if (Files.isRegularFile(candidate))
+                {
+                    file = candidate;
+                    break;
+                }
+                current = current.getParent();
+            }
+        }
+        if (!Files.isRegularFile(file))
+        {
+            throw new IllegalStateException("cannot locate assets/chemical/lang/en_us.json");
+        }
+        JsonObject json = JsonParser.parseString(
+                Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        String longest = "";
+        for (String key : json.keySet())
+        {
+            if (!key.startsWith("chemical.guide.chapter.")) continue;
+            String value = json.get(key).getAsString();
+            if (value.length() > longest.length()) longest = value;
+        }
+        return longest;
     }
 }
