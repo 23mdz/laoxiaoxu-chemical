@@ -347,9 +347,28 @@ tasks.register('reobfTestIndustryJar', RenameJarInPlace) {
     group = 'build'
     description = 'Reobfuscates the standalone chemical_test_industry addon jar for production 1.20.1.'
     dependsOn 'stageTestIndustryJar'
+    dependsOn rootProject.tasks.named('classes')
     input.set(testIndustryStagedJar)
     mappings.set(tasks.named('createMcpToSrg', GenerateSRG).flatMap { it.output })
-    libraries.from(configurations.compileClasspath)
+    // FART needs the named root API classes on its --lib path to propagate
+    // inherited Minecraft method renames into addon subclasses. Without the
+    // root output, overrides such as newBlockEntity/use/load stay named in the
+    // reobf jar and fail with AbstractMethodError in a production client.
+    // Use the addon's compile classpath (root named output + root compile
+    // classpath), never the already-reobfuscated root jar.
+    libraries.from(testIndustryProject.sourceSets.main.compileClasspath)
+    doLast {
+        def logFile = layout.buildDirectory.file('reobfTestIndustryJar/log.txt').get().asFile
+        if (logFile.exists()) {
+            def missing = logFile.readLines('UTF-8')
+                    .findAll { it.contains("Can't Find Class: com/chemical/") }
+            if (!missing.isEmpty()) {
+                throw new GradleException(
+                        "reobfTestIndustryJar lacks root API inheritance: ${missing.size()} " +
+                        "com/chemical class(es) unresolved; first: ${missing.first().trim()}")
+            }
+        }
+    }
 }
 
 tasks.register('copyTestIndustryReobfJar', Copy) {
