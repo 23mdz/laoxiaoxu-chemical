@@ -17,6 +17,7 @@ import net.minecraftforge.common.MinecraftForge;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 /**
  * P2.9 (first version): the world-in gauge readout.
@@ -51,6 +52,8 @@ public final class GaugeOverlay
 
     private static final int PANEL_X = 6;
     private static final int PANEL_WIDTH = 96;
+    /** Upper bound for a grown panel; longer text wraps instead of widening further. */
+    private static final int MAX_PANEL_WIDTH = 320;
     private static final int LINE_HEIGHT = 10;
     private static final int PADDING = 4;
     /** Height of the base (three reading) HUD panel in pixels (also used by the placement test). */
@@ -152,28 +155,110 @@ public final class GaugeOverlay
     private static void render(GuiGraphics graphics, Minecraft minecraft, List<String> lines,
                                int safetyCount)
     {
-        int top = panelY(minecraft.getWindow().getGuiScaledHeight(), lines.size());
-        graphics.fill(PANEL_X, top, PANEL_X + PANEL_WIDTH, top + panelHeight(lines.size()),
+        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
+        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
+        ToIntFunction<String> width = text -> minecraft.font.width(text);
+        int panelWidth = panelWidth(lines, width, screenWidth);
+        int contentWidth = Math.max(1, panelWidth - 2 * PADDING);
+        List<WrappedLine> wrapped = wrapLines(lines, safetyCount, width, contentWidth);
+        int top = panelY(screenHeight, wrapped.size());
+        graphics.fill(PANEL_X, top, PANEL_X + panelWidth, top + panelHeight(wrapped.size()),
                 COLOR_BACKGROUND);
-        graphics.fill(PANEL_X, top, PANEL_X + 1, top + panelHeight(lines.size()), COLOR_BORDER);
+        graphics.fill(PANEL_X, top, PANEL_X + 1, top + panelHeight(wrapped.size()), COLOR_BORDER);
         int y = top + PADDING;
-        for (int index = 0; index < lines.size(); index++)
+        for (WrappedLine line : wrapped)
         {
-            int color = index < safetyCount
-                    ? COLOR_SAFETY
-                    : LINE_COLORS[(index - safetyCount) % LINE_COLORS.length];
-            graphics.drawString(minecraft.font, clipped(minecraft, lines.get(index)), PANEL_X + PADDING,
-                    y, color, false);
+            graphics.drawString(minecraft.font, line.text(), PANEL_X + PADDING, y,
+                    line.color(), false);
             y += LINE_HEIGHT;
         }
     }
 
-    /** Clips one HUD line to the panel width; the readings themselves are short. */
-    private static String clipped(Minecraft minecraft, String line)
+    private record WrappedLine(String text, int color)
     {
-        int maxWidth = PANEL_WIDTH - 2 * PADDING;
-        if (line == null || minecraft.font.width(line) <= maxWidth) return line;
-        return minecraft.font.plainSubstrByWidth(line, maxWidth);
+    }
+
+    /**
+     * Chooses a panel width that shows the formatter's text without clipping.
+     * The panel grows for long safety rows up to {@link #MAX_PANEL_WIDTH}, then
+     * wraps; it never grows past the current screen. Pure so the width choice
+     * can be covered without a client.
+     */
+    static int panelWidth(List<String> lines, ToIntFunction<String> width, int screenWidth)
+    {
+        int naturalContent = 0;
+        if (lines != null && width != null)
+        {
+            for (String line : lines)
+                if (line != null) naturalContent = Math.max(naturalContent, width.applyAsInt(line));
+        }
+        int desired = Math.max(PANEL_WIDTH, naturalContent + 2 * PADDING);
+        int available = Math.max(32, screenWidth - 2 * PANEL_X);
+        return Math.min(Math.min(desired, MAX_PANEL_WIDTH), available);
+    }
+
+    /**
+     * Wraps one line on whitespace (or, for an oversized token, between code
+     * points) so the full text is rendered at the chosen content width.
+     * Spaces at the wrap point are not repeated, and no other character is
+     * dropped.
+     */
+    static List<String> wrapLine(String text, ToIntFunction<String> width, int maxWidth)
+    {
+        List<String> result = new ArrayList<>();
+        if (text == null || text.isEmpty())
+        {
+            result.add("");
+            return result;
+        }
+        int limit = Math.max(1, maxWidth);
+        int start = 0;
+        while (start < text.length())
+        {
+            int end = start;
+            int lastGood = start;
+            int lastSpace = -1;
+            while (end < text.length())
+            {
+                int codePoint = text.codePointAt(end);
+                int next = end + Character.charCount(codePoint);
+                if (width.applyAsInt(text.substring(start, next)) > limit) break;
+                end = next;
+                lastGood = end;
+                if (Character.isWhitespace(codePoint)) lastSpace = next;
+            }
+            if (lastGood == start)
+            {
+                // A single code point wider than the limit: emit it rather
+                // than looping forever; normal text never reaches this path.
+                int next = start + Character.charCount(text.codePointAt(start));
+                result.add(text.substring(start, next));
+                start = next;
+                continue;
+            }
+            int cut = lastGood;
+            if (end < text.length() && lastSpace > start) cut = lastSpace;
+            result.add(text.substring(start, cut).stripTrailing());
+            start = cut;
+            while (start < text.length() && Character.isWhitespace(text.codePointAt(start)))
+                start += Character.charCount(text.codePointAt(start));
+        }
+        return result;
+    }
+
+    private static List<WrappedLine> wrapLines(List<String> lines, int safetyCount,
+                                               ToIntFunction<String> width, int contentWidth)
+    {
+        List<WrappedLine> wrapped = new ArrayList<>();
+        for (int index = 0; index < lines.size(); index++)
+        {
+            int color = index < safetyCount
+                    ? COLOR_SAFETY
+                    : LINE_COLORS[Math.max(0, index - safetyCount) % LINE_COLORS.length];
+            for (String part : wrapLine(lines.get(index), width, contentWidth))
+                wrapped.add(new WrappedLine(part, color));
+        }
+        return wrapped;
     }
 
     /** Panel height for a line count, growing upwards for safety rows. */

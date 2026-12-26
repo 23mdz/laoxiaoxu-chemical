@@ -2,6 +2,9 @@ package com.chemical.client;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.function.ToIntFunction;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GaugeOverlayTest
 {
+    private static final ToIntFunction<String> SIX_PX_PER_CHARACTER = text -> text.length() * 6;
+
     @Test
     void panelSitsInTheBottomLeftCorner()
     {
@@ -66,5 +71,43 @@ class GaugeOverlayTest
         assertEquals(1080 - 40 - 76, GaugeOverlay.panelY(1080, 7));
         int top = GaugeOverlay.panelY(1080, 7);
         assertTrue(top + GaugeOverlay.panelHeight(7) <= 1080 - 40);
+    }
+
+    @Test
+    void panelWidensToFitTheFullSafetyMessageAndAction()
+    {
+        String message = "Reactor: overpressure (above the safe pressure)";
+        String action = "Vent or cool it, then check the pressure gauge";
+        int panelWidth = GaugeOverlay.panelWidth(
+                List.of(message, action, "T  20.0 C", "P  250 kPa", "Purity 100%"),
+                SIX_PX_PER_CHARACTER, 960);
+        assertTrue(panelWidth >= SIX_PX_PER_CHARACTER.applyAsInt(message) + 8);
+        assertTrue(panelWidth >= SIX_PX_PER_CHARACTER.applyAsInt(action) + 8);
+        assertTrue(panelWidth <= 320);
+        assertTrue(panelWidth <= 960 - 2 * 6);
+    }
+
+    @Test
+    void narrowScreenWrapsTheFullActionInsteadOfClippingIt()
+    {
+        String action = "Vent or cool it, then check the pressure gauge";
+        int screenWidth = 256;
+        int panelWidth = GaugeOverlay.panelWidth(List.of(action), SIX_PX_PER_CHARACTER, screenWidth);
+        assertTrue(panelWidth <= screenWidth - 2 * 6);
+        List<String> parts = GaugeOverlay.wrapLine(
+                action, SIX_PX_PER_CHARACTER, panelWidth - 2 * 4);
+        assertTrue(parts.size() > 1);
+        assertEquals(action, String.join(" ", parts));
+        for (String part : parts)
+            assertTrue(SIX_PX_PER_CHARACTER.applyAsInt(part) <= panelWidth - 2 * 4);
+    }
+
+    @Test
+    void oversizedTokenIsSplitInsteadOfDropped()
+    {
+        String token = "A".repeat(50);
+        List<String> parts = GaugeOverlay.wrapLine(token, SIX_PX_PER_CHARACTER, 60);
+        assertEquals(token, String.join("", parts));
+        assertTrue(parts.size() > 1);
     }
 }
